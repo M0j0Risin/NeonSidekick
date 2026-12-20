@@ -19,9 +19,9 @@ public partial class SettingsMenuTests
         Assert.Equal("Docker", SettingsMenu.TabTitles[tab]);
         Assert.Equal("Endpoints", SettingsMenu.TabTitles[tab - 1]);   // Embedded, then Self-hosted, before it since 2026-12-06 (Local's last, the user's ask); Self-hosted, then Embedded, until then (later on 2026-12-04, the user's change of mind; Self-hosted for part of that day)
         Assert.Equal([SettingsField.DockerServers, SettingsField.DockerServerContainers, SettingsField.DockerServerMatchWords, SettingsField.DockerServerStopTimeoutSeconds, SettingsField.DockerServerPostStopDelaySeconds, SettingsField.DockerServerReadyTimeoutSeconds, SettingsField.DockerServerOneAtATime, SettingsField.DockerServerStopOnExit], SettingsMenu.TabFields[tab]);
-        Assert.Equal(["Docker servers enabled", "Docker server containers", "Docker server match words", "Docker container stop timeout (s)", "Docker container post-stop delay (s)", "Docker container ready timeout (s)", "Docker containers one at a time", "Docker containers stop on exit"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));   // "Docker server …" until 2026-11-23 (the user's ask)
+        Assert.Equal(["Docker servers enabled", "Docker server containers", "Docker server match words", "Docker container stop timeout", "Docker container post-stop delay", "Docker container ready timeout", "Docker containers one at a time", "Docker containers stop on exit"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));   // "Docker server …" until 2026-11-23 (the user's ask)
         // On the tab the five read Container… (the full names keep "Docker " for notices and help).
-        Assert.Equal(["Container stop timeout (s)", "Container post-stop delay (s)", "Container ready timeout (s)", "Containers one at a time", "Containers stop on exit"],
+        Assert.Equal(["Container stop timeout", "Container post-stop delay", "Container ready timeout", "Containers one at a time", "Containers stop on exit"],
             SettingsMenu.TabFields[tab].Skip(3).Select(f => SettingsMenu.RowName(f, SettingsMenu.TabTitles[tab])));
         Assert.True(SettingsMenu.IsLlmField(SettingsField.DockerServers));
         Assert.All(SettingsMenu.TabFields[tab].Skip(1), f => Assert.False(SettingsMenu.IsLlmField(f), f.ToString()));   // read at the next switch
@@ -29,7 +29,7 @@ public partial class SettingsMenuTests
         Assert.False(SettingsMenu.IsToggle(SettingsField.DockerServerContainers) || SettingsMenu.IsToggle(SettingsField.DockerServerMatchWords));
 
         var data = new AppSettingsData();
-        Assert.Equal(["off", "none", "12 words", "30", "2", "900", "on", "off"], SettingsMenu.TabFields[tab].Select(f => SettingsMenu.FieldValue(f, data, "C:\\p")));
+        Assert.Equal(["off", "none", "12 words", "30 seconds", "2 seconds", "900 seconds", "on", "off"], SettingsMenu.TabFields[tab].Select(f => SettingsMenu.FieldValue(f, data, "C:\\p")));
         Assert.Equal("none (every container)", SettingsMenu.DockerServerWordsValue([]));
         Assert.Equal("1 word", SettingsMenu.DockerServerWordsValue(["vllm", " VLLM ", ""]));
         Assert.Equal("2: sglang_a, vllm_b", SettingsMenu.DockerServerContainersValue([" sglang_a", "vllm_b", "sglang_a", ""]));
@@ -73,8 +73,8 @@ public partial class SettingsMenuTests
         Assert.Equal(900, _settings.Current.DockerServerReadyTimeoutSeconds);
         Assert.False(_settings.Current.DockerServerOneAtATime);
         Assert.True(_settings.Current.DockerServerStopOnExit);
-        Assert.Contains("Docker container stop timeout (s) " + SettingsMenu.DockerServerStopTimeoutRangeError + "; keeping 30.", Output);
-        Assert.Contains("Docker container ready timeout (s) " + SettingsMenu.DockerServerReadyTimeoutRangeError + "; keeping 900.", Output);
+        Assert.Contains("Docker container stop timeout " + SettingsMenu.DockerServerStopTimeoutRangeError + "; keeping 30.", Output);
+        Assert.Contains("Docker container ready timeout " + SettingsMenu.DockerServerReadyTimeoutRangeError + "; keeping 900.", Output);
         pane.Dispose();
     }
 

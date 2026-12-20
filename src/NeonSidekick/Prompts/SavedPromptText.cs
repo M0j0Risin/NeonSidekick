@@ -55,20 +55,19 @@ public static class SavedPromptText
     public const string AsCommandUnavailable = "custom commands can't be saved here";
 
     /// <summary>
-    /// The remove button: the lists' <c>✖  remove</c> (two spaces: Windows Terminal draws ✖ two cells wide). Its key is <c>r</c> since
-    /// 2026-10-16 (<c>d</c> until then, the other lists' letter; <c>d</c> went to <see cref="ToDraftKey"/>, which is <c>t</c> since
-    /// 2026-11-29); Delete still removes.
+    /// The remove button: the lists' <c>✖  remove</c> (two spaces: Windows Terminal draws ✖ two cells wide). Its key is <c>d</c>, the other lists' letter,
+    /// again since 2026-12-20 (<c>r</c> from 2026-10-16, while <c>d</c> was <see cref="ToDraftKey"/>'s, <c>t</c> since 2026-11-29); Delete removes too.
     /// </summary>
     public const string RemoveButton = YouTube.YouTubeText.RemoveButton;
-    public const char RemoveKey = 'r';
+    public const char RemoveKey = 'd';
 
     /// <summary>
     /// The pane's hint row while nothing is typed. Shift+↑↓ moves a prompt but has no room here (2026-10-16, the user's ask: every hint
-    /// fits a 120-column window; INTERFACE.md's pane keys name it). Enter sends since later on 2026-10-16 and <c>r</c> removes; add and clear
+    /// fits a 120-column window; INTERFACE.md's pane keys name it). Enter sends since later on 2026-10-16 and <c>d</c> removes (<c>r</c> until 2026-12-20); add and clear
     /// left the hint for the room, their buttons on the strip saying them. In the strip's order since 2026-11-29 (the user's pick), with
     /// from draft's <c>f</c> and to draft's <c>t</c>.
     /// </summary>
-    public const string PaneKeys = "Enter = send · Alt + e edit · r remove · f from draft · t to draft · " + MenuFilter.TypeAndCloseKeys;
+    public const string PaneKeys = "Enter = send · Alt + e edit · d remove · f from draft · t to draft · " + MenuFilter.TypeAndCloseKeys;
 
     /// <summary>The one dim row of an empty list, under the same buttons, so add and from draft work on it.</summary>
     public const string EmptyRow = "No prompts yet: Alt+A adds one, and Alt+F adds the draft.";
@@ -79,18 +78,19 @@ public static class SavedPromptText
     /// <summary>The count over the printed list (<c>/prompts list</c>, the pane off, headless): the count alone (2026-10-16; it named Enter too, a key nobody there can press).</summary>
     public static string Caption(int count) => Prompts(count);
 
-    /// <summary>The widest a row's first line is drawn before it is cut with an ellipsis; the footer shows more.</summary>
+    /// <summary>The widest a printed row's first line is before it is cut with an ellipsis; the pane's rows take its width (2026-12-20).</summary>
     public const int RowWidth = 100;
 
     /// <summary>
     /// A prompt as the pane's row: its number in the whole list, right-aligned to <paramref name="numberWidth"/> digits, its first line
-    /// cut to <see cref="RowWidth"/> cells, and <c>+3 lines</c> when it has more. Plain text: the pane escapes it.
+    /// cut to what is left of <paramref name="width"/> cells, and <c>+3 lines</c> when it has more. Plain text: the pane escapes it.
     /// </summary>
-    public static string PaneRow(int number, SavedPrompt prompt, int numberWidth)
+    public static string PaneRow(int number, SavedPrompt prompt, int numberWidth, int width)
     {
         ArgumentNullException.ThrowIfNull(prompt);
         string at = number.ToString(CultureInfo.InvariantCulture).PadLeft(Math.Max(1, numberWidth)) + ". ";
-        return at + FirstLine(prompt, RowWidth);
+        int more = LineCount(prompt.Text) - 1;
+        return at + FirstLine(prompt, Math.Max(1, width - at.Length - (more > 0 ? (" +" + Lines(more)).Length : 0)));
     }
 
     /// <summary>The digits the largest number in a list of <paramref name="count"/> takes, so the rows' texts line up.</summary>
@@ -184,7 +184,7 @@ public static class SavedPromptText
     public const string EditorUnavailable = "A prompt of several lines is edited in the draft editor, which is not available here.";
 
     /// <summary>The spinner's label while the draft editor has a prompt open (<c>/draft</c>'s, with the prompt's words).</summary>
-    public const string EditingLabel = "editing the prompt in your editor…  save and close to keep it   Esc = stop waiting";
+    public const string EditingLabel = "editing the prompt in your editor… · save and close to keep it · Esc = stop waiting";
 
     public static string EditorFailed(string detail) => $"Could not open the prompt in the editor: {detail}";
 

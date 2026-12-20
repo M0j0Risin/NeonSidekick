@@ -329,13 +329,13 @@ public static class ToolsText
     public const char ShellEnvKey = 'e';
 
     /// <summary>The Shell menu's hint, its two keys named. Pinned by the hint's fit test.</summary>
-    public const string ShellTabKeys = "Enter = edit · Space = flip · d = doctor · e = env · ←/→ tabs · Esc = close";
+    public const string ShellTabKeys = "Enter = edit · Space = on/off · d = doctor · e = env · ←/→ = tabs · Esc = close";
 
     /// <summary>Apps › ComfyUI's key (2026-12-13, the user's ask): <c>d</c> runs <c>/comfy doctor</c>, the pane closed. Pinned.</summary>
     public const char ComfyDoctorKey = 'd';
 
     /// <summary>The ComfyUI menu's hint, its key named. Pinned by the hint's fit test.</summary>
-    public const string ComfyTabKeys = "Enter = edit · Space = flip · d = doctor · ←/→ tabs · Esc = close";
+    public const string ComfyTabKeys = "Enter = edit · Space = on/off · d = doctor · ←/→ = tabs · Esc = close";
 
     /// <summary>The tabs in strip order — Offered, Ask, Web, Shell, Files, UNC, Print, Camera, Screen (2026-10-04), Obsidian, SQL, MySQL, Oracle, ClaudeCLI, Docker, HA, ComfyUI, GitLib, Options, the user's order since 2026-10-03 (ClaudeCLI "Claude" until 2026-10-04); before it (Camera after Ask since 2026-10-02; Docker after UNC since 2026-10-02; Home Assistant second to last, before Options, since later on 2026-10-01, the user's ask, and Print after Claude with it; Home Assistant after Claude from 2026-09-28 and Print after it later that day; Oracle after SQL, MySQL after Oracle and UNC after MySQL since 2026-09-30): Offered, Web, Files, Shell, Ask, Claude, Obsidian, ComfyUI, SQL, Oracle, Git (native), Options — the user's order since 2026-09-27 (Ask, Git (native), Obsidian, SQL, ComfyUI, Claude before); Options last since later on 2026-09-22 (the user's ask; second, after Offered, before); alphabetical before 2026-09-21; the last ten index <see cref="SettingsMenu.ToolsTabFields"/> one down until 2026-10-09.
     /// Since then (the user's call) the five database tabs are menus on one Database tab, where SQL stood, and Print, Camera, Screen,
@@ -479,14 +479,14 @@ public static class ToolsText
     public static string? GroupOf(int menu) => TabOfMenu(menu) is var tab && IsGroupTab(tab) ? TabTitles[tab] : null;
 
     /// <summary>The Offered tab's hint row (<c>/mcp</c>'s Tools tab too); "type = filter" since 2026-10-03 (<see cref="MenuFilter"/>). Pinned.</summary>
-    public const string OfferedKeys = "Enter / Space = on or off · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;
+    public const string OfferedKeys = "Enter / Space = on/off · ←/→ = tabs · " + MenuFilter.TypeAndCloseKeys;
 
     /// <summary>
     /// <c>/tools</c>' Offered hint since 2026-11-29 (the user's ask: a group's heading is a stop, Space switches the group, Enter opens its
     /// settings); <see cref="OfferedKeys"/> stays <c>/mcp</c>'s Tools tab's, whose headings aren't stops. One hint for the tab: a
     /// <see cref="MenuTab"/> has no per-row one. Pinned.
     /// </summary>
-    public const string OfferedToolsKeys = "Space = on or off · Enter = on or off, on a heading its settings · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;
+    public const string OfferedToolsKeys = "Space = on/off · Enter = on/off, on a heading its settings · ←/→ = tabs · " + MenuFilter.TypeAndCloseKeys;
 
     /// <summary>Space on a heading whose switch has more than on and off (2026-11-29: Memory's <c>Memory mode</c>, Shell's policy). Pinned.</summary>
     public static string HeadingNotASwitchNotice(string label) => label + " has more than on and off; Enter opens it";
@@ -597,7 +597,7 @@ public static class ToolsText
     public const string UncOffSuffix = "(off: UNC tools is off or no share in unc.json is offered)";
 
     /// <summary>After the Camera heading while <c>camera_capture</c> is not offered: the switch is off, there is no camera support, or the model reads no pictures (2026-10-02). Pinned.</summary>
-    public const string CameraOffSuffix = "(off: Camera tool is off, there is no camera support, or the model reads no pictures)";
+    public const string CameraOffSuffix = "(off: Camera tools is off, there is no camera support, or the model reads no pictures)";
 
     /// <summary>After the Screen heading while the screen tools are not offered: the switch is off, there is no screen capture support, or the model reads no pictures (2026-10-04). Pinned.</summary>
     public const string ScreenOffSuffix = "(off: Screen tools is off, there is no screen capture support, or the model reads no pictures)";

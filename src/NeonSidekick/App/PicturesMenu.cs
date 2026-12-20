@@ -207,7 +207,7 @@ internal sealed class PicturesMenu
         };
         return empty ? page : page with   // an empty folder has no column beside it: its note needs the width
         {
-            Footer = (_, row) => At(row) is { } picture ? Footer(picture, width) : null,
+            Footer = (_, row) => At(row) is { } picture ? Footer(picture, MenuPane.BandTextWidth(_pane.ListWidth(side: true))) : null,
             Side = (row, columns, lines) => _shown?.Preview(At(row)?.Path, columns, lines) ?? [],
             SideHit = (x, y) => _shown?.OnPicture(x, y) == true,
             SideRows = PicturePane.PreviewRows,

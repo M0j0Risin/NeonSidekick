@@ -11,7 +11,7 @@ namespace NeonSidekick.App;
 /// the count (<see cref="YouTubeText.SavedCaption(IReadOnlyList{YouTubeSaved})"/>).
 /// Enter or a double-click plays the highlighted one in the video window — where it was left (<see cref="YouTubeLibrary.ResumeAt"/>,
 /// through the play the screen hands in) — the pane kept open with the player's answer on its status line.
-/// <see cref="YouTubeText.RemoveSelectedButton"/> (a click, or <see cref="YouTubeText.RemoveKey"/>; back later on 2026-10-08, the user's
+/// <see cref="YouTubeText.RemoveButton"/> (a click, or <see cref="YouTubeText.RemoveKey"/>; back later on 2026-10-08, the user's
 /// ask) takes the highlighted one off after a yes/no, the last one gone closing the pane; the <see cref="QueueMenu.ClearAllButton"/> (a click, or <see cref="QueueMenu.ClearAllKey"/>; 2026-10-08, the user's call: it was the
 /// highlighted video's remove, and one at a time is <c>/youtube unsave</c>'s) takes every saved video off the list after a yes/no (the
 /// cursor on No), the whole list whatever the filter shows, and closes the pane with <see cref="YouTubeText.Cleared"/> on the
@@ -26,7 +26,7 @@ internal sealed class YouTubeSavedMenu
 {
     /// <summary>The page's buttons: remove selected, then clear all, the queue pane's (2026-10-08; the skills' version list's pair).</summary>
     public static readonly IReadOnlyList<MenuButton> Buttons =
-        [new(YouTubeText.RemoveSelectedButton, YouTubeText.RemoveKey), new(QueueMenu.ClearAllButton, QueueMenu.ClearAllKey) { NamedKey = ConsoleKey.Delete, NamedModifiers = ConsoleModifiers.Shift }];   // Shift+Del clears too (2026-11-29, the user's pick)
+        [new(YouTubeText.RemoveButton, YouTubeText.RemoveKey), new(QueueMenu.ClearAllButton, QueueMenu.ClearAllKey) { NamedKey = ConsoleKey.Delete, NamedModifiers = ConsoleModifiers.Shift }];   // Shift+Del clears too (2026-11-29, the user's pick)
 
     private const int RemoveSelected = 0;
     private const int ClearAll = 1;

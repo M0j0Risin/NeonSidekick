@@ -51,16 +51,7 @@ internal sealed record CommandsRow(string Markup, CommandsRowKind Kind, CustomCo
 internal sealed partial class CustomCommandsMenu
 {
     /// <summary>The list's hint (≤119 cells). Pinned.</summary>
-    public const string Keys = "Enter = use, move, copy, rename, edit, arguments, convert, delete · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;   // convert, clone since 2026-11-28; arguments since 2026-12-12, clone left to the page then (the filtering hint ran to 124 cells)
-
-    /// <summary>The hint without the skill seams (2026-11-29, the review of 48472034's #10): no convert or clone is offered then.</summary>
-    public const string KeysNoSkills = "Enter = use, move, copy, rename, edit, arguments, delete · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;
-
-    // The hint the page shows: convert and clone only when they are offered.
-    private static string KeysFor(bool skills) => skills ? Keys : KeysNoSkills;
-
-    /// <summary>The sub-tabs' titles: all, profile, global.</summary>
-    public static readonly IReadOnlyList<string> SubTitles = [SkillsText.AllSubTitle, CustomCommandText.ScopeName(CustomCommandScope.Profile), CustomCommandText.ScopeName(CustomCommandScope.Global)];
+    public const string Keys = "Enter = actions · ←/→ = tabs · " + MenuFilter.TypeAndCloseKeys;   // the acts named one by one until 2026-12-20: a command's page lists them
 
     /// <summary>
     /// The scopes the sub-tabs show, in order, null for all (2026-12-05, the user's ask): all, profile and global, or profile alone while
@@ -71,7 +62,7 @@ internal sealed partial class CustomCommandsMenu
 
     /// <summary>The sub-tabs' titles for <see cref="ScopesFor"/> (2026-11-29; profile alone with global off since 2026-12-05).</summary>
     public static IReadOnlyList<string> SubTitlesFor(bool globalOn) =>
-        [.. ScopesFor(globalOn).Select(s => s is { } scope ? CustomCommandText.ScopeName(scope) : SkillsText.AllSubTitle)];
+        [.. ScopesFor(globalOn).Select(s => s is { } scope ? SkillsText.Capital(CustomCommandText.ScopeName(scope)) : SkillsText.AllSubTitle)];
 
     /// <summary>The Options tab's index (2026-11-29), after Commands.</summary>
     public const int OptionsTab = 1;
@@ -173,7 +164,9 @@ internal sealed partial class CustomCommandsMenu
             // the new row lands on the first command: neither row is a stop on a page with headings.
             rows.Add(new("", CommandsRowKind.Other));
             rows.Add(new(SectionRule.Markup(CustomCommandText.CommandsHeading, commands.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)), CommandsRowKind.Other, Heading: true));
-            rows.AddRange(commands.Select(r => new CommandsRow(CommandRow(r, scope is null), CommandsRowKind.Command, Command: r.Command)));
+            int wordWidth = commands.Max(r => TextCells.Width(r.Word));
+            int hintWidth = Math.Min(commands.Max(r => r.Hint is { } h ? TextCells.Width(h) : 0), HintCap);
+            rows.AddRange(commands.Select(r => new CommandsRow(CommandRow(r, scope is null, wordWidth, hintWidth), CommandsRowKind.Command, Command: r.Command)));
         }
 
         if (shadows.Count > 0)
@@ -193,14 +186,25 @@ internal sealed partial class CustomCommandsMenu
         return rows;
     }
 
-    /// <summary>A command's row: the word, its hint dim, its description, the scope dim on all, a warning's mark.</summary>
-    public static string CommandRow(CustomCommandRow row, bool withScope)
+    /// <summary>The widest the list pads its argument hints to (2026-12-20); a longer one prints whole. Pinned.</summary>
+    internal const int HintCap = 24;
+
+    /// <summary>
+    /// A command's row: the word in a skill name's cyan (2026-12-20), its hint dim, its description, the scope dim on all, a warning's mark. The word and the
+    /// hint are columns of <paramref name="wordWidth"/> and <paramref name="hintWidth"/> cells, so the descriptions line up; 0 for none.
+    /// </summary>
+    public static string CommandRow(CustomCommandRow row, bool withScope, int wordWidth = 0, int hintWidth = 0)
     {
         ArgumentNullException.ThrowIfNull(row);
-        string markup = Markup.Escape(row.Word);
+        static string Pad(string text, int cells) => new(' ', Math.Max(0, cells - TextCells.Width(text)));
+        string markup = $"[{Theme.AccentSecondary.ToMarkup()}]{Markup.Escape(row.Word)}[/]" + Pad(row.Word, wordWidth);
         if (row.Hint is { } hint)
         {
-            markup += "  " + Theme.DimMarkup(hint);
+            markup += "  " + Theme.DimMarkup(hint) + Pad(hint, hintWidth);
+        }
+        else if (hintWidth > 0)
+        {
+            markup += new string(' ', hintWidth + 2);
         }
 
         if (row.Detail.Length > 0)
@@ -255,11 +259,10 @@ internal sealed partial class CustomCommandsMenu
 
     /// <summary>
     /// The page over the sub-tabs (<see cref="SubTitlesFor"/>, from <c>scan.Roots</c>), <paramref name="sub"/> on show, and each sub-tab's rows
-    /// (2026-10-31, review P5-8: the pick built them again), indexed by sub-tab. Pure. <paramref name="skills"/> (2026-11-29, #10): convert and
-    /// clone are offered, so the hint names them. With <paramref name="menu"/> and <paramref name="saved"/> (2026-11-29) the Options tab follows,
+    /// (2026-10-31, review P5-8: the pick built them again), indexed by sub-tab. Pure. With <paramref name="menu"/> and <paramref name="saved"/> (2026-11-29) the Options tab follows,
     /// <paramref name="tab"/> the one on show.
     /// </summary>
-    public static (MenuPage Page, IReadOnlyList<IReadOnlyList<CommandsRow>> Rows) Page(CustomCommandScan scan, string filter, int sub, bool skills = true, SettingsMenu? menu = null, AppSettingsData? saved = null, int tab = 0,
+    public static (MenuPage Page, IReadOnlyList<IReadOnlyList<CommandsRow>> Rows) Page(CustomCommandScan scan, string filter, int sub, SettingsMenu? menu = null, AppSettingsData? saved = null, int tab = 0,
         bool modelWrites = false)
     {
         ArgumentNullException.ThrowIfNull(scan);
@@ -274,16 +277,18 @@ internal sealed partial class CustomCommandsMenu
             return new MenuTab(titles[i], rows.Select(r => r.Markup).ToList())
             {
                 Headings = Enumerable.Range(0, rows.Count).Where(r => rows[r].Heading).ToHashSet(),
-                Hint = MenuFilter.Hint(KeysFor(skills), filter),
+                Hint = MenuFilter.Hint(Keys, filter),
                 Filter = filter,
                 Caption = MenuFilter.CaptionOrNull(filter, rows.Count(r => r.Kind == CommandsRowKind.Command), total),
                 Footer = r => r >= 0 && r < rows.Count ? Footer(rows[r], scan.Note) : null,
             };
         }).ToList();
-        var commands = new MenuTab(CustomCommandText.Label, []) { SubTabs = subTabs, Sub = Math.Clamp(sub, 0, subTabs.Count - 1) };
+        // One scope (Global commands off) is the tab itself, no second strip with one title on it (2026-12-20), as /mcp's Tools under two servers.
+        var commands = subTabs.Count == 1 ? subTabs[0] with { Title = CustomCommandText.Label }
+            : new MenuTab(CustomCommandText.Label, []) { SubTabs = subTabs, Sub = Math.Clamp(sub, 0, subTabs.Count - 1) };
         if (menu is null || saved is null)
         {
-            var plain = MenuPage.Tabbed(CustomCommandText.Title, [commands], 0, KeysFor(skills)) with
+            var plain = MenuPage.Tabbed(CustomCommandText.Title, [commands], 0, Keys) with
             {
                 // The sub-tabs' own bands; the page's turns the band on.
                 Footer = (_, _) => null,
@@ -292,7 +297,7 @@ internal sealed partial class CustomCommandsMenu
         }
 
         var options = menu.FieldsTab(CustomCommandText.OptionsTabTitle, SettingsMenu.CommandsTabFields[0], saved, sections: SettingsMenu.CommandsMenuSections[0]) with { Hint = SettingsMenu.TabKeys };
-        var page = MenuPage.Tabbed(CustomCommandText.Title, [commands, options], Math.Clamp(tab, 0, OptionsTab), KeysFor(skills)) with
+        var page = MenuPage.Tabbed(CustomCommandText.Title, [commands, options], Math.Clamp(tab, 0, OptionsTab), Keys) with
         {
             TabCursors = [0, 0],
             // The sub-tabs' own bands on Commands; the Options rows' band from the settings menu. The page's turns the band on.
@@ -328,7 +333,7 @@ internal sealed partial class CustomCommandsMenu
             while (true)
             {
                 var saved = _settings.Current;
-                var (page, built) = Page(scan, filter, sub, _skillRoots is not null, _menu, saved, tab, _modelWrites?.Invoke() == true);
+                var (page, built) = Page(scan, filter, sub, _menu, saved, tab, _modelWrites?.Invoke() == true);
                 if (await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is not { } pick)
                 {
                     return null;

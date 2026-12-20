@@ -138,7 +138,10 @@ public static partial class UsageText
     /// sessions, the one in use marked), each row indented as Bench's and Sessions' are. No stops: the info pane's own keys scroll and find.
     /// </summary>
     public static IRenderable DatabaseTab(SessionDbStats stats, ModelsFacts models, int width) =>
-        new Rows(DatabaseTabRows(stats, models, Math.Max(1, width)).Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)));
+        new Rows(DatabaseTabRows(stats, models, Math.Max(1, width)).Select(r => TabRow(r.Shown)));
+
+    /// <summary>A row of the Database or Bench tab in the pane's margin, a section's rule from the edge as everywhere else (2026-12-20).</summary>
+    private static IRenderable TabRow(IRenderable row) => row is SectionRule ? row : new Indented(row, SystemPromptSummary.BodyIndent);
 
     /// <summary>The tab's lines with no pane (2026-12-06; the Session database section the Sessions tab's, Models Bench's, until then).</summary>
     public static IEnumerable<string> DatabaseLines(SessionDbStats stats, ModelsFacts models, int width) =>

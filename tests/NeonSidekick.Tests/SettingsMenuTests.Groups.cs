@@ -84,7 +84,7 @@ public partial class SettingsMenuTests
         string page = Output[at..];
         Assert.Contains("Advisors · Plans · Botchat", page.Split('\n')[1], StringComparison.Ordinal);   // the Agents group's second strip
         Assert.Contains("\n \n" + MenuLayout.Heading("Threads and servers", 120) + "\n▸ Servers ", page, StringComparison.Ordinal);   // the "Botchat " prefix cut under the headings
-        Assert.Contains("\n  Max turns           7\n", page, StringComparison.Ordinal);
+        Assert.Contains("\n  Max turns                7 turns\n", page, StringComparison.Ordinal);
         Assert.Matches("Botchat[⁰¹²³⁴⁵⁶⁷⁸⁹]+", _console.Output);
         pane.Dispose();
     }
@@ -101,7 +101,7 @@ public partial class SettingsMenuTests
 
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
-        Assert.Contains("\n" + Head(SettingsTab.Llm) + "\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ One local model       on\n  Server ", Output);   // One local model first since 2026-12-12; whole names under the Model tab too (KeepsWholeNames, 2026-12-05; no row started "Common " 2026-10-10..12-05)
+        Assert.Contains("\n" + Head(SettingsTab.Llm) + "\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ One local model              on\n  Server ", Output);   // One local model first since 2026-12-12; whole names under the Model tab too (KeepsWholeNames, 2026-12-05; no row started "Common " 2026-10-10..12-05)
         Assert.EndsWith(" │ ↳ Chat · Model · Sessions · Web UI · TTS · STT · Layout ", Head(SettingsTab.Llm));   // the Model tab (LLM until 2026-12-12) under Client since 2026-12-06; Botchat off it since 2026-12-07
         Assert.Contains(" │ ↳ Embedded · Endpoints · Docker · Common ", Output);   // Local, no dividers (2026-12-06; LLM │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI from 2026-12-04)
         Assert.Contains(" │ ↳ Anthropic · OpenAI · Gemini · OpenRouter ", Output);   // Frontier (Gemini and OpenRouter since 2026-12-11)

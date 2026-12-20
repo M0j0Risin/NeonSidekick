@@ -9,6 +9,16 @@ namespace NeonSidekick.Tests.Fakes;
 /// </summary>
 internal static class MenuLayout
 {
+    /// <summary>
+    /// <paramref name="output"/> with the blanks after a cursor row's text taken off (2026-12-20: the cursor's highlight runs to the list's edge, as
+    /// blanks on it): a test of what a list says reads <c>▸ row</c> as any other row. The width itself is <c>MenuPaneTests</c>' and
+    /// <c>InfoPaneTests</c>', on the raw output.
+    /// </summary>
+    public static string Rows(string output) => CursorPadding.Replace(output, "$1");
+
+    private static readonly System.Text.RegularExpressions.Regex CursorPadding =
+        new(@"(?m)^(▸ [^\n]*?[^ \n]) +$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     /// <summary>A section heading as the pane prints it at <paramref name="width"/> columns: <c>── Title</c>, a space, the rule to the edge.</summary>
     public static string Heading(string title, int width)
     {
@@ -26,7 +36,7 @@ internal static class MenuLayout
     /// <summary>The footer's rows for any <paramref name="footer"/> (a tool's or a skill's, 2026-10-05), as <see cref="Footer(SettingsField?, int)"/>.</summary>
     public static string Footer(MenuFooter? footer, int width)
     {
-        var lines = footer is { } f ? MenuPane.FooterLines(f, width - TextCells.Width(MenuPane.NoPointer)) : [];
+        var lines = footer is { } f ? MenuPane.FooterLines(f, MenuPane.BandTextWidth(width)) : [];
         var sb = new System.Text.StringBuilder(new string(ScreenPane.RuleGlyph, width)).Append('\n');
         for (int i = 0; i < MenuPane.FooterRows; i++)
         {

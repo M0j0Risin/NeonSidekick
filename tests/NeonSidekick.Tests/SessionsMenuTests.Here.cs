@@ -24,21 +24,21 @@ public partial class SessionsMenuTests
     private string Drawn(IRenderable content)
     {
         _console.Write(content);
-        return _console.Output;
+        return MenuLayout.Rows(_console.Output);
     }
 
     private UsageText.SessionsLayoutResult Layout(IReadOnlyList<SessionSummary> sessions, string filter = "", bool here = false, string? root = null) =>
         UsageText.SessionsLayout(sessions, _current, root, here, filter, ManualTimeProvider.DefaultZone, _ => 1);
 
     [Fact]
-    public void ARowOfThisFolder_IsMarked_AndTheFooterNamesTheFolder()
+    public void ARowOfAnotherFolder_IsMarked_AndTheFooterNamesTheFolder()
     {
         var zone = TimeZoneInfo.Utc;
         string folder = Path.Combine(_dir, "repo");
         var session = _store.Summary(SeedIn("t", folder))!;
 
-        Assert.EndsWith(Theme.DimMarkup("· " + SessionText.HereMark), SessionsMenu.RowMarkup(session, false, zone, here: true));
-        Assert.DoesNotContain(SessionText.HereMark, SessionsMenu.RowMarkup(session, false, zone));
+        Assert.EndsWith(Theme.DimMarkup("· " + NeonSidekick.Memory.MemoryText.OtherFolderMark), SessionsMenu.RowMarkup(session, false, zone, elsewhere: true));
+        Assert.DoesNotContain(NeonSidekick.Memory.MemoryText.OtherFolderMark, SessionsMenu.RowMarkup(session, false, zone));
         var footer = SessionsMenu.Footer(session, false, zone);
         Assert.True(footer.KeepLines);
         Assert.Equal("t\n" + SessionText.FolderFooter(folder), footer.Text);
@@ -85,14 +85,14 @@ public partial class SessionsMenuTests
     [Fact]
     public void Layout_Empty_IsItsOneDimRow_HereItsOwn()
     {
-        Assert.Contains(SessionsMenu.EmptyNotice, Drawn(Layout([]).Content));
+        Assert.Contains(SessionsMenu.EmptyRow, Drawn(Layout([]).Content));
         Assert.Contains(SessionText.NoneHere, Drawn(Layout([], here: true).Content));
         Assert.Empty(Layout([]).Targets);
     }
 
-    /// <summary>The here view's rows carry no mark (2026-11-22, the review's #110): every row is this folder's; the whole list marks them.</summary>
+    /// <summary>The whole list marks another folder's rows alone (2026-12-20; this folder's until then); the here view's, all this folder's, carry no mark.</summary>
     [Fact]
-    public void Layout_Here_MarksNoRow_TheWholeListDoes()
+    public void Layout_Here_MarksNoRow_TheWholeListMarksAnotherFolders()
     {
         string here = Path.Combine(_dir, "repo");
         long mine = SeedIn("from here", here);
@@ -100,11 +100,12 @@ public partial class SessionsMenuTests
         var all = _store.List(0);
 
         string whole = Drawn(Layout(all, root: here).Content);
-        Assert.Contains("· " + SessionText.HereMark, whole);
+        Assert.Contains("from elsewhere", whole.Split('\n').Single(l => l.Contains("· " + NeonSidekick.Memory.MemoryText.OtherFolderMark, StringComparison.Ordinal)));
+        Assert.DoesNotContain("· " + SessionText.HereMark, whole);
 
         string heres = Drawn(Layout([.. all.Where(s => s.Id == mine)], here: true, root: here).Content)[whole.Length..];
         Assert.Contains("from here", heres);
-        Assert.DoesNotContain("· " + SessionText.HereMark, heres);
+        Assert.DoesNotContain("· " + NeonSidekick.Memory.MemoryText.OtherFolderMark, heres);
     }
 
     /// <summary>

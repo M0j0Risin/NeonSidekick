@@ -253,8 +253,8 @@ internal sealed partial class ChatScreen
         if (rows.Count == 0)
         {
             return scan.Note is { } alone
-                ? new Rows(new Text(CustomCommandText.HelpEmptyRow, Theme.DimText), new Text(CustomCommandText.NotePrefix + alone, Theme.DimText))
-                : new Text(CustomCommandText.HelpEmptyRow, Theme.DimText);
+                ? Margin(new Rows(new Text(CustomCommandText.HelpEmptyRow, Theme.DimText), new Text(CustomCommandText.NotePrefix + alone, Theme.DimText)))
+                : Margin(new Text(CustomCommandText.HelpEmptyRow, Theme.DimText));
         }
 
         int longest = rows.Max(r => TextCells.Width(r.Word));
@@ -285,6 +285,8 @@ internal sealed partial class ChatScreen
             }
         }
 
-        return scan.Note is { } note ? new Rows(grid, new Text(CustomCommandText.NotePrefix + note, Theme.DimText)) : grid;
+        return Margin(scan.Note is { } note ? new Rows(grid, new Text(CustomCommandText.NotePrefix + note, Theme.DimText)) : grid);
+
+        static IRenderable Margin(IRenderable tab) => new Indented(tab, SystemPromptSummary.BodyIndent);   // the panes' (2026-12-20)
     }
 }

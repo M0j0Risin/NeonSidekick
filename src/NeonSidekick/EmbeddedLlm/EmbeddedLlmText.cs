@@ -911,15 +911,15 @@ public static class EmbeddedLlmText
             string tried = hint.TriedFrom is { } from && from != hint.Percent
                 ? string.Create(CultureInfo.InvariantCulture, $"{from} % to {hint.Percent} %")
                 : string.Create(CultureInfo.InvariantCulture, $"{hint.Percent} %");
-            advice = string.Create(CultureInfo.InvariantCulture, $"Embedded VRAM budget fit tried {tried}: set Embedded VRAM budget (%) to {next}, {VramAdviceTail}");
+            advice = string.Create(CultureInfo.InvariantCulture, $"Embedded VRAM budget fit tried {tried}: set Embedded VRAM budget to {next} %, {VramAdviceTail}");
         }
         else if (hint.Percent == EmbeddedVramBudget.Off)
         {
-            advice = string.Create(CultureInfo.InvariantCulture, $"set Embedded VRAM budget (%) to {next}, {VramAdviceTail}");
+            advice = string.Create(CultureInfo.InvariantCulture, $"set Embedded VRAM budget to {next} %, {VramAdviceTail}");
         }
         else
         {
-            advice = string.Create(CultureInfo.InvariantCulture, $"lower Embedded VRAM budget (%) to {next} (it's {hint.Percent}), {VramAdviceTail}");
+            advice = string.Create(CultureInfo.InvariantCulture, $"lower Embedded VRAM budget to {next} % (it's {hint.Percent} %), {VramAdviceTail}");
         }
 
         return head + advice;
@@ -942,7 +942,7 @@ public static class EmbeddedLlmText
     public const string VramDidNotFit = "it does not fit in VRAM with every layer on the GPU, and Embedded VRAM only is on; " + VramAdvice;
 
     /// <summary>What to lower when a VRAM-only load does not fit.</summary>
-    private const string VramAdvice = "set Embedded context length to 0 (fit) or lower it, lower Embedded VRAM budget (%), " + VramAdviceTail;
+    private const string VramAdvice = "set Embedded context length to 0 (fit) or lower it, lower Embedded VRAM budget, " + VramAdviceTail;
 
     /// <summary>Embedded VRAM only's refusal on the CPU backend, which has no VRAM to stay in (2026-10-01). Pinned.</summary>
     public const string VramOnlyOnCpu = "Embedded VRAM only is on, but the backend is the CPU; choose CUDA or Vulkan in Embedded backend, or turn Embedded VRAM only off";

@@ -293,11 +293,6 @@ internal sealed partial class SettingsMenu
 
         if (!dirty)
         {
-            if (cancelRow)
-            {
-                Sink.Notice(ConnectionWizardUnchangedNotice);
-            }
-
             return WizardLeave.Left;
         }
 

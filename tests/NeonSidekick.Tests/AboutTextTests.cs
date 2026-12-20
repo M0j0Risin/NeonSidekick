@@ -211,7 +211,7 @@ public class AboutTextTests
     public void AboutRows_InOrder_UnknownExecutableNamed()
     {
         var rows = AboutText.AboutRows(Facts);
-        Assert.Equal(["Runtime", "OS", "Executable", "Home", "Profile", "Models", "Llama.cpp"], rows.Select(r => r.Label));   // LLM servers and Speech gone 2026-12-15
+        Assert.Equal(["Runtime", "OS", "Executable", "Home", "Profile", "Models", "llama.cpp"], rows.Select(r => r.Label));   // LLM servers and Speech gone 2026-12-15
         Assert.Equal(@"D:\Apps\NeonSidekick\NeonSidekick.exe", rows[2].Value);
         Assert.Equal(@"C:\Users\chris\.neonsidekick\profiles\default", rows[4].Value);
         Assert.Equal(LlamaRelease.Tag + " · " + Path.Combine(Facts.HomeDirectory, "llama"), rows[6].Value);   // 2026-09-29; the models folder gone 2026-12-15
@@ -224,7 +224,7 @@ public class AboutTextTests
     {
         string log = Path.Combine(Facts.HomeDirectory, "crash.log");
         var rows = AboutText.AboutRows(Facts with { CrashLogPath = log });
-        Assert.Equal(["Runtime", "OS", "Executable", "Home", "Profile", "Models", "Crash log", "Llama.cpp"], rows.Select(r => r.Label));
+        Assert.Equal(["Runtime", "OS", "Executable", "Home", "Profile", "Models", "Crash log", "llama.cpp"], rows.Select(r => r.Label));
         Assert.Equal(log, rows[6].Value);
 
         string home = Path.Combine(Path.GetTempPath(), "about-crash-" + Guid.NewGuid().ToString("N"));
@@ -260,7 +260,7 @@ public class AboutTextTests
         Assert.Equal("  " + AboutText.RepositoryLine, lines[3]);
         Assert.Equal("  Runtime      .NET 10.0.0 · native AOT · x64", lines[4]);
         Assert.Equal(@"  Executable   D:\Apps\NeonSidekick\NeonSidekick.exe", lines[6]);
-        Assert.Equal("  Llama.cpp    " + AboutText.LlamaCppLine(Facts), lines[10]);
+        Assert.Equal("  llama.cpp    " + AboutText.LlamaCppLine(Facts), lines[10]);
         Assert.Equal("Components", lines[11]);
         Assert.StartsWith("  ASP.NET Core (Kestrel) ", lines[12]);   // sorted A to Z since 2026-12-09 (Item #21)
         Assert.Contains("  Spectre.Console 0.57.2 · MIT · the terminal UI: the transcript, the panes, the thumbnails", lines);
@@ -282,13 +282,21 @@ public class AboutTextTests
         var console = new TestConsole { Profile = { Width = 240 } };
         console.Write(AboutText.AboutTab(Facts));
 
-        string output = string.Join("\n", console.Output.Split('\n').Select(l => l.TrimEnd()));
+        string output = Unmargined(console.Output);
         // The label column follows its widest label, Executable, since the LLM servers row went (2026-12-15).
-        Assert.StartsWith("NeonSidekick v0.2.0\n© 2026 Christopher Nelson · GNU GPL v3 (the License tab)\nNeonSidekick on GitHub · https://github.com/M0j0Risin/NeonSidekick\n\nRuntime     .NET 10.0.0 · native AOT · x64\nOS          Microsoft Windows 10.0.26200\nExecutable  D:\\Apps\\NeonSidekick\\NeonSidekick.exe\n\nHome        C:\\Users\\chris\\.neonsidekick\nProfile     C:\\Users\\chris\\.neonsidekick\\profiles\\default\nModels      C:\\Users\\chris\\.neonsidekick\\models\n\nLlama.cpp   " + LlamaRelease.Tag, output);
+        Assert.StartsWith("NeonSidekick v0.2.0\n© 2026 Christopher Nelson · GNU GPL v3 (the License tab)\nNeonSidekick on GitHub · https://github.com/M0j0Risin/NeonSidekick\n\nRuntime     .NET 10.0.0 · native AOT · x64\nOS          Microsoft Windows 10.0.26200\nExecutable  D:\\Apps\\NeonSidekick\\NeonSidekick.exe\n\nHome        C:\\Users\\chris\\.neonsidekick\nProfile     C:\\Users\\chris\\.neonsidekick\\profiles\\default\nModels      C:\\Users\\chris\\.neonsidekick\\models\n\nllama.cpp   " + LlamaRelease.Tag, output);
         // Embedded a part to a line, the runtimes under the build, and the tab's last row (2026-12-15, the user's asks).
-        Assert.EndsWith("\n\nLlama.cpp   " + LlamaRelease.Tag + "\n            " + Path.Combine(Facts.HomeDirectory, "llama"), output.TrimEnd('\n'));
+        Assert.EndsWith("\n\nllama.cpp   " + LlamaRelease.Tag + "\n            " + Path.Combine(Facts.HomeDirectory, "llama"), output.TrimEnd('\n'));
         Assert.DoesNotContain("LLM servers", output);
         Assert.DoesNotContain("Speech", output);
+    }
+
+    /// <summary>A tab's lines without the panes' two-cell margin (2026-12-20), which every line with text has, and without their trailing blanks.</summary>
+    private static string Unmargined(string output)
+    {
+        var lines = output.TrimEnd('\n').Split('\n').Select(l => l.TrimEnd()).ToList();
+        Assert.All(lines.Where(l => l.Length > 0), l => Assert.StartsWith(NeonSidekick.UI.MenuPane.NoPointer, l, StringComparison.Ordinal));
+        return string.Join("\n", lines.Select(l => l.Length > 0 ? l[NeonSidekick.UI.MenuPane.NoPointer.Length..] : l));
     }
 
     [Fact]
@@ -297,7 +305,7 @@ public class AboutTextTests
         var console = new TestConsole { Profile = { Width = 240 } };
         console.Write(AboutText.ComponentsTab());
 
-        string[] lines = console.Output.TrimEnd('\n').Split('\n').Select(l => l.TrimEnd()).ToArray();
+        string[] lines = Unmargined(console.Output).Split('\n');
         Assert.Equal(AboutText.Components.Count + 1, lines.Length);
         Assert.StartsWith("Component", lines[0]);
         Assert.Contains("Version", lines[0]);
@@ -317,7 +325,7 @@ public class AboutTextTests
         var console = new TestConsole { Profile = { Width = 100 } };
         console.Write(AboutText.ComponentsTab());
 
-        string[] lines = console.Output.TrimEnd('\n').Split('\n').Select(l => l.TrimEnd()).ToArray();
+        string[] lines = Unmargined(console.Output).Split('\n');
         Assert.Equal(AboutText.Components.Count + 1, lines.Length);
         Assert.All(lines, l => Assert.True(l.Length <= 100, l));
         Assert.All(AboutText.Components, c => Assert.Contains(lines, l => l.StartsWith(c.Name + " ", StringComparison.Ordinal)));
@@ -329,7 +337,7 @@ public class AboutTextTests
         var console = new TestConsole { Profile = { Width = 240 } };
         console.Write(AboutText.LicenseTab());
 
-        Assert.Equal(AboutText.LicenseText.TrimEnd(), console.Output);
+        Assert.Equal(string.Join("\n", AboutText.LicenseText.TrimEnd().Split('\n').Select(l => l.TrimEnd())), Unmargined(console.Output));
     }
 
     [Fact]

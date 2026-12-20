@@ -29,7 +29,7 @@ public class QuestionMenuTests : IDisposable
     private static string Rule(int width) => new(ScreenPane.RuleGlyph, width);
 
     /// <summary>A hint as the 60-column pane draws it: cut to the row (the question pane's hints are written for 80 columns and up).</summary>
-    private static string Hint(string keys) => ScreenPane.Fit(keys, 59);
+    private static string Hint(string keys) => MenuFilter.Fitted(keys, 59);
 
     /// <summary><paramref name="before"/>, then the blank rows that hold every question at the tallest one's height (2026-10-01), then <paramref name="after"/>.</summary>
     private void AssertPadded(string before, string after) =>
@@ -38,7 +38,7 @@ public class QuestionMenuTests : IDisposable
     /// <summary>A title or strip row as the pane prints it since 2026-09-18: the text, then the × close glyph in column width − 2.</summary>
     private static string Titled(string row, int width = 60) => row + new string(' ', width - 2 - TextCells.Width(row)) + ScreenPane.CloseGlyph;
 
-    private string Output => _console.Output;
+    private string Output => MenuLayout.Rows(_console.Output);
 
     private (QuestionMenu Menu, ScreenPane Pane) Menu(bool geometry = true)
     {

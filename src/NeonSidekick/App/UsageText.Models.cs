@@ -190,7 +190,7 @@ public static partial class UsageText
         stat.CallsPerTurn.ToString("0.0", CultureInfo.InvariantCulture),
         stat.ErrorRate is { } errors ? Percent(errors) : Dash,
         Percent(stat.CancelledRate),
-        Math.Round(stat.OutputPerTurn, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture),
+        Math.Round(stat.OutputPerTurn, MidpointRounding.AwayFromZero).ToString("N0", CultureInfo.InvariantCulture),
         stat.TokensPerSecond is { } speed ? speed.ToString("0.0", CultureInfo.InvariantCulture) : Dash,
     ];
 

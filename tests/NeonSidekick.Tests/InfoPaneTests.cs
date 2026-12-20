@@ -40,7 +40,7 @@ public class InfoPaneTests : IDisposable
     /// <summary>A strip row as the pane prints it since 2026-09-18: the text, then the × close glyph in column width − 2.</summary>
     private static string Titled(string row, int width = 40) => row + new string(' ', width - 2 - TextCells.Width(row)) + ScreenPane.CloseGlyph;
 
-    private string Output => _console.Output;
+    private string Output => MenuLayout.Rows(_console.Output);
 
     [Fact]
     public async Task Esc_ClosesThePane_AndTheInputRowComesBack()
@@ -52,7 +52,7 @@ public class InfoPaneTests : IDisposable
         await new InfoPane(pane, Source()).ShowAsync(InfoPane.Title, Tabs(), 0, CancellationToken.None);
 
         Assert.Equal(["One", "Two", "Three"], _built);   // the open measures the other tabs (2026-10-01)
-        Assert.Contains(Rule(40) + "\n" + Titled(InfoPane.Title + " │ One · Two · Three ") + "\n \nfirst\n" + Rule(40) + "\n" + ScreenPane.Fit(InfoPane.HintText, 39) + "\n", Output);
+        Assert.Contains(Rule(40) + "\n" + Titled(InfoPane.Title + " │ One · Two · Three ") + "\n \nfirst\n" + Rule(40) + "\n" + MenuFilter.Fitted(InfoPane.HintText, 39) + "\n", Output);
         Assert.False(pane.OverlayOpen);
         Assert.EndsWith(Rule(40) + "\n› \n" + Rule(40) + "\nidle", Output);
     }
@@ -69,11 +69,24 @@ public class InfoPaneTests : IDisposable
 
         await new InfoPane(pane, Source()).ShowAsync("/screen list", [Tab("/screen list", "Monitors:")], 0, CancellationToken.None);
 
-        Assert.Contains(Rule(40) + "\n" + Titled("/screen list") + "\n \nMonitors:\n" + Rule(40) + "\n" + ScreenPane.Fit(InfoPane.SingleTabHintText, 39) + "\n", Output);
+        Assert.Contains(Rule(40) + "\n" + Titled("/screen list") + "\n \nMonitors:\n" + Rule(40) + "\n" + MenuFilter.Fitted(InfoPane.SingleTabHintText, 39) + "\n", Output);
         Assert.DoesNotContain("/screen list   /screen list", Output);
         Assert.Single(_built);   // built once: the keys drew nothing again
         Assert.Equal("↑/↓ PgUp/PgDn = scroll · type = find · Esc = close", InfoPane.SingleTabHintText);   // the find since 2026-10-07
         Assert.Equal("↑/↓ PgUp/PgDn = scroll · ←/→ = tabs · type = find · Esc = close", InfoPane.HintText);
+    }
+
+    /// <summary>The counter stands in the content's margin (2026-12-20), and a click on its arrows pages from there.</summary>
+    [Fact]
+    public async Task TheMoreRow_StandsInTheMargin()
+    {
+        using var pane = Pane();
+        pane.Show();
+        _console.Input.PushKey(Keys.Escape);
+
+        await new InfoPane(pane, Source()).ShowAsync(InfoPane.Title, [Tab("One", string.Join('\n', Enumerable.Range(1, 40).Select(i => "line" + i)))], 0, CancellationToken.None);
+
+        Assert.Matches(@"\n" + MenuPane.NoPointer + @" ▼ 1–\d+ of 40\n", Output);
     }
 
     [Fact]
@@ -307,7 +320,7 @@ public class InfoPaneTests : IDisposable
 
         await new InfoPane(pane, keys).ShowAsync(InfoPane.Title, [Tab("Long", Numbered(20))], 0, CancellationToken.None);
 
-        Assert.Contains("\nline6\nline7\nline8\nline9\nline10\n" + MenuPane.MoreHint(5, 5, 20) + "\n", Output);
+        Assert.Contains("\nline6\nline7\nline8\nline9\nline10\n" + MenuPane.NoPointer + MenuPane.MoreHint(5, 5, 20) + "\n", Output);
         Assert.Contains("\nline1\n", Output);   // the first page drew before the page down
     }
 
@@ -490,7 +503,7 @@ public class InfoPaneTests : IDisposable
 
         await new InfoPane(pane, Source()).ShowAsync(InfoPane.Title, [Tab("Long", Numbered(20))], 0, CancellationToken.None);
 
-        Assert.Contains("\nline1\nline2\nline3\nline4\nline5\n" + MenuPane.MoreHint(0, 5, 20) + "\n" + Rule(40) + "\n" + ScreenPane.Fit(InfoPane.SingleTabHintText, 39) + "\n", Output);   // one tab: nothing to switch (2026-10-04)
+        Assert.Contains("\nline1\nline2\nline3\nline4\nline5\n" + MenuPane.NoPointer + MenuPane.MoreHint(0, 5, 20) + "\n" + Rule(40) + "\n" + MenuFilter.Fitted(InfoPane.SingleTabHintText, 39) + "\n", Output);   // one tab: nothing to switch (2026-10-04)
         Assert.DoesNotContain("line6", Output);
     }
 
@@ -520,7 +533,7 @@ public class InfoPaneTests : IDisposable
         int e = Output.LastIndexOf("\nline1\nline2\nline3\nline4\nline5\n", StringComparison.Ordinal);
         Assert.True(0 < a && a < b && b < c && c < d && d < e, Output);
         // The more row stays on every page, the last one included: there it points up alone, at the last five (2026-10-04).
-        Assert.Contains("\nline20\n" + MenuPane.MoreHint(15, 5, 20) + "\n", Output);
+        Assert.Contains("\nline20\n" + MenuPane.NoPointer + MenuPane.MoreHint(15, 5, 20) + "\n", Output);
     }
 
     [Fact]
@@ -579,7 +592,7 @@ public class InfoPaneTests : IDisposable
 
         await new InfoPane(pane, Source()).ShowAsync(InfoPane.Title, [Tab("Long", Numbered(20))], 0, CancellationToken.None);
 
-        Assert.Contains("\n \nline1\nline2\nline3\nline4\nline5\nline6\n" + MenuPane.MoreHint(0, 6, 20) + "\n" + Rule(40), Output);
+        Assert.Contains("\n \nline1\nline2\nline3\nline4\nline5\nline6\n" + MenuPane.NoPointer + MenuPane.MoreHint(0, 6, 20) + "\n" + Rule(40), Output);
         Assert.DoesNotContain("line7", Output);
     }
 
@@ -595,7 +608,7 @@ public class InfoPaneTests : IDisposable
         await new InfoPane(pane, Source()).ShowAsync(InfoPane.Title, [Tab("Long", Numbered(20)), Tab("Short", "brief")], 0, CancellationToken.None);
 
         Assert.Equal(["Long", "Short", "Short"], _built);   // End draws from the lines built at the open (2026-10-03)
-        Assert.Contains(Titled(InfoPane.Title + " │ Long · Short ") + "\n \nbrief\n \n \n \n \n \n" + Rule(40) + "\n" + ScreenPane.Fit(InfoPane.HintText, 39) + "\n", Output);
+        Assert.Contains(Titled(InfoPane.Title + " │ Long · Short ") + "\n \nbrief\n \n \n \n \n \n" + Rule(40) + "\n" + MenuFilter.Fitted(InfoPane.HintText, 39) + "\n", Output);
         Assert.EndsWith(Rule(40) + "\n› \n" + Rule(40) + "\nidle", Output);
     }
 
@@ -891,8 +904,8 @@ public class InfoPaneTests : IDisposable
         Assert.Equal(["Two", "One", "chk", "One", "chk", "Two"], _built);   // the open measures One, never the toggle
         Assert.Contains(Titled(InfoPane.Title + " │ One · Two │ chk ", 60), Output);
         Assert.Contains("\nchecked\n", Output);
-        Assert.Contains(ScreenPane.Fit(InfoPane.ToggleHint('k', "check", cells: 59), 59), Output);   // the scroll lead left out at 60 columns
-        Assert.Contains(ScreenPane.Fit(InfoPane.HintText, 59), Output);
+        Assert.Contains(MenuFilter.Fitted(InfoPane.ToggleHint('k', "check", cells: 59), 59), Output);   // the scroll lead left out at 60 columns
+        Assert.Contains(MenuFilter.Fitted(InfoPane.HintText, 59), Output);
         Assert.False(pane.OverlayOpen);
     }
 
@@ -990,7 +1003,7 @@ public class InfoPaneTests : IDisposable
 
         Assert.Same(Buttons[1], info.Pressed);
         Assert.False(pane.OverlayOpen);
-        Assert.Contains(ScreenPane.Fit(InfoPane.ButtonsHint([('e', "on/off"), ('r', "lan/local")], cells: 59), 59), Output);
+        Assert.Contains(MenuFilter.Fitted(InfoPane.ButtonsHint([('e', "on/off"), ('r', "lan/local")], cells: 59), 59), Output);
 
         pane.Show();
         int column = InfoPane.TabStripLayout(InfoPane.Title, ["One", "Two", "enabled", "lan"], 60).Places[2].Column;

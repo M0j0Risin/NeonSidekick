@@ -52,7 +52,7 @@ Elsewhere:
 | `/splash view`, `/splash thumbs` | The picture viewer or thumbnail browser on the profile's `images\splash` folder (the built-in pictures while it's empty). |
 | `/splash purge` | Deletes the profile's splash pictures after a yes, per *File › Delete to Recycle bin*; the built-ins show again. |
 | `/compact`, `/compact focus <text>` | Shrinks the context (*Model › Compact end-turn*); a focus tells the summary what to keep. |
-| `/compact auto [50–99\|off]` | Sets *Model › Auto compact (%)*; alone, opens its row. |
+| `/compact auto [50–99\|off]` | Sets *Model › Auto compact*; alone, opens its row. |
 | `/rewind [<n>]` | After a yes, drops an earlier message and all after it from the conversation and stored session, its text back on the input row. If those turns changed files, it asks **Conversation and files** or **Conversation only**. |
 | `/rewind [<n>] files` | The same with **Conversation and files** chosen: those turns' file changes go back too ([what's covered](TOOLS.md#undoing-file-changes)). |
 | `/undo [<n>]` | After a yes, puts back the files the last turn (or *n* turns) changed; the conversation stays, and your next message tells the model. No redo. |
@@ -209,7 +209,7 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/camera`, `/camera snap` | Opens the camera pane to take a photo, or takes one at once, onto the input line. See [Camera](#camera). |
 | `/camera list`, `/camera use <n>\|<name>` | Lists the cameras, or picks one by number or name (*Camera › Device*). |
 | `/camera live` | Shows the camera in the [camera window](INTERFACE.md#the-camera-window) until you close it. |
-| `/camera watch [<seconds>\|off]` | Checks the camera every *Camera › Watch interval (s)* (or the 2–3600 seconds given); a changed picture goes with your next message. |
+| `/camera watch [<seconds>\|off]` | Checks the camera every *Camera › Watch interval* (or the 2–3600 seconds given); a changed picture goes with your next message. |
 | `/camera off` | Ends live view and watch mode. |
 | `/camera browse`, `/screen browse`, `/pasted browse`, `/render browse`, `/ha stills browse` | That folder's pictures in the picture pane, as `/view <folder>`. |
 | `/camera view`, `/camera thumbs`, `/camera purge` | The picture viewer or thumbnail browser on the profile's `images\camera` folder, or deletes everything in it. |
@@ -603,7 +603,7 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 `/cmd <command>` runs your line in the working directory, as the model's `run_command` would.
 
 * **The same checks:** *Shell policy* `off` refuses it, the shell police refuse what they always refuse, and under `ask` a line not on *Shell › Allowed commands* asks. It also runs under the job limits, the watch and *Shell › Isolation*; for an uncontained shell (remote git over SSH, a local dev server), use `/terminal`.
-* **Time:** *Shell › Default timeout (s)*, at most *Shell › Max timeout (s)*. Esc stops the line and all it started.
+* **Time:** *Shell › Default timeout*, at most *Shell › Max timeout*. Esc stops the line and all it started.
 * **Output** past *Shell › Output max chars* isn't drawn; all of it goes to a log in the working directory's `.neon\shell` folder.
 * **The model sees it**, tagged `[I ran in the shell (<shell>)]` and `[shell output]`. Plan mode doesn't stop `/cmd`.
 * **In the background,** `/cmd --bg` gives the chat back at once, with no timeout, up to 16 at a time; Ctrl+K twice in its process window stops it. Closing the app stops it and all it started, even after a crash (on a Mac, see [Shell](TOOLS.md#shell)).
@@ -698,7 +698,7 @@ A favorite points at a picture's file, never copies it. Favorites and categories
 * **Marking:** F in the [picture viewer](INTERFACE.md#the-picture-viewer) or [thumbnail browser](INTERFACE.md#the-thumbnail-browser), the [picture menu](INTERFACE.md#the-picture-menu)'s rows, `/favorites add`, or ☆ on the [Web UI](INTERFACE.md#pictures). A temporary copy can't be marked: save it first.
 * **Kept safe:** Del, the purges, the model's `delete` and a private conversation's end skip a favorite (unmark it first). While the favorites can't be read, nothing is deleted. Clearing only unmarks.
 * **Missing:** a file moved or renamed outside the app shows as missing; *find missing* (**⋯ more** on the pane) looks in the working and images folders by name and contents.
-* **Attaching** takes up to *File view image max (per call)* and says how the set fits *Model › Max images* and *Model › Max images (MB)*. A camera photo or screenshot follows *Camera › Keep in sessions* or *Screen › Keep in sessions*.
+* **Attaching** takes up to *File view image max (per call)* and says how the set fits *Model › Max images* and *Model › Max images size*. A camera photo or screenshot follows *Camera › Keep in sessions* or *Screen › Keep in sessions*.
 * **A pin** sends the set as it was pinned; after changing the category, pin it again. It is saved with the session; `/new`, `/clear` and a profile switch drop it. The Claude Code server gets it once.
 * **Copying a set** from the pane asks first, naming the working folder; `/favorites copy` doesn't ask.
 * **Suggest** (**⋯ more** on the pane) asks a model that sees pictures for categories (on All, for the favorites in none), then asks you per picture.

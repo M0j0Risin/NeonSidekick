@@ -141,10 +141,10 @@ internal sealed partial class SettingsMenu
 
     /// <summary>How the menu shows <see cref="AppSettingsData.AdvisorMaxToolIterations"/>: <c>none</c> for 0. Pinned.</summary>
     public static string AdvisorIterations(int value) =>
-        value <= 0 ? "none (text only)" : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " round trip" : " round trips");
+        value <= 0 ? "none (text only)" : value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " round trip" : " round trips");
 
     /// <summary>How the menu shows <see cref="AppSettingsData.AdvisorThreadPairs"/>. Pinned.</summary>
-    public static string AdvisorPairs(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " question" : " questions");
+    public static string AdvisorPairs(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " question" : " questions");
 
     public static readonly string AdvisorCallsRangeError =
         "must be " + AppSettingsData.MinAdvisorCallsPerTurn.ToString(CultureInfo.InvariantCulture) + " to " + AppSettingsData.MaxAdvisorCallsPerTurn.ToString(CultureInfo.InvariantCulture) + " calls";
@@ -283,7 +283,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.AdvisorContext.Trim().ToLowerInvariant())), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -299,7 +299,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.FindIndex(names, n => string.Equals(n, saved.AdvisorEmbedded, StringComparison.OrdinalIgnoreCase))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -344,11 +344,6 @@ internal sealed partial class SettingsMenu
             };
             if (await PickListToggleAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { Row: var pickedRow } pick)
             {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
                 return changed;
             }
 

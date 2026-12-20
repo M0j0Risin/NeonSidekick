@@ -21,7 +21,7 @@ namespace NeonSidekick.App;
 /// </summary>
 internal sealed class MacLogMenu
 {
-    public const string Keys = "Enter = open · ←/→ logs · Alt + r refresh · m more · " + MenuFilter.TypeAndCloseKeys;
+    public const string Keys = "Enter = open · ←/→ = tabs · Alt + r refresh · m more · " + MenuFilter.TypeAndCloseKeys;
 
     /// <summary>The page's title. Pinned.</summary>
     public const string Title = EventLogMenu.Title + " · " + MacLogText.OnThisMacWords;
@@ -307,6 +307,12 @@ internal sealed class MacLogMenu
             if (EventLogMenu.DayLine(row.Time, zone) is var line && line != day)
             {
                 day = line;
+                if (rows.Count > 0)
+                {
+                    rows.Add("");   // a blank row over a heading that follows rows (2026-12-20)
+                    behind.Add(null);
+                }
+
                 headings.Add(rows.Count);
                 rows.Add(SectionRule.Markup(line));
                 behind.Add(null);

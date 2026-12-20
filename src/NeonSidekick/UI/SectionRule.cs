@@ -30,11 +30,16 @@ internal sealed class SectionRule : IRenderable
     // The gradient rules' stops as the heading was built (2026-11-01, Theme.RuleStops; null = flat), for the same reason.
     private readonly Color[]? _stops = Theme.RuleStops;
 
+    // The cursor rests on the heading (2026-12-20): the pointer in place of the lead, so the label stays where it was, on the cursor's background.
+    private readonly bool _cursor;
+
     /// <param name="markup">What <see cref="Markup(string, string?, string?)"/> built.</param>
-    public SectionRule(string markup)
+    /// <param name="cursor">The list's cursor is on it (<see cref="MenuPage.HeadingStops"/>): drawn as a cursor's row.</param>
+    public SectionRule(string markup, bool cursor = false)
     {
         ArgumentNullException.ThrowIfNull(markup);
         _head = new FittedMarkup(markup);
+        _cursor = cursor;
     }
 
     /// <summary>
@@ -104,7 +109,27 @@ internal sealed class SectionRule : IRenderable
             }
         }
 
-        return segments;
+        return _cursor ? Pointed(segments) : segments;
+    }
+
+    /// <summary>The heading as the cursor's row: <see cref="MenuPane.Pointer"/> over the <see cref="Lead"/>'s cells, every segment on the highlight's background.</summary>
+    private static List<Segment> Pointed(List<Segment> segments)
+    {
+        var background = Theme.MenuHighlight.Background;
+        var row = new List<Segment>(segments.Count + 1) { new(MenuPane.Pointer, Theme.MenuHighlight) };
+        int skip = Lead.Length;
+        foreach (var segment in segments)
+        {
+            string text = segment.Text;
+            int cut = Math.Min(skip, text.Length);
+            skip -= cut;
+            if (cut < text.Length)
+            {
+                row.Add(new Segment(text[cut..], new Style(segment.Style.Foreground, background, segment.Style.Decoration), segment.Link));
+            }
+        }
+
+        return row;
     }
 
     /// <summary>The first segment's leading rule glyphs, up to <see cref="Lead"/>'s cells, in <paramref name="stops"/>' colors when it is in the rule's style.</summary>

@@ -388,12 +388,18 @@ internal static class NeonHelp
             return byOldName;
         }
 
+        // The name as asked first, then without a unit the question carries (2026-12-20: the rows' names lost theirs, "Request timeout (s)").
+        return NamedBy(wanted) is { Count: > 0 } found ? found : NamedBy(Squash(WithoutUnit(q)));
+    }
+
+    private static List<SettingsField> NamedBy(string wanted)
+    {
         // A trailing s let go too (2026-12-12): a bare "checkpoint" names File › Checkpoints and Plans › Checkpoint alike, as it did while neither label was one word.
         static string Singular(string s) => s.Length > 3 && s.EndsWith('s') ? s[..^1] : s;
         bool Is(string name) => Squash(name) == wanted || Squash(WithoutUnit(name)) == wanted || Singular(Squash(name)) == Singular(wanted);
         return HelpLocation.Rows.Where(r => (Is(r.Label) && !HelpLocation.IsPlainWord(r.Field)) || Is((r.Menu ?? r.Tab) + " " + r.Label)
             || (HelpLocation.OldName(r.Field) is { } old && (Is(old) || Is((r.Menu ?? r.Tab) + " " + old)))
-            || (string.Equals(r.Menu ?? r.Tab, SettingsMenu.LlmTabTitle, StringComparison.Ordinal) && Is("LLM " + r.Label))).Select(r => r.Field).ToList();
+            || (string.Equals(r.Menu ?? r.Tab, SettingsMenu.LlmTabTitle, StringComparison.Ordinal) && (Is("LLM " + r.Label) || (HelpLocation.OldName(r.Field) is { } worn && Is("LLM " + worn))))).Select(r => r.Field).ToList();
     }
 
     /// <summary>Every setting whose name holds <paramref name="q"/> (three letters or more, at most <see cref="HelpText.MaxMatches"/>, the shortest name first): step 13.</summary>

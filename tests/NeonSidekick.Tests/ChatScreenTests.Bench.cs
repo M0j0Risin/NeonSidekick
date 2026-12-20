@@ -545,8 +545,8 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains(BenchText.Deleted(1), output, StringComparison.Ordinal);
-        int last = output.LastIndexOf(InfoPane.StopPointer, StringComparison.Ordinal);
-        string line = output[last..].Split('\n')[0];
+        // The pane's last cursor row: the completion list under the typed /exit has the same pointer (2026-12-20).
+        string line = output.Split('\n').Last(l => l.StartsWith(InfoPane.StopPointer, StringComparison.Ordinal) && !l.StartsWith(InfoPane.StopPointer + "/", StringComparison.Ordinal));
         Assert.Contains("gemma", line, StringComparison.Ordinal);   // the first row, not qwen's, which took llama's place
         Assert.DoesNotContain("qwen", line, StringComparison.Ordinal);
     }

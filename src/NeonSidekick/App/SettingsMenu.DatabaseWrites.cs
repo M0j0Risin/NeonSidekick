@@ -27,7 +27,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, at, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index || index >= values.Length)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string value = values[index];
@@ -68,11 +68,6 @@ internal sealed partial class SettingsMenu
             var picked = await PickChecklistAsync(page, Math.Min(cursor, kinds.Length - 1), cancellationToken, DefaultChecklistButtons).ConfigureAwait(false);
             if (picked is not { } pick)
             {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
                 return changed;
             }
 

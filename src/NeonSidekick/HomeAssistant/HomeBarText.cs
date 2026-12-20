@@ -349,10 +349,10 @@ public static class HomeBarText
     public const string OtherTab = "Other";
 
     /// <summary>The bar tab's hint: the move keys.</summary>
-    public const string BarHint = "Shift+↑↓ = move · Shift+←→ = side · Shift+Home/End = top/bottom · Del = remove · Enter = more · Esc = close";
+    public const string BarHint = "Shift+↑/↓ = move · Shift+←/→ = side · Shift+Home/End = ends · Del = remove · Enter = more · ←/→ = tabs · Esc = close";
 
     /// <summary>The other tabs' hint, before the filter's keys.</summary>
-    public const string PickHint = "Space / Enter = add or remove";
+    public const string PickHint = "Enter / Space = add or remove · ←/→ = tabs";
 
     /// <summary>A tab with nothing of its kind.</summary>
     public const string NothingHere = "Home Assistant has nothing of this kind";
@@ -361,7 +361,7 @@ public static class HomeBarText
     public static string Lights(int count) => count == 1 ? "1 light" : count.ToString(CultureInfo.InvariantCulture) + " lights";
 
     /// <summary>The bar tab with nothing on it.</summary>
-    public const string EmptyBar = "Nothing yet: add rooms and devices from the other tabs";
+    public const string EmptyBar = "Nothing yet: add rooms and devices from the other tabs.";
 
     /// <summary>A heading for entities that have no area.</summary>
     public const string NoArea = "No area";
@@ -427,7 +427,7 @@ public static class HomeBarText
     public const string Cooler = "Cooler";
 
     /// <summary>A room pane's hint. Pinned.</summary>
-    public const string RoomKeys = "Space = switch · Enter = its actions · Esc = close";
+    public const string RoomKeys = "Space = on/off · Enter = its actions · Esc = close";
 
     /// <summary>A brightness step's label.</summary>
     public static string Brightness(int percent) => "Brightness " + percent.ToString(CultureInfo.InvariantCulture) + "%";

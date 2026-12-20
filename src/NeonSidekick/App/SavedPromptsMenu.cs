@@ -13,7 +13,7 @@ namespace NeonSidekick.App;
 /// click or the key): to draft (the old pick, the prompt on the draft line to edit first, <see cref="SavedPromptPick.ToDraft"/>), add
 /// (typed on the input row, one line), save draft (the chat draft as it stands, line breaks kept and pictures dropped; the screen hands it
 /// in), edit (a one-line prompt on the input row, a longer one in the draft editor, which closes the pane around its wait and opens it
-/// again on the same prompt), remove (after a yes; <c>r</c> since 2026-10-16) and clear all (after a yes, then the pane closes with its
+/// again on the same prompt), remove (after a yes; <c>d</c>) and clear all (after a yes, then the pane closes with its
 /// answer on the transcript). The order is the user's: <see cref="MenuPage.Moves"/> while nothing is typed; Delete removes, while a filter
 /// shows part of the list too (<see cref="MenuPage.Removes"/>, 2026-10-16). An empty list shows one dim row under the same buttons, so add
 /// and save draft work on it. <c>BrowserLinksMenu</c>'s shape throughout.
@@ -119,7 +119,7 @@ internal sealed class SavedPromptsMenu
                 int numberWidth = SavedPromptText.NumberWidth(prompts.Count);
                 List<string> rows = empty ? [Theme.DimMarkup(SavedPromptText.EmptyRow)]
                     : shown.Count == 0 ? [MenuFilter.NoMatchRow(filter)]
-                    : shown.Select(i => Markup.Escape(SavedPromptText.PaneRow(i + 1, prompts[i], numberWidth))).ToList();
+                    : shown.Select(i => Markup.Escape(SavedPromptText.PaneRow(i + 1, prompts[i], numberWidth, _pane.ListWidth(side: false) + 1 - TextCells.Width(MenuPane.NoPointer)))).ToList();
                 int at = on is null ? -1 : shown.FindIndex(i => prompts[i].Id == on);
                 int cursor = at >= 0 ? at : Math.Clamp(stood, 0, Math.Max(0, rows.Count - 1));
                 var page = new MenuPage(SavedPromptText.PaneTitle, rows, MenuFilter.Hint(SavedPromptText.PaneKeys, filter))

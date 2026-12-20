@@ -176,11 +176,6 @@ internal sealed partial class SettingsMenu
             var picked = await PickChecklistAsync(page, Math.Min(cursor, containers.Count - 1), cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
                 return changed;
             }
 
@@ -224,11 +219,6 @@ internal sealed partial class SettingsMenu
             var page = new MenuPage(Crumb(title), ruled.Rows, _pane.Enabled ? ForbiddenPaneKeys : ForbiddenKeys) { Headings = ruled.Headings, Footer = (_, row) => ruled.ItemOf(row) is var at && at > 0 && at <= words.Count ? new MenuFooter(words[at - 1], DockerWordNote) : null };
             if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken, ForbiddenButtons).ConfigureAwait(false) is not { } pick)
             {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
                 return changed;
             }
 

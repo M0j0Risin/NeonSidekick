@@ -17,7 +17,7 @@ namespace NeonSidekick.App;
 internal sealed partial class SettingsMenu
 {
     /// <summary>The schema checklist's hint: <see cref="ToggleKeys"/> with the move keys and Continue. Pinned.</summary>
-    public const string WizardSchemaKeys = "Enter / Space = on or off · Shift+↑↓, Shift+Home/End = move · a = all · n = none · Continue = next · Esc = back";
+    public const string WizardSchemaKeys = "Enter / Space = on/off · Shift+↑/↓, Shift+Home/End = move · a = all · n = none · Continue = next · Esc = back";
 
     /// <summary>The checklist's last row, which goes on to the next step.</summary>
     public const string WizardSchemaContinueRow = "Continue";

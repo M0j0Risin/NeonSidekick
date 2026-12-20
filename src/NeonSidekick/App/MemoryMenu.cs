@@ -54,6 +54,9 @@ internal sealed class MemoryMenu
 
     /// <summary>The list's hint on a console without the pane (no title row, so no add; no filter). Pinned.</summary>
     public const string PlainKeys = "Enter = choose · Esc = close";
+    /// <summary>The empty list's row (2026-12-20: a sentence, as every pane's; <see cref="EmptyNotice"/> is the printed line). Pinned.</summary>
+    public const string EmptyRow = "Nothing is remembered yet.";
+
     public const string EmptyNotice = "(" + NoticeGlyphs.Memory + "nothing remembered)";   // the disk since 2026-09-22
 
     /// <summary>
@@ -64,7 +67,7 @@ internal sealed class MemoryMenu
     public static string ListKeys(bool any, bool tabs, bool remember, bool mode)
     {
         string alt = MenuFilter.AltKeys([.. remember ? new[] { (RememberKey, "remember") } : [], .. mode ? new[] { (ModeKey, "mode") } : []]);
-        string head = (any ? "Enter = choose · " : "") + (any && tabs ? "←/→ tabs · " : "") + (alt.Length > 0 ? alt + " · " : "");
+        string head = (any ? "Enter = choose · " : "") + (any && tabs ? "←/→ = tabs · " : "") + (alt.Length > 0 ? alt + " · " : "");
         return head + (any ? MenuFilter.TypeAndCloseKeys : MenuPane.EmptyKeys);
     }
 
@@ -351,7 +354,7 @@ internal sealed class MemoryMenu
         string keys = ListKeys(entries.Count > 0, folder is not null, remember, HasSwitch);
         if (entries.Count == 0)
         {
-            return new ListView(new MenuPage(Title, [Theme.DimMarkup(EmptyNotice)], keys) { Placeholder = true, Buttons = buttons }, [entries], mode);
+            return new ListView(new MenuPage(Title, [Theme.DimMarkup(EmptyRow)], keys) { Placeholder = true, Buttons = buttons }, [entries], mode);
         }
 
         var lists = new List<IReadOnlyList<MemoryEntry>>();

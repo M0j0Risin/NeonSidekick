@@ -22,9 +22,9 @@ internal sealed partial class SettingsMenu
 
     public const string HostListKeys = "Enter = add or remove · Esc = back";
 
-    /// <summary>A host list's value: <c>(empty)</c>, or how many entries. Pinned.</summary>
+    /// <summary>A host list's value: <see cref="EmptyListLabel"/>, or how many entries. Pinned.</summary>
     public static string HostListValue(IReadOnlyList<string> hosts) =>
-        hosts.Count == 0 ? "(empty)" : hosts.Count.ToString(CultureInfo.InvariantCulture) + (hosts.Count == 1 ? " entry" : " entries");
+        hosts.Count == 0 ? EmptyListLabel : hosts.Count.ToString("N0", CultureInfo.InvariantCulture) + (hosts.Count == 1 ? " entry" : " entries");
 
     public static string HostAddedNotice(SettingsField field, string entry) => FieldName(field) + ": " + entry + " added";
 
@@ -45,6 +45,8 @@ internal sealed partial class SettingsMenu
     public static string NetworkReachLabel(string name) => Markup.Escape(name.PadRight(13)) + Theme.DimMarkup(NetworkToolsReach.Describe(name));
 
     /// <summary>The value column of every admin field.</summary>
+    private static string Counted(int count, string noun) => count.ToString("N0", CultureInfo.InvariantCulture) + " " + noun + (count == 1 ? "" : "s");
+
     public static string AdminFieldValue(SettingsField field, AppSettingsData data, string profileDirectory)
     {
         string home = Profiles.HomeOf(profileDirectory);
@@ -52,18 +54,18 @@ internal sealed partial class SettingsMenu
         {
             SettingsField.NetworkTools => OnOff(data.NetworkTools),
             SettingsField.NetworkToolsReach => string.IsNullOrWhiteSpace(data.NetworkToolsReach) ? NetworkToolsReach.Default : data.NetworkToolsReach,
-            SettingsField.NetworkMaxHostsPerTurn => data.NetworkMaxHostsPerTurn.ToString(CultureInfo.InvariantCulture),
-            SettingsField.NetworkMaxPortsPerTurn => data.NetworkMaxPortsPerTurn.ToString(CultureInfo.InvariantCulture),
-            SettingsField.NetworkAllowedHosts => HostListValue(data.NetworkAllowedHosts) + (data.NetworkAllowedHosts.Count == 0 ? " (anything the reach admits)" : ""),
+            SettingsField.NetworkMaxHostsPerTurn => Counted(data.NetworkMaxHostsPerTurn, "host"),
+            SettingsField.NetworkMaxPortsPerTurn => Counted(data.NetworkMaxPortsPerTurn, "port"),
+            SettingsField.NetworkAllowedHosts => data.NetworkAllowedHosts.Count == 0 ? "(any the reach admits)" : HostListValue(data.NetworkAllowedHosts),
             SettingsField.NetworkDeniedHosts => HostListValue(data.NetworkDeniedHosts),
             SettingsField.ServiceTools => OnOff(data.ServiceTools),
             SettingsField.ServiceWrites => OnOff(data.ServiceWrites),
-            SettingsField.ServiceComputersOffered => ComputersOfferedValue(data.ServiceComputersOffered, ServiceConfigFile.Family.LoadCatalog(profileDirectory, home)) + OfferedSuffix,
+            SettingsField.ServiceComputersOffered => OfferedRowValue(ComputersOfferedValue(data.ServiceComputersOffered, ServiceConfigFile.Family.LoadCatalog(profileDirectory, home))),
             SettingsField.TaskTools => OnOff(data.TaskTools),
             SettingsField.TaskWrites => OnOff(data.TaskWrites),
-            SettingsField.TaskComputersOffered => ComputersOfferedValue(data.TaskComputersOffered, TaskConfigFile.Family.LoadCatalog(profileDirectory, home)) + OfferedSuffix,
+            SettingsField.TaskComputersOffered => OfferedRowValue(ComputersOfferedValue(data.TaskComputersOffered, TaskConfigFile.Family.LoadCatalog(profileDirectory, home))),
             SettingsField.DirectoryTools => OnOff(data.DirectoryTools),
-            SettingsField.DirectoryDomainsOffered => DirectoryOfferedValue(data.DirectoryDomainsOffered, DirectoryConfigFile.LoadCatalog(profileDirectory, home, DomainJoin.Current), IsJoined(DomainJoin.Current)) + OfferedSuffix,
+            SettingsField.DirectoryDomainsOffered => OfferedRowValue(DirectoryOfferedValue(data.DirectoryDomainsOffered, DirectoryConfigFile.LoadCatalog(profileDirectory, home, DomainJoin.Current), IsJoined(DomainJoin.Current))),
             _ => "",
         };
     }
@@ -95,7 +97,7 @@ internal sealed partial class SettingsMenu
         int current = Math.Max(0, names.ToList().IndexOf(saved.NetworkToolsReach?.Trim().ToLowerInvariant() ?? NetworkToolsReach.Default));
         if (await PickAsync(page, current, cancellationToken).ConfigureAwait(false) is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -109,7 +111,7 @@ internal sealed partial class SettingsMenu
         var result = await EditTextAsync(field, page, row, EditableValue(field, saved), allowEmpty: false, cancellationToken).ConfigureAwait(false);
         if (result is not InputResult.Submitted submitted)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         bool hosts = field == SettingsField.NetworkMaxHostsPerTurn;
@@ -153,11 +155,6 @@ internal sealed partial class SettingsMenu
             var page = new MenuPage(Crumb(title), ruled.Rows, HostListKeys) { Headings = ruled.Headings };
             if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { Row: var pickedRow } pick)
             {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
                 return changed;
             }
 

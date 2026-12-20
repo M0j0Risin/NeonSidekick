@@ -19,9 +19,12 @@ internal sealed class FittedLine : IRenderable
     private readonly Style _style;
     private readonly int _leadCells;
     private readonly Style? _leadStyle;
+    private readonly bool _fill;
 
-    public FittedLine(string text, Style style, int leadCells = 0, Style? leadStyle = null)
+    /// <param name="fill">The rest of the row filled in <paramref name="style"/>, to the width it is drawn at (2026-12-20: a list's cursor row).</param>
+    public FittedLine(string text, Style style, int leadCells = 0, Style? leadStyle = null, bool fill = false)
     {
+        _fill = fill;
         _text = text ?? throw new ArgumentNullException(nameof(text));
         _style = style;
         _leadCells = Math.Max(0, leadCells);
@@ -39,6 +42,11 @@ internal sealed class FittedLine : IRenderable
         }
 
         string fitted = ScreenPane.Fit(_text, maxWidth);
+        if (_fill && maxWidth < int.MaxValue && maxWidth - TextCells.Width(fitted) is > 0 and var room)
+        {
+            fitted += new string(' ', room);
+        }
+
         if (_leadStyle is not { } leadStyle || _leadCells == 0)
         {
             return [new Segment(fitted, _style)];

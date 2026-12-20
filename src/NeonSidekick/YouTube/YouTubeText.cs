@@ -671,22 +671,16 @@ public static class YouTubeText
     /// The saved-videos pane's hint row (type to filter since 2026-10-07; <c>c = clear all</c> for <c>d = remove</c> on 2026-10-08, and
     /// later that day both, the user's ask; the move keys and a filter's Shift on 2026-10-13, the user's ask). Pinned.
     /// </summary>
-    public const string SavedKeys = "Enter = play · Shift+↑↓ = move · Alt + d remove · c clear all · " + UI.MenuFilter.TypeAndCloseKeys;
+    public const string SavedKeys = "Enter = play · Shift+↑/↓ = move · Alt + d remove · c clear all · " + UI.MenuFilter.TypeAndCloseKeys;
 
     /// <summary>
-    /// A list's remove button: the highlighted row taken off after a yes/no (the skills' version list's; the saved-videos pane's until
-    /// 2026-10-08, which has <see cref="RemoveSelectedButton"/> since). Two spaces after the glyph, as <c>ProcessMenu.KillButton</c>'s:
+    /// A list's remove button: the highlighted row taken off after a yes/no (the skills' version list's, the saved-videos pane's, which said
+    /// <c>remove selected</c> from 2026-10-08 to 2026-12-20). Two spaces after the glyph, as <c>ProcessMenu.KillButton</c>'s:
     /// Windows Terminal draws ✖ two cells wide over the one space after it.
     /// </summary>
     public const string RemoveButton = "✖  remove";
 
-    /// <summary>
-    /// The saved-videos pane's remove (2026-10-08, the user's ask and word: back beside clear all the same day it went): the highlighted
-    /// video taken off after a yes/no. Pinned.
-    /// </summary>
-    public const string RemoveSelectedButton = "✖  remove selected";
-
-    /// <summary>The key that is <see cref="RemoveSelectedButton"/>.</summary>
+    /// <summary>The key that is <see cref="RemoveButton"/>.</summary>
     public const char RemoveKey = 'd';
 
     /// <summary>The search picker's title-row button: the highlighted hit saved without playing it. Pinned.</summary>

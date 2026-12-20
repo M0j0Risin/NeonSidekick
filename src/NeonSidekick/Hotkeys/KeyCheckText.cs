@@ -17,9 +17,25 @@ public static class KeyCheckText
 
     public const string Category = "Keys";
 
-    /// <summary>The info pane's label and its one tab's title.</summary>
-    public const string Label = "Key check";
+    /// <summary>The info pane's label, its icon with the two spaces <see cref="ToggleTitle"/> needs (2026-12-20), and its one tab's title.</summary>
+    public const string Label = "⌨  Key check";
     public const string TabTitle = "Chords";
+
+    /// <summary>
+    /// A key as the panes' footers write it (2026-12-20): <c>↑/↓</c> for <c>Up / Down</c>, <c>Ctrl+←/→</c>, <c>Del</c> for <c>Delete</c>. As drawn alone:
+    /// <see cref="App.KeyRow.Key"/> keeps the words, which <see cref="KeyCheck.Chords"/> splits into the chords it asks about. Pure.
+    /// </summary>
+    public static string Shown(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        string shown = key.Replace("Up / Down", "↑/↓", StringComparison.Ordinal).Replace("Left / Right", "←/→", StringComparison.Ordinal).Replace("Delete", "Del", StringComparison.Ordinal);
+        foreach (var (word, arrow) in ((string, string)[])[("+Left", "+←"), ("+Right", "+→"), ("+Up", "+↑"), ("+Down", "+↓")])
+        {
+            shown = shown.EndsWith(word, StringComparison.Ordinal) ? shown[..^word.Length] + arrow : shown;
+        }
+
+        return shown;
+    }
 
     /// <summary>
     /// The toggle on <c>/help</c>'s Keys tab (2026-10-12, the user's ask: a "key check" action at the top of the tab, pressed again

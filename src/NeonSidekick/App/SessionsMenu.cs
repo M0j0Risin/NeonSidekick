@@ -25,6 +25,9 @@ internal sealed class SessionsMenu
     public const string Keys = "Enter = open · " + MenuFilter.TypeAndCloseKeys;   // type to filter since 2026-10-07
     public const string RowKeys = SettingsMenu.PickKeys;
 
+    /// <summary>The empty list's row (2026-12-20: a sentence, as every pane's; <see cref="EmptyNotice"/> is the printed line). Pinned.</summary>
+    public const string EmptyRow = "No sessions yet.";
+
     public const string EmptyNotice = "(" + NoticeGlyphs.Session + "no sessions)";   // the balloon since 2026-09-22
 
     /// <summary>The dim note after the row of the conversation on screen.</summary>
@@ -93,15 +96,15 @@ internal sealed class SessionsMenu
     /// A list row: <c>#12  2026-09-18 14:05  12 turns</c> dim, the title, and <see cref="CurrentNote"/>
     /// dim after the conversation on screen. The id and the turns label are padded to
     /// <paramref name="idWidth"/> and <paramref name="turnsWidth"/> — the widest in the list shown
-    /// (<see cref="Widths"/>) — so <c>#3</c> and <c>1 turn</c> line up under <c>#12</c> and <c>5 turns</c>. <paramref name="here"/> (2026-11-21)
-    /// adds <see cref="SessionText.HereMark"/> dim for a session of the folder in force.
+    /// (<see cref="Widths"/>) — so <c>#3</c> and <c>1 turn</c> line up under <c>#12</c> and <c>5 turns</c>. <paramref name="elsewhere"/> (2026-12-20)
+    /// adds <see cref="Memory.MemoryText.OtherFolderMark"/> dim for a session of another folder: most are this folder's, which said so on each until then.
     /// </summary>
-    public static string RowMarkup(SessionSummary session, bool current, TimeZoneInfo zone, int idWidth = 0, int turnsWidth = 0, bool here = false)
+    public static string RowMarkup(SessionSummary session, bool current, TimeZoneInfo zone, int idWidth = 0, int turnsWidth = 0, bool elsewhere = false)
     {
         ArgumentNullException.ThrowIfNull(session);
         string row = Theme.DimMarkup(SessionText.Id(session.Id).PadRight(idWidth) + "  " + SessionText.Moment(session.UpdatedAt, zone) + "  " + SessionText.Turns(session.Turns).PadRight(turnsWidth)) + "  " + Markup.Escape(SessionText.DisplayTitle(session));
         row = current ? row + "  " + Theme.DimMarkup(CurrentNote) : row;
-        return here ? row + "  " + Theme.DimMarkup("· " + SessionText.HereMark) : row;
+        return elsewhere ? row + "  " + Theme.DimMarkup("· " + Memory.MemoryText.OtherFolderMark) : row;
     }
 
     /// <summary>The two column widths of a list: the widest id and the widest turns label in it.</summary>

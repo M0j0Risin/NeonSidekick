@@ -19,7 +19,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(names, current), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];

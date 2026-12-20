@@ -22,7 +22,7 @@ public static class FolderText
     public const char CollapseAllKey = '-';
 
     /// <summary>The hint row under the pane.</summary>
-    public const string Hint = "Enter = choose · Space = expand/collapse · - = collapse all · Esc = back";
+    public const string Hint = "Enter = choose · Space = expand · - = collapse all · Esc = back";
 
     /// <summary>A node with subfolders to show, or not yet read.</summary>
     public const string CollapsedGlyph = "▸";
@@ -58,10 +58,10 @@ public static class FolderText
     public const string MentionButton = "@ mention";
 
     /// <summary>🌳 Tree's hint (2026-12-05, the user's pick; Del = delete added 2026-12-08, review #94, 86 cells). Pinned.</summary>
-    public const string TreeHint = "Enter = open · Space = expand · +/- = all · Alt+M = mention · Del = delete · Esc = back";
+    public const string TreeHint = "Enter = open · Space = expand · +/- = all · Alt + m mention · Del = delete · Esc = close";
 
     /// <summary>💎 Vault's hint: <see cref="TreeHint"/> without the mention. Pinned.</summary>
-    public const string VaultHint = "Enter = open · Space = expand · +/- = all · Del = delete · Esc = back";
+    public const string VaultHint = "Enter = open · Space = expand · +/- = all · Del = delete · Esc = close";
 
     /// <summary>Alt+M or @ on the tree's root row (2026-12-06, review #50): the root has no name to mention. Pinned.</summary>
     public const string RootNoMention = "The top folder has no name to mention; pick a file or folder under it.";
@@ -97,7 +97,6 @@ public static class FolderText
     public const int IndentCells = 2;
 
     /// <summary>The transcript's line when the pane closes with nothing picked.</summary>
-    public const string KeptNotice = App.NoticeGlyphs.Folder + "Working directory kept.";   // the folder since 2026-09-22
 
     /// <summary>The transcript's line for <c>/cwd browse</c> with no pane to open (a redirected console).</summary>
     public const string NeedsPaneNotice = "/cwd browse needs the interactive screen.";

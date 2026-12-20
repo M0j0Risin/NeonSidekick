@@ -979,7 +979,7 @@ public class UsageContextTests
 
         var cells = pointed.Where(s => !s.IsLineBreak && !s.IsControlCode).ToList();
         Assert.All(cells, s => Assert.Equal(Theme.MenuHighlight.Background, s.Style.Background));
-        Assert.Equal(Width - 1, cells.Sum(s => TextCells.Width(s.Text)));
+        Assert.Equal(Width, cells.Sum(s => TextCells.Width(s.Text)));
         string text = string.Concat(cells.Select(s => s.Text));
         Assert.StartsWith(InfoPane.StopPointer, text, StringComparison.Ordinal);
         Assert.StartsWith(row.Label, text[InfoPane.StopPointer.Length..].TrimStart().TrimStart(UsageText.CollapsedMark).TrimStart(), StringComparison.Ordinal);
@@ -991,14 +991,14 @@ public class UsageContextTests
     public void Pointed_PadsToTheWidth_NeverPastIt()
     {
         // Rows start with their indent, which the pointer takes.
-        var full = new[] { new Spectre.Console.Rendering.Segment("  " + new string('x', 37)) };
-        Assert.Equal(39, InfoPane.Pointed(full, 40).Sum(s => TextCells.Width(s.Text)));
+        var full = new[] { new Spectre.Console.Rendering.Segment("  " + new string('x', 38)) };
+        Assert.Equal(40, InfoPane.Pointed(full, 40).Sum(s => TextCells.Width(s.Text)));
         Assert.Equal(2, InfoPane.Pointed(full, 40).Count);   // the pointer and the row, no pad
         var wide = new[] { new Spectre.Console.Rendering.Segment("  " + new string('x', 58)) };
         Assert.Equal(60, InfoPane.Pointed(wide, 40).Sum(s => TextCells.Width(s.Text)));
         var shortRow = new[] { new Spectre.Console.Rendering.Segment("  History"), new Spectre.Console.Rendering.Segment("  0") };
         var pointed = InfoPane.Pointed(shortRow, 40);
-        Assert.Equal(39, pointed.Sum(s => TextCells.Width(s.Text)));
+        Assert.Equal(40, pointed.Sum(s => TextCells.Width(s.Text)));
         Assert.Equal(InfoPane.StopPointer + "History  0", string.Concat(pointed.Select(s => s.Text)).TrimEnd());
         Assert.Equal(InfoPane.StopPointer + "History  0", string.Concat(InfoPane.Pointed(shortRow).Select(s => s.Text)));   // no width, no pad
     }

@@ -60,7 +60,7 @@ internal sealed class MonitorsMenu
     }
 
     // One tab: its strip title, rows, caption, whether it is dim (a monitor off the desktop), and whether its rows are an order (the Setups tab).
-    private sealed record Tab(string Title, List<Row> Rows, string? Caption, bool Off, HashSet<int> Headings, bool Moves = false);
+    private sealed record Tab(string Title, List<Row> Rows, string? Caption, bool Off, HashSet<int> Headings, bool Moves = false, HashSet<int>? Notes = null);
 
     /// <summary>
     /// Shows the pane until Esc or a pick that changes something, on monitor <paramref name="number"/>'s tab when given (the Layout tab
@@ -115,6 +115,7 @@ internal sealed class MonitorsMenu
                 Caption = t.Caption,
                 Off = t.Off,
                 Headings = t.Headings.Count > 0 ? t.Headings : null,
+                Notes = t.Notes,
                 Moves = t.Moves,
                 Hint = t.Moves ? MonitorText.SetupsKeys : null,
             }).ToList();
@@ -284,7 +285,8 @@ internal sealed class MonitorsMenu
         var lines = MonitorSetups.Table(setups, state, words, effective.MonitorProfileSetup, Math.Max(40, width));
         var rows = new List<Row> { new(Markup.Escape(MonitorText.SaveSetupRow), MonitorText.SaveSetupFooter, SaveSetup: true) };
         var headings = new HashSet<int> { rows.Count };
-        rows.Add(new Row(Theme.DimMarkup(lines[1].TrimStart()), null));
+        // In the rows' column (2026-12-20): a heading row is drawn from the edge, a row behind the pointer's two cells.
+        rows.Add(new Row(Theme.DimMarkup(MenuPane.NoPointer + lines[1].TrimStart()), null));
         rows.Add(new Row(Markup.Escape(lines[2].TrimStart()), MonitorText.BackFooter, Back: true));
         for (int i = 0; i < setups.Count; i++)
         {
@@ -293,13 +295,15 @@ internal sealed class MonitorsMenu
                 MonitorText.SetupFooter(setups[i].Name), Setup: setups[i]));
         }
 
+        HashSet<int>? notes = null;
         if (setups.Count == 0)
         {
-            headings.Add(rows.Count);
+            // A line, never a stop; a heading until 2026-12-20, which drew a rule after it.
+            notes = [rows.Count];
             rows.Add(new Row(Theme.DimMarkup(MonitorText.NoSetupsYet), null));
         }
 
-        return new Tab(MonitorText.SetupsTab, rows, lines[0], Off: false, headings, Moves: true);
+        return new Tab(MonitorText.SetupsTab, rows, lines[0], Off: false, headings, Moves: true, notes);
     }
 
     // A pick on the Setups tab: save, apply (closes the pane), edit, profile's, rename, delete, move.
@@ -666,11 +670,16 @@ internal sealed class MonitorsMenu
                 string mark = input.Current ? MonitorText.CurrentMark : input.Away ? MonitorText.AwayMark : " ";
                 var change = input.Current ? null : state.SwitchTo(m, input.Code, words);
                 rows.Add(new Row(Markup.Escape(mark + " " + input.Words) + (input.ThisPc ? Theme.DimMarkup("  " + MonitorText.ThisPcTag) : ""),
-                    change is { Return: true } ? (change.ExtendsAll ? MonitorText.PcInputExtendAllFooter : MonitorText.PcInputOffDesktopFooter) : MonitorText.InputFooter(input.Code, input.Away, input.ThisPc), change));
+                    change is { Return: true } ? (change.ExtendsAll ? MonitorText.PcInputExtendAllFooter : MonitorText.PcInputOffDesktopFooter) : MonitorText.InputFooter(input.Code, input.Away, input.ThisPc, input.Current), change));
             }
 
             caption = reached ? MonitorText.OffDesktopReached + (inputs.Reported ? "" : " " + MonitorText.NotReported)
                 : !inputs.Reported ? MonitorText.NotReported : inputs.Stale ? MonitorText.StaleWord : null;
+            if (rows.Count > 0)
+            {
+                rows.Add(new Row("", null));   // a blank row over a heading that follows rows (2026-12-20)
+            }
+
             headings.Add(rows.Count);
             rows.Add(new Row(SectionRule.Markup(MonitorText.ActionsHeading), null));
         }

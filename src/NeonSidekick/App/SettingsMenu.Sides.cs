@@ -45,6 +45,11 @@ internal sealed partial class SettingsMenu
         var headings = new HashSet<int>();
         foreach (var (title, items, empty) in SidedHeadings(groups))
         {
+            if (rows.Count > 0)
+            {
+                rows.Add("");   // a blank row over each heading but the first (2026-12-20)
+            }
+
             headings.Add(rows.Count);
             rows.Add(SectionRule.Markup(title, items.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), items.Count == 0 ? empty : null));
             rows.AddRange(items.Select(label));
@@ -77,7 +82,7 @@ internal sealed partial class SettingsMenu
                 return before + row - top - 1;
             }
 
-            top += items.Count + 1;
+            top += items.Count + 2;   // its heading and the blank row after it
             before += items.Count;
         }
 
@@ -100,7 +105,8 @@ internal sealed partial class SettingsMenu
             headings++;
         }
 
-        return index + Math.Min(headings, groups.Groups.Count);
+        headings = Math.Min(headings, groups.Groups.Count);
+        return index + headings + headings - 1;   // a blank row between two groups
     }
 
     /// <summary>
@@ -263,7 +269,7 @@ internal sealed partial class SettingsMenu
             ItemOrder.Sided Back(ItemOrder.Sided edited) => here is null ? edited : ItemOrder.Reinsert(whole, edited, here);
             var all = sides.All;
             var (rows, headings) = SidedRows(sides, id => hidden ? Theme.DimMarkup(Markup.Remove(list.Label(id, on.Contains(id)))) : list.Label(id, on.Contains(id)));
-            var page = new MenuPage(Crumb(QualifiedName(list.Field)), rows, list.Hint) { SpaceToggles = true, Headings = headings };
+            var page = new MenuPage(Crumb(QualifiedName(list.Field)), rows, OwnKeys(list.Hint)) { SpaceToggles = true, Headings = headings };
             IReadOnlyList<MenuButton> buttons = list.Dividers ? DividerChecklistButtons
                 : list.Look ? [.. DefaultChecklistButtons, new(PerfBarMode.LookButton(PerfBarMode.Parse(saved.PerformanceBarLook)), PerfBarMode.LookKey)]
                 : DefaultChecklistButtons;
@@ -277,11 +283,6 @@ internal sealed partial class SettingsMenu
             var picked = await PickSidedChecklistAsync(page, SidedRowOf(sides, Math.Clamp(index, 0, all.Count - 1)), buttons, cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
                 return changed;
             }
 

@@ -42,8 +42,8 @@ Each starts with `NEONSIDEKICK_`, overrides a setting for one launch and is neve
 | `NEONSIDEKICK_LLM_MODEL` | *Model › Model ID* (`--model` wins) | A model id, or an embedded model's id (`gemma-4-e2b`). |
 | `NEONSIDEKICK_LLM_API_KEY` | *Saved servers* | The key of the server in use (with *Model › Server* blank, the saved or local server that asks for a key), in place of its saved one; no key is asked for while it's set. Never sent to another server; never logged. |
 | `NEONSIDEKICK_LLM_REASONING` | *Model › Reasoning* | `none`, `low`, `medium`, `high`, `xhigh`. |
-| `NEONSIDEKICK_LLM_REQUEST_TIMEOUT` | *Model › Request timeout (s)* | Seconds, above 0 and up to 3600. |
-| `NEONSIDEKICK_LLM_TURN_TIMEOUT` | *Model › Turn timeout (s)* | Seconds, above 0 and up to 21600. |
+| `NEONSIDEKICK_LLM_REQUEST_TIMEOUT` | *Model › Request timeout* | Seconds, above 0 and up to 3600. |
+| `NEONSIDEKICK_LLM_TURN_TIMEOUT` | *Model › Turn timeout* | Seconds, above 0 and up to 21600. |
 | `NEONSIDEKICK_LLM_CONTEXT` | *Model › Context length* | Tokens, a whole number above 0; used in place of the server's own figure. |
 | `NEONSIDEKICK_LLM_SAMPLING` | *Common › Sampling*, for every model | A JSON object (`{"temperature":0.6,"top_k":20}`); known fields must be in range, others pass through, saved values fill in the rest. `when_thinking` and `when_not_thinking` objects set those sets; it turns an off tab back on. |
 
@@ -103,11 +103,11 @@ Each starts with `NEONSIDEKICK_`, overrides a setting for one launch and is neve
 | `NEONSIDEKICK_TTS_URL` | *TTS URL* | A Kokoro HTTP server's URL. |
 | `NEONSIDEKICK_TTS_VOICE` | *TTS voice* | A voice name (`af_heart`). |
 | `NEONSIDEKICK_TTS_VOICE2` | *TTS voice 2* | A voice name. It can't clear a saved second voice; `NEONSIDEKICK_TTS_MIX=100` plays the first alone. |
-| `NEONSIDEKICK_TTS_MIX` | *TTS voice mix (%)* | 0–100. |
+| `NEONSIDEKICK_TTS_MIX` | *TTS voice mix* | Percent, 0–100. |
 | `NEONSIDEKICK_TTS_SPEED` | *TTS speed* | 0.5–2.0. |
 | `NEONSIDEKICK_WHISPER_MODEL` | *STT Whisper model* | A model name or a ggml file's path. |
-| `NEONSIDEKICK_INTERRUPT_ECHO` | *STT interrupt echo guard (%)* | 50–100. |
-| `NEONSIDEKICK_INTERRUPT_CONFIRM` | *STT interrupt hold (ms)* | Milliseconds, 0–2000. |
+| `NEONSIDEKICK_INTERRUPT_ECHO` | *STT interrupt echo guard* | Percent, 50–100. |
+| `NEONSIDEKICK_INTERRUPT_CONFIRM` | *STT interrupt hold* | Milliseconds, 0–2000. |
 
 ## Integrations
 

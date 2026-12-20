@@ -97,6 +97,6 @@ public class ListFootersTests
     {
         Assert.Equal("Enter = choose · type = filter · Esc = keep", MenuFilter.HintBeforeEsc("Enter = choose · Esc = keep", ""));
         Assert.Equal("Enter = choose · " + MenuFilter.FilteringKeys, MenuFilter.HintBeforeEsc("Enter = choose · Esc = the first listed", "qw"));
-        Assert.Equal("Enter = pick · type = filter", MenuFilter.HintBeforeEsc("Enter = pick", ""));
+        Assert.Equal("Enter = choose · type = filter", MenuFilter.HintBeforeEsc("Enter = choose", ""));
     }
 }

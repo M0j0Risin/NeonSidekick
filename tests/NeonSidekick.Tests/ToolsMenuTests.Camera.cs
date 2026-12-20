@@ -20,13 +20,13 @@ public partial class ToolsMenuTests
         Assert.Equal(ToolsText.MenuIndex(ToolsText.PrintTabTitle) + 2, tab);   // the user's order since 2026-10-03 (after Ask from 2026-10-02); after Print on Media since 2026-10-09
         Assert.Equal(ToolsText.DevicesTabTitle, ToolsText.TabTitles[TabIndex(ToolsText.CameraTabTitle)]);
         Assert.Equal(
-            ["Camera tool", "Shutter", "Preview", "Keep in sessions", "Device", "Resolution", "Watch interval (s)", "Watch change (%)", "Watch unprompted", "Watch min gap (s)"],
+            ["Camera tools", "Shutter", "Preview", "Keep in sessions", "Device", "Resolution", "Watch interval", "Watch change", "Watch unprompted", "Watch min gap"],
             SettingsMenu.ToolsTabFields[tab - 1].Select(SettingsMenu.FieldName));
         Assert.Equal([SettingsField.CameraTools, SettingsField.CameraKeepInSessions, SettingsField.CameraWatchUnprompted], SettingsMenu.ToolsTabFields[tab - 1].Where(SettingsMenu.IsToggle));
         Assert.DoesNotContain(SettingsMenu.ToolsTabFields[tab - 1], SettingsMenu.RefusedMidTurn);
         var data = new AppSettingsData();
         Assert.Equal(SettingsMenu.FirstCameraLabel, SettingsMenu.FieldValue(SettingsField.CameraDevice, data, _settings.ProfileDirectory));
-        Assert.Equal("8%", SettingsMenu.FieldValue(SettingsField.CameraWatchThreshold, data, _settings.ProfileDirectory));
+        Assert.Equal("8 %", SettingsMenu.FieldValue(SettingsField.CameraWatchThreshold, data, _settings.ProfileDirectory));
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.BotChatCamera, data, _settings.ProfileDirectory));
         Assert.Equal("Botchat camera", SettingsMenu.FieldName(SettingsField.BotChatCamera));
     }
@@ -129,8 +129,8 @@ public partial class ToolsMenuTests
         Assert.Equal(30, _settings.Current.CameraWatchSeconds);
         Assert.Equal(25, _settings.Current.CameraWatchThreshold);
         Assert.Equal(600, _settings.Current.CameraWatchMinGapSeconds);
-        Assert.Contains("Watch interval (s) " + SettingsMenu.CameraWatchSecondsRangeError + "; keeping 10.", Output);
-        Assert.Contains("Watch min gap (s) " + SettingsMenu.CameraWatchMinGapRangeError + "; keeping 120.", Output);
+        Assert.Contains("Watch interval " + SettingsMenu.CameraWatchSecondsRangeError + "; keeping 10.", Output);
+        Assert.Contains("Watch min gap " + SettingsMenu.CameraWatchMinGapRangeError + "; keeping 120.", Output);
         pane.Dispose();
     }
 

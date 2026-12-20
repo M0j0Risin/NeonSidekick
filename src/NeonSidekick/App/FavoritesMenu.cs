@@ -108,7 +108,7 @@ internal sealed class FavoritesMenu
     /// <summary><see cref="PicturePane.PreviewRows"/>.</summary>
     public const int PreviewRows = PicturePane.PreviewRows;
 
-    /// <summary>The most category tabs before the rest fold into <c>More (k)</c>.</summary>
+    /// <summary>The most category tabs before the rest fold into <c>More</c>.</summary>
     public const int MaxCategoryTabs = 8;
 
     private readonly Func<PictureFavorites> _store;
@@ -175,7 +175,11 @@ internal sealed class FavoritesMenu
     }
 
     // One tab's kind and its rows' favorites.
-    private sealed record TabView(string Title, string? Category, IReadOnlyList<FavoriteItem> Items, TabKind Kind, IReadOnlyList<FavoriteCategory>? More = null);
+    private sealed record TabView(string Title, string? Category, IReadOnlyList<FavoriteItem> Items, TabKind Kind, IReadOnlyList<FavoriteCategory>? More = null)
+    {
+        // What it holds, raised after its title (2026-12-20).
+        public string? Badge => SettingsMenu.ChangedBadge(More?.Count ?? Items.Count);
+    }
 
     private enum TabKind
     {
@@ -386,7 +390,7 @@ internal sealed class FavoritesMenu
                 return null;
             }
 
-            var view = new TabView(FavoritesText.CategoryTab(category, set.Count), category, set, TabKind.Category);
+            var view = new TabView(category, category, set, TabKind.Category);
             var tab = Tab(view, snapshot, filter);
             string typedFilter = filter;
             var shown = Shown(view, typedFilter);
@@ -699,30 +703,30 @@ internal sealed class FavoritesMenu
     // The tabs: All, the categories (the first MaxCategoryTabs, the rest in More), Missing and Duplicates when there are any.
     private static List<TabView> Tabs(FavoritesSnapshot snapshot, HashSet<string> missing)
     {
-        var tabs = new List<TabView> { new(FavoritesText.AllTab(snapshot.Count), null, snapshot.Items, TabKind.All) };
+        var tabs = new List<TabView> { new(FavoritesText.AllTab, null, snapshot.Items, TabKind.All) };
         var categories = snapshot.Categories;
         foreach (var c in categories.Take(MaxCategoryTabs))
         {
             var set = snapshot.Set(c.Name) ?? [];
-            tabs.Add(new TabView(FavoritesText.CategoryTab(c.Name, set.Count), c.Name, set, TabKind.Category));
+            tabs.Add(new TabView(c.Name, c.Name, set, TabKind.Category));
         }
 
         if (categories.Count > MaxCategoryTabs)
         {
             var more = categories.Skip(MaxCategoryTabs).ToList();
-            tabs.Add(new TabView(FavoritesText.MoreTab(more.Count), null, [], TabKind.More, more));
+            tabs.Add(new TabView(FavoritesText.MoreTab, null, [], TabKind.More, more));
         }
 
         var gone = snapshot.Items.Where(i => missing.Contains(i.Id)).ToList();
         if (gone.Count > 0)
         {
-            tabs.Add(new TabView(FavoritesText.MissingTab(gone.Count), null, gone, TabKind.Missing));
+            tabs.Add(new TabView(FavoritesText.MissingTab, null, gone, TabKind.Missing));
         }
 
         var twins = Duplicates(snapshot.Items);
         if (twins.Count > 0)
         {
-            tabs.Add(new TabView(FavoritesText.DuplicatesTab(twins.Count), null, twins, TabKind.Duplicates));
+            tabs.Add(new TabView(FavoritesText.DuplicatesTab, null, twins, TabKind.Duplicates));
         }
 
         return tabs;
@@ -742,13 +746,13 @@ internal sealed class FavoritesMenu
         {
             var folded = view.More!.Where(c => FavoritesText.Matches(filter, c.Name)).ToList();
             var moreRows = folded.Count == 0 ? [MenuFilter.NoMatchRow(filter)]
-                : folded.Select(c => Markup.Escape(FavoritesText.CategoryRow(c.Name, snapshot.Set(c.Name)?.Count ?? 0, c.Note))).ToList();
-            return new MenuTab(view.Title, moreRows) { Filter = filter, Placeholder = folded.Count == 0, Hint = MenuFilter.Hint(FavoritesText.MoreKeys, filter) };
+                : CategoryRows(folded, snapshot);
+            return new MenuTab(view.Title, moreRows) { Badge = view.Badge, Filter = filter, Placeholder = folded.Count == 0, Hint = MenuFilter.Hint(FavoritesText.MoreKeys, filter) };
         }
 
         var shown = Shown(view, filter);
         bool empty = view.Items.Count == 0;
-        List<string> rows = empty ? [Theme.DimMarkup(view.Kind == TabKind.All ? FavoritesText.NoneYet : FavoritesText.EmptyCategory(view.Category ?? ""))]
+        List<string> rows = empty ? [Theme.DimMarkup(view.Kind == TabKind.All ? FavoritesText.NoneYetRow : FavoritesText.EmptyCategoryRow(view.Category ?? ""))]
             : shown.Count == 0 ? [MenuFilter.NoMatchRow(filter)]
             : shown.Select(i => Row(i, _missing.Contains(i.Id))).ToList();
         string keys = view.Kind switch
@@ -759,6 +763,7 @@ internal sealed class FavoritesMenu
         };
         return new MenuTab(view.Title, rows)
         {
+            Badge = view.Badge,
             Filter = empty ? null : filter,
             Placeholder = empty || shown.Count == 0,
             Moves = view.Kind == TabKind.Category && filter.Length == 0 && !empty,
@@ -767,6 +772,9 @@ internal sealed class FavoritesMenu
             Caption = view.Kind == TabKind.Category && snapshot.Category(view.Category)?.Note is { } note ? note : null,   // plain text: the pane escapes it (review #42)
         };
     }
+
+    private static List<string> CategoryRows(IReadOnlyList<FavoriteCategory> categories, FavoritesSnapshot snapshot) =>
+        [.. FavoritesText.CategoryRows([.. categories.Select(c => (c.Name, snapshot.Set(c.Name)?.Count ?? 0, c.Note))]).Select(Markup.Escape)];
 
     private static List<FavoriteItem> Shown(TabView view, string filter) =>
         view.Items.Where(i => FavoritesText.Matches(filter, i.Name) || (i.Favorite.Note is { } n && FavoritesText.Matches(filter, n))).ToList();
@@ -785,7 +793,7 @@ internal sealed class FavoritesMenu
             return null;
         }
 
-        int width = _pane.ListWidth(side: true) - TextCells.Width(MenuPane.NoPointer);
+        int width = MenuPane.BandTextWidth(_pane.ListWidth(side: true));
         string Band(int rows) => FavoritesText.Band(item, snapshot.CategoriesOf(item.FullPath), _missing.Contains(item.Id),
             item.Favorite.Added.ToOffset(_zone.GetUtcOffset(item.Favorite.Added)), ScreenPane.HomeTilde(item.FullPath, Home), width, rows);
         return new MenuFooter(Band(MenuPane.FooterRows)) { KeepLines = true, Layout = Band };
@@ -1084,12 +1092,12 @@ internal sealed class FavoritesMenu
             var snapshot = _store().Snapshot();
             var categories = snapshot.Categories;
             var rows = new List<string> { Markup.Escape(FavoritesText.NewCategoryRow) };
-            rows.AddRange(categories.Select(c => Markup.Escape(FavoritesText.CategoryRow(c.Name, snapshot.Set(c.Name)?.Count ?? 0, c.Note))));
+            rows.AddRange(CategoryRows(categories, snapshot));
             var page = new MenuPage(FavoritesText.CategoriesTitle, rows, FavoritesText.CategoriesKeys)
             {
                 Moves = categories.Count > 1,
                 Removes = categories.Count > 0,
-                Footer = (_, row) => row >= 1 && row <= categories.Count ? new MenuFooter(FavoritesText.CategoryFooter(snapshot, categories[row - 1].Name)) : null,
+                Footer = (_, row) => row == 0 ? new MenuFooter(FavoritesText.NewCategoryFooter) : row >= 1 && row <= categories.Count ? new MenuFooter(FavoritesText.CategoryFooter(snapshot, categories[row - 1].Name)) : null,
             };
             if (await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is not { } pick)
             {

@@ -136,11 +136,6 @@ internal sealed partial class SettingsMenu
             var page = new MenuPage(title, ruled.Rows, LlmServerText.ListHint) { Headings = ruled.Headings };
             if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken, LlmServerButtons).ConfigureAwait(false) is not { } pick)
             {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
                 return changed;
             }
 

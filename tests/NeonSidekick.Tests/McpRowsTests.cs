@@ -101,10 +101,10 @@ public class McpRowsTests : IAsyncDisposable
         Assert.Equal(new McpRow.Server("chrome") { Scope = McpScope.Profile }, rows[2].Row);
         Assert.Equal(("", false), (rows[3].Markup, rows[3].Heading));
         Assert.Equal("── " + McpText.FilesHeading, Plain(rows[4].Markup));
-        Assert.Equal("edit profile mcp.json", Plain(rows[5].Markup));
+        Assert.Equal("Edit profile mcp.json", Plain(rows[5].Markup));
         Assert.Equal(new McpRow.EditProfile(), rows[5].Row);
         Assert.Equal(new McpRow.EditGlobal(), rows[6].Row);
-        Assert.Equal("reload", Plain(rows[7].Markup));
+        Assert.Equal("Reload", Plain(rows[7].Markup));
         Assert.Equal(new McpRow.Reload(), rows[7].Row);
         Assert.Equal(new HashSet<int> { 0, 4 }, McpRows.HeadingRows(rows));
         Assert.Equal(1, McpRows.FirstServerRow(rows));
@@ -127,7 +127,7 @@ public class McpRowsTests : IAsyncDisposable
         Assert.Equal("── " + McpText.ServersHeading + " · 3", Plain(rows[2].Markup));   // the off lines over the first heading
         Assert.Equal("docker      on   connected · 2 tools  stdio: docker", Plain(rows[3].Markup));
         Assert.Equal("docker      on   shadowed by the profile's (global)", Plain(rows[4].Markup));
-        Assert.Equal("gw          off  off (global)  http: http://h/mcp", Plain(rows[5].Markup));
+        Assert.Equal("gw          off  (global)  http: http://h/mcp", Plain(rows[5].Markup));
         Assert.Equal(3, McpRows.FirstServerRow(rows));
         // The master switch off: the two edit rows stand, the reload row is left out (later on 2026-09-20).
         Assert.Equal("── " + McpText.FilesHeading, Plain(rows[7].Markup));
@@ -153,7 +153,7 @@ public class McpRowsTests : IAsyncDisposable
         await session.ConnectAllAsync(_settings.Current, null, CancellationToken.None);
         var rows = McpRows.ServerRows(Facts(session));
 
-        Assert.Equal(["── " + McpText.ServersHeading + " · 0", McpText.NoServersLine, "", "── " + McpText.FilesHeading, "edit profile mcp.json", "edit global mcp.json", "reload"], rows.Select(r => Plain(r.Markup)));
+        Assert.Equal(["── " + McpText.ServersHeading + " · 0", McpText.NoServersLine, "", "── " + McpText.FilesHeading, "Edit profile mcp.json", "Edit global mcp.json", "Reload"], rows.Select(r => Plain(r.Markup)));
         Assert.Equal(4, McpRows.FirstServerRow(rows));   // the first row that does something
     }
 
@@ -212,7 +212,7 @@ public class McpRowsTests : IAsyncDisposable
         await session.DisconnectServerAsync("chrome");
         Assert.Empty(McpRows.ToolTabs(Facts(session)));
 
-        Assert.Equal("all", McpRows.ToolTabTitle(null));
+        Assert.Equal("All", McpRows.ToolTabTitle(null));
         Assert.Equal("docker", McpRows.ToolTabTitle("docker"));
         Assert.Equal("a b", McpRows.ToolTabTitle("a\nb"));
         Assert.Equal(new string('x', 23) + "…", McpRows.ToolTabTitle(new string('x', 30)));

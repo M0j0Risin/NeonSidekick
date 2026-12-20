@@ -422,7 +422,7 @@ public sealed partial class ChatScreenTests
 
         Assert.Contains(CustomCommandText.NewRow, output);
         Assert.Contains("/review  <file> [focus]  review a file · profile", output);
-        Assert.Contains("/triage  Triage it. · global", output);   // no description: the body's first line, Claude Code's way
+        Assert.Contains("/triage                  Triage it. · global", output);   // no description: the body's first line, Claude Code's way
         Assert.Empty(_chat.Requests);
         Assert.Contains(CustomCommandText.Title, output);   // the heading wears the glyph (2026-11-01, the user's ask)
         Assert.Equal("🪄 Commands › /review", CustomCommandText.PageTitle("/review"));
@@ -454,7 +454,7 @@ public sealed partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains(CustomCommandText.Title, output);
-        Assert.Contains("/triage  Triage it. · global", output);
+        Assert.Contains("/triage  Triage it. · global", output);   // no command here takes arguments: no column for them
         Assert.Equal("my draft", UserText(Assert.Single(_chat.Requests)));
     }
 

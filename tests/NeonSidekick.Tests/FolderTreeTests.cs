@@ -384,7 +384,6 @@ public class FolderTreeTests
     public void Words_ArePinned()
     {
         Assert.Equal('-', FolderText.CollapseAllKey);
-        Assert.Equal("📂 Working directory kept.", FolderText.KeptNotice);
         Assert.Equal("Cannot read X.", FolderText.DeniedNotice("X"));
         Assert.Equal(Theme.DimMarkup(@"C:\x [y]"), FolderText.PathMarkup(@"C:\x [y]"));
     }

@@ -23,7 +23,7 @@ internal sealed class EventLogMenu
 {
     public const string Title = EventLogText.Glyph + " Event logs";
 
-    public const string Keys = "Enter = open · ←/→ logs · Alt + r refresh · m more · c computer · " + MenuFilter.TypeAndCloseKeys;
+    public const string Keys = "Enter = open · ←/→ = tabs · Alt + r refresh · m more · c computer · " + MenuFilter.TypeAndCloseKeys;
 
     public const string RefreshButton = "⟳ refresh";
     public const char RefreshKey = 'r';
@@ -107,7 +107,7 @@ internal sealed class EventLogMenu
 
     /// <summary>The dim line where the day changes: <c>Wednesday 14 October 2026</c>. Pinned.</summary>
     public static string DayLine(DateTimeOffset moment, TimeZoneInfo zone) =>
-        TimeZoneInfo.ConvertTime(moment, zone).ToString("dddd d MMMM yyyy", CultureInfo.InvariantCulture);
+        TimeZoneInfo.ConvertTime(moment, zone).ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture);
 
     /// <summary>Whether <paramref name="view"/> stays under <paramref name="filter"/>: its provider, id or message holds it.</summary>
     public static bool Matches(string filter, EventView view)
@@ -293,11 +293,14 @@ internal sealed class EventLogMenu
 
     private readonly record struct Outcome(string? Draft, string? Computer);
 
+    // This PC by the words the other panes use (2026-12-20); "local" stays its name in eventlog.json and the command.
+    private static string ComputerTitle(EventLogSource source) => source.Computer.IsLocal ? EventLogText.ThisPc : source.Computer.Name;
+
     private async Task<Outcome> BrowseAsync(EventLogCommandArgs line, List<LogTab> tabs, int tab, CancellationToken cancellationToken)
     {
         var zone = _access.Time.LocalTimeZone;
         bool showComputer = !tabs[0].Source!.IsFile && _access.Catalog().Computers.Count > 1;
-        string where = tabs[0].Source!.IsFile ? tabs[0].Log : tabs[0].Source!.Computer.Name;
+        string where = tabs[0].Source!.IsFile ? tabs[0].Log : ComputerTitle(tabs[0].Source!);
         while (true)
         {
             // Every tab read before the page shows (the pane switches tabs itself, without coming back here). The shown one first and alone;
@@ -307,6 +310,7 @@ internal sealed class EventLogMenu
             if (unread.Count > 0)
             {
                 var lead = unread.Contains(tabs[tab]) ? tabs[tab] : unread[0];
+                Sink.Notice(EventLogText.Working);   // one line a round (2026-12-20: each log read printed its own)
                 await LoadAsync(line, lead, append: false, cancellationToken).ConfigureAwait(false);
                 var rest = unread.Where(t => !ReferenceEquals(t, lead)).ToList();
                 if (lead.Error is { } failed && EventLogText.IsComputerWide(failed))
@@ -386,6 +390,7 @@ internal sealed class EventLogMenu
                 case 1:
                     if (current.More)
                     {
+                        Sink.Notice(EventLogText.Working);
                         await LoadAsync(line, current, append: true, cancellationToken).ConfigureAwait(false);
                     }
 
@@ -427,6 +432,12 @@ internal sealed class EventLogMenu
             if (view.System.Time is { } t && DayLine(t, zone) is var line && line != day)
             {
                 day = line;
+                if (rows.Count > 0)
+                {
+                    rows.Add("");   // a blank row over a heading that follows rows (2026-12-20)
+                    behind.Add(null);
+                }
+
                 headings.Add(rows.Count);
                 rows.Add(SectionRule.Markup(line));
                 behind.Add(null);
@@ -470,7 +481,6 @@ internal sealed class EventLogMenu
     private async Task LoadAsync(EventLogCommandArgs line, LogTab tab, bool append, CancellationToken cancellationToken)
     {
         var source = tab.Source!;
-        Sink.Notice(EventLogText.Working);
         var now = _access.Time.GetUtcNow();
         var scan = _access.Scan(source, ScanLimit);
         var result = await _access.RunAsync(source, (system, token) =>
@@ -554,7 +564,7 @@ internal sealed class EventLogMenu
         string text = PageText(source, view, zone);
         while (true)
         {
-            await _info.ShowAsync(TitleFor(source.IsFile ? source.Log : source.Computer.Name), [new InfoTab("#" + view.System.Record.ToString(CultureInfo.InvariantCulture), () => new Text(text))], 0, cancellationToken, [CopyAction, AskAction]).ConfigureAwait(false);
+            await _info.ShowAsync(TitleFor(source.IsFile ? source.Log : ComputerTitle(source)), [new InfoTab("#" + view.System.Record.ToString(CultureInfo.InvariantCulture), () => new Text(text))], 0, cancellationToken, [CopyAction, AskAction]).ConfigureAwait(false);
             switch (_info.Pressed?.Key)
             {
                 case 'c':

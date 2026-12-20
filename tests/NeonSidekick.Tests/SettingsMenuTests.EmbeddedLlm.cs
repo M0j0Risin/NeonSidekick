@@ -54,7 +54,7 @@ public partial class SettingsMenuTests
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.EmbeddedIdleUnloadMinutes));
         Assert.True(SettingsMenu.IsToggle(SettingsField.EmbeddedVision) && SettingsMenu.IsToggle(SettingsField.EmbeddedLlmServer) && SettingsMenu.IsToggle(SettingsField.EmbeddedDrafter) && SettingsMenu.IsToggle(SettingsField.EmbeddedVramOnly));
         Assert.False(SettingsMenu.IsToggle(SettingsField.EmbeddedBackend));
-        Assert.Equal(["Embedded servers enabled", "Embedded models", "Embedded download mode", "Embedded warm-up", "Embedded idle unload (min)", "Embedded context length", "Embedded KV cache", "Embedded backend", "Embedded VRAM only", "Embedded VRAM budget (%)", "Embedded GPU layers", "Embedded CPU layers", "Embedded vision", "Embedded drafter"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));
+        Assert.Equal(["Embedded servers enabled", "Embedded models", "Embedded download mode", "Embedded warm-up", "Embedded idle unload", "Embedded context length", "Embedded KV cache", "Embedded backend", "Embedded VRAM only", "Embedded VRAM budget", "Embedded GPU layers", "Embedded CPU layers", "Embedded vision", "Embedded drafter"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));
         var data = new AppSettingsData();
         Assert.True(!data.EmbeddedLlmServer && data.EmbeddedDrafter);   // the switch off by default since 2026-10-21 (the user's call), the drafter on
         Assert.Equal(("off", "on"), (SettingsMenu.FieldValue(SettingsField.EmbeddedLlmServer, data, "C:\\p"), SettingsMenu.FieldValue(SettingsField.EmbeddedDrafter, data, "C:\\p")));
@@ -630,13 +630,13 @@ public partial class SettingsMenuTests
         Assert.Equal(16_384, _settings.Current.EmbeddedContextSize);
         Assert.Equal(20, _settings.Current.EmbeddedIdleUnloadMinutes);
         Assert.Equal("20", SettingsMenu.EditableValue(SettingsField.EmbeddedIdleUnloadMinutes, _settings.Current));
-        Assert.Contains("Embedded idle unload (min) " + SettingsMenu.EmbeddedIdleUnloadMinutesRangeError + "; keeping 0.", Output);
+        Assert.Contains("Embedded idle unload " + SettingsMenu.EmbeddedIdleUnloadMinutesRangeError + "; keeping 0.", Output);
         Assert.Equal("must be 0 (off) or 1 to 1440 minutes", SettingsMenu.EmbeddedIdleUnloadMinutesRangeError);
         Assert.Equal("40", _settings.Current.EmbeddedGpuLayers);
         Assert.Contains("Embedded GPU layers " + EmbeddedGpuLayers.Error + "; keeping auto.", Output);
         Assert.Equal(93, _settings.Current.EmbeddedVramBudget);
         Assert.Contains("Embedded context length " + EmbeddedContextSize.Error + "; keeping 0.", Output);   // fit, the default since later on 2026-09-29
-        Assert.Contains("Embedded VRAM budget (%) " + EmbeddedVramBudget.Error + "; keeping fit.", Output);   // the default since 2026-12-11 (91 from 2026-12-02)
+        Assert.Contains("Embedded VRAM budget " + EmbeddedVramBudget.Error + "; keeping fit.", Output);   // the default since 2026-12-11 (91 from 2026-12-02)
         pane.Dispose();
     }
 

@@ -148,7 +148,7 @@ public partial class SettingsMenuTests
 
         Assert.Equal(Emojis.AvatarRules.DefaultAvatar, _settings.Current.ModelAvatar);   // unchanged: the default 🤖
         Assert.Contains("used by ada", Output);
-        Assert.Contains(SettingsMenu.UnchangedNotice, Output);
+        Assert.DoesNotContain(SettingsMenu.UnchangedNotice, Output);
         pane.Dispose();
     }
 

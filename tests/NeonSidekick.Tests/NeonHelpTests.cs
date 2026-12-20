@@ -205,7 +205,7 @@ public class NeonHelpTests
     [Fact]
     public void Location_IsWorkedOutFromTheMenus()
     {
-        Assert.Equal("/tools › Devices › Camera › Watch interval (s)", HelpLocation.Of(SettingsField.CameraWatchSeconds).Path);   // a menu on Media since 2026-10-09
+        Assert.Equal("/tools › Devices › Camera › Watch interval", HelpLocation.Of(SettingsField.CameraWatchSeconds).Path);   // a menu on Media since 2026-10-09
         Assert.Equal("/tools › Databases › PostgreSQL › PostgreSQL mode", HelpLocation.Of(SettingsField.PostgresMode).Path);
         Assert.Equal("/settings › Client › Layout › Hints bar", HelpLocation.Of(SettingsField.HintsBar).Path);   // under Client since 2026-12-05 (a root tab Layout earlier that day); a root tab since 2026-11-29; Client › Toolbars from 2026-11-21; Client › Chat until then
         Assert.Equal("/settings › Client › Layout › Toolbar order", HelpLocation.Of(SettingsField.BarOrder).Path);
@@ -223,7 +223,7 @@ public class NeonHelpTests
         Assert.Equal("/tools › Core › Skills › Agent skills", HelpLocation.Of(SettingsField.AgentSkills).Path);   // /skills › Options until 2026-11-30
         Assert.Equal("/skills › Reflection", HelpLocation.Of(SettingsField.ReflectionMinToolCalls).Pane + HelpText.PathSeparator + HelpLocation.Of(SettingsField.ReflectionMinToolCalls).Tab);
         Assert.Equal("/mcp › Options › MCP servers enabled", HelpLocation.Of(SettingsField.McpServers).Path);
-        Assert.Equal("10", HelpLocation.Default(SettingsField.CameraWatchSeconds));   // the unit is the label's, (s)
+        Assert.Equal("10 seconds", HelpLocation.Default(SettingsField.CameraWatchSeconds));   // the unit in the value since 2026-12-20 (the label's until then)
         Assert.Equal(HelpText.WorkingDirectoryDefault, HelpLocation.Default(SettingsField.WorkingDirectory));
         Assert.Equal(OperatingSystem.IsWindows() ? @"(the profile's files folder: <home>\profiles\<profile>\files)" : "(the profile's files folder: <home>/profiles/<profile>/files)",
             HelpText.WorkingDirectoryDefault);   // the machine's own separators (2026-12-16)
@@ -284,13 +284,13 @@ public class NeonHelpTests
     }
 
     [Theory]
-    [InlineData("Camera watch interval (s)")]   // the row's name until 2026-12-12: the tab's title and the label still find it
+    [InlineData("Camera watch interval")]   // the row's name until 2026-12-12: the tab's title and the label still find it
     [InlineData("camera watch interval")]
-    [InlineData("Watch interval (s)")]
+    [InlineData("Watch interval")]
     public void ASettingByName_IsWhereItIs_ItsDefault_AndWhatItDoes(string query)
     {
         Assert.Equal(
-            "Setting Watch interval (s)\n  Where: /tools › Devices › Camera › Watch interval (s) (open /tools, go to the Devices tab, then Camera on the second row of tabs, Enter on the row edits it)\n  Default: 10\n  What it does: " + HelpSettings.Describe(SettingsField.CameraWatchSeconds),
+            "Setting Watch interval\n  Where: /tools › Devices › Camera › Watch interval (open /tools, go to the Devices tab, then Camera on the second row of tabs, Enter on the row edits it)\n  Default: 10 seconds\n  What it does: " + HelpSettings.Describe(SettingsField.CameraWatchSeconds),
             Invoke(query));
     }
 
@@ -299,7 +299,7 @@ public class NeonHelpTests
     {
         string text = Invoke("watch min gap", "setting");
 
-        Assert.StartsWith("Setting Watch min gap (s)\n", text, StringComparison.Ordinal);
+        Assert.StartsWith("Setting Watch min gap\n", text, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -43,6 +43,9 @@ public static partial class SystemPromptSummary
     /// <summary>The prompt's Project notes section: its status and body, as the Prompt tab showed it until this tab.</summary>
     private static SystemPromptSection ProjectSection(ProjectTabFacts facts) => PromptSections(facts.Prompt).First(s => s.Label == ProjectNotesLabel);
 
+    /// <summary>On with no file here: the line under the heading says so and names the folder, so the tab's rule doesn't (2026-12-20).</summary>
+    private static bool NoProjectFile(ProjectTabFacts facts) => facts.Prompt.ProjectFile && facts.Prompt.Project is null && !facts.Present;
+
     /// <summary>Whether the file is there and on, yet nothing was read from it (#25): blank, or unreadable.</summary>
     private static bool ProjectBlank(ProjectTabFacts facts) =>
         facts.Present && facts.Prompt.ProjectFile && facts.Prompt.Project is null;
@@ -110,7 +113,7 @@ public static partial class SystemPromptSummary
     {
         ArgumentNullException.ThrowIfNull(facts);
         var section = ProjectSection(facts);
-        var rows = new List<IRenderable> { new SectionRule(SectionRule.Markup(ProjectNotesLabel, note: ProjectHeadingNote(facts, section))) };
+        var rows = new List<IRenderable> { new SectionRule(SectionRule.Markup(ProjectNotesLabel, note: NoProjectFile(facts) ? null : ProjectHeadingNote(facts, section))) };
         foreach (string line in ProjectDimLines(facts))
         {
             rows.Add(new Indented(new Text(line, Theme.DimText), BodyIndent));

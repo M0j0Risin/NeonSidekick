@@ -13,7 +13,7 @@ internal sealed partial class SettingsMenu
     public static string SearchCrumbLabel(string query) => "Search: " + query;
 
     /// <summary>The search page's hint row. Pinned.</summary>
-    public const string SearchKeys = "Enter = edit · type to search · Esc = clear, then close";
+    public const string SearchKeys = "Enter = edit · type = search · Esc = clear, then close";
 
     /// <summary>The search page's one row while nothing is typed. Pinned.</summary>
     public const string SearchEmptyLine = "Type words from a setting's name, its tab or what it does.";
@@ -177,6 +177,13 @@ internal sealed partial class SettingsMenu
     /// <summary>The widest a search or changed page pads its value and default columns to (2026-11-24, the last-7 review's #37), and cuts them to on the pane (2026-12-07). Pinned.</summary>
     internal const int FoundValueCap = 40;
 
+    /// <summary>
+    /// The changed page's two caps (2026-12-20): its value and its <c>Default: …</c> column, so the place after them fits a 120-column window (both 40
+    /// until then, and the place was cut on every row). The search, with no default column, keeps <see cref="FoundValueCap"/>. Pinned.
+    /// </summary>
+    internal const int ChangedValueCap = 30;
+    internal const int ChangedLeadCap = 24;
+
     /// <summary><paramref name="text"/> padded with blanks to <paramref name="cells"/> cells; as it is when it is that wide already.</summary>
     private static string PadCells(string text, int cells) => text + new string(' ', Math.Max(0, cells - TextCells.Width(text)));
 
@@ -187,33 +194,41 @@ internal sealed partial class SettingsMenu
     /// <see cref="FoundValueCap"/> is cut with an ellipsis, so every column holds (2026-12-07, the user's call); the band shows the value whole
     /// (<see cref="WithWholeValue"/>). Without the pane the lines print whole.
     /// </summary>
-    private List<string> FoundRows(IReadOnlyList<HelpRow> rows, AppSettingsData saved, string? located, Func<HelpRow, string?> lead, Func<HelpRow, string> place, bool cut)
+    private List<string> FoundRows(IReadOnlyList<HelpRow> rows, AppSettingsData saved, string? located, Func<HelpRow, string?> lead, Func<HelpRow, string> place, bool cut,
+        int valueCap = FoundValueCap, int leadCap = FoundValueCap, int width = int.MaxValue)
     {
-        var values = rows.Select(r => FoundValue(r, saved, located)).Select(v => cut ? ScreenPane.Fit(v, FoundValueCap) : v).ToList();
-        int width = rows.Count == 0 ? 0 : rows.Max(r => TextCells.Width(r.Label)) + LabelGap;
+        var values = rows.Select(r => FoundValue(r, saved, located)).Select(v => cut ? ScreenPane.Fit(v, valueCap) : v).ToList();
+        int nameWidth = rows.Count == 0 ? 0 : rows.Max(r => TextCells.Width(r.Label)) + LabelGap;
         // The padding capped (2026-11-24, the last-7 review's #37), and on the pane the value cut to it too (2026-12-07, the user's call: the
         // Docker containers, Advisor list and browser path rows pushed their own Default: out of line; the 2026-11-24 rule drew them whole).
-        int valueWidth = Math.Min(values.Select(TextCells.Width).DefaultIfEmpty(0).Max(), FoundValueCap);
-        var leads = rows.Select(lead).Select(l => cut && l is not null ? ScreenPane.Fit(l, FoundValueCap) : l).ToList();
-        int leadWidth = Math.Min(leads.Select(l => l is null ? 0 : TextCells.Width(l)).DefaultIfEmpty(0).Max(), FoundValueCap);
-        return rows.Select((r, i) => FoundRow(r, values[i], width, valueWidth, (leads[i] is { } l ? PadCells(l, leadWidth) + "  " : "") + place(r))).ToList();
+        int valueWidth = Math.Min(values.Select(TextCells.Width).DefaultIfEmpty(0).Max(), valueCap);
+        var leads = rows.Select(lead).Select(l => cut && l is not null ? ScreenPane.Fit(l, leadCap) : l).ToList();
+        int leadWidth = Math.Min(leads.Select(l => l is null ? 0 : TextCells.Width(l)).DefaultIfEmpty(0).Max(), leadCap);
+        // The place column only where the widest place fits whole (2026-12-20): cut short it says nothing, and the band names the place then.
+        int before = nameWidth + valueWidth + 2 + (leadWidth > 0 ? leadWidth + 2 : 0);
+        bool placed = !cut || PlaceFits(rows, place, before, width);
+        return rows.Select((r, i) => FoundRow(r, values[i], nameWidth, valueWidth, (leads[i] is { } l ? PadCells(l, leadWidth) + "  " : "") + (placed ? place(r) : ""))).ToList();
     }
 
+    /// <summary>Whether the widest place of <paramref name="rows"/> fits after <paramref name="before"/> cells in a list <paramref name="width"/> cells wide. Pure.</summary>
+    private static bool PlaceFits(IReadOnlyList<HelpRow> rows, Func<HelpRow, string> place, int before, int width) =>
+        rows.Count == 0 || before + rows.Max(r => TextCells.Width(place(r))) <= width - TextCells.Width(MenuPane.NoPointer);
+
     /// <summary>
-    /// <paramref name="footer"/> with <paramref name="value"/> whole on its first rows when the row cut it (wider than <see cref="FoundValueCap"/>,
+    /// <paramref name="footer"/> with <paramref name="value"/> whole on its first rows when the row cut it (wider than <paramref name="valueCap"/>,
     /// 2026-12-07); as it is otherwise, and for a band that lists the value already (<see cref="MenuFooter.KeepLines"/>, Advisor list's). A
     /// <paramref name="lead"/> the row cut too (the changed page's <c>Default: …</c>, 2026-12-08, review fix #16) goes whole on the next line of
     /// those rows (<see cref="MenuFooter.Lead"/>, whose rows are kept first, review #12), in place of the band's last line, which cut it to one row.
     /// </summary>
-    internal static MenuFooter? WithWholeValue(MenuFooter? footer, string value, string? lead = null)
+    internal static MenuFooter? WithWholeValue(MenuFooter? footer, string value, string? lead = null, int valueCap = FoundValueCap, int leadCap = FoundValueCap)
     {
         if (footer is null || footer.KeepLines)
         {
             return footer;
         }
 
-        bool valueCut = TextCells.Width(value) > FoundValueCap;
-        bool leadCut = lead is not null && TextCells.Width(lead) > FoundValueCap;
+        bool valueCut = TextCells.Width(value) > valueCap;
+        bool leadCut = lead is not null && TextCells.Width(lead) > leadCap;
         if (!valueCut && !leadCut)
         {
             return footer;
@@ -226,6 +241,10 @@ internal sealed partial class SettingsMenu
 
         return footer with { First = valueCut ? value : null, Lead = lead, Last = null };
     }
+
+    /// <summary><paramref name="footer"/> opening with the row's tab when the list had no room for its column (2026-12-20); as it is otherwise. Pure.</summary>
+    internal static MenuFooter? WithPlace(MenuFooter? footer, string? place) =>
+        footer is null || place is null ? footer : footer with { Text = place + ". " + footer.Text };
 
     /// <summary>A changed row's lead, its default (<c>Default: …</c>), as the row and the band both show it.</summary>
     private static string ChangedLead(HelpRow row) => DefaultLabel + HelpLocation.Default(row.Field);
@@ -361,12 +380,19 @@ internal sealed partial class SettingsMenu
                 string? located = _locateBrowser("");
                 // A labeled heading per pane, in HelpLocation.Rows' order (2026-11-24, the user's pick), so each tail drops the pane; the
                 // columns aligned across the whole list. The cursor stays an item (a changed row); headings map to -1.
-                var found = FoundRows(changed, saved, located, ChangedLead, r => r.Place, _pane.Enabled);
+                var found = FoundRows(changed, saved, located, ChangedLead, r => r.Place, _pane.Enabled, ChangedValueCap, ChangedLeadCap, _pane.Enabled ? _pane.ListWidth(side: false) + 1 : int.MaxValue);
+                bool placed = found.Count == 0 || found[0].Contains(Markup.Escape(changed[0].Place), StringComparison.Ordinal);
                 var rows = new List<string>();
                 var headings = new HashSet<int>();
-                var items = new List<int>();   // the changed row each page row is, -1 for a heading
+                var items = new List<int>();   // the changed row each page row is, -1 for a heading or the blank over it
                 foreach (var pane in changed.Select((r, i) => (r.Pane, Index: i)).GroupBy(p => p.Pane))
                 {
+                    if (rows.Count > 0)
+                    {
+                        rows.Add("");   // a blank row over a heading that follows rows (2026-12-20)
+                        items.Add(-1);
+                    }
+
                     headings.Add(rows.Count);
                     rows.Add(SectionRule.Markup(PaneLabel(pane.Key), pane.Count().ToString(System.Globalization.CultureInfo.InvariantCulture)));
                     items.Add(-1);
@@ -400,7 +426,7 @@ internal sealed partial class SettingsMenu
                     Buttons = changed.Count > 0 ? [new MenuButton(ResetButton, ResetKey)] : null,
                     Placeholder = changed.Count == 0,
                     Headings = headings.Count > 0 ? headings : null,
-                    Footer = (_, row) => ItemOf(row) is >= 0 and var at ? WithWholeValue(WithClaudeFound(changed[at].Field, FieldFooter(changed[at].Field)), FoundValue(changed[at], saved, located), ChangedLead(changed[at])) : null,
+                    Footer = (_, row) => ItemOf(row) is >= 0 and var at ? WithPlace(WithWholeValue(WithClaudeFound(changed[at].Field, FieldFooter(changed[at].Field)), FoundValue(changed[at], saved, located), ChangedLead(changed[at]), ChangedValueCap, ChangedLeadCap), placed ? null : changed[at].Place) : null,
                 };
                 int start = changed.Count == 0 ? 0 : items.IndexOf(Math.Clamp(cursor, 0, changed.Count - 1));
                 if (await _pane.PickAsync(page, start, cancellationToken).ConfigureAwait(false) is not { } pick)

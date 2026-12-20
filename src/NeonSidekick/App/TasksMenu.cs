@@ -19,7 +19,7 @@ internal sealed class TasksMenu
 {
     public const string Title = TaskText.Glyph + " Tasks";
 
-    public const string Keys = "Enter = open · Alt + r refresh · c computer · f folder · w Windows' own · " + MenuFilter.TypeAndCloseKeys;
+    public const string Keys = "Enter = open · ←/→ = tabs · Alt + r refresh · c computer · f folder · w Windows' own · " + MenuFilter.TypeAndCloseKeys;
 
     public static readonly IReadOnlyList<string> TabTitles = ["Ready", "Running", "Disabled", "All"];
 
@@ -161,7 +161,7 @@ internal sealed class TasksMenu
             var lists = TabTitles.Select((_, i) => (all ?? []).Where(t => InTab(t, i) && MenuFilter.Matches(filters[i], t.Path, t.Name)).ToList()).ToList();
             var columns = TaskColumns.Of(all ?? [], width);
             var tabs = TabTitles.Select((title, i) => new MenuTab(title, lists[i].Count == 0
-                    ? [Theme.DimMarkup(error ?? (filters[i].Length > 0 ? MenuFilter.NoMatchLine(filters[i]) : "none"))]
+                    ? [Theme.DimMarkup(error ?? (filters[i].Length > 0 ? MenuFilter.NoMatchLine(filters[i]) : TaskText.NoneRow))]
                     : lists[i].Select(t => RowMarkup(t, columns)).ToList())
             {
                 Filter = filters[i],

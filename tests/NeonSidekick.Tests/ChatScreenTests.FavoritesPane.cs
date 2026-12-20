@@ -71,7 +71,7 @@ public partial class ChatScreenTests
 
         Assert.Contains(FavoritesText.FoldedKeys, output);   // the folded category's own page
         Assert.Contains(FavoritesText.CategoryTitle("pets"), output);
-        Assert.Contains(FavoritesText.MoreTab(1), output);
+        Assert.Contains(FavoritesText.MoreTab, output);
     }
 
     [Fact]

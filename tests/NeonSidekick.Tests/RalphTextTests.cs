@@ -103,7 +103,10 @@ public sealed class RalphTextTests
         Assert.Equal("off", App.SettingsMenu.RalphCheckpointValue(0));
         Assert.Equal("every step", App.SettingsMenu.RalphCheckpointValue(1));
         Assert.Equal("every 3 steps", App.SettingsMenu.RalphCheckpointValue(3));
-        Assert.Equal("300 s", App.SettingsMenu.SecondsValue(300));
+        Assert.Equal("300 seconds", App.SettingsMenu.SecondsValue(300));
+        Assert.Equal("1 second", App.SettingsMenu.SecondsValue(1));
+        Assert.Equal("2.5 seconds", App.SettingsMenu.SecondsValue(2.5));
+        Assert.Equal("3,600 seconds", App.SettingsMenu.SecondsValue(3600));
     }
 
     [Fact]

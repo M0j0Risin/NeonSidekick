@@ -25,7 +25,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The wizard's rows, one per <see cref="SqlWizardStep"/> before the summary, in its order. Pinned.</summary>
     public static readonly IReadOnlyList<string> SqlWizardLabels =
-        ["File", "Name", "Server", "Database", "Sign-in", "User", "Password store", "Password", "Encryption", "Trust server certificate", "Connect timeout (s)", "Access", "Description"];
+        ["File", "Name", "Server", "Database", "Sign-in", "User", "Password store", "Password", "Encryption", "Trust server certificate", "Connect timeout", "Access", "Description"];
 
     public const string SqlWizardFileQuestion = "Which sql.json: this profile's or the global one?";
     public const string SqlWizardNameQuestion = "Its name: what the model passes as \"connection\" and %name picks on the input line.";

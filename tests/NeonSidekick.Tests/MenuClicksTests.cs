@@ -27,7 +27,7 @@ public class MenuClicksTests : IDisposable
 
     public void Dispose() => _console.Dispose();
 
-    private string Output => _console.Output;
+    private string Output => MenuLayout.Rows(_console.Output);
 
     private (ScreenPane Pane, ScriptedInput Input, KeySource Keys) Rig(Func<int?>? windowTop = null)
     {
@@ -38,7 +38,7 @@ public class MenuClicksTests : IDisposable
         return (pane, input, new KeySource(input, TimeSpan.FromMilliseconds(1)));
     }
 
-    private static MenuPage Page(params string[] rows) => new("Settings", rows, "Enter = pick · Esc = back");
+    private static MenuPage Page(params string[] rows) => new("Settings", rows, "Enter = choose · Esc = back");
 
     private static MenuPage Sided(params string[] rows) =>
         Page(rows) with { Side = (row, width, count) => Enumerable.Range(0, count).Select(i => (IRenderable)new Text($"side {row}:{i}")).ToList() };
@@ -289,7 +289,7 @@ public class MenuClicksTests : IDisposable
             "⚙️ Settings · " + string.Join(" · ", Enumerable.Repeat("a long part", 6)),
             [new MenuTab("One", ["a"]), new MenuTab("Group", []) { SubTabs = [new MenuTab("X", ["x1"]), new MenuTab("Y", ["y1"]), new MenuTab("Z", ["z1"])] }, new MenuTab("Three", ["d"])],
             1,
-            "Enter = pick · Esc = back");
+            "Enter = choose · Esc = back");
         string label = MenuPane.StripLabel(page, width);
         Assert.NotEqual(page.Title, label);
         Assert.StartsWith("⚙️ Settings · ", label, StringComparison.Ordinal);

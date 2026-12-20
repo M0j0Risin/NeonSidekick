@@ -11,7 +11,7 @@ internal sealed partial class SettingsMenu
     public const string OpenAITabTitle = "OpenAI";
 
     /// <summary>How the menu shows a 0 <see cref="AppSettingsData.OpenAIApiMaxTokens"/>: no cap sent, the model's own. Pinned.</summary>
-    public const string OpenAIApiMaxTokensNoneLabel = "the model's own";
+    public const string OpenAIApiMaxTokensNoneLabel = "(the model's own)";
 
     /// <summary>How the menu shows an empty organization or project: no header sent. Pinned.</summary>
     public const string OpenAIApiHeaderNoneLabel = "(none)";

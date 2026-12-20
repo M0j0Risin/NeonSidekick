@@ -144,7 +144,7 @@ public sealed class FolderNode
     /// <summary>The full path, what a pick returns.</summary>
     public string Path { get; }
 
-    /// <summary>The last segment; a root is its own name (<c>C:\</c>).</summary>
+    /// <summary>The last segment; a drive is its own name (<c>C:\</c>).</summary>
     public string Name { get; }
 
     /// <summary>How many folders above it: 0 for a root.</summary>
@@ -195,10 +195,20 @@ public sealed class FolderTree
 
         foreach (var root in _source.Roots())
         {
-            _roots.Add(new FolderNode(root, root, 0));
+            _roots.Add(new FolderNode(root, RootName(root), 0));
         }
 
         Rebuild();
+    }
+
+    /// <summary>
+    /// A root's row (2026-12-20): the folder's name, the whole path being on the line over the tree; a drive (<c>C:\</c>) or a share's root, which has no
+    /// name of its own, stays whole. Pure.
+    /// </summary>
+    internal static string RootName(string root)
+    {
+        string trimmed = System.IO.Path.TrimEndingDirectorySeparator(root);
+        return string.Equals(System.IO.Path.GetPathRoot(root), root, StringComparison.Ordinal) || System.IO.Path.GetFileName(trimmed) is not { Length: > 0 } name ? root : name;
     }
 
     /// <summary>The rows as the pane shows them: every root, and under an expanded node its children, depth first.</summary>

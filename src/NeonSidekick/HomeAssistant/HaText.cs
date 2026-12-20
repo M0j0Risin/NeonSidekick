@@ -597,6 +597,7 @@ public static partial class HaText
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var lines = new List<string>();
+        string item = fenced ? "- " : "";   // the model's list keeps its dash; /ha's lines read without (2026-12-20)
         var lights = snapshot.Of("light").Where(e => !e.IsGroup).ToList();
         var on = lights.Where(e => e.State == "on").ToList();
         lines.Add($"Home Assistant: {on.Count.ToString(CultureInfo.InvariantCulture)} of {Count(lights.Count(e => !e.Unavailable), "light")} on");
@@ -614,13 +615,13 @@ public static partial class HaText
             var group = groups.FirstOrDefault(g => area.EntityIds.Contains(g.Id, StringComparer.Ordinal));
             string state = lit == 0 ? "off" : $"{lit.ToString(CultureInfo.InvariantCulture)} of {inside.Count.ToString(CultureInfo.InvariantCulture)} on";
             string brightest = lit == 0 ? "" : inside.Where(e => e.State == "on").Select(e => HaJson.Number(e.Attributes, "brightness")).Max() is { } top ? " up to " + Percent(top) : "";
-            lines.Add($"- {Outside(area.Name, fenced)}: {state}{brightest}" + (group is null ? "" : $" · group {Outside(group.Id, fenced)}"));
+            lines.Add($"{item}{Outside(area.Name, fenced)}: {state}{brightest}" + (group is null ? "" : $" · group {Outside(group.Id, fenced)}"));
         }
 
         var loose = on.Where(e => e.Area is null).ToList();
         if (loose.Count > 0)
         {
-            lines.Add("- no area: " + Names(loose, fenced) + " on");
+            lines.Add(item + (fenced ? "no area: " : "No area: ") + Names(loose, fenced) + " on");
         }
 
         var wide = groups.Where(g => g.Area is null).ToList();
@@ -661,7 +662,7 @@ public static partial class HaText
         int scenes = snapshot.Of("scene").Count;
         if (scenes > 0)
         {
-            lines.Add($"Scenes: {scenes.ToString(CultureInfo.InvariantCulture)} (ha_states with domain scene lists them)");
+            lines.Add($"Scenes: {scenes.ToString(CultureInfo.InvariantCulture)} ({(fenced ? "ha_states with domain scene" : "/ha states scene")} lists them)");
         }
 
         var gone = lights.Where(e => e.Unavailable).ToList();

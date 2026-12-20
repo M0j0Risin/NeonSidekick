@@ -47,6 +47,9 @@ internal sealed class QueueMenu
     /// </summary>
     public const string EmptyKeysWithClear = "m = mode · c = cancel mode · x = clear all · Esc = close";
 
+    /// <summary>The empty list's row (2026-12-20: a sentence, as every pane's; <see cref="EmptyNotice"/> is the printed line). Pinned.</summary>
+    public const string EmptyRow = "Nothing is queued.";
+
     public const string EmptyNotice = "(" + NoticeGlyphs.Queue + "nothing queued)";   // the hourglass since 2026-09-22
 
     /// <summary>The empty queue's row while sent lines wait for the reply's end (2026-12-14, review #1): <c>(⏳nothing queued; 1 sent message waits for the reply's end)</c>. Pinned.</summary>
@@ -224,7 +227,7 @@ internal sealed class QueueMenu
             // The pane opens on the empty queue too (2026-10-07, the consistency pass), with the mode buttons since 2026-10-13.
             if (Modes is null)
             {
-                await _pane.ShowEmptyAsync(Title, EmptyNotice, cancellationToken).ConfigureAwait(false);
+                await _pane.ShowEmptyAsync(Title, EmptyRow, cancellationToken).ConfigureAwait(false);
                 return null;
             }
 
@@ -349,7 +352,7 @@ internal sealed class QueueMenu
     }
 
     /// <summary>
-    /// The empty queue's pane with the mode buttons (2026-10-13): one dim <see cref="EmptyNotice"/> row, Enter on it nothing, a mode
+    /// The empty queue's pane with the mode buttons (2026-10-13): one dim <see cref="EmptyRow"/> row, Enter on it nothing, a mode
     /// button saved and the page again, until ESC. A message queued meanwhile (a reply's) turns it into the list.
     /// <para>Since 2026-12-14 (review #1 of the series over 906496a9^..ce6dae73): while a line ➤ send took off the queue waits for the reply's end
     /// the row says so (<see cref="SentWaitingNotice"/>) and the clear-all button stays, dropping it with the list's notice; it closes the pane.</para>
@@ -363,7 +366,7 @@ internal sealed class QueueMenu
             {
                 int waiting = _dropSent is null ? 0 : _sentWaiting?.Invoke() ?? 0;
                 var buttons = Buttons(send: false, modes, empty: waiting == 0);
-                var page = new MenuPage(Title, [Theme.DimMarkup(waiting > 0 ? SentWaitingNotice(waiting) : EmptyNotice)], waiting > 0 ? EmptyKeysWithClear : EmptyKeys)
+                var page = new MenuPage(Title, [Theme.DimMarkup(waiting > 0 ? SentWaitingNotice(waiting) : EmptyRow)], waiting > 0 ? EmptyKeysWithClear : EmptyKeys)
                 {
                     Buttons = buttons,
                     Placeholder = true,

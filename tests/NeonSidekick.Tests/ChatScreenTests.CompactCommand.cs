@@ -29,8 +29,8 @@ public partial class ChatScreenTests
 
         Assert.Equal(75, _settings.Current.LlmAutoCompactPercent);
         Assert.Contains(AutoCompactSaved(75), output);
-        Assert.Contains("  · Auto compact (%): already 75 %", output);
-        Assert.Contains("Auto compact (%) must be off or 50 to 99 percent; keeping 75.", output);
+        Assert.Contains("  · Auto compact: already 75 %", output);
+        Assert.Contains("Auto compact must be off or 50 to 99 percent; keeping 75.", output);
         Assert.Equal(2, output.Split("must be off or 50 to 99 percent").Length - 1);   // 40 and tests alike
         Assert.Empty(_chat.Requests);
     }
@@ -51,7 +51,7 @@ public partial class ChatScreenTests
 
         Assert.True(mended, "99 saved over 100");
         Assert.Contains(AutoCompactSaved(99), output);
-        Assert.Contains("  · Auto compact (%): already 99 %", output);
+        Assert.Contains("  · Auto compact: already 99 %", output);
         Assert.Equal(0, _settings.Current.LlmAutoCompactPercent);
         Assert.Contains(AutoCompactSaved(0), output);
     }
@@ -66,8 +66,8 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains("  · Auto compact (%): 90 %\n", output);
-        Assert.DoesNotContain("Model › Auto compact (%): on", output);
+        Assert.Contains("  · Auto compact: 90 %\n", output);
+        Assert.DoesNotContain("Model › Auto compact: on", output);
         Assert.Equal(ToolsText.SwitchStateLine(SettingsField.Advisors, new AppSettingsData()),
             Assert.Single(ToolsMenu.LandingLines(SettingsField.Advisors, new AppSettingsData(), "")));   // a toggle keeps its switch line
     }
@@ -80,7 +80,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains("▸ Auto compact (%)", output);
+        Assert.Contains("▸ Auto compact", output);
         Assert.Empty(_chat.Requests);
     }
 

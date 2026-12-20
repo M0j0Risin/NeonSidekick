@@ -85,6 +85,8 @@ internal static class HelpLocation
     /// </summary>
     private static readonly IReadOnlyDictionary<SettingsField, string> s_oldNames = new Dictionary<SettingsField, string>
     {
+        // Its unit went into the value, and "Max images" alone is another row's (2026-12-20).
+        [SettingsField.LlmPictureMegabytes] = "Max images (MB)",
         [SettingsField.WebUiChatControls] = "Chat controls",
         [SettingsField.WebUiVoice] = "Voice controls",
         [SettingsField.WebUiHomeControls] = "Home controls",

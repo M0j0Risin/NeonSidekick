@@ -83,9 +83,11 @@ public sealed class RuledRowsTests
     {
         var ruled = RuledRows.Of([["+ New"], ["a", "b"], [], ["x.json"]], [null, null, "Gone", "Skipped"]);
 
-        Assert.Equal(["+ New", SectionRule.Bare, "a", "b", SectionRule.Markup("Skipped"), "x.json"], ruled.Rows);
-        Assert.Equal([1, 4], ruled.Headings!.Order());
-        Assert.Equal(3, ruled.ItemOf(5));
+        Assert.Equal(["+ New", SectionRule.Bare, "a", "b", "", SectionRule.Markup("Skipped"), "x.json"], ruled.Rows);   // a blank row over a named heading that follows rows (2026-12-20)
+        Assert.Equal([1, 5], ruled.Headings!.Order());
+        Assert.Equal([4], ruled.Notes!);
+        Assert.Equal(3, ruled.ItemOf(6));
+        Assert.Equal(-1, ruled.ItemOf(5));
         Assert.Equal(-1, ruled.ItemOf(4));
 
         var top = RuledRows.Of([["a"]], ["Model"]);

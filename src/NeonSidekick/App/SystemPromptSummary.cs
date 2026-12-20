@@ -494,7 +494,7 @@ public static partial class SystemPromptSummary
     public const string PrintOffSuffix = "Print tools is off";
 
     /// <summary>After the Camera heading while <c>camera_capture</c> is not offered (2026-10-02). Pinned.</summary>
-    public const string CameraOffSuffix = "Camera tool is off, there is no pane or camera support, or the model reads no pictures";
+    public const string CameraOffSuffix = "Camera tools is off, there is no pane or camera support, or the model reads no pictures";
 
     /// <summary>After the Screen heading while the screen tools are not offered (2026-10-04). Pinned.</summary>
     public const string ScreenOffSuffix = "Screen tools is off, there is no pane or screen capture support, or the model reads no pictures";

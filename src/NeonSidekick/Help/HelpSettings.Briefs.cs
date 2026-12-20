@@ -49,7 +49,7 @@ public static partial class HelpSettings
         // /settings › Client › Sessions
         SettingsField.SessionLogging => "Saves every finished turn, except a private conversation's, so /sessions can list, search and restore it.",
         SettingsField.SessionSaveThinking => "Saves each reply's thinking with the session, so a resumed session can send it back while Common › Preserve thinking is on. Makes the database bigger.",
-        SettingsField.SessionRetentionDays => "Deletes sessions at startup once their last turn is older than this many days (0–3650; 0 = keep forever).",
+        SettingsField.SessionRetentionDays => "Deletes sessions at startup once their last turn is older than this many days (0–3,650; 0 = keep forever).",
         SettingsField.SessionNamingMode => "A session's title: model-written asks the model for a short name after the first turn; first-line uses the first line you sent.",
         SettingsField.PrivateAtStart => "Every conversation starts private, so nothing of it is saved.",
         SettingsField.PrivatePictures => "A private conversation's pictures at its end: ask, keep or delete.",
@@ -109,8 +109,8 @@ public static partial class HelpSettings
         SettingsField.LlmOneLocalModel => "Stops the chosen Docker containers before an embedded load or a local server's connect; another pick unloads the embedded model. Off, both keep running and the VRAM is yours.",
         SettingsField.LlmReasoning => "The model's thinking effort, sent with every request: none (thinking off), low, medium, high or xhigh.",
         SettingsField.LlmOfferTools => "Gives the model its tools. Turn it off for chat templates with no tool role. Changing it starts a new conversation.",
-        SettingsField.LlmMaxToolIterations => "The most tool round trips one message may make before the turn stops (1–10000).",
-        SettingsField.LlmRequestTimeoutSeconds => "The longest one HTTP request to the server may take (up to 3600 s).",
+        SettingsField.LlmMaxToolIterations => "The most tool round trips one message may make before the turn stops (1–10,000).",
+        SettingsField.LlmRequestTimeoutSeconds => "The longest one HTTP request to the server may take (up to 3,600 s).",
         SettingsField.LlmTurnTimeoutSeconds => "The longest one whole turn may take, its tool calls included (up to 21,600 s).",
         SettingsField.LlmContextLength => "The model's context window in tokens, used for the usage percentage. 0 takes the server's own figure.",
         SettingsField.LlmMidTurnUsage => "The token usage on the status bar during a reply: estimate updates it live; last-known shows the last finished request's figures.",
@@ -121,7 +121,7 @@ public static partial class HelpSettings
         SettingsField.LlmCompactShowSummary => "After a compact, shows what it did: the summary, or a line per pruned tool result.",
         SettingsField.LlmToolCompactType => "When one reply's tool calls fill the context to the auto compact share: compact summarizes, prune stubs old results, both cut the newest near the window's end, stop ends the turn, off does nothing.",
         SettingsField.LlmPictureKeep => "The most pictures one request carries, a PDF counting as one (0–500; 0 = no cap). Past it the oldest leave the conversation; the newest message's always stay.",
-        SettingsField.LlmPictureMegabytes => "The most megabytes of pictures and PDFs one request carries (0–1000; 0 = no cap). Past it the oldest leave. It also caps what one message may attach.",
+        SettingsField.LlmPictureMegabytes => "The most megabytes of pictures and PDFs one request carries (0–1,000; 0 = no cap). Past it the oldest leave. It also caps what one message may attach.",
         SettingsField.LlmUseFunVerbs => "The thinking spinner shows a random verb instead of thinking or writing.",
 
         // /settings › Local › Embedded
@@ -153,7 +153,7 @@ public static partial class HelpSettings
         SettingsField.DockerServerMatchWords => "Words that mark a container as an LLM server when found in its image or command (vllm, sglang, ollama…). Empty lists every container.",
         SettingsField.DockerServerStopTimeoutSeconds => "The time a stopping container gets before the engine kills it (0–120 s).",
         SettingsField.DockerServerPostStopDelaySeconds => "The wait after a stop (a container or the embedded model) before the next model loads, so the GPU's memory is free (0–60 s).",
-        SettingsField.DockerServerReadyTimeoutSeconds => "The time a started container gets to answer on /v1/models (30–3600 s). Past it the switch fails and the container is left running.",
+        SettingsField.DockerServerReadyTimeoutSeconds => "The time a started container gets to answer on /v1/models (30–3,600 s). Past it the switch fails and the container is left running.",
         SettingsField.DockerServerOneAtATime => "Starting a chosen container stops the other chosen ones first. Off, they run side by side, each on its own host port.",
         SettingsField.DockerServerStopOnExit => "Once the app has started one, stops the running chosen containers when it exits. Off, they keep running.",
 
@@ -199,7 +199,7 @@ public static partial class HelpSettings
         SettingsField.RalphLoopCheckpoint => "Pauses a Ralph loop every N steps for you to look (0–20; 0 = no regular pauses). At a pause you keep, redo, view the changes or stop.",
         SettingsField.RalphLoopPasses => "The most passes a Ralph loop runs (0–200; 0 = three for each remaining step).",
         SettingsField.RalphLoopPassesPerStep => "The most passes one Ralph loop step may take before the loop stops on it (1–20). Two failed checks in a row stop it sooner.",
-        SettingsField.RalphLoopCheckTimeoutSeconds => "The longest a Ralph loop's check command may run before it is stopped and counts as failed (30–3600 s).",
+        SettingsField.RalphLoopCheckTimeoutSeconds => "The longest a Ralph loop's check command may run before it is stopped and counts as failed (30–3,600 s).",
         SettingsField.RalphLoopTokenBudget => "The most tokens one Ralph loop run may spend, its passes and reviews together (0 = no limit). Counted from each start or resume.",
         SettingsField.RalphLoopStopTone => "The tone played when a Ralph loop ends, or waits for your check: silent, chime, bell, beep or alarm. Never for a stop you caused. This PC only.",
         SettingsField.CodeAuditPasses => "The most passes a /code audit may run before it reports (0–100; 0 = no cap).",
@@ -233,7 +233,7 @@ public static partial class HelpSettings
         SettingsField.SttVoskModel => "The Vosk model that listens for the wake phrase and the interrupt.",
         SettingsField.SttInterrupt => "Saying the wake phrase while a reply is spoken cuts it short and listens.",
         SettingsField.SttInterruptEchoGuard => "Ignores the assistant's own voice when it is at least this close to the wake phrase, so it can't interrupt itself (50–100 %; 100 = the exact phrase only).",
-        SettingsField.SttInterruptConfirmMs => "The time the phrase must keep showing in early recognition results before it counts (0–2000 ms).",
+        SettingsField.SttInterruptConfirmMs => "The time the phrase must keep showing in early recognition results before it counts (0–2,000 ms).",
 
         // /tools › Core › Web
         SettingsField.WebTools => "Gives the model the web tools: search, fetch pages, open links, download files, and read or save the profile's links.",
@@ -263,11 +263,11 @@ public static partial class HelpSettings
         SettingsField.ShellIsolationReadFolders => "Folders an isolated command may read and run programs from, such as a toolchain under your user folder. Credential folders are refused.",
         SettingsField.ShellPreferNative => "Sends a shell command back to the model, once a turn, when one of the app's own tools covers it (cat → read_file, curl → web_fetch).",
         SettingsField.ShellDefault => "The shell run_command uses when the call names none: powershell, cmd or bash.",
-        SettingsField.ShellTimeoutSeconds => "The time a foreground command without its own timeout may run before it is killed (1–3600 s).",
-        SettingsField.ShellForegroundCapSeconds => "The longest any foreground command may run, whatever its timeout says (10–3600 s).",
-        SettingsField.ShellOutputMaxChars => "The most output one command result carries back (2000–500000 characters). Past it the start and end are kept, and the whole goes to a log file.",
+        SettingsField.ShellTimeoutSeconds => "The time a foreground command without its own timeout may run before it is killed (1–3,600 s).",
+        SettingsField.ShellForegroundCapSeconds => "The longest any foreground command may run, whatever its timeout says (10–3,600 s).",
+        SettingsField.ShellOutputMaxChars => "The most output one command result carries back (2,000–500,000 characters). Past it the start and end are kept, and the whole goes to a log file.",
         SettingsField.ShellCodeLanguages => "The languages execute_code may run: powershell, python, node. A language is offered only while its interpreter is found.",
-        SettingsField.ShellCodeTimeoutSeconds => "The time an execute_code script without its own timeout may run before it is killed (1–3600 s).",
+        SettingsField.ShellCodeTimeoutSeconds => "The time an execute_code script without its own timeout may run before it is killed (1–3,600 s).",
 
         // /tools › Core › Clock, Timers, Sessions, Ask, Help
         SettingsField.ClockTools => "Gives the model the clock tools (the current time, date math) and starts each conversation with the time.",
@@ -295,15 +295,15 @@ public static partial class HelpSettings
         SettingsField.FileTools => "Gives the model the file tools (read, write, patch, search, move, zip, PDF and Office files…). They reach only files under the working directory.",
         SettingsField.FileDeletesToRecycleBin => "Sends what the app deletes to the Recycle bin, where it can be restored, except on shares and removable drives. Off, they delete directly. A shell command's own deletes never follow it.",
         SettingsField.FileCheckpoints => "Keeps a copy of each file the tools change or delete, so /undo and /rewind can put it back. Shell commands, git and databases aren't undone.",
-        SettingsField.FileCheckpointKeepDays => "Clears file checkpoints older than this when the profile loads (0–3650 days; 0 = never by age).",
+        SettingsField.FileCheckpointKeepDays => "Clears file checkpoints older than this when the profile loads (0–3,650 days; 0 = never by age).",
         SettingsField.FileCheckpointMaxMegabytes => "The most one working folder's checkpoints may hold (100–102,400 MB); the oldest go first.",
         SettingsField.FileCheckpointLargestFileMegabytes => "The largest file a checkpoint copies (1–2,048 MB). A bigger file is still changed, but can't be undone.",
-        SettingsField.FileTreeMaxLength => "The most entries expand all opens in /tree and /vault, and the text tree prints (1–10000).",
+        SettingsField.FileTreeMaxLength => "The most entries expand all opens in /tree and /vault, and the text tree prints (1–10,000).",
         SettingsField.FileTreeShowSizes => "/tree and /vault show each file's size.",
         SettingsField.FileMentionFolderMode => "Picking a folder from the @ list: remain keeps the list open inside it; apply writes @folder/ and closes.",
         SettingsField.FileBrowserMode => "Hidden files in the folder browsers and /tree: hide-hidden leaves out hidden and system entries and dot-folders; show-hidden lists them.",
         SettingsField.FileViewImageMaxPerCall => "The most pictures one view_image call loads, and pages one read_pdf call draws (1–100).",
-        SettingsField.FileSearchMaxResults => "The most rows one search_files or unc_search call returns, whatever it asks for (1–5000).",
+        SettingsField.FileSearchMaxResults => "The most rows one search_files or unc_search call returns, whatever it asks for (1–5,000).",
         SettingsField.CodeEditor => "The program /code opens a folder or file with (such as cursor). Empty finds VS Code. Works with File tools off.",
         SettingsField.DraftEditor => "The program /draft opens your draft in (such as code --wait); it must wait until the file is closed. Empty uses your default editor for .txt files. Works with File tools off.",
 
@@ -327,7 +327,7 @@ public static partial class HelpSettings
 
         // /tools › Files › Git
         SettingsField.GitLibTools => "Gives the model the git tools (status, log, diff, blame, commit, stash…) for the working directory's repository, run inside the app with no git program. Leave off to allow the shell to manage git.",
-        SettingsField.GitLibDiffMaxLines => "Where a gitlib_diff patch is cut (20–5000 lines).",
+        SettingsField.GitLibDiffMaxLines => "Where a gitlib_diff patch is cut (20–5,000 lines).",
         SettingsField.GitLibLogMaxCommits => "The commits gitlib_log returns unless the call asks otherwise (1–200).",
         SettingsField.GitLibEmail => "The user.email /gituser writes into the repository's config.",
         SettingsField.GitLibName => "The user.name /gituser writes into the repository's config.",
@@ -343,14 +343,14 @@ public static partial class HelpSettings
         SettingsField.ComfyWorkflowsOffered => "Your installed workflows: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
         SettingsField.ComfyTest => "Checks the saved URL by asking the server for its version.",
         SettingsField.ComfyCaretMention => "Typing ^ and part of a name on the input line lists the offered workflows; a pick writes ^name to use that workflow.",
-        SettingsField.ComfyTimeoutSeconds => "The time the tool waits for one picture, queue included (10–3600 s). The job may still finish in ComfyUI.",
+        SettingsField.ComfyTimeoutSeconds => "The time the tool waits for one picture, queue included (10–3,600 s). The job may still finish in ComfyUI.",
         SettingsField.ComfyMaxPicturesPerCall => "The most pictures one generate_image call or /comfy imagine --count makes (1–16).",
         SettingsField.ComfyReinforceNegatives => "When the model writes the prompt, adds a few tags to the negative prompt where the image model tends to drift.",
         SettingsField.ComfyShowPrompts => "Shows the prompt, negative prompt and parameters under each picture. The model sees the same either way.",
         SettingsField.ComfyPictureStrip => "Keeps the session's ComfyUI pictures as thumbnails in a strip above the input line, to open or attach to a message.",
 
         // /tools › Apps › YouTube
-        SettingsField.YouTubeTools => "Gives the model the YouTube tools: search, play videos and playlists, and keep saved videos and playlists. Listing a playlist needs a API key.",
+        SettingsField.YouTubeTools => "Gives the model the YouTube tools: search, play videos and playlists, and keep saved videos and playlists. Listing a playlist needs an API key.",
         SettingsField.YouTubeApiKey => "Your YouTube Data API v3 key: dependable searches (about 100 free a day) and playlist listings. Saved encrypted.",
         SettingsField.HuggingFaceTools => "Gives the model the Hugging Face tools: search models, list a repo's quants with what fits this PC, read a model card. Nothing is downloaded.",
         SettingsField.HuggingFaceApiKey => "A Hugging Face access token, saved encrypted: raises the rate limit and opens gated repos. Sent only to huggingface.co.",
@@ -460,10 +460,10 @@ public static partial class HelpSettings
         SettingsField.CameraDevice => "The camera to use, picked from those connected. (first camera) uses the first one.",
         SettingsField.CameraResolution => "The size the camera is asked for: 640x480, 1280x720 or 1920x1080.",
         SettingsField.CameraKeepInSessions => "Keeps camera photos in saved sessions. Off, a saved session keeps only a line naming the photo, so a resumed session doesn't carry your face.",
-        SettingsField.CameraWatchSeconds => "The time between /camera watch's looks (2–3600 s).",
+        SettingsField.CameraWatchSeconds => "The time between /camera watch's looks (2–3,600 s).",
         SettingsField.CameraWatchThreshold => "The share of the picture that must change for watch mode to keep a frame (1–100 %). Changes in brightness don't count.",
         SettingsField.CameraWatchUnprompted => "Lets watch mode show the model a changed picture unasked, while nothing else is going on. Off, it rides along with your next message.",
-        SettingsField.CameraWatchMinGapSeconds => "The least time between two unprompted watch turns (30–3600 s).",
+        SettingsField.CameraWatchMinGapSeconds => "The least time between two unprompted watch turns (30–3,600 s).",
 
         // /tools › Devices › Screen, Monitors, Print
         SettingsField.ScreenTools => "Lets the model see a monitor, every monitor or one window (screen_capture). Not offered headless, or to an embedded model without vision.",
@@ -481,7 +481,7 @@ public static partial class HelpSettings
         // /tools › Home › HomeAssistant, Shopping
         SettingsField.HomeAssistantTools => "Gives the model the Home Assistant tools (states, history, cameras, lights, scenes, media, to-dos, services), once a URL and token are set.",
         SettingsField.HomeAssistantUrl => "Your Home Assistant server's address, such as http://localhost:8123.",
-        SettingsField.HomeAssistantToken => "A long-lived access token, from your Home Assistant profile's Security page. Saved encrypted and never logged.",
+        SettingsField.HomeAssistantToken => "The API key: a long-lived access token, from your Home Assistant profile's Security page. Saved encrypted and never logged.",
         SettingsField.HomeAssistantTest => "Checks the saved URL and token by asking the server for its version.",
         SettingsField.HomeAssistantActionPolicy => "Home Assistant changes by the model: off only reads; ask runs lights, scenes, media and to-dos and asks for anything else; allow runs everything.",
         SettingsField.HomeAssistantAssistAgent => "The conversation agent ha_assist and /ha say talk to. Empty uses Home Assistant's own.",
@@ -510,7 +510,7 @@ public static partial class HelpSettings
         SettingsField.ReflectionMinToolCalls => "How many of the model's tool calls since the last reflection start an automatic one (3–20). A recovered tool error starts one too; /learn ignores it.",
         SettingsField.ReflectionMaxRequests => "The most model requests one reflection may spend before it gives up (1–20).",
         SettingsField.ReflectionIncludesSessions => "A reflection starts with the earlier sessions that match the turn, and can search them.",
-        SettingsField.ReflectionCooldownMinutes => "The wait before another automatic reflection, after one wrote a skill (0–1440 min; 0 = off).",
+        SettingsField.ReflectionCooldownMinutes => "The wait before another automatic reflection, after one wrote a skill (0–1,440 min; 0 = off).",
         SettingsField.ReflectionCooldownMode => "last-written-skill makes only turns that used the new skill wait; all-skills makes every automatic reflection wait.",
         SettingsField.ReflectionYieldsToTurns => "Pauses a reflection when you send a message, so the reply gets the server, and runs it again after. Only when reflection runs on the chat's server.",
         SettingsField.ReflectionMode => "create-update lets a reflection write a new skill or improve one; update-only lets it only improve the skills that exist.",

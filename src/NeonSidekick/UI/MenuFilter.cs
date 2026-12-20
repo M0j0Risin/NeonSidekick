@@ -11,7 +11,7 @@ namespace NeonSidekick.UI;
 public static class MenuFilter
 {
     /// <summary>The move keys' piece of a hint (2026-10-13, the saved lists' order), dropped while a filter is typed.</summary>
-    public const string MoveKeys = "Shift+↑↓";
+    public const string MoveKeys = "Shift+↑/↓";
 
     /// <summary>The most characters a filter holds; a key past it is nothing.</summary>
     public const int MaxLength = 40;
@@ -277,8 +277,11 @@ public static class MenuFilter
     /// <summary>The end of a filtering picker's hint where ESC keeps what is in use (the model picker, 2026-10-03). Pinned.</summary>
     public const string TypeAndKeepKeys = TypeKeys + " · Esc = keep";
 
+    /// <summary>The end of a filtering page's hint where ESC goes back to the pane it opened over (2026-12-20, the MIDI picker). Pinned.</summary>
+    public const string TypeAndBackKeys = TypeKeys + " · Esc = back";
+
     /// <summary>
-    /// A filtering tab's hint: <paramref name="keys"/> (which ends in <see cref="TypeAndCloseKeys"/> or <see cref="TypeAndKeepKeys"/>; the
+    /// A filtering tab's hint: <paramref name="keys"/> (which ends in <see cref="TypeAndCloseKeys"/>, <see cref="TypeAndKeepKeys"/> or <see cref="TypeAndBackKeys"/>; the
     /// <c>type / Shift+letter = filter</c> forms of 2026-10-13 went with Item #11's Alt rule, 2026-12-09)
     /// as it is while nothing is typed, else with <see cref="FilteringKeys"/> in place of that end (ESC clears the filter first). Pure.
     /// </summary>
@@ -288,7 +291,7 @@ public static class MenuFilter
         ArgumentNullException.ThrowIfNull(filter);
         if (filter.Length > 0)
         {
-            foreach (string end in (ReadOnlySpan<string>)[TypeAndCloseKeys, TypeAndKeepKeys])
+            foreach (string end in (ReadOnlySpan<string>)[TypeAndCloseKeys, TypeAndKeepKeys, TypeAndBackKeys])
             {
                 if (keys.EndsWith(end, StringComparison.Ordinal))
                 {
@@ -323,7 +326,6 @@ public static class MenuFilter
     /// </summary>
     private static string WithoutLetterKeys(string head)
     {
-        const string Separator = " · ";
         var kept = head.Split(Separator, StringSplitOptions.RemoveEmptyEntries).Where(piece =>
         {
             int equals = piece.IndexOf(" = ", StringComparison.Ordinal);
@@ -331,6 +333,51 @@ public static class MenuFilter
         });
         string joined = string.Join(Separator, kept);
         return joined.Length == 0 ? "" : joined + Separator;
+    }
+
+    /// <summary>Between a hint's pieces. Pinned.</summary>
+    private const string Separator = " · ";
+
+    /// <summary>
+    /// A pane's hint in <paramref name="cells"/> (2026-12-20, the UI polish: in a 90-column window a long one was cut at the end, where <c>Esc</c>
+    /// stands): whole when it fits, else its pieces go one at a time, the scroll keys first, then <c>↑/↓ = move</c>, then from the right, never
+    /// <c>Enter</c> or <c>Esc</c>; with no room for both, <c>Esc</c> alone. The Alt keys (<see cref="AltKeys"/>) go from their end, so their
+    /// prefix stays with the first one left. Pure.
+    /// </summary>
+    public static string Fitted(string hint, int cells)
+    {
+        ArgumentNullException.ThrowIfNull(hint);
+        if (TextCells.Width(hint) <= cells)
+        {
+            return hint;
+        }
+
+        var pieces = hint.Split(Separator).ToList();
+        while (TextCells.Width(string.Join(Separator, pieces)) > cells)
+        {
+            int at = pieces.FindIndex(piece => piece.EndsWith("= scroll", StringComparison.Ordinal));
+            at = at >= 0 ? at : pieces.FindIndex(piece => piece.StartsWith("↑/↓", StringComparison.Ordinal) && piece.EndsWith("= move", StringComparison.Ordinal));
+            at = at >= 0 ? at : pieces.FindLastIndex(piece => !Is(piece, "Enter") && !Is(piece, "Esc"));
+            at = at >= 0 ? at : pieces.Exists(piece => Is(piece, "Esc")) ? pieces.FindLastIndex(piece => Is(piece, "Enter")) : -1;
+            if (at < 0)
+            {
+                break;
+            }
+
+            pieces.RemoveAt(at);
+        }
+
+        return string.Join(Separator, pieces);
+
+        static bool Is(string piece, string key) => piece.StartsWith(key, StringComparison.Ordinal);
+    }
+
+    /// <summary><paramref name="keys"/> for a page opened from the input line (2026-12-20): its ending <c>Esc = back</c> says <c>Esc = close</c>, there being nothing to go back to. Pure.</summary>
+    public static string Closing(string keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        const string Back = "Esc = back";
+        return keys.EndsWith(Back, StringComparison.Ordinal) ? keys[..^Back.Length] + "Esc = close" : keys;
     }
 
     /// <summary>The caption for a filtering tab: null while nothing is typed, else <see cref="Caption"/>.</summary>

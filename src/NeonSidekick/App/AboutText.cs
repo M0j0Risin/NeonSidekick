@@ -123,7 +123,7 @@ public static class AboutText
     public const string ProfileLabel = "Profile";
     public const string ModelsLabel = "Models";
     /// <summary>The embedded runtime's row, "Embedded" until 2026-12-15 (the user's ask: the row's block holds it alone now).</summary>
-    public const string LlamaCppLabel = "Llama.cpp";
+    public const string LlamaCppLabel = "llama.cpp";
 
     /// <summary>The crash log's row (2026-12-15, the user's ask), in the folders' block, only while the file is there.</summary>
     public const string CrashLogLabel = "Crash log";
@@ -316,12 +316,12 @@ public static class AboutText
             grid.AddRow(new Text(rows[i].Label, Theme.AccentSecondary), new Text(value, Theme.Body));
         }
 
-        return new Rows(
+        return new Indented(new Rows(
             new Text(TitleLine(facts), Theme.Label),
             new Text(CopyrightLine, Theme.DimText),
             new Text(RepositoryLine, Theme.DimText),
             new Text(" "),
-            grid);
+            grid), SystemPromptSummary.BodyIndent);
     }
 
     /// <summary>
@@ -347,14 +347,14 @@ public static class AboutText
                 new Text(part.License, Theme.Body));
         }
 
-        return grid;
+        return new Indented(grid, SystemPromptSummary.BodyIndent);
     }
 
     /// <summary>The Licence tab: the text, verbatim.</summary>
-    public static IRenderable LicenseTab() => new Text(LicenseText.TrimEnd('\n'), Theme.Body);
+    public static IRenderable LicenseTab() => new Indented(new Text(LicenseText.TrimEnd('\n'), Theme.Body), SystemPromptSummary.BodyIndent);
 
     /// <summary>The metasearch's license tab: the text, verbatim.</summary>
-    public static IRenderable AgplLicenseTab() => new Text(AgplLicenseText.TrimEnd('\n'), Theme.Body);
+    public static IRenderable AgplLicenseTab() => new Indented(new Text(AgplLicenseText.TrimEnd('\n'), Theme.Body), SystemPromptSummary.BodyIndent);
 
     // ── Plain lines ─────────────────────────────────────────────────────────
 

@@ -613,7 +613,8 @@ public partial class ToolsMenuTests
 
         Assert.Equal(sidecar, File.ReadAllText(Path.Combine(_settings.ProfileComfyDirectory, "portrait.md")));
         Assert.Equal(changed, Output.Contains(SettingsMenu.LeaveQuestion("portrait"), StringComparison.Ordinal));
-        Assert.Contains(changed ? SettingsMenu.ComfyEditDiscardedNotice : SettingsMenu.ConnectionWizardUnchangedNotice, Output);
+        Assert.Equal(changed, Output.Contains(SettingsMenu.ComfyEditDiscardedNotice, StringComparison.Ordinal));   // nothing changed: nothing said (2026-12-20)
+        Assert.DoesNotContain(SettingsMenu.ConnectionWizardUnchangedNotice, Output);
     }
 
     /// <summary>A change put back before leaving is no change (2026-11-26): Esc leaves without asking.</summary>
@@ -634,7 +635,7 @@ public partial class ToolsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.DoesNotContain(SettingsMenu.LeaveQuestion("portrait"), Output);
-        Assert.Contains(SettingsMenu.ConnectionWizardUnchangedNotice, Output);
+        Assert.DoesNotContain(SettingsMenu.ConnectionWizardUnchangedNotice, Output);
     }
 
     /// <summary>Removing a LoRA in Edit takes its trigger words out of the sidecar with it (2026-11-26).</summary>

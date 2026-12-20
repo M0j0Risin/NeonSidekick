@@ -24,14 +24,14 @@ public class MenuPaneTests : IDisposable
     private ScreenPane Pane(bool geometry = true) =>
         new(_console, geometry ? new ScreenGeometry(() => null) : null, _time) { Hint = () => "idle" };
 
-    private static MenuPage Page(params string[] rows) => new("Settings", rows, "Enter = pick · Esc = back");
+    private static MenuPage Page(params string[] rows) => new("Settings", rows, "Enter = choose · Esc = back");
 
     private static string Rule(int width) => new(ScreenPane.RuleGlyph, width);
 
     /// <summary>A title or strip row as the pane prints it since 2026-09-18: the text, then the × close glyph in column width − 2.</summary>
     private static string Titled(string row, int width = 40) => row + new string(' ', width - 2 - TextCells.Width(row)) + ScreenPane.CloseGlyph;
 
-    private string Output => _console.Output;
+    private string Output => MenuLayout.Rows(_console.Output);
 
     private void Push(params ConsoleKeyInfo[] keys)
     {
@@ -133,7 +133,7 @@ public class MenuPaneTests : IDisposable
         Assert.True(menu.IsOpen);
         Assert.True(pane.OverlayOpen);
         // The first draw: the title, the spacer, the rows with the cursor on the first.
-        Assert.Contains(Rule(40) + "\n" + Titled("Settings") + "\n \n▸ one\n  two\n  three\n" + Rule(40) + "\nEnter = pick · Esc = back\n", Output);
+        Assert.Contains(Rule(40) + "\n" + Titled("Settings") + "\n \n▸ one\n  two\n  three\n" + Rule(40) + "\nEnter = choose · Esc = back\n", Output);
         // Down three times wraps to the first; Up from there is the last.
         Assert.Contains("\n  one\n  two\n▸ three\n", Output);
 
@@ -500,7 +500,7 @@ public class MenuPaneTests : IDisposable
         "Settings",
         [new MenuTab("One", ["a", "b"]), new MenuTab("Two", ["c"]), new MenuTab("Three", ["d", "e", "f"])],
         tab,
-        "Enter = pick · ←/→ tabs · Esc = back");
+        "←/→ = tabs · Esc = back");
 
     [Fact]
     public void Tabbed_ShowsTheTabsRows_AndClampsTheTab()
@@ -527,7 +527,7 @@ public class MenuPaneTests : IDisposable
 
         // Right from One (on "b") lands on Two with the cursor on its first row; Tab twice wraps past Three to One.
         Assert.Equal(new MenuPick(0, 0), picked);
-        Assert.Contains(Rule(40) + "\n" + Titled("Settings │ One · Two · Three ") + "\n \n▸ a\n  b\n \n" + Rule(40) + "\nEnter = pick · ←/→ tabs · Esc = back\n", Output);   // padded to Three's height (2026-10-01)
+        Assert.Contains(Rule(40) + "\n" + Titled("Settings │ One · Two · Three ") + "\n \n▸ a\n  b\n \n" + Rule(40) + "\n←/→ = tabs · Esc = back\n", Output);   // padded to Three's height (2026-10-01)
         Assert.Contains("\n" + Titled("Settings │ One · Two · Three ") + "\n \n  a\n▸ b\n", Output);
         Assert.Contains("\n" + Titled("Settings │ One · Two · Three ") + "\n \n▸ c\n \n \n" + Rule(40), Output);
         Assert.Contains("\n" + Titled("Settings │ One · Two · Three ") + "\n \n▸ d\n  e\n  f\n", Output);
@@ -724,7 +724,7 @@ public class MenuPaneTests : IDisposable
         "Settings",
         [new MenuTab("One", ["a"]), new MenuTab("Group", []) { SubTabs = [new MenuTab("X", ["x1", "x2"]), new MenuTab("Y", ["y1"]) { Hint = "y keys" }], Sub = sub }, new MenuTab("Three", ["d"])],
         tab,
-        "Enter = pick · ←/→ tabs · Esc = back");
+        "←/→ = tabs · Esc = back");
 
     /// <summary>The second strip under the first: the label's width of blanks, the bar, the hook, then the sub-tabs' titles.</summary>
     private const string SubStrip = "         │ ↳ X · Y ";
@@ -1582,7 +1582,7 @@ public class MenuPaneTests : IDisposable
 
         Assert.Equal(new MenuPick(0, 0), await menu.PickAsync(Sided("one", "two", "three"), 0, CancellationToken.None));
 
-        Assert.Contains(Rule(40) + "\n" + Titled("Settings") + "\n \n▸ one\n  two\n  three\n" + Rule(40) + "\nEnter = pick · Esc = back", Output);
+        Assert.Contains(Rule(40) + "\n" + Titled("Settings") + "\n \n▸ one\n  two\n  three\n" + Rule(40) + "\nEnter = choose · Esc = back", Output);
         Assert.DoesNotContain("side", Output);
         menu.Close();
     }
@@ -2190,7 +2190,7 @@ public class MenuPaneTests : IDisposable
             new MenuTab("Submit", ["One — (no answer)", "Submit"]),
         ],
         tab,
-        "Enter = pick · ←/→ tabs · Esc = back") with { SpaceToggles = true, TabCursors = [1, 2, 1] };
+        "←/→ = tabs · Esc = back") with { SpaceToggles = true, TabCursors = [1, 2, 1] };
 
     [Fact]
     public void Tabbed_TakesTheTabsCaptionAndHint_TheBaseHintKept()
@@ -2198,9 +2198,9 @@ public class MenuPaneTests : IDisposable
         var page = Questions();
         Assert.Equal("Which color do you like best of all?", page.Caption);
         Assert.Equal("Enter = choose", page.Hint);
-        Assert.Equal("Enter = pick · ←/→ tabs · Esc = back", page.BaseHint);
+        Assert.Equal("←/→ = tabs · Esc = back", page.BaseHint);
         Assert.Equal("Toppings?", Questions(1).Caption);
-        Assert.Equal("Enter = pick · ←/→ tabs · Esc = back", Questions(1).Hint);
+        Assert.Equal("←/→ = tabs · Esc = back", Questions(1).Hint);
         Assert.Null(Questions(2).Caption);
         Assert.Null(Tabbed().Caption);
         Assert.Null(Page("one").BaseHint);
@@ -2223,7 +2223,7 @@ public class MenuPaneTests : IDisposable
         // The strip, the caption row (37 cells fit the 40), the spacer, the rows, the tab's own hint.
         Assert.Contains(Rule(40) + "\n" + Titled("Questions │ One · Two · Submit ") + "\nWhich color do you like best of all?\n \n▸ ( ) red\n  ( ) blue\n \n" + Rule(40) + "\nEnter = choose\n", Output);
         // The switch: the other tab's caption, its cursor on the page's row for it (2), the base hint.
-        Assert.Contains("\n" + Titled("Questions │ One · Two · Submit ") + "\nToppings?\n \n  [ ] a\n  [ ] b\n▸ [ ] c\n" + Rule(40) + "\nEnter = pick · ←/→ tabs · Esc = back", Output);
+        Assert.Contains("\n" + Titled("Questions │ One · Two · Submit ") + "\nToppings?\n \n  [ ] a\n  [ ] b\n▸ [ ] c\n" + Rule(40) + "\n←/→ = tabs · Esc = back", Output);
         menu.Close();
     }
 
@@ -2238,7 +2238,7 @@ public class MenuPaneTests : IDisposable
         var menu = new MenuPane(pane, _keys);
         Push(Keys.Enter);
 
-        var page = new MenuPage("Models", ["a", "b"], "Enter = pick · Esc = back") { Caption = "the legend", CaptionNote = "an estimate" };
+        var page = new MenuPage("Models", ["a", "b"], "Enter = choose · Esc = back") { Caption = "the legend", CaptionNote = "an estimate" };
         Assert.Equal(new MenuPick(0, 0), await menu.PickAsync(page, 0, CancellationToken.None));
 
         Assert.Contains(Titled("Models") + "\n \nan estimate\nthe legend\n \n▸ a\n  b\n", Output);
@@ -2462,7 +2462,7 @@ public class MenuPaneTests : IDisposable
 
         // Left from the first tab wraps to Submit, whose cursor is 1; Space still toggles after the switch.
         Assert.Equal(new MenuPick(2, 1, Toggle: true), await menu.PickAsync(Questions(), 0, CancellationToken.None));
-        Assert.Contains("\n  One — (no answer)\n▸ Submit\n \n \n" + Rule(40) + "\nEnter = pick · ←/→ tabs · Esc = back", Output);
+        Assert.Contains("\n  One — (no answer)\n▸ Submit\n \n \n" + Rule(40) + "\n←/→ = tabs · Esc = back", Output);
         menu.Close();
     }
 
@@ -3110,6 +3110,75 @@ public class MenuPaneTests : IDisposable
         Assert.Equal(slab + "  too long[/]", MenuPane.FooterSlabMarkup("too long", 4));   // FooterLines cuts it first; never negative
     }
 
+    /// <summary>One cursor everywhere (2026-12-20): its highlight runs to the list's edge, as blanks on the row; the other rows end with their text.</summary>
+    [Fact]
+    public async Task TheCursorsHighlight_RunsToTheListsEdge()
+    {
+        using var pane = Pane();
+        pane.Show();
+        Push(Keys.Escape);
+
+        Assert.Null(await new MenuPane(pane, _keys).PickAsync(Page("one", "two"), 0, CancellationToken.None));
+
+        Assert.Contains("\n" + "▸ one".PadRight(40) + "\n  two\n", _console.Output);   // the raw output: the fixture's Output takes the blanks off
+    }
+
+    /// <summary>The band keeps its place from tab to tab (2026-12-20): the padding to the tallest tab goes over it, and a tab with nothing to say has none.</summary>
+    [Fact]
+    public async Task TheBand_StandsAtTheBottom_OnEveryTab_AndATabWithNoTextHasNone()
+    {
+        _console.Profile.Height = 30;
+        using var pane = Pane();
+        pane.Show();
+        Push(Keys.Right, Keys.Right, Keys.Escape);
+        var page = MenuPage.Tabbed("Settings", [new MenuTab("One", ["a", "b", "c"]), new MenuTab("Two", ["d"]), new MenuTab("Mute", ["e"])], 0, "Esc = back")
+            with { Footer = (tab, _) => tab == 2 ? null : new MenuFooter("said") };
+
+        Assert.Null(await new MenuPane(pane, _keys).PickAsync(page, 0, CancellationToken.None));
+
+        string band = MenuLayout.Footer(new MenuFooter("said"), 40);
+        Assert.Contains("\n▸ a\n  b\n  c\n" + band + Rule(40), Output);
+        Assert.Contains("\n▸ d\n \n \n" + band + Rule(40), Output);
+        Assert.Contains("\n▸ e\n" + string.Concat(Enumerable.Repeat(" \n", 2 + MenuPane.FooterRuleRows + MenuPane.FooterRows)) + Rule(40), Output);   // as tall, no slab
+    }
+
+    /// <summary>A heading at the bottom of a cut list is drawn blank until a row of its section is in view (2026-12-20); the list's count doesn't change.</summary>
+    [Fact]
+    public async Task AHeadingAtTheBottomOfThePage_WaitsForItsFirstRow()
+    {
+        _console.Profile.Height = 12;
+        using var pane = Pane();
+        pane.Show();
+        Push(Keys.Escape);
+        int room = 0;
+        var probe = Numbered(30);
+        Assert.Null(await new MenuPane(pane, _keys).PickAsync(Page(probe), 0, CancellationToken.None));
+        room = int.Parse(System.Text.RegularExpressions.Regex.Match(Output, "▼ 1–(\\d+) of").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+
+        // The heading lands on the last row in view.
+        var rows = Numbered(30).ToList();
+        rows[room - 1] = SectionRule.Markup("Later");
+        Push(Keys.Escape);
+        int mark = Output.Length;
+        Assert.Null(await new MenuPane(pane, _keys).PickAsync(Page([.. rows]) with { Headings = new HashSet<int> { room - 1 } }, 0, CancellationToken.None));
+
+        Assert.DoesNotContain("Later", Output[mark..]);
+        Assert.Contains("▼ 1–" + room.ToString(System.Globalization.CultureInfo.InvariantCulture) + " of", Output[mark..]);
+    }
+
+    /// <summary>A hint too wide loses pieces, never Enter or Esc (2026-12-20): the scroll keys first, then the move keys, then from the right.</summary>
+    [Fact]
+    public void AHintTooWide_LosesItsPieces_NeverEnterOrEsc()
+    {
+        const string hint = "↑/↓ PgUp/PgDn = scroll · ↑/↓ = move · Enter = open · Alt + r refresh · m more · Esc = close";
+        Assert.Equal(hint, MenuFilter.Fitted(hint, TextCells.Width(hint)));
+        Assert.Equal("↑/↓ = move · Enter = open · Alt + r refresh · m more · Esc = close", MenuFilter.Fitted(hint, TextCells.Width(hint) - 1));
+        Assert.Equal("Enter = open · Alt + r refresh · m more · Esc = close", MenuFilter.Fitted(hint, 60));
+        Assert.Equal("Enter = open · Alt + r refresh · Esc = close", MenuFilter.Fitted(hint, 45));   // the Alt run's last piece, its prefix kept
+        Assert.Equal("Enter = open · Esc = close", MenuFilter.Fitted(hint, 30));
+        Assert.Equal("Esc = close", MenuFilter.Fitted(hint, 15));
+    }
+
     /// <summary>The footer takes its rule's row and its text's from the list (2026-10-05): a long list shows that many rows fewer.</summary>
     [Fact]
     public async Task AFooter_TakesItsRuleAndRows_FromTheList()
@@ -3122,7 +3191,7 @@ public class MenuPaneTests : IDisposable
         Push(Keys.Escape, Keys.Escape);
 
         Assert.Null(await menu.PickAsync(Page(rows), 0, CancellationToken.None));
-        Assert.Null(await menu.PickAsync(Page(rows) with { Footer = (_, _) => null }, 0, CancellationToken.None));
+        Assert.Null(await menu.PickAsync(Page(rows) with { Footer = (_, row) => row == 0 ? new MenuFooter("said") : null }, 0, CancellationToken.None));
 
         var shown = System.Text.RegularExpressions.Regex.Matches(Output, "▼ 1–(\\d+) of 60")
             .Select(m => int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)).Distinct().ToList();

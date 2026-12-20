@@ -175,8 +175,8 @@ public partial class SettingsMenuTests
         Assert.Equal("sk-or-secret", SettingsSecrets.Reveal(entry.Key));
         Assert.False(entry.On);
         Assert.DoesNotContain("sk-or-secret", Output);
-        Assert.Contains(Fakes.MenuLayout.Heading("Connection", 120) + "\n▸ API enabled  off\n  API key      (none)\n", Output);   // trimmed on the tab since 2026-12-12
-        Assert.Contains("\n  API enabled  on\n", Output);   // the first key switched it on
+        Assert.Contains(Fakes.MenuLayout.Heading("Connection", 120) + "\n▸ API enabled                 off\n  API key                     (none)\n", Output);   // trimmed on the tab since 2026-12-12
+        Assert.Contains("\n  API enabled                 on\n", Output);   // the first key switched it on
         Assert.Contains("  · OpenRouter API enabled: off", Output);
         Assert.Equal(new HostedApiEntry(true, "dpapi:gemini"), HostedApis.Get(saved.HostedApis, "gemini"));
         if (OperatingSystem.IsWindows())

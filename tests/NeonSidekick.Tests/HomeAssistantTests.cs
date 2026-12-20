@@ -235,16 +235,17 @@ public sealed class HomeAssistantTests : IDisposable
         var lines = HaText.Overview(Snapshot());
 
         Assert.Equal("Home Assistant: 3 of 8 lights on", lines[0]);
-        Assert.Contains("- Den: 2 of 3 on up to 100% · group light.den_den", lines);
-        Assert.Contains("- Kitchen: off · group light.kitchen_kitchen", lines);
-        Assert.Contains("- Living Room: off", lines);
+        Assert.Contains("Den: 2 of 3 on up to 100% · group light.den_den", lines);
+        Assert.Contains("Kitchen: off · group light.kitchen_kitchen", lines);
+        Assert.Contains("Living Room: off", lines);
         Assert.Contains("Light groups: Indoor (light.indoor, on)", lines);
         Assert.Contains(lines, l => l.StartsWith("Media: media_player.bravia_xr_55a80l", StringComparison.Ordinal));
         Assert.Contains("Temperature: Sensor 1 - Pantry Temperature 73.22 °F", lines);
         Assert.Contains("Motion: Sensor 1 - Pantry Motion clear", lines);
         Assert.Contains("Low batteries: Switch 6 - Kitchen Battery 12%", lines);
         Assert.Contains("To-do: Shopping list (todo.shopping_list) 2 open", lines);
-        Assert.Contains("Scenes: 4 (ha_states with domain scene lists them)", lines);
+        Assert.Contains("Scenes: 4 (/ha states scene lists them)", lines);   // the user's own command; the tool's text keeps its own (2026-12-20)
+        Assert.Contains("Scenes: 4 (ha_states with domain scene lists them)", HaText.Overview(Snapshot(), fenced: true));
         Assert.Contains("Unavailable lights: Free 1", lines);
     }
 

@@ -164,6 +164,13 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] A picture made while the pane is open (`/comfy imagine`, or a file copied in with Finder) shows on top within a second, the cursor still on its own.
 - [ ] Del on a picture: the question says the Trash, and the file is in it.
 
+## One look and one wording across the panes (2026-12-20, ui-polish)
+
+- [ ] `/eventlog` (the unified log): the footer says `←/→ = tabs`, days read `Sunday, December 20, 2026` with a blank row between them, and opening prints one "Reading" line.
+- [ ] In Terminal and iTerm2 the cursor's highlight runs the pane's whole width in `/settings`, `/usage`, `/tree` and the `/` list, with no wrapped or leftover cells.
+- [ ] At 90 columns every pane's footer keeps its `Esc`.
+- [ ] Alt+D removes on `/prompts` (Option sent as Meta), and Del still does.
+
 ## Later, out of this pass (2026-12-18, the user's call)
 
 Design work, not checks: plain bullets, counted by no tally.

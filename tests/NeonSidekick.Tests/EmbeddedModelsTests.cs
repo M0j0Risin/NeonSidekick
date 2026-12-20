@@ -942,16 +942,16 @@ public class EmbeddedModelsTests : IDisposable
         await using var service = new EmbeddedLlmService(_files, host, Cuda, () => Gpu5090);
 
         var atFit = await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData { EmbeddedVramBudget = 95, EmbeddedVramOnly = true }, null, CancellationToken.None));
-        Assert.Contains("lower Embedded VRAM budget (%) to 94 (it's 95), close what else", atFit.Message);
+        Assert.Contains("lower Embedded VRAM budget to 94 % (it's 95 %), close what else", atFit.Message);
         Assert.True(atFit.VramOnlyRefused);
         Assert.Single(host.Launches);   // a number never retries
 
         var set = await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData { EmbeddedVramBudget = 95, EmbeddedVramOnly = true, EmbeddedContextSize = 16_384 }, null, CancellationToken.None));
         Assert.Contains("lower Embedded context length or set it to 0 (fit), close what else", set.Message);
-        Assert.DoesNotContain("Embedded VRAM budget (%) to", set.Message);
+        Assert.DoesNotContain("Embedded VRAM budget to", set.Message);
 
         var off = await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData { EmbeddedVramBudget = EmbeddedVramBudget.Off, EmbeddedVramOnly = true }, null, CancellationToken.None));
-        Assert.Contains("set Embedded VRAM budget (%) to 95, close what else", off.Message);
+        Assert.Contains("set Embedded VRAM budget to 95 %, close what else", off.Message);
     }
 
     [Fact]
@@ -997,14 +997,14 @@ public class EmbeddedModelsTests : IDisposable
         // Every try spills: 95, 94, 93, then the refusal with the tried range.
         var refused = await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData { EmbeddedVramOnly = true }, null, CancellationToken.None));
         Assert.Equal([95, 94, 93], host.Launches.Select(PercentOf));
-        Assert.Contains("Embedded VRAM budget fit tried 95 % to 93 %: set Embedded VRAM budget (%) to 92, close what else", refused.Message);
+        Assert.Contains("Embedded VRAM budget fit tried 95 % to 93 %: set Embedded VRAM budget to 92 %, close what else", refused.Message);
 
         // A spill past 1 GiB: 95 − 5 = 90 is under the 5090's floor of 92, so the refusal at once, naming 90.
         host.Launches.Clear();
         host.Fail = _ => Spilled(1500);
         var big = await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData { EmbeddedVramOnly = true }, null, CancellationToken.None));
         Assert.Single(host.Launches);
-        Assert.Contains("Embedded VRAM budget fit tried 95 %: set Embedded VRAM budget (%) to 90, close what else", big.Message);
+        Assert.Contains("Embedded VRAM budget fit tried 95 %: set Embedded VRAM budget to 90 %, close what else", big.Message);
     }
 
     [Fact]

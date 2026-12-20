@@ -27,16 +27,16 @@ public static class SamplingText
     public const string ExtraRowName = "extra body";
 
     /// <summary>The last row of every tab: the tab's entry removed. Pinned.</summary>
-    public const string ClearRowName = "clear all on this tab";
+    public const string ClearRowName = "Clear all on this tab";
 
     /// <summary>The hint of the pane, which edits every row by typing. Pinned.</summary>
-    public const string Keys = "Enter = edit · Space = on/off · blank = server default · ←/→ tabs · Esc = close";   // ←/→ walk the sub-tabs too since 2026-12-07, as /settings' hint says
+    public const string Keys = "Enter = edit · Space = on/off · blank = server default · ←/→ = tabs · Esc = close";   // ←/→ walk the sub-tabs too since 2026-12-07, as /settings' hint says
 
     /// <summary>The toggle row of an on tab (2026-11-27, the off switch), above the clear row. Pinned.</summary>
-    public const string TurnOffRowName = "turn this tab off";
+    public const string TurnOffRowName = "Turn this tab off";
 
     /// <summary>The toggle row of an off tab. Pinned.</summary>
-    public const string TurnOnRowName = "turn this tab on";
+    public const string TurnOnRowName = "Turn this tab on";
 
     /// <summary>An off tab's title ends with this, and so does its key in <see cref="Summary"/>. Pinned.</summary>
     public const string OffMark = " (off)";
@@ -171,14 +171,14 @@ public static class SamplingText
     /// <summary>The key as a notice names a set (2026-12-07): <c>qwen3-8b (thinking)</c>, or the key alone for Both.</summary>
     public static string Named(string key, SamplingMode sub) => sub == SamplingMode.Both ? key : $"{key} ({SamplingModes.Words(sub)})";
 
-    /// <summary>The clear row on a mode sub-tab (2026-12-07): <c>clear all on Thinking</c>; Both keeps <see cref="ClearRowName"/>. Pinned.</summary>
-    public static string ClearRowNameFor(SamplingMode sub) => sub == SamplingMode.Both ? ClearRowName : "clear all on " + SubTitle(sub);
+    /// <summary>The clear row on a mode sub-tab (2026-12-07): <c>Clear all on Thinking</c>; Both keeps <see cref="ClearRowName"/>. Pinned.</summary>
+    public static string ClearRowNameFor(SamplingMode sub) => sub == SamplingMode.Both ? ClearRowName : "Clear all on " + SubTitle(sub);
 
     /// <summary>
     /// The row that copies the card's values into the model's sets (2026-12-07), under the rule before the toggle row, on a model tab with
     /// a card. Pinned.
     /// </summary>
-    public const string ApplyCardRowName = "apply card values";
+    public const string ApplyCardRowName = "Apply card values";
 
     /// <summary>
     /// The yes/no before the card's values overwrite your own (2026-12-07): each change, then each Both value the card's fields will

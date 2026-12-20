@@ -56,7 +56,7 @@ public sealed class PicturesMenuTests : IDisposable
         Junction.DeleteTree(_dir);
     }
 
-    private string Output => _console.Output;
+    private string Output => MenuLayout.Rows(_console.Output);
 
     // Each is a minute newer than the one before it, whatever the file system's clock gives.
     private string Picture(string name, byte gray = 100)

@@ -1114,13 +1114,13 @@ public class EmbeddedLlmCoreTests
         var spill = new VramSpill(0, 41, 288);
         const string Head = "it spilled about 288 MiB of shared GPU memory into system RAM, and Embedded VRAM only is on; ";
         const string Tail = "close what else uses the GPU (with Model › One local model off, the app's own models count), or pick a smaller model";
-        Assert.Equal(Head + "lower Embedded VRAM budget (%) to 94 (it's 95), " + Tail, EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(true, 95, 95, 94)));
-        Assert.Equal(Head + "set Embedded VRAM budget (%) to 95, " + Tail, EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(true, 0, 0, 95)));
+        Assert.Equal(Head + "lower Embedded VRAM budget to 94 % (it's 95 %), " + Tail, EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(true, 95, 95, 94)));
+        Assert.Equal(Head + "set Embedded VRAM budget to 95 %, " + Tail, EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(true, 0, 0, 95)));
         Assert.Equal(Head + "lower Embedded context length or set it to 0 (fit), " + Tail, EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(false, 95, 95, null)));
         Assert.Equal(Head + Tail, EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(true, 12, 12, null)));
-        Assert.Equal(Head + "Embedded VRAM budget fit tried 95 % to 92 %: set Embedded VRAM budget (%) to 89, " + Tail,
+        Assert.Equal(Head + "Embedded VRAM budget fit tried 95 % to 92 %: set Embedded VRAM budget to 89 %, " + Tail,
             EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(true, EmbeddedVramBudget.Fit, 92, 89, 95)));
-        Assert.Equal(Head + "Embedded VRAM budget fit tried 95 %: set Embedded VRAM budget (%) to 89, " + Tail,
+        Assert.Equal(Head + "Embedded VRAM budget fit tried 95 %: set Embedded VRAM budget to 89 %, " + Tail,
             EmbeddedLlmText.VramSpilled(spill, new VramAdviceHint(true, EmbeddedVramBudget.Fit, 95, 89, 95)));
 
         var layers = new VramSpill(3, 41, 0);   // layers alone keep the old advice
@@ -1197,7 +1197,7 @@ public class EmbeddedLlmCoreTests
         Assert.Equal("🦙 loading Gemma 4 E2B", EmbeddedLlmText.LoadingLabel(e2b));
 
         // Embedded VRAM only's refusals (2026-10-01): what spilled, then what to lower.
-        const string Advice = "set Embedded context length to 0 (fit) or lower it, lower Embedded VRAM budget (%), close what else uses the GPU (with Model › One local model off, the app's own models count), or pick a smaller model";
+        const string Advice = "set Embedded context length to 0 (fit) or lower it, lower Embedded VRAM budget, close what else uses the GPU (with Model › One local model off, the app's own models count), or pick a smaller model";
         Assert.Equal("it spilled about 527 MiB of shared GPU memory into system RAM, and Embedded VRAM only is on; " + Advice, EmbeddedLlmText.VramSpilled(new VramSpill(0, 66, 527)));
         Assert.Equal("it spilled 15 of 66 layers and about 40 MiB of shared GPU memory into system RAM, and Embedded VRAM only is on; " + Advice, EmbeddedLlmText.VramSpilled(new VramSpill(15, 66, 40)));
         Assert.Equal("it does not fit in VRAM with every layer on the GPU, and Embedded VRAM only is on; " + Advice, EmbeddedLlmText.VramDidNotFit);

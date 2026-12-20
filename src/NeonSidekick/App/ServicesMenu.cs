@@ -18,7 +18,7 @@ internal sealed class ServicesMenu
 {
     public const string Title = ServiceText.Glyph + " Services";
 
-    public const string Keys = "Enter = open · ←/→ states · Alt + r refresh · c computer · " + MenuFilter.TypeAndCloseKeys;
+    public const string Keys = "Enter = open · ←/→ = tabs · Alt + r refresh · c computer · " + MenuFilter.TypeAndCloseKeys;
 
     public static readonly IReadOnlyList<string> TabTitles = ["Running", "Stopped", "Failed", "All"];
 
@@ -137,7 +137,7 @@ internal sealed class ServicesMenu
             var lists = TabTitles.Select((_, i) => (all ?? []).Where(e => InTab(e, i) && MenuFilter.Matches(filters[i], e.Name, e.DisplayName)).ToList()).ToList();
             var columns = ServiceColumns.Of(all ?? [], width);
             var tabs = TabTitles.Select((title, i) => new MenuTab(title, lists[i].Count == 0
-                    ? [Theme.DimMarkup(error ?? (filters[i].Length > 0 ? MenuFilter.NoMatchLine(filters[i]) : "none"))]
+                    ? [Theme.DimMarkup(error ?? (filters[i].Length > 0 ? MenuFilter.NoMatchLine(filters[i]) : ServiceText.NoneRow))]
                     : lists[i].Select(e => RowMarkup(e, columns)).ToList())
             {
                 Filter = filters[i],

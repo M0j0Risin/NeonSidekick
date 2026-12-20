@@ -142,6 +142,11 @@ public static class FavoritesText
 
     public const string NoneYet = "(★ no favorites yet: F in the picture viewer or thumbnails marks one)";
 
+    /// <summary>The pane's rows where a tab is empty (2026-12-20: a sentence, as every pane's; <see cref="NoneYet"/> and <see cref="EmptyCategory"/> are the printed lines). Pinned.</summary>
+    public const string NoneYetRow = "No favorites yet: F in the picture viewer or thumbnails marks one.";
+
+    public static string EmptyCategoryRow(string category) => $"Nothing in {category} yet.";
+
     public static string EmptyCategory(string category) => $"(★ nothing in {category} yet)";
 
     public static string NoSuchCategory(string category, IReadOnlyList<string> known) =>
@@ -234,7 +239,7 @@ public static class FavoritesText
     public const string PaneKeys = "Enter = actions · Alt+letter = button · Del = remove · Shift+Del = clear · " + UI.MenuFilter.TypeAndCloseKeys;
 
     /// <summary>A category tab's hint: its order moves too. Without Shift+Del since 2026-12-19, to fit 119 cells: the more page names it.</summary>
-    public const string CategoryKeys = "Enter = actions · Shift+↑↓ = order · Alt+letter = button · Del = remove · " + UI.MenuFilter.TypeAndCloseKeys;
+    public const string CategoryKeys = "Enter = actions · Shift+↑/↓ = move · Alt+letter = button · Del = remove · " + UI.MenuFilter.TypeAndCloseKeys;
 
     public const string DuplicatesKeys = "Enter = keep this one · Alt+letter = button · Del = remove · " + UI.MenuFilter.TypeAndCloseKeys;
 
@@ -243,9 +248,9 @@ public static class FavoritesText
     /// <summary>A folded category's page: every button since 2026-12-19, and typing filters as on a tab.</summary>
     public const string FoldedKeys = "Enter = actions · Alt+letter = button · " + UI.MenuFilter.TypeKeys + " · Esc = back";
 
-    public const string ActionKeys = "Enter = pick · Esc = back";
+    public const string ActionKeys = "Enter = choose · Esc = back";
 
-    public const string TagKeys = "Space or Enter = check · Esc = back";
+    public const string TagKeys = "Enter / Space = check · Esc = back";
 
     // ── Vision-suggested categories (gap review #6 Y1) ──
 
@@ -288,17 +293,13 @@ public static class FavoritesText
         + (made == 0 ? "" : $"; {(made == 1 ? "1 new category" : Count(made) + " new categories")}")
         + (stopped ? " (stopped)" : "");
 
-    public const string CategoriesKeys = "Enter = actions · Shift+↑↓ = move · Del = delete · Esc = back";
+    public const string CategoriesKeys = "Enter = actions · Shift+↑/↓ = move · Del = delete · Esc = back";
 
-    public static string AllTab(int count) => $"All ({Count(count)})";
-
-    public static string CategoryTab(string name, int count) => $"{name} ({Count(count)})";
-
-    public static string MoreTab(int count) => $"More ({Count(count)})";
-
-    public static string MissingTab(int count) => $"Missing ({Count(count)})";
-
-    public static string DuplicatesTab(int count) => $"Duplicates ({Count(count)})";
+    // The tabs' titles; their counts are raised badges since 2026-12-20, as every pane's are ("All (12)" until then).
+    public const string AllTab = "All";
+    public const string MoreTab = "More";
+    public const string MissingTab = "Missing";
+    public const string DuplicatesTab = "Duplicates";
 
     /// <summary>
     /// A favorite's row (2026-12-19, the user's ask: no big long names and paths): its name in <paramref name="cells"/>, cut in the middle when
@@ -385,9 +386,24 @@ public static class FavoritesText
     public const string NoteAll = "every favorite";
     public const string NoteCategory = "a category";
 
-    /// <summary>The More tab's row and the Categories page's: name, count, note.</summary>
+    /// <summary>A category printed (<c>/favorites list</c>): name, count, note.</summary>
     public static string CategoryRow(string name, int count, string? note) =>
-        $"{name} · {Count(count)} {(count == 1 ? "picture" : "pictures")}" + (note is null ? "" : " · " + note);
+        $"{name} · {CategoryCount(count)}" + (note is null ? "" : " · " + note);
+
+    private static string CategoryCount(int count) => $"{Count(count)} {(count == 1 ? "picture" : "pictures")}";
+
+    /// <summary>The widest a list pads its category names to (2026-12-20); a longer one prints whole. Pinned.</summary>
+    internal const int CategoryNameCap = 32;
+
+    /// <summary>The More tab's rows and the Categories page's (2026-12-20): the name, the count and the note in columns, by cells. Plain text: the pane escapes it. Pure.</summary>
+    public static IReadOnlyList<string> CategoryRows(IReadOnlyList<(string Name, int Count, string? Note)> categories)
+    {
+        ArgumentNullException.ThrowIfNull(categories);
+        static string Pad(string text, int cells) => text + new string(' ', Math.Max(0, cells - UI.TextCells.Width(text)));
+        int names = Math.Min(categories.Select(c => UI.TextCells.Width(c.Name)).DefaultIfEmpty(0).Max(), CategoryNameCap);
+        int counts = categories.Select(c => CategoryCount(c.Count).Length).DefaultIfEmpty(0).Max();
+        return [.. categories.Select(c => (Pad(c.Name, names) + "  " + Pad(CategoryCount(c.Count), counts) + (c.Note is null ? "" : "  " + c.Note)).TrimEnd())];
+    }
 
     public static string CategoryFooter(FavoritesSnapshot snapshot, string name)
     {
@@ -435,6 +451,9 @@ public static class FavoritesText
 
     public const string NewCategoryRow = "+ New category…";
 
+    /// <summary>The band on <see cref="NewCategoryRow"/> (2026-12-20). Pinned.</summary>
+    public const string NewCategoryFooter = "Makes an empty category: type its name. Enter on a picture in the favorites pane puts it in one.";
+
     public const string NewCategoryTitle = "New category: type its name";
 
     public static string NoteTitle(string name) => $"Note for {name} (empty clears it)";
@@ -458,7 +477,7 @@ public static class FavoritesText
     public const string AlbumPdfRow = "PDF";
     public const string AlbumDocxRow = "Word (.docx)";
 
-    public const string CategoriesTitle = PaneGlyph + " Categories";
+    public const string CategoriesTitle = PaneGlyph + " Favorites › Categories";
 
     public static string CategoryMade(string name) => $"{name} made";
 
@@ -634,7 +653,7 @@ public static class FavoritesText
     public static string PinnedPictureLabel(string name, string? note) => note is null ? $"[{name}]" : $"[{name}: {note}]";
 
     public static string PinTooLarge(string? category, int pictures, string megabytes, int keep, int maxMegabytes) =>
-        $"{(category ?? AllFavorites)} is too large to pin: {Count(pictures)} pictures, {megabytes}, over half of Model › Max images ({Count(keep)}) or Model › Max images (MB) ({Count(maxMegabytes)})";
+        $"{(category ?? AllFavorites)} is too large to pin: {Count(pictures)} pictures, {megabytes}, over half of Model › Max images ({Count(keep)}) or Model › Max images size ({Count(maxMegabytes)})";
 
     public static string Pinned(string? category, int put, int missing, string? replaced) =>
         $"📌 {(category ?? AllFavorites)} pinned: {Count(put)} {(put == 1 ? "picture goes" : "pictures go")} with every message of this conversation"
@@ -677,11 +696,11 @@ public static class FavoritesText
     /// limits it must be at most half of.
     /// </summary>
     public static string PinNotSentTooLarge(string? category, int keep, int megabytes) =>
-        $"📌 {(category ?? AllFavorites)} isn't sent: it's over half of Model › Max images ({Limit(keep)}) or Model › Max images (MB) ({Limit(megabytes)}) now";
+        $"📌 {(category ?? AllFavorites)} isn't sent: it's over half of Model › Max images ({Limit(keep)}) or Model › Max images size ({Limit(megabytes)}) now";
 
     /// <summary>A pin refused before every picture was loaded (2026-12-19): past half of Model › Max images (MB) already, so its full size isn't known.</summary>
     public static string PinTooManyMegabytes(string? category, int maxMegabytes) =>
-        $"{(category ?? AllFavorites)} is too large to pin: over half of Model › Max images (MB) ({Count(maxMegabytes)})";
+        $"{(category ?? AllFavorites)} is too large to pin: over half of Model › Max images size ({Count(maxMegabytes)})";
 
     /// <summary>The wait while a pin's pictures load (2026-12-19): hundreds take seconds.</summary>
     public const string Pinning = "Loading the pictures…";

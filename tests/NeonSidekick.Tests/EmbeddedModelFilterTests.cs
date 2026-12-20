@@ -27,13 +27,13 @@ public class EmbeddedModelFilterTests
         Assert.Equal(new char?[] { 's', 'o', 'x' }, buttons.Select(b => b.Key));
         Assert.All(buttons, b => Assert.False(b.On));
         Assert.False(EmbeddedModelFilter.None.Active);
-        Assert.Equal("Alt + s size · o sort · x unc", EmbeddedModelFilter.Keys);   // Alt since 2026-12-09 (Item #11)
+        Assert.Equal("Alt + s size · o sort · x uncensored", EmbeddedModelFilter.Keys);   // Alt since 2026-12-09 (Item #11)
         Assert.Equal("Alt + s size · o sort", EmbeddedModelFilter.KeysNoUncensored);
         // /server's (2026-12-09, Item #2): the settings row's keys first on /server itself, x only while an uncensored build is listed.
         // VRAM only off the row since 2026-12-10 (the user's asks); c catalog while the Manage catalog row is there.
-        Assert.Equal("Alt + k KV · b budget · s size · o sort · x unc", EmbeddedModelFilter.ServerAltKeys(uncensored: true, settings: true));
+        Assert.Equal("Alt + k KV · b budget · s size · o sort · x uncensored", EmbeddedModelFilter.ServerAltKeys(uncensored: true, settings: true));
         Assert.Equal("Alt + k KV · b budget · s size · o sort", EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: true));
-        Assert.Equal("Alt + k KV · b budget · c catalog · s size · o sort", EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: true, catalog: true));
+        Assert.Equal("Alt + k KV · b budget · s size · o sort · c catalog", EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: true, catalog: true));
         Assert.Equal(EmbeddedModelFilter.Keys, EmbeddedModelFilter.ServerAltKeys(uncensored: true, settings: false));
         Assert.Equal(EmbeddedModelFilter.KeysNoUncensored, EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: false));
         Assert.Equal(2, TextCells.Width(EmbeddedModelFilter.SizeGlyph));
@@ -127,7 +127,7 @@ public class EmbeddedModelFilterTests
         Assert.Equal(NeonSidekick.HuggingFace.HfText.InstalledGlyph, EmbeddedModelFilter.ShowGlyph);
         Assert.Equal(new char?[] { 's', 'i', 'o', 'd', 'x' }, buttons.Select(b => b.Key));
         Assert.Equal(3, EmbeddedModelFilter.None.Buttons().Count);
-        Assert.Equal("Alt + k KV · b budget · s size · i show · o sort · d drafter · x unc", EmbeddedModelFilter.CatalogKeys);
+        Assert.Equal("Alt + k KV · b budget · s size · i show · o sort · d drafter · x uncensored", EmbeddedModelFilter.CatalogKeys);
         Assert.Equal([true, false, null], new bool?[] { null, true, false }.Select(EmbeddedModelFilter.NextInstalled));
         Assert.Equal(["show: all", "show: installed", "show: uninstalled"], new bool?[] { null, true, false }.Select(EmbeddedModelFilter.ShowButton));
 

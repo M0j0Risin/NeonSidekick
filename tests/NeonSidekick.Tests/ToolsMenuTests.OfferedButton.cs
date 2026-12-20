@@ -42,10 +42,8 @@ public partial class ToolsMenuTests
         await SwitchPageAsync(settings, toolSwitch, CancellationToken.None);
 
         string row = SettingsMenu.FieldValue(offered, _settings.Current, _settings.ProfileDirectory);
-        Assert.EndsWith(SettingsMenu.OfferedSuffix, row, StringComparison.Ordinal);   // "none of 0 offered"; the button takes the count alone
-        string value = row[..^SettingsMenu.OfferedSuffix.Length];
-        Assert.StartsWith("none of ", value, StringComparison.Ordinal);
-        string page = "\n" + Titled(ToolsText.Label + " › " + SettingsMenu.FieldName(toolSwitch) + " │ " + SettingsMenu.OfferedTitle(value) + " ") + "\n";
+        Assert.Equal(SettingsMenu.EmptyListLabel, row);   // nothing in the file (2026-12-20; "none of 0 offered" until then)
+        string page = "\n" + Titled(ToolsText.Label + " › " + SettingsMenu.FieldName(toolSwitch) + " │ " + SettingsMenu.OfferedTitle(SettingsMenu.EmptyListLabel) + " ") + "\n";
         int first = Output.IndexOf(page, StringComparison.Ordinal);
         Assert.True(first >= 0, Output);
         Assert.True(Output.IndexOf(page, first + 1, StringComparison.Ordinal) > first, Output);   // back on the page after the list

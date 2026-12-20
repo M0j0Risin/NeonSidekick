@@ -59,7 +59,7 @@ internal sealed partial class SettingsMenu
     public const string ComfyFamilysNote = "the family's";
     public const string ComfyNone = "(none)";
     public const string ComfyLorasTitle = "LoRAs";
-    public const string ComfyAddLoraRow = "+ Add LoRA";
+    public const string ComfyAddLoraRow = "+ Add LoRA…";
     public const string ComfyLoraKeys = "Enter = strength · Space = on/off · t = trigger words · Del = remove · Esc = back";
 
     /// <summary>The LoRAs page's keys for a workflow that takes no prompt, so no trigger words (2026-11-26).</summary>
@@ -1193,7 +1193,6 @@ internal sealed partial class SettingsMenu
         bool Gone() => _pane.Dismissed || cancellationToken.IsCancellationRequested;
         if (!ComfyEditDirty(draft))
         {
-            Sink.Notice(ConnectionWizardUnchangedNotice);
             return (true, false);
         }
 

@@ -384,7 +384,7 @@ public static partial class MonitorText
     public const string ActionsHeading = "Layout";
 
     /// <summary>The pane's hint.</summary>
-    public const string Keys = "←/→ = monitor · Enter = choose · Esc = close";
+    public const string Keys = "←/→ = tabs · Enter = choose · Esc = close";
 
     /// <summary>The Input names… page's hint.</summary>
     public const string NamesKeys = "Enter = rename (empty clears) · h = hide/show · Del = clear name · Esc = back";
@@ -403,7 +403,7 @@ public static partial class MonitorText
     public static string PcTitle(string monitor) => Title + " · " + monitor + " · This PC's input";
 
     /// <summary>The pick list's hint.</summary>
-    public const string PcKeys = "Enter = pick · Esc = back";
+    public const string PcKeys = "Enter = choose · Esc = back";
 
     /// <summary>A monitor tab's row: the pick, the cable's guess, or nothing set.</summary>
     public static string PcRow(string? picked, string? guessed) =>
@@ -452,7 +452,8 @@ public static partial class MonitorText
 
     public const string InputNamesFooter = "Rename or hide this monitor's inputs.";
 
-    public static string InputFooter(byte code, bool away, bool thisPc = false) => Mccs.Hex(code) + (thisPc ? " · this PC's input" : "") + (away ? " · " + AwayFooter : "");
+    /// <summary>An input row's band: what Enter does there (2026-12-20), then its code.</summary>
+    public static string InputFooter(byte code, bool away, bool thisPc = false, bool current = false) => (current ? "The input it shows now · " : "Enter switches the monitor to it · ") + Mccs.Hex(code) + (thisPc ? " · this PC's input" : "") + (away ? " · " + AwayFooter : "");
 
     /// <summary>The ↩'s meaning, on its row's footer.</summary>
     public const string AwayFooter = "the input it showed before the app switched it";

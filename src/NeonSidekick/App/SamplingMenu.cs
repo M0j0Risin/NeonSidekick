@@ -173,11 +173,11 @@ internal sealed class SamplingMenu
         rows.Add(SectionRule.Bare);
         if (HasApply(key))
         {
-            rows.Add(Theme.DimMarkup(SamplingText.ApplyCardRowName));
+            rows.Add(Markup.Escape(SamplingText.ApplyCardRowName));
         }
 
-        rows.Add(Theme.DimMarkup(off ? SamplingText.TurnOnRowName : SamplingText.TurnOffRowName));
-        rows.Add(Theme.DimMarkup(SamplingText.ClearRowNameFor(sub)));
+        rows.Add(Markup.Escape(off ? SamplingText.TurnOnRowName : SamplingText.TurnOffRowName));
+        rows.Add(Markup.Escape(SamplingText.ClearRowNameFor(sub)));
         return rows;
     }
 

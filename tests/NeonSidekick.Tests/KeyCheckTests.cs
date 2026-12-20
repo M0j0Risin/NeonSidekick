@@ -377,8 +377,8 @@ public class KeyCheckTests
         Assert.All(at, i => Assert.True(i >= 0));
         Assert.Equal(at.Order(), at);
         var lines = drawn.Split('\n');
-        int camera = lines.Single(l => l.StartsWith("F9 ", StringComparison.Ordinal)).IndexOf("/camera snap", StringComparison.Ordinal);
-        int terminal = lines.Single(l => l.StartsWith("Ctrl+. ", StringComparison.Ordinal)).IndexOf("/code", StringComparison.Ordinal);   // /code since 2026-12-13
+        int camera = lines.Single(l => l.StartsWith("  F9 ", StringComparison.Ordinal)).IndexOf("/camera snap", StringComparison.Ordinal);
+        int terminal = lines.Single(l => l.StartsWith("  Ctrl+. ", StringComparison.Ordinal)).IndexOf("/code", StringComparison.Ordinal);   // /code since 2026-12-13
         Assert.Equal(camera, terminal);
 
         var narrow = new Spectre.Console.Testing.TestConsole();
@@ -386,7 +386,7 @@ public class KeyCheckTests
         narrow.Write(ChatScreen.KeysTab(ChatScreen.KeySections(false, ConsoleKey.F4, false, "", mac: false)));
         var narrowLines = narrow.Output.Split('\n');
         Assert.Equal(
-            narrowLines.Single(l => l.StartsWith("Ctrl+H ", StringComparison.Ordinal)).IndexOf("/help", StringComparison.Ordinal),
-            narrowLines.Single(l => l.StartsWith("Ctrl+Alt+Q ", StringComparison.Ordinal)).IndexOf("/queue send", StringComparison.Ordinal));
+            narrowLines.Single(l => l.StartsWith("  Ctrl+H ", StringComparison.Ordinal)).IndexOf("/help", StringComparison.Ordinal),
+            narrowLines.Single(l => l.StartsWith("  Ctrl+Alt+Q ", StringComparison.Ordinal)).IndexOf("/queue send", StringComparison.Ordinal));
     }
 }

@@ -109,8 +109,9 @@ public sealed class FolderPane
     /// keys until Enter (the highlighted node's full path), ESC, the token, or the end of input
     /// (null); on every path the pane is closed, or the one it opened over handed back (2026-10-14).
     /// </summary>
-    public Task<string?> PickAsync(FolderTree tree, int cursor, CancellationToken cancellationToken) =>
-        RunAsync(tree, cursor, FolderText.Title, FolderText.Hint, browse: null, cancellationToken);
+    /// <remarks><paramref name="fromLine"/> (2026-12-20): opened by a command, so the hint's Esc closes; over another pane it goes back to it.</remarks>
+    public Task<string?> PickAsync(FolderTree tree, int cursor, CancellationToken cancellationToken, bool fromLine = false) =>
+        RunAsync(tree, cursor, FolderText.Title, fromLine ? MenuFilter.Closing(FolderText.Hint) : FolderText.Hint, browse: null, cancellationToken);
 
     /// <summary>
     /// <c>/tree</c>'s and <c>/vault</c>'s reading of the pane (2026-10-09 as <c>/browse</c>, the user's ask; 2026-12-05 🌳 and 💎):
@@ -546,7 +547,7 @@ public sealed class FolderPane
         for (int i = 0; i < _shown; i++)
         {
             int r = _first + i;
-            lines.Add(new FittedMarkup(MenuPane.RowMarkup(FolderText.RowMarkup(tree.Visible[r], sizes, rowCells), r == _cursor)));
+            lines.Add(MenuPane.Row(FolderText.RowMarkup(tree.Visible[r], sizes, rowCells), r == _cursor));
         }
 
         if (_shown < count)

@@ -99,7 +99,7 @@ public partial class SessionsMenuTests : IDisposable
 
         Assert.Equal(SessionsMenu.RowOutcome.Restore, await menu.RowPageAsync(_store.Summary(a)!, current: false, lines, CancellationToken.None));
 
-        HeldRows.AssertContains("\n" + Titled(SessionsMenu.RowTitle(_store.Load(a)!.Summary)) + "\n \n▸ restore  load it into the transcript and go on from there\n  rename   give it a new title\n  export   write it to a Markdown or HTML file in the working folder\n  purge    remove it and its turns for good\n", Rule(100) + "\n" + SessionsMenu.RowKeys + "\n", _console.Output);
+        HeldRows.AssertContains("\n" + Titled(SessionsMenu.RowTitle(_store.Load(a)!.Summary)) + "\n \n▸ restore  load it into the transcript and go on from there\n  rename   give it a new title\n  export   write it to a Markdown or HTML file in the working folder\n  purge    remove it and its turns for good\n", Rule(100) + "\n" + SessionsMenu.RowKeys + "\n", MenuLayout.Rows(_console.Output));
         Assert.False(pane.OverlayOpen);
         Assert.Equal(b, _store.List(0)[0].Id);   // nothing changed in the store
         Assert.Empty(lines.Notices);
@@ -137,7 +137,7 @@ public partial class SessionsMenuTests : IDisposable
         Assert.Equal(SessionsMenu.RowOutcome.Changed, await menu.RowPageAsync(_store.Summary(a)!, current: false, lines, CancellationToken.None));
 
         // The slot under the row page with the edit keys (the pre-filled title is typed into it in place, not part of the draw).
-        HeldRows.AssertContains("\n▸ rename   give it a new title\n  export   write it to a Markdown or HTML file in the working folder\n  purge    remove it and its turns for good\n", "› \n" + Rule(100) + "\n" + SettingsMenu.EditKeys, _console.Output);
+        HeldRows.AssertContains("\n▸ rename   give it a new title\n  export   write it to a Markdown or HTML file in the working folder\n  purge    remove it and its turns for good\n", "› \n" + Rule(100) + "\n" + SettingsMenu.EditKeys, MenuLayout.Rows(_console.Output));
         Assert.Equal([SessionsMenu.RenamedNotice("Vosk notes")], lines.Notices);
         var summary = _store.Load(a)!.Summary;
         Assert.Equal(("Vosk notes", TitleSource.User), (summary.Title, summary.TitleSource));
@@ -175,9 +175,9 @@ public partial class SessionsMenuTests : IDisposable
 
         Assert.True(await menu.RenameAsync(a, CancellationToken.None));
 
-        Assert.Contains("\n" + Titled(SessionsMenu.RowTitle(new SessionSummary(a, default, default, "first", TitleSource.FirstLine, "llama", 1))) + "\n \n▸ rename   give it a new title\n \n› \n" + Rule(100) + "\n" + SettingsMenu.EditKeys, _console.Output);
-        Assert.DoesNotContain("restore  load it", _console.Output);
-        Assert.Contains("  · " + SessionsMenu.RenamedNotice("Vosk notes"), _console.Output);
+        Assert.Contains("\n" + Titled(SessionsMenu.RowTitle(new SessionSummary(a, default, default, "first", TitleSource.FirstLine, "llama", 1))) + "\n \n▸ rename   give it a new title\n \n› \n" + Rule(100) + "\n" + SettingsMenu.EditKeys, MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain("restore  load it", MenuLayout.Rows(_console.Output));
+        Assert.Contains("  · " + SessionsMenu.RenamedNotice("Vosk notes"), MenuLayout.Rows(_console.Output));
         Assert.False(pane.OverlayOpen);
         var summary = _store.Load(a)!.Summary;
         Assert.Equal(("Vosk notes", TitleSource.User), (summary.Title, summary.TitleSource));
@@ -194,7 +194,7 @@ public partial class SessionsMenuTests : IDisposable
         Assert.False(await menu.RenameAsync(a, CancellationToken.None));
 
         Assert.Equal(("first", TitleSource.FirstLine), (_store.Load(a)!.Summary.Title, _store.Load(a)!.Summary.TitleSource));
-        Assert.DoesNotContain("(renamed:", _console.Output);
+        Assert.DoesNotContain("(renamed:", MenuLayout.Rows(_console.Output));
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -208,7 +208,7 @@ public partial class SessionsMenuTests : IDisposable
 
         Assert.False(await menu.RenameAsync(a, CancellationToken.None));
 
-        Assert.Contains("  ✗ " + SessionsMenu.RenameFailedError(a), _console.Output);
+        Assert.Contains("  ✗ " + SessionsMenu.RenameFailedError(a), MenuLayout.Rows(_console.Output));
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -225,7 +225,7 @@ public partial class SessionsMenuTests : IDisposable
 
         Assert.Equal(SessionsMenu.RowOutcome.Changed, await menu.RowPageAsync(_store.Summary(b)!, current: false, lines, CancellationToken.None));
 
-        HeldRows.AssertContains("\n" + Titled(SessionsMenu.PurgePrompt(new SessionSummary(b, _time.GetUtcNow(), _time.GetUtcNow(), "second", TitleSource.FirstLine, "llama", 1))) + "\n \n▸ No\n  Yes\n", Rule(100) + "\n" + SettingsMenu.ConfirmKeys, _console.Output);
+        HeldRows.AssertContains("\n" + Titled(SessionsMenu.PurgePrompt(new SessionSummary(b, _time.GetUtcNow(), _time.GetUtcNow(), "second", TitleSource.FirstLine, "llama", 1))) + "\n \n▸ No\n  Yes\n", Rule(100) + "\n" + SettingsMenu.ConfirmKeys, MenuLayout.Rows(_console.Output));
         Assert.Equal([SessionsMenu.PurgedNotice(b)], lines.Notices);
         Assert.Equal([b], _purged);
         Assert.Null(_store.Load(b));
@@ -261,8 +261,8 @@ public partial class SessionsMenuTests : IDisposable
         Assert.Equal(SessionsMenu.RowOutcome.Nothing, await menu.RowPageAsync(_store.Summary(a)!, current: false, lines, CancellationToken.None));
 
         var summary = _store.Summary(a)!;
-        Assert.Contains("\n" + Titled(SessionsMenu.RowTitle(summary) + " › " + SessionsMenu.ExportWord) + "\n", _console.Output);
-        Assert.Contains("HTML     " + SessionText.ExportHtmlNote, _console.Output);
+        Assert.Contains("\n" + Titled(SessionsMenu.RowTitle(summary) + " › " + SessionsMenu.ExportWord) + "\n", MenuLayout.Rows(_console.Output));
+        Assert.Contains("HTML     " + SessionText.ExportHtmlNote, MenuLayout.Rows(_console.Output));
         Assert.Equal([(a, SessionExportFormat.Html)], _exported);
         Assert.Equal([SessionText.ExportedNotice(a, "x.html")], lines.Notices);
         Assert.Equal(1, _store.Count);

@@ -91,9 +91,9 @@ public static class McpRows
             McpState.Connecting => McpText.StatusConnecting,
             McpState.Failed when server.NeedsSignIn => McpText.StatusNeedsSignIn,
             McpState.Failed => McpText.StatusFailed(server.Detail ?? ""),
-            _ => McpText.StatusOff,
+            _ => server.Enabled ? McpText.StatusOff : "",   // the column before it says off (2026-12-20: "off  off (global)")
         };
-        return status + scope + "  " + server.Transport;
+        return (status + scope).TrimStart() is { Length: > 0 } said ? said + "  " + server.Transport : server.Transport;
     }
 
     /// <summary>
@@ -139,11 +139,11 @@ public static class McpRows
         }
 
         Heading(McpText.FilesHeading, null);
-        rows.Add((Theme.DimMarkup(McpText.EditProfileRow), new McpRow.EditProfile(), false));
-        rows.Add((Theme.DimMarkup(McpText.EditGlobalRow), new McpRow.EditGlobal(), false));
+        rows.Add((Markup.Escape(McpText.EditProfileRow), new McpRow.EditProfile(), false));
+        rows.Add((Markup.Escape(McpText.EditGlobalRow), new McpRow.EditGlobal(), false));
         if (facts.Enabled)
         {
-            rows.Add((Theme.DimMarkup(McpText.ReloadRow), new McpRow.Reload(), false));
+            rows.Add((Markup.Escape(McpText.ReloadRow), new McpRow.Reload(), false));
         }
 
         if (facts.Problems.Count > 0)
@@ -338,7 +338,7 @@ public static class McpRows
     }
 
     /// <summary>The Tools tab's first sub-tab (2026-10-10, the user's pick): every connected server's tools, the list as it was. Pinned.</summary>
-    public const string AllSubTitle = "all";
+    public const string AllSubTitle = "All";
 
     /// <summary>The widest a server's sub-tab title grows, in characters, its end cut by an ellipsis (a server's name is any JSON key). Pinned.</summary>
     public const int MaxSubTitleLength = 24;

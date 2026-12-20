@@ -529,7 +529,7 @@ public static class PdfText
 
     /// <summary>A PDF over what one request may carry (gaps 18, 51), refused when it is pasted. Pinned.</summary>
     public static string TooBigToAttach(string name, long bytes, long cap) =>
-        $"{name} is {Web.WebText.Size(bytes)}; the line's pictures and PDFs may come to {Web.WebText.Size(cap)} (Model › Max images (MB)), so it was left as its path";
+        $"{name} is {Web.WebText.Size(bytes)}; the line's pictures and PDFs may come to {Web.WebText.Size(cap)} (Model › Max images size), so it was left as its path";
 
     /// <summary>A PDF over what the reader takes, pasted for a server sent its text alone (2026-10-20, review). Pinned.</summary>
     public static string TooBigToAttachAsText(string name, long bytes) =>

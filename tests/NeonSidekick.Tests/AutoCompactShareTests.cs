@@ -46,8 +46,8 @@ public sealed class AutoCompactShareTests
         Assert.Equal("50 %", SettingsMenu.FieldValue(SettingsField.LlmAutoCompactPercent, new AppSettingsData { LlmAutoCompactPercent = 30 }, ""));
         Assert.Equal("99 %", SettingsMenu.FieldValue(SettingsField.LlmAutoCompactPercent, new AppSettingsData { LlmAutoCompactPercent = 100 }, ""));
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.LlmAutoCompactPercent, new AppSettingsData { LlmAutoCompactPercent = 0 }, ""));
-        Assert.Equal("Auto compact (%) must be off or 50 to 99 percent; keeping 90.", SettingsMenu.AutoCompactRangeError(new AppSettingsData()));
-        Assert.Equal("Auto compact (%) must be off or 50 to 99 percent; keeping off.", SettingsMenu.AutoCompactRangeError(new AppSettingsData { LlmAutoCompactPercent = 0 }));
+        Assert.Equal("Auto compact must be off or 50 to 99 percent; keeping 90.", SettingsMenu.AutoCompactRangeError(new AppSettingsData()));
+        Assert.Equal("Auto compact must be off or 50 to 99 percent; keeping off.", SettingsMenu.AutoCompactRangeError(new AppSettingsData { LlmAutoCompactPercent = 0 }));
         var guard = ChatScreen.ContextGuardFor(new AppSettingsData { LlmAutoCompactPercent = 100 }, new Llm.ContextLength(1000, "Model › Context length"));
         Assert.Equal(99, guard!.Percent);
     }

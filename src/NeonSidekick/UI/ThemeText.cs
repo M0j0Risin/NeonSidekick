@@ -175,7 +175,7 @@ public static class ThemeText
     public static string EditTitle(string name) => $"Edit theme · {name}";
 
     /// <summary>The editor's hint row.</summary>
-    public const string EditHint = "↑↓ = color · ←→ = lighter/darker (Shift ×5) · Enter = picker · s = save · r = reset · Esc = close";
+    public const string EditHint = "↑/↓ = color · ←/→ = lighter/darker (Shift ×5) · Enter = picker · s = save · r = reset · Esc = close";
 
     /// <summary>The editor's buttons, with their keys.</summary>
     public const string SaveButton = "save";
@@ -322,7 +322,7 @@ public static class ThemeText
     public const string PickerHex = "Hex value";
 
     /// <summary>The picker's hint row.</summary>
-    public const string PickerHint = "↑↓ = bar · ←→ = move (Shift ×5) · Enter = use, or type on Hex value · Esc = cancel";
+    public const string PickerHint = "↑/↓ = bar · ←/→ = move (Shift ×5) · Enter = use, or type on Hex value · Esc = back";
 
     /// <summary>A typed value that is no color.</summary>
     public static string PickerBadHex(string text) => $"\"{text}\" is not a color: #RRGGBB or #RGB.";

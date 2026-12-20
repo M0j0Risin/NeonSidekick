@@ -30,7 +30,7 @@ public partial class ScreenPaneTests : IDisposable
 
     private static string Rule(int width) => new(ScreenPane.RuleGlyph, width);
 
-    private string Output => _console.Output;
+    private string Output => MenuLayout.Rows(_console.Output);
 
     /// <summary>How many times the pane was drawn: two rules per draw.</summary>
     private int Draws => Count(Output, Rule(40)) / 2;
@@ -1609,7 +1609,7 @@ public partial class ScreenPaneTests : IDisposable
     public void BusyRow_IsPinned()
     {
         Assert.Equal("thinking 00:12", ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), ""));
-        Assert.Equal("thinking 00:12 · Esc closes · ←/→ tabs · ↑/↓ scroll", ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "Esc closes · ←/→ tabs · ↑/↓ scroll"));
+        Assert.Equal("thinking 00:12 · Esc closes · ←/→ = tabs · ↑/↓ scroll", ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "Esc closes · ←/→ = tabs · ↑/↓ scroll"));
         // The queued part between the label and the overlay's hint (2026-09-18); empty, the row as before.
         Assert.Equal("thinking 00:12 · 📤 2 queued", ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "", "📤 2 queued"));
         Assert.Equal("thinking 00:12 · 📤 2 queued · Esc closes", ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "Esc closes", "📤 2 queued"));

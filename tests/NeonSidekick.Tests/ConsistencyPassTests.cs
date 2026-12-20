@@ -59,7 +59,7 @@ public class ConsistencyPassTests
         SettingsMenu.AdvisorListCloseKeys,   // the advisor list under /advisor list (2026-11-23)
         SettingsMenu.LeaveKeys,   // the unsaved-changes question (2026-11-26)
         NeonSidekick.CustomCommands.CustomCommandText.ArgumentsKeys, NeonSidekick.CustomCommands.CustomCommandText.ArgumentsEmptyKeys,   // /commands' argument editor (2026-12-12)
-        CustomCommandsMenu.Keys, CustomCommandsMenu.KeysNoSkills,   // /commands' list, arguments in its Enter words since 2026-12-12
+        CustomCommandsMenu.Keys,   // /commands' list
         ThemeText.EditHint, ThemeText.PickerHint,   // the theme editor and its picker (2026-11-26)
         SamplingText.Keys,   // /sampling, with its Space = on/off (2026-11-27)
         InfoPane.StopsHintText,   // /usage › Context with its row cursor (2026-11-27), the fallback for a tab without StopKeys since 2026-11-28
@@ -93,7 +93,7 @@ public class ConsistencyPassTests
         InfoPane.FilterHint(UsageText.SessionsStopKeys, "", cursor: true),   // /usage › Sessions (2026-12-04), no filter typed
         InfoPane.FilterHint(UsageText.SessionsStopKeys, "some words", cursor: true),   // and while filtering
         InfoPane.FilterHint(UsageText.SessionsHereKeys, "", cursor: false),   // no stop in view
-        SkillsText.ProjectKeys, SkillsText.TrustKeys,   // the /skills project sub-tab and its trust question (2026-11-23)
+        SkillsText.TrustKeys,   // the project skills' trust question (2026-11-23)
         PrivateText.PicturesHint, PrivateText.EndHint, PrivateText.ClearHint,   // the private pictures question and the end's and /clear's three rows (2026-11-30)
         PrivateText.DeleteHint(Llm.Tools.PrivateDeleteKeeper.Bin), PrivateText.DeleteHint(Llm.Tools.PrivateDeleteKeeper.VaultTrash),   // the private delete card (2026-12-03)
         NeonSidekick.ProjectInit.ProjectInitText.QuestionKeys, NeonSidekick.ProjectInit.ProjectInitText.NotesKeys, NeonSidekick.ProjectInit.ProjectInitText.FeedbackKeys,   // /code init's questions, Write pane and Revise slot (2026-11-23)
@@ -122,6 +122,47 @@ public class ConsistencyPassTests
     public void NoHint_SpellsAKeyNameInCapitals(string hint)
     {
         Assert.DoesNotMatch(new Regex(@"\b(ESC|DEL|TAB)\b"), hint);
+    }
+
+    /// <summary>
+    /// One spelling for each key (2026-12-20, the UI polish: the panes had grown two or three of each): a slash between the arrows, <c>= tabs</c>, <c>= move</c>
+    /// and <c>= on/off</c>, <c>Enter = choose</c>, Enter before Space, and <c> · </c> alone between the pieces. The letters that jump to a row keep
+    /// their <c>d / o = pick</c>.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Hints))]
+    public void EveryHint_SpellsAKeyOneWay(string hint)
+    {
+        Assert.DoesNotMatch(new Regex(@"↑↓|←→|↑ / ↓|← / →"), hint);
+        Assert.DoesNotMatch(new Regex(@"(←/→|Tab) (tabs|questions)\b"), hint);
+        Assert.DoesNotMatch(new Regex(@"(Enter|Space) = (flip|pick|on or off)\b"), hint);
+        Assert.DoesNotMatch(new Regex(@"Space (/|or) Enter|Enter or Space"), hint);
+        Assert.DoesNotMatch(new Regex(@"  | \| |, Esc|·\S|\S·"), hint);
+    }
+
+    /// <summary>A pane's hint ends with its Esc (2026-12-20), where the eye looks for the way out; the Ralph loop's line under a running reply is no pane's.</summary>
+    [Theory]
+    [MemberData(nameof(Hints))]
+    public void EveryPanesHint_EndsWithItsEsc(string hint)
+    {
+        // The model filter's keys are pieces of the server lists' hints, held there whole.
+        if (hint != RalphText.Hint && hint != EmbeddedModelFilter.Keys && hint != EmbeddedModelFilter.CatalogKeys)
+        {
+            Assert.StartsWith("Esc", hint.Split(" · ")[^1], StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>In a window too narrow for a hint its pieces go, never its Esc (2026-12-20: 90 columns cut it off at the end).</summary>
+    [Theory]
+    [MemberData(nameof(Hints))]
+    public void ACutHint_KeepsItsEsc(string hint)
+    {
+        foreach (int cells in (int[])[79, 89])
+        {
+            string cut = MenuFilter.Fitted(hint, cells);
+            Assert.True(TextCells.Width(cut) <= cells, cut);
+            Assert.Equal(hint.Contains("Esc", StringComparison.Ordinal), cut.Contains("Esc", StringComparison.Ordinal));
+        }
     }
 
     /// <summary>
@@ -176,7 +217,7 @@ public class ConsistencyPassTests
     [Fact]
     public void AFiltersHint_DropsTheLetterKeys_ItTakes()
     {
-        Assert.Equal("Enter = play · Shift+↑↓ = move · Alt + d remove · c clear all · " + MenuFilter.TypeAndCloseKeys, MenuFilter.Hint(YouTubeText.SavedKeys, ""));
+        Assert.Equal("Enter = play · Shift+↑/↓ = move · Alt + d remove · c clear all · " + MenuFilter.TypeAndCloseKeys, MenuFilter.Hint(YouTubeText.SavedKeys, ""));
         // The Alt keys stay while a filter is typed (2026-12-09, Item #11): they still work; the move keys go (2026-10-13).
         Assert.Equal("Enter = play · Alt + d remove · c clear all · " + MenuFilter.FilteringKeys, MenuFilter.Hint(YouTubeText.SavedKeys, "c"));
         Assert.Equal("Enter = open · Alt + a add · n name · e address · d remove · c clear · " + MenuFilter.FilteringKeys, MenuFilter.Hint(Viewer.BrowserLinkText.PaneKeys, "n"));

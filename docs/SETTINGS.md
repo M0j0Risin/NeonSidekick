@@ -72,18 +72,18 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Reasoning | How hard the model thinks: `none`, `low`, `medium`, `high` or `xhigh` (`/reasoning`). On llama.cpp, a level the model's template refuses goes out as the nearest it takes. | `none` |
 | Offer tools | Whether the model gets any tools; off for chat templates with no tool role. A change starts a new conversation. | on |
 | Max tool iterations | Tool round trips one message may make (1–10000). | 10000 |
-| Request timeout (s) | The longest one HTTP request may take (up to 3600). | 3600 |
-| Turn timeout (s) | The longest one whole turn may take, tool calls included (up to 21600). | 21600 |
+| Request timeout | The longest one HTTP request may take (up to 3600). | 3,600 seconds |
+| Turn timeout | The longest one whole turn may take, tool calls included (up to 21600). | 21,600 seconds |
 | Context length | The context window in tokens, for the usage percentage; 0 takes the server's. A smaller window the server names in an error is kept for that server and model until this setting or the server's own window changes. | 0 (the server's) |
 | Mid-turn usage | The status bar's usage during a reply: `estimate` (live) or `last-known` (the last finished request's). | `estimate` |
 | Turns kept | User turns the model sees before the oldest drop off (1–500). `auto` keeps all while auto compact can run, else 24. | `auto` |
-| Auto compact (%) | How full the context may get before the next message compacts it (50–99, or off); `/compact auto <n\|off>` sets it. It and the mid-reply check leave room for a reply as large as the largest so far (or the plan file), at most a quarter of the window. | 90 |
+| Auto compact | How full the context may get before the next message compacts it (50–99, or off); `/compact auto <n\|off>` sets it. It and the mid-reply check leave room for a reply as large as the largest so far (or the plan file), at most a quarter of the window. | 90 % |
 | Compact end-turn | `/compact`: `summary` folds older turns into a summary the model writes; `prune` swaps bulky tool results and long arguments for stubs. Both first stub a plan's earlier revisions and reads. | `summary` |
 | Compact mid-turn | When tool calls reach the auto-compact share mid-reply, or the server says too long: `compact` (prune, summarize), `prune` (stub), `stop` (end the turn) or `off`. Near the window's end, older turns (pictures too) are pruned, then the newest results cut. | `compact` |
 | Compact keep recent | Recent user turns a compact keeps word for word (0–24). | 2 |
 | Compact show summary | After a compact, shows the summary (or pruned results) and how many messages were kept. | off |
 | Max images | The most pictures one request carries, a PDF counting as one (0–500; 0 is no cap). The oldest leave first (`view_image` can show one again); a PDF keeps its text. | 20 |
-| Max images (MB) | The most megabytes of pictures and PDFs one request carries, or one message attaches (0–1000; 0 is no cap). The oldest leave first. Gemini takes 16 at most. | 24 |
+| Max images size | The most megabytes of pictures and PDFs one request carries, or one message attaches (0–1000; 0 is no cap). The oldest leave first. Gemini takes 16 at most. | 24 MB |
 | Fun verbs | The spinner shows a random verb in place of `thinking` / `writing`. | off |
 
 #### Sessions
@@ -92,7 +92,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 |---|---|---|
 | Session logging | Saves every turn to the profile's `sessions.db`, for `/sessions` to list, search and restore; never a [private conversation](INTERFACE.md#private-conversations)'s. Each reply's figures go with it, for `/usage`'s all-time records and a restored conversation's trend and totals. | on |
 | Save thinking | Saves each reply's thinking, so a resumed session can send it back under *Common › Preserve thinking*. | off |
-| Retention (days) | Deletes older sessions at startup (0–3650; 0 keeps them forever), with their file checkpoints, so those turns can't be undone. A profile.json that can't be read keeps every session. | 365 |
+| Retention | Deletes older sessions at startup (0–3650; 0 keeps them forever), with their file checkpoints, so those turns can't be undone. A profile.json that can't be read keeps every session. | 365 days |
 | Naming mode | `model-written` asks the model for a title after the first turn; `first-line` uses your first line. | `model-written` |
 | Show name | Titles shown above the input row: `all`, `model-written` (written by the model or you) or `none`. | `model-written` |
 | Tab title | What the terminal tab names: `profile`, `profile-session` (`🤖 neon · HELLO`) or `session` (`🤖 HELLO`). Without a name above the input row, the profile. | `profile` |
@@ -135,7 +135,7 @@ Speech output sets up in the background (🔈 on the lower rule); replies are te
 | TTS voice preset | Sets voice, second voice, mix and speed at once. Built in: `amanda`, `neon`, `richard`, `hunter`, `larry`, `jack`, `willow` ([Voice presets](COMMANDS.md#voice-presets)). | `neon` |
 | TTS voice | The Kokoro voice. | `af_heart` |
 | TTS voice 2 | A second voice blended in; `(none)` for the first alone. | `am_eric` |
-| TTS voice mix (%) | The first voice's share of the blend (0–100). | 80 |
+| TTS voice mix | The first voice's share of the blend (0–100). | 80 % |
 | TTS speed | How fast the voice speaks (0.5–2.0). | 1.2 |
 
 #### STT
@@ -152,8 +152,8 @@ Voice input sets up in the background (🎙️ on the lower rule).
 | STT wake phrase | One to three words; also the interrupt phrase. | `hey neon` |
 | STT Vosk model | The wake-word model: `vosk-model-small-en-us-0.15`, `vosk-model-en-us-0.22-lgraph` or `vosk-model-small-en-in-0.4`. | `vosk-model-small-en-us-0.15` |
 | STT interrupt | Saying the wake phrase while a reply is spoken cuts it short and listens (`/stt interrupt`). | off |
-| STT interrupt echo guard (%) | Ignores the assistant's own voice saying something close to the wake phrase (50–100; 100 is the exact phrase only). | 100 |
-| STT interrupt hold (ms) | How long the phrase must hold before it counts (0–2000). | 200 |
+| STT interrupt echo guard | Ignores the assistant's own voice saying something close to the wake phrase (50–100; 100 is the exact phrase only). | 100 % |
+| STT interrupt hold | How long the phrase must hold before it counts (0–2000). | 200 ms |
 
 #### Layout
 
@@ -214,12 +214,12 @@ The catalog, one row per model; the pane lists each build with its size.
 | Embedded models | The catalog. Enter opens a model's page: *Use now* and *Remove* when installed, *Install and use* or *Install only* when not; `/hf` opens the same page. | — |
 | Embedded download mode | `parallel` fetches each file over 8 connections (about twice as fast); `single` uses one. | `parallel` |
 | Embedded warm-up | After each load, reads the next message's system prompt and tools ahead (🫖 on the lower rule; a double-click cancels it), so the first reply starts sooner. A message sent meanwhile waits for it; [not in headless runs](HEADLESS.md#flags-in-headless-runs). | on |
-| Embedded idle unload (min) | Unloads the embedded model, and any extra server a bot or an advisor started, after this many idle minutes (0–1440; 0 is off); the next use reloads it. One parked behind another server waits for `/server`; [not in headless runs](HEADLESS.md#flags-in-headless-runs). | `off` |
-| Embedded context length | The context window in tokens: 0 (**fit**) is the largest that fits on the GPU within *Embedded VRAM budget (%)*, else 512–262,144. | 0 (fit) |
+| Embedded idle unload | Unloads the embedded model, and any extra server a bot or an advisor started, after this many idle minutes (0–1440; 0 is off); the next use reloads it. One parked behind another server waits for `/server`; [not in headless runs](HEADLESS.md#flags-in-headless-runs). | `off` |
+| Embedded context length | The context window in tokens: 0 (**fit**) is the largest that fits on the GPU within *Embedded VRAM budget*, else 512–262,144. | 0 (fit) |
 | Embedded KV cache | How precisely the context is held: `fit 32k` to `fit 256k` pick the most precise cache that holds that much on this GPU (with *Embedded context length* set, that length); `16-bit` (llama.cpp's default), `8-bit` (half the memory, as fast) or `4-bit` (a quarter; can cost quality on long contexts). The row shows what `fit` picked and why. A change restarts the server; `/hf` can compare other values without saving. | `fit 128k` |
 | Embedded backend | The llama.cpp build: `auto` (CUDA with NVIDIA driver 580+, else Vulkan, else CPU), `cuda`, `vulkan` or `cpu`. On a Mac, `auto` and `metal` both pick Metal. | `auto` |
 | Embedded VRAM only | Keeps the whole model on the GPU: if any lands in system RAM, the server stops and says what to lower. Refused on the CPU backend. | on |
-| Embedded VRAM budget (%) | How full the GPU may get (other programs count): `fit` (95 %, lowered by itself by up to 1 GiB after a spill under *Embedded VRAM only*, what worked remembered per model), `off` (llama.cpp leaves 1 GiB free) or 10–99 %. It shrinks the context first, then moves layers to the CPU (much slower). A change restarts the server. | `fit` |
+| Embedded VRAM budget | How full the GPU may get (other programs count): `fit` (95 %, lowered by itself by up to 1 GiB after a spill under *Embedded VRAM only*, what worked remembered per model), `off` (llama.cpp leaves 1 GiB free) or 10–99 %. It shrinks the context first, then moves layers to the CPU (much slower). A change restarts the server. | `fit` |
 | Embedded GPU layers | Layers on the GPU: `auto` (as many as free VRAM holds) or a number (0 runs on the CPU); once loaded, the count too (`53 of 65`). Unused under *Embedded VRAM only*, the way to put every layer on the GPU. | `auto` |
 | Embedded CPU layers | The running model's layers left in system memory, read at its load (`12 of 65`); blank before one. Shown only, and hidden while *Embedded VRAM only* is on. | none: shown only |
 | Embedded vision | Loads the vision projector so the model reads images (about 1 GB more for most). Off, images sent to it are refused. | on |
@@ -251,9 +251,9 @@ Your own LLM containers (vLLM, SGLang, anything serving an OpenAI-compatible API
 | Docker servers enabled | Offers the chosen containers in `/server`. Off: this run's containers stop at the reconnect. A plain `/profile reset` keeps it, the list and the pipe while the URL is a chosen container's. | off |
 | Docker server containers | A checklist of the engine's LLM servers: containers matching *Docker server match words* or labeled `neonsidekick.llm=true`. | empty |
 | Docker server match words | Words in an image or command that mark an LLM server. `r` restores the defaults; empty lists every container. | `aphrodite`, `koboldcpp`, `llama-server`, `llama.cpp`, `lmdeploy`, `localai`, `nvcr.io/nim`, `ollama`, `sglang`, `text-generation`, `trtllm`, `vllm` |
-| Docker container stop timeout (s) | How long a stopping container gets before the engine kills it (0–120). | 30 |
-| Docker container post-stop delay (s) | The wait after a stop (a container or the embedded model) before the next model loads, so GPU memory frees (0–60). | 2 |
-| Docker container ready timeout (s) | How long a started container may take to answer on its OpenAI-compatible API (30–3600). | 900 |
+| Docker container stop timeout | How long a stopping container gets before the engine kills it (0–120). | 30 seconds |
+| Docker container post-stop delay | The wait after a stop (a container or the embedded model) before the next model loads, so GPU memory frees (0–60). | 2 seconds |
+| Docker container ready timeout | How long a started container may take to answer on its OpenAI-compatible API (30–3600). | 900 seconds |
 | Docker containers one at a time | Starting a chosen container stops the other chosen ones first. Off: they run side by side, even through a profile switch, each needing its own host port and GPU share. | on |
 | Docker containers stop on exit | Once the app has started one, stops the running chosen containers when it exits, the window's close button included. | off |
 
@@ -440,7 +440,7 @@ What `/botchat` bots get. See [Bot conversations](COMMANDS.md#bot-conversations)
 | Botchat image mode | `automatic`: the app writes a prompt from each reply and draws it. `autonomous`: the bots get `generate_image` ([Botchat pictures](#botchat-pictures)). | `autonomous` |
 | Botchat rework source | What a rework may start from: the `latest` picture, or any of the last 8 (`chat-history`). Needs an image → image workflow. | `latest` |
 | Botchat image async | On: the next bot speaks while a picture renders. Off: each reply waits for its picture. | on |
-| Botchat reading pause (s) | A pause to read each reply while no voice plays (*TTS output* off, or a page-started chat's 🔊 off; 0–30); a line you send ends it. | 5 |
+| Botchat reading pause | A pause to read each reply while no voice plays (*TTS output* off, or a page-started chat's 🔊 off; 0–30); a line you send ends it. | 5 seconds |
 | Botchat max turns | Ends a chat after this many replies when `/botchat` has no `--turns` (0–1000; 0 is no limit). A resume goes on for as many again. | 0 |
 | Botchat limited tools | The bots' tools, from the Camera, Clock, Image, Questions, Screen, Timers, Web and YouTube groups (a checklist). None ticked: no tools. | none |
 | Botchat limited skills | The skills the bots may load (a checklist); needs *Agent skills*. None ticked: no skill tool. | none |
@@ -478,7 +478,7 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 |---|---|---|
 | Auto-run | After enough tool calls, or a recovered tool error, a background reflection writes or improves a skill; off, only `/learn` does. Loop passes (gap review, audit, Ralph, `/code init`) never feed one. | on |
 | Tool-call threshold | How many of the model's tool calls since the last reflection start an automatic one (3–20). A recovered tool error starts one too; `/learn` ignores it. | 4 |
-| Cooldown (min) | How long automatic reflections wait after one wrote a skill (0–1440; 0 is off). | 5 |
+| Cooldown | How long automatic reflections wait after one wrote a skill (0–1440; 0 is off). | 5 minutes |
 | Cooldown mode | `last-written-skill`: only turns that used the skill just written wait. `all-skills`: every automatic reflection waits. | `last-written-skill` |
 | Yield to turns | A message sent during a reflection pauses it, so the reply gets the server. Only when reflection runs on the chat's server. Off if your server handles parallel requests. | on |
 | Window | Recent turns a reflection reads (1–5). | 3 |
@@ -575,11 +575,11 @@ The tools most profiles use, and the pane's own options.
 | Isolation read folders | Windows only. Folders an isolated command may read and run programs from, such as a toolchain in your user folder. Add one by pasting its path, `b` to browse, or `/shell readfolders <folder>`. Credential folders are refused, and so is one only an administrator can change, until it is opened as [Tools](TOOLS.md) says. One that isn't there is skipped with a notice. | none |
 | Prefer native tools | Sends back a lone shell command one of the app's own tools covers, once a turn. | on |
 | Default shell | The shell when a call names none: `powershell` (pwsh if installed, else 5.1), `cmd` or `bash` (Git Bash). On a Mac: `zsh`, `bash` or `powershell`. | `powershell` (`zsh` on a Mac) |
-| Default timeout (s) | How long a foreground command without its own `timeout` may run (1–3600). | 180 |
-| Max timeout (s) | The longest any foreground command may run (10–3600). | 600 |
+| Default timeout | How long a foreground command without its own `timeout` may run (1–3600). | 180 seconds |
+| Max timeout | The longest any foreground command may run (10–3600). | 600 seconds |
 | Output max chars | The output one result carries (2000–500000). Past it, the start and end are kept and the whole text goes to the working directory's `.neon\shell\<id>.log`. | 30000 |
 | Code languages | What `execute_code` may run: `powershell`, `python` and `node`, each when its interpreter is found. | all three |
-| Code default timeout (s) | How long a script without its own `timeout` may run (1–3600). | 300 |
+| Code default timeout | How long a script without its own `timeout` may run (1–3600). | 300 seconds |
 
 ##### Shell guards
 
@@ -642,7 +642,7 @@ The tools most profiles use, and the pane's own options.
 | Metasearch safe search | The filter `metasearch` asks for: `off`, `moderate` or `strict`. It reaches Bing, Brave and Startpage, and can't change DuckDuckGo's own default. | `off` |
 | Metasearch Brave API key | A [Brave Search API](https://brave.com/search/api/) key. While set, Brave is asked through its API instead of its results page; searches count against your Brave plan. Saved encrypted. | empty |
 | SearXNG URL | The SearXNG instance, for `searxng`. With no usable address, `searxng` uses the metasearch. | empty |
-| Download max (MB) | The largest file `download_file` saves (1–102,400). | 50 |
+| Download max | The largest file `download_file` saves (1–102,400). | 50 MB |
 
 #### Skills
 
@@ -715,9 +715,9 @@ The file tools and the places beyond the working directory they reach.
 | File tools | Offers the sandboxed file tools (read, write, patch, search, move, copy, zip, read_pdf, read_office, convert_to_docx, convert_to_xlsx, convert_to_pdf, pdf_edit…), which reach only the working directory. A query's `to` needs it, with `convert_to_xlsx` on. | off |
 | Delete to Recycle bin | Sends deletes to the Recycle bin (*Delete to Trash* on a Mac): `delete` (in a private conversation, *Private deletes*), `/undo`, `/rewind … files`, the picture windows and pane, *ComfyUI › Workflows*, the Web UI and the purges (`/comfy`, `/camera`, `/screen`, `/splash`, `/pasted`, `/render`, `/ha stills purge`). | on |
 | Checkpoints | Keeps what the file tools change each turn, so `/undo` and `/rewind … files` can put it back ([what's covered](TOOLS.md#undoing-file-changes)). Turned off, kept ones can still be undone. | on |
-| Checkpoints keep (days) | Checkpoints older than this are cleared when the profile loads (startup or a switch; 0–3650; 0 clears none by age). A gone working folder's are kept as long. | 90 |
-| Checkpoints max (MB) | The most one working folder's checkpoints may hold (100–102400); the oldest go first, the newest always stays. | 2,048 |
-| Checkpoints per file (MB) | The largest file a checkpoint keeps (1–2048); a bigger one is still changed but can't be put back. | 64 |
+| Checkpoints keep | Checkpoints older than this are cleared when the profile loads (startup or a switch; 0–3650; 0 clears none by age). A gone working folder's are kept as long. | 90 days |
+| Checkpoints max | The most one working folder's checkpoints may hold (100–102400); the oldest go first, the newest always stays. | 2,048 MB |
+| Checkpoints per file | The largest file a checkpoint keeps (1–2048); a bigger one is still changed but can't be put back. | 64 MB |
 | Hidden files | `hide-hidden` leaves hidden, system and dot entries out of the folder browsers and `/tree`; `show-hidden` lists them. | `show-hidden` |
 | Tree max entries | The most entries ⊞ expand all opens in `/tree` and `/vault`, and the text tree prints where there is no pane (1–10000). | 500 |
 | Tree show sizes | `/tree` and `/vault` show each file's size. | on |
@@ -789,7 +789,7 @@ The apps and services the tools reach. `/claude`'s settings are on `/settings` �
 | Test connection | Asks the server for its version with the saved URL. | — |
 | Workflows | Your installed workflows; the ticked ones are offered to the model, and `/comfy imagine <name>` can still use a hidden one. **+ New workflow** adds one ([Managing workflows](TOOLS.md#managing-workflows)). | none offered |
 | ^-mention enabled | `^` and part of a name lists the offered workflows; a pick writes `^name`. | on |
-| Timeout (s) | How long to wait for one generation, queue included (10–3600). | 300 |
+| Timeout | How long to wait for one generation, queue included (10–3600). | 300 seconds |
 | Max images per call | The most pictures one `generate_image` call or `/comfy imagine --count` makes (1–16). | 5 |
 | Reinforce negatives | When the model writes the prompt, adds a few negative tags where the image model tends to drift. | on |
 | Show prompts | Shows the `prompt:`, `negative:` and `params:` lines under each picture. | on |
@@ -899,7 +899,7 @@ The six database families, each read-only unless you choose `read-write` and the
 | SQL connections | Both `sql.json` files' connections: Space offers one (none until you do; a hidden one is invisible to every tool), Enter opens its actions, Del deletes it ([Managing connections](TOOLS.md#managing-connections)). | empty |
 | SQL %-mention enabled | `%` and part of a name lists the connections; a pick writes `%name`. | on |
 | SQL max rows | Rows `sql_query` returns unless the call says otherwise (1–100000). | 100 |
-| SQL query timeout (s) | How long one batch may run on the server (1–600). A profile's passes share it. | 30 |
+| SQL query timeout | How long one batch may run on the server (1–600). A profile's passes share it. | 30 seconds |
 | SQL query result max chars | The most characters of table a database query or change returns, every family (1000–1000000). Explain and profile answers keep to 6,000 at most. | 32,000 |
 
 The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `duckdb.json`, `postgres.json` and `oracle.json`.
@@ -914,7 +914,7 @@ The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `d
 | MySQL connections | As *SQL connections*; Edit's test warns when the account could change data. See [MySQL and MariaDB](TOOLS.md#mysql-and-mariadb). | empty |
 | MySQL %-mention enabled | Lists the MySQL connections in the `%` list too. | on |
 | MySQL max rows | As *SQL max rows*, for `mysql_query`. | 100 |
-| MySQL query timeout (s) | How long one statement may run (1–600). A profile's passes share it. | 30 |
+| MySQL query timeout | How long one statement may run (1–600). A profile's passes share it. | 30 seconds |
 
 #### PostgreSQL
 
@@ -926,7 +926,7 @@ The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `d
 | PostgreSQL connections | As *SQL connections*. In Edit the database is required, *Schemas* optional (none: every schema), the first ticked first on the search path ([keys](INTERFACE.md#pane-keys)); its test warns when the role could change data. See [PostgreSQL](TOOLS.md#postgresql). | empty |
 | PostgreSQL %-mention enabled | Lists the PostgreSQL connections in the `%` list too. | on |
 | PostgreSQL max rows | As *SQL max rows*, for `postgres_query`. | 100 |
-| PostgreSQL query timeout (s) | How long one statement may run (1–600). A profile's passes share it. | 30 |
+| PostgreSQL query timeout | How long one statement may run (1–600). A profile's passes share it. | 30 seconds |
 
 #### Oracle
 
@@ -938,7 +938,7 @@ The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `d
 | Oracle connections | As *SQL connections*. In Edit, *Schemas* ticks the ones the connection may reach (none: the user's own), the first ticked current ([keys](INTERFACE.md#pane-keys)); its test warns when the account could change data. See [Oracle](TOOLS.md#oracle). | empty |
 | Oracle %-mention enabled | Lists the Oracle connections in the `%` list too. | on |
 | Oracle max rows | As *SQL max rows*, for `oracle_query`. | 100 |
-| Oracle query timeout (s) | How long one statement may run on the server (1–600). A profile's passes share it. | 30 |
+| Oracle query timeout | How long one statement may run on the server (1–600). A profile's passes share it. | 30 seconds |
 
 #### SQLite
 
@@ -951,7 +951,7 @@ The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `d
 | SQLite sandbox files | The model may also open any SQLite file in the working directory by path, and create one there. | on |
 | SQLite %-mention enabled | Lists the SQLite databases in the `%` list too. | on |
 | SQLite max rows | As *SQL max rows*, for `sqlite_query`. | 100 |
-| SQLite query timeout (s) | How long one statement may run before it is stopped (1–600). A profile's passes share it. | 30 |
+| SQLite query timeout | How long one statement may run before it is stopped (1–600). A profile's passes share it. | 30 seconds |
 
 #### DuckDB
 
@@ -964,7 +964,7 @@ The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `d
 | DuckDB sandbox files | The model may also read the working directory's DuckDB, CSV, Parquet and JSON files by path, and create a database there. | on |
 | DuckDB %-mention enabled | Lists the DuckDB databases in the `%` list too. | on |
 | DuckDB max rows | As *SQL max rows*, for `duckdb_query`. | 100 |
-| DuckDB query timeout (s) | How long one statement may run before it is stopped (1–600). A profile's passes share it. | 30 |
+| DuckDB query timeout | How long one statement may run before it is stopped (1–600). A profile's passes share it. | 30 seconds |
 
 ### Devices
 
@@ -974,16 +974,16 @@ The camera, screen, monitor and printer tools.
 
 | Setting | What it does | Default |
 |---|---|---|
-| Camera tool | Offers `camera_capture`, so the model can ask you for a photo; never headless or to an embedded model without vision. `/camera` works either way. On a Mac: macOS 14 or later. | off |
+| Camera tools | Offers `camera_capture`, so the model can ask you for a photo; never headless or to an embedded model without vision. `/camera` works either way. On a Mac: macOS 14 or later. | off |
 | Shutter | `user`: you see the request and take, retake, send or decline the photo ([keys](INTERFACE.md#pane-keys)); the Web UI offers **Take and send** (no preview) or **Cancel**. `model`: you allow or deny, and the app takes it. | `user` |
 | Preview | `live`: a [camera window](INTERFACE.md#the-camera-window) shows the picture while you frame it. `post`: the picture viewer opens on the photo. `off`: no window. | `live` |
 | Device | The camera, by its system name (of two with one name, the one chosen). `(first camera)`, or one not connected, uses the first. | empty (the first camera) |
 | Resolution | The size asked for (`640x480`, `1280x720` or `1920x1080`); the camera uses its nearest. | `1280x720` |
 | Keep in sessions | Keeps photos, and Home Assistant camera stills, in stored sessions. Off, a line naming the photo is kept instead. | off |
-| Watch interval (s) | How often `/camera watch` looks (2–3600). | 10 |
-| Watch change (%) | How much of the picture must change to count (1–100). `--camera-check` prints your camera's noise. | 8% |
+| Watch interval | How often `/camera watch` looks (2–3600). | 10 seconds |
+| Watch change | How much of the picture must change to count (1–100). `--camera-check` prints your camera's noise. | 8 % |
 | Watch unprompted | On, the model is shown a changed picture unasked when nothing else is going on. Off, it rides your next message. | off |
-| Watch min gap (s) | The least time between unprompted watch turns (30–3600). | 120 |
+| Watch min gap | The least time between unprompted watch turns (30–3600). | 120 seconds |
 
 #### Screen
 
@@ -1012,7 +1012,7 @@ Each monitor's input names, hidden inputs, *This PC's input* and the saved setup
 | Print tools | Offers `list_printers` and `print_file`; `/print` works either way. On a Mac they print through CUPS, to the printers in System Settings. | off |
 | Policy | `off`: list printers only. `ask`: each print waits for your yes (refused headless unless `--allow print`). `allow`: prints without asking. `/print` never asks. | `ask` |
 | Default printer | Where a print goes when none is named. | empty (the system default) |
-| Font size (pt) | The body text size for printed listings and Markdown (6–24). | 10 |
+| Font size | The body text size for printed listings and Markdown (6–24). | 10 pt |
 | PDF engine | What makes PDFs for `convert_to_pdf` and `/pdf`: `auto` (a Chromium browser, else Microsoft Print to PDF), `browser` or `printer` (Windows only). Editing a PDF always needs the browser ([Making PDFs](TOOLS.md#making-pdfs)). | `auto` |
 
 ### Home
@@ -1029,7 +1029,7 @@ The household's tools.
 | Test connection | Asks the server for its version with the saved URL and token. | — |
 | Action policy | `off`: read only. `ask`: lights, scenes, media and to-do lists run; anything else (a switch, script, automation, a sentence for Assist) asks first, refused headless unless `--allow ha`. `allow`: everything runs. `/ha` never asks. | `ask` |
 | Assist agent | The conversation agent `ha_assist` and `/ha say` use. | empty (Home Assistant's default) |
-| Timeout (s) | How long one request may take (2–60); a camera's picture gets at least 15 s. | 10 |
+| Timeout | How long one request may take (2–60); a camera's picture gets at least 15 s. | 10 seconds |
 
 The services that run unasked under `ask` can be changed in `profile.json` (`HomeAssistantSafeServices`); adding `conversation.process` there lets `ha_assist` run unasked.
 
@@ -1058,7 +1058,7 @@ Every connected server's tools, as `<server>__<tool>`, with their descriptions; 
 | Setting | What it does | Default |
 |---|---|---|
 | MCP servers enabled | The master switch: every enabled server starts at launch and its tools are offered. | off |
-| MCP connect timeout (s) | How long a server gets to connect and list its tools (5–300). | 30 |
+| MCP connect timeout | How long a server gets to connect and list its tools (5–300). | 30 seconds |
 | MCP keep in sessions | Keeps the pictures MCP tools return in stored sessions. Off, a line naming each picture is kept instead. | off |
 
 ## Custom commands (`/commands`)

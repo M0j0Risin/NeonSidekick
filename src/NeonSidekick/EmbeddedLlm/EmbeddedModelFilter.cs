@@ -187,7 +187,7 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
     /// size buttons, <c>s = sort</c>, <c>x = unc</c>; since later on 2026-10-13 the one size button is <c>s = size</c> and sort <c>o = sort</c>;
     /// <c>d = drafter</c> went 2026-12-06 with the button (the user's ask). Alt keys since 2026-12-09 (Item #11): the picker types to filter.
     /// </summary>
-    public const string Keys = "Alt + s size · o sort · x unc";
+    public const string Keys = "Alt + s size · o sort · x uncensored";
 
     /// <summary><see cref="Keys"/> while no uncensored build is listed, so the button is hidden (2026-12-06, the user's ask). Pinned.</summary>
     public const string KeysNoUncensored = "Alt + s size · o sort";
@@ -200,10 +200,10 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
 
     /// <summary>
     /// <c>/server</c>'s Alt keys (2026-12-09, Item #2, the user's pick of three: one Alt prefix): the settings row's first when <paramref name="settings"/>
-    /// (never the startup picker or an advisor's), then the filters, <c>x unc</c> only while an uncensored build is listed. Pinned.
+    /// (never the startup picker or an advisor's), then the filters, <c>x uncensored</c> only while an uncensored build is listed, then the catalog's. Pinned.
     /// </summary>
     public static string ServerAltKeys(bool uncensored, bool settings, bool catalog = false) =>
-        "Alt + " + (settings ? SettingsAltWords + " · " : "") + (catalog ? "c catalog · " : "") + "s size · o sort" + (uncensored ? " · x unc" : "");
+        "Alt + " + (settings ? SettingsAltWords + " · " : "") + "s size · o sort" + (uncensored ? " · x uncensored" : "") + (catalog ? " · c catalog" : "");
 
     /// <summary>
     /// <c>/server</c>'s Alt+C into the catalog (Item #11's rule): a hidden button since 2026-12-10, the Embedded section's <c>📦 Manage catalog…</c>
@@ -215,7 +215,7 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
     /// The catalog's Alt keys, with the show and drafter buttons (later on 2026-09-29 as <c>i / u = inst / uninst</c>; <c>i = show</c> since later on
     /// 2026-10-13), the settings row's first since 2026-12-09 (Item #15). Pinned.
     /// </summary>
-    public const string CatalogKeys = "Alt + " + SettingsAltWords + " · s size · i show · o sort · d drafter · x unc";
+    public const string CatalogKeys = "Alt + " + SettingsAltWords + " · s size · i show · o sort · d drafter · x uncensored";
 
     /// <summary>A size button's title: <c>8GB</c>. Pinned.</summary>
     public static string SizeButton(int gb) => gb.ToString(System.Globalization.CultureInfo.InvariantCulture) + "GB";

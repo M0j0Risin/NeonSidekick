@@ -134,9 +134,9 @@ public static partial class MonitorText
 
     public const string ThisProfileTag = "this profile's";
 
-    public const string SetupsKeys = "Enter = apply · e = edit · p = profile's · r = rename · Del = delete · Shift+↑/↓ = move · ←/→ = tab · Esc = close";
+    public const string SetupsKeys = "Enter = apply · e = edit · p = profile's · r = rename · Del = delete · Shift+↑/↓ = move · ←/→ = tabs · Esc = close";
 
-    public const string SetupEditKeys = "Enter = pick · Space = keep/leave out · f = from now · Del = drop · Esc = back";
+    public const string SetupEditKeys = "Enter = choose · Space = keep/leave out · f = from now · Del = remove · Esc = back";
 
     public const string LayoutPart = "Layout";
 

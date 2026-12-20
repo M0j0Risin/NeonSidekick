@@ -162,7 +162,7 @@ They need no server unless the row says so.
 
 - Case doesn't matter. `/exit`, `/new`, `/clear` and `/splash` must be alone on the line: `/new please` goes to the model as text.
 - With no server, messages and the commands that need one get `Neon: [error] No LLM server. Set NEONSIDEKICK_LLM_URL and restart.`
-- Automatic compaction (*Model › Auto compact (%)*) and the mid-reply guard (*Model › Compact mid-turn*) run headless too, as `[notice]` lines; a smaller window the server names is a `[notice]` too, held for the run ([LLM](SETTINGS.md#llm)).
+- Automatic compaction (*Model › Auto compact*) and the mid-reply guard (*Model › Compact mid-turn*) run headless too, as `[notice]` lines; a smaller window the server names is a `[notice]` too, held for the run ([LLM](SETTINGS.md#llm)).
 
 ### Plans, gap reviews, audits and Ralph loops
 

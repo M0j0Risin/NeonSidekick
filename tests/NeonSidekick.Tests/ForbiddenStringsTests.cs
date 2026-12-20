@@ -92,7 +92,7 @@ public sealed class ForbiddenStringsTests
     public void TheRow_NameAndValue()
     {
         Assert.Equal("Police forbidden", SettingsMenu.FieldName(SettingsField.ShellPoliceForbiddenStrings));
-        Assert.Equal("none", SettingsMenu.Strings(0));
+        Assert.Equal("(none)", SettingsMenu.Strings(0));
         Assert.Equal("1 string", SettingsMenu.Strings(1));
         Assert.Equal("3 strings", SettingsMenu.Strings(3));
         Assert.Equal("2 strings", SettingsMenu.FieldValue(SettingsField.ShellPoliceForbiddenStrings, new AppSettingsData { ShellPoliceForbiddenStrings = ["a", "b", "A"] }, ""));

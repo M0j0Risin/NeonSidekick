@@ -36,7 +36,7 @@ internal sealed partial class SettingsMenu
 
         if (result is not InputResult.Submitted submitted)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string stored = SettingsSecrets.Protect(submitted.Text.Trim(), out string? protectError);

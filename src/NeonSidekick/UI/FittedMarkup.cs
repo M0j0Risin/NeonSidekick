@@ -22,11 +22,15 @@ internal sealed class FittedMarkup : IRenderable
     private const string Ellipsis = "…";
 
     private readonly Markup _markup;
+    private readonly Style? _fill;
 
-    public FittedMarkup(string markup)
+    /// <param name="fill">A style the rest of the row is filled with, to the width it is drawn at (2026-12-20, the UI polish: the cursor's
+    /// highlight runs the whole row in every list); null leaves the row as long as its text.</param>
+    public FittedMarkup(string markup, Style? fill = null)
     {
         ArgumentNullException.ThrowIfNull(markup);
         _markup = new Markup(markup.Length == 0 ? " " : markup);
+        _fill = fill;
     }
 
     public Measurement Measure(RenderOptions options, int maxWidth) => new(Math.Min(1, maxWidth), Math.Min(maxWidth, _markup.Length));
@@ -34,7 +38,13 @@ internal sealed class FittedMarkup : IRenderable
     public IEnumerable<Segment> Render(RenderOptions options, int maxWidth)
     {
         var segments = ((IRenderable)_markup).Render(options, int.MaxValue).Where(s => !s.IsLineBreak).ToList();
-        return Fit(segments, maxWidth);
+        var row = Fit(segments, maxWidth);
+        if (_fill is { } fill && maxWidth - RowCells(row) is > 0 and var room && maxWidth < int.MaxValue)
+        {
+            row.Add(new Segment(new string(' ', room), fill));
+        }
+
+        return row;
     }
 
     /// <summary>The cells a row takes: the wider of what the terminal draws (<see cref="DrawnCells"/>) and what Spectre counts. Control codes take none. Pure.</summary>

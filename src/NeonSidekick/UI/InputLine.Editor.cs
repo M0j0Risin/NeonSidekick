@@ -1898,7 +1898,8 @@ public sealed partial class InputLine
             _list = _list with { First = first };
             // One row per match whatever its length (FittedMarkup, 2026-10-14, as the menus' rows): a path with a space wrapped onto a second
             // row before, and a click on the list then landed a row off.
-            pane.ShowOverlay(new Rows(rows.Select(r => new FittedMarkup(r))), MentionCompleter.Hint, input: true, aim: ListAim(_list));
+            int cursorRow = _list.Cursor - first;
+            pane.ShowOverlay(new Rows(rows.Select((r, i) => new FittedMarkup(r, i == cursorRow ? Theme.MenuHighlight : (Style?)null))), MentionCompleter.Hint, input: true, aim: ListAim(_list));
         }
 
         // What the list has on show (2026-11-07): each match in view, across the window.

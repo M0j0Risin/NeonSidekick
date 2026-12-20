@@ -238,7 +238,7 @@ public partial class ChatScreenTests
         Assert.Contains(MonitorText.PrimaryThisRow, output);
         Assert.Contains(MonitorText.EnterCodeRow, output);
         Assert.Contains(MonitorText.InputNamesRow, output);
-        Assert.Contains(MonitorText.InputFooter(0x0F, away: false), output);   // the cursor's row's footer: its code
+        Assert.Contains(MonitorText.InputFooter(0x0F, away: false, current: true), output);   // the cursor's row's footer: what Enter does there, then its code
         Assert.Equal(["input A:4355 11"], fake.Changes);
         Until(() => Output.Contains(MonitorText.Switched("2 XG27UQDMS", "HDMI-1"), StringComparison.Ordinal));
         Assert.Contains(MonitorText.Switched("2 XG27UQDMS", "HDMI-1"), Output);   // flashed on the hint row

@@ -835,7 +835,7 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.EndsWith(SamplingText.ServerDefault, thinking[4], StringComparison.Ordinal);
         Assert.Equal(SamplingText.ApplyCardRowName, thinking[SamplingMenu.ApplyRow]);
         Assert.Equal(SamplingText.TurnOffRowName, thinking[SamplingMenu.ToggleRowOf(apply: true)]);
-        Assert.Equal("clear all on Thinking", thinking[SamplingMenu.ClearRowOf(apply: true)]);
+        Assert.Equal("Clear all on Thinking", thinking[SamplingMenu.ClearRowOf(apply: true)]);
 
         var both = SamplingMenu.Rows(map, "qwen3-8b", null, SamplingMode.Both, view).Select(Markup.Remove).ToList();
         Assert.EndsWith("7 " + SamplingText.FromSet(SamplingMode.Thinking), both[2], StringComparison.Ordinal);   // the mode in force's set, seen from Both

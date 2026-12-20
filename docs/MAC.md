@@ -108,7 +108,7 @@ You need an Apple Silicon Mac (M1 or later). Unpack the Mac package as the [READ
 ### Voice
 
 * **A microphone that sends only silence** gets one warning. A MacBook's microphone and camera are off with the lid closed: open it, or pick another input (System Settings › Sound).
-* **Echo.** Interrupting a reply by voice works with headphones and a MacBook's own speakers; *STT interrupt echo guard (%)* keeps the reply's own words from counting.
+* **Echo.** Interrupting a reply by voice works with headphones and a MacBook's own speakers; *STT interrupt echo guard* keeps the reply's own words from counting.
 
 ## The Browser window on a Mac
 

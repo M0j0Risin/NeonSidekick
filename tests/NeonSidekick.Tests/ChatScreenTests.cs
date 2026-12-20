@@ -240,7 +240,7 @@ public partial class ChatScreenTests : IDisposable
 
     /// <summary>Everything the screen has written, snapshotted under the writer's lock: safe to poll while a turn runs.</summary>
     // The strips' badges taken off (TabStrips.Unbadged, 2026-10-07): the fixture's own rows move them.
-    private string Output => TabStrips.Unbadged(_output.Snapshot());
+    private string Output => MenuLayout.Rows(TabStrips.Unbadged(_output.Snapshot()));
 
     /// <summary>
     /// Whether the pane drawn last still shows the scroll's row. Since 2026-10-01 it sits over the upper rule, so the frame
@@ -1941,7 +1941,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Contains(SettingsMenu.ModelTitle, output);
         Assert.Contains(SettingsMenu.ReasoningTitle, output);
-        Assert.Equal(2, Count(output, "  · " + SettingsMenu.UnchangedNotice));   // one per menu kept
+        Assert.Equal(0, Count(output, "  · " + SettingsMenu.UnchangedNotice));   // a menu left with Esc says nothing (2026-12-20)
         Assert.Equal("llama", _settings.Current.LlmModel);
         Assert.Equal("high", _settings.Current.LlmReasoning);
         Assert.Equal(1, Count(output, "LLM: http://127.0.0.1:1234/v1 model=llama (configured)"));   // the reconnect; startup printed nothing (the settings name both)
@@ -1959,7 +1959,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · " + SettingsMenu.UnchangedNotice, output);
+        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
         Assert.DoesNotContain(SettingsMenu.ModelTitle, output);
         Assert.DoesNotContain(SettingsMenu.ReasoningTitle, output);
         Assert.Equal("http://127.0.0.1:1234/v1", _settings.Current.LlmUrl);
@@ -2219,7 +2219,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains(SettingsMenu.UnchangedNotice, output);
+        Assert.DoesNotContain(SettingsMenu.UnchangedNotice, output);
         Assert.Null(SelfHostedServers.Find(_settings.Current.LlmServers, "http://10.0.0.5:8000/v1"));
         Assert.Equal("http://127.0.0.1:1234/v1", _settings.Current.LlmUrl);
     }
@@ -3185,10 +3185,10 @@ public partial class ChatScreenTests : IDisposable
 
     private static string MemoryPaneTitle(MemoryAccess mode, bool tabs = true) => TabStrips.Row(MemoryMenu.Title, tabs ? MemoryText.TabTitles : [], MemoryMenu.Buttons(mode, remember: true).Select(b => b.Title));   // the tabs since 2026-12-19, none over an empty store   // the add button after them since 2026-10-13   // Memory mode's buttons on the title row (2026-10-03; three since 2026-10-04)
     /// <summary>The Shell tab's policy row under the cursor, as a landing on it draws it (2026-12-01): the label padded to the tab's column, then <paramref name="value"/>.</summary>
-    private static string PolicyRowLanded(string value) => "\n▸ Shell policy              " + SettingsMenu.ValueGlyph(SettingsField.ShellCommandPolicy, value) + " " + value + "\n";   // the toolbar's glyph since 2026-12-02
+    private static string PolicyRowLanded(string value) => "\n▸ Shell policy                " + SettingsMenu.ValueGlyph(SettingsField.ShellCommandPolicy, value) + " " + value + "\n";   // the toolbar's glyph since 2026-12-02
 
     /// <summary>The Shell tab's police row under the cursor, as a landing on it draws it (2026-12-01).</summary>
-    private static string PoliceRowLanded(string value) => "\n▸ Police                    " + SettingsMenu.ValueGlyph(SettingsField.ShellPolice, value) + " " + value + "\n";   // the toolbar's glyph since 2026-12-02
+    private static string PoliceRowLanded(string value) => "\n▸ Police                      " + SettingsMenu.ValueGlyph(SettingsField.ShellPolice, value) + " " + value + "\n";   // the toolbar's glyph since 2026-12-02
 
     private static readonly string PoliceTitle = ToolsMenuTests.CoreCrumb + " › " + SettingsMenu.QualifiedName(SettingsField.ShellPolice);   // /police, the officer (2026-09-22); the strings button from 2026-10-03 until 2026-12-01 (a plain on/off since); the Core crumb since 2026-12-01 (Enter on the row: /shell police and the officer land there)
 
@@ -5001,9 +5001,9 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Contains(McpText.Label + " │ Servers · Tools · Options ", output);
         Assert.Contains("\n▸ pipe        on   connected · 2 tools  stdio: pipe-server\n", output);
-        Assert.Contains("  · 🔌 pipe: off\n  · 🔌 pipe: stopped\n" + HeadingRow("── " + McpText.ServersHeading + " · 1") + "\n▸ pipe        off  off  stdio: pipe-server\n", output);   // under its heading (2026-10-10)
+        Assert.Contains("  · 🔌 pipe: off\n  · 🔌 pipe: stopped\n" + HeadingRow("── " + McpText.ServersHeading + " · 1") + "\n▸ pipe        off  stdio: pipe-server\n", output);   // under its heading (2026-10-10)
         Assert.Contains(McpText.NoToolsLine, output);   // the Tools tab after the stop
-        Assert.Contains("\n" + HeadingRow("── Servers") + "\n▸ MCP servers enabled      on\n", output);
+        Assert.Contains("\n" + HeadingRow("── Servers") + "\n▸ MCP servers enabled   on\n", output);
         Assert.Contains("  · MCP servers enabled: off\n", output);
         Assert.Equal(["pipe"], _settings.Current.McpServersDisabled);
         Assert.False(_settings.Current.McpServers);
@@ -5075,7 +5075,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("  · Servers\n  ·   pipe        on   connected · 2 tools  stdio: pipe-server\n  · Tools\n  ·   pipe (2)\n  ·     pipe__echo  on   asks  Echoes the text back.\n  ·     pipe__fail  on   asks  Always fails.\n  · Options\n  ·   MCP servers enabled: on\n  ·   MCP connect timeout (s): 30\n", output);
+        Assert.Contains("  · Servers\n  ·   pipe        on   connected · 2 tools  stdio: pipe-server\n  · Tools\n  ·   pipe (2)\n  ·     pipe__echo  on   asks  Echoes the text back.\n  ·     pipe__fail  on   asks  Always fails.\n  · Options\n  ·   MCP servers enabled: on\n  ·   MCP connect timeout: 30 seconds\n", output);
         Assert.Empty(_chat.Requests);
     }
 
@@ -5266,13 +5266,13 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n" + HeadingRow("── Clock · 3") + "\n  get_current_time      on   ", output);
         Assert.Equal([CameraCaptureTool.ToolName], _settings.Current.ToolsDisabled);
         Assert.Contains("\n" + ToolsText.OfferedToolsKeys, output);
-        Assert.Contains("\n▸ $-mention enabled    on\n  \n" + HeadingRow("── Folding") + "\n  Tool collapse count  off\n  Code collapse count  off\n", output);   // the fixture's 0s (2026-09-22)
-        Assert.Contains("\n▸ Ask user                  on\n", output);
-        Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
-        Assert.Contains("\n▸ Image tools    off\n  Edit quality   90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
-        Assert.Contains("\n▸ GitLib tools     on\n  Diff max lines   500 lines\n  Log max commits  20 commits\n  \n" + HeadingRow("── Git identity · /gituser, isolated git") + "\n  User email       (not set)\n  User name        (not set)\n", output);
-        Assert.Contains("\n▸ Shell policy              🔒 ask\n  Allowed commands          none\n  \n" + HeadingRow("── Police") + "\n  Police                    👮 patrol\n  Police jurisdiction       all 5\n  Police forbidden          none\n  \n" + HeadingRow("── Isolation") + "\n  Isolation                 🦋 unisolated\n  Isolation network         🧱 none\n  Isolation read folders    none\n  \n" + HeadingRow("── Commands") + "\n  Prefer native tools       on\n  Default shell             powershell\n  Default timeout (s)       180\n  Max timeout (s)           600\n  Output max chars          30,000 chars\n  \n" + HeadingRow("── Scripts") + "\n  Code languages            powershell, python, node\n  Code default timeout (s)  300\n", output);
-        Assert.Contains("\n▸ Web tools                 on\n", output);   // a column wider since the metasearch Brave API key's row (2026-11-07)
+        Assert.Contains("\n▸ $-mention enabled           on\n  \n" + HeadingRow("── Folding") + "\n  Tool collapse count         off\n  Code collapse count         off\n", output);   // the fixture's 0s (2026-09-22)
+        Assert.Contains("\n▸ Ask user                    on\n", output);
+        Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileDeletesToRecycleBin).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
+        Assert.Contains("\n▸ Image tools            off\n  Edit quality           90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
+        Assert.Contains("\n▸ GitLib tools           on\n  Diff max lines         500 lines\n  Log max commits        20 commits\n  \n" + HeadingRow("── Git identity · /gituser, isolated git") + "\n  User email             (not set)\n  User name              (not set)\n", output);
+        Assert.Contains("\n▸ Shell policy                🔒 ask\n  Allowed commands            (none)\n  \n" + HeadingRow("── Police") + "\n  Police                      👮 patrol\n  Police jurisdiction         all 5\n  Police forbidden            (none)\n  \n" + HeadingRow("── Isolation") + "\n  Isolation                   🦋 unisolated\n  Isolation network           🧱 none\n  Isolation read folders      (none)\n  \n" + HeadingRow("── Commands") + "\n  Prefer native tools         on\n  Default shell               powershell\n  Default timeout             180 seconds\n  Max timeout                 600 seconds\n  Output max chars            30,000 chars\n  \n" + HeadingRow("── Scripts") + "\n  Code languages              powershell, python, node\n  Code default timeout        300 seconds\n", output);
+        Assert.Contains("\n▸ Web tools                   on\n", output);   // a column wider since the metasearch Brave API key's row (2026-11-07)
         Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.SqlTools) + " ", output);   // a menu on Database since 2026-10-09 (its own tab from 2026-09-23), a sub-tab since 2026-10-10
         Assert.Contains("\n" + SettingsMenu.TabKeys, output);
         Assert.Empty(_chat.Requests);
@@ -5326,13 +5326,13 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n" + HeadingRow("── Clock · 3") + "\n  get_current_time      on   ", output);
         Assert.Equal([CameraCaptureTool.ToolName], _settings.Current.ToolsDisabled);
         Assert.Contains("\n" + ToolsText.OfferedToolsKeys, output);
-        Assert.Contains("\n▸ $-mention enabled    on\n  \n" + HeadingRow("── Folding") + "\n  Tool collapse count  off\n  Code collapse count  off\n", output);   // the fixture's 0s (2026-09-22)
-        Assert.Contains("\n▸ Ask user                  on\n", output);
-        Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileCheckpointLargestFileMegabytes).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
-        Assert.Contains("\n▸ Image tools    off\n  Edit quality   90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
-        Assert.Contains("\n▸ GitLib tools     on\n  Diff max lines   500 lines\n  Log max commits  20 commits\n  \n" + HeadingRow("── Git identity · /gituser, isolated git") + "\n  User email       (not set)\n  User name        (not set)\n", output);
-        Assert.Contains("\n▸ Shell policy              🔒 ask\n  Allowed commands          none\n  \n" + HeadingRow("── Police") + "\n  Police                    👮 patrol\n  Police jurisdiction       all 5\n  Police forbidden          none\n  \n" + HeadingRow("── Isolation") + "\n  Isolation                 🦋 unisolated\n  Isolation network         🧱 none\n  \n" + HeadingRow("── Commands") + "\n  Prefer native tools       on\n  Default shell             zsh\n  Default timeout (s)       180\n  Max timeout (s)           600\n  Output max chars          30,000 chars\n  \n" + HeadingRow("── Scripts") + "\n  Code languages            powershell, python, node\n  Code default timeout (s)  300\n", output);   // the Windows rows but zsh (2026-10-17, the Mac pass: the twin had kept rows from before the bin's column)
-        Assert.Contains("\n▸ Web tools                 on\n", output);   // a column wider since the metasearch Brave API key's row (2026-11-07)
+        Assert.Contains("\n▸ $-mention enabled           on\n  \n" + HeadingRow("── Folding") + "\n  Tool collapse count         off\n  Code collapse count         off\n", output);   // the fixture's 0s (2026-09-22)
+        Assert.Contains("\n▸ Ask user                    on\n", output);
+        Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileDeletesToRecycleBin).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
+        Assert.Contains("\n▸ Image tools            off\n  Edit quality           90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
+        Assert.Contains("\n▸ GitLib tools           on\n  Diff max lines         500 lines\n  Log max commits        20 commits\n  \n" + HeadingRow("── Git identity · /gituser, isolated git") + "\n  User email             (not set)\n  User name              (not set)\n", output);
+        Assert.Contains("\n▸ Shell policy                🔒 ask\n  Allowed commands            (none)\n  \n" + HeadingRow("── Police") + "\n  Police                      👮 patrol\n  Police jurisdiction         all 5\n  Police forbidden            (none)\n  \n" + HeadingRow("── Isolation") + "\n  Isolation                   🦋 unisolated\n  Isolation network           🧱 none\n  \n" + HeadingRow("── Commands") + "\n  Prefer native tools         on\n  Default shell               zsh\n  Default timeout             180 seconds\n  Max timeout                 600 seconds\n  Output max chars            30,000 chars\n  \n" + HeadingRow("── Scripts") + "\n  Code languages              powershell, python, node\n  Code default timeout        300 seconds\n", output);   // the Windows rows but zsh (2026-10-17, the Mac pass: the twin had kept rows from before the bin's column)
+        Assert.Contains("\n▸ Web tools                   on\n", output);   // a column wider since the metasearch Brave API key's row (2026-11-07)
         Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.SqlTools) + " ", output);   // a menu on Database since 2026-10-09 (its own tab from 2026-09-23), a sub-tab since 2026-10-10
         Assert.Contains("\n" + SettingsMenu.TabKeys, output);
         Assert.Empty(_chat.Requests);
@@ -7796,7 +7796,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Equal("read-write", _settings.Current.MemoryMode);
-        Assert.Contains("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite, tabs: false)) + "\n \n▸ " + MemoryMenu.EmptyNotice + "\n", output);
+        Assert.Contains("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite, tabs: false)) + "\n \n▸ " + MemoryMenu.EmptyRow + "\n", output);
         Assert.Contains("\n" + Titled(MemoryPaneTitle(MemoryAccess.Disabled, tabs: false)) + "\n", output);
         Assert.Contains("\n" + MemoryMenu.EmptyPaneKeys + "\n", output);   // on the Hints bar (2026-10-14)
         int readOnly = output.IndexOf(Saved("read-only"), StringComparison.Ordinal);
@@ -7848,12 +7848,12 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("✋ Interrupting needs the wake word; /stt wake on turns it on.", ChatScreen.InterruptNeedsWakeNotice);
         Assert.Equal("✋ Interrupting off with the wake word.", ChatScreen.InterruptOffWithWakeNotice);
         Assert.Equal("(✋ interrupted)", ChatScreen.InterruptedNotice);
-        Assert.Equal("interrupted — say your request…  F4 or Enter = done   Esc = discard", ChatScreen.InterruptedLabel("F4"));
+        Assert.Equal("interrupted — say your request… · F4 or Enter = done · Esc = discard", ChatScreen.InterruptedLabel("F4"));
         Assert.Equal(TimeSpan.FromMilliseconds(300), ChatScreen.InterruptSettle);
-        Assert.Equal("heard \"neon\"…  F4 or Enter = done   Esc = discard", ChatScreen.WakeListeningLabel("neon", "F4"));
+        Assert.Equal("heard \"neon\"… · F4 or Enter = done · Esc = discard", ChatScreen.WakeListeningLabel("neon", "F4"));
         Assert.Equal("👂 Wake word on; it listens once voice input is on (/stt).", ChatScreen.WakeOnNeedsVoiceNotice);
         Assert.Equal("👂 Wake word off.", ChatScreen.WakeOffNotice);
-        Assert.Equal("listening…  F4 or Enter = done   Esc = discard", ChatScreen.ListeningLabel("F4"));
+        Assert.Equal("listening… · F4 or Enter = done · Esc = discard", ChatScreen.ListeningLabel("F4"));
         Assert.Equal("(🎤 heard nothing)", ChatScreen.HeardNothingNotice);
         Assert.Equal("(🎤 discarded)", ChatScreen.VoiceDiscardedNotice);
         Assert.Equal("🎤 Voice input is off; /stt turns it on.", ChatScreen.VoiceOffHint);
@@ -11692,7 +11692,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains(SettingsMenu.ProfileTitle, output);
-        Assert.Contains("  · " + SettingsMenu.UnchangedNotice, output);
+        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
         Assert.Contains("  · " + SettingsMenu.SwitchedNotice("work"), output);
         Assert.Equal("work", _settings.ProfileName);
         Assert.Equal(2, ModelProbes);   // the fixture's URL, then the new profile's blank URL: its saved stub
@@ -12275,13 +12275,13 @@ public partial class ChatScreenTests : IDisposable
         // Nothing in the transcript: the list is in the pane, under the rule, with its own hint.
         Assert.DoesNotContain("  · Commands:", output);
         string rule = new(ScreenPane.RuleGlyph, 240);
-        Assert.Contains(rule + "\n" + Titled(InfoPane.Title + " │ Basic · Advanced · Custom · Keys ") + "\n \n/about ", output);   // the basic tab first, A to Z (later on 2026-09-27; one Commands tab from /about until then; /clear first until /about joined it, 2026-10-03)
+        Assert.Contains(rule + "\n" + Titled(InfoPane.Title + " │ Basic · Advanced · Custom · Keys ") + "\n \n  /about ", output);   // the basic tab first, A to Z (later on 2026-09-27; one Commands tab from /about until then; /clear first until /about joined it, 2026-10-03)
         Assert.Contains(HelpRows(Entry("/sessions"))[0], output);   // the label column is the widest label of all, the description column the longest description
         Assert.Contains(HelpRows(Entry("/sessions"))[1], output);   // and its further forms stacked under the first (2026-10-05)
         // → the advanced tab: the rest, A to Z, in the same label column.
-        Assert.Contains(rule + "\n" + Titled(InfoPane.Title + " │ Basic · Advanced · Custom · Keys ") + "\n \n/ad ", output);   // /ad first since later still on 2026-10-15 (the admin-tools plan); /advisor from 2026-10-10, /botchat until then; /about first until 2026-10-03, when it moved to the basic tab
+        Assert.Contains(rule + "\n" + Titled(InfoPane.Title + " │ Basic · Advanced · Custom · Keys ") + "\n \n  /ad ", output);   // /ad first since later still on 2026-10-15 (the admin-tools plan); /advisor from 2026-10-10, /botchat until then; /about first until 2026-10-03, when it moved to the basic tab
         Assert.Contains(HelpRow("/timer", Entry("/timer").Summary) + new string(' ', SlashCommands.DescriptionWidth + SlashCommands.HelpColumnGap - Entry("/timer").Summary.Length) + "/timer [<duration> [<name>]]", output);
-        Assert.Contains("\n" + new string(' ', SlashCommands.LabelWidth + SlashCommands.DescriptionWidth + 2 * SlashCommands.HelpColumnGap) + "/timer stop <name>|all", output);
+        Assert.Contains("\n" + new string(' ', MenuPane.NoPointer.Length + SlashCommands.LabelWidth + SlashCommands.DescriptionWidth + 2 * SlashCommands.HelpColumnGap) + "/timer stop <name>|all", output);
         AssertPaneEnds(output, rule + "\n" + InfoPane.HintText);   // the pane's keys on the Hints bar (2026-10-14)
         // → showed the Keys tab, with the keys that apply (voice off: no push-to-talk row).
         // Under its first labeled heading since 2026-11-24 (the user's ask).
@@ -12296,10 +12296,10 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("Ctrl+C".PadRight(width) + "copy the selection · stop the speech · cancel the reply · twice to exit", output);
         // The command in a column of its own (2026-10-05, the user's pick), after the widest meaning and the gap; none for Ctrl+L.
         var keys = output[output.LastIndexOf("\n── " + Hotkeys.KeyCheckText.GroupNames[0] + " ", StringComparison.Ordinal)..];
-        int column = keys.Split('\n').Single(l => l.StartsWith("Ctrl+H ", StringComparison.Ordinal)).IndexOf("/help", StringComparison.Ordinal);
-        Assert.Matches(@"\nCtrl\+H {" + (width - 6) + @"}open the help {2,}/help\s*\n", keys);
-        Assert.Equal(column, keys.Split('\n').Single(l => l.StartsWith("Ctrl+Alt+Q ", StringComparison.Ordinal)).IndexOf("/queue send", StringComparison.Ordinal));
-        Assert.Matches(@"\nCtrl\+L {" + (width - 6) + @"}cancel a background learning turn\s*\n", keys);
+        int column = keys.Split('\n').Single(l => l.StartsWith("  Ctrl+H ", StringComparison.Ordinal)).IndexOf("/help", StringComparison.Ordinal);
+        Assert.Matches(@"\n  Ctrl\+H {" + (width - 6) + @"}open the help {2,}/help\s*\n", keys);
+        Assert.Equal(column, keys.Split('\n').Single(l => l.StartsWith("  Ctrl+Alt+Q ", StringComparison.Ordinal)).IndexOf("/queue send", StringComparison.Ordinal));
+        Assert.Matches(@"\n  Ctrl\+L {" + (width - 6) + @"}cancel a background learning turn\s*\n", keys);
         Assert.DoesNotContain("F4", output[output.IndexOf("Help │ Basic · Advanced · Custom · Keys", StringComparison.Ordinal)..]);
         // ESC: the normal pane again, and the next line is read as usual.
         EndsWithGhost(rule + "\n", "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", output);
@@ -12365,10 +12365,10 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains("  · Commands:", output);
-        Assert.Contains("  ·   " + HelpRows(Entry("/profile"))[0], output);
-        Assert.Contains("  ·   " + HelpRows(Entry("/reasoning"))[0] + "\n  ·   " + HelpRows(Entry("/rename"))[0], output);   // A to Z, no blank rows since 2026-09-27
-        Assert.Contains("  ·   " + HelpRows(Entry("/window"))[0] + "\n  ·   " + HelpRows(Entry("/youtube"))[0], output);
-        Assert.Contains("  ·   " + HelpRows(Entry("/youtube"))[^1] + "\n  · " + SlashCommands.KeysLine, output);   // /youtube's forms the last command rows, right above the keys, since 2026-10-05 (/window from 2026-09-27, /exit from 2026-09-16)
+        Assert.Contains("  · " + HelpRows(Entry("/profile"))[0], output);
+        Assert.Contains("  · " + HelpRows(Entry("/reasoning"))[0] + "\n  · " + HelpRows(Entry("/rename"))[0], output);   // A to Z, no blank rows since 2026-09-27
+        Assert.Contains("  · " + HelpRows(Entry("/window"))[0] + "\n  · " + HelpRows(Entry("/youtube"))[0], output);
+        Assert.Contains("  · " + HelpRows(Entry("/youtube"))[^1] + "\n  · " + SlashCommands.KeysLine, output);   // /youtube's forms the last command rows, right above the keys, since 2026-10-05 (/window from 2026-09-27, /exit from 2026-09-16)
         Assert.DoesNotContain(InfoPane.HintText, output);
     }
 
@@ -12488,7 +12488,7 @@ public partial class ChatScreenTests : IDisposable
         int bottom = output.IndexOf("\n" + rule + "\n" + hint + "\n", top, StringComparison.Ordinal);
         Assert.True(bottom > top, output);
         Assert.Equal(14, output[(top + rule.Length + 1)..bottom].Split('\n').Length);
-        Assert.Matches("\n[ ▲][ ▼] \\d+–\\d+ of \\d+\n" + System.Text.RegularExpressions.Regex.Escape(rule + "\n" + hint + "\n"), output);
+        Assert.Matches("\n  [ ▲][ ▼] \\d+–\\d+ of \\d+\n" + System.Text.RegularExpressions.Regex.Escape(rule + "\n" + hint + "\n"), output);
     }
 
     [Fact]
@@ -12518,9 +12518,9 @@ public partial class ChatScreenTests : IDisposable
         // 12 rows, 7 of them the pane's under the strip: less the spacer, System's second strip (2026-11-28, Item #19 of the /usage cleanup)
         // and the more row, the first page is three lines (four until the second strip).
         // A persona.md here, so the reset stands after the persona button and in the hint (2026-12-19).
-        Assert.Contains(rule + "\n" + Titled(UsagePromptPaneTitle + InfoPane.ToggleSeparator + " " + UsageText.PromptResetButton + " ") + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── persona.md (24 chars)") + "\n  You are Rex, a [pirate].\n \n ▼ 1–3 of ", output);
-        Assert.Matches("\n[ ▲][ ▼] \\d+–\\d+ of \\d+\n" + System.Text.RegularExpressions.Regex.Escape(rule + "\n" + InfoPane.PlainHint(true, UsageText.PromptEditResetKeys) + "\n" + Row(ChatScreen.HintLine(), strip: ChatScreen.TtsGlyph)) + PaneEndPattern, output);   // speech on here: the strip stays under the pane's hint
-        Assert.DoesNotContain("── Memory ── read-write", output[..output.IndexOf("\n ▼ 1–", StringComparison.Ordinal)]);
+        Assert.Contains(rule + "\n" + Titled(UsagePromptPaneTitle + InfoPane.ToggleSeparator + " " + UsageText.PromptResetButton + " ") + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── persona.md (24 chars)") + "\n  You are Rex, a [pirate].\n \n   ▼ 1–3 of ", output);
+        Assert.Matches("\n  [ ▲][ ▼] \\d+–\\d+ of \\d+\n" + System.Text.RegularExpressions.Regex.Escape(rule + "\n" + InfoPane.PlainHint(true, UsageText.PromptEditResetKeys) + "\n" + Row(ChatScreen.HintLine(), strip: ChatScreen.TtsGlyph)) + PaneEndPattern, output);   // speech on here: the strip stays under the pane's hint
+        Assert.DoesNotContain("── Memory ── read-write", output[..output.IndexOf("\n   ▼ 1–", StringComparison.Ordinal)]);
         // Paged to the end: the voice directive last (speech on); the memory on the Memory tab since 2026-11-28 (Item #9), its list never the Prompt tab's (2026-09-26).
         Assert.DoesNotContain("── Memory ── read-write", output);
         Assert.Contains("── Voice directive ── vocalia.md (20 chars), included (speech output on, TTS ready), always last ─", output);
@@ -12619,14 +12619,14 @@ public partial class ChatScreenTests : IDisposable
         // The grid pads its cells to the widest value: compare with the row ends trimmed.
         string output = string.Join("\n", raw.Split('\n').Select(l => l.TrimEnd()));
         // The About tab: the title with the live version, the copyright, the runtime as this test process runs (the JIT), the loaded profile's folders.
-        Assert.Contains(strip.TrimEnd() + "\n\nNeonSidekick v" + SidekickApp.Version + (BuildInfo.Commit.Length > 0 ? " (" + BuildInfo.Commit + ")" : "") + "\n" + AboutText.CopyrightLine + "\n" + AboutText.RepositoryLine + "\n\nRuntime     " + RuntimeInformation.FrameworkDescription + " · JIT · ", output);
-        Assert.Contains("\nHome        " + _settings.StorageDirectory + "\nProfile     " + _settings.ProfileDirectory + "\nModels      " + _settings.ModelsDirectory + "\n\nLlama.cpp   " + EmbeddedLlm.LlamaRelease.Tag, output);   // LLM servers gone 2026-12-15, the labels one cell narrower
+        Assert.Contains(strip.TrimEnd() + "\n\n  NeonSidekick v" + SidekickApp.Version + (BuildInfo.Commit.Length > 0 ? " (" + BuildInfo.Commit + ")" : "") + "\n  " + AboutText.CopyrightLine + "\n  " + AboutText.RepositoryLine + "\n\n  Runtime     " + RuntimeInformation.FrameworkDescription + " · JIT · ", output);
+        Assert.Contains("\n  Home        " + _settings.StorageDirectory + "\n  Profile     " + _settings.ProfileDirectory + "\n  Models      " + _settings.ModelsDirectory + "\n\n  llama.cpp   " + EmbeddedLlm.LlamaRelease.Tag, output);   // LLM servers gone 2026-12-15, the labels one cell narrower
         AssertPaneEnds(output, rule + "\n" + InfoPane.HintText);   // the pane's keys on the Hints bar (2026-10-14)
         // → the Components tab, → the Licence tab, → the metasearch's.
-        Assert.Contains(strip.TrimEnd() + "\n\nComponent", output);
-        Assert.Contains("\nSpectre.Console", output);
-        Assert.Contains(strip.TrimEnd() + "\n\n                    GNU GENERAL PUBLIC LICENSE\n                       Version 3, 29 June 2007\n", output);
-        Assert.Contains(strip.TrimEnd() + "\n\n" + AboutText.AgplLicenseText.Split('\n')[0].TrimEnd() + "\n", output);   // → the metasearch's
+        Assert.Contains(strip.TrimEnd() + "\n\n  Component", output);
+        Assert.Contains("\n  Spectre.Console", output);
+        Assert.Contains(strip.TrimEnd() + "\n\n                      GNU GENERAL PUBLIC LICENSE\n                         Version 3, 29 June 2007\n", output);
+        Assert.Contains(strip.TrimEnd() + "\n\n  " + AboutText.AgplLicenseText.Split('\n')[0].TrimEnd() + "\n", output);   // → the metasearch's
         // Nothing in the transcript; ESC brings the input row back.
         Assert.DoesNotContain("  · NeonSidekick", output);
         EndsWithGhost(rule + "\n", "\n" + rule + "\n" + Row(ChatScreen.HintLine()) + "\n", raw);
@@ -12871,7 +12871,6 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(1, output.Split("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n").Length - 1);
         Assert.Equal(2, output.Split("\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n").Length - 1);   // the gear and the blanks
         Assert.DoesNotContain(MemoryMenu.EmptyNotice, output);
-        Assert.Contains("  · " + FolderText.KeptNotice + "\n", output);
         Assert.All(new[] { "/settings", "/skills", "/tools", "/mcp", "/sessions", "/usage", "/memory", "/cwd" }, word => Assert.DoesNotContain("› " + word, output));
         Assert.Contains("› hi!", output);
         Assert.Equal("hi!", Assert.Single(_chat.Requests).Last(m => m.Role == ChatRole.User).Text);
@@ -12944,7 +12943,6 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(1, output.Split("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n").Length - 1);
         Assert.Equal(2, output.Split("\n" + Titled(SettingsMenu.Title + " │ Client · Local · Frontier · Agents ") + "\n").Length - 1);   // the gear and the blanks
         Assert.DoesNotContain(MemoryMenu.EmptyNotice, output);
-        Assert.Contains("  · " + FolderText.KeptNotice + "\n", output);
         Assert.All(new[] { "/settings", "/skills", "/tools", "/mcp", "/sessions", "/usage", "/memory", "/cwd" }, word => Assert.DoesNotContain("› " + word, output));
         Assert.Contains("› hi!", output);
         Assert.Equal("hi!", Assert.Single(_chat.Requests).Last(m => m.Role == ChatRole.User).Text);
@@ -13272,7 +13270,6 @@ public partial class ChatScreenTests : IDisposable
         Assert.True(output.IndexOf(settings, StringComparison.Ordinal) < output.LastIndexOf(model, StringComparison.Ordinal), output);
         Assert.True(output.LastIndexOf(model, StringComparison.Ordinal) < output.IndexOf(reasoning, StringComparison.Ordinal), output);
         Assert.True(output.IndexOf(reasoning, StringComparison.Ordinal) < output.IndexOf(folder, StringComparison.Ordinal), output);
-        Assert.Contains("  · " + FolderText.KeptNotice + "\n", output);
         Assert.Equal("none", _settings.Current.LlmReasoning);
         Assert.All(new[] { "/server", "/reasoning", "/cwd" }, word => Assert.DoesNotContain("› " + word, output));
         Assert.Contains("› hi", output);
@@ -13660,7 +13657,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(Titled(SettingsMenu.ServerTitle), output);
         Assert.Contains("\n" + Titled(SettingsMenu.ModelTitle) + "\n \n▸ llama\n", output);
         Assert.Contains(Titled(SettingsMenu.ReasoningTitle), output);
-        Assert.Equal(2, output.Split("  · " + SettingsMenu.UnchangedNotice).Length - 1);   // one per menu kept
+        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);   // a menu left with Esc says nothing (2026-12-20)
         Assert.Equal("llama", _settings.Current.LlmModel);
         Assert.DoesNotContain("› /server", output);
     }
@@ -13963,7 +13960,7 @@ public partial class ChatScreenTests : IDisposable
 
     /// <summary>A row of the Commands tab as the pane lays it out: the label padded to the measured column, then the summary.</summary>
     private static string HelpRow(string label, string summary) =>
-        label.PadRight(SlashCommands.LabelWidth + SlashCommands.HelpColumnGap) + summary;
+        MenuPane.NoPointer + label.PadRight(SlashCommands.LabelWidth + SlashCommands.HelpColumnGap) + summary;
 
     private static SlashCommands.HelpEntry Entry(string command) => SlashCommands.HelpEntries.Single(e => e.Command == command);
 
@@ -13979,7 +13976,7 @@ public partial class ChatScreenTests : IDisposable
             return [HelpRow(entry.Label, entry.Summary)];
         }
 
-        string under = new(' ', SlashCommands.LabelWidth + SlashCommands.DescriptionWidth + 2 * SlashCommands.HelpColumnGap);
+        string under = new(' ', MenuPane.NoPointer.Length + SlashCommands.LabelWidth + SlashCommands.DescriptionWidth + 2 * SlashCommands.HelpColumnGap);
         return [HelpRow(entry.Label, entry.Summary.PadRight(SlashCommands.DescriptionWidth + SlashCommands.HelpColumnGap)) + forms[0], .. forms.Skip(1).Select(f => under + f)];
     }
 
@@ -14280,7 +14277,6 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n" + Titled(strip) + "\n" + elsewhere + "\n", output);                  // the path row: the cursor on the directory in force
         Assert.Contains("\n" + Titled(strip) + "\n" + Path.GetDirectoryName(elsewhere) + "\n", output);
         Assert.Contains("  · Working directory (cwd): " + Path.GetDirectoryName(elsewhere) + "\n", output);   // the saved notice, from the menu
-        Assert.Contains("  · " + FolderText.KeptNotice + "\n", output);
         Assert.Contains("  · " + ChatScreen.CwdNotice(Path.GetDirectoryName(elsewhere)!, false, null), output);
         Assert.Equal(Path.GetDirectoryName(elsewhere), _settings.Current.WorkingDirectory);
         Assert.Empty(_chat.Requests);
@@ -15549,7 +15545,6 @@ public partial class ChatScreenTests : IDisposable
         Assert.True(pane < output.LastIndexOf("three.", StringComparison.Ordinal));
         Assert.DoesNotContain("› /usage", output);
         Assert.DoesNotContain(FolderText.Title + " │ ", output);
-        Assert.DoesNotContain(FolderText.KeptNotice, output);
         Assert.DoesNotContain(ChatScreen.CancelledNotice, output);
         Assert.Single(_chat.Requests);
         Assert.Equal(1, _session.History.TurnCount);
@@ -16209,7 +16204,7 @@ public partial class ChatScreenTests : IDisposable
 
         var mariadb = NeonSidekick.Docker.DockerJson.Containers(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "docker", "containers.json")))!.Single(c => c.Name == "mariadb_dev");
         Assert.Contains(DockerMenu.Title, output);   // the title row carries the refresh button too
-        Assert.Contains("\n▸ ● mariadb_dev     running (healthy)  3307→3306/tcp  mariadb:11\n", output);
+        Assert.Contains("\n▸ ● mariadb_dev     running (healthy)    3307→3306/tcp            mariadb:11\n", output);
         Assert.Contains("\n" + Titled(DockerMenu.RowTitle(mariadb)) + "\n \n▸ stop        stop it (asks first)\n", output);
         Assert.Contains("\n" + Titled(DockerMenu.ConfirmPrompt("stop", mariadb)) + "\n \n▸ No\n  Yes\n", output);
         Assert.Contains("(🐳 stopped mariadb_dev)", output);
@@ -16403,7 +16398,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(SettingsMenu.DockerToolsKeys, output);
         Assert.Contains(DockerMenu.Title, output);
         Assert.Contains("type = filter · Esc = back", output);   // DockerMenu.BackKeys: the host's page comes back
-        Assert.Contains("\n▸ ● mariadb_dev     running (healthy)  3307→3306/tcp  mariadb:11\n", output);
+        Assert.Contains("\n▸ ● mariadb_dev     running (healthy)    3307→3306/tcp            mariadb:11\n", output);
         int list = output.LastIndexOf("type = filter · Esc = back", StringComparison.Ordinal);
         Assert.True(output.LastIndexOf(SettingsMenu.DockerToolsKeys, StringComparison.Ordinal) > list);   // the page drawn again after the list
         Assert.False(_settings.Current.DockerTools);   // nothing saved by the visit
@@ -18454,7 +18449,7 @@ public partial class ChatScreenTests : IDisposable
     {
         // On the advanced tab since later on 2026-09-27 (the one Commands tab until then); never on the basic one.
         string[] lines = CommandsTabLines(advanced: true);
-        Assert.DoesNotContain(CommandsTabLines(advanced: false), l => l.StartsWith("/log", StringComparison.Ordinal));
+        Assert.DoesNotContain(CommandsTabLines(advanced: false), l => l.TrimStart().StartsWith("/log", StringComparison.Ordinal));
         int log = Array.FindIndex(lines, l => l.StartsWith(HelpRow("/log", LogSummary), StringComparison.Ordinal));
         Assert.StartsWith(HelpRows(Entry("/learn"))[^1].TrimStart(), lines[log - 1].TrimStart());   // A to Z since 2026-09-27 (directly above /help until then): /learn's last form
         Assert.StartsWith(HelpRows(Entry("/log"))[1], lines[log + 1]);   // its own file and path forms under it
@@ -21440,7 +21435,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains(Titled(InfoPane.Title + " │ Basic · Advanced · Custom · Keys ") + "\n \n/about ", output);   // /clear first until 2026-10-03
+        Assert.Contains(Titled(InfoPane.Title + " │ Basic · Advanced · Custom · Keys ") + "\n \n  /about ", output);   // /clear first until 2026-10-03
         Assert.DoesNotContain("› /help", output);
         Assert.Empty(_chat.Requests);
     }
@@ -22343,7 +22338,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains(SettingsMenu.ThemeTitle, output);
-        Assert.Contains("  · " + SettingsMenu.UnchangedNotice, output);
+        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
         Assert.Same(ShippedThemes.Synthwave, Theme.Current);
         Assert.Equal("synthwave", _settings.Current.Theme);
     }
@@ -22367,7 +22362,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Contains(ThemeText.PreviewNotice("synthwave"), output);
         Assert.Contains(ThemeText.PreviewNotice(next), output);
-        Assert.Contains("  · " + SettingsMenu.UnchangedNotice, output);
+        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
         Assert.Same(ShippedThemes.Synthwave, Theme.Current);
     }
 
@@ -23246,7 +23241,7 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public void DraftText_IsPinned()
     {
-        Assert.Equal("drafting in your editor…  save and close to send   Esc = cancel", ChatScreen.DraftingLabel);
+        Assert.Equal("drafting in your editor… · save and close to send · Esc = cancel", ChatScreen.DraftingLabel);
         Assert.Equal("(nothing sent: the draft is empty)", ChatScreen.DraftEmptyNotice);
         Assert.Equal("(draft canceled; nothing sent)", ChatScreen.DraftCancelledNotice);
         Assert.Equal("/draft needs an editor; not available here.", ChatScreen.DraftUnavailableError);
@@ -24258,7 +24253,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Matches(@"  · Offered\n  ·   haiku  profile  v1  " + SkillChanged + @"Writes haiku\. Use when asked for one\.\n  · " + Regex.Escape(SkillsText.LoadedTitle) + @"\n  ·   " + Regex.Escape(SkillsText.NoneLoadedLine) + @"\n  · Reflection\n", output);   // Reflection right after Offered since 2026-09-22; the loaded skills between them since 2026-10-12
         Assert.Contains("  · Options\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n", output);   // Global skills under Agent skills since 2026-10-13   // the Options section last (2026-09-22; between Offered and Reflection from 2026-09-19), the Project file row among it since 2026-10-01
-        Assert.Contains("  · Reflection\n  ·   Auto-run: off\n  ·   Tool-call threshold: 4 tool calls\n  ·   Cooldown (min): off\n  ·   Cooldown mode: last-written-skill\n  ·   Yield to turns: off\n  ·   Window: 3 turns\n  ·   Include sessions: off\n  ·   Profile: this profile\n  ·   Reasoning: profile\n  ·   Max requests: 4 requests\n  ·   Writes: create-update\n  ·   Confirm mode: none\n  ·   Edit supporting files: off\n  · Options\n", output);   // the fixture turns the auto-learn off, the verbose lines on, the cooldown and the sessions evidence off
+        Assert.Contains("  · Reflection\n  ·   Auto-run: off\n  ·   Tool-call threshold: 4 tool calls\n  ·   Cooldown: off\n  ·   Cooldown mode: last-written-skill\n  ·   Yield to turns: off\n  ·   Window: 3 turns\n  ·   Include sessions: off\n  ·   Profile: this profile\n  ·   Reasoning: profile\n  ·   Max requests: 4 requests\n  ·   Writes: create-update\n  ·   Confirm mode: none\n  ·   Edit supporting files: off\n  · Options\n", output);   // the fixture turns the auto-learn off, the verbose lines on, the cooldown and the sessions evidence off
         Assert.DoesNotContain("  · Project\n", output);   // the Project section, the toggle row alone from later on 2026-09-19, went on 2026-10-01
         Assert.DoesNotContain("Roots", output);
         Assert.DoesNotContain("Working directory", output);
@@ -24291,7 +24286,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.DoesNotContain("Roots", output);
         Assert.False(_settings.Current.ProjectFile);
         Assert.DoesNotContain("/learn runs one any time", output);   // the Reflection tab's caption went 2026-12-02 (the user's call)   // Reflection › Auto-run on Core › Skills since 2026-11-30, named in the caption (the fixture turns it off)
-        Assert.Contains("\n▸ Auto-run               off\n  Tool-call threshold    4 tool calls\n", output);   // auto-run back first since 2026-12-02 (the fixture turns it off)   // the Reflection tab, padded to its own column (34 since 2026-11-28, the supporting-files row's name (the installed row's too until 2026-12-06); 35 from 2026-10-12) (the fixture turns the auto-learn off)
+        Assert.Contains("\n▸ Auto-run                          off\n  Tool-call threshold               4 tool calls\n", output);   // auto-run back first since 2026-12-02 (the fixture turns it off)   // the Reflection tab, padded to its own column (34 since 2026-11-28, the supporting-files row's name (the installed row's too until 2026-12-06); 35 from 2026-10-12) (the fixture turns the auto-learn off)
         Assert.Contains("\n▸ Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n", output);   // Agent skills on Core › Skills since 2026-11-30
         Assert.Contains("\n  Project file                      on\n", output);   // under its Project notes heading   // the Options tab, the rows padded to its own column
         Assert.Contains("\n" + SettingsMenu.TabKeys, output);
@@ -24325,7 +24320,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains("│ ↳ all · profile · global · " + SkillsText.LoadedSubTitle + " \n", output);   // the counts cut by the fixture's Output (TabStrips.Unbadged); loaded last since 2026-10-12
+        Assert.Contains("│ ↳ All · Profile · Global · " + SkillsText.LoadedSubTitle + " \n", output);   // the counts cut by the fixture's Output (TabStrips.Unbadged); loaded last since 2026-10-12
         Assert.Matches(@"\n▸ csv    global   v1  " + SkillChanged + @"Tidies CSV files\. Use when asked\.\n", output);
         Assert.Contains(SkillsMenu.ScopeTitle("csv"), output);
         Assert.DoesNotContain(SkillsMenu.ScopeTitle("haiku"), output);

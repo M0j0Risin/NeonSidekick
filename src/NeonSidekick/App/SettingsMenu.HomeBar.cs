@@ -60,7 +60,10 @@ internal sealed partial class SettingsMenu
     /// perf bar's shape) a hidden bar's kept items stay listed, dim, on every tab (<see cref="HomeBarItems.Kept"/>), and an edit then changes
     /// the kept items, the bar staying hidden until <b>bar:</b> or <c>/homebar</c>. True when anything changed.
     /// </summary>
-    public async Task<bool> EditHomeBarAsync(bool own, CancellationToken cancellationToken)
+    public Task<bool> EditHomeBarAsync(bool own, CancellationToken cancellationToken) =>
+        OwnPageAsync(SettingsTab.Layout, own, () => EditHomeBarItemsAsync(cancellationToken));   // its title inside the pane, from /homebar edit too (2026-12-20)
+
+    private async Task<bool> EditHomeBarItemsAsync(CancellationToken cancellationToken)
     {
         if (!_pane.Enabled)
         {
@@ -101,161 +104,146 @@ internal sealed partial class SettingsMenu
         int tab = 0;
         int cursor = 0;
         string filter = "";
-        try
+        while (true)
         {
-            while (true)
+            var saved = _settings.Current;
+            var (listed, hidden) = HomeBarItems.Kept(saved.HomeBarItems, saved.HomeBarLastItems);
+            var sides = HomeBarItems.Sides(listed, saved.HomeBarLeft, saved.HomeBarRight);
+            var items = sides.All;
+            var built = HomePickerTabs(catalog, sides, filter, saved.HomeBarAliases, saved.HomeBarGlyphs, home, monitors, hidden);
+            var page = MenuPage.Tabbed(Crumb(QualifiedName(SettingsField.ShowHomeBar)), built.Select(b => b.Tab).ToList(), tab, built[Math.Clamp(tab, 0, built.Count - 1)].Tab.Hint ?? "")
+                // The show/hide button (2026-11-07, the user's ask) at the strip's end: click-only (the user's pick), since a key would beat the
+                // filtering tabs' first letter and the pane keeps a page's buttons across its tabs.
+                with { Buttons = [new(ShowBarButton(HomeBarItems.Resolve(saved.HomeBarItems).Count > 0), null)], TabButtons = true };
+            var picked = await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false);
+            if (picked is not { } pick)
             {
-                var saved = _settings.Current;
-                var (listed, hidden) = HomeBarItems.Kept(saved.HomeBarItems, saved.HomeBarLastItems);
-                var sides = HomeBarItems.Sides(listed, saved.HomeBarLeft, saved.HomeBarRight);
-                var items = sides.All;
-                var built = HomePickerTabs(catalog, sides, filter, saved.HomeBarAliases, saved.HomeBarGlyphs, home, monitors, hidden);
-                var page = MenuPage.Tabbed(Crumb(QualifiedName(SettingsField.ShowHomeBar)), built.Select(b => b.Tab).ToList(), tab, built[Math.Clamp(tab, 0, built.Count - 1)].Tab.Hint ?? "")
-                    // The show/hide button (2026-11-07, the user's ask) at the strip's end: click-only (the user's pick), since a key would beat the
-                    // filtering tabs' first letter and the pane keeps a page's buttons across its tabs.
-                    with { Buttons = [new(ShowBarButton(HomeBarItems.Resolve(saved.HomeBarItems).Count > 0), null)], TabButtons = true };
-                var picked = await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false);
-                if (picked is not { } pick)
-                {
-                    if (!changed)
-                    {
-                        Sink.Notice(UnchangedNotice);
-                    }
+                return changed;
+            }
 
-                    return changed;
-                }
+            tab = pick.Tab;
+            cursor = pick.Row;
+            if (pick.Filter is { } typed)
+            {
+                filter = typed;
+                cursor = 0;
+                continue;
+            }
 
-                tab = pick.Tab;
-                cursor = pick.Row;
-                if (pick.Filter is { } typed)
+            if (pick.Button == 0)
+            {
+                // bar: shown / bar: hidden (2026-11-07): /homebar's own toggle, the tab kept; the sides stay as /homebar off leaves them.
+                var next = HomeBarItems.Toggle("", saved.HomeBarItems, saved.HomeBarLastItems)!;
+                if (next.NeedsPicker)
                 {
-                    filter = typed;
-                    cursor = 0;
+                    Sink.Notice(HomeBarText.NothingToShow);
                     continue;
                 }
 
-                if (pick.Button == 0)
+                // The cursor stays (2026-11-21): the On the bar rows are the same either way now, only dimmed while hidden.
+                Apply(SettingsField.ShowHomeBar, next.SaveTo);
+                changed = true;
+                continue;
+            }
+
+            if (tab == 0)
+            {
+                string? row = pick.Row >= 0 && pick.Row < built[0].Refs.Count ? built[0].Refs[pick.Row] : null;
+                if (row == AddDividerRef)
                 {
-                    // bar: shown / bar: hidden (2026-11-07): /homebar's own toggle, the tab kept; the sides stay as /homebar off leaves them.
-                    var next = HomeBarItems.Toggle("", saved.HomeBarItems, saved.HomeBarLastItems)!;
-                    if (next.NeedsPicker)
+                    // + Add divider (2026-10-13, the user's ask): a new one at the center's end (the bar's until the groups, later
+                    // that day), the cursor on it to move it.
+                    if (!pick.Remove && pick.Move == 0 && pick.Side == 0)
                     {
-                        Sink.Notice(HomeBarText.NothingToShow);
+                        var (added, landed) = HomeBarItems.AddDivider(sides);
+                        SaveHomeSides(added, hidden);
+                        cursor = SidedRowOf(added, landed);
+                        changed = true;
+                    }
+
+                    continue;
+                }
+
+                if (row is null || items.IndexOf(row) is not (>= 0 and int index))
+                {
+                    continue;   // a heading, or the empty bar's line
+                }
+
+                int move = pick.Remove ? 0 : pick.Move;
+                int side = pick.Remove ? 0 : pick.Side;
+                int? pin = null;
+                if (!pick.Remove && pick.Move == 0 && pick.Side == 0)
+                {
+                    // Enter: the actions page, for a terminal that keeps the move and pin keys to itself, the rename and the emoji.
+                    if (await HomeItemActionAsync(row, catalog, GroupOf(sides, index), cancellationToken).ConfigureAwait(false) is not { } chosen)
+                    {
                         continue;
                     }
 
-                    // The cursor stays (2026-11-21): the On the bar rows are the same either way now, only dimmed while hidden.
-                    Apply(SettingsField.ShowHomeBar, next.SaveTo);
+                    switch (chosen.Do)
+                    {
+                        case HomeItemDo.Rename:
+                            changed |= await RenameHomeItemAsync(row, catalog, cancellationToken).ConfigureAwait(false);
+                            continue;
+                        case HomeItemDo.Emoji:
+                            changed |= await ChangeHomeItemEmojiAsync(row, catalog, cancellationToken).ConfigureAwait(false);
+                            continue;
+                        case HomeItemDo.DefaultEmoji:
+                            changed |= SetHomeItemGlyph(row, catalog, null);
+                            continue;
+                        case HomeItemDo.DefaultName:
+                            Apply(SettingsField.ShowHomeBar, d => d.HomeBarAliases = HomeBarItems.Rename(d.HomeBarAliases, row, null, HomeBarItems.NameOf(row, catalog)));
+                            changed = true;
+                            continue;
+                        case HomeItemDo.Pin:
+                            pin = chosen.Move;
+                            break;
+                    }
+
+                    move = chosen.Move;
+                }
+
+                if (pin is null && side == 0 && move == 0)
+                {
+                    // Off the bar, its side with it (later on 2026-10-13): added again, it lands in the center.
+                    var without = HomeBarItems.Without(sides, row);
+                    SaveHomeSides(without, hidden);
+                    cursor = without.All.Count == 0 ? 0 : SidedRowOf(without, Math.Min(index, without.All.Count - 1));
                     changed = true;
                     continue;
                 }
 
-                if (tab == 0)
+                // Shift+←/→ one group over; a Pin row to its group, a group at a time; else a move within the group, crossing at its edge.
+                var (moved, at) = (sides, index);
+                if (pin is { } group)
                 {
-                    string? row = pick.Row >= 0 && pick.Row < built[0].Refs.Count ? built[0].Refs[pick.Row] : null;
-                    if (row == AddDividerRef)
+                    for (int step = GroupOf(sides, index); step != group && at >= 0; step += Math.Sign(group - step))
                     {
-                        // + Add divider (2026-10-13, the user's ask): a new one at the center's end (the bar's until the groups, later
-                        // that day), the cursor on it to move it.
-                        if (!pick.Remove && pick.Move == 0 && pick.Side == 0)
-                        {
-                            var (added, landed) = HomeBarItems.AddDivider(sides);
-                            SaveHomeSides(added, hidden);
-                            cursor = SidedRowOf(added, landed);
-                            changed = true;
-                        }
-
-                        continue;
+                        (moved, at) = ItemOrder.ToSide(moved, at, toRight: group > step);
                     }
-
-                    if (row is null || items.IndexOf(row) is not (>= 0 and int index))
-                    {
-                        continue;   // a heading, or the empty bar's line
-                    }
-
-                    int move = pick.Remove ? 0 : pick.Move;
-                    int side = pick.Remove ? 0 : pick.Side;
-                    int? pin = null;
-                    if (!pick.Remove && pick.Move == 0 && pick.Side == 0)
-                    {
-                        // Enter: the actions page, for a terminal that keeps the move and pin keys to itself, the rename and the emoji.
-                        if (await HomeItemActionAsync(row, catalog, GroupOf(sides, index), cancellationToken).ConfigureAwait(false) is not { } chosen)
-                        {
-                            continue;
-                        }
-
-                        switch (chosen.Do)
-                        {
-                            case HomeItemDo.Rename:
-                                changed |= await RenameHomeItemAsync(row, catalog, cancellationToken).ConfigureAwait(false);
-                                continue;
-                            case HomeItemDo.Emoji:
-                                changed |= await ChangeHomeItemEmojiAsync(row, catalog, cancellationToken).ConfigureAwait(false);
-                                continue;
-                            case HomeItemDo.DefaultEmoji:
-                                changed |= SetHomeItemGlyph(row, catalog, null);
-                                continue;
-                            case HomeItemDo.DefaultName:
-                                Apply(SettingsField.ShowHomeBar, d => d.HomeBarAliases = HomeBarItems.Rename(d.HomeBarAliases, row, null, HomeBarItems.NameOf(row, catalog)));
-                                changed = true;
-                                continue;
-                            case HomeItemDo.Pin:
-                                pin = chosen.Move;
-                                break;
-                        }
-
-                        move = chosen.Move;
-                    }
-
-                    if (pin is null && side == 0 && move == 0)
-                    {
-                        // Off the bar, its side with it (later on 2026-10-13): added again, it lands in the center.
-                        var without = HomeBarItems.Without(sides, row);
-                        SaveHomeSides(without, hidden);
-                        cursor = without.All.Count == 0 ? 0 : SidedRowOf(without, Math.Min(index, without.All.Count - 1));
-                        changed = true;
-                        continue;
-                    }
-
-                    // Shift+←/→ one group over; a Pin row to its group, a group at a time; else a move within the group, crossing at its edge.
-                    var (moved, at) = (sides, index);
-                    if (pin is { } group)
-                    {
-                        for (int step = GroupOf(sides, index); step != group && at >= 0; step += Math.Sign(group - step))
-                        {
-                            (moved, at) = ItemOrder.ToSide(moved, at, toRight: group > step);
-                        }
-                    }
-                    else
-                    {
-                        (moved, at) = side != 0 ? ItemOrder.ToSide(sides, index, toRight: side > 0) : ItemOrder.MoveInGroups(sides, index, move);
-                    }
-
-                    if (!moved.SameAs(sides))
-                    {
-                        SaveHomeSides(moved, hidden);
-                        changed = true;
-                    }
-
-                    cursor = SidedRowOf(moved, at);
-                    continue;
+                }
+                else
+                {
+                    (moved, at) = side != 0 ? ItemOrder.ToSide(sides, index, toRight: side > 0) : ItemOrder.MoveInGroups(sides, index, move);
                 }
 
-                if (pick.Move != 0 || pick.Remove || pick.Side != 0 || tab >= built.Count || pick.Row >= built[tab].Refs.Count || built[tab].Refs[pick.Row] is not { } reference)
+                if (!moved.SameAs(sides))
                 {
-                    continue;
+                    SaveHomeSides(moved, hidden);
+                    changed = true;
                 }
 
-                SaveHomeSides(HomeBarItems.Flip(sides, reference), hidden);
-                changed = true;
+                cursor = SidedRowOf(moved, at);
+                continue;
             }
-        }
-        finally
-        {
-            if (own)
+
+            if (pick.Move != 0 || pick.Remove || pick.Side != 0 || tab >= built.Count || pick.Row >= built[tab].Refs.Count || built[tab].Refs[pick.Row] is not { } reference)
             {
-                _pane.Close();
+                continue;
             }
+
+            SaveHomeSides(HomeBarItems.Flip(sides, reference), hidden);
+            changed = true;
         }
     }
 
@@ -489,6 +477,12 @@ internal sealed partial class SettingsMenu
         number = 1;
         foreach (var (title, group, empty) in sides.All.Count > 0 ? SidedHeadings(sides) : [])
         {
+            if (rows.Count > 0)
+            {
+                rows.Add("");   // as SidedRows' (2026-12-20), so SidedRowOf finds an item's row
+                refs.Add(null);
+            }
+
             headings.Add(rows.Count);
             rows.Add(SectionRule.Markup(title, group.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), group.Count == 0 ? empty : null));
             refs.Add(null);

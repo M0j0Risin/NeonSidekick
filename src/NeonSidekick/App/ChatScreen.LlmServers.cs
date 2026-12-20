@@ -193,8 +193,7 @@ internal sealed partial class ChatScreen
         }, cancellationToken).ConfigureAwait(false);
         if (stored is null)
         {
-            _transcript.Notice(SettingsMenu.UnchangedNotice);
-            return null;
+            return null;   // Esc: nothing said (2026-12-20)
         }
 
         bool was = SelfHostedServers.Find(_settings.Current.LlmServers, server.BaseUrl) is not null;

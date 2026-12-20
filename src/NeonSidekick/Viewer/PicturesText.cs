@@ -26,7 +26,7 @@ public static class PicturesText
     public const string PaneKeys = "Enter = actions · Alt+letter = button · Del = delete · " + MenuFilter.TypeAndCloseKeys;
 
     /// <summary>The one dim row of a folder with no pictures.</summary>
-    public const string NoPictures = "(no pictures here yet)";
+    public const string NoPictures = "No pictures here yet.";
 
     public const string MarkRow = "Mark as favorite";
 

@@ -79,10 +79,10 @@ public static class EmojiText
     public const string UserNoneFooter = "🚫  No avatar: your lines open with › again.";
 
     /// <summary>The picker's hint row while nothing is typed (<see cref="UI.MenuFilter.Hint"/> swaps its end while a search is). Pinned.</summary>
-    public const string Keys = "arrows = move · Tab = category · Enter = pick · " + UI.MenuFilter.TypeAndKeepKeys;
+    public const string Keys = "↑/↓ ←/→ = move · Tab = category · Enter = choose · " + UI.MenuFilter.TypeAndKeepKeys;
 
     /// <summary>The tone grid's hint row. Pinned.</summary>
-    public const string ToneKeys = "←/→ = tone · Enter = pick · Esc = back";
+    public const string ToneKeys = "←/→ = tone · Enter = choose · Esc = back";
 
     /// <summary>The tone grid's title after the crumb.</summary>
     public const string ToneTitle = "Skin tone";

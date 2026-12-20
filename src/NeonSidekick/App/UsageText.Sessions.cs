@@ -30,7 +30,7 @@ public static partial class UsageText
     public const string SessionsStopKeys = "Enter = open · Del = purge · " + SessionsHereKeys;
 
     /// <summary>The here button's key in the hints: the stops' and, with none in view, the tab's own part.</summary>
-    public const string SessionsHereKeys = "Alt+H = here";
+    public const string SessionsHereKeys = "Alt + h here";
 
     /// <summary>
     /// The tab's here button (2026-12-04, <c>/sessions here</c> on the strip): lit while the list keeps to the working folder's sessions; Alt+H
@@ -64,7 +64,7 @@ public static partial class UsageText
         int kept = 0;
         if (sessions.Count == 0)
         {
-            rows.Add((new Text(here ? SessionText.NoneHere : SessionsMenu.EmptyNotice, Theme.DimText), null));
+            rows.Add((new Text(here ? SessionText.NoneHere : SessionsMenu.EmptyRow, Theme.DimText), null));
         }
         else
         {
@@ -73,7 +73,7 @@ public static partial class UsageText
             {
                 kept++;
                 // Every row of the here view is this folder's: no mark on each (2026-11-22, the review's #110).
-                rows.Add((new FittedMarkup(SessionsMenu.RowMarkup(session, session.Id == current, zone, idWidth, turnsWidth, !here && FolderMatch.Same(session.Cwd, root))), session.Id));
+                rows.Add((new FittedMarkup(SessionsMenu.RowMarkup(session, session.Id == current, zone, idWidth, turnsWidth, !here && !string.IsNullOrWhiteSpace(session.Cwd) && !FolderMatch.Same(session.Cwd, root))), session.Id));
             }
 
             if (kept == 0)

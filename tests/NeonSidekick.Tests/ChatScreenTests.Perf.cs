@@ -230,7 +230,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains(SettingsMenu.ToolbarToggleKeys, output);
+        Assert.Contains(MenuFilter.Closing(SettingsMenu.ToolbarToggleKeys), output);   // from the input line: Esc closes (2026-12-20)
         Assert.Contains(" › " + SettingsMenu.FieldName(SettingsField.ToolbarItems) + " ", output);
         Assert.Contains(" › " + SettingsMenu.FieldName(SettingsField.ShowPerformanceBar) + " ", output);
         Assert.Empty(ToolbarItems.Resolve(_settings.Current.ToolbarItems));

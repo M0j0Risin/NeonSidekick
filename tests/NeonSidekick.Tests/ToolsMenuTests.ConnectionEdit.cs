@@ -124,7 +124,7 @@ public partial class ToolsMenuTests
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(SettingsMenu.ConnectionWizardUnchangedNotice, Output);
+        Assert.DoesNotContain(SettingsMenu.ConnectionWizardUnchangedNotice, Output);   // Esc and Cancel say nothing (2026-12-20)
         Assert.DoesNotContain(SettingsMenu.ConnectionNoneAddedNotice("connection"), Output);   // an edit left is no add left (2026-11-27)
         Assert.Equal(Before, File.ReadAllText(path));
     }

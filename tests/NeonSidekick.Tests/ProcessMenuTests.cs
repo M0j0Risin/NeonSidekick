@@ -145,7 +145,7 @@ public sealed class ProcessMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal([running, done, running], _opened);
-        Assert.Contains("2 processes (1 running)", _console.Output);   // the count stays the whole list's
+        Assert.Contains("2 processes (1 running)", MenuLayout.Rows(_console.Output));   // the count stays the whole list's
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -166,8 +166,8 @@ public sealed class ProcessMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(ProcessMenu.NoMatchLine(running: true), _console.Output);
-        Assert.DoesNotContain(ProcessMenu.EndedNotice(done), _console.Output);
+        Assert.Contains(ProcessMenu.NoMatchLine(running: true), MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain(ProcessMenu.EndedNotice(done), MenuLayout.Rows(_console.Output));
         Assert.Equal([done], _opened);
         pane.Dispose();
     }
@@ -207,9 +207,9 @@ public sealed class ProcessMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal([second, first], _opened);
-        Assert.Contains(ProcessMenu.Title, _console.Output);
-        Assert.Contains("2 processes (2 running)", _console.Output);
-        Assert.Contains("  · " + ProcessWindowText.OpenedNotice(second.Id), _console.Output);   // on the status line
+        Assert.Contains(ProcessMenu.Title, MenuLayout.Rows(_console.Output));
+        Assert.Contains("2 processes (2 running)", MenuLayout.Rows(_console.Output));
+        Assert.Contains("  · " + ProcessWindowText.OpenedNotice(second.Id), MenuLayout.Rows(_console.Output));   // on the status line
         Assert.False(pane.OverlayOpen);
         Assert.False(first.HasExited || second.HasExited);
         pane.Dispose();
@@ -224,7 +224,7 @@ public sealed class ProcessMenuTests : IDisposable
         input.Push(Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);   // once to find the second row's line on the screen
 
-        string[] lines = _console.Output.Split('\n');
+        string[] lines = MenuLayout.Rows(_console.Output).Split('\n');
         int top = Array.FindLastIndex(lines, l => l.Contains(ProcessMenu.Title, StringComparison.Ordinal));
         int row = Array.FindIndex(lines, top, l => l.Contains(second.Id, StringComparison.Ordinal)) - top;
         Assert.True(row > 0);
@@ -252,9 +252,9 @@ public sealed class ProcessMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(ProcessMenu.KillPrompt(running), _console.Output);
-        Assert.Contains("  · " + ProcessMenu.KeptNotice, _console.Output);
-        Assert.Contains("  · " + ProcessMenu.StoppingNotice(running.Id), _console.Output);
+        Assert.Contains(ProcessMenu.KillPrompt(running), MenuLayout.Rows(_console.Output));
+        Assert.Contains("  · " + ProcessMenu.KeptNotice, MenuLayout.Rows(_console.Output));
+        Assert.Contains("  · " + ProcessMenu.StoppingNotice(running.Id), MenuLayout.Rows(_console.Output));
         await running.Exited.WaitAsync(TimeSpan.FromSeconds(60));
         Assert.True(running.StoppedByUser);
         Assert.Empty(_opened);
@@ -273,8 +273,8 @@ public sealed class ProcessMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("  · " + ProcessMenu.EndedNotice(done), _console.Output);
-        Assert.DoesNotContain(ProcessMenu.KillPrompt(done), _console.Output);
+        Assert.Contains("  · " + ProcessMenu.EndedNotice(done), MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain(ProcessMenu.KillPrompt(done), MenuLayout.Rows(_console.Output));
         Assert.False(done.StoppedByUser);
         pane.Dispose();
     }
@@ -288,9 +288,9 @@ public sealed class ProcessMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("▸ " + ProcessWindowText.NoneYet + "\n", _console.Output);
-        Assert.Contains(ProcessMenu.Title, _console.Output);
-        Assert.Contains("\n" + MenuPane.EmptyKeys + "\n", _console.Output);
+        Assert.Contains("▸ " + ProcessWindowText.NoneYet + "\n", MenuLayout.Rows(_console.Output));
+        Assert.Contains(ProcessMenu.Title, MenuLayout.Rows(_console.Output));
+        Assert.Contains("\n" + MenuPane.EmptyKeys + "\n", MenuLayout.Rows(_console.Output));
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }

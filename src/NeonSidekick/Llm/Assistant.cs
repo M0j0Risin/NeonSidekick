@@ -1790,7 +1790,7 @@ public sealed class Assistant
     /// </summary>
     public static string RequestTimeoutExplanation(TimeSpan request, int? contextPercent)
     {
-        string text = "The server sent nothing for " + LlmTimeouts.Format(request) + " (Model › Request timeout (s), /settings › Client › Model)";
+        string text = "The server sent nothing for " + LlmTimeouts.Format(request) + " (Model › Request timeout, /settings › Client › Model)";
         if (contextPercent is { } percent)
         {
             text += " — the context was at " + percent.ToString(CultureInfo.InvariantCulture) + "% of the window; a model near its limit can run away (/compact, /clear)";

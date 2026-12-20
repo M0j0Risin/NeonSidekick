@@ -481,7 +481,7 @@ public partial class PictureStripTests : IDisposable
 
     private static string Rule(int width) => new(ScreenPane.RuleGlyph, width);
 
-    private string Output => _console.Output;
+    private string Output => MenuLayout.Rows(_console.Output);
 
     [Fact]
     public void Pane_DrawsTheStripOverTheUpperRule_ItsRowsInThePanes()

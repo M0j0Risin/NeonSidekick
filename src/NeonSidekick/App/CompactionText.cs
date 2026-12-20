@@ -21,14 +21,14 @@ public static class CompactionText
     public const string CompactUsage = "/compact takes focus <text>, auto <50–99|off>, or nothing.";
 
     /// <summary>Headless, for <c>/compact auto &lt;n|off&gt;</c> (2026-12-09, Item #22): no variable sets it, the shell network's shape. Pinned.</summary>
-    public const string HeadlessAutoError = "headless doesn't change Model › Auto compact (%): set it in /settings › Client › Model";
+    public const string HeadlessAutoError = "headless doesn't change Model › Auto compact: set it in /settings › Client › Model";
 
     /// <summary>Headless, for bare <c>/compact auto</c> (2026-12-09, Item #22): its row needs the screen. Pinned.</summary>
     public const string HeadlessAutoLandError = "/compact auto opens its row in /settings, which needs the interactive screen.";
 
     /// <summary>Completion's notes for <c>/compact</c>'s words (2026-12-09, Item #22). Pinned.</summary>
     public const string FocusNote = "tell the summary what to keep";
-    public const string AutoNote = "Model › Auto compact (%)";
+    public const string AutoNote = "Model › Auto compact";
     public const string AutoOffNote = "turn the automatic compact off";
 
     /// <summary>

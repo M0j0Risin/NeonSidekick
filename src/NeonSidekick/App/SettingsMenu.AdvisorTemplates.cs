@@ -45,7 +45,7 @@ internal sealed partial class SettingsMenu
     public const string SaveTemplateBand = "Saves the advisor's persona, role, description and avatar as your own template, listed with the built-in ones.";
 
     /// <summary>The template pages' keys. Pinned.</summary>
-    public const string AdvisorTemplateKeys = "Enter = pick · Del = delete yours · Esc = back";
+    public const string AdvisorTemplateKeys = "Enter = choose · Del = delete yours · Esc = back";
 
     /// <summary>The mark on the template the profile's persona is. Pinned.</summary>
     public const string CurrentTemplateMark = "(current)";

@@ -333,8 +333,8 @@ public sealed class InfoPane
     /// <summary>The rows the footer band takes under the content (2026-12-04, <see cref="InfoTab.Footer"/>): its rule and the slab.</summary>
     public const int FooterBandRows = 1 + MenuPane.FooterRows;
 
-    /// <summary>The cursor's mark in the margin of its row (2026-11-27): one cell and a space, where the row's indent was.</summary>
-    public const string StopPointer = "▶ ";
+    /// <summary>The cursor's mark in the margin of its row (2026-11-27): one cell and a space, where the row's indent was; the menus' since 2026-12-20 (the user's pick: one cursor everywhere).</summary>
+    public const string StopPointer = MenuPane.Pointer;
 
     /// <summary>The hint row under a pane of one tab (2026-10-04): no tabs to switch. Pinned.</summary>
     public const string SingleTabHintText = "↑/↓ PgUp/PgDn = scroll · type = find · Esc = close";
@@ -517,9 +517,9 @@ public sealed class InfoPane
     public static string TabStripMarkup(string label, IReadOnlyList<string> titles, int active, IReadOnlyList<string?>? badges = null) =>
         TabStripRows(label, titles, Set(active), Theme.TabActive, int.MaxValue, badges)[0];
 
-    /// <summary>The strip of a page's tabs and its buttons (<see cref="TabStripRows(string, IReadOnlyList{string}, int, IReadOnlyList{string}, IReadOnlySet{int}, int, IReadOnlySet{int}?)"/>) on one row.</summary>
-    public static string TabStripMarkup(string label, IReadOnlyList<string> tabs, int active, IReadOnlyList<string> buttons, IReadOnlySet<int> lit) =>
-        TabStripRows(label, tabs, active, buttons, lit, int.MaxValue)[0];
+    /// <summary>The strip of a page's tabs and its buttons (<see cref="TabStripRows(string, IReadOnlyList{string}, int, IReadOnlyList{string}, IReadOnlySet{int}, int, IReadOnlySet{int}?, IReadOnlyList{string?}?)"/>) on one row.</summary>
+    public static string TabStripMarkup(string label, IReadOnlyList<string> tabs, int active, IReadOnlyList<string> buttons, IReadOnlySet<int> lit, IReadOnlyList<string?>? badges = null) =>
+        TabStripRows(label, tabs, active, buttons, lit, int.MaxValue, badges: badges)[0];
 
     /// <summary>
     /// Where each title of the strip sits at <paramref name="width"/> columns: its row and the column
@@ -692,14 +692,14 @@ public sealed class InfoPane
     /// <c>/webui</c>'s, its buttons apart from its tabs): a dot between two tabs, a dim <see cref="ToggleSeparator"/> before each button, the tab on
     /// show (<paramref name="active"/>; −1 for none) underlined, and a button in <paramref name="lit"/> (a switch that is on, later on 2026-09-29)
     /// <see cref="Theme.TabLit"/>, with no underline: the underline always means the tab one is on. The bar is the dot's one cell, so the
-    /// layout and its clicks are those of the titles in a row, tabs first. <paramref name="rowStarts"/> counts them so too. Pinned.
+    /// layout and its clicks are those of the titles in a row, tabs first. <paramref name="rowStarts"/> and the tabs' <paramref name="badges"/> (2026-12-20) count them so too. Pinned.
     /// </summary>
-    public static IReadOnlyList<string> TabStripRows(string label, IReadOnlyList<string> tabs, int active, IReadOnlyList<string> buttons, IReadOnlySet<int> lit, int width, IReadOnlySet<int>? rowStarts = null)
+    public static IReadOnlyList<string> TabStripRows(string label, IReadOnlyList<string> tabs, int active, IReadOnlyList<string> buttons, IReadOnlySet<int> lit, int width, IReadOnlySet<int>? rowStarts = null, IReadOnlyList<string?>? badges = null)
     {
         ArgumentNullException.ThrowIfNull(tabs);
         ArgumentNullException.ThrowIfNull(buttons);
         ArgumentNullException.ThrowIfNull(lit);
-        return TabStripRows(label, [.. tabs, .. buttons], Set(active), Theme.TabActive, width, null,
+        return TabStripRows(label, [.. tabs, .. buttons], Set(active), Theme.TabActive, width, badges,
             buttons: buttons.Count, litButtons: [.. Enumerable.Range(0, buttons.Count).Select(lit.Contains)], rowStarts: rowStarts);
     }
 
@@ -1225,7 +1225,7 @@ public sealed class InfoPane
                             redraw = true;
                         }
                         else if (click.Button == MouseButton.Left && _pane.TryHitOverlay(click.X, click.Y, out int moreAt) && _moreShown && moreAt == _stripRows + 1 + _shown
-                            && MenuPane.MoreStep(click.X, "", _first, _shown, _count) is int dir)
+                            && MenuPane.MoreStep(click.X, MenuPane.NoPointer, _first, _shown, _count) is int dir)
                         {
                             // The more row (2026-10-14, the user's ask): its ▲ a page up, its ▼ (or the count after it) a page down, as the keys.
                             first = Math.Clamp(_first + dir * Math.Max(1, _shown), 0, Math.Max(0, _count - _shown));
@@ -1698,13 +1698,13 @@ public sealed class InfoPane
     /// <summary>
     /// The cursor's row as drawn (2026-11-27): <see cref="StopPointer"/> in the margin, over the row's indent, and the row on the cursor's
     /// background as a menu's cursor row is, each segment keeping its color. Since 2026-11-28 (Item #4 of the /usage cleanup: the band
-    /// stopped short of the note) the band runs on in spaces to one cell short of <paramref name="width"/>, the pane's inner width, as a menu's
-    /// cursor row does; a row already that wide gets no pad.
+    /// stopped short of the note) the band runs on in spaces to <paramref name="width"/>, the pane's, as a menu's
+    /// cursor row does (one cell short of it until 2026-12-20); a row already that wide gets no pad.
     /// </summary>
     internal static List<Segment> Pointed(IReadOnlyList<Segment> line, int width = 0)
     {
         var result = PointedRow(line);
-        int room = width - 1 - FittedMarkup.RowCells(result);
+        int room = width - FittedMarkup.RowCells(result);
         if (room > 0)
         {
             result.Add(new Segment(new string(' ', room), new Style(background: Theme.MenuHighlight.Background)));
@@ -1716,7 +1716,7 @@ public sealed class InfoPane
     private static List<Segment> PointedRow(IReadOnlyList<Segment> line)
     {
         var background = Theme.MenuHighlight.Background;
-        var result = new List<Segment>(line.Count + 1) { new(StopPointer, new Style(Theme.Accent.Foreground, background, Decoration.Bold)) };
+        var result = new List<Segment>(line.Count + 1) { new(StopPointer, Theme.MenuHighlight) };
         int skip = TextCells.Width(StopPointer);
         foreach (var segment in line)
         {
@@ -1993,26 +1993,34 @@ public sealed class InfoPane
 
         if (more)
         {
-            lines.Add(new Markup(Theme.DimMarkup(MenuPane.MoreHint(_first, _shown, content.Count))));
+            lines.Add(new Markup(Theme.DimMarkup(MenuPane.NoPointer + MenuPane.MoreHint(_first, _shown, content.Count))));
         }
 
-        if (band > 0)
-        {
-            // The cursor's stop described under the content (2026-12-04, the menus' footer band): a rule, then the slab, a row with nothing to say
-            // too, so the shape holds as the cursor moves; the cursor's stop, in view or not. A click there lands on no stop.
-            int slabWidth = Math.Max(1, width - 1);
-            var footer = _stopLines.Count > 0 && _stop >= 0 && _stop < _stopLines.Count ? leaf.Footer!(_stop) : null;
-            var rows = footer is null ? [] : MenuPane.FooterLines(footer, Math.Max(1, slabWidth - TextCells.Width(MenuPane.NoPointer)));
-            lines.Add(new Markup(Theme.StyleMarkup(Theme.PaneRule, new string(ScreenPane.RuleGlyph, slabWidth))).Overflow(Overflow.Crop));
-            for (int i = 0; i < MenuPane.FooterRows; i++)
-            {
-                lines.Add(new Markup(MenuPane.FooterSlabMarkup(i < rows.Count ? rows[i] : "", slabWidth)).Overflow(Overflow.Ellipsis));
-            }
-        }
-
+        // Over the band (2026-12-20), so it keeps its place from tab to tab.
         for (int i = 0; i < pad; i++)
         {
             lines.Add(new Text(" "));
+        }
+
+        if (band > 0 && _stopLines.Count == 0)
+        {
+            // Nothing to describe (2026-12-20): the band's rows blank, so the pane keeps its height.
+            for (int i = 0; i < band; i++)
+            {
+                lines.Add(new Text(" "));
+            }
+        }
+        else if (band > 0)
+        {
+            // The cursor's stop described under the content (2026-12-04, the menus' footer band): a rule, then the slab, a row with nothing to say
+            // too, so the shape holds as the cursor moves; the cursor's stop, in view or not. A click there lands on no stop.
+            var footer = _stopLines.Count > 0 && _stop >= 0 && _stop < _stopLines.Count ? leaf.Footer!(_stop) : null;
+            var rows = footer is null ? [] : MenuPane.FooterLines(footer, MenuPane.BandTextWidth(width));
+            lines.Add(new Markup(Theme.StyleMarkup(Theme.PaneRule, new string(ScreenPane.RuleGlyph, width))).Overflow(Overflow.Crop));
+            for (int i = 0; i < MenuPane.FooterRows; i++)
+            {
+                lines.Add(new Markup(MenuPane.FooterSlabMarkup(i < rows.Count ? rows[i] : "", width)).Overflow(Overflow.Ellipsis));
+            }
         }
 
         bool many = tabs.Count > 1;

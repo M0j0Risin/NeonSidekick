@@ -75,7 +75,7 @@ internal sealed partial class ChatScreen
                 HotkeyStatus.Free => new Style(Theme.Good),
                 _ => new Style(Theme.Dim),
             };
-            grid.AddRow(new Text(row.Label, Theme.AccentSecondary), new Text(KeyCheckText.Status(row.Result, row.Reached), status), new Text(row.Meaning, Theme.Body));
+            grid.AddRow(new Text(KeyCheckText.Shown(row.Label), Theme.AccentSecondary), new Text(KeyCheckText.Status(row.Result, row.Reached), status), new Text(row.Meaning, Theme.Body));
         }
 
         var lines = new List<IRenderable>

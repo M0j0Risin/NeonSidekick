@@ -385,7 +385,6 @@ internal sealed partial class SettingsMenu
     {
         bool Gone() => _pane.Dismissed || cancellationToken.IsCancellationRequested;
         bool changed = false;
-        bool wizardRan = false;
         string? follow = null;
         bool? followGlobal = null;
         int cursor = 1;
@@ -434,13 +433,7 @@ internal sealed partial class SettingsMenu
 
             if (pick is not { } picked)
             {
-                // A wizard already said what it did ("Saved…", "Nothing changed."): a password-only save changes no file byte (#26/#46).
-                if (!changed && !wizardRan && !Gone())
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
-                return changed;
+                return changed;   // Esc itself says nothing (2026-12-20)
             }
 
             if (picked.Button == SelectAllIndex || picked.Button == SelectNoneIndex)
@@ -478,7 +471,6 @@ internal sealed partial class SettingsMenu
 
                 var before = ConnectionSnap(spec);
                 var added = await spec.Wizard(null, false, cancellationToken).ConfigureAwait(false);
-                wizardRan |= added is not null;
                 var (wrote, name) = ConnectionSince(spec, before);
                 if (added is null && !wrote && !Gone())
                 {
@@ -509,7 +501,6 @@ internal sealed partial class SettingsMenu
 
             var acted = await ConnectionActionsAsync(spec, target, cancellationToken).ConfigureAwait(false);
             changed |= acted.Changed;
-            wizardRan |= acted.WizardRan;
             follow = acted.Follow;
             followGlobal = acted.Global;
         }
@@ -678,17 +669,16 @@ internal sealed partial class SettingsMenu
     /// An item's actions page. Edit, Test, Offer or Hide and Open come back here; Duplicate, Rename, Move and Delete go back to the list,
     /// which follows <c>Follow</c> by name (and <c>Global</c>, its file).
     /// </summary>
-    private async Task<(bool Changed, string? Follow, bool? Global, bool WizardRan)> ConnectionActionsAsync(ConnectionManagerSpec spec, ConnectionItem item, CancellationToken cancellationToken)
+    private async Task<(bool Changed, string? Follow, bool? Global)> ConnectionActionsAsync(ConnectionManagerSpec spec, ConnectionItem item, CancellationToken cancellationToken)
     {
         bool changed = false;
-        bool wizardRan = false;
         int cursor = 0;
         while (true)
         {
             if (ConnectionFresh(spec, item) is not { } fresh)
             {
                 Sink.Error(ConnectionGoneNotice(spec.Noun, Shown(item.Entry?.Name ?? item.Problem?.Name ?? "")));
-                return (changed, null, null, wizardRan);
+                return (changed, null, null);
             }
 
             item = fresh;
@@ -750,7 +740,7 @@ internal sealed partial class SettingsMenu
             };
             if (await PickListAsync(page, ruled.RowOf(Math.Min(cursor, actions.Count - 1)), cancellationToken).ConfigureAwait(false) is not { } pick)
             {
-                return (changed, item.Entry?.Name, item.Global, wizardRan);
+                return (changed, item.Entry?.Name, item.Global);
             }
 
             int index = ruled.ItemOf(pick.Row);
@@ -774,7 +764,6 @@ internal sealed partial class SettingsMenu
                     var before = ConnectionSnap(spec);
                     var hidden = item.Hidden ? spec.Saved(_settings.Current)?.ToList() : null;
                     var result = await spec.Wizard(item.FileBacked || item.BuiltIn ? item.Entry : null, item.Global, cancellationToken).ConfigureAwait(false);
-                    wizardRan |= result is not null;
                     var (wrote, added) = ConnectionSince(spec, before);
                     changed |= result == true || wrote;
                     bool stays = ConnectionFresh(spec, item) is not null;
@@ -790,7 +779,7 @@ internal sealed partial class SettingsMenu
 
                     if (!stays)
                     {
-                        return (changed, added?.Name, added?.Global, wizardRan);   // renamed in the wizard: the list follows the new name
+                        return (changed, added?.Name, added?.Global);   // renamed in the wizard: the list follows the new name
                     }
 
                     continue;
@@ -818,7 +807,7 @@ internal sealed partial class SettingsMenu
                     }
 
                     Sink.Notice(ConnectionDuplicatedNotice(spec.Noun, Shown(name), Shown(copy)));
-                    return (true, copy, item.Global, wizardRan);
+                    return (true, copy, item.Global);
                 }
 
                 case ComfyRenameAction:
@@ -830,7 +819,7 @@ internal sealed partial class SettingsMenu
                         continue;
                     }
 
-                    return (true, renamed, item.Global, wizardRan);
+                    return (true, renamed, item.Global);
                 }
 
                 case ComfyMoveToGlobalAction or ComfyMoveToProfileAction:
@@ -841,7 +830,7 @@ internal sealed partial class SettingsMenu
                         continue;
                     }
 
-                    return (true, name, !item.Global, wizardRan);
+                    return (true, name, !item.Global);
                 }
 
                 default:   // Delete
@@ -850,7 +839,7 @@ internal sealed partial class SettingsMenu
                     changed |= deleted;
                     if (done)
                     {
-                        return (changed, null, null, wizardRan);
+                        return (changed, null, null);
                     }
 
                     continue;

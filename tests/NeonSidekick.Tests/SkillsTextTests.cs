@@ -285,7 +285,7 @@ public class SkillsTextTests
         // The filter on a scope; a scope with nothing of its own.
         Assert.Equal([Rule("Skills", 1), Row(Cyan("csv           ") + "  global   Tidies CSV.", csv)], SkillsText.LoadedRows(facts, "tidies", SkillScope.Global));
         Assert.Equal([Row(Dim(MenuFilter.NoMatchLine("tidies")))], SkillsText.LoadedRows(facts, "tidies", SkillScope.Profile));
-        Assert.Equal([Row(Dim("(no global skills)"))], SkillsText.LoadedRows(Facts(skills: [Haiku]), "", SkillScope.Global));
+        Assert.Equal([Row(Dim("No global skills."))], SkillsText.LoadedRows(Facts(skills: [Haiku]), "", SkillScope.Global));
         Assert.Equal([Row(Dim(SkillsText.OffLine))], SkillsText.LoadedRows(Facts(enabled: false, skills: [Haiku]), "", SkillScope.Profile));
     }
 
@@ -306,8 +306,8 @@ public class SkillsTextTests
         var stray = new SkillProblem(Path.Combine(Path.GetTempPath(), "elsewhere", "broken"), "no SKILL.md");   // under no root: listed on all alone, so all stays
         Assert.Equal([null, SkillScope.Profile], SkillsText.ScopeTabs(Facts(skills: [Haiku], problems: [stray]) with { Roots = globalOff }));
 
-        Assert.Equal(["all", "profile", "global", "external"], new SkillScope?[] { null, SkillScope.Profile, SkillScope.Global, SkillScope.External }.Select(SkillsText.ScopeTitle));
-        Assert.Equal("(no profile skills)", SkillsText.ScopeNoneLine(SkillScope.Profile));
+        Assert.Equal(["All", "Profile", "Global", "External"], new SkillScope?[] { null, SkillScope.Profile, SkillScope.Global, SkillScope.External }.Select(SkillsText.ScopeTitle));
+        Assert.Equal("No profile skills.", SkillsText.ScopeNoneLine(SkillScope.Profile));
         var facts = Facts(skills: [Haiku, Pdf], shadowed: [Hidden]);
         Assert.Equal("³", SkillsText.ScopeBadge(facts, null));
         Assert.Equal("¹", SkillsText.ScopeBadge(facts, SkillScope.Global));   // the shadowed one counted under its own root

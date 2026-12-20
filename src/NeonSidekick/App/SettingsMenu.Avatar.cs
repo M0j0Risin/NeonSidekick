@@ -71,7 +71,12 @@ internal sealed partial class SettingsMenu
             }
         }
 
-        if (chosen is null || chosen == AvatarRules.Normalize(_settings.Current.ModelAvatar))
+        if (chosen is null)
+        {
+            return LeftAsIs();
+        }
+
+        if (chosen == AvatarRules.Normalize(_settings.Current.ModelAvatar))
         {
             return Unchanged();
         }
@@ -111,7 +116,12 @@ internal sealed partial class SettingsMenu
             }
         }
 
-        if (chosen is null || chosen == saved)
+        if (chosen is null)
+        {
+            return LeftAsIs();
+        }
+
+        if (chosen == saved)
         {
             return Unchanged();
         }
@@ -331,7 +341,7 @@ internal sealed partial class SettingsMenu
         var result = await EditTextAsync(field, new MenuPage(Crumb(QualifiedName(field)), [], EditKeys), 0, saved, allowEmpty: true, cancellationToken).ConfigureAwait(false);
         if (result is not InputResult.Submitted submitted)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string text = submitted.Text.Trim();
@@ -425,7 +435,10 @@ internal sealed partial class SettingsMenu
     public const int ProfileAvatarCells = 2;
 
     /// <summary>The rows of a profile picker over <paramref name="names"/>, each led by its avatar (<see cref="ProfilePickerRow"/>).</summary>
-    private List<string> ProfilePickerRows(IReadOnlyList<string> names) => names.Select(name => ProfilePickerRow(name, ProfileAvatar(name))).ToList();
+    private List<string> ProfilePickerRows(IReadOnlyList<string> names, string? current = null) =>
+        names.Select(name => current is not null && Profiles.NameEquals(name, current)
+            ? Theme.MarkedMarkup(AvatarLead(ProfileAvatar(name)) + name)   // the one in use marked as /server's is (2026-12-20), on /profile's list alone
+            : ProfilePickerRow(name, ProfileAvatar(name))).ToList();
 
     // The tabs: For you (when it has any), Recent, then a tab per group.
     private static List<AvatarTab> AvatarTabs(AvatarContext context)

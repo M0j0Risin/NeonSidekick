@@ -67,7 +67,7 @@ internal sealed class MidiMenu
         while (true)
         {
             var set = _board.Bindings;
-            var rows = BindingRows(set);
+            var rows = BindingRows(set, NoteOf);
             var tabs = new List<MenuTab>
             {
                 new(MidiText.BindingsTab, rows.Select(r => r.Markup).ToList()) { Caption = BindingsCaption(set), Hint = MidiText.BindingsKeys, Headings = RuleRows(rows) },
@@ -181,14 +181,21 @@ internal sealed class MidiMenu
     // Padded to width, never cut below its own (TextCells.Cell alone cuts).
     private static string Padded(string text, int width) => TextCells.Cell(text, Math.Max(width, TextCells.Width(text)));
 
-    internal static List<Row> BindingRows(MidiBindingSet set)
+    // What a binding's command does (2026-12-20): its note in the / list, by the command's first word; null when the list doesn't have it.
+    private string? NoteOf(string command)
+    {
+        static string Word(string text) => text.Trim().Split(' ', 2)[0];
+        return _commands().FirstOrDefault(c => string.Equals(Word(c.Text), Word(command), StringComparison.OrdinalIgnoreCase))?.Note;
+    }
+
+    internal static List<Row> BindingRows(MidiBindingSet set, Func<string, string?>? noteOf = null)
     {
         // At most MidiText.TriggerCap (2026-11-24, review #64): a device's long name padded every row; a longer trigger prints whole, never cut,
         // since the device's name tells two bindings apart.
         int width = Math.Min(set.Bindings.Select(b => TextCells.Width(MidiText.Describe(b.Trigger))).DefaultIfEmpty(0).Max(), MidiText.TriggerCap);
         var groups = new List<List<Row>>
         {
-            set.Bindings.Select((b, i) => new Row(Markup.Escape(Padded(MidiText.Describe(b.Trigger), width)) + Theme.DimMarkup("  → ") + Markup.Escape(b.Command), MidiText.BindingFooter, i)).ToList(),
+            set.Bindings.Select((b, i) => new Row(Markup.Escape(Padded(MidiText.Describe(b.Trigger), width)) + Theme.DimMarkup("  → ") + Markup.Escape(b.Command), noteOf?.Invoke(b.Command), i)).ToList(),
             set.Skipped.Select(skipped => new Row(Theme.DimMarkup(MidiText.SkippedLine(skipped)), null)).ToList(),
             new List<Row> { new(Markup.Escape(MidiText.LearnRow), MidiText.LearnRowFooter, LearnRow: true) },
         };

@@ -391,7 +391,7 @@ public static class CustomCommandText
     public const char SaveArgumentsKey = 's';
 
     /// <summary>The editor's hint (≤119 cells, the bare letters as <c>DownloadText</c>'s). Pinned.</summary>
-    public const string ArgumentsKeys = "a = add · n = name · r or Space = required · t = type · d = remove · s = save · Shift+↑↓ = move · Esc = back";
+    public const string ArgumentsKeys = "a = add · n = name · r / Space = required · t = type · d = remove · s = save · Shift+↑/↓ = move · Esc = back";
 
     /// <summary>The editor's hint with no arguments yet. Pinned.</summary>
     public const string ArgumentsEmptyKeys = "a = add · Esc = back";

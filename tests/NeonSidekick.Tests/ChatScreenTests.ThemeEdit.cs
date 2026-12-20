@@ -259,7 +259,7 @@ public partial class ChatScreenTests
         Assert.Contains(SettingsMenu.LeaveQuestion(ThemeText.CopyName("bauhaus")), output);
         Assert.Equal(Theme.ToHex(ThemeLibrary.Get("bauhaus").Primary), ColorIn(copy, "primary"));
         Assert.False(File.Exists(Path.Combine(_settings.ThemesDirectory, "noir-custom.json")));
-        Assert.Contains("  · " + SettingsMenu.UnchangedNotice, output);
+        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
     }
 
     /// <summary>Esc with changes, then Save on the question (2026-11-26, the user's ask): written as <c>s</c> writes it.</summary>
@@ -461,7 +461,7 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains(ThemeText.DeleteBuiltInHere, output);   // on the status line, whole beside the preview
-        Assert.Contains("  · " + SettingsMenu.UnchangedNotice, output);
+        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
         Assert.Same(ShippedThemes.Synthwave, Theme.Current);
     }
 
@@ -527,9 +527,9 @@ public partial class ChatScreenTests
         Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
     }
 
-    /// <summary>→, Esc in the editor, Esc on the list: one "unchanged", the list's.</summary>
+    /// <summary>→, Esc in the editor, Esc on the list: nothing said (2026-12-20; one "unchanged", the list's, until then).</summary>
     [Fact]
-    public async Task ThemeList_Right_ThenEscTwice_SaysUnchangedOnce()
+    public async Task ThemeList_Right_ThenEscTwice_SaysNothing()
     {
         using var theme = new ThemeScope();
         EditorPane();
@@ -539,7 +539,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Equal(1, Count(output, "  · " + SettingsMenu.UnchangedNotice));
+        Assert.Equal(0, Count(output, "  · " + SettingsMenu.UnchangedNotice));
         Assert.Equal("mine", Theme.Current.Name);
     }
 

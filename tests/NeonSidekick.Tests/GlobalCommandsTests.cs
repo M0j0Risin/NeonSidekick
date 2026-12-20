@@ -150,11 +150,11 @@ public sealed class GlobalCommandsTests : IDisposable
 
         Assert.Equal(3, CustomCommandsMenu.Page(on, "", 0).Page.Tabs![0].SubTabs!.Count);
         var subs = CustomCommandsMenu.Page(off, "", 2).Page.Tabs![0];
-        Assert.Equal(CustomCommandsMenu.SubTitlesFor(globalOn: false), subs.SubTabs!.Select(t => t.Title));
-        Assert.Equal(["profile"], CustomCommandsMenu.SubTitlesFor(globalOn: false));
-        Assert.Equal(["all", "profile", "global"], CustomCommandsMenu.SubTitlesFor(globalOn: true));
+        Assert.Null(subs.SubTabs);   // one scope is no choice: the tab holds its rows itself (2026-12-20)
+        Assert.Equal(["Profile"], CustomCommandsMenu.SubTitlesFor(globalOn: false));
+        Assert.Equal(["All", "Profile", "Global"], CustomCommandsMenu.SubTitlesFor(globalOn: true));
         Assert.Equal(0, subs.Sub);   // clamped to the strip
         Assert.Equal(CustomCommandScope.Profile, CustomCommandsMenu.ScopeOf(0, globalOn: false));
-        Assert.Equal(CustomCommandText.ScopeName(CustomCommandScope.Global), CustomCommandsMenu.SubTitlesFor(globalOn: true)[^1]);
+        Assert.Equal(SkillsText.ScopeTitle(Skills.SkillScope.Global), CustomCommandsMenu.SubTitlesFor(globalOn: true)[^1]);
     }
 }

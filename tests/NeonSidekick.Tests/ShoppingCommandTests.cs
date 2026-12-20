@@ -407,7 +407,7 @@ public sealed class ShoppingCommandTests : IDisposable
     {
         // The bar drawn (later on 2026-10-11, the user's pick: the title row ran out of room): + and - keys alone, hidden and last.
         var buttons = ShoppingMenu.ButtonsFor(anyOpen: true);
-        Assert.Equal(["⊕ add", "⌖ place", "✎ rename", "✖  del", "☑  all", "⊠ clear", "⇄ store"], buttons.Where(b => !b.Hidden).Select(b => b.Title));
+        Assert.Equal(["⊕ add", "⌖ place", "✎ rename", "✖  remove", "☑  all", "⊠ clear", "⇄ store"], buttons.Where(b => !b.Hidden).Select(b => b.Title));
         Assert.Equal(['i', 'p', 'r', null, 'a', 'c', 's', '+', '-'], buttons.Select(b => b.Key));   // 2026-11-29: r renames, Del alone removes
         Assert.Equal([false, false, false, false, false, false, false, true, true], buttons.Select(b => b.Hidden));
         Assert.Equal("☐  none", ShoppingMenu.ButtonsFor(anyOpen: false)[4].Title);
@@ -662,11 +662,11 @@ public sealed class ShoppingCommandTests : IDisposable
 
         var (rows, headings, items) = ShoppingMenu.Rows(view);
 
-        Assert.Equal([0, 2], headings.Order());
-        Assert.Equal([null, milk, null, bread], items);
+        Assert.Equal([0, 3], headings.Order());   // a blank row over the second heading (2026-12-20)
+        Assert.Equal([null, milk, null, null, bread], items);
         Assert.Equal(SectionRule.Markup(ShoppingText.UnplacedHeading), rows[0]);
         Assert.Equal(Spectre.Console.Markup.Escape("[ ] Milk ×2"), rows[1]);
-        Assert.Equal(Theme.DimMarkup("[x] Bread"), rows[3]);
+        Assert.Equal(Theme.DimMarkup("[x] Bread"), rows[4]);
         Assert.Equal("1 item to get, 1 ticked", ShoppingText.PaneCaption(1, 1));
         Assert.Equal("🛒 Costco", ShoppingText.PaneLabel(new ShopStore(1, "Costco", "costco", "")));   // the store alone (later on 2026-10-11)
         Assert.Equal("🛒 Shopping list", ShoppingText.PaneLabel(null));

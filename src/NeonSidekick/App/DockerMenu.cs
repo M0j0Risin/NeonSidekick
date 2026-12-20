@@ -79,13 +79,13 @@ internal sealed class DockerMenu
     }
 
     /// <summary>The list's one row while the LLM filter is on and no container is a server by the rule. Pinned.</summary>
-    public const string NoLlmServersLine = "(no container is an LLM server by Docker server match words; l = every container)";
+    public const string NoLlmServersLine = "No container is an LLM server by Docker server match words; Alt+L lists every container.";
 
     /// <summary>The list's one row while <see cref="RunningButton"/> is on and nothing runs (2026-12-19). Pinned.</summary>
-    public const string NoneRunningLine = "(no container is running; f = every container)";
+    public const string NoneRunningLine = "No container is running; Alt+F lists every container.";
 
     /// <summary>The list's one row while both filters are on and there are LLM servers, none of them running (2026-12-19). Pinned.</summary>
-    public const string NoLlmRunningLine = "(no LLM server is running; f = stopped ones too)";
+    public const string NoLlmRunningLine = "No LLM server is running; Alt+F lists the stopped ones too.";
 
     public const string LogsWord = "logs";
     public const string CopyIdWord = "copy id";
@@ -162,18 +162,32 @@ internal sealed class DockerMenu
 
     /// <summary>
     /// A list row: the glyph (green running, red unhealthy, amber paused, dim stopped), the name padded to
-    /// <paramref name="nameWidth"/>, the state and health, the ports, then the image and project dim.
+    /// <paramref name="nameWidth"/>, the state and health, the ports, then the image and project dim. The state and the ports are columns of
+    /// <paramref name="stateWidth"/> and <paramref name="portsWidth"/> cells (2026-12-20, <see cref="Columns"/>; 0 for none, the text as it is).
     /// </summary>
-    public static string RowMarkup(DockerContainer container, int nameWidth)
+    public static string RowMarkup(DockerContainer container, int nameWidth, int stateWidth = 0, int portsWidth = 0)
     {
         ArgumentNullException.ThrowIfNull(container);
         var color = container.Health == "unhealthy" ? Theme.Bad : container.Running ? Theme.Good : container.Paused ? Theme.Warn : Theme.Dim;
-        string state = container.State + (container.Health is { } health ? " (" + health + ")" : "");
-        string ports = DockerText.Ports(container.Ports);
+        string state = Padded(StateOf(container), stateWidth);
+        string ports = Padded(DockerText.Ports(container.Ports), portsWidth);
         string tail = container.Image + (container.Project is { } project ? " · " + project : "");
         return Theme.ColorMarkup(color, Glyph(container)) + " " + Markup.Escape(container.Name.PadRight(nameWidth)) + "  " + Markup.Escape(state)
             + (ports.Length > 0 ? "  " + Markup.Escape(ports) : "") + "  " + Theme.DimMarkup(tail);
     }
+
+    /// <summary>The widest a list pads its ports column to (2026-12-20): a container that publishes a run of ports doesn't push every image off the row. Pinned.</summary>
+    internal const int PortsCap = 40;
+
+    private static string StateOf(DockerContainer container) => container.State + (container.Health is { } health ? " (" + health + ")" : "");
+
+    // Padded to a column, never cut: a longer cell prints whole, its row's next column further right.
+    private static string Padded(string text, int cells) => text + new string(' ', Math.Max(0, cells - TextCells.Width(text)));
+
+    /// <summary>The state and ports columns of <paramref name="containers"/>: the widest of each, the ports' to <see cref="PortsCap"/> at most. Pure.</summary>
+    internal static (int State, int Ports) Columns(IReadOnlyList<DockerContainer> containers) =>
+        (containers.Select(c => TextCells.Width(StateOf(c))).DefaultIfEmpty(0).Max(),
+         Math.Min(containers.Select(c => TextCells.Width(DockerText.Ports(c.Ports))).DefaultIfEmpty(0).Max(), PortsCap));
 
     /// <summary>
     /// The footer under the list for <paramref name="container"/> (2026-10-07, the user's ask: the image and project are the row's dim
@@ -334,13 +348,14 @@ internal sealed class DockerMenu
             while (true)
             {
                 int width = containers.Max(c => c.Name.Length);
+                var (stateWidth, portsWidth) = Columns(containers);
                 // The rows under the filters (2026-10-07; the LLM servers alone first since 2026-10-11): indices into the list.
                 var listed = containers;
                 var (words, chosen) = _llmRule();
                 var servers = llmOnly ? DockerServerWords.Servers(listed, words, chosen, strict: true).Select(c => c.Name).ToHashSet(StringComparer.Ordinal) : null;
                 var left = listed.Where(c => (servers is null || servers.Contains(c.Name)) && (!runningOnly || c.Running)).ToList();   // the buttons' alone
                 var shown = left.Where(c => Matches(filter, c)).ToList();
-                List<string> rows = shown.Count > 0 ? shown.Select(c => RowMarkup(c, width)).ToList()
+                List<string> rows = shown.Count > 0 ? shown.Select(c => RowMarkup(c, width, stateWidth, portsWidth)).ToList()
                     : servers is { Count: 0 } ? [Theme.DimMarkup(NoLlmServersLine)]
                     : left.Count == 0 ? [Theme.DimMarkup(llmOnly ? NoLlmRunningLine : NoneRunningLine)]
                     : [MenuFilter.NoMatchRow(filter)];

@@ -226,13 +226,13 @@ public sealed class SavedPromptsTests : IDisposable
     {
         var one = new SavedPrompt("a", "Summarize this.", Now);
         var three = new SavedPrompt("b", "Review the diff\nfor bugs\nand style", Now);
-        Assert.Equal(" 3. Summarize this.", SavedPromptText.PaneRow(3, one, 2));
-        Assert.Equal("12. Review the diff +2 lines", SavedPromptText.PaneRow(12, three, 2));
+        Assert.Equal(" 3. Summarize this.", SavedPromptText.PaneRow(3, one, 2, 100));
+        Assert.Equal("12. Review the diff +2 lines", SavedPromptText.PaneRow(12, three, 2, 100));
         Assert.Equal(2, SavedPromptText.NumberWidth(12));
         Assert.Equal(1, SavedPromptText.NumberWidth(0));
         Assert.Equal("4. Review the diff +2 lines", SavedPromptText.PrintedRow(4, three));
 
-        string row = SavedPromptText.PaneRow(1, new SavedPrompt("c", new string('w', 300), Now), 1);
+        string row = SavedPromptText.PaneRow(1, new SavedPrompt("c", new string('w', 300), Now), 1, 100);
         Assert.True(NeonSidekick.UI.TextCells.Width(row) <= SavedPromptText.RowWidth + 3);   // cut to the row's width, with an ellipsis
         Assert.EndsWith("…", row);
     }

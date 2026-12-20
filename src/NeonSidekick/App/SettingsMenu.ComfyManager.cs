@@ -17,7 +17,7 @@ namespace NeonSidekick.App;
 internal sealed partial class SettingsMenu
 {
     /// <summary>The list's first row: a new workflow, built or imported. Pinned.</summary>
-    public const string ComfyNewWorkflowRow = "+ New workflow";
+    public const string ComfyNewWorkflowRow = "+ New workflow…";
 
     /// <summary>The heading over the files the catalog skipped.</summary>
     public const string ComfySkippedHeading = "Skipped";
@@ -58,7 +58,7 @@ internal sealed partial class SettingsMenu
     public const string ComfyDuplicateQuestion = "The copy's name (" + ComfyWorkflowFile.NameRule + ").";
 
     /// <summary>The value of the <c>ComfyUI › Workflows</c> row: <see cref="ComfyOfferedValue"/> and <c>offered</c>. Pinned.</summary>
-    public static string ComfyWorkflowsValue(IReadOnlyList<string>? offered, IReadOnlyList<ComfyWorkflow> installed) => ComfyOfferedValue(offered, installed) + " offered";
+    public static string ComfyWorkflowsValue(IReadOnlyList<string>? offered, IReadOnlyList<ComfyWorkflow> installed) => OfferedRowValue(ComfyOfferedValue(offered, installed));
 
     public static string ComfyRenamedNotice(string from, string to, bool global) =>
         $"Renamed workflow '{from}' to '{to}'." + (global ? " Other profiles that offered it no longer do." : "");
@@ -176,11 +176,6 @@ internal sealed partial class SettingsMenu
 
                 if (pick is not { } picked)
                 {
-                    if (!changed)
-                    {
-                        Sink.Notice(UnchangedNotice);
-                    }
-
                     return changed;
                 }
 

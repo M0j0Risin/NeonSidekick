@@ -1662,13 +1662,13 @@ internal sealed partial class SettingsMenu
     public const string TitleKeys = "Enter = edit · Esc = close";
 
     /// <summary>The settings list's hint on the pane, where the rows sit under tabs.</summary>
-    public const string TabKeys = "Enter = edit · Space = flip · ←/→ tabs · Esc = close";   // Space since 2026-10-04
+    public const string TabKeys = "Enter = edit · Space = on/off · ←/→ = tabs · Esc = close";   // Space since 2026-10-04
 
     /// <summary>The hint row of <c>/settings</c>' own tabs (2026-10-04): <see cref="TabKeys"/> and the search a typed letter starts. Pinned.</summary>
-    public const string SettingsTabKeys = "Enter = edit · Space = flip · type = search · ←/→ tabs · Esc = close";
+    public const string SettingsTabKeys = "Enter = edit · Space = on/off · type = search · ←/→ = tabs · Esc = close";
 
     /// <summary>The Web UI tab's hint while <see cref="WebUiPane"/> is there (2026-12-18, the user's ask): Alt+W, since a letter alone starts the search. Pinned.</summary>
-    public const string WebUiTabKeys = "Enter = edit · Space = flip · Alt+W = sign-in links · type = search · ←/→ tabs · Esc = close";
+    public const string WebUiTabKeys = "Enter = edit · Space = on/off · Alt + w sign-in links · type = search · ←/→ = tabs · Esc = close";
 
     /// <summary>The Web UI tab's key to the <c>/webui</c> pane (2026-12-18), Ctrl+Alt+W's letter. Pinned.</summary>
     public const char WebUiPaneKey = 'w';
@@ -1680,7 +1680,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The hint of a picker with a <c>(none)</c> row (<c>TTS voice 2</c>): Backspace moves the cursor to it.</summary>
     public const string NoneKeys = "Enter = choose · Backspace = none · Esc = back";
-    public const string SwitchKeys = "Enter = switch · + = pick add · a–z = jump · Esc = back";
+    public const string SwitchKeys = "Enter = switch · + = add a profile · a–z = jump · Esc = back";
     public const string KeepKeys = "Enter = choose · Esc = keep";
 
     /// <summary>The model picker's hint on the pane (2026-10-03, the user's ask): <see cref="KeepKeys"/> with the type-to-filter. Pinned.</summary>
@@ -1740,7 +1740,7 @@ internal sealed partial class SettingsMenu
     public const string ModelTitle = "🤖 Model";
 
     /// <summary>The <c>/reasoning</c> picker's label; ESC keeps the level in use. The settings row's level is <see cref="Breadcrumb"/> over <see cref="FieldName"/>.</summary>
-    public const string ReasoningTitle = "💭 Model › Reasoning";
+    public const string ReasoningTitle = "💭 Reasoning";
 
     /// <summary>The title of <c>/theme</c>'s picker (2026-09-23); the abacus since 2026-10-04, the toolbar's Themes glyph (the palette until then, ComfyUI's too). Pinned.</summary>
     public const string ThemeTitle = "🧮 Theme";
@@ -1762,8 +1762,8 @@ internal sealed partial class SettingsMenu
     public const string NoModelsListedError = "The server lists no models; use /model <id>.";
     public const string UnchangedNotice = "unchanged";
     public const string TtsSpeedRangeError = "must be a speed multiplier between 0.5 and 2";
-    public const string TtsVoiceMixRangeError = "must be a whole number from 0 to 100 (the primary voice's share)";
-    public const string SttInterruptEchoGuardRangeError = "must be a whole number from 50 to 100 (100 = only the exact phrase counts as an echo)";
+    public const string TtsVoiceMixRangeError = "must be a whole number from 0 to 100 percent (the primary voice's share)";
+    public const string SttInterruptEchoGuardRangeError = "must be a whole number from 50 to 100 percent (100 = only the exact phrase counts as an echo)";
     public const string SttInterruptConfirmRangeError = "must be a whole number of milliseconds from 0 to 2000";
     public const string ContextLengthRangeError = "must be 0 (the server's figure) or a whole number of tokens";
     public const string PushToTalkKeyError = "must be one of F1–F8, Insert, Home, End, PageUp or PageDown";
@@ -1974,7 +1974,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary><c>/profile</c>'s picker label; ESC keeps the loaded profile. The settings row's level is <see cref="Breadcrumb"/> over <see cref="FieldName"/> (no glyph under the crumb) + <see cref="SwitchKeys"/>.</summary>
     public const string ProfileTitle = ChatScreen.ProfileToolGlyph + " Profile";   // the glyph the toolbar wears for the picker (later on 2026-09-29)
-    public const string ProfileKeys = "Enter = switch · + = pick add · a–z = jump · Esc = keep";
+    public const string ProfileKeys = "Enter = switch · + = add a profile · a–z = jump · Esc = keep";
 
     /// <summary>The <c>/server</c> picker's label; ESC keeps the server in use.</summary>
     public const string ServerTitle = "🖥️ LLM server";
@@ -2462,6 +2462,38 @@ internal sealed partial class SettingsMenu
     /// <summary><see cref="Breadcrumb"/> under <see cref="Root"/>.</summary>
     private string Crumb(string label) => Root + " › " + label;
 
+    // A row's page opened by a command of its own (OwnPageAsync): its Esc closes the pane.
+    private bool _ownPage;
+
+    /// <summary><paramref name="keys"/> for the page on show: <c>Esc = close</c> in place of <c>Esc = back</c> while a command opened it alone.</summary>
+    private string OwnKeys(string keys) => _ownPage ? MenuFilter.Closing(keys) : keys;
+
+    /// <summary>
+    /// A row's page (2026-12-20, the UI polish): from a command (<paramref name="own"/>) it wears the title it has inside its pane, under
+    /// <paramref name="tab"/>'s crumb, and the pane closes as it ends; inside the pane it is just the page.
+    /// </summary>
+    private async Task<bool> OwnPageAsync(SettingsTab tab, bool own, Func<Task<bool>> page)
+    {
+        if (!own)
+        {
+            return await page().ConfigureAwait(false);
+        }
+
+        string root = Root;
+        Root = GroupCrumb(tab);
+        _ownPage = true;
+        try
+        {
+            return await page().ConfigureAwait(false);
+        }
+        finally
+        {
+            _ownPage = false;
+            Root = root;
+            _pane.Close();
+        }
+    }
+
     /// <summary>Whether a change to <paramref name="field"/> needs the LLM session rebuilt.</summary>
     public static bool IsLlmField(SettingsField field) =>
         field is SettingsField.LlmUrl or SettingsField.LlmModel or SettingsField.LlmServers
@@ -2903,8 +2935,8 @@ internal sealed partial class SettingsMenu
         SettingsField.LlmUrl => "Server",   // "LLM URL" until 2026-12-12 (the user's ask)
         SettingsField.LlmModel => "Model ID",   // "LLM model" until 2026-12-12 (the user's ask)
         SettingsField.LlmServers => Llm.LlmServerText.ListName,
-        SettingsField.LlmRequestTimeoutSeconds => "Request timeout (s)",   // "LLM request timeout (s)" until 2026-12-12 (the user's ask)
-        SettingsField.LlmTurnTimeoutSeconds => "Turn timeout (s)",   // "LLM turn timeout (s)" until 2026-12-12 (the user's ask)
+        SettingsField.LlmRequestTimeoutSeconds => "Request timeout",   // "LLM request timeout (s)" until 2026-12-12 (the user's ask)
+        SettingsField.LlmTurnTimeoutSeconds => "Turn timeout",   // "LLM turn timeout (s)" until 2026-12-12 (the user's ask)
         SettingsField.LlmContextLength => "Context length",   // "LLM context length" until 2026-12-12 (the user's ask)
         SettingsField.TtsHttpUrl => "TTS URL",   // "TTS HTTP URL" until 2026-12-12 (the user's ask)
         SettingsField.TtsSource => "TTS source",
@@ -2913,7 +2945,7 @@ internal sealed partial class SettingsMenu
         SettingsField.TtsOutput => "TTS output",
         SettingsField.SttInput => "STT input",
         SettingsField.SttDestination => "STT destination",
-        SettingsField.CameraTools => "Camera tool",
+        SettingsField.CameraTools => "Camera tools",
         SettingsField.CameraShutter => "Shutter",   // "Camera shutter" until 2026-12-12 (the user's ask)
         SettingsField.CameraPreview => "Preview",   // "Camera preview" until 2026-12-12 (the user's ask)
         SettingsField.CameraDevice => "Device",   // "Camera device" until 2026-12-12 (the user's ask)
@@ -2923,10 +2955,10 @@ internal sealed partial class SettingsMenu
         SettingsField.ScreenAsk => "Policy",   // "Screen policy" until 2026-12-12 (the user's ask)
         SettingsField.ScreenPreview => "Preview",   // "Screen preview" until 2026-12-12 (the user's ask)
         SettingsField.ScreenKeepInSessions => "Keep in sessions",   // "Screen keep in sessions" until 2026-12-12 (the user's ask)
-        SettingsField.CameraWatchSeconds => "Watch interval (s)",   // "Camera watch interval (s)" until 2026-12-12 (the user's ask)
-        SettingsField.CameraWatchThreshold => "Watch change (%)",   // "Camera watch change (%)" until 2026-12-12 (the user's ask)
+        SettingsField.CameraWatchSeconds => "Watch interval",   // "Camera watch interval (s)" until 2026-12-12 (the user's ask)
+        SettingsField.CameraWatchThreshold => "Watch change",   // "Camera watch change (%)" until 2026-12-12 (the user's ask)
         SettingsField.CameraWatchUnprompted => "Watch unprompted",   // "Camera watch unprompted" until 2026-12-12 (the user's ask)
-        SettingsField.CameraWatchMinGapSeconds => "Watch min gap (s)",   // "Camera watch min gap (s)" until 2026-12-12 (the user's ask)
+        SettingsField.CameraWatchMinGapSeconds => "Watch min gap",   // "Camera watch min gap (s)" until 2026-12-12 (the user's ask)
         SettingsField.BotChatCamera => "Botchat camera",
         SettingsField.BotChatRecentContext => "Botchat recent context",
         SettingsField.SttWake => "STT wake",
@@ -2936,11 +2968,11 @@ internal sealed partial class SettingsMenu
         SettingsField.SttWhisperModel => "STT Whisper model",
         SettingsField.SttVoskModel => "STT Vosk model",
         SettingsField.SttInterrupt => "STT interrupt",
-        SettingsField.SttInterruptEchoGuard => "STT interrupt echo guard (%)",
-        SettingsField.SttInterruptConfirmMs => "STT interrupt hold (ms)",
+        SettingsField.SttInterruptEchoGuard => "STT interrupt echo guard",
+        SettingsField.SttInterruptConfirmMs => "STT interrupt hold",
         SettingsField.LlmReasoning => "Reasoning",   // "LLM reasoning" until 2026-12-12 (the user's ask)
         SettingsField.TtsVoice2 => "TTS voice 2",
-        SettingsField.TtsVoiceMix => "TTS voice mix (%)",
+        SettingsField.TtsVoiceMix => "TTS voice mix",
         SettingsField.MemoryMode => "Memory mode",
         SettingsField.WorkingDirectory => "Working directory (cwd)",
         SettingsField.UserLineStyle => "User line style",
@@ -2956,16 +2988,16 @@ internal sealed partial class SettingsMenu
         SettingsField.VideoFilesPlayIn => "Video player",   // "Video files play in" until 2026-12-12 (the user's ask)
         SettingsField.ImageEditOutputFolder => "Edit output",   // "Image edit output folder" until 2026-12-12 (the user's ask)
         SettingsField.McpServers => "MCP servers enabled",
-        SettingsField.McpConnectTimeoutSeconds => "MCP connect timeout (s)",
+        SettingsField.McpConnectTimeoutSeconds => "MCP connect timeout",
         SettingsField.McpKeepInSessions => "MCP keep in sessions",
         SettingsField.LlmCompactType => "Compact end-turn",   // "LLM compact mode" until 2026-12-12 (the user's ask)
         SettingsField.LlmCompactKeepRecent => "Compact keep recent",   // "LLM compact keep recent" until 2026-12-12 (the user's ask)
         SettingsField.LlmCompactShowSummary => "Compact show summary",   // "LLM compact show summary" until 2026-12-12 (the user's ask)
-        SettingsField.LlmAutoCompactPercent => "Auto compact (%)",   // "LLM auto compact (%)" until 2026-12-12 (the user's ask)
+        SettingsField.LlmAutoCompactPercent => "Auto compact",   // "LLM auto compact (%)" until 2026-12-12 (the user's ask)
         SettingsField.LlmMaxTurns => "Turns kept",   // "LLM max turns" until 2026-12-12 (the user's ask)
         SettingsField.LlmToolCompactType => "Compact mid-turn",   // "LLM tool compact mode" until 2026-12-12 (the user's ask)
         SettingsField.LlmPictureKeep => "Max images",   // "LLM max images" until 2026-12-12 (the user's ask)
-        SettingsField.LlmPictureMegabytes => "Max images (MB)",   // "LLM max images (MB)" until 2026-12-12 (the user's ask)
+        SettingsField.LlmPictureMegabytes => "Max images size",   // "LLM max images (MB)" until 2026-12-12 (the user's ask)
         SettingsField.LlmMaxToolIterations => "Max tool iterations",   // "LLM max tool iterations" until 2026-12-12 (the user's ask)
         SettingsField.PlanSizeLimit => "Plan size limit",   // 2026-12-08, the user's ask
         SettingsField.PlanGapPasses => "Max passes",   // the Gap review heading's own prefix ("Plan gap …" until 2026-12-05, the user's ask), as the Ralph loop's and Code audit's rows; "Gap review max passes" until 2026-12-12 (the user's ask)
@@ -3039,11 +3071,11 @@ internal sealed partial class SettingsMenu
         SettingsField.ShellIsolationNetwork => "Isolation network",   // "Shell isolation network" until 2026-12-12 (the user's ask)
         SettingsField.ShellIsolationReadFolders => "Isolation read folders",   // "Shell isolation read folders" until 2026-12-12 (the user's ask)
         SettingsField.ShellDefault => "Default shell",   // "Shell default shell" until 2026-12-12 (the user's ask)
-        SettingsField.ShellTimeoutSeconds => "Default timeout (s)",   // "Shell default timeout (s)" until 2026-12-12 (the user's ask)
-        SettingsField.ShellForegroundCapSeconds => "Max timeout (s)",   // "Shell max timeout (s)" until 2026-12-12 (the user's ask)
+        SettingsField.ShellTimeoutSeconds => "Default timeout",   // "Shell default timeout (s)" until 2026-12-12 (the user's ask)
+        SettingsField.ShellForegroundCapSeconds => "Max timeout",   // "Shell max timeout (s)" until 2026-12-12 (the user's ask)
         SettingsField.ShellOutputMaxChars => "Output max chars",   // "Shell output max chars" until 2026-12-12 (the user's ask)
         SettingsField.ShellCodeLanguages => "Code languages",   // "Shell code languages" until 2026-12-12 (the user's ask)
-        SettingsField.ShellCodeTimeoutSeconds => "Code default timeout (s)",   // "Shell code default timeout (s)" until 2026-12-12 (the user's ask)
+        SettingsField.ShellCodeTimeoutSeconds => "Code default timeout",   // "Shell code default timeout (s)" until 2026-12-12 (the user's ask)
         SettingsField.GitLibLogMaxCommits => "Log max commits",   // "GitLib log max commits" until 2026-12-12 (the user's ask)
         SettingsField.GitLibEmail => "User email",   // "GitLib user email" until 2026-12-12 (the user's ask)
         SettingsField.GitLibName => "User name",   // "GitLib user name" until 2026-12-12 (the user's ask)
@@ -3069,14 +3101,14 @@ internal sealed partial class SettingsMenu
         SettingsField.HomeAssistantTest => "Test connection",   // "Home Assistant test connection" until 2026-12-12 (the user's ask)
         SettingsField.HomeAssistantActionPolicy => "Action policy",   // "Home Assistant action policy" until 2026-12-12 (the user's ask)
         SettingsField.HomeAssistantAssistAgent => "Assist agent",   // "Home Assistant Assist agent" until 2026-12-12 (the user's ask)
-        SettingsField.HomeAssistantTimeoutSeconds => "Timeout (s)",   // "Home Assistant timeout (s)" until 2026-12-12 (the user's ask)
+        SettingsField.HomeAssistantTimeoutSeconds => "Timeout",   // "Home Assistant timeout (s)" until 2026-12-12 (the user's ask)
         SettingsField.PrintTools => "Print tools",
         SettingsField.PrintActionPolicy => "Policy",   // "Print action policy" until 2026-12-12 (the user's ask)
         SettingsField.PrintDefaultPrinter => "Default printer",   // "Print default printer" until 2026-12-12 (the user's ask)
-        SettingsField.PrintFontSize => "Font size (pt)",   // "Print font size (pt)" until 2026-12-12 (the user's ask)
+        SettingsField.PrintFontSize => "Font size",   // "Print font size (pt)" until 2026-12-12 (the user's ask)
         SettingsField.PdfEngine => "PDF engine",
         SettingsField.ComfyUrl => "URL",   // "ComfyUI URL" until 2026-12-12 (the user's ask)
-        SettingsField.ComfyTimeoutSeconds => "Timeout (s)",   // "ComfyUI timeout (s)" until 2026-12-12 (the user's ask)
+        SettingsField.ComfyTimeoutSeconds => "Timeout",   // "ComfyUI timeout (s)" until 2026-12-12 (the user's ask)
         SettingsField.ComfyMaxPicturesPerCall => "Max images per call",   // "ComfyUI max images per call" until 2026-12-12 (the user's ask)
         SettingsField.ComfyReinforceNegatives => "Reinforce negatives",   // "ComfyUI reinforce negatives" until 2026-12-12 (the user's ask)
         SettingsField.ComfyShowPrompts => "Show prompts",   // "ComfyUI show prompts" until 2026-12-12 (the user's ask)
@@ -3090,7 +3122,7 @@ internal sealed partial class SettingsMenu
         SettingsField.BotChatImageMode => "Botchat image mode",
         SettingsField.BotChatImg2ImgMode => "Botchat rework source",
         SettingsField.BotChatImageAsync => "Botchat image async",
-        SettingsField.BotChatNonTtsDelaySeconds => "Botchat reading pause (s)",
+        SettingsField.BotChatNonTtsDelaySeconds => "Botchat reading pause",
         SettingsField.BotChatMaxTurns => "Botchat max turns",
         SettingsField.BotChatLimitedTools => "Botchat limited tools",
         SettingsField.BotChatVision => "Botchat vision enabled",
@@ -3102,7 +3134,7 @@ internal sealed partial class SettingsMenu
         SettingsField.SqlConnectionsOffered => "SQL connections",   // "SQL connections offered" until 2026-11-27 (the connection managers)
         SettingsField.SqlPercentMention => "SQL %-mention enabled",
         SettingsField.SqlQueryMaxRows => "SQL max rows",
-        SettingsField.SqlQueryTimeoutSeconds => "SQL query timeout (s)",
+        SettingsField.SqlQueryTimeoutSeconds => "SQL query timeout",
         SettingsField.QueryResultMaxChars => "SQL query result max chars",
         SettingsField.OracleTools => "Oracle tools",
         SettingsField.OracleMode => "Oracle mode",
@@ -3110,14 +3142,14 @@ internal sealed partial class SettingsMenu
         SettingsField.OracleConnectionsOffered => "Oracle connections",   // "Oracle connections offered" until 2026-11-27 (the connection managers)
         SettingsField.OraclePercentMention => "Oracle %-mention enabled",
         SettingsField.OracleQueryMaxRows => "Oracle max rows",
-        SettingsField.OracleQueryTimeoutSeconds => "Oracle query timeout (s)",
+        SettingsField.OracleQueryTimeoutSeconds => "Oracle query timeout",
         SettingsField.MySqlTools => "MySQL tools",
         SettingsField.MySqlMode => "MySQL mode",
         SettingsField.MySqlStatementsAllowed => "MySQL statements allowed",
         SettingsField.MySqlConnectionsOffered => "MySQL connections",   // "MySQL connections offered" until 2026-11-27 (the connection managers)
         SettingsField.MySqlPercentMention => "MySQL %-mention enabled",
         SettingsField.MySqlQueryMaxRows => "MySQL max rows",
-        SettingsField.MySqlQueryTimeoutSeconds => "MySQL query timeout (s)",
+        SettingsField.MySqlQueryTimeoutSeconds => "MySQL query timeout",
         SettingsField.SqliteTools => "SQLite tools",
         SettingsField.SqliteMode => "SQLite mode",
         SettingsField.SqliteStatementsAllowed => "SQLite statements allowed",
@@ -3125,7 +3157,7 @@ internal sealed partial class SettingsMenu
         SettingsField.SqliteSandboxFiles => "SQLite sandbox files",
         SettingsField.SqlitePercentMention => "SQLite %-mention enabled",
         SettingsField.SqliteQueryMaxRows => "SQLite max rows",
-        SettingsField.SqliteQueryTimeoutSeconds => "SQLite query timeout (s)",
+        SettingsField.SqliteQueryTimeoutSeconds => "SQLite query timeout",
         SettingsField.DuckDbTools => "DuckDB tools",
         SettingsField.DuckDbMode => "DuckDB mode",
         SettingsField.DuckDbStatementsAllowed => "DuckDB statements allowed",
@@ -3133,14 +3165,14 @@ internal sealed partial class SettingsMenu
         SettingsField.DuckDbSandboxFiles => "DuckDB sandbox files",
         SettingsField.DuckDbPercentMention => "DuckDB %-mention enabled",
         SettingsField.DuckDbQueryMaxRows => "DuckDB max rows",
-        SettingsField.DuckDbQueryTimeoutSeconds => "DuckDB query timeout (s)",
+        SettingsField.DuckDbQueryTimeoutSeconds => "DuckDB query timeout",
         SettingsField.PostgresTools => "PostgreSQL tools",
         SettingsField.PostgresMode => "PostgreSQL mode",
         SettingsField.PostgresStatementsAllowed => "PostgreSQL statements allowed",
         SettingsField.PostgresConnectionsOffered => "PostgreSQL connections",   // "PostgreSQL connections offered" until 2026-11-27 (the connection managers)
         SettingsField.PostgresPercentMention => "PostgreSQL %-mention enabled",
         SettingsField.PostgresQueryMaxRows => "PostgreSQL max rows",
-        SettingsField.PostgresQueryTimeoutSeconds => "PostgreSQL query timeout (s)",
+        SettingsField.PostgresQueryTimeoutSeconds => "PostgreSQL query timeout",
         SettingsField.UncTools => "UNC tools",
         SettingsField.UncWrites => "UNC writes",
         SettingsField.UncSharesOffered => "UNC shares",   // "UNC shares offered" until 2026-11-27 (the connection managers)
@@ -3155,9 +3187,9 @@ internal sealed partial class SettingsMenu
         SettingsField.DockerServers => "Docker servers enabled",
         SettingsField.DockerServerContainers => "Docker server containers",
         SettingsField.DockerServerMatchWords => "Docker server match words",
-        SettingsField.DockerServerStopTimeoutSeconds => "Docker container stop timeout (s)",
-        SettingsField.DockerServerPostStopDelaySeconds => "Docker container post-stop delay (s)",
-        SettingsField.DockerServerReadyTimeoutSeconds => "Docker container ready timeout (s)",
+        SettingsField.DockerServerStopTimeoutSeconds => "Docker container stop timeout",
+        SettingsField.DockerServerPostStopDelaySeconds => "Docker container post-stop delay",
+        SettingsField.DockerServerReadyTimeoutSeconds => "Docker container ready timeout",
         SettingsField.DockerServerOneAtATime => "Docker containers one at a time",
         SettingsField.DockerServerStopOnExit => "Docker containers stop on exit",
         SettingsField.ObsidianAllowDelete => "Allow delete (.trash)",   // "Obsidian allow delete" until 2026-09-23 (the user's call: the row says where a delete goes); "Obsidian allow delete (.trash)" until 2026-12-12 (the user's ask)
@@ -3176,7 +3208,7 @@ internal sealed partial class SettingsMenu
         SettingsField.HuggingFaceTools => "Hugging Face tools",   // the brand's two words, as "Hugging Face API key" (2026-12-05)
         SettingsField.HuggingFaceApiKey => "Access token",   // "Hugging Face API key" until 2026-12-12 (the user's ask)
         SettingsField.WebSearchMaxResults => "Search max results",   // "Web search max results" until 2026-12-12 (the user's ask)
-        SettingsField.WebDownloadMaxMegabytes => "Download max (MB)",   // "Web download max (MB)" until 2026-12-12 (the user's ask)
+        SettingsField.WebDownloadMaxMegabytes => "Download max",   // "Web download max (MB)" until 2026-12-12 (the user's ask)
         SettingsField.TtsVoicePreview => "TTS voice preview",
         SettingsField.FileTools => "File tools",
         SettingsField.ImageTools => "Image tools",
@@ -3193,9 +3225,9 @@ internal sealed partial class SettingsMenu
         SettingsField.CommandEditor => "Command editor",
         SettingsField.FileDeletesToRecycleBin => "Delete to " + Files.FileText.RecycleBinName,   // "File deletes to …" until 2026-12-12 (the user's ask)
         SettingsField.FileCheckpoints => "Checkpoints",   // "File checkpoints" until 2026-12-12 (the user's ask)
-        SettingsField.FileCheckpointKeepDays => "Checkpoints keep (days)",   // "File checkpoints keep (days)" until 2026-12-12 (the user's ask)
-        SettingsField.FileCheckpointMaxMegabytes => "Checkpoints max (MB)",   // "File checkpoints max (MB)" until 2026-12-12 (the user's ask)
-        SettingsField.FileCheckpointLargestFileMegabytes => "Checkpoints per file (MB)",   // "File checkpoints per file (MB)" until 2026-12-12 (the user's ask)
+        SettingsField.FileCheckpointKeepDays => "Checkpoints keep",   // "File checkpoints keep (days)" until 2026-12-12 (the user's ask)
+        SettingsField.FileCheckpointMaxMegabytes => "Checkpoints max",   // "File checkpoints max (MB)" until 2026-12-12 (the user's ask)
+        SettingsField.FileCheckpointLargestFileMegabytes => "Checkpoints per file",   // "File checkpoints per file (MB)" until 2026-12-12 (the user's ask)
         SettingsField.NetworkTools => "Network tools",
         SettingsField.NetworkToolsReach => "Network tools reach",
         SettingsField.NetworkMaxHostsPerTurn => "Max hosts per turn",   // "Network tools max hosts per turn" until 2026-12-12 (the user's ask)
@@ -3231,10 +3263,10 @@ internal sealed partial class SettingsMenu
         SettingsField.EmbeddedBackend => "Embedded backend",
         SettingsField.EmbeddedContextSize => "Embedded context length",
         SettingsField.EmbeddedGpuLayers => "Embedded GPU layers",
-        SettingsField.EmbeddedVramBudget => "Embedded VRAM budget (%)",
+        SettingsField.EmbeddedVramBudget => "Embedded VRAM budget",
         SettingsField.EmbeddedVramOnly => "Embedded VRAM only",
         SettingsField.EmbeddedHfDownloadType => "Embedded download mode",
-        SettingsField.EmbeddedIdleUnloadMinutes => "Embedded idle unload (min)",
+        SettingsField.EmbeddedIdleUnloadMinutes => "Embedded idle unload",
         SettingsField.EmbeddedVision => "Embedded vision",
         SettingsField.EmbeddedLlmServer => "Embedded servers enabled",
         SettingsField.EmbeddedDrafter => "Embedded drafter",
@@ -3269,7 +3301,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ReflectionWindow => "Window",   // "Reflection window" until 2026-12-12 (the user's ask)
         SettingsField.ReflectionMinToolCalls => "Tool-call threshold",   // "Reflection tool-call threshold" until 2026-12-12 (the user's ask); 2026-11-28 ("Reflection min tool calls" until then: "min" read as minutes beside the cooldown)
         SettingsField.ReflectionMaxRequests => "Max requests",   // "Reflection max requests" until 2026-12-12 (the user's ask)
-        SettingsField.ReflectionCooldownMinutes => "Cooldown (min)",   // "Reflection cooldown (min)" until 2026-12-12 (the user's ask)
+        SettingsField.ReflectionCooldownMinutes => "Cooldown",   // "Reflection cooldown (min)" until 2026-12-12 (the user's ask)
         SettingsField.ReflectionCooldownMode => "Cooldown mode",   // "Reflection cooldown mode" until 2026-12-12 (the user's ask)
         SettingsField.ReflectionMode => "Writes",   // "Reflection writes" until 2026-12-12 (the user's ask); 2026-11-28, the user's pick ("Reflection mode", the user's name, from 2026-10-16)
         SettingsField.ReflectionConfirmMode => "Confirm mode",   // "Reflection confirm mode" until 2026-12-12 (the user's ask), the user's name (2026-10-12)
@@ -3310,7 +3342,7 @@ internal sealed partial class SettingsMenu
         SettingsField.PrivatePictures => "Private pictures",
         SettingsField.PrivateDeletes => "Private deletes",
         SettingsField.PrivateLearning => "Private learning",
-        SettingsField.SessionRetentionDays => "Retention (days)",   // "Session retention (days)" until 2026-12-12 (the user's ask)
+        SettingsField.SessionRetentionDays => "Retention",   // "Session retention (days)" until 2026-12-12 (the user's ask)
         SettingsField.SessionSearchMaxResults => "Session search max results",
         SettingsField.SessionTool => "Session tools",   // "Session tool" until 2026-11-21 (the user's name, as Clock tools and Timer tools)
         _ => field.ToString(),
@@ -3340,8 +3372,8 @@ internal sealed partial class SettingsMenu
                 : SelfHostedUrlValue(data) ?? data.LlmUrl,
             SettingsField.LlmModel => string.IsNullOrWhiteSpace(data.LlmModel) ? FirstListedLabel : data.LlmModel,
             SettingsField.LlmServers => LlmServersValue(data.LlmServers),
-            SettingsField.LlmRequestTimeoutSeconds => Seconds(data.LlmRequestTimeoutSeconds),
-            SettingsField.LlmTurnTimeoutSeconds => Seconds(data.LlmTurnTimeoutSeconds),
+            SettingsField.LlmRequestTimeoutSeconds => SecondsValue(data.LlmRequestTimeoutSeconds),
+            SettingsField.LlmTurnTimeoutSeconds => SecondsValue(data.LlmTurnTimeoutSeconds),
             SettingsField.LlmContextLength => data.LlmContextLength > 0 ? Tokens(data.LlmContextLength) : DetectedContextLengthLabel,
             SettingsField.TtsHttpUrl => string.IsNullOrWhiteSpace(data.TtsHttpUrl) ? NoTtsUrlLabel : data.TtsHttpUrl,
             SettingsField.TtsVoice => data.TtsVoice,
@@ -3360,10 +3392,10 @@ internal sealed partial class SettingsMenu
             SettingsField.ScreenAsk => data.ScreenAsk,
             SettingsField.ScreenPreview => OnOff(data.ScreenPreview),
             SettingsField.ScreenKeepInSessions => OnOff(data.ScreenKeepInSessions),
-            SettingsField.CameraWatchSeconds => Seconds(data.CameraWatchSeconds),
-            SettingsField.CameraWatchThreshold => data.CameraWatchThreshold.ToString(CultureInfo.InvariantCulture) + "%",
+            SettingsField.CameraWatchSeconds => SecondsValue(data.CameraWatchSeconds),
+            SettingsField.CameraWatchThreshold => Percent(data.CameraWatchThreshold),
             SettingsField.CameraWatchUnprompted => OnOff(data.CameraWatchUnprompted),
-            SettingsField.CameraWatchMinGapSeconds => Seconds(data.CameraWatchMinGapSeconds),
+            SettingsField.CameraWatchMinGapSeconds => SecondsValue(data.CameraWatchMinGapSeconds),
             SettingsField.BotChatCamera => OnOff(data.BotChatCamera),
             SettingsField.BotChatRecentContext => OnOff(data.BotChatRecentContext),
             SettingsField.SttWake => OnOff(data.SttWake),
@@ -3388,7 +3420,7 @@ internal sealed partial class SettingsMenu
             SettingsField.LlmMaxTurns => data.LlmMaxTurns > 0 ? Turns(data.LlmMaxTurns) : LlmMaxTurnsAutoLabel,
             SettingsField.LlmToolCompactType => data.LlmToolCompactType,
             SettingsField.LlmPictureKeep => data.LlmPictureKeep > 0 ? ComfyPictures(data.LlmPictureKeep) : NoCapLabel,
-            SettingsField.LlmPictureMegabytes => data.LlmPictureMegabytes > 0 ? data.LlmPictureMegabytes.ToString(CultureInfo.InvariantCulture) + " MB" : NoCapLabel,
+            SettingsField.LlmPictureMegabytes => data.LlmPictureMegabytes > 0 ? Megabytes(data.LlmPictureMegabytes) : NoCapLabel,
             SettingsField.LlmMaxToolIterations => RoundTrips(data.LlmMaxToolIterations),
             SettingsField.PlanGapPasses => GapPasses(data.PlanGapPasses),
             SettingsField.PlanGapCleanPasses => GapPasses(data.PlanGapCleanPasses),
@@ -3475,11 +3507,11 @@ internal sealed partial class SettingsMenu
             SettingsField.ShellIsolationNetwork => data.ShellIsolationNetwork,
             SettingsField.ShellIsolationReadFolders => Folders(data.ShellIsolationReadFolders.Count),
             SettingsField.ShellDefault => data.ShellDefault,
-            SettingsField.ShellTimeoutSeconds => Seconds(data.ShellTimeoutSeconds),
-            SettingsField.ShellForegroundCapSeconds => Seconds(data.ShellForegroundCapSeconds),
+            SettingsField.ShellTimeoutSeconds => SecondsValue(data.ShellTimeoutSeconds),
+            SettingsField.ShellForegroundCapSeconds => SecondsValue(data.ShellForegroundCapSeconds),
             SettingsField.ShellOutputMaxChars => Chars(data.ShellOutputMaxChars),
             SettingsField.ShellCodeLanguages => string.Join(", ", Shell.CodeLanguages.Resolve(data).Select(Shell.CodeLanguages.Name)),
-            SettingsField.ShellCodeTimeoutSeconds => Seconds(data.ShellCodeTimeoutSeconds),
+            SettingsField.ShellCodeTimeoutSeconds => SecondsValue(data.ShellCodeTimeoutSeconds),
             SettingsField.GitLibLogMaxCommits => Commits(data.GitLibLogMaxCommits),
             SettingsField.GitLibEmail => string.IsNullOrWhiteSpace(data.GitLibEmail) ? NoGitIdentityLabel : data.GitLibEmail,
             SettingsField.GitLibName => string.IsNullOrWhiteSpace(data.GitLibName) ? NoGitIdentityLabel : data.GitLibName,
@@ -3507,14 +3539,14 @@ internal sealed partial class SettingsMenu
             SettingsField.HomeAssistantTest => HomeAssistantTestLabel,
             SettingsField.HomeAssistantActionPolicy => HomeAssistant.HaPolicy.Resolve(data.HomeAssistantActionPolicy),
             SettingsField.HomeAssistantAssistAgent => string.IsNullOrWhiteSpace(data.HomeAssistantAssistAgent) ? DefaultAssistAgentLabel : data.HomeAssistantAssistAgent,
-            SettingsField.HomeAssistantTimeoutSeconds => Seconds(data.HomeAssistantTimeoutSeconds),
+            SettingsField.HomeAssistantTimeoutSeconds => SecondsValue(data.HomeAssistantTimeoutSeconds),
             SettingsField.PrintTools => OnOff(data.PrintTools),
             SettingsField.PrintActionPolicy => Printing.PrintPolicy.Resolve(data.PrintActionPolicy),
             SettingsField.PrintDefaultPrinter => string.IsNullOrWhiteSpace(data.PrintDefaultPrinter) ? WindowsDefaultPrinterLabel : data.PrintDefaultPrinter,
             SettingsField.PrintFontSize => data.PrintFontSize.ToString(CultureInfo.InvariantCulture) + " pt",
             SettingsField.PdfEngine => Pdf.PdfEngine.Resolve(data.PdfEngine),
             SettingsField.ComfyUrl => string.IsNullOrWhiteSpace(data.ComfyUrl) ? NoComfyUrlLabel : data.ComfyUrl,
-            SettingsField.ComfyTimeoutSeconds => Seconds(data.ComfyTimeoutSeconds),
+            SettingsField.ComfyTimeoutSeconds => SecondsValue(data.ComfyTimeoutSeconds),
             SettingsField.ComfyMaxPicturesPerCall => ComfyPictures(data.ComfyMaxPicturesPerCall),
             SettingsField.ComfyReinforceNegatives => OnOff(data.ComfyReinforceNegatives),
             SettingsField.ComfyShowPrompts => OnOff(data.ComfyShowPrompts),
@@ -3529,7 +3561,7 @@ internal sealed partial class SettingsMenu
             SettingsField.BotChatImg2ImgMode => data.BotChatImg2ImgMode,
             SettingsField.BotChatImageAsync => OnOff(data.BotChatImageAsync),
             SettingsField.BotChatNonTtsDelaySeconds => SecondsLabel(data.BotChatNonTtsDelaySeconds),
-            SettingsField.BotChatMaxTurns => data.BotChatMaxTurns == 0 ? BotChatNoLimitLabel : data.BotChatMaxTurns.ToString(CultureInfo.InvariantCulture),
+            SettingsField.BotChatMaxTurns => data.BotChatMaxTurns == 0 ? BotChatNoLimitLabel : Turns(data.BotChatMaxTurns),
             SettingsField.BotChatLimitedTools => LimitedNamesValue(data.BotChatLimitedTools),
             SettingsField.BotChatVision => OnOff(data.BotChatVision),
             SettingsField.BotChatLimitedSkills => LimitedNamesValue(data.BotChatLimitedSkills),
@@ -3537,65 +3569,65 @@ internal sealed partial class SettingsMenu
             SettingsField.BotChatMemoryMode => data.BotChatMemoryMode,
             SettingsField.ComfyWorkflowsOffered => ComfyWorkflowsValue(data.ComfyWorkflowsOffered, InstalledComfyWorkflows(profileDirectory)),
             SettingsField.ComfyTest => ComfyTestConnectionLabel,
-            SettingsField.SqlConnectionsOffered => SqlOfferedValue(data.SqlConnectionsOffered, Sql.SqlConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
+            SettingsField.SqlConnectionsOffered => OfferedRowValue(SqlOfferedValue(data.SqlConnectionsOffered, Sql.SqlConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory)))),
             SettingsField.SqlPercentMention => OnOff(data.SqlPercentMention),
             SettingsField.SqlQueryMaxRows => SqlRows(data.SqlQueryMaxRows),
-            SettingsField.SqlQueryTimeoutSeconds => Seconds(data.SqlQueryTimeoutSeconds),
+            SettingsField.SqlQueryTimeoutSeconds => SecondsValue(data.SqlQueryTimeoutSeconds),
             SettingsField.QueryResultMaxChars => Chars(data.QueryResultMaxChars),
             SettingsField.OracleTools => OnOff(data.OracleTools),
             SettingsField.OracleMode => data.OracleMode,
             SettingsField.OracleStatementsAllowed => WriteStatementsValue(data.OracleStatementsAllowed, data.OracleMode),
-            SettingsField.OracleConnectionsOffered => OracleOfferedValue(data.OracleConnectionsOffered, Oracle.OracleConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
+            SettingsField.OracleConnectionsOffered => OfferedRowValue(OracleOfferedValue(data.OracleConnectionsOffered, Oracle.OracleConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory)))),
             SettingsField.OraclePercentMention => OnOff(data.OraclePercentMention),
             SettingsField.OracleQueryMaxRows => SqlRows(data.OracleQueryMaxRows),
-            SettingsField.OracleQueryTimeoutSeconds => Seconds(data.OracleQueryTimeoutSeconds),
+            SettingsField.OracleQueryTimeoutSeconds => SecondsValue(data.OracleQueryTimeoutSeconds),
             SettingsField.MySqlTools => OnOff(data.MySqlTools),
             SettingsField.MySqlMode => data.MySqlMode,
             SettingsField.MySqlStatementsAllowed => WriteStatementsValue(data.MySqlStatementsAllowed, data.MySqlMode),
-            SettingsField.MySqlConnectionsOffered => MySqlOfferedValue(data.MySqlConnectionsOffered, MySql.MySqlConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
+            SettingsField.MySqlConnectionsOffered => OfferedRowValue(MySqlOfferedValue(data.MySqlConnectionsOffered, MySql.MySqlConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory)))),
             SettingsField.MySqlPercentMention => OnOff(data.MySqlPercentMention),
             SettingsField.MySqlQueryMaxRows => SqlRows(data.MySqlQueryMaxRows),
-            SettingsField.MySqlQueryTimeoutSeconds => Seconds(data.MySqlQueryTimeoutSeconds),
+            SettingsField.MySqlQueryTimeoutSeconds => SecondsValue(data.MySqlQueryTimeoutSeconds),
             SettingsField.SqliteTools => OnOff(data.SqliteTools),
             SettingsField.SqliteMode => data.SqliteMode,
             SettingsField.SqliteStatementsAllowed => SqliteStatementsValue(data.SqliteStatementsAllowed, data.SqliteMode),
-            SettingsField.SqliteDatabasesOffered => SqliteOfferedValue(data.SqliteDatabasesOffered, Sqlite.SqliteConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
+            SettingsField.SqliteDatabasesOffered => OfferedRowValue(SqliteOfferedValue(data.SqliteDatabasesOffered, Sqlite.SqliteConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory)))),
             SettingsField.SqliteSandboxFiles => OnOff(data.SqliteSandboxFiles),
             SettingsField.SqlitePercentMention => OnOff(data.SqlitePercentMention),
             SettingsField.SqliteQueryMaxRows => SqlRows(data.SqliteQueryMaxRows),
-            SettingsField.SqliteQueryTimeoutSeconds => Seconds(data.SqliteQueryTimeoutSeconds),
+            SettingsField.SqliteQueryTimeoutSeconds => SecondsValue(data.SqliteQueryTimeoutSeconds),
             SettingsField.DuckDbTools => OnOff(data.DuckDbTools),
             SettingsField.DuckDbMode => data.DuckDbMode,
             SettingsField.DuckDbStatementsAllowed => DuckDbStatementsValue(data.DuckDbStatementsAllowed, data.DuckDbMode),
-            SettingsField.DuckDbDatabasesOffered => DuckDbOfferedValue(data.DuckDbDatabasesOffered, DuckDb.DuckDbConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
+            SettingsField.DuckDbDatabasesOffered => OfferedRowValue(DuckDbOfferedValue(data.DuckDbDatabasesOffered, DuckDb.DuckDbConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory)))),
             SettingsField.DuckDbSandboxFiles => OnOff(data.DuckDbSandboxFiles),
             SettingsField.DuckDbPercentMention => OnOff(data.DuckDbPercentMention),
             SettingsField.DuckDbQueryMaxRows => SqlRows(data.DuckDbQueryMaxRows),
-            SettingsField.DuckDbQueryTimeoutSeconds => Seconds(data.DuckDbQueryTimeoutSeconds),
+            SettingsField.DuckDbQueryTimeoutSeconds => SecondsValue(data.DuckDbQueryTimeoutSeconds),
             SettingsField.PostgresTools => OnOff(data.PostgresTools),
             SettingsField.PostgresMode => data.PostgresMode,
             SettingsField.PostgresStatementsAllowed => WriteStatementsValue(data.PostgresStatementsAllowed, data.PostgresMode),
-            SettingsField.PostgresConnectionsOffered => PostgresOfferedValue(data.PostgresConnectionsOffered, Postgres.PostgresConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
+            SettingsField.PostgresConnectionsOffered => OfferedRowValue(PostgresOfferedValue(data.PostgresConnectionsOffered, Postgres.PostgresConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory)))),
             SettingsField.PostgresPercentMention => OnOff(data.PostgresPercentMention),
             SettingsField.PostgresQueryMaxRows => SqlRows(data.PostgresQueryMaxRows),
-            SettingsField.PostgresQueryTimeoutSeconds => Seconds(data.PostgresQueryTimeoutSeconds),
+            SettingsField.PostgresQueryTimeoutSeconds => SecondsValue(data.PostgresQueryTimeoutSeconds),
             SettingsField.UncTools => OnOff(data.UncTools),
             SettingsField.UncWrites => OnOff(data.UncWrites),
-            SettingsField.UncSharesOffered => UncOfferedValue(data.UncSharesOffered, Unc.UncConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
+            SettingsField.UncSharesOffered => OfferedRowValue(UncOfferedValue(data.UncSharesOffered, Unc.UncConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory)))),
             SettingsField.UncStarMention => OnOff(data.UncStarMention),
             SettingsField.DockerTools => OnOff(data.DockerTools),
             SettingsField.EventLogTools => OnOff(data.EventLogTools),
-            SettingsField.EventLogComputersOffered => EventLogOfferedValue(data.EventLogComputersOffered, EventLog.EventLogConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory))) + OfferedSuffix,
-            SettingsField.EventLogMaxEvents => data.EventLogMaxEvents.ToString(CultureInfo.InvariantCulture),
-            SettingsField.EventLogScanLimit => data.EventLogScanLimit.ToString(CultureInfo.InvariantCulture),
+            SettingsField.EventLogComputersOffered => OfferedRowValue(EventLogOfferedValue(data.EventLogComputersOffered, EventLog.EventLogConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory)))),
+            SettingsField.EventLogMaxEvents => Events(data.EventLogMaxEvents),
+            SettingsField.EventLogScanLimit => Events(data.EventLogScanLimit),
             SettingsField.DockerWrites => OnOff(data.DockerWrites),
             SettingsField.DockerEnginePipe => OperatingSystem.IsMacOS() ? Docker.DockerSocket.RowValue(data.DockerEnginePipe) : Docker.DockerPipe.Display(data.DockerEnginePipe),
             SettingsField.DockerServers => OnOff(data.DockerServers),
             SettingsField.DockerServerContainers => DockerServerContainersValue(data.DockerServerContainers),
             SettingsField.DockerServerMatchWords => DockerServerWordsValue(data.DockerServerMatchWords),
-            SettingsField.DockerServerStopTimeoutSeconds => Seconds(data.DockerServerStopTimeoutSeconds),
-            SettingsField.DockerServerPostStopDelaySeconds => Seconds(data.DockerServerPostStopDelaySeconds),
-            SettingsField.DockerServerReadyTimeoutSeconds => Seconds(data.DockerServerReadyTimeoutSeconds),
+            SettingsField.DockerServerStopTimeoutSeconds => SecondsValue(data.DockerServerStopTimeoutSeconds),
+            SettingsField.DockerServerPostStopDelaySeconds => SecondsValue(data.DockerServerPostStopDelaySeconds),
+            SettingsField.DockerServerReadyTimeoutSeconds => SecondsValue(data.DockerServerReadyTimeoutSeconds),
             SettingsField.DockerServerOneAtATime => OnOff(data.DockerServerOneAtATime),
             SettingsField.DockerServerStopOnExit => OnOff(data.DockerServerStopOnExit),
             SettingsField.ObsidianVault => string.IsNullOrWhiteSpace(data.ObsidianVault) ? NoObsidianVaultLabel : data.ObsidianVault,
@@ -3616,7 +3648,7 @@ internal sealed partial class SettingsMenu
             SettingsField.ImageEditMode => Images.ImageWords.EditModeName(data.ImageEditMode),
             SettingsField.ImageEditOutputFolder => string.IsNullOrWhiteSpace(data.ImageEditOutputFolder) ? ImageEditBesideLabel : data.ImageEditOutputFolder,
             SettingsField.McpServers => OnOff(data.McpServers),
-            SettingsField.McpConnectTimeoutSeconds => Seconds(data.McpConnectTimeoutSeconds),
+            SettingsField.McpConnectTimeoutSeconds => SecondsValue(data.McpConnectTimeoutSeconds),
             SettingsField.WebBrowserNetworkMode => data.WebBrowserNetworkMode,
             SettingsField.WebSearxngUrl => string.IsNullOrWhiteSpace(data.WebSearxngUrl) ? NoSearxngUrlLabel : data.WebSearxngUrl,
             SettingsField.WebMetasearchEngines => MetasearchEnginesValue(data.WebMetasearchEngines),
@@ -3850,7 +3882,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>How the menu shows <see cref="AppSettingsData.SqlQueryMaxRows"/>.</summary>
-    public static string SqlRows(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " row" : " rows");
+    public static string SqlRows(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " row" : " rows");
 
     /// <summary>The settings-menu wording for a bad <see cref="SettingsField.SqlQueryMaxRows"/>. Pinned.</summary>
     public static readonly string SqlQueryMaxRowsRangeError =
@@ -3953,7 +3985,7 @@ internal sealed partial class SettingsMenu
     public static string LlmApiKeyPlainWarning(string reason) => $"The server's key was saved unencrypted: {reason}.";
 
     /// <summary>How the menu shows <see cref="AppSettingsData.AdvisorCallsPerTurn"/> (the Claude Code advisor tool's cap's until 2026-10-10). Pinned.</summary>
-    public static string AdvisorCalls(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " call" : " calls");
+    public static string AdvisorCalls(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " call" : " calls");
 
     /// <summary>How the menu shows an empty <see cref="AppSettingsData.HomeAssistantUrl"/> (2026-09-28): no server, so no Home Assistant tool. Pinned.</summary>
     public const string NoHomeAssistantUrlLabel = "(not set)";
@@ -4040,7 +4072,7 @@ internal sealed partial class SettingsMenu
     public const string ComfyUrlError = "must be an http or https URL (http://host:8188), or empty";
 
     /// <summary>How the menu shows <see cref="AppSettingsData.ComfyMaxPicturesPerCall"/>. Pinned.</summary>
-    public static string ComfyPictures(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " picture" : " pictures");
+    public static string ComfyPictures(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " picture" : " pictures");
 
     /// <summary>The settings-menu wording for a bad <see cref="SettingsField.ComfyMaxPicturesPerCall"/>. Pinned.</summary>
     public static readonly string ComfyMaxPicturesRangeError =
@@ -4175,7 +4207,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>The checklists' hint (the code-languages list's first; A and N since 2026-09-29, <see cref="ChecklistButtons"/>). Pinned.</summary>
-    public const string ToggleKeys = "Enter / Space = on or off · a = all · n = none · Esc = back";
+    public const string ToggleKeys = "Enter / Space = on/off · a = all · n = none · Esc = back";
 
     /// <summary>
     /// <see cref="ToggleKeys"/> on a row that can't be flipped (2026-12-04, the user's ask: the police jurisdiction's Paths and Trusted files):
@@ -4227,14 +4259,14 @@ internal sealed partial class SettingsMenu
     private const int DefaultsIndex = 2;
 
     /// <summary>The hint of a checklist with a default: <see cref="ToggleKeys"/> with D (2026-09-29, Show toolbar's; SQLite statements allowed's since 2026-10-05). Pinned.</summary>
-    public const string DefaultToggleKeys = "Enter / Space = on or off · a = all · n = none · d = default · Esc = back";
+    public const string DefaultToggleKeys = "Enter / Space = on/off · a = all · n = none · d = default · Esc = back";
 
     /// <summary>
     /// Show toolbar's hint (2026-10-12, the user's ask: the home bar picker's move keys on this checklist): <see cref="DefaultToggleKeys"/>
     /// with the move. Shift+Home/End (to the top or the bottom) and Delete (unchecks) work too, but the hint leaves them out to stay
     /// on one row of a 120-cell window; the docs and <c>neon_help</c> name them. Pinned.
     /// </summary>
-    public const string ToolbarToggleKeys = "Space = on or off · Shift+↑↓ = move · Shift+←→ = side · + = divider · a = all · n = none · d = default · Esc = back";   // the side since 2026-10-13 (the user's ask: pinned left or right); + = divider later that day, Enter left unnamed to keep one row
+    public const string ToolbarToggleKeys = "Space = on/off · Shift+↑/↓ = move · Shift+←/→ = side · + = divider · a = all · n = none · d = default · Esc = back";   // the side since 2026-10-13 (the user's ask: pinned left or right); + = divider later that day, Enter left unnamed to keep one row
 
     /// <summary>The Tool bar checklist's fourth title-row button (2026-10-13, the user's ask: dividers on the tool bar): a new divider after the cursor's item. Pinned.</summary>
     public const string DividerButton = "+ divider";
@@ -4271,13 +4303,13 @@ internal sealed partial class SettingsMenu
     /// default); they went on 2026-10-12, and since 2026-10-14 (the user's ask) one button after default steps through them
     /// (<see cref="PerfBarMode.LookButton"/>, <c>l = look</c>), as the Queue pane's mode button does. Pinned.
     /// </summary>
-    public const string PerfBarToggleKeys = "Space = on or off · Shift+↑↓ = move · Shift+←→ = side · a = all · n = none · d = default · l = look · Esc = back";   // Enter left unnamed since the look came (2026-10-14), to keep one row, as the tool bar's   // the side since later on 2026-10-13 (the user's ask: pinned left, center or right)
+    public const string PerfBarToggleKeys = "Space = on/off · Shift+↑/↓ = move · Shift+←/→ = side · a = all · n = none · d = default · l = look · Esc = back";   // Enter left unnamed since the look came (2026-10-14), to keep one row, as the tool bar's   // the side since later on 2026-10-13 (the user's ask: pinned left, center or right)
 
     /// <summary>The Hint bar checklist's hint (2026-10-12): the toolbar's keys, the same string until the tool bar's dividers (2026-10-13). Pinned.</summary>
-    public const string StatusBarToggleKeys = "Enter / Space = on or off · Shift+↑↓ = move · Shift+←→ = side · a = all · n = none · d = default · Esc = back";
+    public const string StatusBarToggleKeys = "Enter / Space = on/off · Shift+↑/↓ = move · Shift+←/→ = side · a = all · n = none · d = default · Esc = back";
 
     /// <summary>The Toolbar order page's hint (2026-10-12): the move keys and default, nothing to check. Pinned.</summary>
-    public const string BarOrderKeys = "Shift+↑↓ = move · Shift+Home/End = top or bottom · d = default · Esc = back";
+    public const string BarOrderKeys = "Shift+↑/↓ = move · Shift+Home/End = top or bottom · d = default · Esc = back";
 
     /// <summary>The Toolbar order page's title row (2026-10-12, the user's ask: a way back to the default order on the page): <see cref="DefaultsButton"/> alone, index 0.</summary>
     public static readonly IReadOnlyList<MenuButton> BarOrderButtons = [new(DefaultsButton, DefaultsKey)];
@@ -4583,11 +4615,14 @@ internal sealed partial class SettingsMenu
     /// <summary>What a manager row's count ends with ("2 of 3 offered", 2026-11-27), which the offered button leaves off.</summary>
     public const string OfferedSuffix = " offered";
 
+    /// <summary>A list's value on its row (2026-12-20): <c>2 of 4 offered</c>, <c>none of 3 offered</c>, or <see cref="EmptyListLabel"/> when its file holds nothing to offer. Pure.</summary>
+    internal static string OfferedRowValue(string count) => string.Equals(count, "none of 0", StringComparison.Ordinal) ? EmptyListLabel : count + OfferedSuffix;
+
     /// <summary>
     /// The offered button's title: <see cref="OfferedButton"/> with the offered row's own value, <c>☑  offered (2 of 5)</c> or
-    /// <c>☑  offered (none of 3)</c>. Pinned.
+    /// <c>☑  offered (none of 3)</c>, or <c>☑  offered (none)</c> with nothing in the file. Pinned.
     /// </summary>
-    public static string OfferedTitle(string value) => OfferedButton + " (" + value + ")";
+    public static string OfferedTitle(string value) => OfferedButton + " " + (value == EmptyListLabel ? value : "(" + value + ")");   // an empty list's value has its parentheses
 
     /// <summary>The key that is <see cref="OfferedButton"/>.</summary>
     public const char OfferedKey = 'o';
@@ -4745,9 +4780,9 @@ internal sealed partial class SettingsMenu
     public static string MidTurnUsageLabel(string name) =>
         Markup.Escape(name.PadRight(11)) + Theme.DimMarkup(MidTurnUsageMode.Describe(name));
 
-    /// <summary>One row of the STT-destination picker (2026-10-02): the mode and its hint (padded to six: <c>draft</c> is five). Pinned.</summary>
+    /// <summary>One row of the STT-destination picker (2026-10-02): the mode and its hint (padded to seven: <c>draft</c> is five). Pinned.</summary>
     public static string SttDestinationLabel(string name) =>
-        Markup.Escape(name.PadRight(6)) + Theme.DimMarkup(SttDestinationMode.Describe(name));
+        Markup.Escape(name.PadRight(7)) + Theme.DimMarkup(SttDestinationMode.Describe(name));
 
     /// <summary>One row of the botchat-image-mode picker: the mode and its hint (padded to eleven: <c>autonomous</c> is ten). Pinned.</summary>
     public static string BotChatImageModeLabel(string name) =>
@@ -5026,6 +5061,24 @@ internal sealed partial class SettingsMenu
         _ => "",
     };
 
+    /// <summary>The unit a number row is typed in, for the plain console's prompt (2026-12-20: the rows' names carried it until then); null for none. Pure.</summary>
+    public static string? UnitOf(SettingsField field) => field switch
+    {
+        SettingsField.TtsVoiceMix or SettingsField.SttInterruptEchoGuard or SettingsField.CameraWatchThreshold or SettingsField.LlmAutoCompactPercent or SettingsField.EmbeddedVramBudget => "%",
+        SettingsField.SttInterruptConfirmMs => "ms",
+        SettingsField.LlmPictureMegabytes or SettingsField.WebDownloadMaxMegabytes or SettingsField.FileCheckpointMaxMegabytes or SettingsField.FileCheckpointLargestFileMegabytes => "MB",
+        SettingsField.FileCheckpointKeepDays or SettingsField.SessionRetentionDays => "days",
+        SettingsField.EmbeddedIdleUnloadMinutes or SettingsField.ReflectionCooldownMinutes => "minutes",
+        SettingsField.PrintFontSize => "pt",
+        SettingsField.LlmRequestTimeoutSeconds or SettingsField.LlmTurnTimeoutSeconds or SettingsField.CameraWatchSeconds or SettingsField.CameraWatchMinGapSeconds
+            or SettingsField.McpConnectTimeoutSeconds or SettingsField.ShellTimeoutSeconds or SettingsField.ShellForegroundCapSeconds or SettingsField.ShellCodeTimeoutSeconds
+            or SettingsField.HomeAssistantTimeoutSeconds or SettingsField.ComfyTimeoutSeconds or SettingsField.BotChatNonTtsDelaySeconds or SettingsField.RalphLoopCheckTimeoutSeconds
+            or SettingsField.SqlQueryTimeoutSeconds or SettingsField.OracleQueryTimeoutSeconds or SettingsField.MySqlQueryTimeoutSeconds or SettingsField.SqliteQueryTimeoutSeconds
+            or SettingsField.DuckDbQueryTimeoutSeconds or SettingsField.PostgresQueryTimeoutSeconds or SettingsField.DockerServerStopTimeoutSeconds
+            or SettingsField.DockerServerPostStopDelaySeconds or SettingsField.DockerServerReadyTimeoutSeconds => "seconds",
+        _ => null,
+    };
+
     /// <summary>One menu row as markup: padded name, the value, and the override note when there is one.</summary>
     public static string FieldLabel(SettingsField field, AppSettingsData data, string profileDirectory, string? overriddenBy) =>
         FieldLabel(field, data, profileDirectory, overriddenBy, LabelWidth);
@@ -5036,7 +5089,11 @@ internal sealed partial class SettingsMenu
         // A value that is not the default reads in the secondary accent (2026-10-04, the UI review; the footer says so in words). Shell policy's and
         // Shell police's value wear the toolbar's glyph ahead of it (2026-12-02, ValueGlyph).
         string value = FieldValue(field, data, profileDirectory, locatedBrowser);
-        string row = Markup.Escape((name ?? FieldName(field)).PadRight(width) + Glyphed(ValueGlyph(field, value))) + Theme.ColorMarkup(changed ? Theme.Secondary : Theme.Ink, value);
+        // What Enter does, or the default folder's path, is no value of the user's (2026-12-20): dim, as the path beside Profile is.
+        bool aside = field is SettingsField.HomeAssistantTest or SettingsField.ComfyTest or SettingsField.ShoppingList or SettingsField.ShoppingStores
+            || (field == SettingsField.WorkingDirectory && string.IsNullOrWhiteSpace(data.WorkingDirectory));
+        string row = Markup.Escape((name ?? FieldName(field)).PadRight(width) + Glyphed(ValueGlyph(field, value)))
+            + (aside && !changed ? Theme.DimMarkup(value) : Theme.ColorMarkup(changed ? Theme.Secondary : Theme.Ink, value));
         return overriddenBy is null ? row : row + Theme.DimMarkup($"  (overridden by {overriddenBy})");
     }
 
@@ -5484,11 +5541,12 @@ internal sealed partial class SettingsMenu
         for (int s = 0; s < tabs.Length; s++)
         {
             var held = StripTabs[s];
+            int groupWidth = GroupWidth(held.Select(t => (TabTitles[(int)t], ShownTabFields((int)t, vis))), shortNames: true);
             tabs[s] = held.Count == 1
-                ? Leaf(held[0])
+                ? Leaf(held[0], groupWidth)
                 : new MenuTab(StripTitles[s], [])
                 {
-                    SubTabs = held.Select(Leaf).ToList(),
+                    SubTabs = held.Select(t => Leaf(t, groupWidth)).ToList(),
                     Sub = s == at ? shown : Math.Clamp(_stripSubs[s], 0, held.Count - 1),
                     Badge = ChangedBadge(held.Sum(t => TabFields[(int)t].Count(f => IsChanged(f, saved, _settings.ProfileDirectory)))),
                 };
@@ -5501,7 +5559,7 @@ internal sealed partial class SettingsMenu
         };
 
         // A letter typed on a tab starts the settings search (2026-10-04): the tab's filter, never shown, hands it over. Each tab says its own rows under the list.
-        MenuTab Leaf(SettingsTab t) => FieldsTab(TabTitles[(int)t], ShownTabFields((int)t, vis), saved, profile, TabSections.GetValueOrDefault(t), shortNames: true) with
+        MenuTab Leaf(SettingsTab t, int width) => FieldsTab(TabTitles[(int)t], ShownTabFields((int)t, vis), saved, profile, TabSections.GetValueOrDefault(t), shortNames: true, width) with
         {
             Filter = "",
             Hint = t == SettingsTab.WebUi && WebUiPane is not null ? WebUiTabKeys : null,
@@ -5529,14 +5587,14 @@ internal sealed partial class SettingsMenu
     /// first row has an empty row before it (2026-12-02, the user's ask: spaced as <c>/tools</c>' Offered tab), no stop for the cursor; the
     /// row map is <see cref="SectionedRows"/>, which counts it the same way.
     /// </summary>
-    internal MenuTab FieldsTab(string title, IReadOnlyList<SettingsField> fields, AppSettingsData saved, string? profile = null, IReadOnlyList<(SettingsField First, string Title)>? sections = null, bool shortNames = false)
+    internal MenuTab FieldsTab(string title, IReadOnlyList<SettingsField> fields, AppSettingsData saved, string? profile = null, IReadOnlyList<(SettingsField First, string Title)>? sections = null, bool shortNames = false, int groupWidth = 0)
     {
         string? located = _locateBrowser("");
         // Short names (2026-10-04) only where every row carries the tab's title: a tab of /settings' own, never a /tools one,
         // whose "Web tools" or "Ask user" would be left a bare "Tools" or "User".
         // A tab that trims each row it can (2026-12-12, TrimsEachRow: Anthropic's API rows) needs no such rule; its other rows are drawn whole.
-        string? shortTab = shortNames && !KeepsWholeNames(title) && (TrimsEachRow(title) || fields.All(f => RowName(f, title) != FieldName(f))) ? title : null;
-        int width = LabelWidthOf(fields, shortTab);
+        string? shortTab = shortNames ? ShortTab(title, fields) : null;
+        int width = Math.Max(groupWidth, LabelWidthOf(fields, shortTab));
         var rows = new List<string>(fields.Count + (sections?.Count ?? 0));
         HashSet<int>? headings = null;
         foreach (var f in fields)
@@ -5559,6 +5617,17 @@ internal sealed partial class SettingsMenu
         string? badge = ChangedBadge(fields.Count(f => IsChanged(f, saved, _settings.ProfileDirectory)));
         return new MenuTab(title, rows) { Headings = headings, SpaceToggles = true, Badge = badge };
     }
+
+    // The tab whose title its rows drop, or null where they are drawn whole (FieldsTab's rule).
+    private static string? ShortTab(string title, IReadOnlyList<SettingsField> fields) =>
+        !KeepsWholeNames(title) && (TrimsEachRow(title) || fields.All(f => RowName(f, title) != FieldName(f))) ? title : null;
+
+    /// <summary>
+    /// The label column a group's tabs share (2026-12-20, the user's pick: the values stay put as one steps through the sub-tabs): the longest name any of
+    /// <paramref name="tabs"/> draws, short or whole as <see cref="FieldsTab"/> draws it. Pure.
+    /// </summary>
+    internal static int GroupWidth(IEnumerable<(string Title, IReadOnlyList<SettingsField> Fields)> tabs, bool shortNames = false) =>
+        tabs.Where(t => t.Fields.Count > 0).Select(t => LabelWidthOf(t.Fields, shortNames ? ShortTab(t.Title, t.Fields) : null)).DefaultIfEmpty(0).Max();
 
     /// <summary>
     /// A dim note after a row's value on the pane (2026-11-30), never part of <see cref="FieldValue"/>, so <see cref="IsChanged"/> and R never read it:
@@ -5753,7 +5822,8 @@ internal sealed partial class SettingsMenu
             return _pane.EditAsync(page with { Hint = EditKeys }, row, _input, initial, allowEmpty, cancellationToken);
         }
 
-        Flow.Notice(PromptTitle(FieldName(field), EditKeys));
+        // No band here to name the unit the value is typed in (2026-12-20).
+        Flow.Notice(PromptTitle(FieldName(field) + (UnitOf(field) is { } unit ? " (" + unit + ")" : ""), EditKeys));
         return _input.ReadAsync(initial, remember: false, allowEmpty: allowEmpty, cancellationToken: cancellationToken, escapeCancels: true);
     }
 
@@ -5900,8 +5970,8 @@ internal sealed partial class SettingsMenu
         return picked is { } i ? ids[i] : null;
     }
 
-    /// <summary>A model chosen saved (true when it changed), or <see cref="UnchangedNotice"/> for none.</summary>
-    public bool SaveModelChoice(string? id) => id is not null ? SaveModel(id) : Unchanged();
+    /// <summary>A model chosen saved (true when it changed), nothing said for none.</summary>
+    public bool SaveModelChoice(string? id) => id is not null ? SaveModel(id) : LeftAsIs();
 
     /// <summary>
     /// The footer under the model picker (2026-10-07, the user's ask: a long Hugging Face id is cut at the edge): the whole id, and whether it is the
@@ -6123,11 +6193,6 @@ internal sealed partial class SettingsMenu
             chosen = index is { } i && i >= 0 && i < order.Count ? servers[order[i]] : null;
         }
 
-        if (chosen is null && title == ServerTitle)
-        {
-            Unchanged();
-        }
-
         return chosen;
     }
 
@@ -6271,12 +6336,13 @@ internal sealed partial class SettingsMenu
         // heading says it, so the name stays. The context cells read with the marks, at the open and after a save.
         IReadOnlyList<string> plainLabels = [], headedLabels = [];
         bool stale = true;
-        // /server's hint drops Enter = choose for the room (2026-12-09, Item #19, as the catalog's does): Enter on a row is the given. With no
-        // embedded model listed, Alt+C alone, while the catalog's row is there (2026-12-10, the user's "keep Alt+C").
-        string Hint() => !embedded ? (catalogRow ? keys.Replace(" · Esc", " · Alt + " + NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.CatalogKey + " catalog · Esc", StringComparison.Ordinal) : keys)
-            : settings ? NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.ServerAltKeys(uncensoredListed, settings, catalogRow) + " · " + keys[keys.IndexOf("Esc", StringComparison.Ordinal)..]
-            : keys.Replace(" · Esc", " · " + NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.ServerAltKeys(uncensoredListed, settings) + " · Esc", StringComparison.Ordinal);
+        // /server's hint names Enter first, as every list's does (2026-12-20; left out for the room from 2026-12-09); while a filter is typed the line
+        // would be too wide, so Alt+C's word goes (the row it opens stays). With no embedded model listed, Alt+C alone, while the catalog's row is
+        // there (2026-12-10, the user's "keep Alt+C").
         string text = "";
+        string Hint() => !embedded ? (catalogRow ? keys.Replace(" · Esc", " · Alt + " + NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.CatalogKey + " catalog · Esc", StringComparison.Ordinal) : keys)
+            : settings ? "Enter = choose · " + NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.ServerAltKeys(uncensoredListed, settings, catalogRow && text.Length == 0) + " · " + keys[keys.IndexOf("Esc", StringComparison.Ordinal)..]
+            : keys.Replace(" · Esc", " · " + NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.ServerAltKeys(uncensoredListed, settings) + " · Esc", StringComparison.Ordinal);
         try
         {
             while (true)
@@ -6632,7 +6698,7 @@ internal sealed partial class SettingsMenu
                 names = PickerNames(Profiles.List(_settings.StorageDirectory), current);
                 // Each name led by its profile's avatar (2026-10-10, the user's ask); the type-ahead still reads the bare names, "" at the add
                 // row and its rule so a letter only jumps among names.
-                var ruled = RuledRows.Of([[Markup.Escape(ProfileText.AddProfileRow)], ProfilePickerRows(names)]);
+                var ruled = RuledRows.Of([[Markup.Escape(ProfileText.AddProfileRow)], ProfilePickerRows(names, current)]);
                 var page = new MenuPage(label, ruled.Rows, keys)
                 {
                     Headings = ruled.Headings,
@@ -6645,7 +6711,7 @@ internal sealed partial class SettingsMenu
                 if (await PickAsync(page, start, cancellationToken).ConfigureAwait(false) is not { } row)
                 {
                     Done();
-                    return Unchanged();
+                    return LeftAsIs();
                 }
 
                 int item = ruled.ItemOf(row);
@@ -7405,8 +7471,12 @@ internal sealed partial class SettingsMenu
             // The user line's style (2026-10-04): MemoryMode's picker shape, each row its hint.
             var names = UI.UserLineStyle.Names;
             var styles = new MenuPage(Crumb(QualifiedName(field)), names.Select(n => Markup.Escape(n.PadRight(8)) + Theme.DimMarkup(UI.UserLineStyle.Describe(n))).ToList(), PickKeys);
-            if (await PickAsync(styles, Math.Max(0, Array.IndexOf(names, saved.UserLineStyle)), cancellationToken).ConfigureAwait(false) is not { } index
-                || string.Equals(names[index], saved.UserLineStyle, StringComparison.Ordinal))
+            if (await PickAsync(styles, Math.Max(0, Array.IndexOf(names, saved.UserLineStyle)), cancellationToken).ConfigureAwait(false) is not { } index)
+            {
+                return LeftAsIs();
+            }
+
+            if (string.Equals(names[index], saved.UserLineStyle, StringComparison.Ordinal))
             {
                 return Unchanged();
             }
@@ -7465,7 +7535,7 @@ internal sealed partial class SettingsMenu
         {
             // The folder picker (2026-09-22): a vault is a folder, and its path is long to type; it opens on the vault saved (later that day).
             string? picked = await _browseVault(saved.ObsidianVault, cancellationToken).ConfigureAwait(false);
-            return picked is not null ? TrySaveObsidianVault(picked) : Unchanged();
+            return picked is not null ? TrySaveObsidianVault(picked) : LeftAsIs();
         }
 
 
@@ -7586,7 +7656,7 @@ internal sealed partial class SettingsMenu
         var result = await EditTextAsync(field, page, row, EditableValue(field, saved), allowEmpty, cancellationToken).ConfigureAwait(false);
         if (result is not InputResult.Submitted submitted)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string text = submitted.Text.Trim();
@@ -8758,7 +8828,7 @@ internal sealed partial class SettingsMenu
 
         if (picked is not { } i)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string voice = voices[i];
@@ -8811,7 +8881,7 @@ internal sealed partial class SettingsMenu
 
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         var preset = presets[index];
@@ -8900,7 +8970,7 @@ internal sealed partial class SettingsMenu
     {
         var page = new MenuPage(Crumb(QualifiedName(SettingsField.LlmReasoning)), ReasoningRows(), PickKeys);
         int? picked = await PickAsync(page, ReasoningCursor(saved.LlmReasoning), cancellationToken).ConfigureAwait(false);
-        return picked is { } index ? SaveReasoning(Llm.ReasoningLevel.Levels[index]) : Unchanged();
+        return picked is { } index ? SaveReasoning(Llm.ReasoningLevel.Levels[index]) : LeftAsIs();
     }
 
     /// <summary>
@@ -8948,8 +9018,8 @@ internal sealed partial class SettingsMenu
         return picked is { } index ? Llm.ReasoningLevel.Levels[index] : null;
     }
 
-    /// <summary>A reasoning level chosen saved (true when it changed), or <see cref="UnchangedNotice"/> for none.</summary>
-    public bool SaveReasoningChoice(string? level) => level is not null ? SaveReasoning(level) : Unchanged();
+    /// <summary>A reasoning level chosen saved (true when it changed), nothing said for none.</summary>
+    public bool SaveReasoningChoice(string? level) => level is not null ? SaveReasoning(level) : LeftAsIs();
 
     /// <summary>One <see cref="ReasoningLabel"/> row per level, in <see cref="Llm.ReasoningLevel.Levels"/> order.</summary>
     private static List<string> ReasoningRows() => Llm.ReasoningLevel.Levels.Select(ReasoningLabel).ToList();
@@ -8961,7 +9031,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(Claude.ClaudePermission.Names, saved.ClaudeCodePermissions), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Claude.ClaudePermission.Names[index];
@@ -8979,7 +9049,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(Claude.ClaudeEffort.Names, saved.Trim().ToLowerInvariant())), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Claude.ClaudeEffort.Names[index];
@@ -9007,7 +9077,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, cursor, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         if (index == other)
@@ -9028,7 +9098,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, HomeAssistant.HaPolicy.Resolve(saved.HomeAssistantActionPolicy))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -9044,7 +9114,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, Printing.PrintPolicy.Resolve(saved.PrintActionPolicy))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -9060,7 +9130,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, Pdf.PdfEngine.Resolve(saved.PdfEngine))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -9076,7 +9146,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, Images.ImageWords.MetadataName(saved.ImageEditMetadata))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -9092,7 +9162,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, Images.ImageWords.EditModeName(saved.ImageEditMode))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -9136,7 +9206,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, at, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index || index >= names.Count)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string? chosen = names[index];
@@ -9161,7 +9231,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, at, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string chosen = names[index];
@@ -9230,7 +9300,7 @@ internal sealed partial class SettingsMenu
 
         if (result is not InputResult.Submitted submitted)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string stored = SettingsSecrets.Protect(submitted.Text.Trim(), out string? protectError);
@@ -9258,7 +9328,7 @@ internal sealed partial class SettingsMenu
 
         if (result is not InputResult.Submitted submitted)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string stored = HomeAssistant.HaSession.Protect(submitted.Text.Trim(), out string? protectError);
@@ -9278,7 +9348,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(Llm.CompactType.Names, saved.LlmCompactType), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Llm.CompactType.Names[index];
@@ -9293,7 +9363,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(Llm.ToolCompactType.Names, saved.LlmToolCompactType), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Llm.ToolCompactType.Names[index];
@@ -9308,7 +9378,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(Files.MentionFolderMode.Names, saved.FileMentionFolderMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Files.MentionFolderMode.Names[index];
@@ -9323,7 +9393,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(Files.FileBrowserMode.Names, saved.FileBrowserMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Files.FileBrowserMode.Names[index];
@@ -9338,7 +9408,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(Skills.SkillCompactMode.Names, saved.SkillCompactMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Skills.SkillCompactMode.Names[index];
@@ -9353,7 +9423,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(Sessions.SessionNamingMode.Names, saved.SessionNamingMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Sessions.SessionNamingMode.Names[index];
@@ -9368,7 +9438,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.FindIndex(names, n => string.Equals(n, saved?.Trim(), StringComparison.OrdinalIgnoreCase)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -9383,7 +9453,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(Sessions.SessionShowName.Names, saved.SessionShowName), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Sessions.SessionShowName.Names[index];
@@ -9398,7 +9468,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(Skills.ReflectionCooldownMode.Names, saved.ReflectionCooldownMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Skills.ReflectionCooldownMode.Names[index];
@@ -9417,7 +9487,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(Skills.ReflectionMode.Names, saved.ReflectionMode)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Skills.ReflectionMode.Names[index];
@@ -9441,7 +9511,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, at, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index || index >= Plans.RalphReviewerMode.Names.Length)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Plans.RalphReviewerMode.Names[index];
@@ -9456,7 +9526,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(Skills.ReflectionConfirmMode.Names, saved.ReflectionConfirmMode)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Skills.ReflectionConfirmMode.Names[index];
@@ -9471,7 +9541,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(Skills.ReflectionReasoning.Names, saved.ReflectionReasoning), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Skills.ReflectionReasoning.Names[index];
@@ -9523,7 +9593,7 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// A toggle's own on/off page under <c>Settings</c> (2026-11-28, Item #3 of the /usage cleanup, the user's ask: Enter on /usage's Thinking
     /// row opened all of /settings searched for its name): the two choices with their sentences, the saved one under the cursor, titled
-    /// <c>Settings › &lt;field&gt;</c>. Without the pane the field's line prints (<see cref="ToolsText.SwitchStateLine"/>).
+    /// <c>Settings › &lt;group&gt; › &lt;field&gt;</c>. Without the pane the field's line prints (<see cref="ToolsText.SwitchStateLine"/>).
     /// </summary>
     internal async Task<SettingsChanges> ShowToggleAsync(SettingsField field, CancellationToken cancellationToken, ReplyRun reply = default)
     {
@@ -9533,7 +9603,9 @@ internal sealed partial class SettingsMenu
             return SettingsChanges.None;
         }
 
-        return await ShowFieldAsync(field, Title, cancellationToken, reply).ConfigureAwait(false);
+        // Titled as inside /settings, its group named (2026-12-20).
+        int tab = Enumerable.Range(0, TabFields.Count).First(i => TabFields[i].Contains(field));
+        return await ShowFieldAsync(field, GroupCrumb((SettingsTab)tab), cancellationToken, reply).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -9653,7 +9725,7 @@ internal sealed partial class SettingsMenu
             : null;
         if (question is not null && !await confirm(question, cancellationToken).ConfigureAwait(false))
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         if (field == SettingsField.ShellCommandPolicy)
@@ -9900,7 +9972,12 @@ internal sealed partial class SettingsMenu
             picked = await PickAsync(page, was ? 0 : 1, cancellationToken).ConfigureAwait(false);
         }
 
-        if (picked is not { } index || (index == 0) == was)
+        if (picked is not { } index)
+        {
+            return modeChanged;   // Esc: nothing said (2026-12-20)
+        }
+
+        if ((index == 0) == was)
         {
             // A browser mode switched on the Web page is a change of its own, and so is watch mode on the Camera tool page, a
             // checklist changed from an offered button and a setting saved from a setting button: no "unchanged" over its notice.
@@ -10509,7 +10586,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(Speech.TtsSource.Names, saved.TtsSource), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Speech.TtsSource.Names[index];
@@ -10525,7 +10602,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.FindIndex(names, n => string.Equals(n, saved.EmbeddedBackend, StringComparison.OrdinalIgnoreCase))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -10630,7 +10707,7 @@ internal sealed partial class SettingsMenu
 
             if (pick is not { } chosen)
             {
-                return Unchanged();
+                return LeftAsIs();
             }
 
             if (chosen.Filter is { } typed)
@@ -11066,7 +11143,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(Web.BrowserMode.Names, saved.WebBrowserMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Web.BrowserMode.Names[index];
@@ -11082,7 +11159,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.WebBrowserBotcheckWindow)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -11099,7 +11176,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, current)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -11116,7 +11193,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, current)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -11133,7 +11210,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, current)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -11148,7 +11225,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(Web.NetworkMode.Names, saved.WebBrowserNetworkMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Web.NetworkMode.Names[index];
@@ -11164,7 +11241,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.WebUiReach)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -11196,7 +11273,7 @@ internal sealed partial class SettingsMenu
         saved = _settings.Current;
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Shell.CommandPolicy.Names[index];
@@ -11205,7 +11282,7 @@ internal sealed partial class SettingsMenu
             var question = new MenuPage(YoloConfirmQuestion, ConfirmRows, ConfirmKeys) { Hotkeys = ConfirmHotkeys };
             if (await PickAsync(question, 0, cancellationToken).ConfigureAwait(false) != 1)
             {
-                return Unchanged();
+                return LeftAsIs();
             }
         }
 
@@ -11221,7 +11298,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(Shell.ShellKinds.Names, saved.ShellDefault), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Shell.ShellKinds.Names[index];
@@ -11249,7 +11326,6 @@ internal sealed partial class SettingsMenu
     internal async Task<bool> EditAllowedCommandsAsync(CancellationToken cancellationToken)
     {
         bool changed = false;
-        bool forgot = false;   // a session allow forgotten: no setting changed, but not "unchanged" either
         // The cursor as the nth item shown, not a page row (2026-11-24, the last-7 review's #38): a forget or a remove that drops a group's
         // heading shifts every row under it, so a row kept would land one past the prefix the user was on. Item 0 is the add row
         // (2026-12-01): the list opens on its first prefix while it holds any, set once here, not on each pass.
@@ -11368,11 +11444,6 @@ internal sealed partial class SettingsMenu
             // Only Esc leaves (2026-12-01): the empty list's pick was "back" until the add row became its one row.
             if (pick is not { } chosenRow)
             {
-                if (!changed && !forgot)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
                 return changed;
             }
 
@@ -11406,7 +11477,6 @@ internal sealed partial class SettingsMenu
 
                 SessionAllows?.ForgetSessionAllow(prefix);
                 Sink.Notice(SessionForgottenNotice(prefix));
-                forgot = true;
                 continue;
             }
 
@@ -11515,11 +11585,6 @@ internal sealed partial class SettingsMenu
             };
             if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken, ForbiddenButtons).ConfigureAwait(false) is not { } pick)
             {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
                 return changed;
             }
 
@@ -11601,7 +11666,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, names.ToList().IndexOf(Shell.IsolationNetworks.Name(mode))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -11638,11 +11703,6 @@ internal sealed partial class SettingsMenu
             };
             if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken, browse ? ReadFolderButtons : null).ConfigureAwait(false) is not { } pick)
             {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
                 return changed;
             }
 
@@ -11792,11 +11852,6 @@ internal sealed partial class SettingsMenu
             var picked = await PickChecklistAsync(page, cursor, cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
                 return changed;
             }
 
@@ -11881,11 +11936,6 @@ internal sealed partial class SettingsMenu
             var picked = await PickChecklistAsync(page, cursor, cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
                 return changed;
             }
 
@@ -11943,39 +11993,15 @@ internal sealed partial class SettingsMenu
     /// checklist (<see cref="EditToolbarItemsAsync"/>) on its own. <paramref name="own"/>: the pane is the checklist's and closes as
     /// it ends. True when anything changed.
     /// </summary>
-    public async Task<bool> EditToolbarAsync(bool own, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await EditToolbarItemsAsync(cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            if (own)
-            {
-                _pane.Close();
-            }
-        }
-    }
+    public Task<bool> EditToolbarAsync(bool own, CancellationToken cancellationToken) =>
+        OwnPageAsync(SettingsTab.Layout, own, () => EditToolbarItemsAsync(cancellationToken));
 
     /// <summary>
     /// <c>/perfbar edit</c> (2026-10-12, the user's ask, as <see cref="EditToolbarAsync"/>): the <c>Performance bar</c> row's
     /// checklist (<see cref="EditPerfBarAsync(CancellationToken)"/>) on its own; <paramref name="own"/> as there. True when anything changed.
     /// </summary>
-    public async Task<bool> EditPerformanceBarAsync(bool own, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await EditPerfBarAsync(cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            if (own)
-            {
-                _pane.Close();
-            }
-        }
-    }
+    public Task<bool> EditPerformanceBarAsync(bool own, CancellationToken cancellationToken) =>
+        OwnPageAsync(SettingsTab.Layout, own, () => EditPerfBarAsync(cancellationToken));
 
     /// <summary>The queue-mode picker under the settings list (2026-10-09): one <see cref="QueueModeLabel"/> row per <see cref="QueueMode.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickQueueModeAsync(AppSettingsData saved, CancellationToken cancellationToken)
@@ -11984,7 +12010,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(QueueMode.Names, saved.QueueMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = QueueMode.Names[index];
@@ -11999,7 +12025,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(QueueCancelMode.Names, saved.QueueCancelMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = QueueCancelMode.Names[index];
@@ -12041,11 +12067,6 @@ internal sealed partial class SettingsMenu
             var picked = await PickOrderedChecklistAsync(page, cursor, cancellationToken, BarOrderButtons).ConfigureAwait(false);
             if (picked is not { } pick)
             {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
                 return changed;
             }
 
@@ -12081,7 +12102,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.FindIndex(names, n => string.Equals(n, saved.EmbeddedHfDownloadType, StringComparison.OrdinalIgnoreCase))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -12104,7 +12125,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, at), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         var (word, chosen) = rows[index];
@@ -12130,7 +12151,12 @@ internal sealed partial class SettingsMenu
         var page = new MenuPage(Crumb(QualifiedName(SettingsField.ShellPolice)), modes.Select(ShellPoliceLabel).ToList(), PickKeys);
         string current = FieldValue(SettingsField.ShellPolice, saved, _settings.ProfileDirectory);
         int? picked = await PickAsync(page, Math.Max(0, modes.ToList().IndexOf(current)), cancellationToken).ConfigureAwait(false);
-        if (picked is not { } index || modes[index] == current)
+        if (picked is not { } index)
+        {
+            return LeftAsIs();
+        }
+
+        if (modes[index] == current)
         {
             return Unchanged();
         }
@@ -12141,7 +12167,7 @@ internal sealed partial class SettingsMenu
             var question = new MenuPage(PoliceOffConfirmQuestion, ConfirmRows, ConfirmKeys) { Hotkeys = ConfirmHotkeys };
             if (await PickAsync(question, 0, cancellationToken).ConfigureAwait(false) != 1)
             {
-                return Unchanged();
+                return LeftAsIs();
             }
         }
 
@@ -12191,7 +12217,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.FindIndex(names, n => string.Equals(n, saved.BotChatMultiEmbedded, StringComparison.OrdinalIgnoreCase))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -12207,7 +12233,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.BotChatLlmMode)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -12223,7 +12249,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.FindIndex(names, n => string.Equals(n, saved.LlmReasoningEstimate?.Trim(), StringComparison.OrdinalIgnoreCase))), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -12239,7 +12265,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.LlmMidTurnUsage)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -12255,7 +12281,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.SttDestination)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -12271,7 +12297,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.BotChatImageMode)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -12303,7 +12329,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.MemoryMode)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -12324,7 +12350,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.BotChatMemoryMode)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -12366,11 +12392,6 @@ internal sealed partial class SettingsMenu
             var picked = await PickChecklistAsync(page, Math.Min(cursor, names.Count - 1), cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
                 return changed;
             }
 
@@ -12436,11 +12457,6 @@ internal sealed partial class SettingsMenu
             var picked = await PickChecklistAsync(page, Math.Min(cursor, rows.Count - 1), cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
                 return changed;
             }
 
@@ -12482,7 +12498,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.BotChatImg2ImgMode)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = names[index];
@@ -12497,7 +12513,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(UI.SplashMode.Names, saved.WelcomeSplashMode), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = UI.SplashMode.Names[index];
@@ -12516,7 +12532,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(UI.HintsBarMode.Names, current), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = UI.HintsBarMode.Names[index];
@@ -12536,7 +12552,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(UI.MenuHeight.Names, UI.MenuHeight.Name(current)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = UI.MenuHeight.Names[index];
@@ -12551,7 +12567,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, Array.IndexOf(Web.SearchMethod.Names, saved.WebSearchMethod), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = Web.SearchMethod.Names[index];
@@ -12568,7 +12584,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, cursor, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string name = ThumbnailSize.Names[index];
@@ -12584,7 +12600,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, ThemeCursor(saved.Theme, themes), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         var palette = themes[index];
@@ -12598,7 +12614,7 @@ internal sealed partial class SettingsMenu
     /// when given (one of <see cref="ThemeName.Names"/>, any case; anything else is <see cref="ThemeNameError"/>),
     /// otherwise the themes as a one-level list opened on the one in force. Quiet on a change — the
     /// screen is drawn again in it and says so itself — and returns true only when the theme in force changed;
-    /// the one already in force says <see cref="ThemeAlreadyNotice"/>, ESC <see cref="UnchangedNotice"/>.
+    /// the one already in force says <see cref="ThemeAlreadyNotice"/>, ESC says nothing (2026-12-20).
     /// Without menus the guard prints. The user's themes (2026-10-01) are read afresh each time, their
     /// files' problems said as warnings; <c>/theme export …</c> is <see cref="ExportTheme"/>, <c>/theme edit …</c> <see cref="EditThemeAsync"/>
     /// (one of <see cref="ThemeText.SubcommandWords"/>, 2026-11-17, #217); <c>/theme delete …</c> is the screen's (<see cref="DeleteThemeAsync"/>). The editor's lines are held: the caller prints them with
@@ -12663,15 +12679,14 @@ internal sealed partial class SettingsMenu
     /// index); a row whose file changed or went since the list was read (#38) is rebuilt instead, nothing asked; a built-in says
     /// <see cref="ThemeText.DeleteBuiltInHere"/>. Deleting the theme in force (#4, #17, #49, #68, #70) waits for the list to close: its
     /// fallback is pending, the cursor on it; Enter on any row drops it, and Esc or a throw puts it in force, quietly (<see cref="SaveTheme"/>).
-    /// A deleted file's lines, an editor's save and its failures are held, printed after the pane closes and any repaint; Esc is
-    /// <see cref="UnchangedNotice"/> only when nothing was held. True when the theme in force changed: a fallback, or an editor's save of the
+    /// A deleted file's lines, an editor's save and its failures are held, printed after the pane closes and any repaint; Esc
+    /// itself says nothing (2026-12-20). True when the theme in force changed: a fallback, or an editor's save of the
     /// theme in force (which writes the file only, so the screen's repaint puts it on screen); <see cref="TakeRepaintOwed"/> says so on a throw.
     /// The pane closes before a pick's or Esc's line, so it reaches the transcript.
     /// </summary>
     private async Task<bool> ThemeListAsync(ThemeScan scan, CancellationToken cancellationToken)
     {
         int cursor = ThemeCursor(Theme.Current.Name, scan.Themes);
-        int heldAtOpen = _held.Count;
         bool changed = false;
         ThemePalette? chosen = null;
         ThemePalette? pending = null;   // the deleted theme in force's fallback, put in force as the list closes
@@ -12809,7 +12824,7 @@ internal sealed partial class SettingsMenu
             return SaveTheme(chosen) | changed;
         }
 
-        return _held.Count > heldAtOpen ? changed : Unchanged();
+        return changed;
     }
 
     /// <summary>The row after a delete or a fresh scan: <paramref name="theme"/>'s name again (a built-in that came back), else the same index clamped.</summary>
@@ -13179,7 +13194,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, PushToTalkCursor(saved.SttPushToTalkKey), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         Apply(SettingsField.SttPushToTalkKey, d => d.SttPushToTalkKey = PushToTalkKeys[index].ToString());
@@ -13200,7 +13215,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, WhisperModelCursor(saved.SttWhisperModel), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         Apply(SettingsField.SttWhisperModel, d => d.SttWhisperModel = ModelStore.WhisperModelNames[index]);
@@ -13222,7 +13237,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, VoskModelCursor(saved.SttVoskModel), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         Apply(SettingsField.SttVoskModel, d => d.SttVoskModel = ModelStore.VoskModelNames[index]);
@@ -13242,6 +13257,12 @@ internal sealed partial class SettingsMenu
         Apply(SettingsField.LlmModel, d => d.LlmModel = id);
         return true;
     }
+
+    /// <summary>
+    /// Esc, or a No to a question, out of a picker (2026-12-20, the user's pick): nothing said, as nothing was asked for. <see cref="Unchanged"/> stays for the
+    /// value already in force picked or typed again, where no word at all would read as a command that did nothing.
+    /// </summary>
+    private static bool LeftAsIs() => false;
 
     private bool Unchanged()
     {
@@ -13277,7 +13298,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickWorkingDirectoryAsync(CancellationToken cancellationToken)
     {
         string? picked = await _browseFolder!(cancellationToken).ConfigureAwait(false);
-        return picked is not null ? TrySaveWorkingDirectory(picked) : Unchanged();
+        return picked is not null ? TrySaveWorkingDirectory(picked) : LeftAsIs();
     }
 
     /// <summary>
@@ -13408,13 +13429,14 @@ internal sealed partial class SettingsMenu
     public bool CanShowMenus() =>
         _console.Profile.Capabilities.Interactive && _console.Profile.Capabilities.Ansi;
 
+    // A seconds value as it is typed (EditableValue): a row shows SecondsValue.
     private static string Seconds(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
     /// <summary>A speed multiplier as shown everywhere: <c>1.0</c>, <c>1.25</c>. Invariant.</summary>
     public static string Speed(double value) => value.ToString("0.0#", CultureInfo.InvariantCulture);
 
     /// <summary>A millisecond value as the menu shows it: <c>0 ms</c>, <c>150 ms</c>. Invariant.</summary>
-    public static string Milliseconds(int milliseconds) => milliseconds.ToString(CultureInfo.InvariantCulture) + " ms";
+    public static string Milliseconds(int milliseconds) => milliseconds.ToString("N0", CultureInfo.InvariantCulture) + " ms";
 
     /// <summary>A voice mix as the menu shows it, primary share first: <c>70 % / 30 %</c>. Invariant.</summary>
     public static string Mix(int primaryPercent) =>
@@ -13427,22 +13449,22 @@ internal sealed partial class SettingsMenu
     public static string Tokens(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + " tokens";
 
     /// <summary><c>2 turns</c>, <c>1 turn</c>, <c>0 turns</c>.</summary>
-    public static string Turns(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " turn" : " turns");
+    public static string Turns(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " turn" : " turns");
 
     /// <summary><c>5 tool calls</c>, <c>1 tool call</c>: the reflection threshold as the row shows it.</summary>
-    public static string ToolCalls(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " tool call" : " tool calls");
+    public static string ToolCalls(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " tool call" : " tool calls");
 
     /// <summary><c>4 requests</c>, <c>1 request</c>: the reflection's request cap as the row shows it (2026-09-17).</summary>
-    public static string Requests(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " request" : " requests");
+    public static string Requests(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " request" : " requests");
 
     /// <summary><c>100 round trips</c>, <c>1 round trip</c>: the tool-iteration cap as the row shows it.</summary>
-    public static string RoundTrips(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " round trip" : " round trips");
+    public static string RoundTrips(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " round trip" : " round trips");
 
     /// <summary><c>5 passes</c>, <c>1 pass</c>, <see cref="NoCapLabel"/> for 0: <see cref="AppSettingsData.PlanGapPasses"/> as the row shows it (2026-10-13).</summary>
     /// <summary><c>Plan size limit</c>'s value (2026-12-08): <c>20,000 characters</c>.</summary>
     public static string PlanSizeValue(int value) => Plans.RalphText.Count(value) + " characters";
 
-    public static string GapPasses(int value) => value <= 0 ? NoCapLabel : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " pass" : " passes");
+    public static string GapPasses(int value) => value <= 0 ? NoCapLabel : value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " pass" : " passes");
 
     /// <summary>The Ralph loop's automatic cap (2026-10-18): three a remaining step.</summary>
     public const string RalphAutoPassesLabel = "auto (3 a step)";
@@ -13455,16 +13477,16 @@ internal sealed partial class SettingsMenu
     /// labels). Pinned.
     /// </summary>
     public static string RalphCheckpointValue(int steps) =>
-        steps <= 0 ? OnOff(false) : steps == 1 ? "every step" : "every " + steps.ToString(CultureInfo.InvariantCulture) + " steps";
+        steps <= 0 ? OnOff(false) : steps == 1 ? "every step" : "every " + steps.ToString("N0", CultureInfo.InvariantCulture) + " steps";
 
-    /// <summary>A seconds row's value: <c>300 s</c> (2026-10-20, a review). Pinned.</summary>
-    public static string SecondsValue(int seconds) => seconds.ToString(CultureInfo.InvariantCulture) + " s";
+    /// <summary>A seconds row's value: <c>3,600 seconds</c>, <c>1 second</c>, <c>2.5 seconds</c> (2026-12-20, the user's pick: the unit in the value, out of the row's name; <c>300 s</c> on one row until then). Pinned.</summary>
+    public static string SecondsValue(double seconds) => seconds.ToString("#,0.##", CultureInfo.InvariantCulture) + (seconds == 1 ? " second" : " seconds");
 
     /// <summary>A token budget's value: <c>2M tokens</c> (2026-10-20, a review). Pinned.</summary>
     public static string TokensValue(long tokens) => UsageText.CompactNumber(tokens) + " tokens";
 
     /// <summary><c>40 tool calls</c>, <c>1 tool call</c>, <c>no budget</c> for 0: <see cref="AppSettingsData.CodeAuditPassToolCalls"/> as the row shows it (2026-10-18). Pinned.</summary>
-    public static string ToolCallBudget(int value) => value <= 0 ? "no budget" : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " tool call" : " tool calls");
+    public static string ToolCallBudget(int value) => value <= 0 ? "no budget" : value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " tool call" : " tool calls");
 
     /// <summary>
     /// <see cref="AppSettingsData.CodeAuditFocus"/> as the row shows it (2026-10-18, <see cref="WriteStatementsValue"/>'s shape): <c>all</c> with the five
@@ -13485,7 +13507,7 @@ internal sealed partial class SettingsMenu
     public static readonly IReadOnlyList<MenuButton> CodeAuditFocusButtons = [new(SelectAllButton, SelectAllKey), new(DefaultsButton, DefaultsKey)];
 
     /// <summary>The focus checklist's hint: <see cref="DefaultToggleKeys"/> without none. Pinned.</summary>
-    public const string CodeAuditFocusKeys = "Enter / Space = on or off · a = all · d = default · Esc = back";
+    public const string CodeAuditFocusKeys = "Enter / Space = on/off · a = all · d = default · Esc = back";
 
     /// <summary>
     /// <see cref="AppSettingsData.CodeAuditFocus"/>'s checklist (2026-10-18, <see cref="EditWriteStatementsAsync"/>'s shape): Enter or Space flips a
@@ -13504,11 +13526,6 @@ internal sealed partial class SettingsMenu
             var picked = await PickChecklistAsync(page, Math.Min(cursor, dimensions.Count - 1), cancellationToken, CodeAuditFocusButtons).ConfigureAwait(false);
             if (picked is not { } pick)
             {
-                if (!changed)
-                {
-                    Sink.Notice(UnchangedNotice);
-                }
-
                 return changed;
             }
 
@@ -13532,34 +13549,40 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary><c>500 entries</c>, <c>1 entry</c>: the <c>/tree</c> cap as the row shows it.</summary>
-    public static string Entries(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " entry" : " entries");
+    public static string Entries(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " entry" : " entries");
 
     /// <summary><c>25 lines</c>, <c>1 line</c>, <c>off</c> at 0: the paste preview count as the row shows it. Pinned.</summary>
-    public static string Lines(int value) => value == 0 ? "off" : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " line" : " lines");
+    public static string Lines(int value) => value == 0 ? "off" : value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " line" : " lines");
 
     /// <summary><c>10 lines</c>, <c>header only</c> at 0: <c>Options › Edit diff max lines</c> as the row shows it (2026-10-03).</summary>
     public static string DiffLines(int value) => value == 0 ? "header only" : Lines(value);
 
     /// <summary><c>30 days</c>, <c>1 day</c>, <c>forever</c> at 0: the session retention as the row shows it. Pinned.</summary>
-    public static string Days(int value) => value == 0 ? "forever" : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " day" : " days");
+    public static string Days(int value) => value == 0 ? "forever" : value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " day" : " days");
 
     /// <summary><c>30 minutes</c>, <c>1 minute</c>, <c>off</c> at 0: the reflection cooldown as the row shows it. Pinned.</summary>
-    public static string Minutes(int value) => value == 0 ? "off" : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " minute" : " minutes");
+    public static string Minutes(int value) => value == 0 ? "off" : value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " minute" : " minutes");
 
     /// <summary><c>5 seconds</c>, <c>1 second</c>, <c>off</c> at 0: the botchat non-TTS delay as the row shows it (2026-09-26). Pinned.</summary>
-    public static string SecondsLabel(int value) => value == 0 ? "off" : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " second" : " seconds");
+    public static string SecondsLabel(int value) => value == 0 ? "off" : value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " second" : " seconds");
 
     /// <summary>A hit count as the menu shows it: <c>8 results</c>, <c>1 result</c>. Pinned.</summary>
-    public static string Results(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " result" : " results");
+    public static string Results(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " result" : " results");
 
-    /// <summary>The <c>Shell › Allowed commands</c> row's value: <c>3 prefixes</c>, <c>1 prefix</c>, <c>none</c> at 0 (2026-09-21). Pinned.</summary>
-    public static string Prefixes(int value) => value == 0 ? "none" : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " prefix" : " prefixes");
+    /// <summary>
+    /// How a row shows a list that holds nothing (2026-12-20, the UI polish): parentheses say the field is empty, as <c>(not set)</c> and <c>(auto)</c> do; a
+    /// state or a picked word (<c>off</c>, <c>auto</c>, <c>fit</c>) stays bare. Pinned.
+    /// </summary>
+    public const string EmptyListLabel = "(none)";
 
-    /// <summary>The <c>Shell › Police forbidden</c> row's value: <c>3 strings</c>, <c>1 string</c>, <c>none</c> at 0 (2026-10-03). Pinned.</summary>
-    public static string Strings(int value) => value == 0 ? "none" : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " string" : " strings");
+    /// <summary>The <c>Shell › Allowed commands</c> row's value: <c>3 prefixes</c>, <c>1 prefix</c>, <see cref="EmptyListLabel"/> at 0 (2026-09-21). Pinned.</summary>
+    public static string Prefixes(int value) => value == 0 ? EmptyListLabel : value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " prefix" : " prefixes");
 
-    /// <summary><c>none</c>, <c>1 folder</c>, <c>3 folders</c>: the read-folders row's value (2026-11-30). Pinned.</summary>
-    public static string Folders(int value) => value == 0 ? "none" : value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " folder" : " folders");
+    /// <summary>The <c>Shell › Police forbidden</c> row's value: <c>3 strings</c>, <c>1 string</c>, <see cref="EmptyListLabel"/> at 0 (2026-10-03). Pinned.</summary>
+    public static string Strings(int value) => value == 0 ? EmptyListLabel : value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " string" : " strings");
+
+    /// <summary><see cref="EmptyListLabel"/>, <c>1 folder</c>, <c>3 folders</c>: the read-folders row's value (2026-11-30). Pinned.</summary>
+    public static string Folders(int value) => value == 0 ? EmptyListLabel : value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " folder" : " folders");
 
     /// <summary>The <c>Shell › Output max chars</c> row's value: <c>30,000 chars</c> (2026-09-21). Pinned.</summary>
     public static string Chars(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + " chars";
@@ -13567,17 +13590,20 @@ internal sealed partial class SettingsMenu
     /// <summary>The <c>Web › Download max (MB)</c> row's value: <c>50 MB</c>, <c>102,400 MB</c> (2026-10-01). Pinned.</summary>
     public static string Megabytes(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + " MB";
 
+    /// <summary><c>20,000 events</c>: the event log's two caps (2026-12-20, bare numbers until then). Pinned.</summary>
+    public static string Events(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " event" : " events");
+
     /// <summary><c>20 commits</c> (the GitLib log cap, 2026-09-20).</summary>
-    public static string Commits(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " commit" : " commits");
+    public static string Commits(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " commit" : " commits");
 
     /// <summary>The <c>Ask › Max questions</c> row's value: <c>10 questions</c>, <c>1 question</c>. Pinned.</summary>
-    public static string Questions(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " question" : " questions");
+    public static string Questions(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " question" : " questions");
 
     /// <summary>The <c>File view image max (per call)</c> row's value: <c>10 pictures</c>, <c>1 picture</c>. Pinned.</summary>
-    public static string Pictures(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " picture" : " pictures");
+    public static string Pictures(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " picture" : " pictures");
 
     /// <summary>The <c>Ask › Max choices per question</c> row's value: <c>10 choices</c>, <c>1 choice</c>. Pinned.</summary>
-    public static string Choices(int value) => value.ToString(CultureInfo.InvariantCulture) + (value == 1 ? " choice" : " choices");
+    public static string Choices(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " choice" : " choices");
 
     private static string OnOff(bool on) => on ? "on" : "off";
 }

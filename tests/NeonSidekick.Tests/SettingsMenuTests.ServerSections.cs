@@ -276,7 +276,7 @@ public partial class SettingsMenuTests
         Assert.DoesNotContain("⚡ drafter", last);   // no row shown: no legend (2026-12-09, Item #6)
         Assert.Contains("── Endpoints", last);
         Assert.Contains(EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: true), Output);
-        Assert.DoesNotContain("x unc", Output);
+        Assert.DoesNotContain("x uncensored", Output);
 
         int mark = Output.Length;
         var docker = new[] { DockerRow("a"), DockerRow("b") };

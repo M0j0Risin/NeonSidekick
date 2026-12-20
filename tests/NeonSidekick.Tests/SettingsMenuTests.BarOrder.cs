@@ -366,13 +366,13 @@ public partial class SettingsMenuTests
     {
         var sides = ItemOrder.Split(["a", "b", "c"], new HashSet<string> { "c" });
         var (rows, headings) = SettingsMenu.SidedRows(sides, id => id);
-        Assert.Equal(5, rows.Count);
-        Assert.Equal([0, 3], headings.Order());
-        Assert.Equal(["a", "b", "c"], [rows[1], rows[2], rows[4]]);
+        Assert.Equal(6, rows.Count);
+        Assert.Equal([0, 4], headings.Order());   // a blank row over the second (2026-12-20)
+        Assert.Equal(["a", "b", "", "c"], [rows[1], rows[2], rows[3], rows[5]]);
         Assert.Contains(SettingsMenu.PinnedLeftHeading, rows[0]);
-        Assert.Contains(SettingsMenu.PinnedRightHeading, rows[3]);
-        Assert.Equal([-1, 0, 1, -1, 2], Enumerable.Range(0, 5).Select(r => SettingsMenu.SidedItemAt(sides, r)));
-        Assert.Equal([1, 2, 4], Enumerable.Range(0, 3).Select(i => SettingsMenu.SidedRowOf(sides, i)));
+        Assert.Contains(SettingsMenu.PinnedRightHeading, rows[4]);
+        Assert.Equal([-1, 0, 1, -1, -1, 2], Enumerable.Range(0, 6).Select(r => SettingsMenu.SidedItemAt(sides, r)));
+        Assert.Equal([1, 2, 5], Enumerable.Range(0, 3).Select(i => SettingsMenu.SidedRowOf(sides, i)));
 
         var noneRight = ItemOrder.Split(["a"], new HashSet<string>());
         Assert.Contains(SettingsMenu.EmptySideNote(right: true), SettingsMenu.SidedRows(noneRight, id => id).Rows[^1]);

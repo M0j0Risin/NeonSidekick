@@ -16,7 +16,7 @@ public partial class SkillsMenuTests : IDisposable
 {
     private readonly TestConsole _console = new();
     /// <summary>The console's output with the strips' badges taken off (<see cref="TabStrips.Unbadged"/>, 2026-10-07): the fixture's own rows move them.</summary>
-    private string Output => TabStrips.Unbadged(_console.Output);
+    private string Output => MenuLayout.Rows(TabStrips.Unbadged(_console.Output));
     private readonly ManualTimeProvider _time = new();
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "NeonSidekick.Tests", Guid.NewGuid().ToString("N"));
     private readonly SkillRoots _roots;
@@ -223,7 +223,7 @@ public partial class SkillsMenuTests : IDisposable
     private static string Titled(string row, int width = 100) => row + new string(' ', width - 2 - TextCells.Width(row)) + ScreenPane.CloseGlyph;
 
     /// <summary>The Offered tab's scopes (2026-10-10, the user's ask) as the pane prints the second strip, badges cut as <see cref="Output"/> cuts them.</summary>
-    private static readonly string Scopes = Markup.Remove(InfoPane.SubStripRows(SkillsText.Label, ["all", "profile", "global"], 0, 100)[0]);
+    private static readonly string Scopes = Markup.Remove(InfoPane.SubStripRows(SkillsText.Label, ["All", "Profile", "Global"], 0, 100)[0]);
 
     private const string Strip = SkillsText.Label + " │ Offered · Reflection · Options ";   // Options last since 2026-09-22 (the user's ask); the Project tab before it went on 2026-10-01, its toggle an Options row; Loaded until 2026-09-19; Options (the settings rows, /settings' Skills tab until then) since later that day; Reflection (the reflection's rows out of Options) later still; the Roots tab after Project until later still that day
 
@@ -243,7 +243,7 @@ public partial class SkillsMenuTests : IDisposable
     private static readonly string OptionsRows = Head("Sources") + "\n▸ Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n  \n" + Head("Project notes") + "\n  Project file                      on\n  \n" + Head("Prompt and mentions") + "\n  Skill compact mode                protected\n  #-mention enabled                 on\n";   // under its two headings since 2026-10-10   // Allow skill delete, the fifth, went on 2026-09-23 (delete always offered)
 
     /// <summary>The Reflection tab's rows at their defaults (the confirm mode since 2026-10-12) (later on 2026-09-19), padded to its own column (33: the downloaded skills label since 2026-10-12). Pinned.</summary>
-    private static readonly string ReflectionRows = Head("When it runs") + "\n▸ Auto-run               on\n  Tool-call threshold    4 tool calls\n  Cooldown (min)         5 minutes\n  Cooldown mode          last-written-skill\n  Yield to turns         on\n  \n" + Head("What it reads") + "\n  Window                 3 turns\n  Include sessions       on\n  \n" + Head("Where it runs") + "\n  Profile                this profile\n  \n" + Head("Effort") + "\n  Reasoning              profile\n  Max requests           4 requests\n  \n" + Head("What it may change") + "\n  Writes                 create-update\n  Confirm mode           all\n  Edit supporting files  off\n";   // Reflection edit installed skills gone on 2026-12-06 with /skills add   // under When it runs, What it reads, Effort and What it may change since 2026-11-28 (Item #13 of the /usage cleanup; four other headings from 2026-10-10), the confirm mode all by default since then
+    private static readonly string ReflectionRows = Head("When it runs") + "\n▸ Auto-run                          on\n  Tool-call threshold               4 tool calls\n  Cooldown                          5 minutes\n  Cooldown mode                     last-written-skill\n  Yield to turns                    on\n  \n" + Head("What it reads") + "\n  Window                            3 turns\n  Include sessions                  on\n  \n" + Head("Where it runs") + "\n  Profile                           this profile\n  \n" + Head("Effort") + "\n  Reasoning                         profile\n  Max requests                      4 requests\n  \n" + Head("What it may change") + "\n  Writes                            create-update\n  Confirm mode                      all\n  Edit supporting files             off\n";   // Reflection edit installed skills gone on 2026-12-06 with /skills add   // under When it runs, What it reads, Effort and What it may change since 2026-11-28 (Item #13 of the /usage cleanup; four other headings from 2026-10-10), the confirm mode all by default since then
 
     /// <summary>A row as the menu prints it at width 100: whole when it fits, else cut to 99 cells and an ellipsis (FittedMarkup; the temp roots are long).</summary>
     private static string Fitted(string row) => row.Length <= 100 ? row : row[..99] + "…";
@@ -1123,7 +1123,7 @@ public partial class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        AssertPadded("\n" + Titled(Strip) + "\n" + Scopes + "\n \n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n" + ShadowedHead(1) + "\n  haiku  global   shadowed by the profile skills\n", Rule(100) + "\n" + ScreenPane.Fit(SkillsMenu.LoadedKeys, 99) + "\n");   // cut at 100 columns since convert joined it (2026-11-28)
+        AssertPadded("\n" + Titled(Strip) + "\n" + Scopes + "\n \n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n" + ShadowedHead(1) + "\n  haiku  global   shadowed by the profile skills\n", Rule(100) + "\n" + MenuFilter.Fitted(SkillsMenu.LoadedKeys, 99) + "\n");   // cut at 100 columns since convert joined it (2026-11-28)
         Assert.DoesNotContain("\n" + Titled(SkillsText.Label + " › Project file") + "\n", Output);   // no page: Space saved at once
         Assert.Contains("\n" + Titled(Strip) + "\n  · Project file: off\n" + Head("Sources") + "\n  Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n  \n" + Head("Project notes") + "\n▸ Project file                      off\n", Output);   // the flip on the status line, the row re-read, the cursor kept
         Assert.False(_settings.Current.ProjectFile);
@@ -1164,7 +1164,7 @@ public partial class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(Markup.Remove(InfoPane.SubStripRows(SkillsText.Label, ["all", "profile", "global", SkillsText.LoadedSubTitle], 3, 100)[0]), Output);
+        Assert.Contains(Markup.Remove(InfoPane.SubStripRows(SkillsText.Label, ["All", "Profile", "Global", SkillsText.LoadedSubTitle], 3, 100)[0]), Output);
         int none = Output.IndexOf(SkillsText.NoneLoadedLine, StringComparison.Ordinal);
         Assert.True(none >= 0, Output);
         int heading = Output.IndexOf(SkillsText.LoadedTitle + SectionRule.CountSeparator + "1", none, StringComparison.Ordinal);
@@ -1251,7 +1251,7 @@ public partial class SkillsMenuTests : IDisposable
         Assert.Contains("\n▸ pdf    profile  Extracts PDF text.\n", Output);
         Assert.Contains("\n" + Titled(SkillsMenu.ScopeTitle("pdf")) + "\n", Output);
         Assert.DoesNotContain(SkillsMenu.ScopeTitle("haiku"), Output);
-        Assert.Contains(ScreenPane.Fit(MenuFilter.Hint(SkillsMenu.LoadedKeys, "pdf"), 99), Output);   // cut at 100 columns since the lock (2026-10-07)
+        Assert.Contains(MenuFilter.Fitted(MenuFilter.Hint(SkillsMenu.LoadedKeys, "pdf"), 99), Output);   // cut at 100 columns since the lock (2026-10-07)
         Assert.Contains("\n▸ haiku  profile  Writes haiku.\n  pdf    profile  Extracts PDF text.\n", Output);   // cleared: both again
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -1827,7 +1827,7 @@ public partial class SkillsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         // In the strip's order: Offered, Reflection, Options last (2026-09-22; Options second from 2026-09-19, Reflection later that day), every row as `label: value`; the Project file row among the Options since 2026-10-01 (a Project section of its own until then), no Roots section.
-        Assert.Contains("  · Offered\n  ·   haiku  profile  Writes haiku.\n  · Reflection\n  ·   Auto-run: on\n  ·   Tool-call threshold: 4 tool calls\n  ·   Cooldown (min): 5 minutes\n  ·   Cooldown mode: last-written-skill\n  ·   Yield to turns: on\n  ·   Window: 3 turns\n  ·   Include sessions: on\n  ·   Profile: this profile\n  ·   Reasoning: profile\n  ·   Max requests: 4 requests\n  ·   Writes: create-update\n  ·   Confirm mode: all\n  ·   Edit supporting files: off\n  · Options\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n  ·   Skill compact mode: protected\n  ·   #-mention enabled: on\n", Output);
+        Assert.Contains("  · Offered\n  ·   haiku  profile  Writes haiku.\n  · Reflection\n  ·   Auto-run: on\n  ·   Tool-call threshold: 4 tool calls\n  ·   Cooldown: 5 minutes\n  ·   Cooldown mode: last-written-skill\n  ·   Yield to turns: on\n  ·   Window: 3 turns\n  ·   Include sessions: on\n  ·   Profile: this profile\n  ·   Reasoning: profile\n  ·   Max requests: 4 requests\n  ·   Writes: create-update\n  ·   Confirm mode: all\n  ·   Edit supporting files: off\n  · Options\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n  ·   Skill compact mode: protected\n  ·   #-mention enabled: on\n", Output);
         Assert.DoesNotContain("Roots", Output);
     }
 
@@ -1916,7 +1916,7 @@ public partial class SkillsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.DoesNotContain("Reads PDFs.", Output);
-        Assert.Contains("\n" + Markup.Remove(InfoPane.SubStripRows(SkillsText.Label, ["profile"], 0, 100)[0]) + "\n", Output);
+        Assert.Contains("\n" + Markup.Remove(InfoPane.SubStripRows(SkillsText.Label, ["Profile"], 0, 100)[0]) + "\n", Output);
         Assert.DoesNotContain(Scopes, Output);
         Assert.Contains("\n" + Titled(SkillsMenu.ScopeTitle("haiku")) + "\n \n" + Fitted("▸ profile  " + _roots.Profile) + "\n" + Rule(100) + "\n  view     read its SKILL.md and its files\n  move     send it to another profile's skills\n", Output);
         Assert.True(SkillLock.IsLocked(Path.Combine(_roots.Profile, "haiku")));
@@ -1943,7 +1943,7 @@ public partial class SkillsMenuTests : IDisposable
         Assert.False(_settings.Current.GlobalSkills);
         Assert.Contains("\n  · Global skills: off\n", Output);
         string after = Output[Output.LastIndexOf("Global skills: off", StringComparison.Ordinal)..];
-        Assert.Contains("\n" + Markup.Remove(InfoPane.SubStripRows(SkillsText.Label, ["profile"], 0, 100)[0]) + "\n", after);
+        Assert.Contains("\n" + Markup.Remove(InfoPane.SubStripRows(SkillsText.Label, ["Profile"], 0, 100)[0]) + "\n", after);
         Assert.DoesNotContain("Reads PDFs.", after);
         pane.Dispose();
     }

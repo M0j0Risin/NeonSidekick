@@ -126,9 +126,9 @@ public class QueueMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["manual", "off", "automatic", "hold"], modes);
-        Assert.Contains("mode: off", _console.Output);
-        Assert.Contains("cancel: hold", _console.Output);
-        Assert.Contains(QueueMenu.Keys, _console.Output);
+        Assert.Contains("mode: off", MenuLayout.Rows(_console.Output));
+        Assert.Contains("cancel: hold", MenuLayout.Rows(_console.Output));
+        Assert.Contains(QueueMenu.Keys, MenuLayout.Rows(_console.Output));
         Assert.Equal(new[] { "one", "two" }, Labels());
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -145,11 +145,11 @@ public class QueueMenuTests : IDisposable
         Assert.Null(await menu.ShowAsync(CancellationToken.None));
 
         Assert.Equal(["hold"], modes);   // x is no button here
-        Assert.Contains("▸ " + QueueMenu.EmptyNotice + "\n", _console.Output);
-        Assert.Contains("\n" + QueueMenu.EmptyKeys + "\n", _console.Output);
-        Assert.Contains("mode: automatic", _console.Output);
-        Assert.Contains("cancel: hold", _console.Output);
-        Assert.DoesNotContain(QueueMenu.ClearAllButton, _console.Output);
+        Assert.Contains("▸ " + QueueMenu.EmptyRow + "\n", MenuLayout.Rows(_console.Output));
+        Assert.Contains("\n" + QueueMenu.EmptyKeys + "\n", MenuLayout.Rows(_console.Output));
+        Assert.Contains("mode: automatic", MenuLayout.Rows(_console.Output));
+        Assert.Contains("cancel: hold", MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain(QueueMenu.ClearAllButton, MenuLayout.Rows(_console.Output));
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -179,16 +179,16 @@ public class QueueMenuTests : IDisposable
 
         if (drops == 0)
         {
-            Assert.DoesNotContain(QueueMenu.ClearAllButton, _console.Output);
-            Assert.Contains("\n" + QueueMenu.EmptyKeys + "\n", _console.Output);
+            Assert.DoesNotContain(QueueMenu.ClearAllButton, MenuLayout.Rows(_console.Output));
+            Assert.Contains("\n" + QueueMenu.EmptyKeys + "\n", MenuLayout.Rows(_console.Output));
         }
         else
         {
             Assert.Equal(1, drops);
             Assert.Equal(0, waiting);
-            Assert.Contains("▸ " + QueueMenu.SentWaitingNotice(1) + "\n", _console.Output);
-            Assert.Contains("\n" + QueueMenu.EmptyKeysWithClear + "\n", _console.Output);
-            Assert.Contains("  · " + ChatScreen.QueueDroppedNotice(1) + "\n", _console.Output);
+            Assert.Contains("▸ " + QueueMenu.SentWaitingNotice(1) + "\n", MenuLayout.Rows(_console.Output));
+            Assert.Contains("\n" + QueueMenu.EmptyKeysWithClear + "\n", MenuLayout.Rows(_console.Output));
+            Assert.Contains("  · " + ChatScreen.QueueDroppedNotice(1) + "\n", MenuLayout.Rows(_console.Output));
         }
 
         Assert.False(pane.OverlayOpen);
@@ -212,7 +212,7 @@ public class QueueMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n▸ " + Row(0, "summarize [Pasted text +8 lines]") + "\n", _console.Output);
+        Assert.Contains("\n▸ " + Row(0, "summarize [Pasted text +8 lines]") + "\n", MenuLayout.Rows(_console.Output));
         pane.Dispose();
     }
 
@@ -226,9 +226,9 @@ public class QueueMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(QueueMenu.Title, _console.Output);
-        Assert.Contains("\n" + MenuPane.EmptyKeys + "\n", _console.Output);
-        Assert.Contains("▸ " + QueueMenu.EmptyNotice + "\n", _console.Output);
+        Assert.Contains(QueueMenu.Title, MenuLayout.Rows(_console.Output));
+        Assert.Contains("\n" + MenuPane.EmptyKeys + "\n", MenuLayout.Rows(_console.Output));
+        Assert.Contains("▸ " + QueueMenu.EmptyRow + "\n", MenuLayout.Rows(_console.Output));
         Assert.False(pane.OverlayOpen);
         Assert.Equal(flow, pane.FlowRow);   // nothing said to the transcript
         pane.Dispose();
@@ -244,7 +244,7 @@ public class QueueMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(Rule(100) + "\n" + Titled(Strip) + "\n \n▸ " + Row(0, "one") + "\n  " + Row(1, "two") + "\n" + MenuLayout.Footer(new MenuFooter("one", "1 of 2"), 100) + Rule(100) + "\n" + QueueMenu.Keys + "\n", _console.Output);   // the message whole under the list (2026-10-07)
+        Assert.Contains(Rule(100) + "\n" + Titled(Strip) + "\n \n▸ " + Row(0, "one") + "\n  " + Row(1, "two") + "\n" + MenuLayout.Footer(new MenuFooter("one", "1 of 2"), 100) + Rule(100) + "\n" + QueueMenu.Keys + "\n", MenuLayout.Rows(_console.Output));   // the message whole under the list (2026-10-07)
         Assert.False(pane.OverlayOpen);
         Assert.Equal(flow, pane.FlowRow);   // nothing reached the transcript
         Assert.Equal(new[] { "one", "two" }, Labels());
@@ -262,7 +262,7 @@ public class QueueMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         // The re-shown list: the notice where the spacer was, the cursor on the row that slid up, the numbers fresh.
-        HeldRows.AssertContains("\n" + Titled(Strip) + "\n  · (⏳ removed: two)\n  " + Row(0, "one") + "\n▸ " + Row(1, "three") + "\n" + MenuLayout.Footer(new MenuFooter("three", "2 of 2"), 100), Rule(100) + "\n" + QueueMenu.Keys + "\n", _console.Output);
+        HeldRows.AssertContains("\n" + Titled(Strip) + "\n  · (⏳ removed: two)\n  " + Row(0, "one") + "\n▸ " + Row(1, "three") + "\n" + MenuLayout.Footer(new MenuFooter("three", "2 of 2"), 100), Rule(100) + "\n" + QueueMenu.Keys + "\n", MenuLayout.Rows(_console.Output));
         Assert.Equal(flow, pane.FlowRow);   // the notice was a status line, not a transcript line
         Assert.False(pane.OverlayOpen);
         Assert.Equal(new[] { "one", "three" }, Labels());
@@ -278,9 +278,9 @@ public class QueueMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(QueueMenu.RemovePrompt("two"), _console.Output);
-        Assert.Contains(ChatScreen.KeptNotice, _console.Output);
-        Assert.Contains("\n▸ " + Row(1, "two") + "\n", _console.Output);   // the list again, the cursor kept
+        Assert.Contains(QueueMenu.RemovePrompt("two"), MenuLayout.Rows(_console.Output));
+        Assert.Contains(ChatScreen.KeptNotice, MenuLayout.Rows(_console.Output));
+        Assert.Contains("\n▸ " + Row(1, "two") + "\n", MenuLayout.Rows(_console.Output));   // the list again, the cursor kept
         Assert.Equal(new[] { "one", "two" }, Labels());
         pane.Dispose();
     }
@@ -296,8 +296,8 @@ public class QueueMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.False(pane.OverlayOpen);
-        Assert.Contains("  · " + QueueMenu.EmptyNotice + "\n", _console.Output);
-        Assert.DoesNotContain("(⏳ removed: only)", _console.Output);   // said to a status line the close forgot
+        Assert.Contains("  · " + QueueMenu.EmptyNotice + "\n", MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain("(⏳ removed: only)", MenuLayout.Rows(_console.Output));   // said to a status line the close forgot
         Assert.Equal(flow + 1, pane.FlowRow);
         Assert.Equal(0, _queue.Count);
         pane.Dispose();
@@ -314,7 +314,7 @@ public class QueueMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n  · (⏳ removed: three)\n  " + Row(0, "one") + "\n▸ " + Row(1, "two") + "\n", _console.Output);
+        Assert.Contains("\n  · (⏳ removed: three)\n  " + Row(0, "one") + "\n▸ " + Row(1, "two") + "\n", MenuLayout.Rows(_console.Output));
         Assert.Equal(new[] { "one", "two" }, Labels());
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -331,9 +331,9 @@ public class QueueMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n" + Titled(Strip) + "\n \n▸ " + Row(0, "one") + "\n", _console.Output);
-        Assert.Contains("  · " + ChatScreen.QueueDroppedNotice(3) + "\n", _console.Output);
-        Assert.DoesNotContain("(removed:", _console.Output);
+        Assert.Contains("\n" + Titled(Strip) + "\n \n▸ " + Row(0, "one") + "\n", MenuLayout.Rows(_console.Output));
+        Assert.Contains("  · " + ChatScreen.QueueDroppedNotice(3) + "\n", MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain("(removed:", MenuLayout.Rows(_console.Output));
         Assert.Equal(flow + 1, pane.FlowRow);
         Assert.Empty(Labels());
         Assert.False(pane.OverlayOpen);
@@ -353,13 +353,13 @@ public class QueueMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(new[] { "one", "two" }, Labels());
-        Assert.DoesNotContain("dropped", _console.Output);
+        Assert.DoesNotContain("dropped", MenuLayout.Rows(_console.Output));
 
         input.Push(Keys.Char('x'));
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("  · " + ChatScreen.QueueDroppedNotice(2) + "\n", _console.Output);
+        Assert.Contains("  · " + ChatScreen.QueueDroppedNotice(2) + "\n", MenuLayout.Rows(_console.Output));
         Assert.Empty(Labels());
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -389,8 +389,8 @@ public class QueueMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.DoesNotContain("(removed:", _console.Output);
-        Assert.Contains("\n▸ " + Row(0, "two") + "\n", _console.Output);   // the re-shown list, renumbered
+        Assert.DoesNotContain("(removed:", MenuLayout.Rows(_console.Output));
+        Assert.Contains("\n▸ " + Row(0, "two") + "\n", MenuLayout.Rows(_console.Output));   // the re-shown list, renumbered
         Assert.Equal(new[] { "two" }, Labels());
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -408,9 +408,9 @@ public class QueueMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(QueueMenu.RemovePrompt("two"), _console.Output);
-        Assert.Contains(ChatScreen.KeptNotice, _console.Output);
-        Assert.Contains("(⏳ removed: two)", _console.Output);
+        Assert.Contains(QueueMenu.RemovePrompt("two"), MenuLayout.Rows(_console.Output));
+        Assert.Contains(ChatScreen.KeptNotice, MenuLayout.Rows(_console.Output));
+        Assert.Contains("(⏳ removed: two)", MenuLayout.Rows(_console.Output));
         Assert.Equal(new[] { "one", "three" }, Labels());
         pane.Dispose();
     }
@@ -437,8 +437,8 @@ public class QueueMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.DoesNotContain(QueueMenu.RemovePrompt("two"), _console.Output);
-        Assert.Contains("\n▸ " + Row(0, "two") + "\n", _console.Output);
+        Assert.DoesNotContain(QueueMenu.RemovePrompt("two"), MenuLayout.Rows(_console.Output));
+        Assert.Contains("\n▸ " + Row(0, "two") + "\n", MenuLayout.Rows(_console.Output));
         Assert.Equal(new[] { "two" }, Labels());
         pane.Dispose();
     }
@@ -462,8 +462,8 @@ public class QueueMenuTests : IDisposable
         var sent = await menu.ShowAsync(CancellationToken.None, () => _queue.Held);
 
         Assert.Equal("one", sent?.Text);
-        Assert.Contains(Titled(SendStrip) + "\n \n▸ " + Row(0, "one") + "\n", _console.Output);
-        Assert.Contains("\n" + QueueMenu.KeysWithSend + "\n", _console.Output);
+        Assert.Contains(Titled(SendStrip) + "\n \n▸ " + Row(0, "one") + "\n", MenuLayout.Rows(_console.Output));
+        Assert.Contains("\n" + QueueMenu.KeysWithSend + "\n", MenuLayout.Rows(_console.Output));
         Assert.Equal(new[] { "two" }, Labels());
         Assert.True(_queue.Held);   // the hold is the reply's to release, as for a typed message
         Assert.False(pane.OverlayOpen);
@@ -499,13 +499,13 @@ public class QueueMenuTests : IDisposable
         {
             Assert.Null(sent);
             Assert.Equal(new[] { "one", "two" }, Labels());
-            Assert.Contains(Reason, _console.Output);
+            Assert.Contains(Reason, MenuLayout.Rows(_console.Output));
         }
         else
         {
             Assert.Equal("one", sent?.Text);
             Assert.Equal(new[] { "two" }, Labels());
-            Assert.DoesNotContain(Reason, _console.Output);
+            Assert.DoesNotContain(Reason, MenuLayout.Rows(_console.Output));
         }
 
         pane.Dispose();
@@ -541,8 +541,8 @@ public class QueueMenuTests : IDisposable
         var sent = await menu.ShowAsync(CancellationToken.None, () => offerSend && _queue.Held);
 
         Assert.Null(sent);
-        Assert.Contains(Titled(Strip) + "\n", _console.Output);
-        Assert.DoesNotContain(QueueMenu.SendButton, _console.Output);
+        Assert.Contains(Titled(Strip) + "\n", MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain(QueueMenu.SendButton, MenuLayout.Rows(_console.Output));
         Assert.Equal(new[] { "one", "two" }, Labels());
         pane.Dispose();
     }
@@ -561,7 +561,7 @@ public class QueueMenuTests : IDisposable
         var sent = await menu.ShowAsync(CancellationToken.None, () => true);
 
         Assert.Equal("one", sent?.Text);
-        Assert.Contains(Titled(SendStrip) + "\n", _console.Output);
+        Assert.Contains(Titled(SendStrip) + "\n", MenuLayout.Rows(_console.Output));
         Assert.Equal(new[] { "two" }, Labels());
         Assert.False(_queue.Held);
         pane.Dispose();

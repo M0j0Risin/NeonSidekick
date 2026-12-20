@@ -1937,7 +1937,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     private string? HintsText() => HintsBarMode.Pick(
         _alertHint is { } alert && !_alertFlash ? alert : null,
         _busyLabel is null ? _armedHint() : null,
-        _overlay?.Hint,
+        _overlay is { } open ? MenuFilter.Fitted(Spaced(open.Hint), Math.Max(1, Width - 1)) : null,
         _hintsRows > 0 || HintsBarMode.Resolve(_hintsBar()) == HintsBarStyle.Always ? _linkHint : null,
         _busyLabel is null ? _keysHint() : null);
 
@@ -8789,7 +8789,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             // The way out named at the row's end (2026-10-04) while the screen's turn runs and no pane's keys stand there instead
             // (a pane's keys are the Hints bar's while it has a row, 2026-10-14).
             string hint = Spaced((OverlayOnStatus ? _overlay!.Hint : null) ?? (_stopHintShown() ? StopHint : ""));
-            string unfitted = " " + HintRow(Labelled(shownBusy, usage), hint);
+            string unfitted = Unfitted(hint);
+            string Unfitted(string shownHint) => " " + HintRow(Labelled(shownBusy, usage), shownHint);
             string labelled = " " + Labelled(shownBusy, usage);
             // Read once (2026-10-01): an embedded download's strip turns with the clock, and two reads astride a frame
             // would leave _hintStrip blank below — its 📥 dead to a click for the draw.
@@ -8799,6 +8800,12 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             int leftMax = right.Length == 0 ? max : max - TextCells.Width(right) - TrailerGap;
             string prefix = Fit(strip, leftMax - TextCells.Width(frame));
             int restMax = leftMax - TextCells.Width(prefix) - TextCells.Width(frame);
+            if (OverlayOnStatus && TextCells.Width(unfitted) > restMax)
+            {
+                // A pane's keys give way a piece at a time (2026-12-20), Esc last, where the cut took the row's end.
+                unfitted = Unfitted(MenuFilter.Fitted(hint, restMax - (TextCells.Width(unfitted) - TextCells.Width(hint))));
+            }
+
             string rest = Fit(unfitted, restMax);
             string left = prefix + frame + rest;
             string tail = right.Length == 0 ? "" : new string(' ', max - TextCells.Width(left) - TextCells.Width(right)) + right;
@@ -9109,7 +9116,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     }
 
     /// <summary>A part of the hint row before it is placed (2026-10-13): its text — the model's name, its <paramref name="Mark"/> apart until it is fitted.</summary>
-    private readonly record struct HintPart(HintPartKind Kind, string Text, string Mark = "");
+    /// <remarks><paramref name="Keys"/> (2026-12-20): an open pane's keys, which give way a piece at a time (<see cref="MenuFilter.Fitted"/>), never cut at their end.</remarks>
+    private readonly record struct HintPart(HintPartKind Kind, string Text, string Mark = "", bool Keys = false);
 
     /// <summary>A part where it was placed (2026-10-13): its first column and cells, its char index in the row's text, whether it was drawn whole, whether it ends the row.</summary>
     private readonly record struct HintPlacedPart(HintPartKind Kind, string Text, int Column, int Cells, int Index, bool Whole, bool Last, string Mark);
@@ -9145,7 +9153,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         var kv = new HintPart(HintPartKind.Kv, _statusKv());   // empty off the embedded server, and left out (2026-12-05)
         if (OverlayOnStatus || _hintLayout is not { } layout)
         {
-            return ([new(HintPartKind.Strip, strip), new(HintPartKind.Text, StandingHint())], [kv, model]);
+            return ([new(HintPartKind.Strip, strip), new(HintPartKind.Text, StandingHint(), Keys: OverlayOnStatus)], [kv, model]);
         }
 
         var left = new List<HintPart>();
@@ -9204,7 +9212,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         string unit = busyText.Length == 0 ? frame : frame + " " + busyText;
         var spinner = new HintPart(HintPartKind.Spinner, unit);
         // An open pane's keys while the Hints bar has no row; the stop hint otherwise (2026-10-14: the keys are the bar's).
-        var hint = new HintPart(HintPartKind.Text, Spaced((OverlayOnStatus ? _overlay!.Hint : null) ?? (_stopHintShown() ? StopHint : "")));
+        var hint = new HintPart(HintPartKind.Text, Spaced((OverlayOnStatus ? _overlay!.Hint : null) ?? (_stopHintShown() ? StopHint : "")), Keys: OverlayOnStatus);
         var left = new List<HintPart>();
         var right = new List<HintPart>();
         var model = new HintPart(HintPartKind.Model, _trailer(), _trailerMark());
@@ -9394,9 +9402,11 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         {
             // The spinner kept last (later on 2026-10-13, the user's pick): the right group's other parts go first from its inner
             // end, then the left gives way (below, as Fit cuts it); the spinner itself is cut from its end only when it alone is too wide.
-            while (right.Count > 1 && Measure(withoutPath: false) > max)
+            // A pane's keys beside it give way a piece at a time before a part goes (2026-12-20), and go last.
+            while (right.Count > 1 && Measure(withoutPath: false) > max && !FitKeys(right, max - Measure(withoutPath: false)))
             {
-                right.RemoveAt(right[0].Kind == HintPartKind.Spinner ? 1 : 0);
+                int inner = right.FindIndex(part => part.Kind != HintPartKind.Spinner && !part.Keys);
+                right.RemoveAt(inner >= 0 ? inner : right[0].Kind == HintPartKind.Spinner ? 1 : 0);
             }
 
             if (TextCells.Width(JoinParts(right)) > max)
@@ -9436,6 +9446,11 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             // A KV item pinned left (2026-12-05, review #11) goes whole, never cut mid-word ("8-bi"), as the right group keeps it: the list and
             // the text agree again, since the placed parts below walk the list for the click zones.
             left.RemoveAt(kvAt);
+            leftText = JoinParts(left);
+        }
+
+        if (TextCells.Width(leftText) > leftCells && FitKeys(left, leftCells - TextCells.Width(leftText)))
+        {
             leftText = JoinParts(left);
         }
 
@@ -9480,6 +9495,26 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         return new HintRowLaid(text, placed);
 
         static bool Present(HintPart part) => part.Text.Length > 0 || (part.Kind == HintPartKind.Model && part.Mark.Length > 0);
+
+        // The pane's keys in a group made shorter by the cells the row lacks (2026-12-20, `over` negative); false with none there, or no room for Esc.
+        static bool FitKeys(List<HintPart> group, int over)
+        {
+            int i = group.FindIndex(part => part.Keys);
+            if (i < 0)
+            {
+                return false;
+            }
+
+            int room = TextCells.Width(group[i].Text) + over;
+            string shown = room > 0 ? MenuFilter.Fitted(group[i].Text, room) : "";
+            if (shown.Length == 0 || TextCells.Width(shown) > room)
+            {
+                return false;
+            }
+
+            group[i] = group[i] with { Text = shown };
+            return true;
+        }
 
         // A text part fitted to the room the rest of the row leaves it (a stand-in of one cell measures where it goes); gone when empty.
         void FitText(HintPartKind kind, Func<HintPart, int, string> fit, bool withoutPath)

@@ -15,7 +15,7 @@ public partial class McpMenuTests : IAsyncDisposable
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "NeonSidekick.Tests", Guid.NewGuid().ToString("N"));
     private readonly TestConsole _console = new TestConsole().Interactive();
     /// <summary>The console's output with the strips' badges taken off (<see cref="TabStrips.Unbadged"/>, 2026-10-07): the fixture's own rows move them.</summary>
-    private string Output => TabStrips.Unbadged(_console.Output);
+    private string Output => MenuLayout.Rows(TabStrips.Unbadged(_console.Output));
     private readonly AppSettings _settings;
     private readonly ManualTimeProvider _time = new();
     private readonly FakeSynthesizer _synth = new();
@@ -102,7 +102,7 @@ public partial class McpMenuTests : IAsyncDisposable
     private const string Strip = McpText.Label + " │ Servers · Tools · Options ";
 
     /// <summary>The Tools tab's servers on the second strip (2026-10-10) as the pane prints it, the fixture's two connected.</summary>
-    private static readonly string Servers = Markup.Remove(InfoPane.SubStripRows(McpText.Label, ["all", "docker", "chrome"], 0, 100)[0]);
+    private static readonly string Servers = Markup.Remove(InfoPane.SubStripRows(McpText.Label, ["All", "docker", "chrome"], 0, 100)[0]);
 
     [Fact]
     public async Task OnThePane_OpensOnTheFirstServer_TheThreeTabsOnTheStrip()
@@ -113,8 +113,8 @@ public partial class McpMenuTests : IAsyncDisposable
 
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
-        Assert.Contains("\n" + Titled(Strip) + "\n \n" + ServersHeading(2) + "\n▸ docker      on   connected · 2 tools  stdio: docker mcp gateway run\n  chrome      on   connected · 1 tool  http: http://localhost:9/mcp\n" + FilesHeading + "\n  edit profile mcp.json\n  edit global mcp.json\n  reload\n" + Rule(100) + "\n  " + McpText.StatusConnected(2) + ": ", Output);   // the cursor's server whole under the list (2026-10-07): its tools by name   // the footer's rule and blank slab (2026-10-04; the rule and slab 2026-10-05), then a blank row to the Tools tab's height
-        Assert.Contains(McpText.ServersKeys[..90], Output);   // 118 cells since the s key (2026-11-21): the 100-column console cuts the rest
+        Assert.Contains("\n" + Titled(Strip) + "\n \n" + ServersHeading(2) + "\n▸ docker      on   connected · 2 tools  stdio: docker mcp gateway run\n  chrome      on   connected · 1 tool  http: http://localhost:9/mcp\n" + FilesHeading + "\n  Edit profile mcp.json\n  Edit global mcp.json\n  Reload\n" + Rule(100) + "\n  " + McpText.StatusConnected(2) + ": ", Output);   // the cursor's server whole under the list (2026-10-07): its tools by name   // the footer's rule and blank slab (2026-10-04; the rule and slab 2026-10-05), then a blank row to the Tools tab's height
+        Assert.Contains(MenuFilter.Fitted(McpText.ServersKeys, 99), Output);   // 118 cells since the s key (2026-11-21): at 100 columns its pieces go, Esc stays
         Assert.Equal(SettingsMenu.Title, settings.Root);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -133,7 +133,7 @@ public partial class McpMenuTests : IAsyncDisposable
 
         Assert.Empty(_settings.Current.McpServersDisabled);
         // The status lines stack under the strip: the flip, then what the connect or disconnect did.
-        Assert.Contains("\n" + Titled(Strip) + "\n  · 🔌 docker: off\n  · 🔌 docker: stopped\n" + ServersHeading(2) + "\n▸ docker      off  off  stdio: docker mcp gateway run\n", Output);
+        Assert.Contains("\n" + Titled(Strip) + "\n  · 🔌 docker: off\n  · 🔌 docker: stopped\n" + ServersHeading(2) + "\n▸ docker      off  stdio: docker mcp gateway run\n", Output);
         Assert.Contains("\n" + Titled(Strip) + "\n  · 🔌 docker: on\n  · 🔌 connecting docker…\n  · 🔌 docker: connected, 2 tools\n" + ServersHeading(2) + "\n▸ docker      on   connected · 2 tools  stdio: docker mcp gateway run\n", Output);
         Assert.Equal(["docker", "chrome", "docker"], _servers.Requested.Select(r => r.Name));
         Assert.Equal(3, _session.Tools.Count);
@@ -265,9 +265,9 @@ public partial class McpMenuTests : IAsyncDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["docker"], _settings.Current.McpServersDisabled);
-        Assert.Contains("  · " + McpText.OffNotice + "\n  " + McpText.OffLine + "\n" + ServersHeading(2) + "\n▸ docker      off  off  stdio: docker mcp gateway run\n  chrome      on   off  http: http://localhost:9/mcp\n" + FilesHeading + "\n  edit profile mcp.json\n  edit global mcp.json\n" + Rule(100) + "\n  ", Output);
+        Assert.Contains("  · " + McpText.OffNotice + "\n  " + McpText.OffLine + "\n" + ServersHeading(2) + "\n▸ docker      off  stdio: docker mcp gateway run\n  chrome      on   off  http: http://localhost:9/mcp\n" + FilesHeading + "\n  Edit profile mcp.json\n  Edit global mcp.json\n" + Rule(100) + "\n  ", Output);
         Assert.Contains(" · stdio: docker mcp gateway run", Output);   // the footer's last line: the scope and the transport (2026-10-07)
-        Assert.Contains("  · " + McpText.OffNotice + "\n  " + McpText.OffLine + "\n" + ServersHeading(2) + "\n  docker      off  off  stdio: docker mcp gateway run\n", Output);   // Space's answer, then the cursor moved on under it
+        Assert.Contains("  · " + McpText.OffNotice + "\n  " + McpText.OffLine + "\n" + ServersHeading(2) + "\n  docker      off  stdio: docker mcp gateway run\n", Output);   // Space's answer, then the cursor moved on under it
         Assert.DoesNotContain("docker: on", Output);
         Assert.DoesNotContain("connecting docker", Output);
         Assert.DoesNotContain("\n  reload\n", Output);
@@ -290,7 +290,7 @@ public partial class McpMenuTests : IAsyncDisposable
         Assert.Equal(McpConfigFile.EmptyText, File.ReadAllText(_session.ProfilePath));
         Assert.Equal(McpConfigFile.EmptyText, File.ReadAllText(_session.GlobalPath));
         Assert.Contains("  · 🔌 opened the profile's mcp.json\n", Output);
-        Assert.Contains("  · 🔌 opened the global mcp.json\n" + ServersHeading(0) + "\n  " + McpText.NoServersLine + "\n" + FilesHeading + "\n  edit profile mcp.json\n▸ edit global mcp.json\n  reload\n", Output);
+        Assert.Contains("  · 🔌 opened the global mcp.json\n" + ServersHeading(0) + "\n  " + McpText.NoServersLine + "\n" + FilesHeading + "\n  Edit profile mcp.json\n▸ Edit global mcp.json\n  Reload\n", Output);
         Assert.Contains(McpText.NoServersLine, Output);
         pane.Dispose();
     }
@@ -374,7 +374,7 @@ public partial class McpMenuTests : IAsyncDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["chrome__navigate"], _settings.Current.ToolsDisabled);
-        Assert.EndsWith(" │ ↳ all · docker · chrome ", Servers);
+        Assert.EndsWith(" │ ↳ All · docker · chrome ", Servers);
         Assert.Contains("\n" + Titled(Strip) + "\n" + Servers + "\n  · 🔌 chrome__navigate: off\n" + Heading("── chrome · 0 of 1") + "\n▸ chrome__navigate  off  asks  Opens a page.\n", Output);
         Assert.Contains("\n" + Titled(Strip) + "\n" + Servers + "\n \n" + Heading("── docker · 2") + "\n▸ docker__echo      on   asks  Echoes the text back.\n  docker__fail      on   asks  Always fails.\n", Output);   // docker's on the way
         Assert.Contains(MenuFilter.Caption("z", 0, 1), Output);   // the caption counts chrome's one tool
@@ -417,11 +417,11 @@ public partial class McpMenuTests : IAsyncDisposable
 
         Assert.False(_settings.Current.McpServers);
         Assert.Equal(45, _settings.Current.McpConnectTimeoutSeconds);
-        AssertTabEnds("\n" + Titled(Strip) + "\n \n" + Heading("── Servers") + "\n▸ MCP servers enabled      on\n  MCP connect timeout (s)  30\n  \n" + Heading("── Pictures") + "\n  MCP keep in sessions     off\n", 100);
+        AssertTabEnds("\n" + Titled(Strip) + "\n \n" + Heading("── Servers") + "\n▸ MCP servers enabled   on\n  MCP connect timeout   30 seconds\n  \n" + Heading("── Pictures") + "\n  MCP keep in sessions  off\n", 100);
         Assert.Contains(McpText.Label + " › MCP servers", Output);
         Assert.Contains("no MCP server is started; the pane still lists the config", Output);
         Assert.Contains("  · MCP servers enabled: off\n", Output);
-        Assert.Contains("  · MCP connect timeout (s): 45\n", Output);
+        Assert.Contains("  · MCP connect timeout: 45 seconds\n", Output);
         pane.Dispose();
     }
 
@@ -436,7 +436,7 @@ public partial class McpMenuTests : IAsyncDisposable
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
         Assert.Equal(30, _settings.Current.McpConnectTimeoutSeconds);
-        Assert.Contains("MCP connect timeout (s) must be 5 to 300 seconds; keeping 30.", Output);
+        Assert.Contains("MCP connect timeout must be 5 to 300 seconds; keeping 30.", Output);
         Assert.Equal("must be 5 to 300 seconds", SettingsMenu.McpConnectTimeoutRangeError);
         pane.Dispose();
     }
@@ -481,7 +481,7 @@ public partial class McpMenuTests : IAsyncDisposable
 
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
-        Assert.Contains("  · Servers\n  ·   docker      on   connected · 2 tools  stdio: docker mcp gateway run\n  ·   chrome      on   connected · 1 tool  http: http://localhost:9/mcp\n  · Tools\n  ·   docker (1 of 2)\n  ·     docker__echo      on   asks  Echoes the text back.\n  ·     docker__fail      off  asks  Always fails.\n  ·   chrome (1)\n  ·     chrome__navigate  on   asks  Opens a page.\n  · Options\n  ·   MCP servers enabled: on\n  ·   MCP connect timeout (s): 30\n", Output);
+        Assert.Contains("  · Servers\n  ·   docker      on   connected · 2 tools  stdio: docker mcp gateway run\n  ·   chrome      on   connected · 1 tool  http: http://localhost:9/mcp\n  · Tools\n  ·   docker (1 of 2)\n  ·     docker__echo      on   asks  Echoes the text back.\n  ·     docker__fail      off  asks  Always fails.\n  ·   chrome (1)\n  ·     chrome__navigate  on   asks  Opens a page.\n  · Options\n  ·   MCP servers enabled: on\n  ·   MCP connect timeout: 30 seconds\n", Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }

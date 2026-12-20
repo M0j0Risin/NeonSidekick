@@ -3256,9 +3256,9 @@ public class AssistantTests
         Assert.False(Assistant.LooksLikeRequestTimeout(new HttpRequestException(SdkTimeoutMessage)));   // the marker on the wrong type is not the SDK's timeout
         Assert.Equal("exceeded the configured timeout", Assistant.NetworkTimeoutMarker);
 
-        Assert.Equal("The server sent nothing for 75s (Model › Request timeout (s), /settings › Client › Model)", Assistant.RequestTimeoutExplanation(TimeSpan.FromSeconds(75), null));
+        Assert.Equal("The server sent nothing for 75s (Model › Request timeout, /settings › Client › Model)", Assistant.RequestTimeoutExplanation(TimeSpan.FromSeconds(75), null));
         Assert.Equal(
-            "The server sent nothing for 75s (Model › Request timeout (s), /settings › Client › Model) — the context was at 85% of the window; a model near its limit can run away (/compact, /clear)",
+            "The server sent nothing for 75s (Model › Request timeout, /settings › Client › Model) — the context was at 85% of the window; a model near its limit can run away (/compact, /clear)",
             Assistant.RequestTimeoutExplanation(TimeSpan.FromSeconds(75), 85));
     }
 
@@ -3276,7 +3276,7 @@ public class AssistantTests
 
         var notice = Assert.IsType<TurnEvent.Notice>(events[^1]);
         Assert.True(notice.IsError);
-        Assert.Equal("Model error: The server sent nothing for 5s (Model › Request timeout (s), /settings › Client › Model) — the context was at 65% of the window; a model near its limit can run away (/compact, /clear)", notice.Text);
+        Assert.Equal("Model error: The server sent nothing for 5s (Model › Request timeout, /settings › Client › Model) — the context was at 65% of the window; a model near its limit can run away (/compact, /clear)", notice.Text);
         // The round trip that succeeded stays: the work is there for the next message.
         Assert.Equal(new[] { ChatRole.User, ChatRole.Assistant, ChatRole.Tool }, history.Messages.Select(m => m.Role));
     }
@@ -3289,16 +3289,16 @@ public class AssistantTests
         client.EnqueueText("never");
         client.ThrowAt = 0;
         client.Failure = new TaskCanceledException(SdkTimeoutMessage);
-        Assert.Equal("Model error: The server sent nothing for 5s (Model › Request timeout (s), /settings › Client › Model)", Assert.IsType<TurnEvent.Notice>((await Run(assistant, "a"))[^1]).Text);
+        Assert.Equal("Model error: The server sent nothing for 5s (Model › Request timeout, /settings › Client › Model)", Assert.IsType<TurnEvent.Notice>((await Run(assistant, "a"))[^1]).Text);
 
         client.EnqueueText("never");
         client.Failure = new HttpRequestException("refused");
         Assert.Equal("Model error: HttpRequestException: refused", Assert.IsType<TurnEvent.Notice>((await Run(assistant, "b"))[^1]).Text);
 
         Assert.Equal("HttpRequestException: refused", assistant.ExplainFailure(new HttpRequestException("refused")));
-        Assert.Equal("The server sent nothing for 5s (Model › Request timeout (s), /settings › Client › Model)", assistant.ExplainFailure(new TaskCanceledException(SdkTimeoutMessage)));
+        Assert.Equal("The server sent nothing for 5s (Model › Request timeout, /settings › Client › Model)", assistant.ExplainFailure(new TaskCanceledException(SdkTimeoutMessage)));
         Assert.Equal(
-            "The server sent nothing for 5s (Model › Request timeout (s), /settings › Client › Model) — the context was at 65% of the window; a model near its limit can run away (/compact, /clear)",
+            "The server sent nothing for 5s (Model › Request timeout, /settings › Client › Model) — the context was at 65% of the window; a model near its limit can run away (/compact, /clear)",
             assistant.ExplainFailure(new TaskCanceledException(SdkTimeoutMessage), new TokenUsage(600, 50, 650, 1, TimeSpan.Zero, TimeSpan.Zero)));
     }
 

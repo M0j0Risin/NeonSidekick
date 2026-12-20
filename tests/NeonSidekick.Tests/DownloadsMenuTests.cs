@@ -132,7 +132,7 @@ public sealed class DownloadsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(DownloadText.PauseButton, _console.Output);
+        Assert.Contains(DownloadText.PauseButton, MenuLayout.Rows(_console.Output));
         pane.Dispose();
     }
 
@@ -162,7 +162,7 @@ public sealed class DownloadsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(0, stops);
-        Assert.DoesNotContain(DownloadText.Pausing("Qwen"), _console.Output);
+        Assert.DoesNotContain(DownloadText.Pausing("Qwen"), MenuLayout.Rows(_console.Output));
         pane.Dispose();
     }
 
@@ -204,7 +204,7 @@ public sealed class DownloadsMenuTests : IDisposable
 
         Assert.Equal(1, cleared);
         Assert.Empty(_registry.Snapshot());
-        Assert.Contains(DownloadText.ClearButton, _console.Output);
+        Assert.Contains(DownloadText.ClearButton, MenuLayout.Rows(_console.Output));
         pane.Dispose();
     }
 
@@ -237,11 +237,11 @@ public sealed class DownloadsMenuTests : IDisposable
         var shown = menu.ShowAsync(CancellationToken.None);
         Assert.True(started.Wait(TimeSpan.FromSeconds(20)));
         await AdvanceUntilAsync(DownloadText.CheckingDisk);
-        Assert.DoesNotContain("Muse", _console.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Muse", MenuLayout.Rows(_console.Output), StringComparison.Ordinal);
 
         release.Set();
         await AdvanceUntilAsync("Muse");
-        Assert.Contains(DownloadText.DiskLine(412_000_000_000L, 1, 400), _console.Output, StringComparison.Ordinal);
+        Assert.Contains(DownloadText.DiskLine(412_000_000_000L, 1, 400), MenuLayout.Rows(_console.Output), StringComparison.Ordinal);
         input.Push(Keys.Escape);
         await shown;
         Assert.Equal(TimeSpan.FromMilliseconds(100), DownloadsMenu.ScanWait);
@@ -271,8 +271,8 @@ public sealed class DownloadsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("Muse", _console.Output, StringComparison.Ordinal);
-        Assert.DoesNotContain(DownloadText.DeletePrompt("Muse", 400, toBin: true), _console.Output, StringComparison.Ordinal);
+        Assert.Contains("Muse", MenuLayout.Rows(_console.Output), StringComparison.Ordinal);
+        Assert.DoesNotContain(DownloadText.DeletePrompt("Muse", 400, toBin: true), MenuLayout.Rows(_console.Output), StringComparison.Ordinal);
         Assert.Empty(_acts);
         pane.Dispose();
     }
@@ -281,7 +281,7 @@ public sealed class DownloadsMenuTests : IDisposable
     private async Task AdvanceUntilAsync(string text)
     {
         var until = DateTime.UtcNow.AddSeconds(20);
-        while (!_console.Output.Contains(text, StringComparison.Ordinal))
+        while (!MenuLayout.Rows(_console.Output).Contains(text, StringComparison.Ordinal))
         {
             Assert.True(DateTime.UtcNow < until, "never drawn: " + text);
             _time.Advance(TimeSpan.FromMilliseconds(50));
@@ -305,7 +305,7 @@ public sealed class DownloadsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(DownloadText.DeletePrompt("Muse", 400, toBin: false), _console.Output);
+        Assert.Contains(DownloadText.DeletePrompt("Muse", 400, toBin: false), MenuLayout.Rows(_console.Output));
         Assert.Empty(_acts);
         pane.Dispose();
     }
@@ -359,9 +359,9 @@ public sealed class DownloadsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(1, stops);
-        Assert.Contains(DownloadText.Title, _console.Output);
-        Assert.Contains(DownloadText.RunningHeading, _console.Output);
-        Assert.Contains(DownloadText.Pausing("Qwen3.8 27B"), _console.Output);
+        Assert.Contains(DownloadText.Title, MenuLayout.Rows(_console.Output));
+        Assert.Contains(DownloadText.RunningHeading, MenuLayout.Rows(_console.Output));
+        Assert.Contains(DownloadText.Pausing("Qwen3.8 27B"), MenuLayout.Rows(_console.Output));
         Assert.True(row.Entry().Stopping);
         pane.Dispose();
     }
@@ -378,7 +378,7 @@ public sealed class DownloadsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(DownloadText.CancelPrompt("Gemma"), _console.Output);
+        Assert.Contains(DownloadText.CancelPrompt("Gemma"), MenuLayout.Rows(_console.Output));
         Assert.Equal(1, stops);
         Assert.True(row.CancelAsked);
         pane.Dispose();
@@ -398,8 +398,8 @@ public sealed class DownloadsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(1, stops);
-        Assert.DoesNotContain(DownloadText.PauseButton, _console.Output);
-        Assert.DoesNotContain(DownloadText.CancelPrompt(DownloadText.UpdateRow("0.6.0")), _console.Output);
+        Assert.DoesNotContain(DownloadText.PauseButton, MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain(DownloadText.CancelPrompt(DownloadText.UpdateRow("0.6.0")), MenuLayout.Rows(_console.Output));
         pane.Dispose();
     }
 
@@ -423,7 +423,7 @@ public sealed class DownloadsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["start " + queued.Id, "move " + queued.Id + " -1", "unqueue " + queued.Id], _acts);
-        Assert.Contains(DownloadText.Unqueued("Gemma"), _console.Output);
+        Assert.Contains(DownloadText.Unqueued("Gemma"), MenuLayout.Rows(_console.Output));
         pane.Dispose();
     }
 
@@ -440,8 +440,8 @@ public sealed class DownloadsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["resume Muse", "delete stray"], _acts);
-        Assert.Contains(DownloadText.Purged(1), _console.Output);
-        Assert.Contains(DownloadText.DiskLine(412_000_000_000L, 2, 800), _console.Output);
+        Assert.Contains(DownloadText.Purged(1), MenuLayout.Rows(_console.Output));
+        Assert.Contains(DownloadText.DiskLine(412_000_000_000L, 2, 800), MenuLayout.Rows(_console.Output));
         pane.Dispose();
     }
 
@@ -456,8 +456,8 @@ public sealed class DownloadsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Empty(_registry.Snapshot());
-        Assert.Contains(DownloadText.Cleared(1), _console.Output);
-        Assert.Contains(DownloadText.NoneYet, _console.Output);
+        Assert.Contains(DownloadText.Cleared(1), MenuLayout.Rows(_console.Output));
+        Assert.Contains(DownloadText.NoneYet, MenuLayout.Rows(_console.Output));
         pane.Dispose();
     }
 

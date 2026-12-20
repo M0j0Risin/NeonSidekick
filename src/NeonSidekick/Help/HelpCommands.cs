@@ -30,7 +30,7 @@ public static class HelpCommands
 
     /// <summary>The <c>/commands</c> form, the Mac's (<see cref="HelpMac.Forms"/>) with its Trash row.</summary>
     internal static string CommandsForm(bool mac) =>
-        "Open your custom commands: your own `/name` prompts, a Markdown file each in the profile's or the home's `commands` folder. A tab per scope (`all` only while there is more than one); **+ New command…** starts one (**🪄 New with the model…** puts a prompt for `command_editor` on the input line while *Command editor* is on), and Enter on a command offers use, improve (the same, to improve it), view (rendered or as source), move, copy, rename, edit, arguments (name them, mark each required, give each a type: open, numeric or quoted, reorder; both frontmatter keys written to match), convert to skill, clone as skill (each asks profile or global while *Global skills* is on), clone as prompt (its text alone) and delete (" + ConvertDeletes("the file", mac) + "). Type to filter. The Options tab holds *Global commands*: off, the home's commands are hidden and nothing is written there. Works while a reply runs.";
+        "Open your custom commands: your own `/name` prompts, a Markdown file each in the profile's or the home's `commands` folder. A tab per scope (none while there is only one); **+ New command…** starts one (**🪄 New with the model…** puts a prompt for `command_editor` on the input line while *Command editor* is on), and Enter on a command offers use, improve (the same, to improve it), view (rendered or as source), move, copy, rename, edit, arguments (name them, mark each required, give each a type: open, numeric or quoted, reorder; both frontmatter keys written to match), convert to skill, clone as skill (each asks profile or global while *Global skills* is on), clone as prompt (its text alone) and delete (" + ConvertDeletes("the file", mac) + "). Type to filter. The Options tab holds *Global commands*: off, the home's commands are hidden and nothing is written there. Works while a reply runs.";
 
     /// <summary>The <c>/skills</c> form, the Mac's (<see cref="HelpMac.Forms"/>) with its Trash row.</summary>
     internal static string SkillsForm(bool mac) =>
@@ -94,7 +94,7 @@ public static class HelpCommands
             new("/browser clear history|all", "Clear the pages the Browser window visited, its list of visits too (`history`), or after a yes the history, all cookies (sign-ins go with them) and all site data: the cache, site storage, autofill and site settings (`all`). Your links stay. The web tools also forget the cookies the window gave them. The window opens hidden for it when it isn't open. *Web › Browser privacy* `clear-history` clears the history by itself at each close."),
             new("/browser <n>", "Open link n, its number in `/browser links`, in the Browser window."),
             new("/browser save [<url> [<name>]]", "Save a link to the profile's links: the address with the words after it as its name, or with no address the page the Browser window shows, its title as the name. A link saved by its address alone takes its page's title once the window visits it. Headless, give the address."),
-            new("/browser links", "Show your links on a pane: Enter or a double-click opens one in the Browser window. Alt+A adds an address, Alt+N renames, Alt+E changes the address, Alt+D removes and Alt+C or Shift+Del clears the list (each removal after a yes); Shift+↑↓ and Shift+Home/End move a link. Type to filter. The toolbar's ⭐ opens it too. Headless, the list is printed."),
+            new("/browser links", "Show your links on a pane: Enter or a double-click opens one in the Browser window. Alt+A adds an address, Alt+N renames, Alt+E changes the address, Alt+D removes and Alt+C or Shift+Del clears the list (each removal after a yes); Shift+↑/↓ and Shift+Home/End move a link. Type to filter. The toolbar's ⭐ opens it too. Headless, the list is printed."),
             new("/browser links --clear", "Take every link off the list, after a yes (headless: without asking). Alt+D on the pane or `/browser unsave` takes one."),
             new("/browser unsave <n>|<url>", "Take a link off the list, by its number in `/browser links` or its address. Works headless too."),
         ]),
@@ -105,7 +105,7 @@ public static class HelpCommands
             new("/camera list", "List the cameras in a pane, numbered, the chosen one marked."),
             new("/camera use <n>|<name>", "Choose the camera by its number in the list, its name, or the start of its name (*Camera › Device*)."),
             new("/camera live", "Show the camera live in its own window until you close the window or `/camera off`."),
-            new("/camera watch [<seconds>|off]", "Start watch mode: the camera looks every *Camera › Watch interval (s)* seconds (or the seconds given, 2–3600), and a picture that changed rides your next message. With *Camera › Watch unprompted* on, the model may also be shown it unasked. Watch mode never starts on its own; `/camera watch off` stops it."),
+            new("/camera watch [<seconds>|off]", "Start watch mode: the camera looks every *Camera › Watch interval* seconds (or the seconds given, 2–3600), and a picture that changed rides your next message. With *Camera › Watch unprompted* on, the model may also be shown it unasked. Watch mode never starts on its own; `/camera watch off` stops it."),
             new("/camera off", "Stop `/camera live` and watch mode; the camera closes a few seconds later."),
             new("/camera browse", "Open the camera's photos in the picture pane, as `/view` does a folder: a list with a preview, and their actions. Works while a reply runs."),
             new("/camera view", "Open the picture viewer on the profile's `camera` picture folder. Works while a reply runs."),
@@ -167,7 +167,7 @@ public static class HelpCommands
         [
             new("/compact", "Shrink the conversation's context, as *Model › Compact end-turn* says."),
             new("/compact focus <text>", "The same, the summary told what to keep (under `prune` there is no summary, so it is not used)."),
-            new("/compact auto [50–99|off]", "Set *Model › Auto compact (%)*, how full the context may get before the next message compacts it. Alone, it opens that row in `/settings`. Any other word is an error, so a typo never compacts."),
+            new("/compact auto [50–99|off]", "Set *Model › Auto compact*, how full the context may get before the next message compacts it. Alone, it opens that row in `/settings`. Any other word is an error, so a typo never compacts."),
         ]),
         new("/copy",
         [
@@ -474,7 +474,7 @@ public static class HelpCommands
         ]),
         new("/prompts",
         [
-            new("/prompts", "Open your prompts, the messages you send often; Enter or a double-click sends one, or queues it while a reply runs. Alt+A adds one, Alt+E edits (a prompt of several lines in your draft editor), Alt+R or Del removes and Alt+C or Shift+Del clears the list (each removal after a yes); Alt+F adds the draft as one, Alt+T puts one on the draft line instead, in place of what is there (the old draft goes to the history, so Up brings it back), and Alt+M saves one as a custom command. Shift+↑↓ and Shift+Home/End move a prompt. Type to filter. The toolbar's 📣 and Ctrl+Alt+P open it, keeping the draft for Alt+F. Works while a reply runs."),
+            new("/prompts", "Open your prompts, the messages you send often; Enter or a double-click sends one, or queues it while a reply runs. Alt+A adds one, Alt+E edits (a prompt of several lines in your draft editor), Alt+D or Del removes and Alt+C or Shift+Del clears the list (each removal after a yes); Alt+F adds the draft as one, Alt+T puts one on the draft line instead, in place of what is there (the old draft goes to the history, so Up brings it back), and Alt+M saves one as a custom command. Shift+↑/↓ and Shift+Home/End move a prompt. Type to filter. The toolbar's 📣 and Ctrl+Alt+P open it, keeping the draft for Alt+F. Works while a reply runs."),
             new("/prompts <n>", "Send prompt n, its number in `/prompts`, as if typed; while a reply runs it is queued. Headless, it is printed."),
             new("/prompts save <text>", "Save the rest of the line as a prompt, a pasted block of several lines too."),
             new("/prompts list [--clear]", "Print your prompts, numbered; `--clear` takes them all off the list, after a yes (headless: without asking)."),
@@ -736,7 +736,7 @@ public static class HelpCommands
             new("/youtube close", "Close the video player."),
             new("/youtube status", "Show what the video player is playing: the video, playing or paused, where it is and the volume."),
             new("/youtube save [<id>|<link>|playlist]", "Save the video playing, or the one named, to this profile's saved videos; a playlist's id or link (or a channel's) saves the playlist, and `playlist` the one playing. A named one's title is looked up (YouTube's oEmbed, no key needed, then the Data API with a *YouTube › API key*). A saved video resumes where it was left the next time it plays (a time you give wins), and starts over once seen to the end; a saved playlist resumes at its entry and place. `s` in a search's picker saves the highlighted hit."),
-            new("/youtube list", "Show the saved videos on the pane, each with where it was left: Enter plays one from there, Alt+D removes the highlighted one and Alt+C clears the whole list, each after a yes. Shift+↑↓ and Shift+Home/End move a video; type to filter. Missing titles are looked up first."),
+            new("/youtube list", "Show the saved videos on the pane, each with where it was left: Enter plays one from there, Alt+D removes the highlighted one and Alt+C clears the whole list, each after a yes. Shift+↑/↓ and Shift+Home/End move a video; type to filter. Missing titles are looked up first."),
             new("/youtube list --clear", "Take every saved video off the list, after a yes (headless: without asking). `d` on the pane or `/youtube unsave` takes one."),
             new("/youtube unsave <n>|<id>|<link>", "Take a saved video or playlist off the list, by its number in `/youtube list`, its id or a link."),
         ]),

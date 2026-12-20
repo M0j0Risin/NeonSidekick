@@ -31,10 +31,10 @@ internal sealed class QuestionMenu
     // The strip's label and the tabs' hints. Each fits a 120-column window. Esc declines the lot (2026-11-24, the last-7 review's #47:
     // the hints said "cancel", but the model reads a decline).
     public const string Title = "Questions";
-    public const string SingleKeys = "Enter = choose · Space = mark/clear · 1–9 = jump · ←/→ tabs · Esc = decline";
-    public const string MultiKeys = "Space / Enter = toggle · 1–9 = jump · ←/→ tabs · Esc = decline";
-    public const string TextKeys = "Enter = type · ←/→ tabs · Esc = decline";
-    public const string SubmitKeys = "Enter = submit or revisit · 1–9 = jump · ←/→ tabs · Esc = decline";
+    public const string SingleKeys = "Enter = choose · Space = mark/clear · 1–9 = jump · ←/→ = tabs · Esc = decline";
+    public const string MultiKeys = "Enter / Space = on/off · 1–9 = jump · ←/→ = tabs · Esc = decline";
+    public const string TextKeys = "Enter = type · ←/→ = tabs · Esc = decline";
+    public const string SubmitKeys = "Enter = submit or revisit · 1–9 = jump · ←/→ = tabs · Esc = decline";
     public const string OtherKeys = "Enter = save · Esc = back";
     public const string DeclineKeys = "Enter = decline, with the note if you typed one · Esc = back";
 

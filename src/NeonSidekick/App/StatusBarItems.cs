@@ -51,7 +51,7 @@ public static class StatusBarItems
     public static readonly IReadOnlySet<string> Fixed = new HashSet<string>(StringComparer.Ordinal) { Spinner };
 
     /// <summary>The notice when the checklist is asked to turn a <see cref="Fixed"/> section off (2026-10-13). Pinned.</summary>
-    public const string SpinnerFixedNotice = "The spinner is always on: Shift+↑↓ and Shift+←→ move it";
+    public const string SpinnerFixedNotice = "The spinner is always on: Shift+↑/↓ and Shift+←/→ move it";
 
     /// <summary>
     /// The sections pinned right by default (2026-10-13): the model and the working directory, the row as it was; the KV cache before

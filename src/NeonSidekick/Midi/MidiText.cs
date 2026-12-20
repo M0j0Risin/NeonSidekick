@@ -162,15 +162,13 @@ public static class MidiText
 
     public const string LearnRowFooter = "Press a pedal, pad or button, then pick the command it runs.";
 
-    public const string BindingFooter = "Enter = edit the command · r = relearn the button · Del = remove";
+    public const string BindingsKeys = "Enter = edit · l = learn · r = relearn · o = MIDI input on/off · Del = remove · ←/→ = tabs · Esc = close";
 
-    public const string BindingsKeys = "Enter = edit · l = learn · r = relearn · o = MIDI input on/off · Del = remove · Esc = close";
-
-    public const string DevicesKeys = "o = MIDI input on/off · Esc = close";
+    public const string DevicesKeys = "o = MIDI input on/off · ←/→ = tabs · Esc = close";
 
     public const string EditKeys = "Enter = save · Esc = back";
 
-    public const string PickerKeys = "Type to filter · Enter = pick · Esc = back";
+    public const string PickerKeys = "Enter = choose · " + UI.MenuFilter.TypeAndBackKeys;
 
     /// <summary>The Bindings tab's caption while the input is off.</summary>
     public const string OffCaption = "MIDI input is off: o turns it on.";

@@ -96,7 +96,7 @@ internal sealed partial class SettingsMenu
         var page = new MenuPage(Crumb(QualifiedName(SettingsField.ReflectionProfile)), rows, PickKeys) { JumpNames = [ReflectionProfile.ThisProfile, .. names] };
         if (await PickAsync(page, Math.Max(0, at), cancellationToken).ConfigureAwait(false) is not { } picked)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string value = picked == 0 ? "" : names[picked - 1];

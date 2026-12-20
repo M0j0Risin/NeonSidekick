@@ -72,7 +72,7 @@ public class FolderPaneTests : IDisposable
     /// </summary>
     private static string HeldBlanks => Windows ? "\n\n\n\n" : "\n\n\n\n\n";
 
-    private string Output => _console.Output;
+    private string Output => MenuLayout.Rows(_console.Output);
 
     [Fact]
     public async Task Opens_OnTheRow_SpaceOpensANode_DownAndEnterChooseAChild()
@@ -131,8 +131,8 @@ public class FolderPaneTests : IDisposable
 
         Assert.Contains("\n" + P(C, "Users", "alice") + "\n" + Open(false, 0, C) + "\n" + Open(false, 1, "Users") + "\n" + Closed(true, 2, "alice") + "\n" + Closed(false, 2, "bob") + "\n" + Closed(false, 1, "Windows") + "\n", Output);
         Assert.Contains("\n" + P(C, "Users") + "\n" + Open(false, 0, C) + "\n" + Closed(true, 1, "Users") + "\n" + Closed(false, 1, "Windows") + "\n", Output);
-        // The last draw: the roots again, the hint row cut to the window with an ellipsis; then the pane closed.
-        Assert.Contains(Rule(40) + "\n" + Strip + "\n" + C + "\n" + Closed(true, 0, C) + "\n" + SecondRoot() + Rule(40) + "\nEnter = choose · Space = expand/collap…\n", Output);
+        // The last draw: the roots again, the hint's pieces that fit, Esc kept; then the pane closed.
+        Assert.Contains(Rule(40) + "\n" + Strip + "\n" + C + "\n" + Closed(true, 0, C) + "\n" + SecondRoot() + Rule(40) + "\n" + MenuFilter.Fitted(FolderText.Hint, 39) + "\n", Output);
         Assert.EndsWith(Rule(40) + "\n› \n" + Rule(40) + "\nidle", Output);
         Assert.False(screen.OverlayOpen);
     }

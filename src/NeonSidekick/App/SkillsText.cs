@@ -156,7 +156,7 @@ public static class SkillsText
     /// The pane's none line under <see cref="NewSkillRow"/>: <see cref="NoneLine"/> stays the no-pane output's (it can't say "pick"), this one names
     /// the row. Pinned.
     /// </summary>
-    public const string NoneNewLine = "(no skills yet: pick + New skill…, add a folder with a SKILL.md under one of the roots, or ask the model to write one)";
+    public const string NoneNewLine = "No skills yet: pick + New skill…, add a folder with a SKILL.md under one of the roots, or ask the model to write one.";
 
     /// <summary>The band under the list on <see cref="NewSkillRow"/>: what its Enter does (the tab's one hint can't say it). Pinned.</summary>
     public const string NewSkillFooter = "Make a skill: type its name and description, then save an empty draft or let the model write the instructions.";
@@ -580,7 +580,7 @@ public static class SkillsText
     }
 
     /// <summary>The Offered tab's first sub-tab (2026-10-10, the user's ask): every root's skills, the list as it was. Pinned.</summary>
-    public const string AllSubTitle = "all";
+    public const string AllSubTitle = "All";
 
     /// <summary>
     /// The Offered tab's sub-tabs (2026-10-10, the user's ask: a filter for the profile's skills or the global ones), null standing for
@@ -625,8 +625,11 @@ public static class SkillsText
         return tabs;
     }
 
-    /// <summary>A scope sub-tab's title (2026-10-10): the scope's word (<see cref="SkillScopes.Name"/>), <see cref="AllSubTitle"/> for null. Pinned.</summary>
-    public static string ScopeTitle(SkillScope? scope) => scope is { } s ? SkillScopes.Name(s) : AllSubTitle;
+    /// <summary>A scope sub-tab's title (2026-10-10): the scope's word (<see cref="SkillScopes.Name"/>) with a capital, as every tab's (2026-12-20; rows, messages and typed arguments keep it lower case), <see cref="AllSubTitle"/> for null. Pinned.</summary>
+    public static string ScopeTitle(SkillScope? scope) => scope is { } s ? Capital(SkillScopes.Name(s)) : AllSubTitle;
+
+    /// <summary><paramref name="word"/> with its first letter a capital, a sub-tab's title. Pure.</summary>
+    internal static string Capital(string word) => word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..];
 
     /// <summary>A scope sub-tab's count in the strip (2026-10-10): the skills it lists, the shadowed ones among them, in superscript (<c>profile³</c>); null for none.</summary>
     public static string? ScopeBadge(SkillsFacts facts, SkillScope? scope)
@@ -644,16 +647,16 @@ public static class SkillsText
     }
 
     /// <summary>What a scope sub-tab says with no skill of that root (2026-10-10). Pinned.</summary>
-    public static string ScopeNoneLine(SkillScope scope) => $"(no {SkillScopes.Name(scope)} skills)";
+    public static string ScopeNoneLine(SkillScope scope) => $"No {SkillScopes.Name(scope)} skills.";
 
     /// <summary>The Offered tab's last sub-tab (2026-10-12, the user's ask): the skills loaded into this session's conversation now. Pinned.</summary>
-    public const string LoadedSubTitle = "loaded";
+    public const string LoadedSubTitle = "Loaded";
 
     /// <summary>The loaded sub-tab's heading (2026-10-12), over its rows as <see cref="CatalogTitle"/> is over the catalog's. Pinned.</summary>
     public const string LoadedTitle = "Loaded in this session";
 
     /// <summary>What the loaded sub-tab says with none loaded (2026-10-12, the user's ask: the tab stays and says so). Pinned.</summary>
-    public const string NoneLoadedLine = "(no skills loaded in this session)";
+    public const string NoneLoadedLine = "No skills loaded in this session.";
 
     /// <summary>The note on a loaded skill the catalog no longer lists (2026-10-12): renamed, deleted or switched off since its load. Pinned.</summary>
     public const string NotInCatalogNote = "(not in the catalog now)";
@@ -922,9 +925,6 @@ public static class SkillsText
     /// <summary>The loaded sub-tab's note on a loaded project skill that isn't offered now (2026-11-23): <c>(not trusted now)</c>, or its reason. Pinned.</summary>
     public static string ProjectNotOfferedNote(ProjectPendingReason reason) =>
         "(" + (reason == ProjectPendingReason.NotTrusted ? "not trusted now" : SkillText.PendingReason(reason)) + ")";
-
-    /// <summary>The project sub-tab's keys (2026-11-23; delete later that day, the user's ask). Pinned.</summary>
-    public const string ProjectKeys = "Enter = trust, untrust, edit, copy, disable, delete · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;
 
     // ── The trust question ──
 

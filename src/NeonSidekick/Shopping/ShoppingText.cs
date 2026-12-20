@@ -518,11 +518,11 @@ public static class ShoppingText
     public const string GuessesTab = "Guesses";
 
     /// <summary>The editor's hint row (the Facts tab adds typing to filter). Pinned.</summary>
-    public const string LayoutKeys = "Enter = change the row (the first row adds) · ←/→ tabs · Esc = back";
+    public const string LayoutKeys = "Enter = change the row (the first row adds) · ←/→ = tabs · Esc = back";
 
     /// <summary>The layout's Aisles tab hint (2026-10-16, the user's ask): <see cref="LayoutKeys"/> with Shift+↑↓ moving an aisle along the walk.</summary>
-    public const string AislesKeys = "Enter = change the row (the first row adds) · Shift+↑↓ = move in the walk · ←/→ tabs · Esc = back";
-    public const string FactsKeys = "Enter = change the fact · ←/→ tabs · Esc = back";
+    public const string AislesKeys = "Enter = change the row (the first row adds) · Shift+↑/↓ = move in the walk · ←/→ = tabs · Esc = back";
+    public const string FactsKeys = "Enter = change the fact · ←/→ = tabs · Esc = back";
 
     public const string AddLocationRow = "+ add an aisle or zone…";
     public const string AddSectionRow = "+ add a section…";
@@ -651,7 +651,7 @@ public static class ShoppingText
     /// Enter ticks as Space does, INTERFACE.md's pane keys say so). 2026-11-29 (the user's ask): <c>r</c> renames and Del removes, so "+ / -"
     /// became "+/-" to stay at 119 cells.
     /// </summary>
-    public const string PaneKeys = "Space = tick · i = add · p = place · r = rename · Del = del · a = all · c = clear · s = store · +/- = qty · Esc = close";
+    public const string PaneKeys = "Space = tick · i = add · p = place · r = rename · Del = remove · c = clear · s = store · +/- = qty · Esc = close";
 
     /// <summary>
     /// The pane's buttons' titles and keys, each with a glyph in the other panes' style (2026-10-11, the user's ask: <c>⊠ clear all</c>,
@@ -665,7 +665,7 @@ public static class ShoppingText
     public const char LessKey = '-';
     public const string RenameButton = "✎ rename";
     public const char RenameKey = 'r';
-    public const string RemoveButton = "✖  del";
+    public const string RemoveButton = "✖  remove";
     public const string TickAllButton = "☑  all";
     public const string UntickAllButton = "☐  none";
     public const char TickAllKey = 'a';

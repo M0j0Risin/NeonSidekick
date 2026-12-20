@@ -351,7 +351,8 @@ public static class MentionCompleter
                 WordRowText(list.Matches[r], list.Notes[r], width, active),
                 active ? Theme.MenuHighlightDim : Theme.DimText,
                 leadCells: TextCells.Width(MenuPane.Pointer) + width,
-                leadStyle: active ? Theme.MenuHighlight : Theme.Body));
+                leadStyle: active ? Theme.MenuHighlight : Theme.Body,
+                fill: active));
         }
 
         if (shown < list.Matches.Count)

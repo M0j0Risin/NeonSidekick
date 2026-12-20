@@ -31,6 +31,9 @@ public static class TaskText
     /// <summary><see cref="NoneHereReason"/> as a sentence (2026-11-28, #75).</summary>
     public const string NoneHereSentence = NoneHereReason + ".";
 
+    /// <summary>The row of a tab with no task in that state (2026-12-20). Pinned.</summary>
+    public const string NoneRow = "No tasks here.";
+
     /// <summary>The Task Scheduler's own history log.</summary>
     public const string HistoryLog = "Microsoft-Windows-TaskScheduler/Operational";
 

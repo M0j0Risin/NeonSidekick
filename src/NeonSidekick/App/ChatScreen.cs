@@ -3869,11 +3869,13 @@ internal sealed partial class ChatScreen
             grid.AddRow(new Text(entry.Label, Theme.AccentSecondary), new Text(entry.Summary, Theme.Body), FormsCell(Help.HelpSyntax.Forms(entry.Command)));
         }
 
-        return grid;
+        return new Indented(grid, SystemPromptSummary.BodyIndent);
     }
 
-    /// <summary>A command's forms, one per line, each in <see cref="Help.HelpSyntax.Runs"/>' two tones; never Markup (brackets).</summary>
-    internal static Paragraph FormsCell(IReadOnlyList<string> forms)
+    /// <summary>A command's forms, one per line, each in <see cref="Help.HelpSyntax.Runs"/>' two tones; never Markup (brackets). A form too wide breaks before a bracket (2026-12-20, <see cref="Help.FormsText"/>).</summary>
+    internal static IRenderable FormsCell(IReadOnlyList<string> forms) => new Help.FormsText(forms, FormsParagraph);
+
+    private static Paragraph FormsParagraph(IReadOnlyList<string> forms)
     {
         var cell = new Paragraph();
         for (int i = 0; i < forms.Count; i++)
@@ -3905,7 +3907,7 @@ internal sealed partial class ChatScreen
     internal static IRenderable KeysTab(IReadOnlyList<(Hotkeys.KeyGroup Group, IReadOnlyList<KeyRow> Rows)> sections)
     {
         var all = sections.SelectMany(s => s.Rows).ToList();
-        int keyWidth = all.Select(r => TextCells.Width(r.Key)).DefaultIfEmpty(0).Max();
+        int keyWidth = all.Select(r => TextCells.Width(Hotkeys.KeyCheckText.Shown(r.Key))).DefaultIfEmpty(0).Max();
         int meaningWidth = all.Select(r => TextCells.Width(r.Meaning)).DefaultIfEmpty(0).Max();
         int commandWidth = all.Select(r => TextCells.Width(r.Command ?? "")).DefaultIfEmpty(0).Max();
         var parts = new List<IRenderable>();
@@ -3923,10 +3925,10 @@ internal sealed partial class ChatScreen
                 .AddColumn(new GridColumn().NoWrap().Width(Math.Max(1, commandWidth)).PadRight(0));
             foreach (var row in rows)
             {
-                grid.AddRow(new Text(row.Key, Theme.AccentSecondary), new Text(row.Meaning, Theme.Body), new Text(row.Command ?? "", Theme.HelpForm));
+                grid.AddRow(new Text(Hotkeys.KeyCheckText.Shown(row.Key), Theme.AccentSecondary), new Text(row.Meaning, Theme.Body), new Text(row.Command ?? "", Theme.HelpForm));
             }
 
-            parts.Add(grid);
+            parts.Add(new Indented(grid, SystemPromptSummary.BodyIndent));   // in the panes' margin, the headings' rules from the edge (2026-12-20)
         }
 
         return new Rows(parts);
@@ -10158,7 +10160,7 @@ internal sealed partial class ChatScreen
     // ── /draft (2026-09-19) ─────────────────────────────────────────────────
 
     /// <summary>The hint row while the editor holds the draft (the <see cref="ListeningLabel"/> shape). Pinned.</summary>
-    public const string DraftingLabel = "drafting in your editor…  save and close to send   Esc = cancel";
+    public const string DraftingLabel = "drafting in your editor… · save and close to send · Esc = cancel";
 
     /// <summary>The file came back empty, whitespace alone, or never saved: nothing sent. Pinned.</summary>
     public const string DraftEmptyNotice = "(nothing sent: the draft is empty)";
@@ -11859,11 +11861,8 @@ internal sealed partial class ChatScreen
                     break;
                 }
 
-                if (await BrowseWorkingDirectoryAsync(cancellationToken).ConfigureAwait(false) is not { } picked)
-                {
-                    _transcript.Notice(FolderText.KeptNotice);
-                }
-                else if (_menu.TrySaveWorkingDirectory(picked))
+                // Esc says nothing (2026-12-20): the folder is the one it was.
+                if (await BrowseWorkingDirectoryAsync(fromLine: true, cancellationToken).ConfigureAwait(false) is { } picked && _menu.TrySaveWorkingDirectory(picked))
                 {
                     Moved();
                 }
@@ -12083,9 +12082,11 @@ internal sealed partial class ChatScreen
     /// full path — or null when the pane closed with nothing chosen. The caller checks
     /// <see cref="FolderPane.Enabled"/>: with no pane there is no picker.
     /// </summary>
-    private async Task<string?> BrowseWorkingDirectoryAsync(CancellationToken cancellationToken)
+    private Task<string?> BrowseWorkingDirectoryAsync(CancellationToken cancellationToken) => BrowseWorkingDirectoryAsync(fromLine: false, cancellationToken);
+
+    private async Task<string?> BrowseWorkingDirectoryAsync(bool fromLine, CancellationToken cancellationToken)
     {
-        string? picked = await BrowseFolderAsync(WorkingDirectory.Resolve(_effective().WorkingDirectory, _settings.ProfileDirectory), cancellationToken).ConfigureAwait(false);
+        string? picked = await BrowseFolderAsync(WorkingDirectory.Resolve(_effective().WorkingDirectory, _settings.ProfileDirectory), cancellationToken, fromLine).ConfigureAwait(false);
         string profileFiles = WorkingDirectory.Resolve("", _settings.ProfileDirectory);
         return picked is null ? null
             : string.Equals(picked, profileFiles, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ? "" : picked;
@@ -12105,7 +12106,7 @@ internal sealed partial class ChatScreen
     /// when the splash folder moved under <c>images</c> as <c>splash_images</c> and the shortcut went up a level, the user's
     /// call), opened on <paramref name="openOn"/>; the full path picked, or null.
     /// </summary>
-    private async Task<string?> BrowseFolderAsync(string openOn, CancellationToken cancellationToken)
+    private async Task<string?> BrowseFolderAsync(string openOn, CancellationToken cancellationToken, bool fromLine = false)
     {
         var effective = _effective();
         string profileFiles = WorkingDirectory.Resolve("", _settings.ProfileDirectory);
@@ -12126,7 +12127,7 @@ internal sealed partial class ChatScreen
             new FileSystemFolders(FileBrowserMode.Resolve(effective)),
             [new FolderShortcut(FolderText.ProfileLabel, profileFiles, FolderText.ShortcutGlyph), new FolderShortcut(FolderText.ImagesLabel, images, FolderText.ImagesGlyph)]);
         int cursor = tree.ExpandTo(openOn);
-        return await _folderPane.PickAsync(tree, cursor, cancellationToken).ConfigureAwait(false);
+        return await _folderPane.PickAsync(tree, cursor, cancellationToken, fromLine).ConfigureAwait(false);
     }
 
     // ── /tree's text tree (the pane: ChatScreen.Tree.cs, 2026-12-05) ─────────
@@ -14097,13 +14098,13 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>The spinner while listening. Pinned.</summary>
-    public static string ListeningLabel(string key) => $"listening…  {key} or Enter = done   Esc = discard";
+    public static string ListeningLabel(string key) => $"listening… · {key} or Enter = done · Esc = discard";
 
     /// <summary>The spinner while listening after the wake word. Pinned.</summary>
-    public static string WakeListeningLabel(string phrase, string key) => $"heard \"{phrase}\"…  {key} or Enter = done   Esc = discard";
+    public static string WakeListeningLabel(string phrase, string key) => $"heard \"{phrase}\"… · {key} or Enter = done · Esc = discard";
 
     /// <summary>The spinner while listening after an interruption: the request is what is said now, the phrase itself is not it. Pinned.</summary>
-    public static string InterruptedLabel(string key) => $"interrupted — say your request…  {key} or Enter = done   Esc = discard";
+    public static string InterruptedLabel(string key) => $"interrupted — say your request… · {key} or Enter = done · Esc = discard";
 
     /// <summary>
     /// What to print when a turn ends, and what to do next, decided once after everything has

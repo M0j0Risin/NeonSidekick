@@ -46,6 +46,9 @@ public static class ServiceText
     /// <summary><see cref="NoneHereReason"/> as a sentence (2026-11-28, #75).</summary>
     public const string NoneHereSentence = NoneHereReason + ".";
 
+    /// <summary>The row of a tab with no service in that state (2026-12-20). Pinned.</summary>
+    public const string NoneRow = "No services here.";
+
     /// <summary>The transcript's note for a services tool's result: its first line.</summary>
     public static string Note(string result)
     {

@@ -128,16 +128,16 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// The editor on <paramref name="palette"/> (a built-in through its copy), <paramref name="scan"/> the caller's so warnings print once (#2,
     /// #142); true when it saved the theme in force. <paramref name="closeWhenDone"/> (2026-11-20, the memory-remember review's #3, #72): the
-    /// pane closed after, as <c>/theme edit</c> leaves it; false for the <c>/theme</c> list, which comes back, and then an unchanged exit (Esc,
-    /// a Discard, the file gone, a No to the copy) holds nothing, so "unchanged" never leads a later pick's lines. Its other lines are held.
+    /// pane closed after, as <c>/theme edit</c> leaves it; false for the <c>/theme</c> list, which comes back. An exit with nothing
+    /// changed says nothing (2026-12-20); every other line is held.
     /// </summary>
     private async Task<bool> EditPaletteAsync(ThemePalette palette, ThemeScan scan, bool closeWhenDone, CancellationToken cancellationToken)
     {
-        (bool InForce, string Notice) outcome;
+        (bool InForce, string? Notice) outcome;
         try
         {
             var opened = palette.IsBuiltIn
-                ? await CopyToEditAsync(palette, scan, holdUnchanged: closeWhenDone, cancellationToken).ConfigureAwait(false)
+                ? await CopyToEditAsync(palette, scan, cancellationToken).ConfigureAwait(false)
                 : Open(palette);
             if (opened is null)
             {
@@ -154,35 +154,25 @@ internal sealed partial class SettingsMenu
             }
         }
 
-        if (closeWhenDone || !string.Equals(outcome.Notice, UnchangedNotice, StringComparison.Ordinal))
+        if (outcome.Notice is { } said)
         {
-            _held.Notice(outcome.Notice);
+            _held.Notice(said);
         }
 
         return outcome.InForce;
     }
 
     /// <summary>
-    /// A built-in's copy to edit: the one made before, or one made now on a yes, read as it stands; null on a no (<see cref="UnchangedNotice"/>
-    /// held while <paramref name="holdUnchanged"/>: the <c>/theme</c> list's No holds nothing, 2026-11-20), a failed export or an unreadable file
+    /// A built-in's copy to edit: the one made before, or one made now on a yes, read as it stands; null on a no (nothing said, 2026-12-20), a failed export or an unreadable file
     /// (the error held). <paramref name="scan"/> is the command's own, so warnings print once (#59, #142).
     /// </summary>
-    private async Task<OpenedTheme?> CopyToEditAsync(ThemePalette builtIn, ThemeScan scan, bool holdUnchanged, CancellationToken cancellationToken)
+    private async Task<OpenedTheme?> CopyToEditAsync(ThemePalette builtIn, ThemeScan scan, CancellationToken cancellationToken)
     {
-        void No()
-        {
-            if (holdUnchanged)
-            {
-                _held.Notice(UnchangedNotice);
-            }
-        }
-
         string copyName = ThemeText.CopyName(builtIn.Name);
         if (ThemeName.TryParse(copyName, scan.Themes, out var existing) && !existing.IsBuiltIn)
         {
             if (!await ConfirmAsync(ThemeText.EditCopyQuestion(builtIn.Name, copyName), cancellationToken, close: false).ConfigureAwait(false))
             {
-                No();
                 return null;
             }
 
@@ -191,7 +181,6 @@ internal sealed partial class SettingsMenu
 
         if (!await ConfirmAsync(ThemeText.EditBuiltInQuestion(copyName), cancellationToken, close: false).ConfigureAwait(false))
         {
-            No();
             return null;
         }
 
@@ -228,11 +217,11 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The editor's list until a save or Esc: whether the save was of the theme in force, and the line to say (the save's, or
-    /// <see cref="UnchangedNotice"/>, #195). A pane dismissed by a double-click off it, or the token, leaves at once with the edits dropped (#75).
+    /// The editor's list until a save or Esc: whether the save was of the theme in force, and the line to say (the save's or a
+    /// Discard's, #195; null for none). A pane dismissed by a double-click off it, or the token, leaves at once with the edits dropped (#75).
     /// Esc with changes asks <see cref="AskLeaveAsync"/> (2026-11-26, the user's ask, in place of the yes/no): Save is <c>s</c>'s own.
     /// </summary>
-    private async Task<(bool InForce, string Notice)> EditLoopAsync(OpenedTheme opened, CancellationToken cancellationToken)
+    private async Task<(bool InForce, string? Notice)> EditLoopAsync(OpenedTheme opened, CancellationToken cancellationToken)
     {
         var palette = opened.Palette;
         var original = palette.Colors();
@@ -243,17 +232,17 @@ internal sealed partial class SettingsMenu
         bool Gone() => _pane.Dismissed || cancellationToken.IsCancellationRequested;
         bool Changed() => !working.SequenceEqual(original);
         // Leaving by Esc (2026-11-26): at once without changes or with the pane gone; else the question. Null keeps the editor.
-        async Task<(bool InForce, string Notice)?> LeaveAsync()
+        async Task<(bool InForce, string? Notice)?> LeaveAsync()
         {
             if (Gone() || !Changed())
             {
-                return (false, UnchangedNotice);
+                return (false, null);
             }
 
             var choice = await AskLeaveAsync(palette.Name, cancellationToken).ConfigureAwait(false);
             if (Gone())
             {
-                return (false, UnchangedNotice);   // the pane dismissed or cancelled: quiet
+                return (false, null);   // the pane dismissed or cancelled: quiet
             }
 
             if (choice == LeaveChoice.Discard)
@@ -271,7 +260,7 @@ internal sealed partial class SettingsMenu
 
                 if (Gone())
                 {
-                    return (false, UnchangedNotice);
+                    return (false, null);
                 }
             }
 
@@ -286,7 +275,7 @@ internal sealed partial class SettingsMenu
             var problems = ThemeChecks.Problems(current);
             var effective = EffectiveNow();
             // The band (2026-11-24, the user's pick "Notes in the band"): the cursor's role note whole, then its contrast; a resize rebuilds the page.
-            int bandWidth = _pane.ListWidth(side: true) - TextCells.Width(MenuPane.NoPointer);
+            int bandWidth = MenuPane.BandTextWidth(_pane.ListWidth(side: true));
             var page = new MenuPage(ThemeText.EditTitle(palette.Name), EditRows(current, original, problems), ThemeText.EditHint)
             {
                 Buttons = EditButtons,
@@ -330,7 +319,7 @@ internal sealed partial class SettingsMenu
 
                     if (Gone())
                     {
-                        return (false, UnchangedNotice);
+                        return (false, null);
                     }
 
                     continue;

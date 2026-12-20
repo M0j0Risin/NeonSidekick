@@ -78,7 +78,7 @@ public partial class ChatScreenTests
 
         if (ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation))
         {
-            Assert.Contains("\n▸ Isolation                 🦋 unisolated\n", output);
+            Assert.Contains("\n▸ Isolation                   🦋 unisolated\n", output);
         }
         else
         {
@@ -128,10 +128,9 @@ public partial class ChatScreenTests
         Assert.True(keptAfterNo, "the No kept ask");
         Assert.Equal("yolo", _settings.Current.ShellCommandPolicy);
         Assert.True(output.Split(Titled(SettingsMenu.YoloConfirmQuestion)).Length - 1 >= 2, output);   // asked both times
-        Assert.Contains("  · " + SettingsMenu.UnchangedNotice, output);
+        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
         string saved = "  · " + SettingsMenu.SavedNotice(SettingsField.ShellCommandPolicy, new AppSettingsData { ShellCommandPolicy = "yolo" }, _settings.ProfileDirectory) + "\n";
         Assert.Equal(output.IndexOf(saved, StringComparison.Ordinal), output.LastIndexOf(saved, StringComparison.Ordinal));   // saved once
-        Assert.True(output.IndexOf(saved, StringComparison.Ordinal) > output.IndexOf(SettingsMenu.UnchangedNotice, StringComparison.Ordinal), output);
         Assert.Empty(_chat.Requests);
     }
 
@@ -146,7 +145,7 @@ public partial class ChatScreenTests
 
         Assert.Contains(Titled(SettingsMenu.PoliceOffConfirmQuestion), output);
         Assert.True(_settings.Current.ShellPolice);
-        Assert.Contains("  · " + SettingsMenu.UnchangedNotice, output);
+        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
         Assert.Empty(_chat.Requests);
     }
 

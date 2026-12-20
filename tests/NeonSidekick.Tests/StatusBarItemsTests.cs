@@ -32,7 +32,7 @@ public sealed class StatusBarItemsTests
         Assert.Equal(["spinner"], StatusBarItems.Resolve([]));
         Assert.Contains("spinner", StatusBarItems.Resolve(["status"]));
         Assert.Contains("spinner", StatusBarItems.Resolve(null));
-        Assert.Equal("The spinner is always on: Shift+↑↓ and Shift+←→ move it", StatusBarItems.SpinnerFixedNotice);
+        Assert.Equal("The spinner is always on: Shift+↑/↓ and Shift+←/→ move it", StatusBarItems.SpinnerFixedNotice);
         Assert.Equal("[[x]] Spinner            " + Theme.DimMarkup("turn activity spinner, info and stop hint: always on"), StatusBarItems.Label("spinner", true));
     }
 

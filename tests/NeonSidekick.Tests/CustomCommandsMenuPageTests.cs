@@ -109,10 +109,10 @@ public sealed class CustomCommandsMenuPageTests : IDisposable
         string source = Draw(tabs[1].Content());
         Assert.Contains("description: Review a pull request", source);
         Assert.Contains("Read the **diff** first.", source);   // the exact text
-        Assert.Contains("view".PadRight(CustomCommandText.WordColumn) + "read it rendered or as source", _console.Output);
-        Assert.True(_console.Output.IndexOf("use".PadRight(CustomCommandText.WordColumn) + "put it on the input line to send", StringComparison.Ordinal)
-            < _console.Output.IndexOf("view".PadRight(CustomCommandText.WordColumn) + "read it rendered or as source", StringComparison.Ordinal));
-        Assert.True(_console.Output.IndexOf("view".PadRight(CustomCommandText.WordColumn) + "read", StringComparison.Ordinal) < _console.Output.IndexOf("move".PadRight(CustomCommandText.WordColumn) + "send it", StringComparison.Ordinal));
+        Assert.Contains("view".PadRight(CustomCommandText.WordColumn) + "read it rendered or as source", MenuLayout.Rows(_console.Output));
+        Assert.True(MenuLayout.Rows(_console.Output).IndexOf("use".PadRight(CustomCommandText.WordColumn) + "put it on the input line to send", StringComparison.Ordinal)
+            < MenuLayout.Rows(_console.Output).IndexOf("view".PadRight(CustomCommandText.WordColumn) + "read it rendered or as source", StringComparison.Ordinal));
+        Assert.True(MenuLayout.Rows(_console.Output).IndexOf("view".PadRight(CustomCommandText.WordColumn) + "read", StringComparison.Ordinal) < MenuLayout.Rows(_console.Output).IndexOf("move".PadRight(CustomCommandText.WordColumn) + "send it", StringComparison.Ordinal));
         pane.Dispose();
     }
 
@@ -131,8 +131,8 @@ public sealed class CustomCommandsMenuPageTests : IDisposable
 
         Assert.Equal(2, _viewed.Count);
         Assert.Contains("The home's review.", Draw(_viewed[0].Tabs[^1].Content()));
-        Assert.Contains("▸ " + "view".PadRight(CustomCommandText.WordColumn) + "read it rendered or as source", _console.Output);
-        Assert.Contains("move".PadRight(CustomCommandText.WordColumn) + CustomCommandText.MoveToProfileDoes, _console.Output);   // to another profile only
+        Assert.Contains("▸ " + "view".PadRight(CustomCommandText.WordColumn) + "read it rendered or as source", MenuLayout.Rows(_console.Output));
+        Assert.Contains("move".PadRight(CustomCommandText.WordColumn) + CustomCommandText.MoveToProfileDoes, MenuLayout.Rows(_console.Output));   // to another profile only
         pane.Dispose();
     }
 
@@ -151,8 +151,8 @@ public sealed class CustomCommandsMenuPageTests : IDisposable
         Assert.Equal(2, _viewed.Count);
         var tab = Assert.Single(_viewed[0].Tabs);
         Assert.Contains(CustomCommandText.ViewUnreadableText, Draw(tab.Content()));
-        Assert.Contains("▸ " + "view".PadRight(CustomCommandText.WordColumn) + "read it rendered or as source", _console.Output);
-        Assert.Contains("edit".PadRight(CustomCommandText.WordColumn) + "open its .md file in your editor", _console.Output);
+        Assert.Contains("▸ " + "view".PadRight(CustomCommandText.WordColumn) + "read it rendered or as source", MenuLayout.Rows(_console.Output));
+        Assert.Contains("edit".PadRight(CustomCommandText.WordColumn) + "open its .md file in your editor", MenuLayout.Rows(_console.Output));
         pane.Dispose();
     }
 
@@ -255,11 +255,11 @@ public sealed class CustomCommandsMenuPageTests : IDisposable
         Assert.Null(await menu.ShowAsync(CancellationToken.None));
 
         Assert.Equal("---\ndescription: Review a pull request\nargument-hint: <\"subject\"> [#style]\narguments: [subject, style]\n---\nReview $subject in $style.\n", File.ReadAllText(path));
-        Assert.Contains(CustomCommandText.ArgumentsSavedNotice("/review", "<\"subject\"> [#style]"), _console.Output);
-        Assert.Contains("arguments".PadRight(CustomCommandText.WordColumn) + "<\"subject\"> [#style]: set them and their order", _console.Output);
-        Assert.Contains(CustomCommandText.NumericBand("/review"), _console.Output);
-        Assert.Contains(TabStrips.Row("", CustomCommandText.RequiredButton, CustomCommandText.TypeButton) + "│ ", _console.Output);   // ✱ required · ◈ type
-        Assert.Contains("$subject gets the 1st word typed · used 1× in the body", _console.Output);
+        Assert.Contains(CustomCommandText.ArgumentsSavedNotice("/review", "<\"subject\"> [#style]"), MenuLayout.Rows(_console.Output));
+        Assert.Contains("arguments".PadRight(CustomCommandText.WordColumn) + "<\"subject\"> [#style]: set them and their order", MenuLayout.Rows(_console.Output));
+        Assert.Contains(CustomCommandText.NumericBand("/review"), MenuLayout.Rows(_console.Output));
+        Assert.Contains(TabStrips.Row("", CustomCommandText.RequiredButton, CustomCommandText.TypeButton) + "│ ", MenuLayout.Rows(_console.Output));   // ✱ required · ◈ type
+        Assert.Contains("$subject gets the 1st word typed · used 1× in the body", MenuLayout.Rows(_console.Output));
         pane.Dispose();
     }
 
@@ -283,7 +283,7 @@ public sealed class CustomCommandsMenuPageTests : IDisposable
         Assert.DoesNotContain("arguments:", text);
         Assert.DoesNotContain("argument-hint:", text);
         Assert.EndsWith("Use it.\n", text);
-        Assert.Contains(CustomCommandText.ArgumentsSavedNotice("/review", null), _console.Output);
+        Assert.Contains(CustomCommandText.ArgumentsSavedNotice("/review", null), MenuLayout.Rows(_console.Output));
         pane.Dispose();
 
         string empty = Put(CustomCommandScope.Profile, "review.md", "---\ndescription: R\narguments: []\n---\nUse it.\n");
@@ -291,8 +291,8 @@ public sealed class CustomCommandsMenuPageTests : IDisposable
         OpenArguments();
         Push(Keys.Escape, Keys.Escape, Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
-        Assert.Contains(CustomCommandText.NoArgumentsRow("/review")[..20], _console.Output);
-        Assert.DoesNotContain(CustomCommandText.NotANameRow, _console.Output);
+        Assert.Contains(CustomCommandText.NoArgumentsRow("/review")[..20], MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain(CustomCommandText.NotANameRow, MenuLayout.Rows(_console.Output));
         Assert.Equal("---\ndescription: R\narguments: []\n---\nUse it.\n", File.ReadAllText(empty));
         pane.Dispose();
     }
@@ -314,8 +314,8 @@ public sealed class CustomCommandsMenuPageTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(Text, File.ReadAllText(path));
-        Assert.Contains(SettingsMenu.LeaveQuestion("/review arguments"), _console.Output);
-        Assert.Contains(CustomCommandText.ArgumentsTitle("/review", unsaved: true), _console.Output);
+        Assert.Contains(SettingsMenu.LeaveQuestion("/review arguments"), MenuLayout.Rows(_console.Output));
+        Assert.Contains(CustomCommandText.ArgumentsTitle("/review", unsaved: true), MenuLayout.Rows(_console.Output));
         pane.Dispose();
     }
 
@@ -335,9 +335,9 @@ public sealed class CustomCommandsMenuPageTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(CustomCommandText.ArgumentsSaveBlocked("file-name"), _console.Output);
-        Assert.Contains(CustomCommandText.NotANameRow, _console.Output);
-        Assert.Contains(CustomCommandText.ArgumentsHintMismatch("free words"), _console.Output);
+        Assert.Contains(CustomCommandText.ArgumentsSaveBlocked("file-name"), MenuLayout.Rows(_console.Output));
+        Assert.Contains(CustomCommandText.NotANameRow, MenuLayout.Rows(_console.Output));
+        Assert.Contains(CustomCommandText.ArgumentsHintMismatch("free words"), MenuLayout.Rows(_console.Output));
         Assert.Equal("---\ndescription: R\nargument-hint: [style]\narguments: [style]\n---\nUse $style.\n", File.ReadAllText(path));
         pane.Dispose();
     }

@@ -144,11 +144,12 @@ internal sealed class ToolsMenu
     {
         var menus = ToolsText.ShownMenus(tab);
         var switches = menus.Select(m => ToolsText.MenuSwitchOn(m, saved)).ToList();
+        int width = SettingsMenu.GroupWidth(menus.Select(m => (ToolsText.MenuTitles[m], ToolsText.ShownFields(m))));
         var subs = menus.Select((m, i) =>
         {
             var fields = ToolsText.ShownFields(m);
             var sections = SettingsMenu.ToolsMenuSections[m];
-            return menu.FieldsTab(ToolsText.MenuTitles[m], fields, saved, sections: sections) with
+            return menu.FieldsTab(ToolsText.MenuTitles[m], fields, saved, sections: sections, groupWidth: width) with
             {
                 Footer = row => SettingsMenu.SectionedField(fields, sections, row) is { } field ? menu.FieldFooter(field, saved) : null,
                 Off = switches[i] == false,

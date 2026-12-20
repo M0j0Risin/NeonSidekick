@@ -355,7 +355,7 @@ public static class McpText
     public static readonly IReadOnlyList<string> TabTitles = [ServersTabTitle, ToolsTabTitle, OptionsTabTitle];
 
     /// <summary>The Servers tab's hint.</summary>
-    public const string ServersKeys = "Enter / Space = on or off · a = ask · s = sign in or out · Enter on failed or dropped = retry · ←/→ tabs · Esc = close";
+    public const string ServersKeys = "Enter / Space = on/off · a = ask · s = sign in or out · Enter on failed or dropped = retry · ←/→ = tabs · Esc = close";
 
     /// <summary>The Servers and Tools tabs' first line while the master switch is off (shortened later on 2026-09-20: the server rows are inert then).</summary>
     public const string OffLine = "MCP servers is off (the Options tab)";
@@ -364,10 +364,10 @@ public static class McpText
     public const string OffNotice = Glyph + " MCP servers is off: switch it on under the Options tab first";
 
     /// <summary>The Servers tab with nothing configured in either file.</summary>
-    public const string NoServersLine = "no MCP server is configured — the edit rows below open mcp.json";
+    public const string NoServersLine = "No MCP server is configured: the edit rows below open mcp.json.";
 
     /// <summary>The Tools tab with no server connected.</summary>
-    public const string NoToolsLine = "no MCP server is connected";
+    public const string NoToolsLine = "No MCP server is connected.";
 
     /// <summary>The heading over the problems (the skills' word).</summary>
     public const string SkippedHeading = "Skipped:";
@@ -377,9 +377,9 @@ public static class McpText
     public const string FilesHeading = "Files";
     public const string ProblemsHeading = "Skipped";
 
-    public const string EditProfileRow = "edit profile mcp.json";
-    public const string EditGlobalRow = "edit global mcp.json";
-    public const string ReloadRow = "reload";
+    public const string EditProfileRow = "Edit profile mcp.json";
+    public const string EditGlobalRow = "Edit global mcp.json";
+    public const string ReloadRow = "Reload";
 
     /// <summary>The dim status after a server's name and state.</summary>
     public static string StatusConnected(int tools) => "connected · " + Tools(tools);

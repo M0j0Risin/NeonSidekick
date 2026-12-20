@@ -85,7 +85,7 @@ Under *Web tools*.
 | `open_url` | `url?, urls?` | Opens up to five links in your browser, or one in the [Browser window](#the-browser-window) under *Web › Browser open* (`browser-control`: [driven](#driving-the-browser-window)); a YouTube link where *YouTube › Open links in* says. |
 | `web_links` | `filter?` | Your saved links (as `/browser links` shows), at most 100; `filter` keeps those holding all its words. |
 | `web_save_link` | `action, url, name?` | `add`, `remove` or `rename` a saved link; `url` may be its `web_links` number, or `current` for the Browser window's page. |
-| `download_file` | `url, path?, overwrite?, sha256?, sha512?` | Downloads into the working directory (needs *File tools*), up to *Web › Download max (MB)*, marked as from the internet so SmartScreen, Gatekeeper and Protected View check it (`unzip` passes the mark on). ✕ in `/downloads` cancels it. |
+| `download_file` | `url, path?, overwrite?, sha256?, sha512?` | Downloads into the working directory (needs *File tools*), up to *Web › Download max*, marked as from the internet so SmartScreen, Gatekeeper and Protected View check it (`unzip` passes the mark on). ✕ in `/downloads` cancels it. |
 
 * **A page that refuses a plain fetch**, or needs scripts, is tried again in a headless Edge, Chrome or Brave (Chromium on a Mac), per *Web › Browser mode*. Its cookies stay in `%TEMP%\NeonSidekick\browser` (`$TMPDIR/NeonSidekick/browser` on a Mac).
 * **Bot checks:** one that clears by itself is waited on briefly; one that wants a click goes to the Browser window, or is reported blocked.
@@ -1118,7 +1118,7 @@ The SQLite tools read database **files**: no server, no password. Changes need o
 ```
 
 * `params` binds `@name`, `:name`, `$name` or `#name`; positional `?` is refused.
-* **Reading** opens the file read-only, whatever the mode; a statement past *SQLite query timeout (s)*, or stopped with Esc, is interrupted.
+* **Reading** opens the file read-only, whatever the mode; a statement past *SQLite query timeout*, or stopped with Esc, is interrupted.
 * **Always refused:** `ATTACH`/`DETACH`, `VACUUM INTO`, `writable_schema`, `sqlite_dbpage`, `load_extension()`, setting `schema_version`, and the pragmas that reach the whole app (`soft_heap_limit`, `hard_heap_limit`, `temp_store_directory`, `data_store_directory`).
 * **The rest of the app keeps out** while *SQLite tools* is on:
   * The shell police refuses a command or script that reaches SQLite, while *Shell › Police jurisdiction*'s Database commands is on.
@@ -1140,7 +1140,7 @@ The DuckDB tools read DuckDB database **files** and the CSV, Parquet and JSON fi
 * `duckdb_profile` takes a data file's path as its `table` (`data/sales.csv`), one file at a time.
 * **Only the working directory's files**, and only while *DuckDB sandbox files* is on. A path outside it, or a link leading out, is refused; so is a quoted table name that reads like a file and names none.
 * `params` binds `$name`; positional `?` and `$1` are refused.
-* **Reading** opens the file read-only, whatever the mode; a statement past *DuckDB query timeout (s)*, or stopped with Esc, is interrupted.
+* **Reading** opens the file read-only, whatever the mode; a statement past *DuckDB query timeout*, or stopped with Esc, is interrupted.
 * **DuckDB's own folder rule** holds every file it opens to the working directory, even from a view or macro stored in a database file, which the app's path check never sees.
 * **Nothing is ever installed or loaded**: no extension, no secret, no setting changed. A query may use up to a quarter of the computer's memory and 10 GB of temporary disk space.
 * **Always refused:** `ATTACH`/`DETACH`, `COPY`, `EXPORT`/`IMPORT`, `INSTALL`/`LOAD`, `SET`, SQL handed over as text (`query()`, `PREPARE`), `glob()`, and moving a sequence in a read.
@@ -1153,7 +1153,7 @@ The DuckDB tools read DuckDB database **files** and the CSV, Parquet and JSON fi
 
 ### Camera
 
-Under *Camera tool*. Not offered headless, or when the embedded model can't see pictures. On a Mac it needs macOS 14+ and your terminal's camera permission ([MAC.md](MAC.md#install-and-first-run)).
+Under *Camera tools*. Not offered headless, or when the embedded model can't see pictures. On a Mac it needs macOS 14+ and your terminal's camera permission ([MAC.md](MAC.md#install-and-first-run)).
 
 | Tool | Arguments | What it does |
 |---|---|---|

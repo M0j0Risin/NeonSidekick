@@ -70,7 +70,7 @@ public partial class ToolsMenuTests
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("▸ ── Clock · 3", Output);
+        Assert.Contains("\n▸  Clock · 3 ", Output);
         Assert.False(_settings.Current.ClockTools);
         Assert.Empty(_settings.Current.ToolsDisabled);
         pane.Dispose();

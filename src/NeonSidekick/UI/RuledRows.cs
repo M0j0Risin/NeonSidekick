@@ -59,6 +59,7 @@ internal sealed class RuledRows
         ArgumentNullException.ThrowIfNull(groups);
         var rows = new List<string>();
         var rules = new HashSet<int>();
+        var notes = new HashSet<int>();
         for (int g = 0; g < groups.Count; g++)
         {
             var group = groups[g];
@@ -68,6 +69,13 @@ internal sealed class RuledRows
             }
 
             string? heading = headings is not null && g < headings.Count ? headings[g] : null;
+            if (rows.Count > 0 && heading is not null)
+            {
+                // A blank row over a named heading (2026-12-20, every pane's headings), a note, never an item; a bare rule keeps its place.
+                notes.Add(rows.Count);
+                rows.Add("");
+            }
+
             if (rows.Count > 0 || heading is not null)
             {
                 rules.Add(rows.Count);
@@ -77,7 +85,7 @@ internal sealed class RuledRows
             rows.AddRange(group);
         }
 
-        return new RuledRows(rows, rules);
+        return new RuledRows(rows, rules, notes);
     }
 
     /// <summary>

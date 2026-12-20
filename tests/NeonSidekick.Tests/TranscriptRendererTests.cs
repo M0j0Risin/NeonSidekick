@@ -19,7 +19,7 @@ public class TranscriptRendererTests : IDisposable
 
     public void Dispose() => _console.Dispose();
 
-    private string Output => _console.Output;
+    private string Output => MenuLayout.Rows(_console.Output);
 
     [Fact]
     public void Reply_SkipsLeadingBlankLines_ThenStreamsVerbatim()

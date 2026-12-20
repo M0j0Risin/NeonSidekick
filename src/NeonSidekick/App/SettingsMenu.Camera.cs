@@ -201,7 +201,7 @@ internal sealed partial class SettingsMenu
         int? picked = await PickAsync(page, at, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index || index >= values.Count)
         {
-            return Unchanged();
+            return LeftAsIs();
         }
 
         string value = values[index];

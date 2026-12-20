@@ -55,8 +55,8 @@ namespace NeonSidekick.App;
 internal sealed partial class SkillsMenu
 {
     // The key hints. Pinned.
-    public const string LoadedKeys = "Enter = move, convert, rename, edit, revert, lock, disable, delete · ←/→ tabs · " + MenuFilter.TypeAndCloseKeys;   // the filter since 2026-10-03; lock since 2026-10-07; disable since 2026-10-09; convert since 2026-11-28 (clone left to the page: it would pass 119 cells filtered)
-    public const string OtherKeys = "←/→ tabs · Esc = close";
+    public const string LoadedKeys = "Enter = actions · ←/→ = tabs · " + MenuFilter.TypeAndCloseKeys;   // the filter since 2026-10-03; lock since 2026-10-07; disable since 2026-10-09; convert since 2026-11-28 (clone left to the page: it would pass 119 cells filtered)
+    public const string OtherKeys = "←/→ = tabs · Esc = close";
     public const string ScopeKeys = SettingsMenu.PickKeys;
 
     /// <summary>The scope page's last row, always offered since 2026-09-23 (behind <c>Allow skill delete</c> until then). Pinned.</summary>
@@ -476,8 +476,8 @@ internal sealed partial class SkillsMenu
             subTabs.Add(new MenuTab(SkillsText.LoadedSubTitle, rows.Select(r => r.Markup).ToList())
             {
                 Headings = SkillsText.HeadingRows(rows),
-                Hint = MenuFilter.Hint(LoadedKeys, filter),
-                Filter = filter,
+                Hint = session.Count == 0 ? OtherKeys : MenuFilter.Hint(LoadedKeys, filter),   // nothing loaded: nothing to act on or narrow (2026-12-20)
+                Filter = session.Count == 0 ? null : filter,
                 Caption = MenuFilter.CaptionOrNull(filter, rows.Count(r => r.Skill is not null), session.Count),
                 Footer = row => row >= 0 && row < rows.Count && rows[row].Skill is { } skill ? new MenuFooter(skill.Description, LockedLast(skill)) : null,
                 Badge = SkillsText.LoadedBadge(session),
@@ -492,13 +492,14 @@ internal sealed partial class SkillsMenu
                 SubTabs = subTabs,
                 Sub = Math.Clamp(sub, 0, subTabs.Count - 1),
             };
+        int width = SettingsMenu.GroupWidth([(SkillsText.ReflectionTabTitle, SettingsFields(ReflectionTab)), (SkillsText.OptionsTabTitle, SettingsFields(OptionsTab))]);   // one value column over the two (2026-12-20)
         var tabs = new MenuTab[]
         {
             offered,
             // No caption naming where rows went (2026-12-02, the user's call; one on each from 2026-11-30): the Options tab warns only when Agent skills
             // is off, which leaves every row here doing nothing.
-            menu.FieldsTab(SkillsText.ReflectionTabTitle, SettingsFields(ReflectionTab), saved, sections: SettingsSections(ReflectionTab)) with { Hint = SettingsMenu.TabKeys },
-            menu.FieldsTab(SkillsText.OptionsTabTitle, SettingsFields(OptionsTab), saved, sections: SettingsSections(OptionsTab)) with { Hint = SettingsMenu.TabKeys, Caption = SkillsText.OptionsCaption(saved.AgentSkills) },
+            menu.FieldsTab(SkillsText.ReflectionTabTitle, SettingsFields(ReflectionTab), saved, sections: SettingsSections(ReflectionTab), groupWidth: width) with { Hint = SettingsMenu.TabKeys },
+            menu.FieldsTab(SkillsText.OptionsTabTitle, SettingsFields(OptionsTab), saved, sections: SettingsSections(OptionsTab), groupWidth: width) with { Hint = SettingsMenu.TabKeys, Caption = SkillsText.OptionsCaption(saved.AgentSkills) },
         };
         return MenuPage.Tabbed(SkillsText.Label, tabs, tab, OtherKeys) with
         {
@@ -518,7 +519,7 @@ internal sealed partial class SkillsMenu
             return new(title, rows.Select(r => r.Markup).ToList())
             {
                 Headings = SkillsText.HeadingRows(rows),   // the catalog's, the shadowed and the skipped blocks' rules (2026-10-10), never a stop
-                Hint = MenuFilter.Hint(scope == SkillScope.Project ? SkillsText.ProjectKeys : LoadedKeys, filter),   // the project sub-tab's own acts (2026-11-23)
+                Hint = MenuFilter.Hint(LoadedKeys, filter),
                 Filter = filter,
                 Caption = MenuFilter.CaptionOrNull(filter, rows.Count(r => r.Skill is not null), SkillsText.ScopeCount(facts, scope)),
                 Footer = row => hasNew && row == 0 ? new MenuFooter(SkillsText.NewSkillFooter, null)

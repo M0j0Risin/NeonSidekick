@@ -70,7 +70,7 @@ public partial class ChatScreenTests
         Assert.Contains("crashes", output);
         Assert.Contains("install", output);
         Assert.Contains("▸ 14:03:30 ● " + "loginwindow[395]".PadRight(MacLogMenu.ProcessCells) + " applicationQuit: for app:Single Sign-On", output);
-        Assert.Contains("Friday 11 September 2026", output);
+        Assert.Contains("Friday, September 11, 2026", output);
         Assert.Contains("system entry u", output);
         Assert.Contains("subsystem:  com.apple.loginwindow.logging", output);
         Assert.Empty(_chat.Requests);
@@ -159,11 +159,11 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains(EventLogMenu.TitleFor("local"), output);
+        Assert.Contains(EventLogMenu.TitleFor(EventLogText.ThisPc), output);
         Assert.Contains("Application", output);
         Assert.Contains("Security (no access)", output);   // the fake holds no Security log: refused, so marked
         Assert.Contains("▸ 14:05:30 ● Service Control Manager       7000  The Svc0 service failed to start.", output);
-        Assert.Contains("Friday 11 September 2026", output);   // the day's line
+        Assert.Contains("Friday, September 11, 2026", output);   // the day's line
         Assert.Contains("System record 100 on local", output);   // the event's page
         Assert.Contains("param1: Svc0", output);
         Assert.Empty(_chat.Requests);

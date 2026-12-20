@@ -237,7 +237,7 @@ public class NeonHelpCatalogTests
     public void AGroupSwitchsSetting_ListsItsTools()
     {
         string camera = Win("camera tool");
-        Assert.StartsWith("Setting Camera tool", camera, StringComparison.Ordinal);
+        Assert.StartsWith("Setting Camera tools", camera, StringComparison.Ordinal);
         Assert.Contains("`" + CameraCaptureTool.ToolName + "`", camera, StringComparison.Ordinal);
     }
 
@@ -261,7 +261,7 @@ public class NeonHelpCatalogTests
         Assert.Equal(HelpText.LiveNotOffered("a pass"), Live(pass: _ => "a pass", planning: true).Line(write));
         Assert.Equal(HelpText.LiveNotOffered(HelpText.LivePlanMode), Live(planning: true, disabled: [WriteFileTool.ToolName]).Line(write));
         Assert.Equal(HelpText.LiveNotOffered(HelpText.LiveOffByName), Live(disabled: [WriteFileTool.ToolName], group: _ => "x").Line(write));
-        Assert.Equal(HelpText.LiveNotOffered("Camera tool is off"), Live(group: _ => "Camera tool is off").Line(camera));
+        Assert.Equal(HelpText.LiveNotOffered("Camera tools is off"), Live(group: _ => "Camera tools is off").Line(camera));
         Assert.Equal(HelpText.LiveNotOffered("its own"), Live(note: _ => "its own").Line(camera));
     }
 
@@ -614,7 +614,7 @@ public class NeonHelpCatalogTests
         Assert.StartsWith("Command /camera:", Win("photo webcam", "command").Split("\n\n")[1], StringComparison.Ordinal);
         Assert.Contains("STT", Win("microphone"), StringComparison.Ordinal);
         Assert.Contains("Tool `net_trace`", Win("traceroute"), StringComparison.Ordinal);
-        Assert.Contains("Setting Camera", Win("camera settings"), StringComparison.Ordinal);
+        Assert.Contains("/tools › Devices › Camera › Camera tools", Win("camera settings"), StringComparison.Ordinal);
         Assert.Contains("Command /docx:", Win("docx"), StringComparison.Ordinal);   // 2026-10-29: an exact name beats the synonym
         foreach (string word in new[] { "xlsx", "pptx", "spreadsheet", "workbook" })   // 2026-10-28, the Office plan
         {

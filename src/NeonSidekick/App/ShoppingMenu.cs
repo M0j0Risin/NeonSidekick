@@ -176,8 +176,19 @@ internal sealed class ShoppingMenu
         var rows = new List<string>();
         var headings = new HashSet<int>();
         var items = new List<ShopItem?>();
+        void Gap()
+        {
+            // A blank row over a heading that follows rows (2026-12-20), no stop as the headings are none.
+            if (rows.Count > 0)
+            {
+                rows.Add("");
+                items.Add(null);
+            }
+        }
+
         foreach (var group in view.Groups)
         {
+            Gap();
             headings.Add(rows.Count);
             rows.Add(SectionRule.Markup(ShoppingText.Heading(group)));
             items.Add(null);
@@ -190,6 +201,7 @@ internal sealed class ShoppingMenu
 
         if (view.Ticked.Count > 0)
         {
+            Gap();
             headings.Add(rows.Count);
             rows.Add(SectionRule.Markup(ShoppingText.TickedHeading));
             items.Add(null);

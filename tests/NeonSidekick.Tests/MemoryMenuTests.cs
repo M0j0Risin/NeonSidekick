@@ -56,8 +56,8 @@ public class MemoryMenuTests : IDisposable
     {
         await _menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("  · " + MemoryMenu.EmptyNotice, _console.Output);
-        Assert.DoesNotContain(PromptTitle, _console.Output);
+        Assert.Contains("  · " + MemoryMenu.EmptyNotice, MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain(PromptTitle, MenuLayout.Rows(_console.Output));
     }
 
     [Fact]
@@ -68,11 +68,11 @@ public class MemoryMenuTests : IDisposable
 
         await _menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MemoryMenu.Title + "   Enter = choose · Esc = close", _console.Output);
-        Assert.Contains("one", _console.Output);
-        Assert.Contains("two", _console.Output);
+        Assert.Contains(MemoryMenu.Title + "   Enter = choose · Esc = close", MenuLayout.Rows(_console.Output));
+        Assert.Contains("one", MenuLayout.Rows(_console.Output));
+        Assert.Contains("two", MenuLayout.Rows(_console.Output));
         Assert.Equal(new[] { "one", "two" }, _store.Snapshot());
-        Assert.DoesNotContain("(removed:", _console.Output);
+        Assert.DoesNotContain("(removed:", MenuLayout.Rows(_console.Output));
     }
 
     [Fact]
@@ -83,11 +83,11 @@ public class MemoryMenuTests : IDisposable
 
         await _menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("  · (💾 removed: two)", _console.Output);
+        Assert.Contains("  · (💾 removed: two)", MenuLayout.Rows(_console.Output));
         Assert.Equal(new[] { "one", "three" }, _store.Snapshot());
         Assert.Equal(new[] { "one", "three" }, new MemoryStore(_dir).Snapshot());
         // The title was drawn twice: once before the removal and once after.
-        Assert.True(_console.Output.Split(PromptTitle).Length - 1 >= 2);
+        Assert.True(MenuLayout.Rows(_console.Output).Split(PromptTitle).Length - 1 >= 2);
     }
 
     /// <summary>The removal asks (2026-10-07, the consistency pass), No on the cursor: Enter there keeps the memory.</summary>
@@ -99,8 +99,8 @@ public class MemoryMenuTests : IDisposable
 
         await _menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MemoryMenu.RemovePrompt("two"), _console.Output);
-        Assert.Contains(ChatScreen.KeptNotice, _console.Output);
+        Assert.Contains(MemoryMenu.RemovePrompt("two"), MenuLayout.Rows(_console.Output));
+        Assert.Contains(ChatScreen.KeptNotice, MenuLayout.Rows(_console.Output));
         Assert.Equal(new[] { "one", "two" }, new MemoryStore(_dir).Snapshot());
     }
 
@@ -112,8 +112,8 @@ public class MemoryMenuTests : IDisposable
 
         await _menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("  · (💾 removed: only)", _console.Output);
-        Assert.Contains("  · " + MemoryMenu.EmptyNotice, _console.Output);
+        Assert.Contains("  · (💾 removed: only)", MenuLayout.Rows(_console.Output));
+        Assert.Contains("  · " + MemoryMenu.EmptyNotice, MenuLayout.Rows(_console.Output));
         Assert.Equal(0, _store.Count);
     }
 
@@ -126,8 +126,8 @@ public class MemoryMenuTests : IDisposable
         await _menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(new[] { "one" }, _store.Snapshot());
-        Assert.Contains("(💾 removed: two)", _console.Output);
-        Assert.Contains("(💾 removed: three)", _console.Output);
+        Assert.Contains("(💾 removed: two)", MenuLayout.Rows(_console.Output));
+        Assert.Contains("(💾 removed: three)", MenuLayout.Rows(_console.Output));
     }
 
     [Fact]
@@ -184,8 +184,8 @@ public class MemoryMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         // The highlighted memory in full under the list (2026-10-07): the footer band.
-        Assert.Contains(Rule(100) + "\n" + Titled(MemoryMenu.Title) + "\n \n▸ " + rows[0] + "\n  " + rows[1] + "\n" + MenuLayout.Footer(new MenuFooter("one"), 100) + Rule(100) + "\n" + BareKeys + "\n", _console.Output);
-        Assert.DoesNotContain(PromptTitle, _console.Output);
+        Assert.Contains(Rule(100) + "\n" + Titled(MemoryMenu.Title) + "\n \n▸ " + rows[0] + "\n  " + rows[1] + "\n" + MenuLayout.Footer(new MenuFooter("one"), 100) + Rule(100) + "\n" + BareKeys + "\n", MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain(PromptTitle, MenuLayout.Rows(_console.Output));
         Assert.False(pane.OverlayOpen);
         Assert.Equal(flow, pane.FlowRow);   // nothing reached the transcript
         Assert.Equal(new[] { "one", "two" }, _store.Snapshot());
@@ -207,8 +207,8 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MenuLayout.Footer(new MenuFooter(longOne), 100), _console.Output);
-        Assert.Contains(MenuLayout.Footer(new MenuFooter("short"), 100), _console.Output);
+        Assert.Contains(MenuLayout.Footer(new MenuFooter(longOne), 100), MenuLayout.Rows(_console.Output));
+        Assert.Contains(MenuLayout.Footer(new MenuFooter("short"), 100), MenuLayout.Rows(_console.Output));
         Assert.Equal(longOne, string.Join(' ', MenuPane.FooterLines(new MenuFooter(longOne), 80 - MenuPane.NoPointer.Length)));   // whole at 80 columns
         Assert.Null(MemoryMenu.Footer([], 0));
         pane.Dispose();
@@ -226,7 +226,7 @@ public class MemoryMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         // The re-shown list: the notice where the spacer was, the cursor on the row that slid up.
-        HeldRows.AssertContains("\n" + Titled(MemoryMenu.Title) + "\n  · (💾 removed: two)\n  " + rows[0] + "\n▸ " + rows[2] + "\n" + MenuLayout.Footer(new MenuFooter("three"), 100), Rule(100) + "\n" + BareKeys + "\n", _console.Output);
+        HeldRows.AssertContains("\n" + Titled(MemoryMenu.Title) + "\n  · (💾 removed: two)\n  " + rows[0] + "\n▸ " + rows[2] + "\n" + MenuLayout.Footer(new MenuFooter("three"), 100), Rule(100) + "\n" + BareKeys + "\n", MenuLayout.Rows(_console.Output));
         Assert.Equal(flow, pane.FlowRow);   // the notice was a status line, not a transcript line
         Assert.False(pane.OverlayOpen);
         Assert.Equal(new[] { "one", "three" }, new MemoryStore(_dir).Snapshot());
@@ -248,10 +248,10 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MemoryMenu.RemovePrompt("two"), _console.Output);
-        Assert.Contains(ChatScreen.KeptNotice, _console.Output);
-        Assert.Contains("(💾 removed: two)", _console.Output);
-        Assert.DoesNotContain(MemoryMenu.ForgetWord.PadRight(MemoryMenu.ActionWordWidth), _console.Output);   // the choice never drawn
+        Assert.Contains(MemoryMenu.RemovePrompt("two"), MenuLayout.Rows(_console.Output));
+        Assert.Contains(ChatScreen.KeptNotice, MenuLayout.Rows(_console.Output));
+        Assert.Contains("(💾 removed: two)", MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain(MemoryMenu.ForgetWord.PadRight(MemoryMenu.ActionWordWidth), MenuLayout.Rows(_console.Output));   // the choice never drawn
         Assert.Equal(new[] { "one", "three" }, new MemoryStore(_dir).Snapshot());
         pane.Dispose();
     }
@@ -267,8 +267,8 @@ public class MemoryMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.False(pane.OverlayOpen);
-        Assert.Contains("  · " + MemoryMenu.EmptyNotice + "\n", _console.Output);
-        Assert.DoesNotContain("(💾 removed: only)", _console.Output);   // said to a status line the close forgot
+        Assert.Contains("  · " + MemoryMenu.EmptyNotice + "\n", MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain("(💾 removed: only)", MenuLayout.Rows(_console.Output));   // said to a status line the close forgot
         Assert.Equal(flow + 1, pane.FlowRow);
         Assert.Equal(0, _store.Count);
         pane.Dispose();
@@ -304,9 +304,9 @@ public class MemoryMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal([MemoryAccess.ReadOnly, MemoryAccess.Disabled, MemoryAccess.ReadWrite], switched);
-        Assert.Contains("\n" + Titled(SwitchTitle(MemoryAccess.ReadWrite)) + "\n", _console.Output);
-        Assert.Contains("\n" + Titled(SwitchTitle(MemoryAccess.ReadOnly)) + "\n", _console.Output);
-        Assert.Contains("\n" + MemoryMenu.ListKeys(any: true, tabs: false, remember: false, mode: true) + "\n", _console.Output);   // no input row: no add
+        Assert.Contains("\n" + Titled(SwitchTitle(MemoryAccess.ReadWrite)) + "\n", MenuLayout.Rows(_console.Output));
+        Assert.Contains("\n" + Titled(SwitchTitle(MemoryAccess.ReadOnly)) + "\n", MenuLayout.Rows(_console.Output));
+        Assert.Contains("\n" + MemoryMenu.ListKeys(any: true, tabs: false, remember: false, mode: true) + "\n", MenuLayout.Rows(_console.Output));   // no input row: no add
         Assert.Equal(["one"], _store.Snapshot());
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -325,8 +325,8 @@ public class MemoryMenuTests : IDisposable
 
         Assert.Equal(0, _store.Count);
         Assert.Equal([MemoryAccess.ReadWrite], switched);
-        Assert.Contains("\n" + Titled(SwitchTitle(MemoryAccess.Disabled)) + "\n  · (💾 removed: only)\n▸ " + MemoryMenu.EmptyNotice + "\n", _console.Output);
-        Assert.Contains("\n" + MemoryMenu.ListKeys(any: false, tabs: false, remember: false, mode: true) + "\n", _console.Output);
+        Assert.Contains("\n" + Titled(SwitchTitle(MemoryAccess.Disabled)) + "\n  · (💾 removed: only)\n▸ " + MemoryMenu.EmptyRow + "\n", MenuLayout.Rows(_console.Output));
+        Assert.Contains("\n" + MemoryMenu.ListKeys(any: false, tabs: false, remember: false, mode: true) + "\n", MenuLayout.Rows(_console.Output));
         Assert.Equal(flow, pane.FlowRow);   // nothing reached the transcript
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -339,7 +339,7 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("  · " + MemoryMenu.EmptyNotice, _console.Output);
+        Assert.Contains("  · " + MemoryMenu.EmptyNotice, MenuLayout.Rows(_console.Output));
     }
 
     [Fact]
@@ -352,8 +352,8 @@ public class MemoryMenuTests : IDisposable
         Assert.Equal("Enter = choose · Esc = close", MemoryMenu.PlainKeys);
         Assert.Equal("(💾 nothing remembered)", MemoryMenu.EmptyNotice);
         // The Alt keys, the tabs and the filter since 2026-12-19, as the mockup had them.
-        Assert.Equal("Enter = choose · ←/→ tabs · Alt + r remember · m mode · type = filter · Esc = close", MemoryMenu.Keys);
-        Assert.Equal("Enter = choose · ←/→ tabs · Alt + r remember · m mode · Backspace = erase · Esc = clear filter", MenuFilter.Hint(MemoryMenu.Keys, "x"));
+        Assert.Equal("Enter = choose · ←/→ = tabs · Alt + r remember · m mode · type = filter · Esc = close", MemoryMenu.Keys);
+        Assert.Equal("Enter = choose · ←/→ = tabs · Alt + r remember · m mode · Backspace = erase · Esc = clear filter", MenuFilter.Hint(MemoryMenu.Keys, "x"));
         Assert.Equal("Alt + r remember · m mode · Esc = close", MemoryMenu.EmptyPaneKeys);
         Assert.Equal("Enter = choose · Alt + m mode · type = filter · Esc = close", MemoryMenu.ListKeys(any: true, tabs: false, remember: false, mode: true));
         Assert.Equal("Enter = choose · type = filter · Esc = close", BareKeys);
@@ -427,13 +427,13 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MemoryMenu.ActionTitle("two"), _console.Output);
+        Assert.Contains(MemoryMenu.ActionTitle("two"), MenuLayout.Rows(_console.Output));
         foreach (string word in new[] { MemoryMenu.EditWord, MemoryMenu.DisableWord, MemoryMenu.ForgetWord })
         {
-            Assert.Contains(word, _console.Output);
+            Assert.Contains(word, MenuLayout.Rows(_console.Output));
         }
 
-        Assert.Contains("(💾 edited: two too)", _console.Output);
+        Assert.Contains("(💾 edited: two too)", MenuLayout.Rows(_console.Output));
         Assert.Equal(["one", "two too"], new MemoryStore(_dir).Snapshot());
         pane.Dispose();
     }
@@ -451,20 +451,20 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("(💾 disabled: two)", _console.Output);
+        Assert.Contains("(💾 disabled: two)", MenuLayout.Rows(_console.Output));
         Assert.Equal(["one"], _store.Snapshot());
         Assert.Equal(["one"], new MemoryStore(_dir).Snapshot());   // on disk too
         Assert.Equal(2, _store.EntriesSnapshot().Count);
         Assert.True(_store.EntriesSnapshot()[1].Disabled);
-        Assert.Contains(MemoryMenu.DisabledFooter, _console.Output);
+        Assert.Contains(MemoryMenu.DisabledFooter, MenuLayout.Rows(_console.Output));
         pane.Dispose();
 
         (menu, pane) = InputMenu();
         Push(Keys.Down, Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);   // the row, enable
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MemoryMenu.EnableWord, _console.Output);
-        Assert.Contains("(💾 enabled: two)", _console.Output);
+        Assert.Contains(MemoryMenu.EnableWord, MenuLayout.Rows(_console.Output));
+        Assert.Contains("(💾 enabled: two)", MenuLayout.Rows(_console.Output));
         Assert.Equal(["one", "two"], _store.Snapshot());
         pane.Dispose();
     }
@@ -482,9 +482,9 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MemoryMenu.EnableWord, _console.Output);
-        Assert.Contains("(💾 enabled: two)", _console.Output);
-        Assert.DoesNotContain(MemoryMenu.MissingError, _console.Output);
+        Assert.Contains(MemoryMenu.EnableWord, MenuLayout.Rows(_console.Output));
+        Assert.Contains("(💾 enabled: two)", MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain(MemoryMenu.MissingError, MenuLayout.Rows(_console.Output));
         Assert.Equal(["one", "two"], _store.Snapshot());
         pane.Dispose();
     }
@@ -499,8 +499,8 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MemoryMenu.MissingError, _console.Output);
-        Assert.DoesNotContain(MemoryMenu.ActionTitle("two"), _console.Output);
+        Assert.Contains(MemoryMenu.MissingError, MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain(MemoryMenu.ActionTitle("two"), MenuLayout.Rows(_console.Output));
         Assert.Equal(["one"], _store.Snapshot());
         pane.Dispose();
     }
@@ -541,9 +541,9 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MemoryMenu.RememberButton, _console.Output);
-        Assert.Contains(ChatScreen.RememberedNotice("likes tea"), _console.Output);
-        Assert.Contains(ChatScreen.AlreadyRememberedNotice("likes tea"), _console.Output);
+        Assert.Contains(MemoryMenu.RememberButton, MenuLayout.Rows(_console.Output));
+        Assert.Contains(ChatScreen.RememberedNotice("likes tea"), MenuLayout.Rows(_console.Output));
+        Assert.Contains(ChatScreen.AlreadyRememberedNotice("likes tea"), MenuLayout.Rows(_console.Output));
         Assert.Equal(["likes tea"], new MemoryStore(_dir).Snapshot());
         pane.Dispose();
     }
@@ -559,8 +559,8 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MemoryMenu.RememberButton, _console.Output);
-        Assert.Contains(ChatScreen.RememberedNotice("likes tea"), _console.Output);
+        Assert.Contains(MemoryMenu.RememberButton, MenuLayout.Rows(_console.Output));
+        Assert.Contains(ChatScreen.RememberedNotice("likes tea"), MenuLayout.Rows(_console.Output));
         Assert.Equal(["likes tea"], new MemoryStore(_dir).Snapshot());
         pane.Dispose();
     }
@@ -584,8 +584,8 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MemoryMenu.RememberButton, _console.Output);
-        Assert.Contains(ChatScreen.RememberedNotice("likes tea"), _console.Output);
+        Assert.Contains(MemoryMenu.RememberButton, MenuLayout.Rows(_console.Output));
+        Assert.Contains(ChatScreen.RememberedNotice("likes tea"), MenuLayout.Rows(_console.Output));
         Assert.Equal(["likes tea"], new MemoryStore(_dir).Snapshot());
         pane.Dispose();
     }
@@ -644,11 +644,11 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MenuFilter.Caption("rm", 1, 3), _console.Output);
-        Assert.Contains(MemoryMenu.RemovePrompt("a remark on form"), _console.Output);
-        Assert.Contains(MenuFilter.NoMatchLine("rm"), _console.Output);
-        Assert.DoesNotContain(MemoryMenu.EditKeys, _console.Output);
-        Assert.DoesNotContain(MemoryMenu.ModeButton(MemoryAccess.ReadOnly), _console.Output);
+        Assert.Contains(MenuFilter.Caption("rm", 1, 3), MenuLayout.Rows(_console.Output));
+        Assert.Contains(MemoryMenu.RemovePrompt("a remark on form"), MenuLayout.Rows(_console.Output));
+        Assert.Contains(MenuFilter.NoMatchLine("rm"), MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain(MemoryMenu.EditKeys, MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain(MemoryMenu.ModeButton(MemoryAccess.ReadOnly), MenuLayout.Rows(_console.Output));
         Assert.Equal(["likes tea", "prefers PowerShell"], _store.Snapshot());
         pane.Dispose();
     }
@@ -667,7 +667,7 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MemoryMenu.RemovePrompt("coffee at nine!"), _console.Output);
+        Assert.Contains(MemoryMenu.RemovePrompt("coffee at nine!"), MenuLayout.Rows(_console.Output));
         Assert.Equal(["likes tea", "likes coffee", "coffee at nine!"], _store.Snapshot());
         pane.Dispose();
     }
@@ -685,11 +685,11 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n" + Titled(TabbedTitle) + "\n", _console.Output);
-        Assert.Contains("\n" + MemoryMenu.Keys + "\n", _console.Output);
-        Assert.Contains(MemoryMenu.RemovePrompt("likes tea"), _console.Output);
-        Assert.Contains(MemoryMenu.ModeButton(MemoryAccess.ReadOnly), _console.Output);
-        Assert.Contains(MemoryMenu.RemovedNotice("main is protected"), _console.Output);
+        Assert.Contains("\n" + Titled(TabbedTitle) + "\n", MenuLayout.Rows(_console.Output));
+        Assert.Contains("\n" + MemoryMenu.Keys + "\n", MenuLayout.Rows(_console.Output));
+        Assert.Contains(MemoryMenu.RemovePrompt("likes tea"), MenuLayout.Rows(_console.Output));
+        Assert.Contains(MemoryMenu.ModeButton(MemoryAccess.ReadOnly), MenuLayout.Rows(_console.Output));
+        Assert.Contains(MemoryMenu.RemovedNotice("main is protected"), MenuLayout.Rows(_console.Output));
         Assert.Equal(["likes tea", "tests run with build.ps1", "the other one"], _store.EntriesSnapshot().Select(e => e.Text));
         pane.Dispose();
     }
@@ -706,10 +706,10 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("▸ " + MemoryText.NoneForFolder + "\n", _console.Output);
-        Assert.Contains(MenuFilter.Caption("tea", 1, 2), _console.Output);
-        Assert.DoesNotContain(MemoryMenu.ActionTitle("likes tea"), _console.Output);
-        Assert.DoesNotContain(MemoryMenu.RemovePrompt("likes tea"), _console.Output);
+        Assert.Contains("▸ " + MemoryText.NoneForFolder + "\n", MenuLayout.Rows(_console.Output));
+        Assert.Contains(MenuFilter.Caption("tea", 1, 2), MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain(MemoryMenu.ActionTitle("likes tea"), MenuLayout.Rows(_console.Output));
+        Assert.DoesNotContain(MemoryMenu.RemovePrompt("likes tea"), MenuLayout.Rows(_console.Output));
         Assert.Equal(2, _store.Count);
         pane.Dispose();
     }
@@ -726,8 +726,8 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MemoryText.MovedEverywhere("tests run with build.ps1"), _console.Output);
-        Assert.Contains(MemoryMenu.RemovePrompt("main is protected"), _console.Output);
+        Assert.Contains(MemoryText.MovedEverywhere("tests run with build.ps1"), MenuLayout.Rows(_console.Output));
+        Assert.Contains(MemoryMenu.RemovePrompt("main is protected"), MenuLayout.Rows(_console.Output));
         Assert.Null(_store.EntriesSnapshot()[1].Folder);
         pane.Dispose();
     }
@@ -755,11 +755,11 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MemoryText.WhereTitle, _console.Output);
-        Assert.Contains(MenuLayout.Footer(new MenuFooter("uses Obsidian", MemoryText.ThisFolder(Repo)), 100), _console.Output);
-        Assert.Contains("\n" + MemoryMenu.ActionKeys + "\n", _console.Output);
-        Assert.Contains(scoped ? MemoryText.RememberedHereNotice("uses Obsidian") : ChatScreen.RememberedNotice("uses Obsidian"), _console.Output);
-        Assert.Contains(MemoryMenu.RemovePrompt("uses Obsidian"), _console.Output);
+        Assert.Contains(MemoryText.WhereTitle, MenuLayout.Rows(_console.Output));
+        Assert.Contains(MenuLayout.Footer(new MenuFooter("uses Obsidian", MemoryText.ThisFolder(Repo)), 100), MenuLayout.Rows(_console.Output));
+        Assert.Contains("\n" + MemoryMenu.ActionKeys + "\n", MenuLayout.Rows(_console.Output));
+        Assert.Contains(scoped ? MemoryText.RememberedHereNotice("uses Obsidian") : ChatScreen.RememberedNotice("uses Obsidian"), MenuLayout.Rows(_console.Output));
+        Assert.Contains(MemoryMenu.RemovePrompt("uses Obsidian"), MenuLayout.Rows(_console.Output));
         Assert.Equal(scoped ? Repo : null, _store.EntriesSnapshot()[^1].Folder);
         pane.Dispose();
     }
@@ -798,7 +798,7 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
 
-        Assert.Contains(MemoryText.WhereTitle, _console.Output);
+        Assert.Contains(MemoryText.WhereTitle, MenuLayout.Rows(_console.Output));
         Assert.False(pane.OverlayOpen);
         Assert.Equal(4, _store.Count);
         pane.Dispose();
@@ -818,7 +818,7 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MemoryMenu.RemovePrompt("uses Obsidian"), _console.Output);
+        Assert.Contains(MemoryMenu.RemovePrompt("uses Obsidian"), MenuLayout.Rows(_console.Output));
         Assert.Equal("uses Obsidian", _store.EntriesSnapshot()[^1].Text);
         pane.Dispose();
     }
@@ -835,8 +835,8 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(MemoryText.WidenedNotice("the other one", Path.Combine(_dir, "Other")), _console.Output);
-        Assert.Contains(MemoryMenu.RemovePrompt("the other one"), _console.Output);
+        Assert.Contains(MemoryText.WidenedNotice("the other one", Path.Combine(_dir, "Other")), MenuLayout.Rows(_console.Output));
+        Assert.Contains(MemoryMenu.RemovePrompt("the other one"), MenuLayout.Rows(_console.Output));
         Assert.Null(_store.EntriesSnapshot()[^1].Folder);
         Assert.Equal(4, _store.Count);
         pane.Dispose();
@@ -854,9 +854,9 @@ public class MemoryMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         string empty = "\n" + Titled(TabStrips.Row(MemoryMenu.Title, MemoryMenu.Buttons(MemoryAccess.ReadWrite, remember: true))) + "\n";
-        Assert.Contains(empty, _console.Output);
-        Assert.Contains("\n" + MemoryMenu.EmptyPaneKeys + "\n", _console.Output);
-        Assert.True(_console.Output.IndexOf(empty, StringComparison.Ordinal) < _console.Output.IndexOf(TabbedTitle, StringComparison.Ordinal), _console.Output);
+        Assert.Contains(empty, MenuLayout.Rows(_console.Output));
+        Assert.Contains("\n" + MemoryMenu.EmptyPaneKeys + "\n", MenuLayout.Rows(_console.Output));
+        Assert.True(MenuLayout.Rows(_console.Output).IndexOf(empty, StringComparison.Ordinal) < MenuLayout.Rows(_console.Output).IndexOf(TabbedTitle, StringComparison.Ordinal), MenuLayout.Rows(_console.Output));
         Assert.Equal(["likes tea"], _store.Snapshot());
         pane.Dispose();
     }

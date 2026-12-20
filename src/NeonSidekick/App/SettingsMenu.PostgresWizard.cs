@@ -18,7 +18,7 @@ internal sealed partial class SettingsMenu
 {
     /// <summary>The wizard's rows, one per <see cref="PostgresWizardStep"/> before the summary, in its order. Pinned.</summary>
     public static readonly IReadOnlyList<string> PostgresWizardLabels =
-        ["File", "Name", "Host", "Port", "Database", "User", "Password store", "Password", "TLS mode", "Connect timeout (s)", "Schemas", "Access", "Description"];
+        ["File", "Name", "Host", "Port", "Database", "User", "Password store", "Password", "TLS mode", "Connect timeout", "Schemas", "Access", "Description"];
 
     public const string PostgresWizardFileQuestion = "Which postgres.json: this profile's or the global one?";
     public const string PostgresWizardHostQuestion = "The server's host name or address (localhost, db01.example.com).";

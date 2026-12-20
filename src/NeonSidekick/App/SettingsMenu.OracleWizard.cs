@@ -20,7 +20,7 @@ internal sealed partial class SettingsMenu
 {
     /// <summary>The wizard's rows, one per <see cref="OracleWizardStep"/> before the summary, in its order. Pinned.</summary>
     public static readonly IReadOnlyList<string> OracleWizardLabels =
-        ["File", "Name", "Data source", "User", "Password store", "Password", "Connect timeout (s)", "Schemas", "Access", "Description"];
+        ["File", "Name", "Data source", "User", "Password store", "Password", "Connect timeout", "Schemas", "Access", "Description"];
 
     public const string OracleWizardFileQuestion = "Which oracle.json: this profile's or the global one?";
     public const string OracleWizardDataSourceQuestion = "The database: host:port/service (EZConnect, e.g. localhost:1521/FREEPDB1) or a whole (DESCRIPTION=…).";

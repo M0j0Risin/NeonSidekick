@@ -195,7 +195,7 @@ public static partial class UsageText
     /// </summary>
     public static IRenderable BenchTab(IReadOnlyList<BenchRun> runs, (string? Model, string Reasoning)? current, int width,
         IReadOnlySet<string>? openTests = null) =>
-        new Rows(BenchRows(runs, current, width, openTests).Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)));
+        new Rows(BenchRows(runs, current, width, openTests).Select(r => TabRow(r.Shown)));
 
     /// <summary>
     /// The tab with its row cursor's stops (2026-11-28, Item #8 of the /usage cleanup): every grid row and every Recent runs line, nothing
@@ -207,7 +207,7 @@ public static partial class UsageText
     {
         ArgumentNullException.ThrowIfNull(lines);
         var rows = BenchRows(runs, current, width, openTests);
-        var shown = rows.Select(r => (IRenderable)new Indented(r.Shown, SystemPromptSummary.BodyIndent)).ToList();
+        var shown = rows.Select(r => TabRow(r.Shown)).ToList();
         var stops = new List<int>();
         var targets = new List<BenchStop>();
         // Each row rendered once, a running count kept (2026-11-29, the review of 48472034's #28: the rows before every stop were rendered

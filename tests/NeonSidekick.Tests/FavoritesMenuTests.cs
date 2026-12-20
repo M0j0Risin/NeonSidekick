@@ -42,7 +42,7 @@ public sealed class FavoritesMenuTests : IDisposable
         Junction.DeleteTree(_dir);
     }
 
-    private string Output => _console.Output;
+    private string Output => MenuLayout.Rows(_console.Output);
 
     // Each picture is one gray throughout, so its preview is a block of that color.
     private string Picture(string name, byte gray, params string[] categories)
@@ -164,7 +164,7 @@ public sealed class FavoritesMenuTests : IDisposable
             () => _input.Push(Keys.Right, Keys.Down, Keys.Alt('m')),   // pets, b
             () =>
             {
-                Assert.Contains("\n" + FavoritesText.MoreTitle("pets (2)") + " ", Output);
+                Assert.Contains("\n" + FavoritesText.MoreTitle("pets") + " ", Output);
                 Assert.Contains("\n▸ slide show      play them in the viewer                      Alt+S", Output);
                 Assert.Contains("\n  copy            to the working folder (asks first)           Alt+Y", Output);
                 Assert.Contains("\n  clear           unmark all in this set (asks first)          Shift+Del", Output);
@@ -245,7 +245,7 @@ public sealed class FavoritesMenuTests : IDisposable
             },
             () =>
             {
-                Assert.Contains(FavoritesText.MoreTitle("pets (2)"), Output);
+                Assert.Contains(FavoritesText.MoreTitle("pets"), Output);
                 _input.Push(Keys.Enter);   // slide show: over the page, which stays as it was (2026-12-19)
             },
             () =>
@@ -557,7 +557,7 @@ public sealed class FavoritesMenuTests : IDisposable
             {
                 Assert.Contains("▸ c.png", Last(Output));
                 Assert.DoesNotContain("b.png", Last(Output));
-                Assert.Contains(FavoritesText.AllTab(3), Last(Output));
+                Assert.Contains(FavoritesText.AllTab + "³", Last(Output));
                 _input.Push(Keys.Down, Keys.Enter, Keys.Enter);   // d, Open in the viewer
             },
             () =>
