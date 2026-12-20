@@ -75,6 +75,7 @@ public class ConsistencyPassTests
         NeonSidekick.Favorites.FavoritesText.CategoryKeys,
         NeonSidekick.Favorites.FavoritesText.DuplicatesKeys,
         NeonSidekick.Favorites.FavoritesText.MoreKeys,
+        NeonSidekick.Viewer.PicturesText.PaneKeys, NeonSidekick.Favorites.FavoritesText.MorePageKeys,   // a picture folder's pane, and both panes' more page (2026-12-19)
         NeonSidekick.Favorites.FavoritesText.FoldedKeys,   // /favorites' tabs and a folded category's page (2026-12-19)
         DockerMenu.Keys,
         DockerMenu.BackKeys,   // /docker's list and the Docker tools page's (2026-12-19, the running filter's key)

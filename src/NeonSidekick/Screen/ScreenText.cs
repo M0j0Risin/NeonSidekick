@@ -37,6 +37,7 @@ public static class ScreenText
         ("behind", "the window behind the app"),
         (MonitorPrefix, "a monitor by number"),
         (WindowPrefix, "a window by id or title"),
+        (BrowseWord, "the screenshots in a pane: a list with a preview"),   // 2026-12-19
         (ViewWord, "open the picture viewer on the screenshots' folder"),
         (ThumbsWord, "open the screenshots' folder as thumbnails"),
         (PurgeWord, "delete every screenshot in the folder"),   // 2026-10-18
@@ -50,6 +51,12 @@ public static class ScreenText
 
     /// <summary>Whether <c>/screen</c>'s <paramref name="args"/> are <see cref="PurgeWord"/> alone, any case (a window titled so is <c>window:purge</c>). Pure.</summary>
     public static bool IsPurgeWord(string? args) => string.Equals(args?.Trim(), PurgeWord, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary><c>/screen browse</c> (2026-12-19, the user's ask): the Screen capture output folder in the picture pane.</summary>
+    public const string BrowseWord = Viewer.PicturesText.BrowseWord;
+
+    /// <summary>Whether <c>/screen</c>'s <paramref name="args"/> are <see cref="BrowseWord"/> alone, any case (a window titled so is <c>window:browse</c>). Pure.</summary>
+    public static bool IsBrowseWord(string? args) => string.Equals(args?.Trim(), BrowseWord, StringComparison.OrdinalIgnoreCase);
 
     /// <summary><c>/screen view</c> (2026-10-09, the user's ask: <c>/comfy view</c>'s twin): the picture viewer on the Screen capture output folder. Pinned.</summary>
     public const string ViewWord = "view";
@@ -245,7 +252,7 @@ public static class ScreenText
 
     public const string HelpSummary = "capture a monitor or a window";
 
-    public const string Usage = "Usage: /screen [screen | all | monitor:N | window:<id or title words> | behind | list | view | thumbs | purge]";
+    public const string Usage = "Usage: /screen [screen | all | monitor:N | window:<id or title words> | behind | list | browse | view | thumbs | purge]";
 
     public const string Capturing = "Capturing the screen…";
 

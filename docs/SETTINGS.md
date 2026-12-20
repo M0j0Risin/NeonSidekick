@@ -713,7 +713,7 @@ The file tools and the places beyond the working directory they reach.
 | Setting | What it does | Default |
 |---|---|---|
 | File tools | Offers the sandboxed file tools (read, write, patch, search, move, copy, zip, read_pdf, read_office, convert_to_docx, convert_to_xlsx, convert_to_pdf, pdf_edit…), which reach only the working directory. A query's `to` needs it, with `convert_to_xlsx` on. | off |
-| Delete to Recycle bin | Sends deletes to the Recycle bin (*Delete to Trash* on a Mac): `delete` (in a private conversation, *Private deletes*), `/undo`, `/rewind … files`, the picture windows, *ComfyUI › Workflows*, the Web UI and the purges (`/comfy`, `/camera`, `/screen`, `/splash`, `/pasted`, `/render`, `/ha stills purge`). | on |
+| Delete to Recycle bin | Sends deletes to the Recycle bin (*Delete to Trash* on a Mac): `delete` (in a private conversation, *Private deletes*), `/undo`, `/rewind … files`, the picture windows and pane, *ComfyUI › Workflows*, the Web UI and the purges (`/comfy`, `/camera`, `/screen`, `/splash`, `/pasted`, `/render`, `/ha stills purge`). | on |
 | Checkpoints | Keeps what the file tools change each turn, so `/undo` and `/rewind … files` can put it back ([what's covered](TOOLS.md#undoing-file-changes)). Turned off, kept ones can still be undone. | on |
 | Checkpoints keep (days) | Checkpoints older than this are cleared when the profile loads (startup or a switch; 0–3650; 0 clears none by age). A gone working folder's are kept as long. | 90 |
 | Checkpoints max (MB) | The most one working folder's checkpoints may hold (100–102400); the oldest go first, the newest always stays. | 2,048 |

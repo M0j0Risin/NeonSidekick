@@ -16,6 +16,7 @@ public static class RenderCommand
     /// <summary>The argument list's words and notes (the notes in <see cref="RenderText"/>, 2026-11-28, the a9235f1e review's #20).</summary>
     public static readonly IReadOnlyList<CompletionItem> Words =
     [
+        new(PictureFolderCommand.BrowseWord, RenderText.CommandBrowseNote),
         new(PictureFolderCommand.ViewWord, RenderText.CommandViewNote),
         new(PictureFolderCommand.ThumbsWord, RenderText.CommandThumbsNote),
         new(PictureFolderCommand.PurgeWord, RenderText.CommandPurgeNote),

@@ -16,6 +16,7 @@ public static class HaStillsCommand
     /// <summary>The argument list's words and notes, after <c>stills </c> (the notes in <see cref="HaText"/>, 2026-10-27, the review).</summary>
     public static readonly IReadOnlyList<CompletionItem> Words =
     [
+        new(PictureFolderCommand.BrowseWord, HaText.StillsBrowseNote),
         new(PictureFolderCommand.ViewWord, HaText.StillsViewNote),
         new(PictureFolderCommand.ThumbsWord, HaText.StillsThumbsNote),
         new(PictureFolderCommand.PurgeWord, HaText.StillsPurgeNote),

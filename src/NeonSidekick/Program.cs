@@ -584,6 +584,7 @@ NeonSidekick.Viewer.PictureMenu.FavoritesProfile = () => app.FavoritesProfileDir
 if (NeonSidekick.Viewer.PictureWindow.IsAvailable)
 {
     NeonSidekick.App.ChatScreen.FavoritesViewer = NeonSidekick.Viewer.PictureWindow.OpenSet;   // /favorites view|show (2026-11-29, phase 4b)
+    NeonSidekick.App.ChatScreen.PicturesViewer = NeonSidekick.Viewer.PictureWindow.OpenFolderQuietly;   // a picture folder's pane (2026-12-19)
 }
 
 if (NeonSidekick.Viewer.ThumbsWindow.IsAvailable)

@@ -253,7 +253,7 @@ public sealed class MacTidyUpTests : IDisposable
         }
 
         // The Mac picture menu names every item Windows' does (2026-11-24, the last-7 review's #48): the splash add was missing.
-        Assert.Contains("add to the splash images", HelpMac.Forms["/view <image>|<folder>"], StringComparison.Ordinal);
+        Assert.Contains("add to the splash images", HelpMac.Forms["/view <image>|<folder> --window"], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -310,6 +310,7 @@ public sealed class MacTidyUpTests : IDisposable
         }
 
         Assert.DoesNotContain("Explorer", forms["/view <image>|<folder>"]);
+        Assert.DoesNotContain("Explorer", forms["/view <image>|<folder> --window"]);
         Assert.Equal(HelpMac.PrintFileForm, forms["/print <file> [printer=<name>] [copies=<n>] [pages=<range>] [landscape]"]);   // a Mac prints since 2026-10-08
         Assert.DoesNotContain("Windows", forms["/print printers"]);
         Assert.Equal(HelpMac.TerminalForm, forms["/terminal [<folder>]"]);   // an opener since 2026-10-07

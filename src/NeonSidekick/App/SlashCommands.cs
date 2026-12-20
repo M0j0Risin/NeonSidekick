@@ -325,7 +325,7 @@ public enum SlashCommand
     /// <c>/ha</c> (2026-09-28, the user's call: a direct command beside the model's Home Assistant tools): the house driven
     /// without the model — <c>/ha</c> the overview, <c>/ha on|off|toggle &lt;name&gt; [n%]</c>, <c>/ha scene &lt;name&gt;</c>,
     /// <c>/ha tv …</c>, <c>/ha states [filter]</c>, <c>/ha say &lt;sentence&gt;</c> (<see cref="HomeAssistant.HaCommand"/>); <c>/ha stills
-    /// view|thumbs|purge</c> (2026-10-27) on the camera stills' folder, taken by the screen first (<see cref="HomeAssistant.HaStillsCommand"/>);
+    /// browse|view|thumbs|purge</c> (2026-10-27; <c>browse</c> 2026-12-19) on the camera stills' folder, taken by the screen first (<see cref="HomeAssistant.HaStillsCommand"/>);
     /// <c>/ha camera [&lt;name&gt;]</c> (2026-11-13, the user's ask: a still from any camera, not only the bar's chips), taken by the screen
     /// before <see cref="HomeAssistant.HaCommand.RunAsync"/> (<see cref="HomeAssistant.HaCameraCommand"/>); only headless reaches its case there.
     /// </summary>
@@ -494,14 +494,14 @@ public enum SlashCommand
     WebUi,
 
     /// <summary>
-    /// <c>/pasted view|thumbs|purge</c> (2026-10-18, the user's ask: every picture folder under the profile's <c>images</c> folder with
+    /// <c>/pasted browse|view|thumbs|purge</c> (<c>browse</c>, the picture pane, since 2026-12-19) (2026-10-18, the user's ask: every picture folder under the profile's <c>images</c> folder with
     /// <c>/comfy</c>'s three words): the <c>pasted</c> folder in the picture viewer or the thumbnail browser, or emptied after a yes
     /// (<c>Images.PastedCommand</c>). Bare or another word is the usage error. Not headless.
     /// </summary>
     Pasted,
 
     /// <summary>
-    /// <c>/render view|thumbs|purge</c> (2026-11-27, the user's pick: <see cref="Pasted"/>'s three words): the <c>render</c> folder, where
+    /// <c>/render browse|view|thumbs|purge</c> (<c>browse</c>, the picture pane, since 2026-12-19) (2026-11-27, the user's pick: <see cref="Pasted"/>'s three words): the <c>render</c> folder, where
     /// the render tools save their pictures, in the picture viewer or the thumbnail browser, or emptied after a yes (<c>Render.RenderCommand</c>).
     /// Bare or another word is the usage error. Not headless.
     /// </summary>

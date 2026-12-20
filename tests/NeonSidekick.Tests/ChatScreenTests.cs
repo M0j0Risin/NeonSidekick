@@ -15431,12 +15431,15 @@ public partial class ChatScreenTests : IDisposable
     [InlineData(SlashCommand.Voice, "pttkey F6", MidTurnClass.Quick)]
     [InlineData(SlashCommand.Voice, "wake", MidTurnClass.Quick)]
     [InlineData(SlashCommand.Queue, "clear", MidTurnClass.Quick)]
-    [InlineData(SlashCommand.View, "a.png", MidTurnClass.Quick)]   // /view's window form (later on 2026-09-27)
-    [InlineData(SlashCommand.View, "pics", MidTurnClass.Quick)]
+    [InlineData(SlashCommand.View, "a.png", MidTurnClass.Pane)]   // the picture pane (2026-12-19; the viewer's window until then)
+    [InlineData(SlashCommand.View, "pics", MidTurnClass.Pane)]
+    [InlineData(SlashCommand.View, "a.png --window", MidTurnClass.Quick)]   // /view's window form (later on 2026-09-27)
+    [InlineData(SlashCommand.View, "--window pics", MidTurnClass.Quick)]
+    [InlineData(SlashCommand.View, "a.pdf", MidTurnClass.Quick)]
     [InlineData(SlashCommand.View, "--chat a.png", MidTurnClass.Deferred)]
     [InlineData(SlashCommand.View, "a.png --CHAT", MidTurnClass.Deferred)]
     [InlineData(SlashCommand.View, "--chat", MidTurnClass.Deferred)]
-    [InlineData(SlashCommand.View, "", MidTurnClass.Deferred)]
+    [InlineData(SlashCommand.View, "", MidTurnClass.Pane)]   // the working directory's pictures (2026-12-19)
     [InlineData(SlashCommand.View, "pics --thumbs", MidTurnClass.Quick)]   // the thumbnail browser's window (2026-10-04)
     [InlineData(SlashCommand.View, "--thumbs", MidTurnClass.Deferred)]   // its usage error, after the reply
     [InlineData(SlashCommand.View, "--chat pics --thumbs", MidTurnClass.Deferred)]
@@ -16568,7 +16571,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Single(_chat.Requests);
     }
 
-    /// <summary><c>/view &lt;image&gt;</c> under a reply (later on 2026-09-27): the viewer opens held on the picture, its line lands in the reply, the reply runs on.</summary>
+    /// <summary><c>/view &lt;image&gt; --window</c> under a reply (later on 2026-09-27; the flag since 2026-12-19): the viewer opens held on the picture, its line lands in the reply, the reply runs on.</summary>
     [Fact]
     public async Task MidTurn_View_OpensTheViewer_TheReplyRunsOn()
     {
@@ -16581,7 +16584,7 @@ public partial class ChatScreenTests : IDisposable
         {
             if (i == 1)
             {
-                PushLine("/view docs/square.bmp");
+                PushLine("/view docs/square.bmp --window");
             }
         });
 
@@ -19243,7 +19246,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(2, Count(output, lead + "▀▀▀▀"));
         Assert.DoesNotContain("\n▀▀▀▀", output);
         Assert.Contains("  ✗ " + ChatScreen.ViewUsageError, output);
-        Assert.Equal("Usage: /view <image, PDF, video or folder> [--chat | --thumbs]", ChatScreen.ViewUsageError);   // --thumbs later on 2026-10-04, a PDF on 2026-10-14, a video on 2026-11-12
+        Assert.Equal("Usage: /view <image, PDF, video or folder> [--window | --thumbs | --chat]", ChatScreen.ViewUsageError);   // --thumbs later on 2026-10-04, a PDF on 2026-10-14, a video on 2026-11-12
         Assert.Contains("  ✗ " + FileText.Missing("nope.png"), output);
         Assert.Contains("  ✗ " + FileText.IsDirectory(@"docs\"), output);
         Assert.Contains("  ✗ " + FileText.NotAnImage("notes.txt"), output);
@@ -19253,7 +19256,7 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>
-    /// <c>/view</c> without <c>--chat</c> (later on 2026-09-27): a picture opens the viewer held on it, a folder (the root too)
+    /// <c>/view</c> without <c>--chat</c> (later on 2026-09-27; with <c>--window</c> since 2026-12-19, and without it where there is no pane, as here): a picture opens the viewer held on it, a folder (the root too)
     /// opens the viewer on the folder, each with the notice; nothing is drawn, and a bad path is the same error line.
     /// </summary>
     [WindowsFact]
@@ -19268,8 +19271,8 @@ public partial class ChatScreenTests : IDisposable
         var folders = new List<string>();
         _viewPicture = pictures.Add;
         _openViewer = folders.Add;
-        PushLine("/view docs/square.bmp");
-        PushLine("/view docs");
+        PushLine("/view docs/square.bmp --window");
+        PushLine("/view --window docs");
         PushLine("/view .");
         PushLine("/view nope.png");
         PushLine("/view notes.txt");
@@ -19392,7 +19395,7 @@ public partial class ChatScreenTests : IDisposable
     [InlineData("my --chat pics", "my --chat pics", false)]
     [InlineData("", "", false)]
     public void ParseViewArgs_ReadsTheFlagFirstOrLast(string args, string path, bool chat) =>
-        Assert.Equal((path, chat, false), ChatScreen.ParseViewArgs(args));
+        Assert.Equal((path, chat, false, false), ChatScreen.ParseViewArgs(args));
 
     /// <summary><c>--thumbs</c> (2026-10-04, <c>/thumbs</c> folded in): first or last as <c>--chat</c> is, and both read, one at each end.</summary>
     [Theory]
@@ -19404,7 +19407,17 @@ public partial class ChatScreenTests : IDisposable
     [InlineData("--thumbsup.png", "--thumbsup.png", false, false)]
     [InlineData("my --thumbs pics", "my --thumbs pics", false, false)]
     public void ParseViewArgs_ReadsTheThumbsFlag(string args, string path, bool chat, bool thumbs) =>
-        Assert.Equal((path, chat, thumbs), ChatScreen.ParseViewArgs(args));
+        Assert.Equal((path, chat, thumbs, false), ChatScreen.ParseViewArgs(args));
+
+    /// <summary><c>--window</c> (2026-12-19, the viewer's window now that the path alone opens the pane): read as the other two are.</summary>
+    [Theory]
+    [InlineData("pics --window", "pics", false, true)]
+    [InlineData("--WINDOW pics/a b.png", "pics/a b.png", false, true)]
+    [InlineData("--window", "", false, true)]
+    [InlineData("--window pics --thumbs", "pics", true, true)]
+    [InlineData("--windows.png", "--windows.png", false, false)]
+    public void ParseViewArgs_ReadsTheWindowFlag(string args, string path, bool thumbs, bool window) =>
+        Assert.Equal((path, false, thumbs, window), ChatScreen.ParseViewArgs(args));
 
     // ── /comfy imagine and /comfy (2026-09-24) ────────────────────────────────────
 
@@ -20344,7 +20357,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(@"🗑️ Delete everything in D:\x\comfy for good — 3 files, 1 folder, 1.2 KB?", ChatScreen.PurgePrompt(@"D:\x\comfy", 3, 1, 1_234));
         Assert.Equal(@"(🗑️ purged D:\x\comfy: 2 files, 1 folder, 8 B)", ChatScreen.PurgedNotice(@"D:\x\comfy", 2, 1, 8));
         Assert.Equal(@"(🗑️ nothing in D:\x\comfy)", ChatScreen.PurgeEmptyNotice(@"D:\x\comfy"));
-        Assert.Equal("Usage: /comfy, /comfy doctor [--try], /comfy offered, /comfy purge, /comfy view, /comfy thumbs, or /comfy edit json|markdown <workflow>", ChatScreen.ComfyUsageError);
+        Assert.Equal("Usage: /comfy, /comfy doctor [--try], /comfy offered, /comfy browse, /comfy purge, /comfy view, /comfy thumbs, or /comfy edit json|markdown <workflow>", ChatScreen.ComfyUsageError);
         // Through the bin (2026-10-18): the bin's name is this system's (the Trash on a Mac).
         string bin = FileText.RecycleBinName;
         Assert.Equal(@"🗑️ Send everything in D:\x\camera to the " + bin + " — 3 files, 1 folder, 1.2 KB?", ChatScreen.PurgePrompt(@"D:\x\camera", 3, 1, 1_234, toBin: true));
@@ -20372,7 +20385,7 @@ public partial class ChatScreenTests : IDisposable
         var sources = new ChatScreen.ArgumentSources(() => [], "default", [], _ => [], None, None,
             Workflows: () => [new("juggernaut-xl", "juggernaut · text → image · 1024×1024"), new("pony-txt2img", "pony · text → image · 1024×1024")]);
 
-        Assert.Equal([SlashCommands.ComfyImagineSubWord, ChatScreen.ComfyDoctorWord, ChatScreen.ComfyEditWord, ChatScreen.ComfyOfferedWord, ChatScreen.ComfyPurgeWord, NeonSidekick.Viewer.ThumbsText.ThumbsWord, NeonSidekick.Viewer.ViewerText.ViewWord], ChatScreen.ArgumentItems("/comfy", "", sources).Select(i => i.Text));   // imagine since 2026-12-14
+        Assert.Equal([SlashCommands.ComfyImagineSubWord, ChatScreen.ComfyDoctorWord, ChatScreen.ComfyEditWord, ChatScreen.ComfyOfferedWord, NeonSidekick.Viewer.PicturesText.BrowseWord, ChatScreen.ComfyPurgeWord, NeonSidekick.Viewer.ThumbsText.ThumbsWord, NeonSidekick.Viewer.ViewerText.ViewWord], ChatScreen.ArgumentItems("/comfy", "", sources).Select(i => i.Text));   // imagine since 2026-12-14
         Assert.Equal(["imagine"], ChatScreen.ArgumentItems("/comfy", "im", sources).Select(i => i.Text));
         Assert.Equal(["imagine juggernaut-xl", "imagine pony-txt2img"], ChatScreen.ArgumentItems("/comfy", "imagine ", sources).Select(i => i.Text));   // /comfy imagine's own list, the head kept
         Assert.Equal(["Imagine pony-txt2img"], ChatScreen.ArgumentItems("/comfy", "Imagine po", sources).Select(i => i.Text));   // the word as typed
@@ -27740,7 +27753,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(["docs/", "pic.png", "shot.jpg"], ChatScreen.ArgumentPaths("/view", "", sources)!.Paths);
         Assert.Equal(["pic.png"], ChatScreen.ArgumentPaths("/VIEW", "p", sources)!.Paths);
         Assert.Empty(ChatScreen.ArgumentPaths("/view", "pic.png", sources)!.Paths);
-        Assert.Equal(["docs/ --chat", "docs/ --thumbs"], ChatScreen.ArgumentPaths("/view", "docs/ ", sources)!.Paths);   // its flags after a path and a space (2026-10-27)
+        Assert.Equal(["docs/ --window", "docs/ --thumbs", "docs/ --chat"], ChatScreen.ArgumentPaths("/view", "docs/ ", sources)!.Paths);   // its flags after a path and a space (2026-10-27)
         // /view --chat (2026-09-27): the path after the flag completes, each pick carrying the flag back.
         Assert.Equal(["--chat docs/", "--chat pic.png", "--chat shot.jpg"], ChatScreen.ArgumentPaths("/view", "--chat ", sources)!.Paths);
         Assert.Equal(["--chat pic.png"], ChatScreen.ArgumentPaths("/view", "--chat p", sources)!.Paths);

@@ -54,7 +54,7 @@ From top to bottom:
   * **📥** any download, `+n` for more at once (a double-click opens `/downloads`); **🔌**, **🎙️**, **🔈** the MCP servers, voice input and speech output setting up; **🫖** the embedded model reading its first prompt ahead ([Embedded warm-up](SETTINGS.md#embedded)); **🛡️** a shell command setting up [Shell isolation](SETTINGS.md#shell-isolation) for its folder.
   * A spinner left of an item means it's working: 📦 downloading or checking, 📥, 🛡️, 🔌, 🎙️, 🔈, 🫖 and 🧠 (still while it waits for your Keep or Discard).
   * **🧠** background learning, **🧟** a botchat's extra embedded servers left running, **📷** the camera on, **⚡ n** the running processes.
-  * **📌** a [pinned set of favorites](COMMANDS.md#picture-favorites) and its count (`sent once` on the Claude Code server, `not sent` while the model can't see pictures or the set no longer fits the picture limits); `· unpinning` while an unpin waits for the reply's end.
+  * **📌** a [pinned set of favorites](COMMANDS.md#picture-favorites), or a folder's pictures pinned in the picture pane, and its count (`sent once` on the Claude Code server, `not sent` while the model can't see pictures or the set no longer fits the picture limits); `· unpinning` while an unpin waits for the reply's end.
   * **A narrow window** drops 📦, 📌, 🧠, 🔈 and 🫖, 🎙️, 🔌, 📥 and 🛡️, the loop, 🧟, 📤, then ⚡ n and 🖼️; ⏰ stays longest, and 📷 always stays. Each is shown whole, except one left alone, which is cut to fit.
 
 | Double-click on the lower rule | Does |
@@ -181,6 +181,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/youtube playlist` | Enter plays from that entry · `s` saves the video · `l` saves the playlist |
 | `/hf` | type to search, ←/→ move in it · Alt+O sort (or click `sorted by …`) · Tab completes while a word is offered · Alt+R refresh · Esc or the search row's ✕ clears the search, Esc then closes · Enter opens the repo's page: ↑/↓ a quant, Enter opens its model page · Alt+I install · Alt+A ask · Alt+O open on huggingface.co · Alt+K KV cache, Alt+B VRAM budget to compare (never saved) · type to find |
 | `/favorites` | Enter: the picture's actions (open, categories, note, attach, copy, ComfyUI input, remove); on Duplicates it keeps that one and unmarks its twins; on More it opens the category · opening a picture or a set leaves the pane open, with the keyboard in it · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · Alt+M **⋯ more**: the rest of the set's actions, each with its own Alt+letter · Shift+Del clears the set (asks) · type to filter. The sets are All's and the categories'. Beside the list, the highlighted picture, in a window about 80 columns wide or more |
+| `/view`, `browse` after `/comfy`, `/render`, `/screen`, `/camera`, `/pasted`, `/splash` or `/ha stills` (the picture pane) | Enter: the picture's actions (open, attach, copy, ComfyUI input, favorite, delete) · Alt+A, Alt+V, Alt+T: attach, view, thumbs · Alt+M **⋯ more**: slide show, copy, pin, collage, album · Del deletes (asks; never a favorite) · type to filter. Attach, copy, pin, collage and album take the rows listed; the windows open the whole folder over the pane. No copy for the working directory's own pictures |
 | `/favorites categories` | Enter: rename, note, show its pictures, merge, clear its pictures (asks), delete · Shift+↑/↓ order the categories · Del deletes (asks; its pictures stay favorites) |
 | `/prompts` | Enter sends (queued during a reply) · Alt+A add · Alt+E edit (a long one in the draft editor) · Alt+R or Del removes, Alt+C or Shift+Del clears all (both ask) · Alt+F adds the draft · Alt+T to the draft line · Alt+M save as a [custom command](COMMANDS.md#custom-commands) · Shift+↑/↓, Shift+Home/End move · type to filter |
 | `/browser links` | Enter opens in the [Browser window](#the-browser-window) · Alt+A add · Alt+N name · Alt+E address |
@@ -313,7 +314,7 @@ Windows only. `/monitors` or a right-click on the home bar's 🖥️.
 ### Tree pane
 
 * **`/tree [<folder>|<file>]`** (🌳 Tree) opens a tree of the working directory, folders first; **`/vault`** (💎 Vault) the same over the Obsidian vault. *File › Hidden files* decides what `/tree` lists; `.git` folders and links are left out.
-* **Keys:** Space, → and ← open and close folders, `-` collapses all and `+` expands all. Enter or a double-click opens a file: a picture, PDF or video as `/view` does, anything else in its default app (always on 💎).
+* **Keys:** Space, → and ← open and close folders, `-` collapses all and `+` expands all. Enter or a double-click opens a file: a picture in the picture viewer, a PDF or video as `/view` does, anything else in its default app (always on 💎).
 * **Alt+M** (or `@ mention`, 🌳 only) closes the pane with the row as an `@` mention on the input line. **Del** deletes the row after a yes; on 💎 one note or attachment, where the vault sends deleted files.
 
 ## Keyboard shortcuts
@@ -378,11 +379,11 @@ Each runs its command as if typed and keeps your draft. The last column says wha
   * Info: `/help`, `/about`, `/usage`, `/keycheck`, `/tree`, `/vault`, `/delete`
   * Settings: `/settings`, `/profile persona`, `/profile operata`, `/profile vocalia`, `/stt destination`, `/tools`, `/mcp`, `/skills`, `/commands`, `/comfy`, `/reasoning`, `/sampling`, `/webui`, `/toolbar edit`, `/perfbar edit`, `/homebar edit`, a home bar chip's pane
   * Conversation: `/memory`, `/queue`, `/sessions`, `/sessions here`, `/sessions title`, `/rename`, `/clear history`, `/prompts`
-  * Lists: `/docker`, `/eventlog`, `/net`, `/services`, `/tasks`, `/monitors`, `/midi` (and `learn`), `/ad`, `/youtube`, `/hf`, `/shopping`, `/browser links`, `/camera list`, `/ha states`, `/process`, `/downloads`, `/update`, `/update rollback`
+  * Lists: `/docker`, `/eventlog`, `/net`, `/services`, `/tasks`, `/monitors`, `/midi` (and `learn`), `/ad`, `/youtube`, `/hf`, `/shopping`, `/browser links`, `/camera list`, `/ha states`, `/view` and the picture commands' `browse`, `/process`, `/downloads`, `/update`, `/update rollback`
 * **Run at once:**
   * Display: `/mark`, `/header`, `/toolbar`, `/perfbar`, `/homebar` (and `on`, `off`), `/expand`, `/collapse`, `/window`, `/log`, `/terminal`, `/code`, `/shortcut`, `/explore`, `/open`, `/cwd`
   * Voice and camera: `/tts`, `/stt` (and `wake`, `interrupt`, `destination <value>`, `pttkey <key>`), `/camera live`, `watch`, `off`, `use`, `view` and `thumbs`, `/screen view` and `thumbs`
-  * Pictures: `/view <path>` (and `--thumbs`), and `view` or `thumbs` after `/comfy`, `/splash`, `/pasted`, `/render` or `/ha stills`
+  * Pictures: `/view <path> --window` or `--thumbs`, `/view <file.pdf>`, and `view` or `thumbs` after `/comfy`, `/splash`, `/pasted`, `/render` or `/ha stills`
   * The reply's settings: `/reasoning <level>`, `/sampling <field> <value>`, `/sampling off|on`, `/queue clear`, `/queue send`, `/queue mode <word>`, `/queue cancel <word>`
   * Others: `/update notes` and `cancel`, `/downloads clear`, `/copy`, `/memory remember`, `/timer`, `/ha`, `/webui copy`, `/webui browser`, `/browser <url>`, `/prompts <n>`, `/process <id>`, `/docker logs <container>`, `/monitors list`, `/midi list`, `on`, `off` and `forget`, `/commands save <name>` (saves the message the reply answers)
 * **Stop the reply first:** `/clear`, `/new`, `/splash`, `/rewind`, `/undo` (`/undo purge` waits instead), `/exit`
@@ -535,7 +536,7 @@ The *Status bar*, *Tool bar* (`/toolbar edit`) and *Performance bar* (`/perfbar 
 
 * *Welcome splash* `image`: one picture; ←/→ step through them. Del twice on an empty line moves one of the profile's pictures to the folder's `.trash`.
 * *Welcome splash* `robot`: a robot above the draft line follows the mouse (where the terminal reports it) and your typing; your first line takes it away. Short of room it shows just its head, or nothing.
-* **Your own pictures** in the profile's `images\splash\` replace the built-in ones; the [picture menu](#the-picture-menu) adds one, `/splash view` or `/splash thumbs` opens the folder, `/splash purge` empties it.
+* **Your own pictures** in the profile's `images\splash\` replace the built-in ones; the [picture menu](#the-picture-menu) adds one, `/splash browse`, `view` or `thumbs` opens the folder, `/splash purge` empties it.
 * `/splash` shows the splash whatever *Welcome splash* says (the picture when it's `off`).
 * **On the Web UI** the picture leads the transcript until the first message from either side; the robot isn't shown.
 
@@ -543,15 +544,15 @@ The *Status bar*, *Tool bar* (`/toolbar edit`) and *Performance bar* (`/perfbar 
 
 What every window shares:
 
-* **Focus:** opened by its key chord, a window stays behind the terminal; by a typed command, it comes to the front; from the `/favorites` pane, it comes to the front and the keyboard stays in the pane. However it closes (Esc, Alt+F4, ×, its chord), the terminal gets the keyboard back.
+* **Focus:** opened by its key chord, a window stays behind the terminal; by a typed command, it comes to the front; from the `/favorites` or picture pane, it comes to the front and the keyboard stays in the pane. However it closes (Esc, Alt+F4, ×, its chord), the terminal gets the keyboard back.
 * **Keys:** Tab brings the terminal forward; a Ctrl or Alt chord the window doesn't use runs in the chat, except Ctrl+Z and Ctrl+Y, which do nothing there. The Browser window keeps every key for its pages; on Windows the video window keeps Tab.
 * **Place and look:** a window reopens where it last closed, closes with the app, and wears the theme unless *Themed external windows* is off.
 * **On a Mac:** the shared keys (⌘W, ⌃⌘F) and why there are no windows over SSH: [What differs](MAC.md#what-differs).
 
 ### The picture viewer
 
-* **Opened by** a double-click on a picture in the transcript (*Image viewer* can name another program), `/view <image or folder>` (following new pictures), and `/comfy view`, `/camera view`, `/screen view`, `/splash view`, `/pasted view`, `/render view`, `/ha stills view` or [`/ha camera`](COMMANDS.md#integrations).
-* With no window, `/view` draws in the transcript; a PDF goes to [the Browser window](#the-browser-window).
+* **Opened by** a double-click on a picture in the transcript (*Image viewer* can name another program), `/view <image or folder> --window` (following new pictures), the picture pane, and `/comfy view`, `/camera view`, `/screen view`, `/splash view`, `/pasted view`, `/render view`, `/ha stills view` or [`/ha camera`](COMMANDS.md#integrations).
+* With no window, `/view --window` draws in the transcript; a PDF goes to [the Browser window](#the-browser-window).
 
 | Key | Action |
 |---|---|
@@ -579,7 +580,7 @@ A right-click in the viewer or the thumbnail browser.
 
 ### The thumbnail browser
 
-`/view <folder> --thumbs`, `/comfy thumbs` (🪟), `/camera thumbs`, `/screen thumbs`, `/splash thumbs`, `/pasted thumbs`, `/render thumbs` and `/ha stills thumbs` show a folder's pictures, oldest first, new ones at the end.
+`/view <folder> --thumbs`, `/comfy thumbs` (🪟), `/camera thumbs`, `/screen thumbs`, `/splash thumbs`, `/pasted thumbs`, `/render thumbs`, `/ha stills thumbs` and the picture pane show a folder's pictures, oldest first, new ones at the end.
 
 | Key | Action |
 |---|---|

@@ -15,6 +15,9 @@ public enum CameraVerb
     Watch,
     Off,
 
+    /// <summary><c>/camera browse</c> (2026-12-19, the user's ask): the camera's folder in the picture pane.</summary>
+    Browse,
+
     /// <summary><c>/camera view</c> (2026-10-09, the user's ask: <c>/comfy view</c>'s twin): the picture viewer on the Camera output folder.</summary>
     View,
 
@@ -52,6 +55,7 @@ public static class CameraCommand
         ("live", "the camera live in a window of its own"),
         ("watch", "watch the camera: a change rides your next message; /camera watch [seconds|off]"),
         ("off", "let the camera go (live and watch)"),
+        ("browse", "the camera's photos in a pane: a list with a preview"),
         ("view", "open the picture viewer on the camera's folder"),
         ("thumbs", "open the camera's folder as thumbnails"),
         ("purge", "delete every photo in the camera's folder"),   // 2026-10-18
@@ -76,6 +80,7 @@ public static class CameraCommand
             "live" => CameraVerb.Live,
             "watch" => CameraVerb.Watch,
             "off" => CameraVerb.Off,
+            "browse" => CameraVerb.Browse,
             "view" => CameraVerb.View,
             "thumbs" => CameraVerb.Thumbs,
             "purge" => CameraVerb.Purge,
@@ -85,7 +90,7 @@ public static class CameraCommand
         {
             CameraVerb.Unknown => new CameraCommandLine(verb, rest, CameraText.Unknown(word)),
             CameraVerb.Use when rest.Length == 0 => new CameraCommandLine(CameraVerb.Unknown, "", CameraText.Usage),
-            CameraVerb.Snap or CameraVerb.List or CameraVerb.Live or CameraVerb.Off or CameraVerb.View or CameraVerb.Thumbs or CameraVerb.Purge when rest.Length > 0 => new CameraCommandLine(CameraVerb.Unknown, rest, CameraText.Usage),
+            CameraVerb.Snap or CameraVerb.List or CameraVerb.Live or CameraVerb.Off or CameraVerb.Browse or CameraVerb.View or CameraVerb.Thumbs or CameraVerb.Purge when rest.Length > 0 => new CameraCommandLine(CameraVerb.Unknown, rest, CameraText.Usage),
             _ => new CameraCommandLine(verb, rest),
         };
     }

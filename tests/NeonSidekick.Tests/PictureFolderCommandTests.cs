@@ -18,6 +18,8 @@ public sealed class PictureFolderCommandTests
     [Theory]
     [InlineData("", PictureFolderVerb.Bare)]
     [InlineData("view", PictureFolderVerb.View)]
+    [InlineData("Browse", PictureFolderVerb.Browse)]
+    [InlineData("browse now", PictureFolderVerb.Unknown)]
     [InlineData(" THUMBS ", PictureFolderVerb.Thumbs)]
     [InlineData("Purge", PictureFolderVerb.Purge)]
     [InlineData("bogus", PictureFolderVerb.Unknown)]
@@ -42,11 +44,11 @@ public sealed class PictureFolderCommandTests
     [Fact]
     public void TheArgumentLists_OfferTheThreeWords_NoneAfterASpace()
     {
-        Assert.Equal(["view", "thumbs", "purge"], SplashCommand.Complete("").Select(c => c.Text));
+        Assert.Equal(["browse", "view", "thumbs", "purge"], SplashCommand.Complete("").Select(c => c.Text));
         Assert.Equal(["purge"], PastedCommand.Complete("pu").Select(c => c.Text));
         Assert.Empty(PastedCommand.Complete("view x"));
-        Assert.Equal(["view", "thumbs", "purge"], ChatScreen.ArgumentItems("/splash", "", Sources).Select(c => c.Text));
-        Assert.Equal(["view", "thumbs", "purge"], ChatScreen.ArgumentItems("/pasted", "", Sources).Select(c => c.Text));
+        Assert.Equal(["browse", "view", "thumbs", "purge"], ChatScreen.ArgumentItems("/splash", "", Sources).Select(c => c.Text));
+        Assert.Equal(["browse", "view", "thumbs", "purge"], ChatScreen.ArgumentItems("/pasted", "", Sources).Select(c => c.Text));
     }
 
     [Fact]
@@ -67,7 +69,7 @@ public sealed class PictureFolderCommandTests
         Assert.False(ScreenText.IsFolderWord("purge"));   // the folder words are the quick ones under a reply
         Assert.False(ScreenText.IsPurgeWord("window:purge"));
         Assert.Contains(ScreenText.CompletionWords, w => w.Word == ScreenText.PurgeWord);
-        Assert.EndsWith("| view | thumbs | purge]", ScreenText.Usage, StringComparison.Ordinal);
+        Assert.EndsWith("| browse | view | thumbs | purge]", ScreenText.Usage, StringComparison.Ordinal);
     }
 
     /// <summary>The purges wait for the reply; the windows open over it; a bad word's error is at once; the bare /splash still stops the reply.</summary>
@@ -93,6 +95,45 @@ public sealed class PictureFolderCommandTests
     [InlineData(SlashCommand.HomeAssistant, "states", MidTurnClass.Pane)]   // every other /ha as before
     public void UnderAReply_EachFormHasItsClass(SlashCommand command, string args, MidTurnClass expected) =>
         Assert.Equal(expected, ChatScreen.MidTurnPolicy(command, args));
+
+    /// <summary>Every picture command's <c>browse</c> (2026-12-19): its own folder, the pane over a reply, any case, and no other word with it.</summary>
+    [Theory]
+    [InlineData(SlashCommand.Comfy, "browse", "comfy")]
+    [InlineData(SlashCommand.Comfy, " BROWSE ", "comfy")]
+    [InlineData(SlashCommand.Render, "browse", "render")]
+    [InlineData(SlashCommand.Screen, "browse", "screen")]
+    [InlineData(SlashCommand.Camera, "browse", "camera")]
+    [InlineData(SlashCommand.Pasted, "browse", "pasted")]
+    [InlineData(SlashCommand.Splash, "browse", "splash")]
+    [InlineData(SlashCommand.HomeAssistant, "stills browse", "home-cameras")]
+    [InlineData(SlashCommand.Comfy, "browse x", null)]
+    [InlineData(SlashCommand.Camera, "browse x", null)]
+    [InlineData(SlashCommand.Screen, "window:browse", null)]
+    [InlineData(SlashCommand.HomeAssistant, "browse", null)]
+    [InlineData(SlashCommand.Comfy, "view", null)]
+    [InlineData(SlashCommand.View, "browse", null)]
+    public void Browse_NamesItsFolder_AndIsAPaneUnderAReply(SlashCommand command, string args, string? folder)
+    {
+        Assert.Equal(folder, ChatScreen.BrowseFolderOf(command, args));
+        if (folder is not null)
+        {
+            Assert.Equal(MidTurnClass.Pane, ChatScreen.MidTurnPolicy(command, args));
+        }
+    }
+
+    [Fact]
+    public void Browse_IsOfferedByEveryPictureCommand()
+    {
+        foreach (string command in new[] { "/comfy", "/render", "/screen", "/camera", "/pasted", "/splash" })
+        {
+            Assert.Equal(["browse"], ChatScreen.ArgumentItems(command, "br", Sources).Select(c => c.Text));
+        }
+
+        Assert.Contains("browse", CameraText.Usage, StringComparison.Ordinal);
+        Assert.Contains("browse", ChatScreen.ComfyUsageError, StringComparison.Ordinal);
+        Assert.Contains("browse", NeonSidekick.Render.RenderText.CommandUsage, StringComparison.Ordinal);
+        Assert.Contains("browse", SplashCommand.NeedsScreen, StringComparison.Ordinal);
+    }
 
     [Theory]
     [InlineData("stills", PictureFolderVerb.Bare)]
@@ -120,8 +161,8 @@ public sealed class PictureFolderCommandTests
         var snapshot = new HaSnapshot([], [], DateTimeOffset.UnixEpoch);
         Assert.Contains("stills", HaCommand.Complete(null, "").Select(i => i.Text));
         Assert.Equal(["states", "stills"], HaCommand.Complete(snapshot, "st").Select(i => i.Text));
-        Assert.Equal(["stills view", "stills thumbs", "stills purge"], HaCommand.Complete(null, "stills ").Select(i => i.Text));
-        Assert.Equal(["stills view", "stills thumbs", "stills purge"], HaCommand.Complete(snapshot, "stills ").Select(i => i.Text));
+        Assert.Equal(["stills browse", "stills view", "stills thumbs", "stills purge"], HaCommand.Complete(null, "stills ").Select(i => i.Text));
+        Assert.Equal(["stills browse", "stills view", "stills thumbs", "stills purge"], HaCommand.Complete(snapshot, "stills ").Select(i => i.Text));
         Assert.Equal(["STILLS purge"], HaCommand.Complete(null, "STILLS p").Select(i => i.Text));
         Assert.Empty(HaCommand.Complete(snapshot, "stills view x"));
 
@@ -135,10 +176,10 @@ public sealed class PictureFolderCommandTests
     [Fact]
     public void TheWords_ArePinned()
     {
-        Assert.Equal("Usage: /splash, or /splash view|thumbs|purge", SplashCommand.Usage);
-        Assert.Equal("Usage: /pasted view|thumbs|purge", ImageText.PastedUsage);
-        Assert.Equal("Usage: /ha stills view|thumbs|purge", HaText.StillsUsage);
-        Assert.EndsWith(" · /ha stills view|thumbs|purge", HaText.Usage, StringComparison.Ordinal);
+        Assert.Equal("Usage: /splash, or /splash browse|view|thumbs|purge", SplashCommand.Usage);
+        Assert.Equal("Usage: /pasted browse|view|thumbs|purge", ImageText.PastedUsage);
+        Assert.Equal("Usage: /ha stills browse|view|thumbs|purge", HaText.StillsUsage);
+        Assert.EndsWith(" · /ha stills browse|view|thumbs|purge", HaText.Usage, StringComparison.Ordinal);
         Assert.Equal("(the built-in splash pictures show until this folder has some; drop pictures here, use a picture's right-click Add to the splash images, or ask the model to set_splash_image)", SplashCommand.BuiltInNotice);   // the menu row since 2026-11-23
         Assert.Contains(NeonSidekick.Llm.Tools.SetSplashImageTool.ToolName, SplashCommand.BuiltInNotice, StringComparison.Ordinal);
         Assert.Equal("/tools comfy", ChatScreen.ComfyToolsLine);

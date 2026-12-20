@@ -6695,7 +6695,7 @@ internal sealed partial class ChatScreen
                 }
 
                 // imagine (2026-12-14, /imagine until then) first: the everyday one; its own list once the word and a blank are typed (SubCommandHead).
-                return MentionCompleter.Matches([new(SlashCommands.ComfyImagineSubWord, ComfyImagineNote), new(ComfyDoctorWord, ComfyDoctorNote), new(ComfyEditWord, ComfyEditNote), new(ComfyOfferedWord, ComfyOfferedNote), new(ComfyPurgeWord, ComfyPurgeNote), new(ThumbsText.ThumbsWord, ThumbsText.ThumbsNote), new(ViewerText.ViewWord, ViewerText.ViewNote)], argText);
+                return MentionCompleter.Matches([new(SlashCommands.ComfyImagineSubWord, ComfyImagineNote), new(ComfyDoctorWord, ComfyDoctorNote), new(ComfyEditWord, ComfyEditNote), new(ComfyOfferedWord, ComfyOfferedNote), new(PicturesText.BrowseWord, PicturesText.ComfyBrowseNote), new(ComfyPurgeWord, ComfyPurgeNote), new(ThumbsText.ThumbsWord, ThumbsText.ThumbsNote), new(ViewerText.ViewWord, ViewerText.ViewNote)], argText);
             }
 
             case SlashCommand.Code:
@@ -7523,7 +7523,7 @@ internal sealed partial class ChatScreen
         // /view --chat <path> (2026-09-27), and --thumbs (2026-10-04): the path after the flag completes, and a pick keeps the flag
         // (a pick replaces the whole argument). After a flag, never a video or a PDF (2026-11-13): either with one is the usage error.
         string flag = "";
-        if (kind == SlashCommand.View && Array.Find([ViewChatFlag, ViewThumbsFlag], f => argText.StartsWith(f + " ", StringComparison.OrdinalIgnoreCase)) is { } leading)
+        if (kind == SlashCommand.View && Array.Find(ViewFlags, f => argText.StartsWith(f + " ", StringComparison.OrdinalIgnoreCase)) is { } leading)
         {
             flag = argText[..(leading.Length + 1)];
             argText = argText[flag.Length..].TrimStart();
@@ -7560,7 +7560,7 @@ internal sealed partial class ChatScreen
         !opened && !path.Any(char.IsWhiteSpace) ? path : "\"" + path + (path.EndsWith('/') ? "" : "\"");
 
     /// <summary>
-    /// <c>/view</c>'s flags as a path list (2026-10-27): <c>--chat</c> and <c>--thumbs</c> while the argument is only a <c>-</c> word being
+    /// <c>/view</c>'s flags as a path list (2026-10-27): <c>--window</c>, <c>--thumbs</c> and <c>--chat</c> while the argument is only a <c>-</c> word being
     /// typed, or after a finished path and a space; null (the path list as before) otherwise, and once either flag is typed. A path is finished
     /// when it ends in <c>/</c> or <paramref name="files"/> lists it alone (2026-10-27, the review: <c>My </c>, a folder name with a blank,
     /// offered <c>My --chat</c>); with no <paramref name="files"/>, only a folder is. Pure over <paramref name="files"/>.
@@ -7568,7 +7568,7 @@ internal sealed partial class ChatScreen
     public static MentionResult? ViewFlagPaths(string argText, Func<string, MentionResult>? files = null)
     {
         ArgumentNullException.ThrowIfNull(argText);
-        string[] flags = [ViewChatFlag, ViewThumbsFlag];
+        string[] flags = ViewFlags;
         var words = argText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words.Any(w => flags.Contains(w, StringComparer.OrdinalIgnoreCase)))
         {
@@ -10617,7 +10617,7 @@ internal sealed partial class ChatScreen
             _advisorThreads.RestoreSessions(privateCopy ? null : stored.AdvisorSessions);
             _claudeServerSessionId = privateCopy ? null : stored.ClaudeServerSessionId;
             RestoreMark(stored.Mark);   // /mark (2026-10-18): the row's mark back on the rules
-            RestorePin(stored.PinnedSet);   // the pinned favorites set (2026-11-29, K1): the category as it stands now
+            RestorePin(stored.PinnedSet, stored.PinnedPictures);   // the pinned favorites set (2026-11-29, K1): the category as it stands now; a folder's files (2026-12-19)
             _transcript.Notice(privateCopy ? PrivateText.CopyNotice(id) : SessionRestoredNotice(record.Summary, _time.LocalTimeZone));
             RestorePlan(stored.Plan, stored.Executing);
             DiagnosticLog.Info(SessionsCategory, SessionRestoredLogLine(record.Summary.Id, record.Summary.Turns));
@@ -12945,11 +12945,11 @@ internal sealed partial class ChatScreen
 
     // ── /view (2026-09-17) ──────────────────────────────────────────────────
 
-    /// <summary>A bare <c>/view</c> (or a flag alone, or both flags, 2026-10-04). A PDF named since 2026-10-14 (the PDF plan's gap 73). Pinned.</summary>
-    public const string ViewUsageError = "Usage: /view <image, PDF, video or folder> [--chat | --thumbs]";
+    /// <summary>A flag alone, or two flags (2026-10-04); a bare <c>/view</c> too where there is no pane (2026-12-19). A PDF named since 2026-10-14 (the PDF plan's gap 73). Pinned.</summary>
+    public const string ViewUsageError = "Usage: /view <image, PDF, video or folder> [--window | --thumbs | --chat]";
 
-    /// <summary>A PDF with <c>--chat</c> or <c>--thumbs</c> (2026-10-14): it opens in the Browser window alone. Pinned.</summary>
-    public const string ViewPdfFlagsError = "A PDF opens in the Browser window (or its own program): /view <file.pdf>, without --chat or --thumbs";
+    /// <summary>A PDF with one of the flags (2026-10-14): it opens in the Browser window alone. Pinned.</summary>
+    public const string ViewPdfFlagsError = "A PDF opens in the Browser window (or its own program): /view <file.pdf>, without --window, --thumbs or --chat";
 
     /// <summary><c>/view</c>'s word for drawing the picture in the transcript rather than opening the viewer (2026-09-27). Matched ignoring case. Pinned.</summary>
     public const string ViewChatFlag = "--chat";
@@ -12961,33 +12961,42 @@ internal sealed partial class ChatScreen
     /// </summary>
     public const string ViewThumbsFlag = "--thumbs";
 
+    /// <summary>
+    /// <c>/view</c>'s word for the viewer's window (2026-12-19, the user's pick: the path alone opens the picture pane): what the path alone did since
+    /// 2026-09-27. Matched ignoring case. Pinned.
+    /// </summary>
+    public const string ViewWindowFlag = "--window";
+
+    private static readonly string[] ViewFlags = [ViewWindowFlag, ViewThumbsFlag, ViewChatFlag];
+
     /// <summary>The codecs read the file for the model but refused it for the screen. Pinned.</summary>
     public static string ViewNotDrawnError(string relative) => $"Could not draw '{relative}'";
 
     /// <summary>
-    /// <c>/view</c>'s argument split into the path, <see cref="ViewChatFlag"/> (2026-09-27) and <see cref="ViewThumbsFlag"/>
-    /// (2026-10-04): a flag counts as the first or the last word, any case, peeled off either end until none is left, and the path
-    /// between keeps its inner spaces. Both flags are the caller's usage error. A path in quotes is unquoted after the flags are peeled
+    /// <c>/view</c>'s argument split into the path, <see cref="ViewChatFlag"/> (2026-09-27), <see cref="ViewThumbsFlag"/>
+    /// (2026-10-04) and <see cref="ViewWindowFlag"/> (2026-12-19): a flag counts as the first or the last word, any case, peeled off either end until none is left, and the path
+    /// between keeps its inner spaces. Two flags are the caller's usage error. A path in quotes is unquoted after the flags are peeled
     /// (2026-11-13: <c>/view "my clip.mp4" --chat</c>), so every reader sees the bare path. Pure.
     /// </summary>
-    public static (string Path, bool Chat, bool Thumbs) ParseViewArgs(string args)
+    public static (string Path, bool Chat, bool Thumbs, bool Window) ParseViewArgs(string args)
     {
         ArgumentNullException.ThrowIfNull(args);
         string text = args.Trim();
-        bool chat = false, thumbs = false;
+        bool chat = false, thumbs = false, window = false;
         while (PeelViewFlag(ref text) is { } flag)
         {
             chat |= flag == ViewChatFlag;
             thumbs |= flag == ViewThumbsFlag;
+            window |= flag == ViewWindowFlag;
         }
 
-        return (SettingsMenu.UnquotePath(text), chat, thumbs);
+        return (SettingsMenu.UnquotePath(text), chat, thumbs, window);
     }
 
     /// <summary>One of <c>/view</c>'s flags taken off the whole of <paramref name="text"/>, its front or its back (a whole word only), or null.</summary>
     private static string? PeelViewFlag(ref string text)
     {
-        foreach (string flag in (ReadOnlySpan<string>)[ViewChatFlag, ViewThumbsFlag])
+        foreach (string flag in ViewFlags)
         {
             if (string.Equals(text, flag, StringComparison.OrdinalIgnoreCase))
             {
@@ -13012,19 +13021,20 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/view &lt;image or folder&gt; [--chat | --thumbs]</c> (2026-09-27, the user's ask: now that there is a built-in viewer, <c>/view</c>
-    /// opens it): a picture opens the viewer on its folder, held on it, a folder opens the viewer on the folder (its newest
-    /// picture, new ones followed) — <see cref="OpenInViewer"/>. With <see cref="ViewChatFlag"/> the picture is drawn in the
-    /// transcript as before (<see cref="DrawView"/>), and so is a picture where there is no viewer (not Windows). With
-    /// <see cref="ViewThumbsFlag"/> (2026-10-04) the thumbnail browser opens instead (<see cref="OpenThumbsAt"/>); both flags, or
-    /// either with no path, are the usage error (the user's call: a bare <c>--thumbs</c> opens nothing). Sandbox paths, and since
-    /// 2026-12-16 a full path in the profile's images folder (<see cref="ViewFiles"/>), either way. The window forms work under a reply too (<see cref="MidTurnPolicy(SlashCommand, string)"/>); <c>--chat</c>
-    /// waits. Not headless.
+    /// <c>/view [&lt;image or folder&gt;] [--window | --thumbs | --chat]</c>: the pictures in the pane since 2026-12-19 (<see cref="ViewInPaneAsync"/>, the
+    /// user's ask), the bare word the working directory's own. <see cref="ViewWindowFlag"/> opens the viewer's window, as the path alone did
+    /// since 2026-09-27: a picture held on in its folder, a folder followed on its newest — <see cref="OpenInViewer"/>. With
+    /// <see cref="ViewThumbsFlag"/> (2026-10-04) the thumbnail browser opens instead (<see cref="OpenThumbsAt"/>), with <see cref="ViewChatFlag"/> the
+    /// picture is drawn in the transcript (<see cref="DrawView"/>). Two flags, or one with no path, are the usage error (the user's call: a
+    /// bare <c>--thumbs</c> opens nothing). Where there is no pane the path alone does what it did before: the window, or the transcript where there
+    /// is no viewer. Sandbox paths, and since 2026-12-16 a full path in the profile's images folder (<see cref="ViewFiles"/>). Every form but
+    /// <c>--chat</c> works under a reply too (<see cref="MidTurnPolicy(SlashCommand, string)"/>). Not headless.
     /// </summary>
-    private void HandleView(string args)
+    private async Task HandleViewAsync(string args, CancellationToken cancellationToken)
     {
-        var (path, chat, thumbs) = ParseViewArgs(args);
-        if (path.Length == 0 || (chat && thumbs))
+        var (path, chat, thumbs, window) = ParseViewArgs(args);
+        int flags = (chat ? 1 : 0) + (thumbs ? 1 : 0) + (window ? 1 : 0);
+        if (flags > 1 || (path.Length == 0 && (flags > 0 || !_pane.Enabled)))
         {
             _transcript.Error(ViewUsageError);
             return;
@@ -13033,7 +13043,7 @@ internal sealed partial class ChatScreen
         // A PDF (2026-10-14, the PDF plan's phase 4a and gap 35): ahead of the picture rules, which would draw it as text where there is no viewer.
         if (PdfFile.IsPdfPath(path))
         {
-            if (chat || thumbs)
+            if (flags > 0)
             {
                 _transcript.Error(ViewPdfFlagsError);
                 return;
@@ -13046,6 +13056,12 @@ internal sealed partial class ChatScreen
         if (thumbs)
         {
             OpenThumbsAt(path);
+            return;
+        }
+
+        if (flags == 0 && _pane.Enabled)
+        {
+            await ViewInPaneAsync(path, _transcript, onWatcher: false, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -13065,7 +13081,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private WorkingDirectory ViewFiles(string path) => FileTool.For(_files, _images, path);
 
-    /// <summary>Whether <paramref name="path"/> is a folder <c>/view</c> reaches, for <see cref="HandleView"/>'s no-viewer fallback.</summary>
+    /// <summary>Whether <paramref name="path"/> is a folder <c>/view</c> reaches, for <see cref="HandleViewAsync"/>'s no-viewer fallback.</summary>
     private bool IsSandboxFolder(string path) => ViewFiles(path).Resolve(path, forWrite: false, out string full) == FileOutcome.Ok && Directory.Exists(full);
 
     /// <summary>
@@ -13220,7 +13236,7 @@ internal sealed partial class ChatScreen
     public const string ComfyMarkdownNote = "open a workflow's .md (its settings and tips) in your editor";
 
     /// <summary>A <c>/comfy</c> argument that is not <c>edit json|markdown &lt;workflow&gt;</c>. Pinned.</summary>
-    public const string ComfyUsageError = "Usage: /comfy, /comfy doctor [--try], /comfy offered, /comfy purge, /comfy view, /comfy thumbs, or /comfy edit json|markdown <workflow>";   // doctor in status's place since 2026-12-13
+    public const string ComfyUsageError = "Usage: /comfy, /comfy doctor [--try], /comfy offered, /comfy browse, /comfy purge, /comfy view, /comfy thumbs, or /comfy edit json|markdown <workflow>";   // doctor in status's place since 2026-12-13
 
     /// <summary>The line after <c>/comfy edit</c> opened a workflow's file; <paramref name="created"/> when an <c>.md</c> had to be made first. Pinned.</summary>
     public static string ComfyEditNotice(string name, string path, bool json, bool created) =>
@@ -17441,6 +17457,11 @@ internal sealed partial class ChatScreen
 
         switch (command)
         {
+            case var _ when BrowseFolderOf(command, args) is { } pictures:
+                // A picture folder's browse (2026-12-19): the pane on it, ahead of each command's own words.
+                await BrowseFolderAsync(command, pictures, _transcript, cancellationToken).ConfigureAwait(false);
+                return false;
+
             case SlashCommand.Custom:
                 return await RunCustomCommandAsync(text, images, cancellationToken).ConfigureAwait(false);
 
@@ -17725,12 +17746,12 @@ internal sealed partial class ChatScreen
                 return false;
 
             case SlashCommand.View when ViewsVideo(args):
-                // A video file (2026-11-12): /video's play, awaited under the spinner, so neither HandleView nor OpenInViewer ever sees one.
-                await HandleViewVideoAsync(args, _transcript, spinner: true, HandleView, cancellationToken).ConfigureAwait(false);
+                // A video file (2026-11-12): /video's play, awaited under the spinner, so neither HandleViewAsync nor OpenInViewer ever sees one.
+                await HandleViewVideoAsync(args, _transcript, spinner: true, line => HandleViewAsync(line, cancellationToken), cancellationToken).ConfigureAwait(false);
                 return false;
 
             case SlashCommand.View:
-                HandleView(args);
+                await HandleViewAsync(args, cancellationToken).ConfigureAwait(false);
                 return false;
 
             case SlashCommand.Imagine:
@@ -21568,7 +21589,7 @@ internal sealed partial class ChatScreen
             DocumentsAsText: bot is null && !ApiKeys.TakesDocuments(_session.Endpoint?.BaseUrl));   // TakesDocuments since 2026-12-11 (OpenRouter is hosted but sends text)
         // A pinned favorites set (2026-11-29, G15, T2): the main conversation's turn alone; the Claude Code server takes it once (G33).
         assistant.Pinned = bot is null ? PinnedParts() : null;
-        assistant.PinnedLabel = bot is null && _pinned is { } pinnedSet ? FavoritesText.PinnedCount(pinnedSet.Category, pinnedSet.Paths.Count) : null;
+        assistant.PinnedLabel = bot is null && _pinned is { } pinnedSet ? FavoritesText.PinnedCount(pinnedSet.Name, pinnedSet.Paths.Count) : null;
         assistant.PinnedOnce = Claude.ClaudeCliEndpoint.IsClaudeCli(_session.Endpoint?.BaseUrl);
         if (assistant.PinnedOnce && _claudeServerSessionId is null)
         {
@@ -22068,7 +22089,7 @@ internal sealed partial class ChatScreen
             var messages = _session.History.Messages;
             // Queued (2026-12-02, the startup-hangs plan's #4): the JSON is built here, the write and its sync behind the line; every read of the
             // store writes what's queued first, so a resume, /rewind, an export or the exit never sees an older row.
-            _sessions.QueueHistory(id, SessionHistory.ToJson(messages, _plan.ToStored(), _executingPlan, _claudeSessionId, _effective().SessionSaveThinking, _claudeServerSessionId, _effective().CameraKeepInSessions, _effective().ScreenKeepInSessions, _advisorThreads.Snapshot(), _advisorThreads.Sessions(), _markName, _madeFiles.Saved(messages), keepMcp: _effective().McpKeepInSessions, pinnedSet: PinnedSetName));
+            _sessions.QueueHistory(id, SessionHistory.ToJson(messages, _plan.ToStored(), _executingPlan, _claudeSessionId, _effective().SessionSaveThinking, _claudeServerSessionId, _effective().CameraKeepInSessions, _effective().ScreenKeepInSessions, _advisorThreads.Snapshot(), _advisorThreads.Sessions(), _markName, _madeFiles.Saved(messages), keepMcp: _effective().McpKeepInSessions, pinnedSet: PinnedSetName, pinnedPictures: PinnedPicturesNow));
         }
     }
 

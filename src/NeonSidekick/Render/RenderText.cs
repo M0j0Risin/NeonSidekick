@@ -14,6 +14,8 @@ public static class RenderText
 {
     // ── /render (2026-11-28, the a9235f1e review's #20/#86: out of RenderCommand) ──
 
+    public const string CommandBrowseNote = "the rendered pictures in a pane: a list with a preview";
+
     public const string CommandViewNote = "open the picture viewer on the rendered pictures' folder";
 
     public const string CommandThumbsNote = "open the rendered pictures' folder as thumbnails";
@@ -22,7 +24,7 @@ public static class RenderText
     public const string CommandPurgeNote = "delete everything in the rendered pictures' folder";
 
     /// <summary>Bare <c>/render</c>, or a word it does not know.</summary>
-    public const string CommandUsage = "Usage: /render view|thumbs|purge";
+    public const string CommandUsage = "Usage: /render browse|view|thumbs|purge";
 
     /// <summary>Headless's refusal.</summary>
     public const string CommandNeedsScreen = "/render needs the screen: its windows and the purge's question are the interactive app's.";

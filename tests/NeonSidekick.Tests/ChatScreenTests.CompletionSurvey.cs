@@ -83,7 +83,7 @@ public partial class ChatScreenTests
     public void ArgumentPaths_ViewsFlags_AndImaginesPictures()
     {
         var sources = Sources();
-        Assert.Equal(["--chat", "--thumbs"], ChatScreen.ArgumentPaths("/view", "-", sources)!.Paths);
+        Assert.Equal(["--window", "--thumbs", "--chat"], ChatScreen.ArgumentPaths("/view", "-", sources)!.Paths);
         Assert.Equal(["docs/ --thumbs"], ChatScreen.ArgumentPaths("/view", "docs/ --t", sources)!.Paths);
         Assert.Null(ChatScreen.ViewFlagPaths("--chat "));   // a flag typed: the pictures again
         Assert.Null(ChatScreen.ViewFlagPaths("docs/pic.png"));   // a path being typed is the path list's

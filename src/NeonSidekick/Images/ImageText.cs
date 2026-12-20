@@ -34,6 +34,8 @@ public static class ImageText
 
     // ── /pasted (2026-11-28, the a9235f1e review's #20/#86: out of PastedCommand) ──
 
+    public const string PastedBrowseNote = "the pasted pictures in a pane: a list with a preview";
+
     public const string PastedViewNote = "open the picture viewer on the pasted pictures' folder";
 
     public const string PastedThumbsNote = "open the pasted pictures' folder as thumbnails";
@@ -42,7 +44,7 @@ public static class ImageText
     public const string PastedPurgeNote = "delete everything in the pasted pictures' folder";
 
     /// <summary>Bare <c>/pasted</c>, or a word it does not know.</summary>
-    public const string PastedUsage = "Usage: /pasted view|thumbs|purge";
+    public const string PastedUsage = "Usage: /pasted browse|view|thumbs|purge";
 
     /// <summary>Headless's refusal.</summary>
     public const string PastedNeedsScreen = "/pasted needs the screen: its windows and the purge's question are the interactive app's.";

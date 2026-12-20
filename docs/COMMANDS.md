@@ -48,6 +48,7 @@ Elsewhere:
 | `/clear history` | Clears this profile's message history (what ↑/↓ recall) after a yes; from the Web UI, it asks on the page and the PC. |
 | `/clear pictures` | Empties every picture folder at once after one yes: `camera`, `screen`, `pasted`, `render`, `comfy` and the Home Assistant stills. Favorites stay; `splash` isn't touched. |
 | `/splash` | Starts a new conversation and shows the splash screen. |
+| `/splash browse` | The profile's splash pictures in the [picture pane](INTERFACE.md#pane-keys). |
 | `/splash view`, `/splash thumbs` | The picture viewer or thumbnail browser on the profile's `images\splash` folder (the built-in pictures while it's empty). |
 | `/splash purge` | Deletes the profile's splash pictures after a yes, per *File › Delete to Recycle bin*; the built-ins show again. |
 | `/compact`, `/compact focus <text>` | Shrinks the context (*Model › Compact end-turn*); a focus tells the summary what to keep. |
@@ -197,10 +198,12 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 
 | Command | What it does |
 |---|---|
-| `/view <image>\|<folder>` | Opens an image, or a folder's newest picture, in the [picture viewer](INTERFACE.md#the-picture-viewer): a path in the working directory, or a full path in the profile's images folder. A PDF opens in the [Browser window](INTERFACE.md#the-browser-window), or in Preview with no Browser window ([MAC.md](MAC.md#what-works)). |
+| `/view` | The working directory's own pictures in the [picture pane](INTERFACE.md#pane-keys): a list with a preview. Attach, copy, pin, collage and album take the pictures listed; typing narrows them. |
+| `/view <image>\|<folder>` | The same for a folder, or an image's folder with the cursor on it: a path in the working directory, or a full path in the profile's images folder. A PDF opens in the [Browser window](INTERFACE.md#the-browser-window), or in Preview with no Browser window ([MAC.md](MAC.md#what-works)). |
+| `/view <image>\|<folder> --window` | Opens an image, or a folder's newest picture, in the [picture viewer](INTERFACE.md#the-picture-viewer). |
 | `/view <image> --chat` | Draws it in the transcript instead. |
 | `/view <image>\|<folder> --thumbs` | Opens the folder in the [thumbnail browser](INTERFACE.md#the-thumbnail-browser), in step with the viewer. |
-| `/view <video>`, `/video <path>` | Plays a video file where *Video › Video player* says ([Video](TOOLS.md#video)), whatever *Video tools* says. `--chat` and `--thumbs` are for pictures. |
+| `/view <video>`, `/video <path>` | Plays a video file where *Video › Video player* says ([Video](TOOLS.md#video)), whatever *Video tools* says. `--window`, `--chat` and `--thumbs` are for pictures. |
 | `/video`, `/video status` | Says what the video file plays, and where. |
 | `/video play\|resume`, `/video pause`, `/video seek <time>`, `/video volume <0-100>`, `/video mute\|unmute`, `/video close` | Resumes, pauses, seeks, sets the volume, mutes or unmutes, or closes the player. |
 | `/camera`, `/camera snap` | Opens the camera pane to take a photo, or takes one at once, onto the input line. See [Camera](#camera). |
@@ -208,6 +211,7 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/camera live` | Shows the camera in the [camera window](INTERFACE.md#the-camera-window) until you close it. |
 | `/camera watch [<seconds>\|off]` | Checks the camera every *Camera › Watch interval (s)* (or the 2–3600 seconds given); a changed picture goes with your next message. |
 | `/camera off` | Ends live view and watch mode. |
+| `/camera browse`, `/screen browse`, `/pasted browse`, `/render browse`, `/ha stills browse` | That folder's pictures in the picture pane, as `/view <folder>`. |
 | `/camera view`, `/camera thumbs`, `/camera purge` | The picture viewer or thumbnail browser on the profile's `images\camera` folder, or deletes everything in it. |
 | `/screen` | Captures the app's monitor onto the input line; *Screen tools* and *Screen › Policy* don't apply. See [Screen capture](#screen-capture). |
 | `/screen all\|desktop`, `/screen monitor:<n>` | Captures every monitor as one picture, or monitor *n*. |
@@ -225,7 +229,7 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/favorites attach [<category>]`, `/favorites random [<category>]` | Puts the set (or one of it at random) on the input line as `[Image #N]`, the notes as text. No category: every favorite. |
 | `/favorites view\|thumbs\|show [<category>]` | Opens the set in the picture viewer or thumbnail browser, in its order; `show` starts the viewer's slide show. |
 | `/favorites collage [<category>]` | Draws the set as one captioned picture in the `images\render` folder and attaches it. Needs a browser. |
-| `/favorites pin all\|<category>`, `/favorites unpin` | Sends the set with every request of this conversation (📌 on the lower rule), or stops. |
+| `/favorites pin all\|<category>`, `/favorites unpin` | Sends the set with every request of this conversation (📌 on the lower rule), or stops. `unpin` drops a folder's pictures pinned in the picture pane too. |
 | `/favorites clear all\|<category>` | Unmarks a set's pictures after a yes; one also in another category stays there. The files stay. |
 | `/favorites copy [<category>] [<folder>]` | Copies the set into the working folder (its root by default); a taken name is numbered, never overwritten. |
 | `/favorites album pdf\|docx [<category>]` | A PDF or Word album of the set, each picture with its note, in the working folder's root. |
@@ -301,6 +305,7 @@ Which commands the Web UI's page may send, and how each shows there: [Commands f
 | `/comfy doctor --try` | Runs one offered workflow small first and shows its picture, then the doctor. At the PC only. |
 | `/comfy offered` | Opens the workflow manager (*Tools › Apps › ComfyUI › Workflows*): offer, hide, edit or test each workflow. On the Web UI, the offered workflows as a list. |
 | `/comfy edit json\|markdown\|md <workflow>` | Opens a workflow's graph, or its `.md` (made if missing), in your editor. |
+| `/comfy browse` | The generated pictures in the [picture pane](INTERFACE.md#pane-keys), new ones as they arrive. |
 | `/comfy view`, `/comfy thumbs`, `/comfy purge` | The picture viewer or thumbnail browser on the `images\comfy` folder, or deletes everything in it after a yes (per *File › Delete to Recycle bin*). |
 | `/print <file> [printer=<name>] [copies=<n>] [pages=<range>] [landscape]` | Prints a file (*Print › Policy* never applies). See [Printing](TOOLS.md#printing); a Mac's differences: [MAC.md](MAC.md#what-differs). |
 | `/print reply [<options>]`, `/print printers` | Prints the last reply, or lists the printers. |

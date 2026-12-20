@@ -52,7 +52,7 @@ internal sealed partial class ChatScreen
         string? pinnedRow = null;
         if (_pinned is { } pinnedSet && PinnedPartsQuiet().Parts is { } pinnedParts)   // review #12: no warning from a look
         {
-            pinnedRow = Favorites.FavoritesText.UsagePinned(pinnedSet.Category, pinnedSet.Paths.Count);
+            pinnedRow = Favorites.FavoritesText.UsagePinned(pinnedSet.Name, pinnedSet.Paths.Count);
             prompt.Add((pinnedRow, Assistant.PinnedTokens(pinnedParts)));
         }
         var tools = UsageToolLists(effective);

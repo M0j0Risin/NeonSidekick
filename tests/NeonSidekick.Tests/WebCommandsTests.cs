@@ -208,6 +208,14 @@ public sealed class WebCommandsTests
     [InlineData("/theme", WebCommandKind.Refused)]
     [InlineData("/theme edit mine", WebCommandKind.Refused)]   // 2026-11-16: the editor is a pane at the PC
     [InlineData("/view a.png", WebCommandKind.Refused)]
+    [InlineData("/view", WebCommandKind.Refused)]   // the picture pane is the PC's (2026-12-19)
+    [InlineData("/comfy browse", WebCommandKind.Refused)]
+    [InlineData("/render browse", WebCommandKind.Refused)]
+    [InlineData("/screen browse", WebCommandKind.Refused)]
+    [InlineData("/camera browse", WebCommandKind.Refused)]
+    [InlineData("/pasted browse", WebCommandKind.Refused)]
+    [InlineData("/splash browse", WebCommandKind.Refused)]
+    [InlineData("/ha stills browse", WebCommandKind.Refused)]
     [InlineData("/exit", WebCommandKind.Refused)]
     [InlineData("/webui", WebCommandKind.Refused)]
     [InlineData("/cmd dir", WebCommandKind.Refused)]

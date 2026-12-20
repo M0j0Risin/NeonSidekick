@@ -106,6 +106,18 @@ public static class PictureWindow
     }
 
     /// <summary>
+    /// The window on the whole folder of <paramref name="picture"/>, held on it, without the keyboard (2026-12-19, the picture folders' pane, which
+    /// keeps it): a favorites set the window shows gives way to the folder, though it may hold the picture too. <paramref name="slides"/> starts
+    /// the slide show from there; without it a running one stops, as any one picture opened quietly stops it. Throws as <see cref="Open(string)"/> does.
+    /// </summary>
+    public static void OpenFolderQuietly(string picture, bool slides)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(picture);
+        string folder = Path.GetDirectoryName(picture) ?? throw new ArgumentException($"{picture} has no folder", nameof(picture));
+        OpenOn(folder, picture, activate: false, whole: true, slides);
+    }
+
+    /// <summary>
     /// The camera's live picture (2026-10-02, the camera's <c>live</c> preview and <c>/camera live</c>) in a window of its own —
     /// since later that day (the user's call), never the picture viewer's, so the two never take each other's window and both
     /// can be open: the live window already open is handed the new use (the old one told it ended), or a new one is made at
@@ -179,7 +191,7 @@ public static class PictureWindow
         }
     }
 
-    private static void OpenOn(string folder, string? select, bool activate = true)
+    private static void OpenOn(string folder, string? select, bool activate = true, bool whole = false, bool slides = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         if (!IsAvailable)
@@ -189,18 +201,18 @@ public static class PictureWindow
 
         if (OperatingSystem.IsMacOS())
         {
-            MacPictureWindows.Open(folder, select, activate);
+            MacPictureWindows.Open(folder, select, activate, slides: slides);   // a Mac's window always leaves a set for a folder
             return;
         }
 
         lock (s_gate)
         {
-            if (s_open is { Alive: true } open && open.Retarget(folder, select, activate))
+            if (s_open is { Alive: true } open && open.Retarget(folder, select, activate, whole: whole, slides: slides))
             {
                 return;
             }
 
-            var window = new PictureWindowThread(folder, select, activate: activate);
+            var window = new PictureWindowThread(folder, select, activate: activate, slides: slides);
             window.Start();
             s_open = window;
         }
@@ -488,6 +500,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
     private readonly string? _startFolder;
     private readonly string? _startSelect;
     private readonly FavoriteSetOpen? _startSet;
+    private readonly bool _startSlides;
     private FavoriteSetOpen? _pendingSet;
     private readonly System.Collections.Concurrent.ConcurrentQueue<Action> _posted = new();
     private SetRelist? _relist;
@@ -503,6 +516,8 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
     private bool _framePosted;
     private bool _pendingActivate = true;
     private bool _pendingRaise = true;
+    private bool _pendingWhole;
+    private bool _pendingSlides;
     private ContextMenuWindow? _menu;
     private string? _menuPath;
     private IReadOnlyList<string> _menuCategories = [];
@@ -552,9 +567,10 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
 
     private sealed record Change(int Generation, ChangeKind Kind, string Path, string? OldPath);
 
-    public PictureWindowThread(string? folder, string? select = null, LiveView? live = null, bool activate = true, FavoriteSetOpen? set = null)
+    public PictureWindowThread(string? folder, string? select = null, LiveView? live = null, bool activate = true, FavoriteSetOpen? set = null, bool slides = false)
     {
         _startFolder = folder;
+        _startSlides = slides;
         _startSelect = select;
         _startSet = set;
         _live = live;
@@ -599,15 +615,18 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
     /// <summary>
     /// Points the live window at <paramref name="folder"/> (held on <paramref name="select"/> when one is given) and brings it forward
     /// (or shows it quietly when <paramref name="activate"/> is false — raised over the others unless <paramref name="raise"/> is false,
-    /// 2026-10-04, the thumbnail browser's click); false when the window is gone.
+    /// 2026-10-04, the thumbnail browser's click); false when the window is gone. <paramref name="whole"/> and <paramref name="slides"/>:
+    /// <see cref="PictureWindow.OpenFolderQuietly"/>.
     /// </summary>
-    public bool Retarget(string folder, string? select = null, bool activate = true, bool raise = true)
+    public bool Retarget(string folder, string? select = null, bool activate = true, bool raise = true, bool whole = false, bool slides = false)
     {
         lock (_gate)
         {
             _pendingFolder = folder;
             _pendingSelect = select;
             _pendingSet = null;   // review #5: a folder asked after a set wins
+            _pendingWhole = whole;
+            _pendingSlides = slides;
             _pendingActivate = activate;
             _pendingRaise = raise;
         }
@@ -972,6 +991,10 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
                 {
                     Show(_startFolder!);
                     Select(_startSelect);
+                    if (_startSlides)
+                    {
+                        StartSlides();
+                    }
                 }
 
                 if (_startActivate)
@@ -1244,15 +1267,21 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
 
                 bool activate;
                 bool raise;
+                bool whole;
+                bool slides;
                 lock (_gate)
                 {
                     activate = _pendingActivate;
                     raise = _pendingRaise;
+                    whole = _pendingWhole;
+                    slides = _pendingSlides;
                     _pendingActivate = true;
                     _pendingRaise = true;
+                    _pendingWhole = false;
+                    _pendingSlides = false;
                 }
 
-                if (set is null && !activate && raise && _state.Slides(ViewerAction.StopSlideShow))
+                if (set is null && !activate && raise && !slides && _state.Slides(ViewerAction.StopSlideShow))
                 {
                     // One picture picked in the /favorites pane (2026-12-19): the next slide would take it away again. A click in the
                     // thumbnails (raise false) moves within the show and keeps it.
@@ -1268,7 +1297,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
                 {
                     ShowSet(set.Category, set.Select, set.Slides);   // a favorites set (2026-11-29), listed again even when it is the one shown
                 }
-                else if (_state.IsSet && !activate && select is not null && InSet(select))
+                else if (_state.IsSet && !activate && !whole && select is not null && InSet(select))
                 {
                     Select(select);   // a click in the thumbnails on the same set (2026-11-29): moved within it, the set kept
                 }
@@ -1281,6 +1310,10 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
 
                     // The same folder still moves to the clicked picture (2026-09-27): a double-click on an older one jumps to it.
                     Select(select);
+                    if (slides)
+                    {
+                        StartSlides();
+                    }
                 }
 
                 ApplyStyle();
@@ -1784,6 +1817,18 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
         }
 
         DiagnosticLog.Info("Viewer", hr == DragDropDropped && (effect & DropEffectCopy) != 0 ? $"Dragged {name} out: copied." : $"Dragged {name} out: nothing dropped.");
+    }
+
+    // The folder's slide show from the picture shown (2026-12-19, the picture folders' pane); one already running goes on from it.
+    private void StartSlides()
+    {
+        if (!_state.SlideShow && _state.Count > 0)
+        {
+            _state.Slides(ViewerAction.ToggleSlideShow);
+        }
+
+        RestartSlides();
+        UpdateTitle();
     }
 
     // The slide show's timer (later on 2026-09-27): a slide's time from now while the show runs, else stopped. Starting the

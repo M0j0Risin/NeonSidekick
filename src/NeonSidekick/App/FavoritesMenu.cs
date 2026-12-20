@@ -37,6 +37,9 @@ public sealed record FavoriteSuggestions(IReadOnlyList<FavoriteSuggestion> Found
 /// <summary>A pick off the pane: the act, the set's category (null: every favorite), the one picture for a row's act, an album's kind.</summary>
 public sealed record FavoritesPick(FavoritesAct Act, string? Category, FavoriteItem? Item = null, FavoritesAlbum Album = FavoritesAlbum.Pdf)
 {
+    /// <summary>The rows a picture folder's pane showed (2026-12-19, <see cref="PicturesMenu"/>), in place of a category's; null for a favorites pick.</summary>
+    public PictureSet? Set { get; init; }
+
     /// <summary>The working folder a set copy's question named (2026-12-19): the yes is for that one alone. Null where none was asked about.</summary>
     public string? Into { get; init; }
 }
@@ -93,8 +96,8 @@ internal sealed class FavoritesMenu
     private const int RemoveMissingButton = 12;
     private const int ClearButton = 13;
 
-    /// <summary>The rows the preview asks for under the strip, the band's among them, and the most its picture takes: a square one is about 40 pixels a side.</summary>
-    public const int PreviewRows = 20;
+    /// <summary><see cref="PicturePane.PreviewRows"/>.</summary>
+    public const int PreviewRows = PicturePane.PreviewRows;
 
     /// <summary>The most category tabs before the rest fold into <c>More (k)</c>.</summary>
     public const int MaxCategoryTabs = 8;
@@ -114,11 +117,7 @@ internal sealed class FavoritesMenu
     private string? _onId;
     private string? _onTab;
     private TabKind? _onKind;
-    private PicturePreviews? _previews;
-
-    // The favorites changed since the pane last read them (an F in the viewer beside it, 2026-12-19), and what ends the pick waiting now, null between two.
-    private int _changed;
-    private Action? _stale;
+    private PicturePane? _shown;   // the preview and what shows a pick again, while the pane is open
 
     /// <summary>The working folder now, named by the set copy's question (2026-12-19); null: it says the working folder.</summary>
     public Func<string>? WorkingFolder { get; init; }
@@ -184,14 +183,14 @@ internal sealed class FavoritesMenu
         _onTab = category;
         _onKind = category is null ? null : TabKind.Category;
         _missing = await MissingAsync(cancellationToken).ConfigureAwait(false);
-        using var previews = new PicturePreviews(picture => _pane.Lines(picture.ToCanvas(), picture.Width), Time);
-        _previews = previews;
+        using var host = new PicturePane(_pane, Time);
+        _shown = host;
         string file = _store().FilePath;
         void Changed(string path)
         {
             if (string.Equals(path, file, StringComparison.OrdinalIgnoreCase))
             {
-                StoreChanged();
+                host.Changed();   // a save to this profile's favorites, on the saver's thread (F in a window: that window's own)
             }
         }
 
@@ -209,7 +208,7 @@ internal sealed class FavoritesMenu
             int onRow = 0;   // where the cursor stood, for a row that is no favorite (More's) or one that went meanwhile
             while (true)
             {
-                Interlocked.Exchange(ref _changed, 0);   // before the read: a change after it is seen by the pick
+                host.Begin();
                 var snapshot = _store().Snapshot();
                 var tabs = Tabs(snapshot, _missing);
                 if (_onTab is not null && snapshot.Category(_onTab) is not null && !tabs.Exists(t => t.Kind == TabKind.Category && string.Equals(t.Category, _onTab, StringComparison.OrdinalIgnoreCase)))
@@ -331,7 +330,7 @@ internal sealed class FavoritesMenu
         finally
         {
             PictureFavorites.Changed -= Changed;
-            _previews = null;
+            _shown = null;
             _pane.Close();
         }
     }
@@ -355,7 +354,7 @@ internal sealed class FavoritesMenu
         int cursor = 0;
         while (true)
         {
-            Interlocked.Exchange(ref _changed, 0);
+            _shown?.Begin();
             var snapshot = _store().Snapshot();
             if (snapshot.Set(category) is not { } set)
             {
@@ -515,17 +514,6 @@ internal sealed class FavoritesMenu
         return OpenHere(pick);
     }
 
-    // A save to this profile's favorites, on the saver's thread (F in a window: that window's own). The pick is ended from the pool, since a cancel runs
-    // what waits on it where it is called; the flag is for a save between the pane's read and its pick.
-    private void StoreChanged()
-    {
-        Interlocked.Exchange(ref _changed, 1);
-        if (Volatile.Read(ref _stale) is { } stale)
-        {
-            _ = Task.Run(stale);
-        }
-    }
-
     // The set copy's question (2026-12-19, the user's ask), before the pane closes: the whole set's count less the missing (a find narrows the rows,
     // not the copy), and the working folder as it is now, which the pick carries. Nothing left to copy is said, not asked.
     private async Task<FavoritesPick?> AskCopyAsync(FavoritesPick copy, IReadOnlyList<FavoriteItem> set, CancellationToken cancellationToken)
@@ -537,15 +525,7 @@ internal sealed class FavoritesMenu
             return null;
         }
 
-        string? into = WorkingFolder?.Invoke();
-        string question = FavoritesText.CopySetQuestion(copy.Category, there, into is null ? FavoritesText.TheWorkingFolder : ScreenPane.HomeTilde(into, Home));
-        if (await ConfirmAsync(question, cancellationToken, FavoritesText.CopySetNote).ConfigureAwait(false))
-        {
-            return copy with { Into = into };
-        }
-
-        _pane.Notice(ChatScreen.KeptNotice);
-        return null;
+        return await PicturePane.AskCopyAsync(_pane, copy, WorkingFolder?.Invoke(), Home, folder => FavoritesText.CopySetQuestion(copy.Category, there, folder), cancellationToken).ConfigureAwait(false);
     }
 
     // ── The more page (2026-12-19, the user's pick: four buttons drawn, the rest here) ──
@@ -588,135 +568,28 @@ internal sealed class FavoritesMenu
         return [show, use, organize, cleanUp];
     }
 
-    /// <summary>
-    /// <paramref name="groups"/>' rows in three columns: the label, then dim what it does and its key. Where <paramref name="cells"/> can't hold all
-    /// three the notes go first, then the keys; a label is never cut for them (as <see cref="ProfileText.SeedRows"/>). Pure.
-    /// </summary>
-    internal static IReadOnlyList<IReadOnlyList<(string Label, string Dim)>> MoreRows(IReadOnlyList<IReadOnlyList<MoreRow>> groups, int cells)
-    {
-        var all = groups.SelectMany(g => g).ToList();
-        int labels = all.Max(r => TextCells.Width(r.Label)) + 4;
-        int notes = all.Max(r => TextCells.Width(r.Note)) + 4;
-        int keys = all.Max(r => TextCells.Width(r.Key));
-        bool withNotes = labels + notes + keys <= cells;
-        bool withKeys = withNotes || labels + keys <= cells;
-        (string Label, string Dim) Row(MoreRow r) =>
-            (withKeys ? TextCells.Cell(r.Label, labels) : r.Label, (withNotes ? TextCells.Cell(r.Note, notes) : "") + (withKeys ? r.Key : ""));
-        return [.. groups.Select(g => (IReadOnlyList<(string Label, string Dim)>)[.. g.Select(Row)])];
-    }
+    /// <summary><see cref="PicturePane.MoreRows"/> over the pane's own rows. Pure.</summary>
+    internal static IReadOnlyList<IReadOnlyList<(string Label, string Dim)>> MoreRows(IReadOnlyList<IReadOnlyList<MoreRow>> groups, int cells) =>
+        PicturePane.MoreRows(Shared(groups), cells);
+
+    private static IReadOnlyList<IReadOnlyList<PicturePane.MoreRow>> Shared(IReadOnlyList<IReadOnlyList<MoreRow>> groups) =>
+        [.. groups.Select(g => (IReadOnlyList<PicturePane.MoreRow>)[.. g.Select(r => new PicturePane.MoreRow(r.Button, r.Label, r.Note, r.Key))])];
 
     // The more page for the tab on show: the button picked by its row or its key, or null for Esc. Its keys press here too, from the same buttons.
-    private async Task<int?> MoreAsync(TabView view, CancellationToken cancellationToken)
+    private Task<int?> MoreAsync(TabView view, CancellationToken cancellationToken)
     {
         bool set = view.Kind is TabKind.All or TabKind.Category && view.Items.Count > 0;
         var groups = MoreGroups(set, set || view.Kind == TabKind.Duplicates, _missing.Count > 0);
-        var buttons = groups.SelectMany(g => g).Select(r => r.Button).ToList();
         string?[] headings = [null, FavoritesText.MoreUseHeading, FavoritesText.MoreOrganizeHeading, FavoritesText.MoreCleanUpHeading];
-        int cursor = 0;   // an item, not a page row
-        while (true)
-        {
-            var rows = MoreRows(groups, _pane.ListWidth(side: false) - TextCells.Width(MenuPane.NoPointer));
-            var ruled = RuledRows.Of(
-                [.. rows.Select(g => (IReadOnlyList<string>)[.. g.Select(r => Markup.Escape(r.Label) + (r.Dim.Length == 0 ? "" : Theme.DimMarkup(r.Dim)))])],
-                headings);
-            var page = new MenuPage(FavoritesText.MoreTitle(view.Title), ruled.Rows, FavoritesText.MorePageKeys)
-            {
-                Headings = ruled.Headings,
-                Buttons = [.. Buttons.Select(b => b with { Hidden = true })],
-                SizedRows = true,
-            };
-            if (await _pane.PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { } pick)
-            {
-                return null;
-            }
-
-            int item = ruled.ItemOf(pick.Row);
-            cursor = Math.Max(0, item);
-            if (pick.Button >= 0 && pick.Button != MoreButton)
-            {
-                return pick.Button;
-            }
-
-            if (!pick.Refresh && pick.Button < 0 && item >= 0 && item < buttons.Count)
-            {
-                return buttons[item];
-            }
-        }
+        return PicturePane.MoreAsync(_pane, FavoritesText.MoreTitle(view.Title), Shared(groups), headings, Buttons, MoreButton, cancellationToken);
     }
 
     // ── The preview (2026-12-19, the user's ask) ──
 
-    // A pick on a page with a preview: shown again (MenuPick.Refresh) when one comes in or the favorites change. Either after the pick ended is
-    // dropped, its source gone or going (/process' BandWatch).
-    private async Task<MenuPick?> PickAsync(MenuPage page, int cursor, CancellationToken cancellationToken)
-    {
-        if (_previews is not { } previews)
-        {
-            return await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false);
-        }
+    private Task<MenuPick?> PickAsync(MenuPage page, int cursor, CancellationToken cancellationToken) =>
+        _shown is { } shown ? shown.PickAsync(page, cursor, cancellationToken) : _pane.PickAsync(page, cursor, cancellationToken);
 
-        using var stale = new CancellationTokenSource();
-        int ended = 0;
-        void Stale()
-        {
-            if (Volatile.Read(ref ended) != 0)
-            {
-                return;
-            }
-
-            try
-            {
-                stale.Cancel();
-            }
-            catch (ObjectDisposedException)
-            {
-                // The pick ended and its source went.
-            }
-        }
-
-        previews.Ready = Stale;
-        Interlocked.Exchange(ref _stale, Stale);
-        if (Volatile.Read(ref _changed) != 0)
-        {
-            stale.Cancel();   // saved since the page was built: drawn and built again at once
-        }
-
-        try
-        {
-            return await _pane.PickAsync(page, cursor, cancellationToken, stale: stale.Token).ConfigureAwait(false);
-        }
-        finally
-        {
-            Volatile.Write(ref ended, 1);
-            previews.Ready = null;
-            Interlocked.Exchange(ref _stale, null);
-        }
-    }
-
-    // The side column for the row it is drawn beside, so opening, a tab, a filter, a resize and an arrow key all ask for its picture one way.
-    private IReadOnlyList<IRenderable> Preview(FavoriteItem? item, int width, int rows)
-    {
-        if (_previews is not { } previews)
-        {
-            return [];
-        }
-
-        if (item is null)
-        {
-            previews.Leave();
-            return [];
-        }
-
-        // A box of PreviewRows at most: a status line coming and going under a long list must not ask for another size each time.
-        var preview = previews.Get(item.FullPath, width, Math.Clamp(rows, 1, PreviewRows));
-        return preview.State switch
-        {
-            PreviewState.Missing => [new Markup(Theme.DimMarkup(FavoritesText.PreviewMissing))],
-            PreviewState.Unreadable => [new Markup(Theme.DimMarkup(FavoritesText.PreviewUnreadable))],
-            PreviewState.CloudOnly => [new Markup(Theme.DimMarkup(FavoritesText.PreviewCloudOnly))],
-            _ => preview.Lines,
-        };
-    }
+    private IReadOnlyList<IRenderable> Preview(FavoriteItem? item, int width, int rows) => _shown?.Preview(item?.FullPath, width, rows) ?? [];
 
     private static FavoriteItem? ItemAt(TabView view, string filter, int row)
     {
@@ -1137,16 +1010,7 @@ internal sealed class FavoritesMenu
         }
     }
 
-    private async Task<FavoritesAlbum?> AskAlbumAsync(CancellationToken cancellationToken)
-    {
-        var page = new MenuPage(FavoritesText.AlbumTitle, [Markup.Escape(FavoritesText.AlbumPdfRow), Markup.Escape(FavoritesText.AlbumDocxRow)], FavoritesText.ActionKeys);
-        return await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false) switch
-        {
-            { Row: 0 } => FavoritesAlbum.Pdf,
-            { Row: 1 } => FavoritesAlbum.Docx,
-            _ => null,
-        };
-    }
+    private Task<FavoritesAlbum?> AskAlbumAsync(CancellationToken cancellationToken) => PicturePane.AskAlbumAsync(_pane, cancellationToken);
 
     // ── The Categories page ──
 
@@ -1426,12 +1290,8 @@ internal sealed class FavoritesMenu
     }
 
     // The caption (2026-12-19): a note under the question, as the custom commands' has.
-    private async Task<bool> ConfirmAsync(string question, CancellationToken cancellationToken, string? caption = null)
-    {
-        var page = new MenuPage(question, SettingsMenu.ConfirmRows, SettingsMenu.ConfirmKeys) { Hotkeys = SettingsMenu.ConfirmHotkeys, Caption = caption, CaptionGrows = caption is not null };
-        var picked = await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false);
-        return picked is { Row: 1 };
-    }
+    private Task<bool> ConfirmAsync(string question, CancellationToken cancellationToken, string? caption = null) =>
+        PicturePane.ConfirmAsync(_pane, question, cancellationToken, caption);
 
     /// <summary>The plain list without a pane: <see cref="FavoritesCommand.Printed"/>.</summary>
     public static IReadOnlyList<string> Lines(FavoritesSnapshot snapshot, string? category) => FavoritesCommand.Printed(snapshot, category);

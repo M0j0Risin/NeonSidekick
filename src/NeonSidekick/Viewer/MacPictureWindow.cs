@@ -25,32 +25,32 @@ internal static class MacPictureWindows
     private static int s_registered;
 
     /// <summary>The viewer on <paramref name="folder"/>, held on <paramref name="select"/>: opened, or the open one pointed at it. Throws when it could not be.</summary>
-    public static void Open(string folder, string? select, bool activate, bool raise = true)
+    public static void Open(string folder, string? select, bool activate, bool raise = true, bool slides = false)
     {
         RegisterEnd();
 
         // An open window is only posted to, as Windows posts its message: the caller never waits on the main thread for it.
-        if (s_open is { Alive: true } && AppKitHost.Post(() => OpenOnMain(folder, select, activate, raise)))
+        if (s_open is { Alive: true } && AppKitHost.Post(() => OpenOnMain(folder, select, activate, raise, slides)))
         {
             return;
         }
 
-        if (!AppKitHost.Invoke(() => OpenOnMain(folder, select, activate, raise), out _))
+        if (!AppKitHost.Invoke(() => OpenOnMain(folder, select, activate, raise, slides), out _))
         {
             throw new InvalidOperationException("the window did not start");
         }
     }
 
-    private static bool OpenOnMain(string folder, string? select, bool activate, bool raise)
+    private static bool OpenOnMain(string folder, string? select, bool activate, bool raise, bool slides)
     {
         if (s_open is { Alive: true } open)
         {
-            open.Retarget(folder, select, activate, raise);
+            open.Retarget(folder, select, activate, raise, slides);
             return true;
         }
 
         var window = new MacPictureWindow();
-        window.Start(folder, select, activate);
+        window.Start(folder, select, activate, slides);
         s_open = window;
         return true;
     }
@@ -390,13 +390,18 @@ internal sealed class MacPictureWindow : AppKitWindow
     protected override Action<int, int>? Placed => PictureWindow.Placed;
 
     /// <summary>The window made and shown on <paramref name="folder"/>, held on <paramref name="select"/>.</summary>
-    public void Start(string folder, string? select, bool activate)
+    public void Start(string folder, string? select, bool activate, bool slides = false)
     {
         Create(DefaultWidth, DefaultHeight, PictureWindow.Position);
         MakeLayers();
         ApplyStyle();   // before it is shown: the bar is never light first
         Show(folder);
         Select(select);
+        if (slides)
+        {
+            StartSlides();
+        }
+
         ShowWindow(activate);
         DiagnosticLog.Info("Viewer", $"Picture viewer opened on {folder}.");
     }
@@ -448,10 +453,10 @@ internal sealed class MacPictureWindow : AppKitWindow
         return _state.Pictures.Any(p => Favorites.PictureFavorites.Key(p.Path) == key);
     }
 
-    /// <summary>Pointed at <paramref name="folder"/> (held on <paramref name="select"/>) and brought forward, or shown quietly.</summary>
-    public void Retarget(string folder, string? select, bool activate, bool raise)
+    /// <summary>Pointed at <paramref name="folder"/> (held on <paramref name="select"/>) and brought forward, or shown quietly, its slide show started when asked.</summary>
+    public void Retarget(string folder, string? select, bool activate, bool raise, bool slides = false)
     {
-        if (!activate && raise && _state.Slides(ViewerAction.StopSlideShow))
+        if (!activate && raise && !slides && _state.Slides(ViewerAction.StopSlideShow))
         {
             RestartSlides();   // one picture picked in the /favorites pane (2026-12-19): the next slide would take it away again
             UpdateTitle();
@@ -464,6 +469,11 @@ internal sealed class MacPictureWindow : AppKitWindow
 
         // The same folder still moves to the clicked picture: a double-click on an older one jumps to it.
         Select(select);
+        if (slides)
+        {
+            StartSlides();
+        }
+
         ApplyStyle();
         ShowWindow(activate, raise);
     }
@@ -932,6 +942,18 @@ internal sealed class MacPictureWindow : AppKitWindow
             UpdateTitle();
             NotifyBrowsed();
         }
+    }
+
+    // The folder's slide show from the picture shown (2026-12-19, the picture folders' pane); one already running goes on from it.
+    private void StartSlides()
+    {
+        if (!_state.SlideShow && _state.Count > 0)
+        {
+            _state.Slides(ViewerAction.ToggleSlideShow);
+        }
+
+        RestartSlides();
+        UpdateTitle();
     }
 
     private void RestartSlides()

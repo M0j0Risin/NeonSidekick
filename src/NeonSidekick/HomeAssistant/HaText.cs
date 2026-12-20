@@ -72,6 +72,7 @@ public static partial class HaText
     public const string DomainNote = "domain";
 
     /// <summary><c>/ha stills</c>' word notes.</summary>
+    public const string StillsBrowseNote = "the camera stills in a pane: a list with a preview";
     public const string StillsViewNote = "open the picture viewer on the camera stills' folder";
     public const string StillsThumbsNote = "open the camera stills' folder as thumbnails";
     public const string StillsPurgeNote = "delete every camera still saved there";
@@ -80,7 +81,7 @@ public static partial class HaText
     /// <summary>The camera stills' fixed folder, as a picture-folder setting's refusal names it (2026-11-28, #60).</summary>
     public const string StillsFolderOwner = "the Home Assistant camera stills (" + HaCamera.FolderName + ")";
 
-    public const string StillsUsage = "Usage: /ha stills view|thumbs|purge";
+    public const string StillsUsage = "Usage: /ha stills browse|view|thumbs|purge";
 
     /// <summary><c>/ha stills</c>' refusal headless. Pinned.</summary>
     public const string StillsNeedsScreen = "/ha stills needs the screen: its windows and the purge's question are the interactive app's.";
@@ -784,7 +785,7 @@ public static partial class HaText
 
     /// <summary><c>/ha</c>'s usage line. Pinned.</summary>
     public const string Usage =
-        "Usage: /ha · /ha on|off|toggle <name> [brightness%] · /ha scene <name> · /ha tv on|off|mute|unmute|up|down|vol <0-100>|source <name> · /ha states [filter] · /ha say <sentence> · /ha camera [<name>] · /ha stills view|thumbs|purge";
+        "Usage: /ha · /ha on|off|toggle <name> [brightness%] · /ha scene <name> · /ha tv on|off|mute|unmute|up|down|vol <0-100>|source <name> · /ha states [filter] · /ha say <sentence> · /ha camera [<name>] · /ha stills browse|view|thumbs|purge";
 
     /// <summary>
     /// <c>/ha</c>'s usage line on the Web UI's page (2026-11-13, the review): <see cref="Usage"/> without <c>/ha camera</c> and

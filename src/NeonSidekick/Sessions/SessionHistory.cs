@@ -167,11 +167,26 @@ public sealed class StoredHistory
     public string? PinnedSet { get; set; }
 
     /// <summary>
+    /// A pinned picture folder (2026-12-19, the picture folders' pane): its label and the files pinned; absent with none. <see cref="PinnedSet"/> is
+    /// absent beside it, since its <c>""</c> means every favorite, so an older app reads no pin.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public StoredPinnedPictures? PinnedPictures { get; set; }
+
+    /// <summary>
     /// The files the model made (2026-11-16, plan lucid-roaming-lantern #41: the Web UI's Files tab lists a resumed session's own): each path
     /// with its turn's store ordinal when it has one; absent with none, so an older row reads as having made nothing.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<Files.StoredMadeFile>? MadeFiles { get; set; }
+}
+
+/// <summary>A pinned folder's pictures as a session keeps them (2026-12-19): what the pin is called and each file's full path.</summary>
+public sealed class StoredPinnedPictures
+{
+    public string Label { get; set; } = "";
+
+    public List<string> Paths { get; set; } = [];
 }
 
 /// <summary>
@@ -246,13 +261,13 @@ public static class SessionHistory
     /// in sessions</c>, 2026-10-04), and an MCP tool's picture (<see cref="ConversationHistory.McpKey"/>) unless <paramref name="keepMcp"/>
     /// (<c>MCP keep in sessions</c>, 2026-11-21, off by default: a browser screenshot can hold anything on the page).
     /// </summary>
-    public static string ToJson(IReadOnlyList<ChatMessage> messages, StoredPlan? plan = null, StoredPlan? executing = null, string? claudeSessionId = null, bool withThinking = false, string? claudeServerSessionId = null, bool keepCamera = false, bool keepScreen = false, Dictionary<string, List<Advisors.AdvisorPair>>? advisorThreads = null, Dictionary<string, string>? advisorSessions = null, string? mark = null, IReadOnlyList<Files.StoredMadeFile>? madeFiles = null, bool keepMcp = false, string? pinnedSet = null)
+    public static string ToJson(IReadOnlyList<ChatMessage> messages, StoredPlan? plan = null, StoredPlan? executing = null, string? claudeSessionId = null, bool withThinking = false, string? claudeServerSessionId = null, bool keepCamera = false, bool keepScreen = false, Dictionary<string, List<Advisors.AdvisorPair>>? advisorThreads = null, Dictionary<string, string>? advisorSessions = null, string? mark = null, IReadOnlyList<Files.StoredMadeFile>? madeFiles = null, bool keepMcp = false, string? pinnedSet = null, StoredPinnedPictures? pinnedPictures = null)
     {
         ArgumentNullException.ThrowIfNull(messages);
         var document = new StoredHistory
         {
             Plan = plan, Executing = executing, ClaudeSessionId = claudeSessionId, ClaudeServerSessionId = claudeServerSessionId, AdvisorThreads = advisorThreads,
-            AdvisorSessions = advisorSessions, Mark = mark, MadeFiles = madeFiles is { Count: > 0 } made ? [.. made] : null, PinnedSet = pinnedSet,
+            AdvisorSessions = advisorSessions, Mark = mark, MadeFiles = madeFiles is { Count: > 0 } made ? [.. made] : null, PinnedSet = pinnedSet, PinnedPictures = pinnedPictures,
         };
         foreach (var message in messages)
         {
@@ -278,14 +293,14 @@ public static class SessionHistory
 
     /// <summary>
     /// The pinned favorites set <paramref name="json"/> stored (2026-11-29, gap review #4 T4: the export names it): the category, <c>""</c> for all
-    /// favorites; null when it holds none or is not a document.
+    /// favorites, or a pinned folder's label (2026-12-19); null when it holds none or is not a document.
     /// </summary>
     public static string? PinnedSetOf(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
         try
         {
-            return JsonSerializer.Deserialize(json, SessionJsonContext.Default.StoredHistory)?.PinnedSet;
+            return JsonSerializer.Deserialize(json, SessionJsonContext.Default.StoredHistory) is { } stored ? stored.PinnedSet ?? stored.PinnedPictures?.Label : null;
         }
         catch (JsonException)
         {

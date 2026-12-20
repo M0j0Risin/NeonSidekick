@@ -15,7 +15,8 @@ internal sealed partial class ChatScreen
 {
     private PictureFavorites? _favorites;
 
-    // The pane's picks made under a reply that need the idle line (an attach, a copy, a collage…), run by TakeWindowWorkAsync.
+    // The picks of /favorites' pane and a picture folder's (2026-12-19) made under a reply that need the idle line (an attach, a copy, a collage…), run by
+    // TakeWindowWorkAsync.
     private readonly ConcurrentQueue<FavoritesPick> _favoritesDeferred = new();
 
     /// <summary>A favorites set's viewer (2026-11-29, phase 4b, <see cref="PictureWindow.OpenSet"/>); <c>Program</c> sets it, null where there is none.</summary>
@@ -192,7 +193,7 @@ internal sealed partial class ChatScreen
                 AddFavorite(line, sink);
                 return;
             case FavoritesVerb.Attach:
-                await AttachFavoritesAsync(line.Category, null, sink, cancellationToken).ConfigureAwait(false);
+                await AttachSetAsync(FavoritesSet(line.Category), sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesVerb.Random:
                 await AttachRandomFavoriteAsync(line.Category, sink, cancellationToken).ConfigureAwait(false);
@@ -201,19 +202,19 @@ internal sealed partial class ChatScreen
                 await OpenFavoritesSetAsync(line.Verb, line.Category, null, sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesVerb.Copy:
-                await CopyFavoritesAsync(line.Category, null, line.Folder, sink, cancellationToken).ConfigureAwait(false);
+                await CopySetAsync(FavoritesSet(line.Category), one: false, line.Folder, sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesVerb.Splash:
                 await SplashFavoritesAsync(line.Category, sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesVerb.Collage:
-                await CollageFavoritesAsync(line.Category, sink, cancellationToken).ConfigureAwait(false);
+                await CollageSetAsync(FavoritesSet(line.Category), sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesVerb.Album:
-                await AlbumFavoritesAsync(line.Category, line.Album, sink, cancellationToken).ConfigureAwait(false);
+                await AlbumSetAsync(FavoritesSet(line.Category), line.Album, sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesVerb.Pin:
-                PinFavorites(line.Category, sink);
+                await PinSetAsync(FavoritesSet(line.Category), sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesVerb.Unpin:
                 UnpinFavorites(sink);
@@ -224,41 +225,55 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>A pane pick done, at the idle line. A window's acts never come here: they open over the pane (<see cref="OpenFromFavoritesPane"/>).</summary>
+    /// <summary>
+    /// A pick of <c>/favorites</c>' pane or a picture folder's done, at the idle line. A window's acts never come here: they open over the pane
+    /// (<see cref="OpenFromFavoritesPane"/>, <see cref="OpenFromPicturesPane"/>).
+    /// </summary>
     private async Task RunFavoritesPickAsync(FavoritesPick pick, CancellationToken cancellationToken)
     {
         var sink = (INoticeSink)_transcript;
         switch (pick.Act)
         {
             case FavoritesAct.AttachSet:
-                await AttachFavoritesAsync(pick.Category, null, sink, cancellationToken).ConfigureAwait(false);
+                await AttachSetAsync(Set(), sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesAct.PinSet:
-                PinFavorites(pick.Category, sink);
+                await PinSetAsync(Set(), sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesAct.CollageSet:
-                await CollageFavoritesAsync(pick.Category, sink, cancellationToken).ConfigureAwait(false);
+                await CollageSetAsync(Set(), sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesAct.CopySet when pick.Into is { } into && !string.Equals(into, _files.Root, StringComparison.OrdinalIgnoreCase):
                 // The yes was for the folder its question named (2026-12-19): one that waited for a reply isn't made in another.
                 sink.Error(FavoritesText.CopyFolderChanged(ScreenPane.HomeTilde(into, UserProfileFolder)));
                 return;
             case FavoritesAct.CopySet:
-                await CopyFavoritesAsync(pick.Category, null, null, sink, cancellationToken).ConfigureAwait(false);
+                await CopySetAsync(Set(), one: false, null, sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesAct.AlbumSet:
-                await AlbumFavoritesAsync(pick.Category, pick.Album, sink, cancellationToken).ConfigureAwait(false);
+                await AlbumSetAsync(Set(), pick.Album, sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesAct.AttachOne when pick.Item is { } item:
-                await AttachFavoritesAsync(null, [item], sink, cancellationToken).ConfigureAwait(false);
+                await AttachSetAsync(One(item), sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesAct.CopyOne when pick.Item is { } item:
-                await CopyFavoritesAsync(null, [item], null, sink, cancellationToken).ConfigureAwait(false);
+                await CopySetAsync(One(item), one: true, null, sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesAct.ComfyInput when pick.Item is { } item:
                 await ComfyInputAsync(item.FullPath, item.Name, sink, cancellationToken).ConfigureAwait(false);
                 return;
         }
+
+        PictureSet Set() => pick.Set ?? FavoritesSet(pick.Category);
+        PictureSet One(FavoriteItem item) => pick.Set ?? new PictureSet(null, null, [item]);
+    }
+
+    /// <summary>A category's pictures as they stand now, with its note; every favorite for null.</summary>
+    private PictureSet FavoritesSet(string? category)
+    {
+        var snapshot = FavoritesSnapshotNow();
+        var known = category is null ? null : snapshot.Category(category);
+        return new PictureSet(category is null ? null : known?.Name ?? category, known?.Note, snapshot.Set(category) ?? []);
     }
 
     /// <summary>
@@ -417,15 +432,13 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// A set on the input line (2026-11-29, phase 5): the missing and unreadable left out off the idle loop (gap review #3 S2, under the
     /// watch so Esc stops it), capped at <c>File view image max (per call)</c>, the category's note first and each favorite's note after it
-    /// (G7). <paramref name="items"/> given: those pictures instead of a category's.
+    /// (G7). A folder's pictures (2026-12-19) go without a heading.
     /// </summary>
-    private async Task AttachFavoritesAsync(string? category, IReadOnlyList<FavoriteItem>? items, INoticeSink sink, CancellationToken cancellationToken)
+    private async Task AttachSetAsync(PictureSet set, INoticeSink sink, CancellationToken cancellationToken)
     {
-        var snapshot = FavoritesSnapshotNow();
-        var set = items ?? snapshot.Set(category) ?? [];
-        if (set.Count == 0)
+        if (set.Items.Count == 0)
         {
-            sink.Error(category is null ? FavoritesText.NoneYetError : FavoritesText.EmptyCategory(snapshot.Category(category)?.Name ?? category));
+            sink.Error(set.Empty);
             return;
         }
 
@@ -434,26 +447,24 @@ internal sealed partial class ChatScreen
             sink.Warning(FavoritesText.ModelCantSee);
         }
 
-        var (present, cancelled) = await ExistingFavoritesAsync(set, cancellationToken).ConfigureAwait(false);
+        var (present, cancelled) = await ExistingFavoritesAsync(set.Items, cancellationToken, set.Checking).ConfigureAwait(false);
         if (cancelled || present is null)
         {
             return;
         }
 
-        int missing = set.Count - present.Count;
+        int missing = set.Items.Count - present.Count;
         int cap = Llm.Tools.ViewImageTool.LimitOf(_effective());
         var taken = present.Take(cap).ToList();
         if (taken.Count == 0)
         {
-            sink.Error(FavoritesText.AllMissing(set.Count));
+            sink.Error(set.AllMissing);
             return;
         }
 
-        string? name = category is null ? null : snapshot.Category(category)?.Name;
-        string? heading = items is null ? FavoritesText.AttachHeading(name, snapshot.Category(category)?.Note) : null;
-        AttachPictures(taken.Select(i => (i.FullPath, i.Favorite.Note)).ToList(), heading);
-        sink.Notice(FavoritesText.Attached(name, taken.Count, missing, present.Count - taken.Count, cap));
-        await SayFitAsync(name, taken, sink, cancellationToken).ConfigureAwait(false);
+        AttachPictures(taken.Select(i => (i.FullPath, i.Favorite.Note)).ToList(), set.Folder ? null : FavoritesText.AttachHeading(set.Name, set.Note));
+        sink.Notice(FavoritesText.Attached(set.Name, taken.Count, missing, present.Count - taken.Count, cap, set.Mark));
+        await SayFitAsync(set.Name, taken, sink, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -508,7 +519,7 @@ internal sealed partial class ChatScreen
     }
 
     // The set's pictures that are there and are pictures this machine reads, on a pool task under the watch (or the plain spinner under a reply).
-    private async Task<(List<FavoriteItem>? Present, bool Cancelled)> ExistingFavoritesAsync(IReadOnlyList<FavoriteItem> set, CancellationToken cancellationToken)
+    private async Task<(List<FavoriteItem>? Present, bool Cancelled)> ExistingFavoritesAsync(IReadOnlyList<FavoriteItem> set, CancellationToken cancellationToken, string checking = FavoritesText.Checking)
     {
         Task<List<FavoriteItem>> Work(CancellationToken token) => Task.Run(() =>
             set.Where(i =>
@@ -524,7 +535,7 @@ internal sealed partial class ChatScreen
                 return (await Work(cancellationToken).ConfigureAwait(false), false);
             }
 
-            var (result, cancelled) = await UnderWatchAsync<List<FavoriteItem>>(FavoritesText.Checking, Work, cancellationToken).ConfigureAwait(false);
+            var (result, cancelled) = await UnderWatchAsync<List<FavoriteItem>>(checking, Work, cancellationToken).ConfigureAwait(false);
             return (result, cancelled);
         }
         catch (OperationCanceledException)

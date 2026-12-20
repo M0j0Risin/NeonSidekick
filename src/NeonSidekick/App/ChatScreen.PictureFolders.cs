@@ -7,7 +7,8 @@ namespace NeonSidekick.App;
 /// The picture folders' three words (2026-10-18, the user's ask: every folder under the profile's <c>images</c> folder gets <c>/comfy</c>'s
 /// <c>view</c>, <c>thumbs</c> and <c>purge</c>): <c>/splash view|thumbs|purge</c> on the profile's <c>splash</c> and <c>/pasted
 /// view|thumbs|purge</c> on the <c>pasted</c> folder; <c>/render view|thumbs|purge</c> on the <c>render</c> folder since 2026-11-27. <c>view</c> and <c>thumbs</c> are windows of their own (quick under a reply);
-/// <c>purge</c> waits for the idle line, as <c>/comfy purge</c> does (<see cref="PurgePictureFolderAsync"/>).
+/// <c>purge</c> waits for the idle line, as <c>/comfy purge</c> does (<see cref="PurgePictureFolderAsync"/>). <c>browse</c> (2026-12-19) never comes
+/// here: it is taken first (<see cref="BrowseFolderOf"/>), so these handlers have no case for it.
 /// </summary>
 internal sealed partial class ChatScreen
 {

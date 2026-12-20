@@ -23,30 +23,27 @@ internal sealed partial class ChatScreen
     // ── Shared ──
 
     // The set's present pictures, or null (said) when there are none; cancelled: Esc.
-    private async Task<(FavoritesSnapshot Snapshot, string? Name, List<FavoriteItem>? Present, int Missing)> PresentSetAsync(string? category, IReadOnlyList<FavoriteItem>? items, INoticeSink sink, CancellationToken cancellationToken)
+    private async Task<(List<FavoriteItem>? Present, int Missing)> PresentSetAsync(PictureSet set, INoticeSink sink, CancellationToken cancellationToken)
     {
-        var snapshot = FavoritesSnapshotNow();
-        string? name = category is null ? null : snapshot.Category(category)?.Name ?? category;
-        var set = items ?? snapshot.Set(category) ?? [];
-        if (set.Count == 0)
+        if (set.Items.Count == 0)
         {
-            sink.Error(category is null ? FavoritesText.NoneYetError : FavoritesText.EmptyCategory(name!));
-            return (snapshot, name, null, 0);
+            sink.Error(set.Empty);
+            return (null, 0);
         }
 
-        var (present, cancelled) = await ExistingFavoritesAsync(set, cancellationToken).ConfigureAwait(false);
+        var (present, cancelled) = await ExistingFavoritesAsync(set.Items, cancellationToken, set.Checking).ConfigureAwait(false);
         if (cancelled || present is null)
         {
-            return (snapshot, name, null, 0);
+            return (null, 0);
         }
 
         if (present.Count == 0)
         {
-            sink.Error(FavoritesText.AllMissing(set.Count));
-            return (snapshot, name, null, set.Count);
+            sink.Error(set.AllMissing);
+            return (null, set.Items.Count);
         }
 
-        return (snapshot, name, present, set.Count - present.Count);
+        return (present, set.Items.Count - present.Count);
     }
 
     // Long work under the idle line's watch (Esc stops it), or the plain spinner under a reply; null when stopped.
@@ -107,9 +104,9 @@ internal sealed partial class ChatScreen
     /// so <c>WriteGuard</c> refuses <c>.git</c>, <c>.neon</c> and the home. A taken name: the same size and SHA-256 is already there; another
     /// file gets <c>cat-2.png</c> (gap review #11 Q1); nothing is overwritten.
     /// </summary>
-    private async Task CopyFavoritesAsync(string? category, IReadOnlyList<FavoriteItem>? items, string? folder, INoticeSink sink, CancellationToken cancellationToken)
+    private async Task CopySetAsync(PictureSet set, bool one, string? folder, INoticeSink sink, CancellationToken cancellationToken)
     {
-        var (_, name, present, missing) = await PresentSetAsync(category, items, sink, cancellationToken).ConfigureAwait(false);
+        var (present, missing) = await PresentSetAsync(set, sink, cancellationToken).ConfigureAwait(false);
         if (present is null)
         {
             return;
@@ -124,7 +121,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        Say(sink, result.Error ?? FavoritesText.CopySummary(name, items is { Count: 1 } ? items[0].Name : null, result.Copied, result.Already, result.Renamed, missing + result.Unread, under.Length == 0 ? FavoritesText.TheWorkingFolder : under, result.NoName));
+        Say(sink, result.Error ?? FavoritesText.CopySummary(set.Name, one ? set.Items[0].Name : null, result.Copied, result.Already, result.Renamed, missing + result.Unread, under.Length == 0 ? FavoritesText.TheWorkingFolder : under, result.NoName, set.Mark));
     }
 
     internal sealed record CopyResult(int Copied, int Already, int Renamed, int Unread, string? Error = null, int NoName = 0);
@@ -221,7 +218,8 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task SplashFavoritesAsync(string? category, INoticeSink sink, CancellationToken cancellationToken)
     {
-        var (_, name, present, missing) = await PresentSetAsync(category, null, sink, cancellationToken).ConfigureAwait(false);
+        var set = FavoritesSet(category);
+        var (present, missing) = await PresentSetAsync(set, sink, cancellationToken).ConfigureAwait(false);
         if (present is null)
         {
             return;
@@ -253,7 +251,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        sink.Notice(FavoritesText.SplashSummary(name, counts[0], counts[1], counts[2], counts[3] + missing, counts[4] == 1 && counts[0] > 0, robot));
+        sink.Notice(FavoritesText.SplashSummary(set.Name, counts[0], counts[1], counts[2], counts[3] + missing, counts[4] == 1 && counts[0] > 0, robot));
     }
 
     // ── collage ──
@@ -263,7 +261,7 @@ internal sealed partial class ChatScreen
     /// captioned by their notes (else names), titled by the category, drawn through <c>render_collage</c>'s code and saved in the render
     /// folder, then attached to the line. Needs the browser as the tool does.
     /// </summary>
-    private async Task CollageFavoritesAsync(string? category, INoticeSink sink, CancellationToken cancellationToken)
+    private async Task CollageSetAsync(PictureSet set, INoticeSink sink, CancellationToken cancellationToken)
     {
         if (_rendering.Executable is null)
         {
@@ -271,7 +269,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        var (_, name, present, missing) = await PresentSetAsync(category, null, sink, cancellationToken).ConfigureAwait(false);
+        var (present, missing) = await PresentSetAsync(set, sink, cancellationToken).ConfigureAwait(false);
         if (present is null)
         {
             return;
@@ -303,7 +301,7 @@ internal sealed partial class ChatScreen
                 }
             }
 
-            return await tool.CollageAsync(pictures, name ?? FavoritesText.AllFavorites, token, skipped).ConfigureAwait(false) ?? "";
+            return await tool.CollageAsync(pictures, set.Title, token, skipped).ConfigureAwait(false) ?? "";
         }, cancellationToken).ConfigureAwait(false);
         if (answer is null)
         {
@@ -314,7 +312,7 @@ internal sealed partial class ChatScreen
         if (answer is Llm.Tools.ToolImageResult { Images: [{ Path: { } saved }, ..] })
         {
             AttachPictures([(saved, null)]);
-            sink.Notice(FavoritesText.CollageMade(name, taken.Count - skipped.Count, missing, present.Count - taken.Count, saved) + skips);
+            sink.Notice(FavoritesText.CollageMade(set.Name, taken.Count - skipped.Count, missing, present.Count - taken.Count, saved, set.Mark) + skips);
             return;
         }
 
@@ -334,24 +332,23 @@ internal sealed partial class ChatScreen
     /// <c>/favorites album pdf|docx [&lt;category&gt;]</c> (gap review G18): a Markdown page built in memory (the title and the category's note,
     /// then each picture fitted to a JPEG with its note or name as caption, in the set's order), cut before the converters'
     /// <see cref="Pdf.PdfConverter.MaxInlineBytes"/>, converted by <c>/pdf</c>'s or <c>/docx</c>'s converter into the working folder's root as
-    /// <c>favorites-&lt;category&gt;-&lt;date&gt;-&lt;time&gt;</c>.
+    /// <c>favorites-&lt;category&gt;-&lt;date&gt;-&lt;time&gt;</c>, a folder's (2026-12-19) as <c>&lt;folder&gt;-&lt;date&gt;-&lt;time&gt;</c>.
     /// </summary>
-    private async Task AlbumFavoritesAsync(string? category, FavoritesAlbum kind, INoticeSink sink, CancellationToken cancellationToken)
+    private async Task AlbumSetAsync(PictureSet set, FavoritesAlbum kind, INoticeSink sink, CancellationToken cancellationToken)
     {
-        var (snapshot, name, present, missing) = await PresentSetAsync(category, null, sink, cancellationToken).ConfigureAwait(false);
+        var (present, missing) = await PresentSetAsync(set, sink, cancellationToken).ConfigureAwait(false);
         if (present is null)
         {
             return;
         }
 
-        string? note = category is null ? null : snapshot.Category(category)?.Note;
-        string title = name ?? FavoritesText.AllFavorites;
-        string stem = "favorites-" + Comfy.ComfyStudio.SafeName(name ?? "all") + "-" + TimeZoneInfo.ConvertTime(_time.GetUtcNow(), _time.LocalTimeZone).ToString("yyyy-MM-dd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        string title = set.Title;
+        string stem = Comfy.ComfyStudio.SafeName(set.FileStem) + "-" + TimeZoneInfo.ConvertTime(_time.GetUtcNow(), _time.LocalTimeZone).ToString("yyyy-MM-dd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
         string to = stem + (kind == FavoritesAlbum.Pdf ? ".pdf" : Office.DocxConverter.Extension);
         var files = _files.PinnedAt(_files.Root);
         var answer = await FavoritesWorkAsync(FavoritesText.MakingAlbum, async token =>
         {
-            var (markdown, put, cut, unread) = await Task.Run(() => AlbumMarkdown(title, note, present, token), token).ConfigureAwait(false);
+            var (markdown, put, cut, unread) = await Task.Run(() => AlbumMarkdown(title, set.Note, present, token), token).ConfigureAwait(false);
             if (put == 0)
             {
                 return "Error: " + (unread == 0 ? FavoritesText.AlbumNoneFit(cut) : FavoritesText.AlbumNoneRead(unread + cut));   // review #26
@@ -435,8 +432,14 @@ internal sealed partial class ChatScreen
 
     // ── pin ──
 
-    /// <summary>A pinned set (gap review #17 K2): its category, the pictures as pinned (their parts loaded once), when.</summary>
-    private sealed record FavoritesPinned(string? Category, string Label, IReadOnlyList<string> Paths, IReadOnlyList<AIContent> Parts, DateTimeOffset At);
+    /// <summary>
+    /// A pinned set (gap review #17 K2): its category, the pictures as pinned (their parts loaded once), when. <see cref="Folder"/> (2026-12-19): the
+    /// label of the folder whose pictures these are, no category's; every line names the pin by <see cref="Name"/>.
+    /// </summary>
+    private sealed record FavoritesPinned(string? Category, string Label, IReadOnlyList<string> Paths, IReadOnlyList<AIContent> Parts, DateTimeOffset At, string? Folder = null)
+    {
+        public string? Name => Folder ?? Category;
+    }
 
     private FavoritesPinned? _pinned;
 
@@ -466,7 +469,7 @@ internal sealed partial class ChatScreen
         }
 
         bool once = Claude.ClaudeCliEndpoint.IsClaudeCli(_session.Endpoint?.BaseUrl);
-        return FavoritesText.PinRule(pinned.Category, pinned.Paths.Count, Volatile.Read(ref _pinSkipSaid) != (int)PinSkip.None, once)
+        return FavoritesText.PinRule(pinned.Name, pinned.Paths.Count, Volatile.Read(ref _pinSkipSaid) != (int)PinSkip.None, once)
             + (UnpinWaiting() ? FavoritesText.UnpinningTail : "");
     }
 
@@ -524,7 +527,10 @@ internal sealed partial class ChatScreen
     /// What the session saves (G16): the pinned category's name, <c>""</c> for all favorites, null with no pin; a resumed pin that couldn't be
     /// rebuilt because the favorites couldn't be read keeps its saved name (review #11, 2026-11-29), so a save doesn't drop it.
     /// </summary>
-    private string? PinnedSetName => _pinned is { } pinned ? pinned.Category ?? "" : _pinUnrestored;
+    private string? PinnedSetName => _pinned is { } pinned ? pinned.Folder is null ? pinned.Category ?? "" : null : _pinUnrestored;
+
+    /// <summary>What the session saves of a pinned folder (2026-12-19): its label and the files pinned, beside <see cref="PinnedSetName"/>, never with it.</summary>
+    private Sessions.StoredPinnedPictures? PinnedPicturesNow => _pinned is { Folder: { } folder } pinned ? new() { Label = folder, Paths = [.. pinned.Paths] } : null;
 
     // A resumed session's saved pin that the favorites couldn't be read to rebuild (review #11); any pin, unpin or forget clears it.
     private string? _pinUnrestored;
@@ -534,8 +540,24 @@ internal sealed partial class ChatScreen
     /// Quiet when the session had none. Since review #11 (2026-11-29) neither the vision check nor the size check runs (the pin is kept and
     /// <see cref="PinnedParts"/> says why it isn't sent), and favorites that can't be read keep the saved name instead of saying it's gone.
     /// </summary>
-    private void RestorePin(string? saved)
+    private void RestorePin(string? saved, Sessions.StoredPinnedPictures? folder)
     {
+        if (folder is { Label.Length: > 0, Paths.Count: > 0 })
+        {
+            // A folder's (2026-12-19): the files pinned then, those still there.
+            var files = new PictureSet(folder.Label, null, [.. folder.Paths.Select(p => PictureSet.OfFile(p))]) { Folder = true };
+            if (BuildPin(files, default, CancellationToken.None).Pinned is { } back)
+            {
+                Commit(back, files.Items.Count, _transcript);
+            }
+            else
+            {
+                _transcript.Notice(Viewer.PicturesText.PinGone(folder.Label));
+            }
+
+            return;
+        }
+
         if (saved is null)
         {
             return;
@@ -556,9 +578,15 @@ internal sealed partial class ChatScreen
         }
 
         string? category = saved.Length == 0 ? null : saved;
-        if (BuildPin(category, snapshot, limitCount: 0, _transcript) is { } pin)
+        var set = FavoritesSet(category);
+        var built = BuildPin(set, default, CancellationToken.None);   // no limits: PinnedParts says why one isn't sent
+        if (built.Pinned is { } pin)
         {
-            Commit(pin.Pinned, pin.SetCount, _transcript);
+            Commit(pin, set.Items.Count, _transcript);
+        }
+        else
+        {
+            _transcript.Error(built.Error!);
         }
     }
 
@@ -582,9 +610,10 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// <c>/favorites pin &lt;category&gt;</c> (the pin improvement, G15): the set's present pictures loaded now and frozen (K2), refused when the set
-    /// alone is over half of either picture cap or the model can't see pictures. A new pin replaces the old, said.
+    /// alone is over half of either picture cap or the model can't see pictures. A new pin replaces the old, said. Since 2026-12-19 a picture folder's
+    /// rows too, and loaded under the watch (Esc stops it): a folder of hundreds would hold the screen for seconds.
     /// </summary>
-    private void PinFavorites(string? category, INoticeSink sink)
+    private async Task PinSetAsync(PictureSet set, INoticeSink sink, CancellationToken cancellationToken)
     {
         if (!ModelSeesPictures())
         {
@@ -592,45 +621,64 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        var snapshot = FavoritesSnapshotNow();
         var effective = _effective();
-        if (BuildPin(category, snapshot, effective.LlmPictureKeep, sink) is not { } pin)
+        var limits = new Llm.PictureBudget(effective.LlmPictureKeep, PictureMegabytes(effective));
+        if (await FavoritesWorkAsync(FavoritesText.Pinning, token => Task.Run(() => BuildPin(set, limits, token), token), cancellationToken).ConfigureAwait(false) is not { } built)
         {
             return;
         }
 
-        var (pictures, bytes) = Llm.PictureBudget.Measure([new ChatMessage(ChatRole.User, [.. pin.Pinned.Parts])]);
-        if (!new Llm.PictureBudget(effective.LlmPictureKeep, PictureMegabytes(effective)).HalfFits(pictures, bytes))   // review #1: 0 is no limit, Apply's MB
+        if (built.Pinned is not { } pin)
         {
-            sink.Error(FavoritesText.PinTooLarge(pin.Pinned.Category, pictures, Llm.PictureBudget.FormatMegabytes(bytes), effective.LlmPictureKeep, PictureMegabytes(effective)));
+            sink.Error(built.Error!);
             return;
         }
 
-        Commit(pin.Pinned, pin.SetCount, sink);
+        var (pictures, bytes) = Llm.PictureBudget.Measure([new ChatMessage(ChatRole.User, [.. pin.Parts])]);
+        if (!limits.HalfFits(pictures, bytes))   // review #1: 0 is no limit, Apply's MB
+        {
+            sink.Error(FavoritesText.PinTooLarge(pin.Name, pictures, Llm.PictureBudget.FormatMegabytes(bytes), effective.LlmPictureKeep, PictureMegabytes(effective)));
+            return;
+        }
+
+        Commit(pin, set.Items.Count, sink);
     }
 
+    /// <summary>Tests: called with the load's token before each picture a pin loads (2026-12-19), so an Esc lands while it is loading.</summary>
+    internal Action<CancellationToken>? PinLoadingForTests { get; set; }
+
+    // A pin loaded, or why not.
+    private sealed record PinBuild(FavoritesPinned? Pinned, string? Error = null);
+
     /// <summary>
-    /// The set's present pictures loaded into a pin (review #11, 2026-11-29: shared by a new pin and a resumed one), its heading first; null
-    /// after saying why (none there, or over half of <paramref name="limitCount"/> pictures already, review #6: decoding stops there; 0 loads all).
+    /// The set's present pictures loaded into a pin (review #11, 2026-11-29: shared by a new pin and a resumed one), its heading first; null with
+    /// why (none there, or past half of either of <paramref name="limits"/> already, review #6: decoding stops there; a limit of 0 is none). Reads
+    /// files only, so any thread (2026-12-19).
     /// </summary>
-    private (FavoritesPinned Pinned, int SetCount)? BuildPin(string? category, FavoritesSnapshot snapshot, int limitCount, INoticeSink sink)
+    private PinBuild BuildPin(PictureSet set, Llm.PictureBudget limits, CancellationToken cancellationToken)
     {
-        string? name = category is null ? null : snapshot.Category(category)?.Name ?? category;
-        var set = snapshot.Set(category) ?? [];
         var parts = new List<AIContent>();
         var paths = new List<string>();
-        foreach (var item in set)
+        long bytes = 0;
+        foreach (var item in set.Items)
         {
-            if (limitCount > 0 && (paths.Count + 1) * 2 > limitCount)
+            PinLoadingForTests?.Invoke(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!limits.HalfFits(paths.Count + 1, 0))
             {
                 // Review #6 (2026-11-29): one more is over half the count cap already; stop decoding (a big set took seconds) and refuse.
-                sink.Error(FavoritesText.PinTooManyPictures(name, limitCount));
-                return null;
+                return new PinBuild(null, FavoritesText.PinTooManyPictures(set.Name, limits.Pictures));
             }
 
             if (!File.Exists(item.FullPath) || ImageFile.Load(item.FullPath, out _) is not { } image)
             {
                 continue;
+            }
+
+            bytes += image.Bytes.LongLength;
+            if (!limits.HalfFits(0, bytes) && !ReferenceEquals(item, set.Items[^1]))
+            {
+                return new PinBuild(null, FavoritesText.PinTooManyMegabytes(set.Name, limits.Megabytes));   // the last one's whole size is known: the caller says it
             }
 
             parts.Add(new TextContent(FavoritesText.PinnedPictureLabel(item.Name, item.Favorite.Note)));
@@ -640,12 +688,11 @@ internal sealed partial class ChatScreen
 
         if (paths.Count == 0)
         {
-            sink.Error(set.Count == 0 ? (category is null ? FavoritesText.NoneYetError : FavoritesText.EmptyCategory(name!)) : FavoritesText.AllMissing(set.Count));
-            return null;
+            return new PinBuild(null, set.Items.Count == 0 ? set.Empty : set.AllMissing);
         }
 
-        parts.Insert(0, new TextContent(FavoritesText.PinnedHeading(name, category is null ? null : snapshot.Category(category)?.Note)));
-        return (new FavoritesPinned(name, FavoritesText.SetLabel(name), paths, parts, _time.GetLocalNow()), set.Count);
+        parts.Insert(0, new TextContent(FavoritesText.PinnedHeading(set.Name, set.Note)));
+        return new PinBuild(new FavoritesPinned(set.Folder ? null : set.Name, set.Mark + " " + set.Title, paths, parts, _time.GetLocalNow(), set.Folder ? set.Title : null));
     }
 
     // A built pin made the conversation's, the one before replaced (said), the skip warning and the once-sent mark reset.
@@ -656,7 +703,7 @@ internal sealed partial class ChatScreen
         _pinUnrestored = null;
         Volatile.Write(ref _pinSkipSaid, (int)PinSkip.None);
         _session.Assistant?.ResetPinnedSent();
-        sink.Notice(FavoritesText.Pinned(pin.Category, pin.Paths.Count, setCount - pin.Paths.Count, before));
+        sink.Notice(FavoritesText.Pinned(pin.Name, pin.Paths.Count, setCount - pin.Paths.Count, before));
     }
 
     /// <summary><c>/favorites unpin</c>: the pin dropped, said.</summary>
@@ -730,7 +777,7 @@ internal sealed partial class ChatScreen
         }
 
         _pinned = null;
-        sink?.Notice(FavoritesText.Unpinned(pinned.Category));
+        sink?.Notice(FavoritesText.Unpinned(pinned.Name));
     }
 
     /// <summary>
@@ -744,8 +791,8 @@ internal sealed partial class ChatScreen
         {
             var effective = _effective();
             _flow.Warning(skip == PinSkip.Unseen
-                ? FavoritesText.PinNotSent(pinned.Category)
-                : FavoritesText.PinNotSentTooLarge(pinned.Category, effective.LlmPictureKeep, PictureMegabytes(effective)));
+                ? FavoritesText.PinNotSent(pinned.Name)
+                : FavoritesText.PinNotSentTooLarge(pinned.Name, effective.LlmPictureKeep, PictureMegabytes(effective)));
         }
 
         Volatile.Write(ref _pinSkipSaid, (int)skip);

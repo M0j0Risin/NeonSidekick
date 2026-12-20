@@ -16,6 +16,7 @@ public static class PastedCommand
     /// <summary>The argument list's words and notes (the notes in <see cref="ImageText"/>, 2026-11-28, the a9235f1e review's #20).</summary>
     public static readonly IReadOnlyList<CompletionItem> Words =
     [
+        new(PictureFolderCommand.BrowseWord, ImageText.PastedBrowseNote),
         new(PictureFolderCommand.ViewWord, ImageText.PastedViewNote),
         new(PictureFolderCommand.ThumbsWord, ImageText.PastedThumbsNote),
         new(PictureFolderCommand.PurgeWord, ImageText.PastedPurgeNote),

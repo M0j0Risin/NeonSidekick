@@ -45,7 +45,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <c>/view &lt;folder or picture&gt; --thumbs</c> (<see cref="ViewThumbsFlag"/>; <c>/thumbs &lt;folder&gt;</c> until later on 2026-10-04):
     /// the folder resolved in the sandbox (as <c>/view</c>'s path), the browser opened on it (or the open one pointed at it and brought
-    /// forward); a picture's path opens its folder with it selected. <see cref="HandleView"/> has refused an empty path already. Errors
+    /// forward); a picture's path opens its folder with it selected. <see cref="HandleViewAsync"/> has refused an empty path already. Errors
     /// and the notices go through the flow sink, so it is safe under a reply. Any thread.
     /// </summary>
     private void OpenThumbsAt(string args)

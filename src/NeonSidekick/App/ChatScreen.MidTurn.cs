@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Files;
 using NeonSidekick.Llm.Tools;
 using NeonSidekick.Shell;
 using NeonSidekick.UI;
@@ -252,6 +253,8 @@ internal sealed partial class ChatScreen
     /// <remarks><c>/comfy offered</c> (2026-12-12) is a pane: the workflow manager over the reply.</remarks>
     public static MidTurnClass MidTurnPolicy(SlashCommand command, string args) => command switch
     {
+        // A picture folder's browse (2026-12-19): the pane over the reply, ahead of each command's own arms, which would class the word as a window's.
+        _ when BrowseFolderOf(command, args) is not null => MidTurnClass.Pane,
         // 2026-11-25 (the private-conversations plan): /private waits for the reply. Since 2026-11-30 (on|off, bare toggles, new gone) every form does,
         // so a toggle never cuts a reply short.
         SlashCommand.Private => MidTurnClass.Deferred,
@@ -285,6 +288,8 @@ internal sealed partial class ChatScreen
         // A video path (2026-11-12): a play can wait on a sink's earlier close, so it runs on the watcher as /video does, and so does one with a
         // flag (2026-11-13): its usage error goes through the flow sink at once, and a folder so named opens the viewer's window as the quick arm does.
         SlashCommand.View when ViewsVideo(args) => MidTurnClass.Pane,
+        // No flag (2026-12-19): the picture pane over the reply, the bare word's too; a PDF's window at once as before.
+        SlashCommand.View when ParseViewArgs(args) is { Chat: false, Thumbs: false, Window: false } view => PdfFile.IsPdfPath(view.Path) ? MidTurnClass.Quick : MidTurnClass.Pane,
         SlashCommand.View when ParseViewArgs(args) is { Chat: false, Path.Length: > 0 } => MidTurnClass.Quick,
         SlashCommand.Screen when NeonSidekick.Screen.ScreenText.IsFolderWord(args) => MidTurnClass.Quick,   // /screen view | thumbs (2026-10-09): a window of its own
         SlashCommand.Session when ParseSessionArgs(args).Kind is SessionActionKind.TitlePane or SessionActionKind.Here => MidTurnClass.Pane,   // here (2026-11-21): the bare pane filtered
@@ -609,6 +614,13 @@ internal sealed partial class ChatScreen
 
     private async Task RunPaneOnceAsync(SlashCommand command, string args, CancellationToken cancellationToken)
     {
+        if (BrowseFolderOf(command, args) is { } pictures)
+        {
+            // A picture folder's browse (2026-12-19), ahead of the cases below: /comfy's, /camera's and /ha's never read the word.
+            await BrowseFolderAsync(command, pictures, _flow, cancellationToken, onWatcher: true).ConfigureAwait(false);
+            return;
+        }
+
         switch (command)
         {
             case SlashCommand.Help:
@@ -840,13 +852,17 @@ internal sealed partial class ChatScreen
                 // /video and /view <video> (2026-11-12): /youtube's way, the wait on the watcher and the lines through the flow sink.
                 try
                 {
-                    await (command == SlashCommand.Video ? HandleVideoAsync(args, _flow, spinner: false, cancellationToken) : HandleViewVideoAsync(args, _flow, spinner: false, ViewInWindow, cancellationToken)).ConfigureAwait(false);
+                    await (command == SlashCommand.Video ? HandleVideoAsync(args, _flow, spinner: false, cancellationToken) : HandleViewVideoAsync(args, _flow, spinner: false, line => ViewMidTurnAsync(line, cancellationToken), cancellationToken)).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
                     DiagnosticLog.Debug("Video", "/video under the reply was canceled as the reply ended.");
                 }
 
+                break;
+            case SlashCommand.View:
+                // /view without a flag (2026-12-19): the picture pane on the watcher, the reply streaming on; a pick needing the idle line waits for it.
+                await ViewMidTurnAsync(args, cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.Shopping:
                 // /shopping (2026-10-11): /youtube's way — the verb on the watcher, the reply streaming on; the bare word prints the list.
@@ -922,13 +938,38 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/view &lt;path&gt;</c> under a reply: the viewer's window, or with <c>--thumbs</c> the thumbnail browser's, never the transcript
-    /// the turn owns (the quick arm's act; also a folder named like a video, 2026-11-13).
+    /// <c>/view</c> on the watcher (2026-12-19): the picture pane without a flag, else the window's form (a folder named like a video comes here with its
+    /// flags, 2026-11-13).
+    /// </summary>
+    private async Task ViewMidTurnAsync(string args, CancellationToken cancellationToken)
+    {
+        var (path, chat, thumbs, window) = ParseViewArgs(args);
+        if (!chat && !thumbs && !window && _pane.Enabled)
+        {
+            await ViewInPaneAsync(path, _flow, onWatcher: true, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            ViewInWindow(args);
+        }
+    }
+
+    /// <summary>
+    /// <c>/view &lt;path&gt; --window</c> under a reply: the viewer's window, or with <c>--thumbs</c> the thumbnail browser's, never the transcript
+    /// the turn owns (the quick arm's act). Two flags, or no path, are the usage error, as at the idle line.
     /// </summary>
     private void ViewInWindow(string args)
     {
-        var (path, _, thumbs) = ParseViewArgs(args);
-        if (thumbs)
+        var (path, _, thumbs, window) = ParseViewArgs(args);
+        if (path.Length == 0 || (thumbs && window))
+        {
+            _flow.Error(ViewUsageError);
+        }
+        else if (window && PdfFile.IsPdfPath(path))
+        {
+            _flow.Error(ViewPdfFlagsError);
+        }
+        else if (thumbs)
         {
             OpenThumbsAt(path);
         }

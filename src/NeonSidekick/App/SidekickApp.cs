@@ -1420,6 +1420,7 @@ public sealed partial class SidekickApp
         // A resumed row's mark and made files (2026-11-21, feature idea #44): headless tracks neither, so they go back as they came.
         string? resumedMark = null;
         string? resumedPinnedSet = null;   // review #31 (2026-11-29): headless pins nothing, so a resumed row's pin goes back as it came
+        Sessions.StoredPinnedPictures? resumedPinnedPictures = null;   // and a folder's (2026-12-19)
         IReadOnlyList<Files.StoredMadeFile>? resumedMadeFiles = null;
         // The last session row this run wrote, for the closing session #N line on stderr.
         long? wroteSession = null;
@@ -1429,7 +1430,7 @@ public sealed partial class SidekickApp
         {
             var effective = EffectiveSettings;
             sessions.SaveHistory(id, Sessions.SessionHistory.ToJson(messages, plan.ToStored(), planState.Executing, claudeSessionId, effective.SessionSaveThinking, claudeServerSessionId,
-                effective.CameraKeepInSessions, effective.ScreenKeepInSessions, advisorThreads.Snapshot(), advisorThreads.Sessions(), resumedMark, resumedMadeFiles, keepMcp: effective.McpKeepInSessions, pinnedSet: resumedPinnedSet));
+                effective.CameraKeepInSessions, effective.ScreenKeepInSessions, advisorThreads.Snapshot(), advisorThreads.Sessions(), resumedMark, resumedMadeFiles, keepMcp: effective.McpKeepInSessions, pinnedSet: resumedPinnedSet, pinnedPictures: resumedPinnedPictures));
             wroteSession = id;
         }
         // The Ralph loop headless (2026-10-18): what its passes are judged with.
@@ -1686,6 +1687,7 @@ public sealed partial class SidekickApp
 
                 resumedMark = resume.Stored.Mark;
                 resumedPinnedSet = resume.Stored.PinnedSet;
+                resumedPinnedPictures = resume.Stored.PinnedPictures;
                 resumedMadeFiles = Files.MadeFiles.Kept(resume.Stored.MadeFiles, resume.Turns);   // as the screen's restore (#69)
             }
 
@@ -1696,6 +1698,7 @@ public sealed partial class SidekickApp
                 assistant?.History.Clear();
                 resumedMark = null;   // the resumed row's mark, pin and made files were its own (2026-11-21)
                 resumedPinnedSet = null;
+                resumedPinnedPictures = null;
                 resumedMadeFiles = null;
                 undoNotes.Clear();   // the conversation they described is gone (2026-10-28, review P5-02)
                 session.Usage.ResetConversation();
@@ -1737,6 +1740,7 @@ public sealed partial class SidekickApp
                 sessionId = null;
                 resumedMark = null;
                 resumedPinnedSet = null;
+                resumedPinnedPictures = null;
                 resumedMadeFiles = null;
                 claudeSessionId = null;
                 claudeServerSessionId = null;

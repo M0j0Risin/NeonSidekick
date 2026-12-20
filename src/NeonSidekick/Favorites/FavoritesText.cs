@@ -513,9 +513,9 @@ public static class FavoritesText
         category is null ? null : Star + " " + (note is null ? category + ":" : $"{category} ({note}):");
 
     /// <summary>The notice after an attach: how many went on the line, how many were missing, how many the cap left out.</summary>
-    public static string Attached(string? category, int put, int missing, int capped, int cap)
+    public static string Attached(string? category, int put, int missing, int capped, int cap, string mark = Star)
     {
-        string what = $"{Star} {(category ?? AllFavorites)}: {Count(put)} {(put == 1 ? "picture" : "pictures")} on the line";
+        string what = $"{mark} {(category ?? AllFavorites)}: {Count(put)} {(put == 1 ? "picture" : "pictures")} on the line";
         if (missing > 0)
         {
             what += $", {Count(missing)} missing";
@@ -544,7 +544,7 @@ public static class FavoritesText
     public const string TheWorkingFolder = "the working folder";
 
     /// <summary>The copy's summary: "pets: 9 copied to art/refs, 2 already there, 1 renamed, 1 missing".</summary>
-    public static string CopySummary(string? category, string? one, int copied, int already, int renamed, int missing, string folder, int noName = 0)
+    public static string CopySummary(string? category, string? one, int copied, int already, int renamed, int missing, string folder, int noName = 0, string mark = Star)
     {
         string head = one ?? category ?? AllFavorites;
         var parts = new List<string> { $"{Count(copied)} copied to {folder}" };
@@ -568,7 +568,7 @@ public static class FavoritesText
             parts.Add($"{Count(noName)} left out: every numbered name was taken");   // review #20, 2026-11-29: not "missing"
         }
 
-        return $"{Star} {head}: {string.Join(", ", parts)}";
+        return $"{mark} {head}: {string.Join(", ", parts)}";
     }
 
     /// <summary>The splash copy's summary (gap review #12 P1).</summary>
@@ -601,8 +601,8 @@ public static class FavoritesText
 
     public const string NeedsBrowser = "a collage needs a browser (Edge, Chrome or Brave), as render_collage does";
 
-    public static string CollageMade(string? category, int put, int missing, int capped, string path) =>
-        $"{Star} {(category ?? AllFavorites)}: a collage of {Count(put)} on the line, saved as {path}"
+    public static string CollageMade(string? category, int put, int missing, int capped, string path, string mark = Star) =>
+        $"{mark} {(category ?? AllFavorites)}: a collage of {Count(put)} on the line, saved as {path}"
         + (missing > 0 ? $"; {Count(missing)} missing" : "")
         + (capped > 0 ? $"; {Count(capped)} left out (a collage holds 48)" : "");
 
@@ -674,6 +674,13 @@ public static class FavoritesText
     /// </summary>
     public static string PinNotSentTooLarge(string? category, int keep, int megabytes) =>
         $"📌 {(category ?? AllFavorites)} isn't sent: it's over half of Model › Max images ({Limit(keep)}) or Model › Max images (MB) ({Limit(megabytes)}) now";
+
+    /// <summary>A pin refused before every picture was loaded (2026-12-19): past half of Model › Max images (MB) already, so its full size isn't known.</summary>
+    public static string PinTooManyMegabytes(string? category, int maxMegabytes) =>
+        $"{(category ?? AllFavorites)} is too large to pin: over half of Model › Max images (MB) ({Count(maxMegabytes)})";
+
+    /// <summary>The wait while a pin's pictures load (2026-12-19): hundreds take seconds.</summary>
+    public const string Pinning = "Loading the pictures…";
 
     /// <summary>A pin refused before every picture was loaded (review #6, 2026-11-29): more than half of Model › Max images already.</summary>
     public static string PinTooManyPictures(string? category, int keep) =>

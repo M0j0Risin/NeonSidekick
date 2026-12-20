@@ -197,7 +197,7 @@ Any other `/…` line is sent to the model as a message, so `/model gemma` switc
 | `/memory`, `/sessions`, `/comfy imagine`, `/process`, `/tree`, `/vault` | Ask the model: it has the memory, session, ComfyUI, `process`, file and Obsidian tools when they're on ([which](#before-you-start)). `/sessions export` (or `/usage sessions export`) is an `[error]`: it works on the screen only. |
 | `/loop` | Repeat the line, or loop in the script. |
 | `/usage` | `--log` records the run. |
-| `/learn`, `/timer`, `/tts`, `/stt`, `/read`, `/echo`, `/keycheck`, `/copy`, `/draft`, `/view`, `/explore`, `/open`, `/terminal`, `/code [<path>]`, `/shortcut`, `/theme`, `/mark`, `/perfbar`, `/homebar`, `/toolbar`, `/header`, `/ask`, `/window`, `/expand`, `/collapse`, `/find`, `/splash view\|thumbs\|purge`, `/pasted`, `/render`, `/clear pictures`, `/ha stills`, `/queue`, `/rename`, `/help` alone, `/about`, `/log`, `/comfy`, `/gituser`, `/botchat` | Not available: they need the screen, sound, an editor, the clipboard or a confirmation. |
+| `/learn`, `/timer`, `/tts`, `/stt`, `/read`, `/echo`, `/keycheck`, `/copy`, `/draft`, `/view`, `/explore`, `/open`, `/terminal`, `/code [<path>]`, `/shortcut`, `/theme`, `/mark`, `/perfbar`, `/homebar`, `/toolbar`, `/header`, `/ask`, `/window`, `/expand`, `/collapse`, `/find`, `/splash browse\|view\|thumbs\|purge`, `/pasted`, `/render`, `/clear pictures`, `/ha stills`, `/queue`, `/rename`, `/help` alone, `/about`, `/log`, `/comfy`, `/gituser`, `/botchat` | Not available: they need the screen, sound, an editor, the clipboard or a confirmation. |
 
 ## Flags in headless runs
 

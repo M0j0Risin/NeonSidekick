@@ -136,6 +136,18 @@ the view's title again, and at a load's end reads `document.title` in the app's 
   none: the window's title is `NeonSidekick browser` alone (`model · NeonSidekick browser` while driven), and the history menu's newest row
   is the bare address, not the last page's title. The model's `browser_screenshot` there says `Title: (none)`.
 
+## The picture pane (2026-12-19, `/view` and the picture commands' `browse`)
+
+Built on Windows, unproven on the Mac: `PictureWindow.OpenFolderQuietly` (the viewer on a picture's folder behind the pane, its slide show started
+when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`), and `PictureFolderList`'s watcher over FSEvents.
+- [ ] Passes on the Mac: `PicturesMenuTests`, `PictureFolderListTests`, `ChatScreenTests`' `View_OpensThePane_*`, `Browse_*` and `UnderAReply_ThePaneIsOverIt_*`.
+- [ ] `/comfy browse`, Alt+V: the viewer opens on the highlighted picture and the terminal keeps the keyboard; ↓ then Alt+V moves it there.
+- [ ] Alt+S there starts the slide show from the highlighted picture, with no viewer open and with one open; Alt+V after it stops the show.
+- [ ] With `/favorites view` showing a set that holds the picture, Alt+V in the picture pane shows the folder, not the set.
+- [ ] Alt+T opens the thumbnails on the folder with the picture selected, the keyboard still in the pane.
+- [ ] A picture made while the pane is open (`/comfy imagine`, or a file copied in with Finder) shows on top within a second, the cursor still on its own.
+- [ ] Del on a picture: the question says the Trash, and the file is in it.
+
 ## Later, out of this pass (2026-12-18, the user's call)
 
 Design work, not checks: plain bullets, counted by no tally.

@@ -36,6 +36,7 @@ public partial class ChatScreenTests
         PushLine("/youtube pause");
         PushLine("/youtube status");
         PushLine("/view clip.mp4 --thumbs");
+        PushLine("/view clip.mp4 --window");
         PushLine("/video stop");
         PushLine("/video close");
         PushLine("/video status");
@@ -49,7 +50,7 @@ public partial class ChatScreenTests
         Assert.Contains("Paused \"clip.mp4\" at 0:00 of 10:35, volume 100%", output);
         Assert.Contains("Paused \"clip.mp4\" at 0:00 of 10:35, volume 30%", output);
         Assert.Equal(2, Count(output, "  ✗ a video file is open (clip.mp4), not a YouTube video; /video drives it."));
-        Assert.Contains("  ✗ " + VideoText.ViewVideoFlagsError(VideoFilesPlayInKind.VideoWindow), output);
+        Assert.Equal(2, Count(output, "  ✗ " + VideoText.ViewVideoFlagsError(VideoFilesPlayInKind.VideoWindow)));   // --window too (2026-12-19)
         Assert.Contains("  ✗ " + VideoText.CommandUsage, output);
         Assert.Contains(YouTubeText.Closed, output);
         Assert.Contains(VideoText.NoFileCommand, output);
@@ -292,6 +293,6 @@ public partial class ChatScreenTests
         Assert.Null(ChatScreen.ViewFlagPaths("clip.mp4 ", sources.ImageFiles));
         Assert.Null(ChatScreen.ViewFlagPaths("doc.pdf ", sources.ImageFiles));
         Assert.Equal(["--thumbs cat.png"], ChatScreen.ArgumentPaths("/view", "--thumbs c", sources)!.Paths);
-        Assert.Equal(("my clip.mp4", true, false), ChatScreen.ParseViewArgs("\"my clip.mp4\" --chat"));
+        Assert.Equal(("my clip.mp4", true, false, false), ChatScreen.ParseViewArgs("\"my clip.mp4\" --chat"));
     }
 }

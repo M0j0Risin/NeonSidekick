@@ -253,21 +253,21 @@ internal sealed partial class ChatScreen
     internal static bool ViewsVideo(string args) => ParseViewArgs(args) is { Path.Length: > 0 } view && VideoFile.IsVideoPath(view.Path);
 
     /// <summary>
-    /// <c>/view &lt;video&gt;</c>: played as <c>/video &lt;path&gt;</c> is; <c>--chat</c> or <c>--thumbs</c> with one is the usage error. A
-    /// folder named like a video (2026-11-13) is the picture viewer's (<paramref name="viewFolder"/>, flags and all), checked off the screen's
+    /// <c>/view &lt;video&gt;</c>: played as <c>/video &lt;path&gt;</c> is; a flag with one is the usage error. A
+    /// folder named like a video (2026-11-13) is the pictures' (<paramref name="viewFolder"/>, flags and all), checked off the screen's
     /// thread, where a share that doesn't answer would stall it, and before the flags error, which is for a file.
     /// </summary>
-    private async Task HandleViewVideoAsync(string args, INoticeSink sink, bool spinner, Action<string> viewFolder, CancellationToken cancellationToken)
+    private async Task HandleViewVideoAsync(string args, INoticeSink sink, bool spinner, Func<string, Task> viewFolder, CancellationToken cancellationToken)
     {
-        var (path, chat, thumbs) = ParseViewArgs(args);
+        var (path, chat, thumbs, window) = ParseViewArgs(args);
         if (await Task.Run(() => _files.Resolve(path, forWrite: false, out string full) == FileOutcome.Ok && Directory.Exists(full), cancellationToken)
             .WaitAsync(cancellationToken).ConfigureAwait(false))
         {
-            viewFolder(args);
+            await viewFolder(args).ConfigureAwait(false);
             return;
         }
 
-        if (chat || thumbs)
+        if (chat || thumbs || window)
         {
             sink.Error(VideoText.ViewVideoFlagsError(FilePlayTarget().Kind));
             return;

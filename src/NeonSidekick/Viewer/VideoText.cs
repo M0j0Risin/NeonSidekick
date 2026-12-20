@@ -245,9 +245,9 @@ public static class VideoText
     /// </summary>
     public const string FixedVolume = "Error: the phone's own buttons set this video file's volume (the page can't); mute and unmute work.";
 
-    /// <summary><c>/view</c> of a video with <c>--chat</c> or <c>--thumbs</c>, which are for pictures (<c>ViewPdfFlagsError</c>'s shape): where it plays. Pinned.</summary>
+    /// <summary><c>/view</c> of a video with <c>--window</c>, <c>--thumbs</c> or <c>--chat</c>, which are for pictures (<c>ViewPdfFlagsError</c>'s shape): where it plays. Pinned.</summary>
     public static string ViewVideoFlagsError(VideoFilesPlayInKind target) =>
-        $"--chat and --thumbs are for pictures; /view <video> plays it in {PlaceName(target)}.";
+        $"--window, --thumbs and --chat are for pictures; /view <video> plays it in {PlaceName(target)}.";
 
     /// <summary>
     /// <c>/video</c> in a headless run (<c>PastedCommand</c>'s and <c>HaText</c>'s <c>…NeedsScreen</c> shape): there is no window to play in. Pinned.
