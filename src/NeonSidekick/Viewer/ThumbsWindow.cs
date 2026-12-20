@@ -45,7 +45,13 @@ public static class ThumbsWindow
     /// the open one pointed at it and brought forward. Throws <see cref="InvalidOperationException"/> with the reason when no window
     /// could be made.
     /// </summary>
-    public static void Open(string folder, string? select = null)
+    public static void Open(string folder, string? select = null) => Open(folder, select, activate: true);
+
+    /// <summary>
+    /// <see cref="Open(string, string?)"/>, brought forward or not: <paramref name="activate"/> false (2026-12-19, a favorite picked in its pane)
+    /// shows the window in front without taking the keyboard from the terminal.
+    /// </summary>
+    public static void Open(string folder, string? select, bool activate)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         if (!IsAvailable)
@@ -55,18 +61,18 @@ public static class ThumbsWindow
 
         if (OperatingSystem.IsMacOS())
         {
-            MacThumbsWindows.Open(folder, select);
+            MacThumbsWindows.Open(folder, select, activate);
             return;
         }
 
         lock (s_gate)
         {
-            if (s_open is { Alive: true } open && open.Retarget(folder, select))
+            if (s_open is { Alive: true } open && open.Retarget(folder, select, activate))
             {
                 return;
             }
 
-            var window = new ThumbsWindowThread(folder, select);
+            var window = new ThumbsWindowThread(folder, select, activate: activate);
             window.Start();
             s_open = window;
         }
@@ -75,7 +81,7 @@ public static class ThumbsWindow
     /// <summary>
     /// A favorites set in the thumbnail browser (2026-11-29, the picture favorites plan's phase 4b): opened, or the open window pointed at it and
     /// brought forward, in the set's order, <see cref="FavoriteSetOpen.Select"/> selected. No watcher: the set is listed again when the
-    /// favorites change. Throws as <see cref="Open"/> does.
+    /// favorites change. The keyboard is left where it is when <see cref="FavoriteSetOpen.Quiet"/>. Throws as <see cref="Open(string, string?)"/> does.
     /// </summary>
     public static void OpenSet(FavoriteSetOpen set)
     {
@@ -93,12 +99,12 @@ public static class ThumbsWindow
 
         lock (s_gate)
         {
-            if (s_open is { Alive: true } open && open.RetargetSet(set))
+            if (s_open is { Alive: true } open && open.RetargetSet(set, activate: !set.Quiet))
             {
                 return;
             }
 
-            var window = new ThumbsWindowThread(null, null, set);
+            var window = new ThumbsWindowThread(null, null, set, activate: !set.Quiet);
             window.Start();
             s_open = window;
         }
@@ -257,6 +263,7 @@ internal sealed unsafe class ThumbsWindowThread
     private readonly string? _startFolder;
     private readonly string? _startSelect;
     private readonly FavoriteSetOpen? _startSet;
+    private readonly bool _startActivate;
     private FavoriteSetOpen? _pendingSet;
     private readonly System.Collections.Concurrent.ConcurrentQueue<Action> _posted = new();
     private SetRelist? _relist;
@@ -273,6 +280,7 @@ internal sealed unsafe class ThumbsWindowThread
     private string? _pendingFolder;
     private string? _pendingSelect;
     private string? _pendingFollow;
+    private bool _pendingActivate = true;
     private FileSystemWatcher? _watcher;
     private int _generation;
     private CancellationTokenSource? _decodes;
@@ -300,11 +308,12 @@ internal sealed unsafe class ThumbsWindowThread
 
     private sealed record Decoded(int Generation, string Path, int Version, int Bucket, ViewerBitmap? Bitmap);
 
-    public ThumbsWindowThread(string? folder, string? select, FavoriteSetOpen? set = null)
+    public ThumbsWindowThread(string? folder, string? select, FavoriteSetOpen? set = null, bool activate = true)
     {
         _startFolder = folder;
         _startSelect = select;
         _startSet = set;
+        _startActivate = activate;
     }
 
     public bool Alive => _alive;
@@ -331,14 +340,18 @@ internal sealed unsafe class ThumbsWindowThread
         }
     }
 
-    /// <summary>Points the live window at <paramref name="folder"/> (<paramref name="select"/> selected) and brings it forward; false when the window is gone.</summary>
-    public bool Retarget(string folder, string? select)
+    /// <summary>
+    /// Points the live window at <paramref name="folder"/> (<paramref name="select"/> selected) and brings it forward, without the keyboard when
+    /// <paramref name="activate"/> is false; false when the window is gone.
+    /// </summary>
+    public bool Retarget(string folder, string? select, bool activate = true)
     {
         lock (_gate)
         {
             _pendingFolder = folder;
             _pendingSelect = select;
             _pendingSet = null;   // review #5: a folder asked after a set wins
+            _pendingActivate = activate;
         }
 
         return _alive && PostMessageW(_hwnd, RetargetMessage, IntPtr.Zero, IntPtr.Zero);
@@ -366,14 +379,15 @@ internal sealed unsafe class ThumbsWindowThread
         return PostMessageW(_hwnd, PostedMessage, IntPtr.Zero, IntPtr.Zero);
     }
 
-    /// <summary>Points the window at a favorites set and brings it forward (<see cref="ThumbsWindow.OpenSet"/>); false when the window is gone.</summary>
-    public bool RetargetSet(FavoriteSetOpen set)
+    /// <summary>Points the window at a favorites set and brings it forward (<see cref="ThumbsWindow.OpenSet"/>), without the keyboard when <paramref name="activate"/> is false; false when the window is gone.</summary>
+    public bool RetargetSet(FavoriteSetOpen set, bool activate = true)
     {
         lock (_gate)
         {
             _pendingSet = set;
             _pendingFolder = null;
             _pendingSelect = null;
+            _pendingActivate = activate;
         }
 
         return _alive && PostMessageW(_hwnd, RetargetMessage, IntPtr.Zero, IntPtr.Zero);
@@ -595,8 +609,17 @@ internal sealed unsafe class ThumbsWindowThread
                 Select(_startSelect);
             }
 
-            ShowWindow(_hwnd, SwShow);
-            _chrome.BringForward();
+            if (_startActivate)
+            {
+                ShowWindow(_hwnd, SwShow);
+                _chrome.BringForward();
+            }
+            else
+            {
+                ShowWindow(_hwnd, SwShowNoActivate);   // from the /favorites pane (2026-12-19): in front, the keyboard left in the terminal
+                _chrome.RaiseQuietly();
+            }
+
             DiagnosticLog.Info("Viewer", $"Thumbnail browser opened on {_startFolder ?? _state.Folder}.");
 
             _started = true;
@@ -859,14 +882,17 @@ internal sealed unsafe class ThumbsWindowThread
             {
                 string? folder, select;
                 FavoriteSetOpen? set;
+                bool activate;
                 lock (_gate)
                 {
                     folder = _pendingFolder;
                     select = _pendingSelect;
                     set = _pendingSet;
+                    activate = _pendingActivate;
                     _pendingFolder = null;
                     _pendingSelect = null;
                     _pendingSet = null;
+                    _pendingActivate = true;
                 }
 
                 if (set is not null)
@@ -884,7 +910,16 @@ internal sealed unsafe class ThumbsWindowThread
                 }
 
                 ApplyStyle();
-                _chrome.BringForward();
+                if (activate)
+                {
+                    _chrome.BringForward();
+                }
+                else
+                {
+                    ShowWindow(_hwnd, SwShowNoActivate);
+                    _chrome.RaiseQuietly();
+                }
+
                 return IntPtr.Zero;
             }
 

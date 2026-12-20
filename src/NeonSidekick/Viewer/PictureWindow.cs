@@ -149,7 +149,8 @@ public static class PictureWindow
     /// <summary>
     /// A favorites set in the viewer (2026-11-29, the picture favorites plan's phase 4b): opened, or the open window pointed at it and brought
     /// forward, in the set's order, held on <see cref="FavoriteSetOpen.Select"/> (else the set's first), the slide show started when
-    /// <see cref="FavoriteSetOpen.Slides"/>. No watcher: the set is listed again when the favorites change. Throws as <see cref="Open(string)"/> does.
+    /// <see cref="FavoriteSetOpen.Slides"/>, the keyboard left where it is when <see cref="FavoriteSetOpen.Quiet"/>. No watcher: the set is listed again
+    /// when the favorites change. Throws as <see cref="Open(string)"/> does.
     /// </summary>
     public static void OpenSet(FavoriteSetOpen set)
     {
@@ -167,12 +168,12 @@ public static class PictureWindow
 
         lock (s_gate)
         {
-            if (s_open is { Alive: true } open && open.RetargetSet(set))
+            if (s_open is { Alive: true } open && open.RetargetSet(set, activate: !set.Quiet))
             {
                 return;
             }
 
-            var window = new PictureWindowThread(null, set: set);
+            var window = new PictureWindowThread(null, activate: !set.Quiet, set: set);
             window.Start();
             s_open = window;
         }
@@ -1242,10 +1243,21 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
                 }
 
                 bool activate;
+                bool raise;
                 lock (_gate)
                 {
                     activate = _pendingActivate;
+                    raise = _pendingRaise;
                     _pendingActivate = true;
+                    _pendingRaise = true;
+                }
+
+                if (set is null && !activate && raise && _state.Slides(ViewerAction.StopSlideShow))
+                {
+                    // One picture picked in the /favorites pane (2026-12-19): the next slide would take it away again. A click in the
+                    // thumbnails (raise false) moves within the show and keeps it.
+                    RestartSlides();
+                    UpdateTitle();
                 }
 
                 if (set is not null && !activate && _state.IsSet && set.Select is { } within && string.Equals(set.Category, _setCategory, StringComparison.OrdinalIgnoreCase) && InSet(within))
@@ -1272,14 +1284,6 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
                 }
 
                 ApplyStyle();
-
-                bool raise;
-                lock (_gate)
-                {
-                    raise = _pendingRaise;
-                    _pendingRaise = true;
-                }
-
                 if (activate)
                 {
                     _chrome.BringForward();

@@ -136,6 +136,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/profile push\|pull skills <name>` | Copies the profile's own skills, skipping one the target has (by folder or name); a copy starts with no history. |
 | `/profile push\|pull commands <name> [overwrite]` | Copies the profile's [custom commands](#custom-commands), skipping (or with `overwrite`, replacing) the target's; of two names differing only by case, the one that runs goes. Ends with a count; Esc stops it. |
 | `/profile edit\|reload` | Opens `profile.json` in your editor, or reads it back and reconnects what changed. |
+| `/profile persona [reset\|template [<id>]]`, `/profile operata [reset]`, `/profile vocalia [reset]` | Edits `persona.md` (seeded under the profile's name), `operata.md` (the operating rules) or `vocalia.md` (added to every spoken reply) in your editor, or resets it after a yes. `template` lists the advisor templates, or writes one's persona after a yes. |
 | `/settings`, `//` | Opens the settings; a letter typed on a tab searches them all. |
 | `/settings <words>` | Searches every setting (`/settings`, `/tools`, `/skills`, `/mcp`) by name, tab or description. |
 | `/settings changed` | Lists the settings that differ from their defaults, to edit one or put it back. |
@@ -155,7 +156,6 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/skills new <name> [--global]` | Makes a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. Refused while *Agent skills* is off. |
 | `/skills purge list\|commit <age>` | Lists the skills unused for that long, or deletes them after a yes. See [Skill records](SETTINGS.md#skill-records-and-purging-unused-skills). |
 | `/mcp` | Connects [MCP servers](INTERFACE.md#words-used-here) (outside programs offering the model more tools) and switches their tools on or off. |
-| `/usage persona [reset\|template [<id>]]`, `/usage operata [reset]`, `/usage vocalia [reset]` | Edits `persona.md` (seeded under the profile's name), `operata.md` (the operating rules) or `vocalia.md` (added to every spoken reply) in your editor, or resets it after a yes. `template` lists the advisor templates, or writes one's persona after a yes. |
 | `/avatar` | Opens the emoji picker for the *Model avatar* ([The avatar picker](INTERFACE.md#the-avatar-picker)). |
 | `/avatar <emoji>`, `/avatar <words>`, `/avatar clear` | Sets that emoji, opens the picker on the words, or clears it (replies open with ● again). |
 | `/avatar model [<emoji>\|<words>\|clear]` | The same, naming the *Model avatar*. |
@@ -239,6 +239,8 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/stt [on\|off]` | Turns voice input on or off (*STT input*). |
 | `/stt wake [on\|off]` | Turns the wake word on or off; off turns the interrupt off too. |
 | `/stt interrupt [on\|off]` | Turns the wake-word interrupt during a spoken reply on or off; needs the wake word. |
+| `/stt destination [chat\|draft]` | Sends what you say at once, or puts it on the input line to edit; alone, opens the *STT destination* picker. |
+| `/stt pttkey [<key>]` | Sets the key that records (*STT push-to-talk key*); alone, opens its picker. |
 | `/read [<file> [<n>]\|<n>]` | Reads a text file, PDF, Word document or PowerPoint deck aloud; alone it resumes, a number starts at that sentence ([keys](INTERFACE.md#the-input-line)). A PDF (needs a browser) reads its first 40 pages without repeated headers or footers; hidden slides and spreadsheets aren't read. |
 
 ### Web and video

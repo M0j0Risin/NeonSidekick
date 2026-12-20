@@ -174,19 +174,27 @@ public sealed class SessionDatabaseStatsTests : IDisposable
         Assert.DoesNotContain(lines, l => l.StartsWith(UsageText.DbMeasuredLabel, StringComparison.Ordinal));
     }
 
-    /// <summary>The model in use's name drawn bold in the accent, its figures not (2026-11-30, the user's ask; on the Database tab since 2026-12-06).</summary>
-    [Fact]
-    public void TheTab_TheModelInUse_IsMarked()
+    /// <summary>
+    /// The model in use's row drawn bold in the accent, first figure to last (2026-12-19, the user's ask; its name alone from 2026-11-30), one of few
+    /// turns as any other, and no other row.
+    /// </summary>
+    [Theory]
+    [InlineData(30)]
+    [InlineData(UsageText.ModelsFewTurns - 1)]   // a row dim otherwise
+    public void TheTab_TheModelInUse_IsMarked_ItsWholeRow(int turns)
     {
-        var content = UsageText.DatabaseTab(Sample(), TwoModels, 100);
+        var models = TwoModels with { Stats = [.. TwoModels.Stats.Select(s => s.Model == "gemma" ? s with { Turns = turns } : s)] };
+        var content = UsageText.DatabaseTab(Sample(), models, 100);
         using var console = new TestConsole();
         console.Profile.Width = 104;
         var lines = ScreenPane.RenderLines(content, console, 104);
-        var gemma = lines.Single(l => string.Concat(l.Select(s => s.Text)).Contains("gemma", StringComparison.Ordinal));
-        var name = gemma.Single(s => s.Text.Contains("gemma", StringComparison.Ordinal));
-        Assert.Equal(Theme.Accent.Foreground, name.Style.Foreground);
-        Assert.True(name.Style.Decoration.HasFlag(Decoration.Bold));
-        Assert.DoesNotContain(gemma, s => s.Text.Contains("30", StringComparison.Ordinal) && s.Style.Foreground == Theme.Accent.Foreground);
+        var gemma = lines.Single(l => string.Concat(l.Select(s => s.Text)).Contains("gemma", StringComparison.Ordinal)).Where(s => s.Text.Trim().Length > 0).ToList();
+        Assert.Contains(turns.ToString(System.Globalization.CultureInfo.InvariantCulture), string.Concat(gemma.Select(s => s.Text)));
+        Assert.All(gemma, s =>
+        {
+            Assert.Equal(Theme.Accent.Foreground, s.Style.Foreground);
+            Assert.True(s.Style.Decoration.HasFlag(Decoration.Bold));
+        });
         var qwen = lines.Single(l => string.Concat(l.Select(s => s.Text)).Contains("qwen", StringComparison.Ordinal));
         Assert.DoesNotContain(qwen, s => s.Style.Foreground == Theme.Accent.Foreground);
     }

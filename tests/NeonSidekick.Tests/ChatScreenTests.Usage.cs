@@ -201,10 +201,8 @@ public partial class ChatScreenTests
             new CompletionItem(UsageText.MemoryWord, UsageText.MemoryWordNote),   // 2026-11-28, Item #9
             new CompletionItem(UsageText.ProjectWord, UsageText.ProjectWordNote),   // 2026-11-28, Item #18
             new CompletionItem(UsageText.SyspromptWord, UsageText.SyspromptWordNote),   // 2026-11-23
-            new CompletionItem("persona", ChatScreen.SysFileNote("persona.md")),   // the prompt files, from /sys (2026-12-12)
-            new CompletionItem("operata", ChatScreen.SysFileNote("operata.md")),
-            new CompletionItem("vocalia", ChatScreen.SysFileNote("vocalia.md")),
-        ], ChatScreen.ArgumentItems("/usage", "", sources));
+        ], ChatScreen.ArgumentItems("/usage", "", sources));   // the prompt files are /profile's since 2026-12-19
+        Assert.Empty(ChatScreen.ArgumentItems("/usage", "persona ", sources));
         Assert.Single(ChatScreen.ArgumentItems("/usage", "co", sources));
         Assert.Equal([UsageText.DatabaseWord], ChatScreen.ArgumentItems("/usage", "d", sources).Select(i => i.Text));
         Assert.Equal(UsageText.DatabaseTabIndex, ChatScreen.UsageTab("database"));

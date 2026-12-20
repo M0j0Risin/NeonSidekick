@@ -1,12 +1,16 @@
 using System.Globalization;
 using NeonSidekick.Favorites;
 using NeonSidekick.UI;
+using NeonSidekick.Viewer;
 using Spectre.Console;
 using Spectre.Console.Rendering;
 
 namespace NeonSidekick.App;
 
-/// <summary>What the Favorites pane hands back for the screen to do once it closes (2026-11-29, the picture favorites plan's phase 4).</summary>
+/// <summary>
+/// What the Favorites pane asks of the screen (2026-11-29, the picture favorites plan's phase 4): handed back once it closes, but the five that open a
+/// window, done over the pane since 2026-12-19 (<see cref="FavoritesMenu.Open"/>).
+/// </summary>
 public enum FavoritesAct
 {
     AttachSet,
@@ -45,7 +49,8 @@ public sealed record FavoritesPick(FavoritesAct Act, string? Category, FavoriteI
 /// a list and one big preview; <see cref="PicturePreviews"/>). Typing filters. Del unmarks after a yes; on a category's tab
 /// Shift+↑↓ (and Home/End) set its order. Enter opens the row's actions (on Duplicates it keeps that one, on More it opens the category); the
 /// set buttons act on All's and the categories' tabs only: attach, view and thumbs drawn on a row under the tabs, the rest on the
-/// more page (<see cref="MoreGroups"/>), each with its key from the list too (2026-12-19). The Categories page
+/// more page (<see cref="MoreGroups"/>), each with its key from the list too (2026-12-19). What opens a window leaves the pane where it stood
+/// (<see cref="Open"/>), and a change made there shows at once. The Categories page
 /// (<see cref="CategoriesAsync"/>) makes, renames, merges, orders, notes and deletes categories.
 /// </summary>
 internal sealed class FavoritesMenu
@@ -111,6 +116,10 @@ internal sealed class FavoritesMenu
     private TabKind? _onKind;
     private PicturePreviews? _previews;
 
+    // The favorites changed since the pane last read them (an F in the viewer beside it, 2026-12-19), and what ends the pick waiting now, null between two.
+    private int _changed;
+    private Action? _stale;
+
     /// <summary>The working folder now, named by the set copy's question (2026-12-19); null: it says the working folder.</summary>
     public Func<string>? WorkingFolder { get; init; }
 
@@ -125,6 +134,12 @@ internal sealed class FavoritesMenu
 
     /// <summary>A category deleted (review #41, 2026-11-29): the windows showing its set show every favorite.</summary>
     public Action<string>? Deleted { get; init; }
+
+    /// <summary>
+    /// A window opened over the pane (2026-12-19, the user's ask: one picture after another without starting over), the keyboard left in it: a set's
+    /// view, thumbs and slide show, or one picture. Returns why it could not, or null. Null: no window here (<see cref="UnavailableFor"/>).
+    /// </summary>
+    public Func<FavoritesPick, string?>? Open { get; init; }
 
     /// <summary>The vision suggestions' request (the screen's, gap review #6 Y1); null: the Suggest button says it can't.</summary>
     public Func<IReadOnlyList<FavoriteItem>, CancellationToken, Task<FavoriteSuggestions>>? Suggest { get; init; }
@@ -171,6 +186,16 @@ internal sealed class FavoritesMenu
         _missing = await MissingAsync(cancellationToken).ConfigureAwait(false);
         using var previews = new PicturePreviews(picture => _pane.Lines(picture.ToCanvas(), picture.Width), Time);
         _previews = previews;
+        string file = _store().FilePath;
+        void Changed(string path)
+        {
+            if (string.Equals(path, file, StringComparison.OrdinalIgnoreCase))
+            {
+                StoreChanged();
+            }
+        }
+
+        PictureFavorites.Changed += Changed;
         try
         {
             if (categories && await CategoriesAsync(cancellationToken).ConfigureAwait(false) is { } shown)
@@ -181,9 +206,10 @@ internal sealed class FavoritesMenu
 
             // The size and fingerprint of marks that have none (the windows write them without), as the pane opens (gap review G21).
             _ = _store().FillLater();
-            int onRow = 0;   // where a refresh found the cursor on a row that is no favorite (More's)
+            int onRow = 0;   // where the cursor stood, for a row that is no favorite (More's) or one that went meanwhile
             while (true)
             {
+                Interlocked.Exchange(ref _changed, 0);   // before the read: a change after it is seen by the pick
                 var snapshot = _store().Snapshot();
                 var tabs = Tabs(snapshot, _missing);
                 if (_onTab is not null && snapshot.Category(_onTab) is not null && !tabs.Exists(t => t.Kind == TabKind.Category && string.Equals(t.Category, _onTab, StringComparison.OrdinalIgnoreCase)))
@@ -215,7 +241,7 @@ internal sealed class FavoritesMenu
                     Side = (row, width, rows) => Preview(ItemAt(tabs[Math.Clamp(_pane.CursorPlace?.Tab ?? tab, 0, tabs.Count - 1)], filter, row), width, rows),
                     SideRows = PreviewRows,
                 };
-                if (await PickAsync(page, at >= 0 ? at : onRow, cancellationToken).ConfigureAwait(false) is not { } pick)
+                if (await PickAsync(page, at >= 0 ? at : Math.Min(onRow, Math.Max(0, menuTabs[tab].Rows.Count - 1)), cancellationToken).ConfigureAwait(false) is not { } pick)
                 {
                     return null;
                 }
@@ -236,8 +262,8 @@ internal sealed class FavoritesMenu
                 _onId = item?.Id ?? _onId;
                 if (pick.Refresh)
                 {
-                    // A preview came in, or the window changed size: built again where it stood, before any pick is looked at.
-                    onRow = item is null ? Math.Max(0, pick.Row) : 0;
+                    // A preview came in, the favorites changed or the window changed size: built again where it stood, before any pick is looked at.
+                    onRow = Math.Max(0, pick.Row);
                     continue;
                 }
 
@@ -248,6 +274,7 @@ internal sealed class FavoritesMenu
                         return acted;
                     }
 
+                    onRow = _onId is null ? 0 : Math.Max(0, pick.Row);
                     continue;
                 }
 
@@ -297,10 +324,13 @@ internal sealed class FavoritesMenu
                 {
                     return act;
                 }
+
+                onRow = Math.Max(0, pick.Row);   // unmarked there, or in the window it opened: the row after it
             }
         }
         finally
         {
+            PictureFavorites.Changed -= Changed;
             _previews = null;
             _pane.Close();
         }
@@ -325,6 +355,7 @@ internal sealed class FavoritesMenu
         int cursor = 0;
         while (true)
         {
+            Interlocked.Exchange(ref _changed, 0);
             var snapshot = _store().Snapshot();
             if (snapshot.Set(category) is not { } set)
             {
@@ -380,7 +411,8 @@ internal sealed class FavoritesMenu
 
     /// <summary>
     /// What button <paramref name="button"/> (<see cref="Buttons"/>) does on <paramref name="view"/>: the one way for a click, its key and a row of the
-    /// more page (2026-12-19). A pick closes the pane; null stays in it, whatever was refused said (review #22), never closed as an Esc would.
+    /// more page (2026-12-19). A pick closes the pane; null stays in it, a window opened over it or whatever was refused said (review #22), never
+    /// closed as an Esc would.
     /// </summary>
     private async Task<FavoritesPick?> ActAsync(int button, TabView view, IReadOnlyList<FavoriteItem> shown, CancellationToken cancellationToken)
     {
@@ -393,11 +425,11 @@ internal sealed class FavoritesMenu
             case AttachButton:
                 return Set(FavoritesAct.AttachSet, view, shown);
             case ViewButton:
-                return Set(FavoritesAct.ViewSet, view, shown);
+                return OpenSet(Set(FavoritesAct.ViewSet, view, shown), view.Items);
             case ThumbsButton:
-                return Set(FavoritesAct.ThumbsSet, view, shown);
+                return OpenSet(Set(FavoritesAct.ThumbsSet, view, shown), view.Items);
             case ShowButton:
-                return Set(FavoritesAct.ShowSet, view, shown);
+                return OpenSet(Set(FavoritesAct.ShowSet, view, shown), view.Items);
             case CollageButton:
                 return Set(FavoritesAct.CollageSet, view, shown);
             case PinButton when ofASet:
@@ -449,6 +481,51 @@ internal sealed class FavoritesMenu
         }
     }
 
+    // ── A window over the pane (2026-12-19, the user's ask) ──
+
+    /// <summary>What a window's act says where this machine has none.</summary>
+    internal static string UnavailableFor(FavoritesAct act) =>
+        act is FavoritesAct.ThumbsSet or FavoritesAct.OpenThumbs ? ThumbsText.UnavailableHere : ViewerText.UnavailableHere;
+
+    // The window opened, or why not said; null always, so the pane stays where it stood.
+    private FavoritesPick? OpenHere(FavoritesPick pick)
+    {
+        if ((Open is { } open ? open(pick) : UnavailableFor(pick.Act)) is { } error)
+        {
+            _pane.Error(error);
+        }
+
+        return null;
+    }
+
+    // A set's window (null: Set refused it, said). A set whose every file was missing as the pane opened says so instead of opening an empty window.
+    private FavoritesPick? OpenSet(FavoritesPick? pick, IReadOnlyList<FavoriteItem> set)
+    {
+        if (pick is null)
+        {
+            return null;
+        }
+
+        if (set.All(i => _missing.Contains(i.Id)))
+        {
+            _pane.Error(FavoritesText.AllMissing(set.Count));
+            return null;
+        }
+
+        return OpenHere(pick);
+    }
+
+    // A save to this profile's favorites, on the saver's thread (F in a window: that window's own). The pick is ended from the pool, since a cancel runs
+    // what waits on it where it is called; the flag is for a save between the pane's read and its pick.
+    private void StoreChanged()
+    {
+        Interlocked.Exchange(ref _changed, 1);
+        if (Volatile.Read(ref _stale) is { } stale)
+        {
+            _ = Task.Run(stale);
+        }
+    }
+
     // The set copy's question (2026-12-19, the user's ask), before the pane closes: the whole set's count less the missing (a find narrows the rows,
     // not the copy), and the working folder as it is now, which the pick carries. Nothing left to copy is said, not asked.
     private async Task<FavoritesPick?> AskCopyAsync(FavoritesPick copy, IReadOnlyList<FavoriteItem> set, CancellationToken cancellationToken)
@@ -488,7 +565,7 @@ internal sealed class FavoritesMenu
     internal static IReadOnlyList<IReadOnlyList<MoreRow>> MoreGroups(bool set, bool suggest, bool missing)
     {
         List<MoreRow> use = set
-            ? [new(PinButton, FavoritesText.PinRowNote), new(CollageButton, FavoritesText.CollageNote), new(CopyButton, FavoritesText.CopyRowNote), new(AlbumButton, FavoritesText.AlbumNote)]
+            ? [new(CopyButton, FavoritesText.CopyRowNote), new(PinButton, FavoritesText.PinRowNote), new(CollageButton, FavoritesText.CollageNote), new(AlbumButton, FavoritesText.AlbumNote)]   // copy first (2026-12-19, the user's ask)
             : [];
         List<MoreRow> organize = [new(CategoriesButton, FavoritesText.CategoriesNote)];
         if (suggest)
@@ -569,8 +646,8 @@ internal sealed class FavoritesMenu
 
     // ── The preview (2026-12-19, the user's ask) ──
 
-    // A pick on a page with a preview: shown again (MenuPick.Refresh) when one comes in. A "ready" after the pick ended is dropped, its source gone
-    // or going (/process' BandWatch).
+    // A pick on a page with a preview: shown again (MenuPick.Refresh) when one comes in or the favorites change. Either after the pick ended is
+    // dropped, its source gone or going (/process' BandWatch).
     private async Task<MenuPick?> PickAsync(MenuPage page, int cursor, CancellationToken cancellationToken)
     {
         if (_previews is not { } previews)
@@ -580,7 +657,7 @@ internal sealed class FavoritesMenu
 
         using var stale = new CancellationTokenSource();
         int ended = 0;
-        previews.Ready = () =>
+        void Stale()
         {
             if (Volatile.Read(ref ended) != 0)
             {
@@ -595,7 +672,15 @@ internal sealed class FavoritesMenu
             {
                 // The pick ended and its source went.
             }
-        };
+        }
+
+        previews.Ready = Stale;
+        Interlocked.Exchange(ref _stale, Stale);
+        if (Volatile.Read(ref _changed) != 0)
+        {
+            stale.Cancel();   // saved since the page was built: drawn and built again at once
+        }
+
         try
         {
             return await _pane.PickAsync(page, cursor, cancellationToken, stale: stale.Token).ConfigureAwait(false);
@@ -604,6 +689,7 @@ internal sealed class FavoritesMenu
         {
             Volatile.Write(ref ended, 1);
             previews.Ready = null;
+            Interlocked.Exchange(ref _stale, null);
         }
     }
 
@@ -804,8 +890,8 @@ internal sealed class FavoritesMenu
             var actions = new List<(string Label, Func<Task<FavoritesPick?>> Run, bool Closes)>();
             if (!missing)
             {
-                actions.Add((FavoritesText.OpenInViewerRow, () => Task.FromResult<FavoritesPick?>(new(FavoritesAct.OpenViewer, null, item)), true));
-                actions.Add((FavoritesText.OpenInThumbsRow, () => Task.FromResult<FavoritesPick?>(new(FavoritesAct.OpenThumbs, null, item)), true));
+                actions.Add((FavoritesText.OpenInViewerRow, () => Task.FromResult(OpenHere(new(FavoritesAct.OpenViewer, null, item))), true));
+                actions.Add((FavoritesText.OpenInThumbsRow, () => Task.FromResult(OpenHere(new(FavoritesAct.OpenThumbs, null, item))), true));
                 actions.Add((FavoritesText.AttachOneRow, () => Task.FromResult<FavoritesPick?>(new(FavoritesAct.AttachOne, null, item)), true));
                 actions.Add((FavoritesText.CopyOneRow, () => Task.FromResult<FavoritesPick?>(new(FavoritesAct.CopyOne, null, item)), true));
                 if (_comfyOffered)

@@ -260,7 +260,7 @@ public static partial class BotChat
     /// "You are Neon" and then <see cref="Rules"/>' "You are ada", two identities). Blank is <see cref="Assistant.DefaultPersona"/>;
     /// a persona opening with <see cref="Assistant.DefaultIdentity"/>, or the same line under <paramref name="speaker"/>'s own name
     /// (<see cref="Assistant.IdentityFor"/>; any name at all until 2026-12-19, which took a name the user had chosen),
-    /// on a line of its own (the default, or a <c>persona.md</c> seeded from it by <c>/usage persona</c>) loses that line and the blank lines after it, and one that is nothing else is the
+    /// on a line of its own (the default, or a <c>persona.md</c> seeded from it by <c>/profile persona</c>) loses that line and the blank lines after it, and one that is nothing else is the
     /// default less its first line. Any other persona is untouched. The text arrives LF-folded and trimmed (<see cref="PromptFile.Read"/>). Pure.
     /// </summary>
     public static string BotPersona(string? persona, string? speaker = null)

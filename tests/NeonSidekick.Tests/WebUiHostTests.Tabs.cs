@@ -435,7 +435,7 @@ public sealed partial class WebUiHostTests
         var on = await PageAsync(path);
         Assert.Equal(HttpStatusCode.OK, on.Status);
         Assert.Contains("about.js", on.Body, StringComparison.Ordinal);
-        Assert.Contains("NeonSidekick " + NeonSidekick.App.SidekickApp.Version, on.Body, StringComparison.Ordinal);
+        Assert.Contains("NeonSidekick v" + NeonSidekick.App.SidekickApp.Version, on.Body, StringComparison.Ordinal);
 
         _backend.TabsOn = new WebTabs(Chat: false, Home: false, Shopping: false);
         var none = await PageAsync(path);

@@ -1,6 +1,7 @@
 using NeonSidekick.App;
 using NeonSidekick.Favorites;
 using NeonSidekick.UI;
+using NeonSidekick.Viewer;
 
 namespace NeonSidekick.Tests;
 
@@ -135,6 +136,83 @@ public partial class ChatScreenTests
         }
 
         Assert.Equal([("pets", (string?)"pets2"), ("pets2", null)], told);
+    }
+
+    // The windows' seams caught for a test, and put back.
+    private sealed class FavoritesWindows : IDisposable
+    {
+        private readonly (Action<FavoriteSetOpen>? Viewer, Action<FavoriteSetOpen>? Thumbs, Action<string, string?>? One) _before =
+            (ChatScreen.FavoritesViewer, ChatScreen.FavoritesThumbs, ChatScreen.FavoritesThumbsQuietly);
+
+        public System.Collections.Concurrent.ConcurrentQueue<(string Window, FavoriteSetOpen? Set, string? Picture)> Opened { get; } = new();
+
+        public FavoritesWindows()
+        {
+            ChatScreen.FavoritesViewer = set => Opened.Enqueue(("viewer", set, null));
+            ChatScreen.FavoritesThumbs = set => Opened.Enqueue(("thumbs", set, null));
+            ChatScreen.FavoritesThumbsQuietly = (folder, picture) => Opened.Enqueue(("thumbs", null, Path.Combine(folder, Path.GetFileName(picture!))));
+        }
+
+        public void Dispose() => (ChatScreen.FavoritesViewer, ChatScreen.FavoritesThumbs, ChatScreen.FavoritesThumbsQuietly) = _before;
+    }
+
+    /// <summary>The pane's windows open without the keyboard, which stays in the pane (2026-12-19, the user's ask); a typed <c>/favorites view</c>'s takes it.</summary>
+    [Fact]
+    public async Task ThePanesWindows_OpenQuietly_TheTypedOnesDoNot()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        var (a, _) = TwoPets();
+        new PictureFavorites(_settings.ProfileDirectory).FillFingerprints(CancellationToken.None);
+        using var windows = new FavoritesWindows();
+        StepsWhenIdle(
+            Line("/favorites"),
+            input => input.Push(Keys.Right, Keys.Alt('v'), Keys.Alt('t'), Keys.Alt('s')),   // pets: one pane, three sets
+            input => input.Push(Keys.Enter, Keys.Enter, Keys.Enter, Keys.Down, Keys.Enter),   // a in the viewer, then in the thumbnails
+            Key(Keys.Escape),
+            Line("/favorites view pets"),
+            Line("/favorites thumbs"),
+            Line("/favorites show pets"),
+            Line("/exit"));
+
+        await RunAsync();
+
+        Assert.Equal(
+        [
+            ("viewer", new FavoriteSetOpen("pets", Quiet: true), null),
+            ("thumbs", new FavoriteSetOpen("pets", Quiet: true), null),
+            ("viewer", new FavoriteSetOpen("pets", Slides: true, Quiet: true), null),
+            ("thumbs", null, a),
+            ("viewer", new FavoriteSetOpen("pets"), null),
+            ("thumbs", new FavoriteSetOpen(null), null),
+            ("viewer", new FavoriteSetOpen("pets", Slides: true), null),
+        ], windows.Opened);
+        Assert.Equal([a], _shotsShown);   // the viewer's quiet opener for one picture
+    }
+
+    /// <summary>Over a reply the window opens at once with the pane still up, nothing left for the reply's end.</summary>
+    [Fact]
+    public async Task ThePanesWindows_UnderAReply_OpenAtOnce()
+    {
+        var (a, _) = TwoPets();
+        new PictureFavorites(_settings.ProfileDirectory).FillFingerprints(CancellationToken.None);
+        using var windows = new FavoritesWindows();
+        MidTurnHeldFixture(async ct =>
+        {
+            PushLine("/favorites");
+            await UntilAsync(() => Output.Contains(FavoritesText.AttachButton, StringComparison.Ordinal), ct);
+            Scripted().Push(Keys.Alt('v'), Keys.Enter, Keys.Enter);
+            await UntilAsync(() => _shotsShown.Count == 1, ct);
+            Scripted().Push(Keys.Escape);
+        });
+
+        string output = await RunAsync();
+
+        Assert.Equal([("viewer", new FavoriteSetOpen(null, Quiet: true), null)], windows.Opened);
+        Assert.Equal([a], _shotsShown);
+        Assert.DoesNotContain(FavoritesText.AfterTheReply, output);
+        Assert.DoesNotContain(ChatScreen.CancelledNotice, output);
     }
 
     /// <summary>The pane's set copy asks, and a yes copies into the working folder it named; a typed <c>/favorites copy</c> never asks (2026-12-19).</summary>

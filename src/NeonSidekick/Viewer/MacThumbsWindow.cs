@@ -24,31 +24,31 @@ internal static class MacThumbsWindows
     private static volatile MacThumbsWindow? s_open;   // set on the main thread; read elsewhere only to choose a post over a wait
     private static int s_registered;
 
-    /// <summary>The browser on <paramref name="folder"/> with <paramref name="select"/> selected: opened, or the open one pointed at it and brought forward.</summary>
-    public static void Open(string folder, string? select)
+    /// <summary>The browser on <paramref name="folder"/> with <paramref name="select"/> selected: opened, or the open one pointed at it and brought forward, without the keyboard when <paramref name="activate"/> is false.</summary>
+    public static void Open(string folder, string? select, bool activate)
     {
         RegisterEnd();
-        if (s_open is { Alive: true } && AppKitHost.Post(() => OpenOnMain(folder, select)))
+        if (s_open is { Alive: true } && AppKitHost.Post(() => OpenOnMain(folder, select, activate)))
         {
             return;
         }
 
-        if (!AppKitHost.Invoke(() => OpenOnMain(folder, select), out _))
+        if (!AppKitHost.Invoke(() => OpenOnMain(folder, select, activate), out _))
         {
             throw new InvalidOperationException("the window did not start");
         }
     }
 
-    private static bool OpenOnMain(string folder, string? select)
+    private static bool OpenOnMain(string folder, string? select, bool activate)
     {
         if (s_open is { Alive: true } open)
         {
-            open.Retarget(folder, select);
+            open.Retarget(folder, select, activate);
             return true;
         }
 
         var window = new MacThumbsWindow();
-        window.Start(folder, select);
+        window.Start(folder, select, activate);
         s_open = window;
         return true;
     }
@@ -220,15 +220,15 @@ internal sealed class MacThumbsWindow : AppKitWindow
 
     protected override Action<int, int>? Placed => ThumbsWindow.Placed;
 
-    /// <summary>The window made and brought forward on <paramref name="folder"/>, <paramref name="select"/> selected.</summary>
-    public void Start(string folder, string? select)
+    /// <summary>The window made and brought forward on <paramref name="folder"/>, <paramref name="select"/> selected; without the keyboard when <paramref name="activate"/> is false.</summary>
+    public void Start(string folder, string? select, bool activate)
     {
         Create(DefaultWidth, DefaultHeight, ThumbsWindow.Position, drawn: true);
         MeasureFont();
         ApplyStyle();
         Show(folder);
         Select(select);
-        ShowWindow(activate: true);
+        ShowWindow(activate);
         DiagnosticLog.Info("Viewer", $"Thumbnail browser opened on {folder}.");
     }
 
@@ -242,7 +242,7 @@ internal sealed class MacThumbsWindow : AppKitWindow
         MeasureFont();
         ApplyStyle();
         ShowSet(set.Category, set.Select);
-        ShowWindow(activate: true);
+        ShowWindow(activate: !set.Quiet);
         DiagnosticLog.Info("Viewer", $"Thumbnail browser opened on {_state.Folder}.");
     }
 
@@ -251,11 +251,11 @@ internal sealed class MacThumbsWindow : AppKitWindow
     {
         ShowSet(set.Category, set.Select);
         ApplyStyle();
-        ShowWindow(activate: true);
+        ShowWindow(activate: !set.Quiet);
     }
 
     /// <summary>Pointed at <paramref name="folder"/> (<paramref name="select"/> selected) and brought forward.</summary>
-    public void Retarget(string folder, string? select)
+    public void Retarget(string folder, string? select, bool activate)
     {
         if (!string.Equals(folder, _state.Folder, StringComparison.OrdinalIgnoreCase))
         {
@@ -264,7 +264,7 @@ internal sealed class MacThumbsWindow : AppKitWindow
 
         Select(select);
         ApplyStyle();
-        ShowWindow(activate: true);
+        ShowWindow(activate);
     }
 
     /// <summary>The viewer's or the strip's picture: on this folder only, never brought forward, never told back.</summary>

@@ -182,7 +182,7 @@ internal sealed partial class ChatScreen
     /// <para>Later on 2026-09-27 (the user's picks): "refused" became <see cref="MidTurnClass.Deferred"/> — the line runs when the
     /// reply ends instead of being dropped (so <c>/learn</c> reflects on the reply it waited for); <c>/window</c> and the bare
     /// <c>/cwd</c> are quick notices; <c>/tree</c> and <c>/vault</c> are panes (the info pane, never the transcript the turn
-    /// owns); <c>/cmdcopy</c> and the three prompt files' words (<c>/usage persona</c> and its siblings since 2026-10-09) are panes — they write another profile or a file the running
+    /// owns); <c>/cmdcopy</c> and the three prompt files' words (<c>/profile persona</c> and its siblings, by the string form) are panes — they write another profile or a file the running
     /// turn's prompt was built from already, and ask their yes/no on the pane. <c>/keycopy</c> (2026-09-28) was one the same
     /// way, and <c>/srvcopy</c>, until all three became <c>/profile push|pull</c>'s sections on 2026-10-09: deferred with
     /// <c>/profile</c> since (a pull changes the loaded profile, which must wait for the reply). <c>/perfbar</c> (later on 2026-09-29) is quick: display only.</para>
@@ -259,6 +259,11 @@ internal sealed partial class ChatScreen
         // Bare /compact auto lands on its row over the reply (2026-12-09, Item #22); its set and the compact wait, by the default arm.
         SlashCommand.Compact when CompactArgs.Parse(args) is CompactArgs.AutoLand => MidTurnClass.Pane,
         SlashCommand.Usage when UsageText.IsSysprompt(args) => MidTurnClass.Deferred,
+        SlashCommand.Profile when IsPromptFileWord(args) => MidTurnClass.Pane,   // 2026-12-19: the prompt files' editors, /usage's until then; every other /profile waits
+        // The bare /stt destination and /stt pttkey (2026-12-19): the first's picker over the reply; the second's when it ends, since a new key
+        // reconnects voice, which the settings pane refuses under one. With a value both are quick, as the rest of /stt.
+        SlashCommand.Voice when IsSttWordAlone(args, SttDestinationWord) => MidTurnClass.Pane,
+        SlashCommand.Voice when IsSttWordAlone(args, SttPttKeyWord) => MidTurnClass.Deferred,
         // 2026-11-04, review P7-1: it hashes for seconds under a pane Esc can close, and a Quick command runs through Post, which isn't built to read a pane's keys.
         SlashCommand.Update when string.Equals(args.Trim(), Updates.UpdateText.RollbackWord, StringComparison.OrdinalIgnoreCase) => MidTurnClass.Pane,
         SlashCommand.Camera when Camera.CameraCommand.Parse(args).Verb == Camera.CameraVerb.Purge => MidTurnClass.Deferred,
@@ -609,10 +614,18 @@ internal sealed partial class ChatScreen
             case SlashCommand.Help:
                 await _info.ShowAsync(InfoPane.Title, HelpTabs(), 0, cancellationToken).ConfigureAwait(false);
                 break;
-            case SlashCommand.Usage when UsageText.IsPromptFileWord(args):
-                // /usage persona|operata|vocalia (2026-12-12, /sys's from 2026-10-09; /persona and its siblings until then, panes the same way): a file the
-                // running turn's prompt was read from already; the yes/no is a pane and every line goes through the flow sink.
+            case SlashCommand.Profile:
+                // /profile persona|operata|vocalia alone reach here (2026-12-19, /usage's until then; MidTurnPolicy's string form): a file the running
+                // turn's prompt was read from already; the yes/no is a pane and every line goes through the flow sink.
                 await HandlePromptFilesAsync(args, cancellationToken).ConfigureAwait(false);
+                break;
+            case SlashCommand.Voice:
+                // The bare /stt destination alone reaches here (2026-12-19): its picker over the reply, read at each listen, so nothing reconnects.
+                {
+                    var reply = Reply;
+                    HandOver(reply, await PickSttSettingAsync(SettingsField.SttDestination, reply, cancellationToken).ConfigureAwait(false));
+                }
+
                 break;
             case SlashCommand.Usage when UsageTab(args) is { } usageTab:
                 await ShowUsagePaneAsync(usageTab, Reply, cancellationToken).ConfigureAwait(false);

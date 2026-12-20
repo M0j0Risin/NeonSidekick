@@ -201,7 +201,7 @@ public sealed class ModelStatsTests : IDisposable
         Assert.Equal([UsageText.ModelsEmpty], UsageText.ModelsRows([], logging: true, 120).Select(r => r.Text));
     }
 
-    /// <summary>The model in use marks its row's shown name, by any case, and only that row (2026-11-30, the user's ask); null or an unlisted model marks none.</summary>
+    /// <summary>The model in use marks its row, by any case, and only that row (2026-11-30, the user's ask); null or an unlisted model marks none.</summary>
     [Fact]
     public void TheModelInUse_MarksItsRow_ByAnyCase_AndOnlyIt()
     {
@@ -212,12 +212,11 @@ public sealed class ModelStatsTests : IDisposable
         };
 
         var rows = UsageText.ModelsRows(stats, logging: true, 120, current: "qwen3");
-        var marked = Assert.Single(rows, r => r.Marked is not null);
-        Assert.Equal("Qwen3", marked.Marked);
+        var marked = Assert.Single(rows, r => r.Marked);
         Assert.StartsWith("Qwen3 ", marked.Text, StringComparison.Ordinal);
-        Assert.DoesNotContain(UsageText.ModelsRows(stats, logging: true, 120), r => r.Marked is not null);
-        Assert.DoesNotContain(UsageText.ModelsRows(stats, logging: true, 120, current: "llama"), r => r.Marked is not null);
-        Assert.Single(UsageText.ModelsRows([stats[0]], logging: true, 120, current: "QWEN3"), r => r.Marked is not null);   // marked even alone
+        Assert.DoesNotContain(UsageText.ModelsRows(stats, logging: true, 120), r => r.Marked);
+        Assert.DoesNotContain(UsageText.ModelsRows(stats, logging: true, 120, current: "llama"), r => r.Marked);
+        Assert.Single(UsageText.ModelsRows([stats[0]], logging: true, 120, current: "QWEN3"), r => r.Marked);   // marked even alone
     }
 
     /// <summary>The side-turn test (2026-11-23): only what SideTurnModel writes, never a model served under its path.</summary>

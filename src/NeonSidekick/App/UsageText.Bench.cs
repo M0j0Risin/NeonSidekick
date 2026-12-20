@@ -149,7 +149,7 @@ public static partial class UsageText
     /// <summary>
     /// The Prompt tab's edit button (2026-12-12, the user's ask: <c>/sys</c> folded into <c>/usage</c>): it opens <c>persona.md</c> in your editor,
     /// then the tab comes back built from it. Always drawn. Pinned. The rules and voice files' buttons (✏️ rules, ✏️ voice) went the same day, the
-    /// user's call: those files are for advanced users, through <c>/usage operata</c> and <c>/usage vocalia</c>.
+    /// user's call: those files are for advanced users, through <c>/profile operata</c> and <c>/profile vocalia</c>.
     /// </summary>
     /// <remarks>🎭 since 2026-12-19 (the user's ask; ✏️ until then).</remarks>
     public const string PromptPersonaButton = PersonaGlyph + " persona";
@@ -164,7 +164,7 @@ public static partial class UsageText
     public const string PromptEditKeys = "Alt + p persona";
 
     /// <summary>
-    /// The Prompt tab's second button (2026-12-19, the user's ask; the Web UI pane's title and glyph for the same act): <c>/usage persona reset</c> as
+    /// The Prompt tab's second button (2026-12-19, the user's ask; the Web UI pane's title and glyph for the same act): <c>/profile persona reset</c> as
     /// typed, its question included. Drawn only while the loaded profile has a <c>persona.md</c>. Pinned.
     /// </summary>
     public const string PromptResetButton = "↺ reset";

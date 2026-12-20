@@ -161,6 +161,8 @@ public sealed class WebCommandsTests
     [InlineData("/tts", WebCommandKind.Refused)]
     [InlineData("/ask", WebCommandKind.Refused)]   // 2026-11-29: a flip from a phone is a guess, so the page says which
     [InlineData("/stt wake on", WebCommandKind.Refused)]
+    [InlineData("/stt destination draft", WebCommandKind.Refused)]   // 2026-12-19
+    [InlineData("/stt pttkey", WebCommandKind.Refused)]
     [InlineData("/memory", WebCommandKind.Refused)]
     [InlineData("/memory forget", WebCommandKind.Refused)]
     [InlineData("/memory on", WebCommandKind.Refused)]   // read-write's alias until 2026-11-20: the pane's pointer now, as any unknown word
@@ -226,8 +228,8 @@ public sealed class WebCommandsTests
     [InlineData("/usage sessions purge 3", WebCommandKind.Refused)]
     [InlineData("/usage bench", WebCommandKind.Refused)]
     [InlineData("/usage database", WebCommandKind.Refused)]   // 2026-12-06: the Database tab, the pane's as /usage is
-    [InlineData("/usage persona", WebCommandKind.Refused)]   // 2026-12-12: /sys's file forms, under /usage since; an editor on the PC
-    [InlineData("/usage operata reset", WebCommandKind.Refused)]
+    [InlineData("/profile persona", WebCommandKind.Refused)]   // /sys's file forms, under /usage from 2026-12-12 and /profile since 2026-12-19; an editor on the PC
+    [InlineData("/profile operata reset", WebCommandKind.Refused)]
     [InlineData("/sys persona", WebCommandKind.Refused)]   // unknown since 2026-12-12
     [InlineData("/skills", WebCommandKind.Refused)]
     [InlineData("/youtube", WebCommandKind.Refused)]

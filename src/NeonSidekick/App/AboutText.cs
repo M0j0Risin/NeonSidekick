@@ -235,12 +235,12 @@ public static class AboutText
 
     // ── The lines ───────────────────────────────────────────────────────────
 
-    /// <summary><c>NeonSidekick 0.2.0</c>.</summary>
+    /// <summary><c>NeonSidekick v0.2.0</c>, the <c>v</c> as the header has it (2026-12-19, the user's ask).</summary>
     public static string TitleLine(AboutFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
         // The commit beside the version since 2026-12-15 (the user's ask): builds between releases all say the same version.
-        return SidekickApp.Name + " " + facts.Version + (facts.Commit.Length > 0 ? " (" + facts.Commit + ")" : "");
+        return SidekickApp.Name + " v" + facts.Version + (facts.Commit.Length > 0 ? " (" + facts.Commit + ")" : "");
     }
 
     /// <summary><c>© 2026 Christopher Nelson · GNU GPL v3 (the Licence tab)</c>.</summary>

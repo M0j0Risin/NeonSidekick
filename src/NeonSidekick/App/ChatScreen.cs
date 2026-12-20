@@ -485,8 +485,23 @@ internal sealed partial class ChatScreen
     public const string ServerSearchLabel = "looking for LLM servers";
     public const string TurnFailedPrefix = "Turn failed: ";
     public const string TtsUsageError = "/tts takes on or off, or nothing to toggle.";
-    public const string VoiceUsageError = "/stt takes on or off, or nothing to toggle; or wake or interrupt, each with on or off.";
+    public const string VoiceUsageError = "/stt takes on or off, or nothing to toggle; wake or interrupt, each with on or off; destination with chat or draft; or pttkey with a key.";
     public const string VoiceOffHint = NoticeGlyphs.Stt + "Voice input is off; /stt turns it on.";
+    /// <summary>A value <c>/stt destination</c> doesn't know (2026-12-19). Pinned.</summary>
+    public static readonly string SttDestinationUsageError = "/stt destination takes " + string.Join(" or ", SttDestinationMode.Names) + ", or nothing to pick.";
+
+    /// <summary>A key <c>/stt pttkey</c> doesn't offer, with those it does (2026-12-19).</summary>
+    public static readonly string SttPttKeyUsageError = "/stt pttkey takes one of " + string.Join(", ", SettingsMenu.PushToTalkKeys) + ", or nothing to pick.";
+
+    /// <summary>After <c>/stt destination &lt;value&gt;</c>: what speech does now. Pinned.</summary>
+    public static string SttDestinationNotice(string name) => NoticeGlyphs.Stt + "STT destination " + name + ": " + SttDestinationMode.Describe(name) + ".";
+
+    /// <summary>After <c>/stt pttkey &lt;key&gt;</c> with voice input off: nothing to reconnect. Pinned.</summary>
+    public static string SttPttKeyNeedsVoiceNotice(ConsoleKey key) => NoticeGlyphs.Stt + "Push-to-talk key " + key + "; it works once voice input is on (/stt).";
+
+    /// <summary>After <c>/stt pttkey &lt;key&gt;</c> under a reply, or the embedded model's load: the reconnect it needs follows. Pinned.</summary>
+    public static string SttPttKeyDeferredNotice(ConsoleKey key, bool load) => "(" + NoticeGlyphs.Stt + "push-to-talk key " + key + " — works when " + (load ? "the load ends" : "this reply ends") + ")";
+
     public const string WakeUsageError = "/stt wake takes on or off, or nothing to toggle.";
     public const string WakeOnNeedsVoiceNotice = NoticeGlyphs.Wake + "Wake word on; it listens once voice input is on (/stt).";
     public const string WakeOffNotice = NoticeGlyphs.Wake + "Wake word off.";
@@ -508,7 +523,7 @@ internal sealed partial class ChatScreen
     public const string FindNeedsPaneNotice = "/find needs the interactive screen.";
     /// <summary><c>/profile</c>'s usage line. The section words were listed in it until 2026-10-25, when five more made it too long for one line;
     /// the completion and <c>/help</c> name them (<see cref="ProfileSectionWords"/>).</summary>
-    public const string ProfileUsageError = "/profile takes nothing (pick), a name, add <name> [--default|--root], delete <name>, rename <name> <new-name>, reset [name], push|pull [section] <name> [overwrite], edit or reload.";
+    public const string ProfileUsageError = "/profile takes nothing (pick), a name, add <name> [--default|--root], delete <name>, rename <name> <new-name>, reset [name], push|pull [section] <name> [overwrite], edit, reload, persona, operata or vocalia.";
 
     // The /loop words and lines (2026-09-21, the user's ask). Pinned.
     public const string LoopInfiniteWord = "infinite";
@@ -1401,7 +1416,7 @@ internal sealed partial class ChatScreen
 
     /// <param name="effective">The settings in force (flags over variables over the file), read fresh on every connect and turn.</param>
     /// <param name="overriddenBy">For the menus: the variable or flag that outranks a saved field, or null.</param>
-    /// <param name="openFile">Opens a file in an external editor without waiting for it; <c>/usage persona</c>, <c>/usage operata</c> and <c>/usage vocalia</c> call it with the file's path. The app passes <see cref="PersonaFile.OpenInEditor"/>; tests record the call. A throw is reported as an error line.</param>
+    /// <param name="openFile">Opens a file in an external editor without waiting for it; <c>/profile persona</c>, <c>/profile operata</c> and <c>/profile vocalia</c> call it with the file's path. The app passes <see cref="PersonaFile.OpenInEditor"/>; tests record the call. A throw is reported as an error line.</param>
     /// <param name="renderScreen">Wipes the terminal and draws the start-of-app view (the banner) on the console it is given; <c>/clear</c> calls it with the pane, so the rows are counted. The screen never draws the banner itself.</param>
     /// <param name="time">The clock the clock tools, the timers and the pane's tick read; tests pass a manual one.</param>
     /// <param name="geometry">Where the console's cursor is, for the bottom pane; null (tests, a redirected console) draws the input line where the transcript ends.</param>
@@ -3977,11 +3992,11 @@ internal sealed partial class ChatScreen
                 new(SystemPromptSummary.PromptTabTitle, () => SystemPromptSummary.PromptTab(SystemPromptFacts()))
                 {
                     // The persona file (2026-12-12, the user's ask: /sys folded in): it opens in your editor, then the tab comes back. The rules and voice
-                    // files' buttons went the same day (the user's call): /usage operata and /usage vocalia, for advanced users.
+                    // files' buttons went the same day (the user's call): /profile operata and /profile vocalia, for advanced users.
                     Buttons =
                     [
                         UsagePromptEditButton(UsageText.PromptPersonaButton, UsageText.PromptPersonaKey, SysPersonaWord),
-                        // Back to the default persona (2026-12-19, the user's ask), as /usage persona reset typed, while there is a file to remove.
+                        // Back to the default persona (2026-12-19, the user's ask), as /profile persona reset typed, while there is a file to remove.
                         UsagePromptEditButton(UsageText.PromptResetButton, UsageText.PromptResetKey, SysPersonaWord + " " + ResetWord, personaFile),
                     ],
                     HintPart = personaFile ? UsageText.PromptEditResetKeys : UsageText.PromptEditKeys,
@@ -6266,7 +6281,8 @@ internal sealed partial class ChatScreen
         bool AdvisorPane = false, Func<IReadOnlyList<CompletionItem>>? AuditCommits = null, Func<IReadOnlyList<Bench.BenchRun>>? BenchRuns = null,
         bool GlobalCommandsOff = false, Func<string, IReadOnlyList<CompletionItem>>? Favorites = null,
         Func<IReadOnlyList<CompletionItem>>? Commands = null, bool GlobalSkillsOff = false, Func<string, IReadOnlyList<CompletionItem>>? Shell = null,
-         bool ComfyTry = true);   // 2026-12-13: /comfy doctor --try offered after doctor, never on the page (it refuses it)
+         bool ComfyTry = true,   // 2026-12-13: /comfy doctor --try offered after doctor, never on the page (it refuses it)
+         string? PushToTalkKey = null);   // 2026-12-19: /stt pttkey's key in use; null reads as the default
 
     /// <summary>The note beside <c>on</c> / <c>off</c> on a switch's list: what the switch is. Pinned.</summary>
     public static string SwitchSubject(SlashCommand command) => command switch
@@ -6292,6 +6308,35 @@ internal sealed partial class ChatScreen
     /// <inheritdoc cref="SttWakeWord"/>
     public const string SttInterruptSubject = "the wake word interrupt";
 
+    /// <summary><c>/stt destination [chat|draft]</c> (2026-12-19, the user's ask): <c>STT destination</c>, its picker with nothing after it. Pinned.</summary>
+    public const string SttDestinationWord = "destination";
+
+    /// <summary><c>/stt pttkey [&lt;key&gt;]</c> (2026-12-19, the user's ask): <c>STT push-to-talk key</c>, its picker with nothing after it. Pinned.</summary>
+    public const string SttPttKeyWord = "pttkey";
+
+    /// <summary>The completion's notes beside the two words, and beside <c>pttkey</c>'s default and saved keys. Pinned.</summary>
+    public const string SttDestinationNote = "where what you say goes";
+
+    /// <inheritdoc cref="SttDestinationNote"/>
+    public const string SttPttKeyNote = "the key that records";
+
+    /// <inheritdoc cref="SttDestinationNote"/>
+    public const string PttKeyDefaultNote = "the default";
+
+    /// <inheritdoc cref="SttDestinationNote"/>
+    public const string PttKeyInUseNote = "in use";
+
+    /// <summary>Whether <paramref name="args"/> is <paramref name="word"/> with nothing after it (any case). Pure.</summary>
+    private static bool IsSttWordAlone(string args, string word) => string.Equals((args ?? "").Trim(), word, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The keys <c>/stt pttkey </c> offers, in the picker's order: the default and the one in use noted (an unknown saved name is the default, as voice reads it).</summary>
+    private static IEnumerable<CompletionItem> PttKeyItems(string head, string? saved)
+    {
+        var inUse = SettingsMenu.PushToTalkKeyNamed(saved) ?? ConsoleKey.F4;
+        return SettingsMenu.PushToTalkKeys.Select(key => new CompletionItem(head + key,
+            string.Join(", ", new[] { key == ConsoleKey.F4 ? PttKeyDefaultNote : "", key == inUse ? PttKeyInUseNote : "" }.Where(note => note.Length > 0))));
+    }
+
     /// <summary><c>/stt</c>'s words with their switches' subjects, in the completion's order.</summary>
     private static readonly (string Word, string Subject)[] SttWords = [(SttWakeWord, SttWakeSubject), (SttInterruptWord, SttInterruptSubject)];
 
@@ -6307,11 +6352,14 @@ internal sealed partial class ChatScreen
         new("add", "add a profile: /profile add <name> [--default|--root]"),
         new("delete", "delete a profile: /profile delete <name>"),
         new("edit", "open this profile's profile.json in your editor: /profile edit"),
+        new(SysOperataWord, SysFileNote(OperataFile.FileName)),   // the three prompt files 2026-12-19 (/usage's until then)
+        new(SysPersonaWord, SysFileNote(PersonaFile.FileName)),
         new(PullWord, "copy another profile's settings, or one section, into this one: /profile pull [section] <name>"),
         new(PushWord, "copy this profile's settings, or one section, into another: /profile push [section] <name>"),
         new("reload", "read this profile's profile.json back from disk: /profile reload"),
         new("rename", "rename a profile: /profile rename <name> <new-name>"),
         new("reset", "reset a profile to the defaults, keeping URLs, paths, keys and avatars: /profile reset [name] [--all]"),
+        new(SysVocaliaWord, SysFileNote(VocaliaFile.FileName)),
     ];
 
     /// <summary>The note on <c>overwrite</c> after a list section's name (2026-10-09; <c>/cmdcopy</c>'s overwrite note until then). Pinned.</summary>
@@ -6462,8 +6510,8 @@ internal sealed partial class ChatScreen
 
 
     /// <summary>
-    /// <c>/usage</c>'s prompt-file words' argument lists (2026-12-12, <c>/sys</c>'s from 2026-10-09 until then): after a file's word and a space, its
-    /// reset (and the persona's template word, then the templates), each item the line after <c>/usage </c>; null when the text starts with no file's word.
+    /// <c>/profile</c>'s prompt-file words' argument lists (2026-12-19, <c>/usage</c>'s until then): after a file's word and a space, its
+    /// reset (and the persona's template word, then the templates), each item the line after <c>/profile </c>; null when the text starts with no file's word.
     /// </summary>
     private static List<CompletionItem>? PromptFileArguments(string argText, ArgumentSources sources)
     {
@@ -6553,10 +6601,25 @@ internal sealed partial class ChatScreen
                     }
                 }
 
+                // destination and pttkey with their values (2026-12-19).
+                string destinationHead = SttDestinationWord + " ";
+                if (argText.StartsWith(destinationHead, StringComparison.OrdinalIgnoreCase))
+                {
+                    return MentionCompleter.Matches([.. SttDestinationMode.Names.Select(name => new CompletionItem(destinationHead + name, SttDestinationMode.Describe(name)))], argText);
+                }
+
+                string keyHead = SttPttKeyWord + " ";
+                if (argText.StartsWith(keyHead, StringComparison.OrdinalIgnoreCase))
+                {
+                    return MentionCompleter.Matches([.. PttKeyItems(keyHead, sources.PushToTalkKey)], argText);
+                }
+
                 string voice = SwitchSubject(kind);
                 return argText.Contains(' ', StringComparison.Ordinal)
                     ? []
-                    : MentionCompleter.Matches([new("on", voice + " on"), new("off", voice + " off"), .. SttWords.Select(w => new CompletionItem(w.Word, w.Subject))], argText);
+                    : MentionCompleter.Matches(
+                        [new("on", voice + " on"), new("off", voice + " off"), .. SttWords.Select(w => new CompletionItem(w.Word, w.Subject)), new(SttDestinationWord, SttDestinationNote), new(SttPttKeyWord, SttPttKeyNote)],
+                        argText);
             }
 
             case SlashCommand.Tts:
@@ -6733,11 +6796,6 @@ internal sealed partial class ChatScreen
                 // sysprompt (2026-11-23) after them, then to= once the word and a space are typed (conversation gone since 2026-12-15, the user's ask).
                 // sessions (2026-12-04) after context: once the word and a space are typed, /sessions' own list, the line kept /usage sessions …
                 // (SubCommandHead, above the switch, since 2026-12-14).
-                if (PromptFileArguments(argText, sources) is { } fileArguments)
-                {
-                    return fileArguments;   // persona, operata and vocalia (2026-12-12, /sys's until then)
-                }
-
                 if (argText.StartsWith(UsageText.SyspromptWord + " ", StringComparison.OrdinalIgnoreCase))
                 {
                     string sysprompt = UsageText.SyspromptWord + " ";
@@ -6759,9 +6817,6 @@ internal sealed partial class ChatScreen
                     new CompletionItem(UsageText.MemoryWord, UsageText.MemoryWordNote),   // 2026-11-28, Item #9
                     new CompletionItem(UsageText.ProjectWord, UsageText.ProjectWordNote),   // 2026-11-28, Item #18
                     new CompletionItem(UsageText.SyspromptWord, UsageText.SyspromptWordNote),   // 2026-11-23
-                    new CompletionItem(SysPersonaWord, SysFileNote(PersonaFile.FileName)),   // 2026-12-12, the three files /sys edited until then
-                    new CompletionItem(SysOperataWord, SysFileNote(OperataFile.FileName)),
-                    new CompletionItem(SysVocaliaWord, SysFileNote(VocaliaFile.FileName)),
                 ], argText);
 
             case SlashCommand.Header:
@@ -6776,6 +6831,11 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Profile:
             {
+                if (PromptFileArguments(argText, sources) is { } fileArguments)
+                {
+                    return fileArguments;   // persona, operata and vocalia (2026-12-19, /usage's until then)
+                }
+
                 foreach (var verb in ProfileVerbs)
                 {
                     if (verb.Text == "add" && argText.StartsWith("add ", StringComparison.OrdinalIgnoreCase)
@@ -6787,9 +6847,9 @@ internal sealed partial class ChatScreen
                             argText);
                     }
 
-                    if (verb.Text is "add" or "edit" or "reload")
+                    if (verb.Text is "add" or "edit" or "reload" or SysPersonaWord or SysOperataWord or SysVocaliaWord)
                     {
-                        // No name follows: a new one is free text, edit and reload take none.
+                        // No name follows: a new one is free text, edit and reload take none, and a prompt file's own words were listed above.
                         continue;
                     }
 
@@ -7750,6 +7810,7 @@ internal sealed partial class ChatScreen
             GlobalCommandsOff: !CustomCommandRoots.For(_settings).GlobalOn,   // /commands new|save without --global while the switch is off (2026-11-29)
             GlobalSkillsOff: !_skillRoots().GlobalOn,   // /skills new without --global while Global skills is off (2026-11-30, Item #27)
             BenchRuns: BenchCompletionRuns,   // /bench forget's models and levels (2026-11-28), read once a change (2026-11-29, #65)
+            PushToTalkKey: _effective().SttPushToTalkKey,   // /stt pttkey's key in use (2026-12-19)
             Commands: CommandChoices);   // /timer … -- /<command> (2026-11-29): the bare / list's commands
         return ArgumentPaths(command, argText, sources) is { } paths
             ? new ArgumentList([], paths.Paths, paths.Truncated)
@@ -8229,7 +8290,7 @@ internal sealed partial class ChatScreen
     /// <c>/log</c> (2026-10-02, the user's ask): the log window — the run's diagnostic lines in memory, following the newest
     /// (<see cref="Viewer.LogWindow"/>) — opened, or brought forward when it is open; in any run, <c>--log</c> or not.
     /// <c>/log file</c> is what <c>/log</c> was from 2026-09-22: the <c>--log</c> file in the editor Windows associates with
-    /// it, through the same opener as <c>/usage persona</c> — no wait, the file keeps growing while it is read (the sink shares it
+    /// it, through the same opener as <c>/profile persona</c> — no wait, the file keeps growing while it is read (the sink shares it
     /// for reading and flushes per line) — and without <c>--log</c> there is no file to open. Quick under a reply, as
     /// <c>/explore</c> is: the window has its own thread. <c>/log path</c> (2026-10-11, the user's ask) puts the
     /// <c>--log</c> file's path on the clipboard with <c>/copy</c>'s writer, missing file or not: a path is harmless to copy.
@@ -9864,34 +9925,34 @@ internal sealed partial class ChatScreen
     /// <summary>Under the rule <c>/new</c> draws: the conversation is forgotten, the transcript stays. Pinned; headless prints it too.</summary>
     public const string NewConversationNotice = "(new conversation)";
 
-    /// <summary>After <c>/usage persona</c> (<c>/persona</c> until 2026-10-09) opened an existing file. Pinned.</summary>
+    /// <summary>After <c>/profile persona</c> (<c>/persona</c> until 2026-10-09) opened an existing file. Pinned.</summary>
     public const string PersonaOpenedNotice = "(" + NoticeGlyphs.Profile + "opened persona.md in your editor; save it and the next reply uses it)";
 
-    /// <summary>After <c>/usage persona</c> created the file with the default persona and opened it. Pinned.</summary>
-    public const string PersonaCreatedNotice = "(" + NoticeGlyphs.Profile + "created persona.md with the default persona and opened it in your editor; edit it, save, and the next reply uses it; /usage persona reset goes back to the default)";
+    /// <summary>After <c>/profile persona</c> created the file with the default persona and opened it. Pinned.</summary>
+    public const string PersonaCreatedNotice = "(" + NoticeGlyphs.Profile + "created persona.md with the default persona and opened it in your editor; edit it, save, and the next reply uses it; /profile persona reset goes back to the default)";
 
     public static string PersonaOpenFailedError(string detail) => $"Could not open persona.md: {detail}";
 
-    /// <summary>After <c>/usage operata</c> (<c>/operata</c> until 2026-10-09) opened an existing file. Pinned.</summary>
+    /// <summary>After <c>/profile operata</c> (<c>/operata</c> until 2026-10-09) opened an existing file. Pinned.</summary>
     public const string OperataOpenedNotice = "(" + NoticeGlyphs.Operata + "opened operata.md in your editor; save it and the next reply uses it)";
 
     /// <summary>
-    /// After <c>/usage operata</c> created the file with the operating rules in use now (<see cref="CurrentOperatingRules"/>, 2026-10-04) and
+    /// After <c>/profile operata</c> created the file with the operating rules in use now (<see cref="CurrentOperatingRules"/>, 2026-10-04) and
     /// opened it; it says the file stands as written from here, since a tool switched later no longer changes its sentences. Pinned.
     /// </summary>
-    public const string OperataCreatedNotice = "(" + NoticeGlyphs.Operata + "created operata.md with the rules in use now, tool sentences included, and opened it in your editor. From now on it is used as written: edit and save it, and the next reply uses it; /usage operata reset goes back to the default)";
+    public const string OperataCreatedNotice = "(" + NoticeGlyphs.Operata + "created operata.md with the rules in use now, tool sentences included, and opened it in your editor. From now on it is used as written: edit and save it, and the next reply uses it; /profile operata reset goes back to the default)";
 
     public static string OperataOpenFailedError(string detail) => $"Could not open operata.md: {detail}";
 
-    /// <summary>After <c>/usage vocalia</c> (<c>/vocalia</c> until 2026-10-09) opened an existing file. Pinned.</summary>
+    /// <summary>After <c>/profile vocalia</c> (<c>/vocalia</c> until 2026-10-09) opened an existing file. Pinned.</summary>
     public const string VocaliaOpenedNotice = "(" + NoticeGlyphs.Vocalia + "opened vocalia.md in your editor; save it and the next spoken reply uses it)";
 
-    /// <summary>After <c>/usage vocalia</c> created the file, empty since 2026-10-03 (there is no default voice directive), and opened it. Pinned.</summary>
-    public const string VocaliaCreatedNotice = "(" + NoticeGlyphs.Vocalia + "created an empty vocalia.md and opened it in your editor; write the voice directive, save, and the next spoken reply uses it; /usage vocalia reset removes it)";
+    /// <summary>After <c>/profile vocalia</c> created the file, empty since 2026-10-03 (there is no default voice directive), and opened it. Pinned.</summary>
+    public const string VocaliaCreatedNotice = "(" + NoticeGlyphs.Vocalia + "created an empty vocalia.md and opened it in your editor; write the voice directive, save, and the next spoken reply uses it; /profile vocalia reset removes it)";
 
     public static string VocaliaOpenFailedError(string detail) => $"Could not open vocalia.md: {detail}";
 
-    /// <summary>The word after <c>/usage persona</c>, <c>/usage operata</c> or <c>/usage vocalia</c> (the bare words until 2026-10-09) that removes the file (2026-09-16).</summary>
+    /// <summary>The word after <c>/profile persona</c>, <c>/profile operata</c> or <c>/profile vocalia</c> (the bare words until 2026-10-09) that removes the file (2026-09-16).</summary>
     public const string ResetWord = "reset";
 
     /// <summary>The usage line for a prompt-file command with words other than <see cref="ResetWord"/> (<c>copy &lt;profile&gt; [force]</c> until 2026-10-10). Pinned.</summary>
@@ -9933,7 +9994,7 @@ internal sealed partial class ChatScreen
 
     public static string PromptFileCopyFailedError(string fileName, string detail) => $"Could not copy {fileName}: {detail}";
 
-    /// <summary>The question before a <c>/usage persona reset</c> (the yes/no pane's title; <see cref="TypedConfirm"/> where menus cannot open); <c>y</c> or <c>yes</c> removes, anything else keeps. <paramref name="inUse"/> here and in the notices around it is <see cref="PromptFile.DefaultInUse"/> (<c>the default persona</c>, <c>no voice directive</c> since 2026-10-03). Pinned.</summary>
+    /// <summary>The question before a <c>/profile persona reset</c> (the yes/no pane's title; <see cref="TypedConfirm"/> where menus cannot open); <c>y</c> or <c>yes</c> removes, anything else keeps. <paramref name="inUse"/> here and in the notices around it is <see cref="PromptFile.DefaultInUse"/> (<c>the default persona</c>, <c>no voice directive</c> since 2026-10-03). Pinned.</summary>
     public static string PromptFileResetPrompt(string fileName, string inUse) => $"{NoticeGlyphs.PromptFile(fileName)}Remove {fileName} and go back to {inUse}?";
 
     /// <summary>The notice after the file went; <paramref name="spoken"/> for the voice directive, which only a spoken reply carries. Pinned.</summary>
@@ -9945,12 +10006,12 @@ internal sealed partial class ChatScreen
     public static string PromptFileResetFailedError(string fileName, string detail) => $"Could not remove {fileName}: {detail}";
 
     /// <summary>
-    /// <c>/usage persona</c>, <c>/usage operata</c> and <c>/usage vocalia</c> (the bare words until 2026-10-09) with their argument: nothing opens the
+    /// <c>/profile persona</c>, <c>/profile operata</c> and <c>/profile vocalia</c> (the bare words until 2026-10-09) with their argument: nothing opens the
     /// file (<see cref="OpenPromptFile"/>); <see cref="ResetWord"/> removes it after a confirmation
     /// (the user's call, 2026-09-16: the file may hold a hand-written text and the profile folder
     /// has no trash) so the default is back at the next turn; any other words are the usage line (<c>copy &lt;profile&gt; [force]</c>,
     /// 2026-09-21 until 2026-10-10, is <c>/profile push|pull persona</c> and its siblings now: <see cref="CopyPromptFileSectionAsync"/>). <paramref name="seed"/>
-    /// gives a missing file its text in place of the default (<c>/usage operata</c>'s <see cref="CurrentOperatingRules"/>, 2026-10-04).
+    /// gives a missing file its text in place of the default (<c>/profile operata</c>'s <see cref="CurrentOperatingRules"/>, 2026-10-04).
     /// </summary>
     private async Task HandlePromptFileAsync(PromptFile file, string command, string args, string createdNotice, string openedNotice, Func<string, string> openFailedError, bool spoken, CancellationToken cancellationToken, Func<string>? seed = null)
     {
@@ -10062,7 +10123,7 @@ internal sealed partial class ChatScreen
     };
 
     /// <summary>
-    /// <c>/usage persona</c>, <c>/usage operata</c> and <c>/usage vocalia</c>: make sure the file exists (seeded with its default, if it has one), then
+    /// <c>/profile persona</c>, <c>/profile operata</c> and <c>/profile vocalia</c>: make sure the file exists (seeded with its default, if it has one), then
     /// hand it to the editor. Nothing waits; the next turn reads whatever was saved. <paramref name="seed"/> is read only when the file is missing.
     /// </summary>
     private void OpenPromptFile(PromptFile file, string createdNotice, string openedNotice, Func<string, string> openFailedError, Func<string>? seed = null)
@@ -12313,7 +12374,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// <c>/explore [path]</c>: the working directory (or a folder under it, resolved through the
-    /// sandbox) handed to the same shell-execute opener <c>/usage persona</c>, <c>/usage operata</c>, <c>/usage vocalia</c> and the <c>open</c> tool use —
+    /// sandbox) handed to the same shell-execute opener <c>/profile persona</c>, <c>/profile operata</c>, <c>/profile vocalia</c> and the <c>open</c> tool use —
     /// Explorer on Windows, <c>open</c> / <c>xdg-open</c> elsewhere. A file is refused with the
     /// <c>is a file, not a folder</c> line: this command browses. A path outside the root or missing,
     /// and an opener that throws, are the usual file errors.
@@ -13172,7 +13233,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <c>/comfy edit json|markdown &lt;workflow&gt;</c> (later still on 2026-09-24, the user's ask): the workflow's <c>.json</c>
     /// (its ComfyUI graph) or <c>.md</c> (its settings and tips) — whichever <c>comfy</c> folder holds it — in the editor Windows
-    /// associates with it, as <c>/usage persona</c> opens <c>persona.md</c>. A workflow with no <c>.md</c> is given one first, its family
+    /// associates with it, as <c>/profile persona</c> opens <c>persona.md</c>. A workflow with no <c>.md</c> is given one first, its family
     /// written in, so there is somewhere to put the settings and tips. <c>md</c> is taken for <c>markdown</c>. Any installed
     /// workflow, offered to the model or not; nothing waits, the next turn reads what was saved.
     /// </summary>
@@ -17585,6 +17646,12 @@ internal sealed partial class ChatScreen
                 await HandleSessionAsync(RenameAsSessionArgs(args), cancellationToken).ConfigureAwait(false);
                 return false;
 
+            case SlashCommand.Profile when IsPromptFileWord(args):
+                // /profile persona|operata|vocalia [reset] (2026-12-19, the user's ask, no alias: /usage's since 2026-12-12, /sys's from 2026-10-09, when
+                // /persona, /operata and /vocalia folded in; copy <profile> [force] until 2026-10-10, /profile push|pull persona since).
+                await HandlePromptFilesAsync(args, cancellationToken).ConfigureAwait(false);
+                return false;
+
             case SlashCommand.Profile:
                 await HandleProfileAsync(args, cancellationToken).ConfigureAwait(false);
                 return false;
@@ -17876,12 +17943,6 @@ internal sealed partial class ChatScreen
                 _transcript.Notice(WindowNotice(_pane.Profile.Width, _pane.Profile.Height));
                 return false;
 
-            case SlashCommand.Usage when UsageText.IsPromptFileWord(args):
-                // /usage persona|operata|vocalia [reset] (2026-12-12, the user's ask: /sys folded into /usage, no alias; /sys's since 2026-10-09, when
-                // /persona, /operata and /vocalia folded in; copy <profile> [force] until 2026-10-10, /profile push|pull persona since).
-                await HandlePromptFilesAsync(args, cancellationToken).ConfigureAwait(false);
-                return false;
-
             case SlashCommand.Usage when UsageText.IsSysprompt(args):
                 // The next request to a Markdown file (2026-11-23, the user's ask), at the idle line only.
                 ExportSysprompt(args);
@@ -18117,6 +18178,18 @@ internal sealed partial class ChatScreen
                     return;
                 }
 
+                if (string.Equals(word, SttDestinationWord, StringComparison.OrdinalIgnoreCase))
+                {
+                    await SetSttDestinationAsync(rest, cancellationToken).ConfigureAwait(false);
+                    return;
+                }
+
+                if (string.Equals(word, SttPttKeyWord, StringComparison.OrdinalIgnoreCase))
+                {
+                    await SetPushToTalkKeyAsync(rest, midTurn, cancellationToken).ConfigureAwait(false);
+                    return;
+                }
+
                 if (!TryParseSwitch(trimmed, out bool? voiceOn))
                 {
                     _transcript.Error(VoiceUsageError);
@@ -18135,6 +18208,88 @@ internal sealed partial class ChatScreen
                 return;
             }
         }
+    }
+
+    /// <summary>
+    /// <c>/stt destination [chat|draft]</c> (2026-12-19, the user's ask): saved and in force at the next listen, under a reply too, since each listen
+    /// reads it; alone, its settings picker (the idle line's; over a reply <see cref="RunPaneOnceAsync"/> opens it).
+    /// </summary>
+    private async Task SetSttDestinationAsync(string args, CancellationToken cancellationToken)
+    {
+        string typed = args.Trim();
+        if (typed.Length == 0)
+        {
+            await PickSttSettingAsync(SettingsField.SttDestination, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (!SttDestinationMode.TryParse(typed, out _))
+        {
+            _transcript.Error(SttDestinationUsageError);
+            return;
+        }
+
+        string name = typed.ToLowerInvariant();
+        _settings.Update(d => d.SttDestination = name);
+        _transcript.Notice(SttDestinationNotice(name));
+    }
+
+    /// <summary>
+    /// <c>/stt pttkey [&lt;key&gt;]</c> (2026-12-19, the user's ask): one of <see cref="SettingsMenu.PushToTalkKeys"/> by name, saved, then voice reconnected on
+    /// it as its settings row does (after the reply, under one); alone, its settings picker (under a reply the line waits, <see cref="MidTurnPolicy(SlashCommand, string)"/>).
+    /// </summary>
+    private async Task SetPushToTalkKeyAsync(string args, bool midTurn, CancellationToken cancellationToken)
+    {
+        string typed = args.Trim();
+        if (typed.Length == 0)
+        {
+            await PickSttSettingAsync(SettingsField.SttPushToTalkKey, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (SettingsMenu.PushToTalkKeyNamed(typed) is not { } key)
+        {
+            _transcript.Error(SttPttKeyUsageError);
+            return;
+        }
+
+        _settings.Update(d => d.SttPushToTalkKey = key.ToString());
+        if (!_effective().SttInput)
+        {
+            _transcript.Notice(SttPttKeyNeedsVoiceNotice(key));
+        }
+        else if (midTurn)
+        {
+            Defer(SettingsChanges.Voice, SttPttKeyDeferredNotice(key, LoadRunning));
+        }
+        else
+        {
+            await ConnectVoiceAsync(cancellationToken).ConfigureAwait(false);   // its ready line names the key
+        }
+    }
+
+    /// <summary>A bare <c>/stt destination</c> or <c>/stt pttkey</c> at the idle line: the picker, then what its change asks for.</summary>
+    private async Task PickSttSettingAsync(SettingsField field, CancellationToken cancellationToken)
+    {
+        var changes = await PickSttSettingAsync(field, ReplyRun.Idle, cancellationToken).ConfigureAwait(false);
+        await ApplyMenuChangesAsync(changes, _menu.TakePendingEmbeddedModel(), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <paramref name="field"/>'s settings page alone, one key closing it (<c>/advisor list</c>'s way). The change is said in the chat: the page's own saved
+    /// line goes with it.
+    /// </summary>
+    private async Task<SettingsChanges> PickSttSettingAsync(SettingsField field, ReplyRun reply, CancellationToken cancellationToken)
+    {
+        string Saved() => SettingsMenu.SavedNotice(field, _settings.Current, _settings.ProfileDirectory);
+        string before = Saved();
+        var changes = await _menu.ShowAsync(cancellationToken, reply, open: field, only: true).ConfigureAwait(false);
+        if (Saved() is var now && now != before)
+        {
+            _flow.Notice(now);
+        }
+
+        return changes;
     }
 
     /// <summary><c>/stt wake [on|off]</c> (<c>/wake</c> until 2026-10-09): the wake word's switch, the interrupt off with it.</summary>

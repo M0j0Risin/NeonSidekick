@@ -32,20 +32,17 @@ public static partial class UsageText
     public sealed record ModelsFacts(IReadOnlyList<ModelStat> Stats, bool Logging, bool IsPrivate, string? Current);
 
     /// <summary>
-    /// One <see cref="ModelsRows"/> row drawn (2026-11-30): a marked row's name bold in the accent (<see cref="Theme.MarkedMarkup"/>) and its
-    /// figures in their own style; a blank row one empty line.
+    /// One <see cref="ModelsRows"/> row drawn (2026-11-30): a marked row bold in the accent (<see cref="Theme.MarkedMarkup"/>), all of it since
+    /// 2026-12-19 (the user's ask: its name alone until then), as the Bench tab's; a blank row one empty line.
     /// </summary>
-    internal static IRenderable ModelsRowShown((string Text, bool Dim, string? Marked) row)
+    internal static IRenderable ModelsRowShown((string Text, bool Dim, bool Marked) row)
     {
-        var style = row.Dim ? Theme.DimText : Theme.Body;
         if (row.Text.Length == 0)
         {
             return new Text(" ");
         }
 
-        return row.Marked is { } marked
-            ? new FittedMarkup(Theme.MarkedMarkup(marked) + "[" + style.ToMarkup() + "]" + Markup.Escape(row.Text[marked.Length..]) + "[/]")
-            : new Text(row.Text, style);
+        return row.Marked ? new FittedMarkup(Theme.MarkedMarkup(row.Text)) : new Text(row.Text, row.Dim ? Theme.DimText : Theme.Body);
     }
 
 
@@ -91,24 +88,24 @@ public static partial class UsageText
     internal static int FiguresWidth(IReadOnlyList<ModelStat> stats) => FigureWidths(stats).Sum(w => w + ModelsGap);
 
     /// <summary>
-    /// The In use section's lines (the Bench tab's since 2026-11-27, its caption above them there), which show dim and which name is marked:
+    /// The In use section's lines (the Bench tab's since 2026-11-27, its caption above them there), which show dim and which row is marked:
     /// the heading, a row a model (dim under <see cref="ModelsFewTurns"/>), then the notes and each cut id in full under <see cref="ModelsFullNamesLabel"/>.
     /// Since 2026-11-30 (the user's ask) the heading's model column is blank, as the Bench grid's is, and the two rules of 2026-11-23 are gone:
-    /// one blank row sits before the notes, only when a note follows. <paramref name="current"/> (the model in use, by any case) marks its row's
-    /// shown name (<c>Marked</c>), even when it's the only row; null marks none. Every line fits <paramref name="width"/> cells
+    /// one blank row sits before the notes, only when a note follows. <paramref name="current"/> (the model in use, by any case) marks its row
+    /// (<c>Marked</c>), even when it's the only row; null marks none. Every line fits <paramref name="width"/> cells
     /// (2026-11-22, the review's #65): the caption, notes and ids word-wrapped, the table's right-most columns dropped when the model column couldn't
     /// keep <see cref="ModelsModelMin"/>. Since 2026-11-23 (the user's asks) the turns a command answered (<see cref="SessionText.IsSideTurnModel"/>)
     /// leave the table, and the models go by turns, most first, then by last use. The note that counted those turns went on 2026-11-28 (Item #7
     /// of the /usage cleanup, the user's ask: it wrapped and grew with every advisor); COMMANDS' and the help's <c>/usage bench</c> rows say
     /// they're left out. Pure.
     /// </summary>
-    public static IReadOnlyList<(string Text, bool Dim, string? Marked)> ModelsRows(IReadOnlyList<ModelStat> stats, bool logging, int width, bool isPrivate = false,
+    public static IReadOnlyList<(string Text, bool Dim, bool Marked)> ModelsRows(IReadOnlyList<ModelStat> stats, bool logging, int width, bool isPrivate = false,
         string? current = null)
     {
         ArgumentNullException.ThrowIfNull(stats);
-        var rows = new List<(string, bool, string?)>();
+        var rows = new List<(string, bool, bool)>();
         void Wrapped(string text, int indent = 0) =>
-            rows.AddRange(TextCells.WrapWords(text, Math.Max(1, width - indent)).Select(line => (new string(' ', indent) + line, true, (string?)null)));
+            rows.AddRange(TextCells.WrapWords(text, Math.Max(1, width - indent)).Select(line => (new string(' ', indent) + line, true, false)));
         var models = stats.Where(s => !SessionText.IsSideTurnModel(s.Model))
             .OrderByDescending(s => s.Turns).ThenByDescending(s => s.LastUsed).ThenBy(s => s.Model, StringComparer.Ordinal).ToList();
         if (models.Count == 0)
@@ -137,7 +134,7 @@ public static partial class UsageText
 
         widths = widths[..columns];
         int modelWidth = Math.Max(ModelsModelMin, width - widths.Sum(w => w + ModelsGap));
-        rows.Add((Row("", ModelsHeadings, widths, modelWidth), true, null));
+        rows.Add((Row("", ModelsHeadings, widths, modelWidth), true, false));
         var cut = new List<string>();
         foreach (var stat in stats)
         {
@@ -149,7 +146,7 @@ public static partial class UsageText
             }
 
             bool marked = current is not null && stat.Model.Equals(current, StringComparison.OrdinalIgnoreCase);
-            rows.Add((Row(shown, Figures(stat), widths, modelWidth), stat.Turns < ModelsFewTurns, marked ? shown : null));
+            rows.Add((Row(shown, Figures(stat), widths, modelWidth), stat.Turns < ModelsFewTurns, marked));
         }
 
         // A model with fewer than ModelsFewTurns turns still shows dim; the note saying so went 2026-12-02 (the user's call).
@@ -179,7 +176,7 @@ public static partial class UsageText
 
         if (rows.Count > notes)
         {
-            rows.Insert(notes, ("", false, null));   // one blank line, so a dim few-turns row doesn't run into the dim note under it
+            rows.Insert(notes, ("", false, false));   // one blank line, so a dim few-turns row doesn't run into the dim note under it
         }
 
         return rows;

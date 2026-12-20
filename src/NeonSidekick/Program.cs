@@ -589,6 +589,7 @@ if (NeonSidekick.Viewer.PictureWindow.IsAvailable)
 if (NeonSidekick.Viewer.ThumbsWindow.IsAvailable)
 {
     NeonSidekick.App.ChatScreen.FavoritesThumbs = NeonSidekick.Viewer.ThumbsWindow.OpenSet;   // /favorites thumbs
+    NeonSidekick.App.ChatScreen.FavoritesThumbsQuietly = (folder, select) => NeonSidekick.Viewer.ThumbsWindow.Open(folder, select, activate: false);   // one favorite, from its pane
 }
 
 if (NeonSidekick.Viewer.PictureWindow.IsAvailable || NeonSidekick.Viewer.ThumbsWindow.IsAvailable)

@@ -192,7 +192,7 @@ public class AboutTextTests
     [Fact]
     public void TitleAndCopyright()
     {
-        Assert.Equal("NeonSidekick 0.2.0", AboutText.TitleLine(Facts));
+        Assert.Equal("NeonSidekick v0.2.0", AboutText.TitleLine(Facts));
         Assert.Equal("© 2026 Christopher Nelson · GNU GPL v3 (the License tab)", AboutText.CopyrightLine);
         Assert.Equal("NeonSidekick on GitHub · https://github.com/M0j0Risin/NeonSidekick", AboutText.RepositoryLine);   // 2026-10-04
         // The Web UI's About page (2026-11-08): a version's tag, and a file at that tag for the two licenses.
@@ -245,8 +245,8 @@ public class AboutTextTests
     [Fact]
     public void TitleLine_NamesTheCommit_WhenThereIsOne()
     {
-        Assert.Equal("NeonSidekick 0.2.0 (95e590c8)", AboutText.TitleLine(Facts with { Commit = "95e590c8" }));
-        Assert.Equal("NeonSidekick 0.2.0", AboutText.TitleLine(Facts));
+        Assert.Equal("NeonSidekick v0.2.0 (95e590c8)", AboutText.TitleLine(Facts with { Commit = "95e590c8" }));
+        Assert.Equal("NeonSidekick v0.2.0", AboutText.TitleLine(Facts));
         Assert.Matches("^([0-9a-f]{8})?$", BuildInfo.Commit);
     }
 
@@ -255,7 +255,7 @@ public class AboutTextTests
     {
         string[] lines = AboutText.Lines(Facts).ToArray();
         Assert.Equal("General", lines[0]);
-        Assert.Equal("  NeonSidekick 0.2.0", lines[1]);
+        Assert.Equal("  NeonSidekick v0.2.0", lines[1]);
         Assert.Equal("  " + AboutText.CopyrightLine, lines[2]);
         Assert.Equal("  " + AboutText.RepositoryLine, lines[3]);
         Assert.Equal("  Runtime      .NET 10.0.0 · native AOT · x64", lines[4]);
@@ -284,7 +284,7 @@ public class AboutTextTests
 
         string output = string.Join("\n", console.Output.Split('\n').Select(l => l.TrimEnd()));
         // The label column follows its widest label, Executable, since the LLM servers row went (2026-12-15).
-        Assert.StartsWith("NeonSidekick 0.2.0\n© 2026 Christopher Nelson · GNU GPL v3 (the License tab)\nNeonSidekick on GitHub · https://github.com/M0j0Risin/NeonSidekick\n\nRuntime     .NET 10.0.0 · native AOT · x64\nOS          Microsoft Windows 10.0.26200\nExecutable  D:\\Apps\\NeonSidekick\\NeonSidekick.exe\n\nHome        C:\\Users\\chris\\.neonsidekick\nProfile     C:\\Users\\chris\\.neonsidekick\\profiles\\default\nModels      C:\\Users\\chris\\.neonsidekick\\models\n\nLlama.cpp   " + LlamaRelease.Tag, output);
+        Assert.StartsWith("NeonSidekick v0.2.0\n© 2026 Christopher Nelson · GNU GPL v3 (the License tab)\nNeonSidekick on GitHub · https://github.com/M0j0Risin/NeonSidekick\n\nRuntime     .NET 10.0.0 · native AOT · x64\nOS          Microsoft Windows 10.0.26200\nExecutable  D:\\Apps\\NeonSidekick\\NeonSidekick.exe\n\nHome        C:\\Users\\chris\\.neonsidekick\nProfile     C:\\Users\\chris\\.neonsidekick\\profiles\\default\nModels      C:\\Users\\chris\\.neonsidekick\\models\n\nLlama.cpp   " + LlamaRelease.Tag, output);
         // Embedded a part to a line, the runtimes under the build, and the tab's last row (2026-12-15, the user's asks).
         Assert.EndsWith("\n\nLlama.cpp   " + LlamaRelease.Tag + "\n            " + Path.Combine(Facts.HomeDirectory, "llama"), output.TrimEnd('\n'));
         Assert.DoesNotContain("LLM servers", output);

@@ -185,9 +185,9 @@ public class SlashCommandsTests
     public void Parse_PromptFileCopyIsTheRestOfTheLine()
     {
         // 2026-09-21: copy <profile> [force] rode on the argument the three took for reset; the parser still hands the words on, and since 2026-10-10 the handler answers them with its usage line (/profile push|pull persona copies now).
-        Assert.Equal((SlashCommand.Usage, "persona copy work force"), SlashCommands.Parse("/usage persona copy work force"));
-        Assert.Equal((SlashCommand.Usage, "operata  copy  work"), SlashCommands.Parse("/usage operata  copy  work "));   // trimmed, not collapsed: the handler splits
-        Assert.Equal((SlashCommand.Usage, "vocalia copy work"), SlashCommands.Parse("/usage vocalia copy work"));
+        Assert.Equal((SlashCommand.Profile, "persona copy work force"), SlashCommands.Parse("/profile persona copy work force"));
+        Assert.Equal((SlashCommand.Profile, "operata  copy  work"), SlashCommands.Parse("/profile operata  copy  work "));   // trimmed, not collapsed: the handler splits
+        Assert.Equal((SlashCommand.Profile, "vocalia copy work"), SlashCommands.Parse("/profile vocalia copy work"));
     }
 
     [Fact]
@@ -250,6 +250,8 @@ public class SlashCommandsTests
     [InlineData("/stt maybe", "maybe")]
     [InlineData("/stt wake on", "wake on")]             // /wake and /interrupt folded in, 2026-10-09
     [InlineData("/stt interrupt", "interrupt")]
+    [InlineData("/stt destination draft", "destination draft")]   // 2026-12-19
+    [InlineData("/stt pttkey F6", "pttkey F6")]
     public void Parse_VoiceTakesAnArgument(string line, string expectedArgs)
     {
         var (command, args) = SlashCommands.Parse(line);
@@ -449,19 +451,19 @@ public class SlashCommandsTests
     }
 
     [Theory]
-    [InlineData("/usage persona reset", SlashCommand.Usage, "persona reset")]
-    [InlineData("/USAGE  Persona  Reset ", SlashCommand.Usage, "Persona  Reset")]
-    [InlineData("/usage persona pirate", SlashCommand.Usage, "persona pirate")]     // the handler judges the word (the usage line)
-    [InlineData("/usage operata reset", SlashCommand.Usage, "operata reset")]
-    [InlineData("/usage vocalia loud", SlashCommand.Usage, "vocalia loud")]
+    [InlineData("/profile persona reset", SlashCommand.Profile, "persona reset")]
+    [InlineData("/PROFILE  Persona  Reset ", SlashCommand.Profile, "Persona  Reset")]
+    [InlineData("/profile persona pirate", SlashCommand.Profile, "persona pirate")]     // the handler judges the word (the usage line)
+    [InlineData("/profile operata reset", SlashCommand.Profile, "operata reset")]
+    [InlineData("/profile vocalia loud", SlashCommand.Profile, "vocalia loud")]
     [InlineData("/sys persona reset", SlashCommand.Unknown, "persona reset")]   // /sys folded into /usage on 2026-12-12, no alias
     public void Parse_PromptFilesTakeTheRestOfTheLine(string line, SlashCommand expected, string expectedArgs)
     {
-        // Since 2026-09-16: `reset` removes the file; before, any argument made the line unknown. Under /sys from 2026-10-09, /usage since 2026-12-12.
+        // Since 2026-09-16: `reset` removes the file; before, any argument made the line unknown. Under /sys from 2026-10-09, /usage from 2026-12-12, /profile since 2026-12-19.
         var (command, args) = SlashCommands.Parse(line);
         Assert.Equal(expected, command);
         Assert.Equal(expectedArgs, args);
-        Assert.True(expected != SlashCommand.Usage || NeonSidekick.App.UsageText.IsPromptFileWord(args));   // /usage routes the file words; /sys is unknown, whatever follows
+        Assert.True(expected != SlashCommand.Profile || NeonSidekick.App.ChatScreen.IsPromptFileWord(args));   // /profile routes the file words; /sys is unknown, whatever follows
     }
 
     [Fact]
@@ -602,7 +604,7 @@ public class SlashCommandsTests
             "/thumbs", "/thumbs docs",   // /view <path> --thumbs since later on 2026-10-04
             "/cmdcopy", "/cmdcopy work", "/keycopy work", "/srvcopy", "/srvcopy work",   // /profile push|pull's sections since 2026-10-09
             "/cmdlist", "/cmdlist all", "/police", "/police off",   // /tools shell allowed|police since 2026-10-09
-            "/persona", "/persona reset", "/operata", "/operata copy work", "/vocalia", "/vocalia reset",   // /usage persona|operata|vocalia since 2026-10-09
+            "/persona", "/persona reset", "/operata", "/operata copy work", "/vocalia", "/vocalia reset",   // /profile persona|operata|vocalia since 2026-12-19
             "/wake", "/wake on", "/interrupt", "/interrupt off",   // /stt wake|interrupt since 2026-10-09
             "/speak", "/speak notes.md", "/speak 3",   // /read since later on 2026-10-09
             "/cmdclear", "/cmdclear all",   // /msgclear since 2026-10-10
@@ -662,7 +664,8 @@ public class SlashCommandsTests
                 "/profile push|pull perfbar <name>", "/profile push|pull statusbar <name>", "/profile push|pull barorder <name>", "/profile push|pull allowed <name> [overwrite]",
                 "/profile push|pull history <name> [overwrite]", "/profile push|pull memory <name> [overwrite]", "/profile push|pull prompts <name> [overwrite]", "/profile push|pull mcp <name> [overwrite]", "/profile push|pull links <name> [overwrite]",
                 "/profile push|pull youtube <name> [overwrite]", "/profile push|pull midi <name> [overwrite]", "/profile push|pull monitors <name> [overwrite]", "/profile push|pull commands <name> [overwrite]", "/profile push|pull skills <name>", "/profile push|pull policestrings <name> [overwrite]",
-                "/profile push|pull persona <name> [overwrite]", "/profile push|pull operata <name> [overwrite]", "/profile push|pull vocalia <name> [overwrite]", "/profile push|pull avatar user|model <name>", "/profile edit|reload"),
+                "/profile push|pull persona <name> [overwrite]", "/profile push|pull operata <name> [overwrite]", "/profile push|pull vocalia <name> [overwrite]", "/profile push|pull avatar user|model <name>", "/profile edit|reload",
+                "/profile persona [reset]", "/profile persona template [<id>]", "/profile operata [reset]", "/profile vocalia [reset]"),
             SlashCommands.HelpText);   // edit and reload 2026-09-21, push and pull 2026-09-28, their sections 2026-10-09, the prompt files 2026-10-10, the avatars 2026-10-12, memory and prompts 2026-10-13, mcp, links, youtube (videos until 2026-11-08), monitors and skills 2026-10-25, the home and the bars 2026-10-26; one form a line since 2026-10-05
         Assert.Contains(Row("/new", Summary("/new")), SlashCommands.HelpText);   // a bare command: no forms column (/clear until 2026-12-14, when it took history and pictures)
         Assert.Contains(Row("/clear", Summary("/clear"), "/clear", "/clear history", "/clear pictures"), SlashCommands.HelpText);

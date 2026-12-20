@@ -495,20 +495,8 @@ public static partial class UsageText
     /// <summary>The Project tab's part of the plain hint (2026-11-28, Item #18): it is read-only. Pinned by the hint's fit test.</summary>
     public const string ProjectHint = "/code init to draft";
 
-    /// <summary>The refusal of any other argument (the three words from <c>/sys</c> since 2026-11-07; its three files' words since 2026-12-12, when <c>/sys</c> went). Pinned.</summary>
-    public const string UsageError = "/usage takes context, sessions, database, bench, system (or its prompt, tools, skills, memory or project), sysprompt, persona, operata or vocalia, or nothing for the pane.";   // in tab order since 2026-11-28; Automata's sub-tabs in parentheses since Item #19; sessions since 2026-12-04, database since 2026-12-06
-
-    /// <summary>
-    /// Whether <paramref name="args"/> starts with one of the system prompt's three files' words (2026-12-12, the user's ask: <c>/sys</c> folded into
-    /// <c>/usage</c>, no alias): <c>/usage persona [reset|template [&lt;id&gt;]]</c>, <c>/usage operata [reset]</c>, <c>/usage vocalia [reset]</c>. Pure.
-    /// </summary>
-    public static bool IsPromptFileWord(string args)
-    {
-        string trimmed = (args ?? "").Trim();
-        int space = trimmed.IndexOfAny([' ', '\t']);
-        string word = space < 0 ? trimmed : trimmed[..space];
-        return ChatScreen.SysFileWords.Any(f => string.Equals(f.Word, word, StringComparison.OrdinalIgnoreCase));
-    }
+    /// <summary>The refusal of any other argument (the three words from <c>/sys</c> since 2026-11-07; its three files' words from 2026-12-12 until 2026-12-19, <c>/profile</c>'s since). Pinned.</summary>
+    public const string UsageError = "/usage takes context, sessions, database, bench, system (or its prompt, tools, skills, memory or project) or sysprompt, or nothing for the pane.";   // in tab order since 2026-11-28; Automata's sub-tabs in parentheses since Item #19; sessions since 2026-12-04, database since 2026-12-06
 
     // ── /usage sysprompt (2026-11-23, the user's ask: the word theirs, over "export") ─────────────
 

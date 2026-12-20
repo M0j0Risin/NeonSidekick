@@ -123,9 +123,9 @@ internal static class HelpFiles
             new(HelpFileScope.Home, Viewer.VideoPage.FolderName + "/", "the video window's browser data (YouTube's cookies) and the page it plays from"),
             new(HelpFileScope.Home, Viewer.BrowserPage.FolderName + "/", "no longer used (each profile has its own); you may delete it"),
             new(HelpFileScope.Profile, Profiles.FileName, "the profile's settings", "`/settings`"),
-            new(HelpFileScope.Profile, Llm.PersonaFile.FileName, "the persona, when it is not the default", "`/usage persona`"),
-            new(HelpFileScope.Profile, Llm.OperataFile.FileName, "the operating rules, when they are not the default", "`/usage operata`"),
-            new(HelpFileScope.Profile, Llm.VocaliaFile.FileName, "the spoken-reply directive, when it is not the default", "`/usage vocalia`"),
+            new(HelpFileScope.Profile, Llm.PersonaFile.FileName, "the persona, when it is not the default", "`/profile persona`"),
+            new(HelpFileScope.Profile, Llm.OperataFile.FileName, "the operating rules, when they are not the default", "`/profile operata`"),
+            new(HelpFileScope.Profile, Llm.VocaliaFile.FileName, "the spoken-reply directive, when it is not the default", "`/profile vocalia`"),
             new(HelpFileScope.Profile, configs, "the profile's own JSON files"),
             new(HelpFileScope.Profile, configs + Memory.MemoryStore.FileName, "the memories", "`/memory`"),
         ]);

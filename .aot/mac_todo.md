@@ -48,6 +48,17 @@ Cleared 2026-12-17: every section proven in the pass of 2026-12-15 to 12-17 (on 
 `mac_results.md` as of 36147311, 284 boxes ticked, none open) was removed; what needs a 32 GB+ Mac and the video spike stay under Later. Add each new
 branch's "prove on a Mac" section below, newest first, above Later. Results go to `mac_results.md`.
 
+## Pictures opened over the /favorites pane (2026-12-19, on main)
+
+Built on Windows, unproven on the Mac: the pane stays open when it opens a window, and the window comes up without the keyboard
+(`MacThumbsWindow` takes `activate` through `Start`, `StartSet`, `Retarget` and `RetargetSet`, as the viewer did; `FavoriteSetOpen.Quiet`).
+- [ ] `/favorites`, with the viewer closed and again with it open: Enter › Open in the viewer brings the window in front, the terminal keeps
+  the keyboard, the pane is still on that picture, and ↓ Enter Enter opens the next. The same for Open in the thumbnails.
+- [ ] view (⌥V), thumbs (⌥T) and slide show (⌥S) on a category's tab: the same, the pane on its tab. Over a running reply too.
+- [ ] With the slide show running, a picture opened from the pane stops it; a click in the thumbnails does not.
+- [ ] F in the viewer unmarks the picture and its row leaves the pane at once, the cursor on the one that took its place.
+- [ ] Typed `/favorites view` and `/favorites thumbs` still give the window the keyboard.
+
 ## Six panes (2026-12-19, on main)
 
 Built on Windows, unproven on the Mac: `/favorites`' preview reads pictures through ImageIO there.

@@ -242,7 +242,7 @@ public partial class ChatScreenTests
         Assert.DoesNotContain(_chat.Requests[^1], m => m.Text.Contains("/advisor", StringComparison.Ordinal) || m.Text.Contains("[to ", StringComparison.Ordinal));
     }
 
-    /// <summary><c>/usage persona template</c> (2026-11-22): the list, an unknown id, a yes that writes (the next reply carries it), a no that keeps.</summary>
+    /// <summary><c>/profile persona template</c> (2026-11-22): the list, an unknown id, a yes that writes (the next reply carries it), a no that keeps.</summary>
     [Fact]
     public async Task SysPersonaTemplate_Lists_RefusesAnUnknownId_WritesAfterAYes_AndKeepsOnANo()
     {
@@ -251,14 +251,14 @@ public partial class ChatScreenTests
         Directory.CreateDirectory(broken);
         File.WriteAllText(Path.Combine(broken, "persona.md"), "x");
         _chat.EnqueueText("ok");
-        PushLine("/usage persona template");
-        PushLine("/usage persona template nope");
-        PushLine("/usage persona template dba");
+        PushLine("/profile persona template");
+        PushLine("/profile persona template nope");
+        PushLine("/profile persona template dba");
         _console.Input.PushKey(Keys.Down);    // Yes
         _console.Input.PushKey(Keys.Enter);
-        PushLine("/usage persona template qa");
+        PushLine("/profile persona template qa");
         _console.Input.PushKey(Keys.Enter);   // No is on the cursor
-        PushLine("/usage persona templates please");
+        PushLine("/profile persona templates please");
         PushLine("hello");
         PushLine("/exit");
 
@@ -279,14 +279,14 @@ public partial class ChatScreenTests
     }
 
     [Fact]
-    public void UsagePersona_ArgumentList_OffersTemplate_AndTheTemplatesAfterIt_TheOtherFilesDoNot()
+    public void ProfilePersona_ArgumentList_OffersTemplate_AndTheTemplatesAfterIt_TheOtherFilesDoNot()
     {
         var sources = new ChatScreen.ArgumentSources(() => [], "default", [], _ => [], _ => new Files.MentionResult(Files.FileOutcome.Ok, [], false), _ => new Files.MentionResult(Files.FileOutcome.Ok, [], false),
             AdvisorTemplates: () => [new("dba", "database administrator"), new("qa", "QA engineer")]);
-        Assert.Equal(["persona reset", "persona template"], ChatScreen.ArgumentItems("/usage", "persona ", sources).Select(i => i.Text));
-        Assert.Equal(["persona template dba", "persona template qa"], ChatScreen.ArgumentItems("/usage", "persona template ", sources).Select(i => i.Text));
-        Assert.Equal(["operata reset"], ChatScreen.ArgumentItems("/usage", "operata ", sources).Select(i => i.Text));
-        Assert.Equal(["vocalia reset"], ChatScreen.ArgumentItems("/usage", "vocalia ", sources).Select(i => i.Text));
+        Assert.Equal(["persona reset", "persona template"], ChatScreen.ArgumentItems("/profile", "persona ", sources).Select(i => i.Text));
+        Assert.Equal(["persona template dba", "persona template qa"], ChatScreen.ArgumentItems("/profile", "persona template ", sources).Select(i => i.Text));
+        Assert.Equal(["operata reset"], ChatScreen.ArgumentItems("/profile", "operata ", sources).Select(i => i.Text));
+        Assert.Equal(["vocalia reset"], ChatScreen.ArgumentItems("/profile", "vocalia ", sources).Select(i => i.Text));
     }
 
     /// <summary>

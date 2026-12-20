@@ -77,12 +77,12 @@ internal static class MacPictureWindows
     {
         if (s_open is { Alive: true } open)
         {
-            open.RetargetSet(set);
+            open.RetargetSet(set, activate: !set.Quiet);
             return true;
         }
 
         var window = new MacPictureWindow();
-        window.StartSet(set);
+        window.StartSet(set, activate: !set.Quiet);
         s_open = window;
         return true;
     }
@@ -451,6 +451,12 @@ internal sealed class MacPictureWindow : AppKitWindow
     /// <summary>Pointed at <paramref name="folder"/> (held on <paramref name="select"/>) and brought forward, or shown quietly.</summary>
     public void Retarget(string folder, string? select, bool activate, bool raise)
     {
+        if (!activate && raise && _state.Slides(ViewerAction.StopSlideShow))
+        {
+            RestartSlides();   // one picture picked in the /favorites pane (2026-12-19): the next slide would take it away again
+            UpdateTitle();
+        }
+
         if (!string.Equals(folder, _state.Folder, StringComparison.OrdinalIgnoreCase))
         {
             Show(folder);

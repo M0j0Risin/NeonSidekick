@@ -2551,6 +2551,13 @@ internal sealed partial class SettingsMenu
     /// <summary>Whether <paramref name="key"/> can be the push-to-talk key: one of <see cref="PushToTalkKeys"/>. A saved name outside the list falls back to F4 (<see cref="VoiceSession.ParsePushToTalk"/>).</summary>
     public static bool IsPushToTalkCandidate(ConsoleKey key) => Array.IndexOf(PushToTalkKeys, key) >= 0;
 
+    /// <summary>The key of <see cref="PushToTalkKeys"/> called <paramref name="name"/> (any case), or null: by its name alone, since an enum's parse would take a number too. Pure.</summary>
+    public static ConsoleKey? PushToTalkKeyNamed(string? name)
+    {
+        int at = Array.FindIndex(PushToTalkKeys, key => string.Equals(key.ToString(), (name ?? "").Trim(), StringComparison.OrdinalIgnoreCase));
+        return at < 0 ? null : PushToTalkKeys[at];
+    }
+
     /// <summary>The spaces between the longest label and its value.</summary>
     private const int LabelGap = 2;
 
@@ -12243,7 +12250,7 @@ internal sealed partial class SettingsMenu
     private async Task<bool> PickSttDestinationAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var names = SttDestinationMode.Names;
-        var page = new MenuPage(Crumb(QualifiedName(SettingsField.SttDestination)), names.Select(SttDestinationLabel).ToList(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.SttDestination)), names.Select(SttDestinationLabel).ToList(), _openOnly ? KeepKeys : PickKeys);   // alone (a bare /stt destination, 2026-12-19) Esc closes it
         int? picked = await PickAsync(page, Math.Max(0, Array.IndexOf(names, saved.SttDestination)), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
@@ -13167,7 +13174,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The settings row's push-to-talk picker: <see cref="PushToTalkKeys"/> as a second level of the pane, opened on the saved key. Never falls back to typing.</summary>
     private async Task<bool> PickPushToTalkAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(QualifiedName(SettingsField.SttPushToTalkKey)), PushToTalkRows(), PickKeys);
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.SttPushToTalkKey)), PushToTalkRows(), _openOnly ? KeepKeys : PickKeys);   // alone (a bare /stt pttkey, 2026-12-19) Esc closes it
         int? picked = await PickAsync(page, PushToTalkCursor(saved.SttPushToTalkKey), cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {

@@ -384,7 +384,7 @@ public static class AdvisorText
     /// <summary>
     /// One template on a line (2026-11-22): the avatar and a space, or three blanks for none so the ids stand in a column (as a profile
     /// picker's rows lead), then <c>dba — database administrator</c> (the id alone with no role), then <see cref="YoursMark"/> for yours.
-    /// Plain text: <c>/advisor templates</c>, <c>/usage persona template</c> and (escaped, the mark dimmed) the pane's rows. Pinned.
+    /// Plain text: <c>/advisor templates</c>, <c>/profile persona template</c> and (escaped, the mark dimmed) the pane's rows. Pinned.
     /// </summary>
     public static string TemplateLine(AdvisorTemplate template)
     {

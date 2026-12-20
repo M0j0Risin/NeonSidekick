@@ -5899,7 +5899,7 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task Persona_NoFile_CreatesItWithTheDefault_OpensIt_AndSaysSo()
     {
-        PushLine("/usage persona");
+        PushLine("/profile persona");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -5922,7 +5922,7 @@ public partial class ChatScreenTests : IDisposable
         PushLine("hi");
         PushLine("/profile zack");
         PushLine("hi again");
-        PushLine("/usage persona");
+        PushLine("/profile persona");
         PushLine("/exit");
 
         await RunAsync();
@@ -5942,7 +5942,7 @@ public partial class ChatScreenTests : IDisposable
         Directory.CreateDirectory(_settings.ProfileDirectory);
         string path = Path.Combine(_settings.ProfileDirectory, PersonaFile.FileName);
         File.WriteAllText(path, "You are Rex.");
-        PushLine("/usage persona");
+        PushLine("/profile persona");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -5961,8 +5961,8 @@ public partial class ChatScreenTests : IDisposable
         Directory.CreateDirectory(_settings.ProfileDirectory);
         string path = Path.Combine(_settings.ProfileDirectory, PersonaFile.FileName);
         File.WriteAllText(path, "You are Rex.");
-        // /usage persona reset at the idle line; the pane reads a key per wait: y (the cursor to Yes), Enter (the act).
-        StepsWhenIdle(Line("/usage persona reset"), Key(Keys.Char('y')), Key(Keys.Enter), Line("/exit"));
+        // /profile persona reset at the idle line; the pane reads a key per wait: y (the cursor to Yes), Enter (the act).
+        StepsWhenIdle(Line("/profile persona reset"), Key(Keys.Char('y')), Key(Keys.Enter), Line("/exit"));
 
         string output = await RunAsync();
 
@@ -5979,7 +5979,7 @@ public partial class ChatScreenTests : IDisposable
         Directory.CreateDirectory(_settings.ProfileDirectory);
         string path = Path.Combine(_settings.ProfileDirectory, PersonaFile.FileName);
         File.WriteAllText(path, "You are Rex.");
-        PushLine("/usage persona reset");
+        PushLine("/profile persona reset");
         _console.Input.PushKey(Keys.Enter);   // No is on the cursor
         PushLine("/exit");
 
@@ -5993,9 +5993,9 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task Persona_Reset_NoFile_SaysTheDefaultIsInUse_AndAnotherWordIsTheUsageLine()
     {
-        PushLine("/usage persona reset");
-        PushLine("/usage persona pirate");
-        PushLine("/USAGE  PERSONA  Reset");   // /SYS until it folded into /usage (2026-12-12)
+        PushLine("/profile persona reset");
+        PushLine("/profile persona pirate");
+        PushLine("/PROFILE  PERSONA  Reset");   // any case, any blanks
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -6010,15 +6010,15 @@ public partial class ChatScreenTests : IDisposable
     public void PromptFileText_IsPinned()
     {
         Assert.Equal("reset", ChatScreen.ResetWord);
-        Assert.Equal("/usage operata takes nothing (open operata.md in your editor) or reset.", ChatScreen.PromptFileUsageError("/usage operata", "operata.md"));   // copy 2026-09-21 until 2026-10-10
+        Assert.Equal("/profile operata takes nothing (open operata.md in your editor) or reset.", ChatScreen.PromptFileUsageError("/profile operata", "operata.md"));   // copy 2026-09-21 until 2026-10-10
         Assert.Equal("🗣️ Remove vocalia.md and go back to no voice directive?", ChatScreen.PromptFileResetPrompt("vocalia.md", "no voice directive"));
         Assert.Equal("(📋 removed operata.md; the next reply uses the default operating rules)", ChatScreen.PromptFileResetNotice("operata.md", "the default operating rules", spoken: false));
         Assert.Equal("(🗣️ removed vocalia.md; the next spoken reply uses no voice directive)", ChatScreen.PromptFileResetNotice("vocalia.md", "no voice directive", spoken: true));
         Assert.Equal("(📋 operata.md is not there; the default operating rules is already in use)", ChatScreen.PromptFileAbsentNotice("operata.md", "the default operating rules"));
         Assert.Equal("Could not remove persona.md: locked", ChatScreen.PromptFileResetFailedError("persona.md", "locked"));
-        Assert.EndsWith("; /usage persona reset goes back to the default)", ChatScreen.PersonaCreatedNotice);
-        Assert.EndsWith("; /usage operata reset goes back to the default)", ChatScreen.OperataCreatedNotice);
-        Assert.EndsWith("; /usage vocalia reset removes it)", ChatScreen.VocaliaCreatedNotice);
+        Assert.EndsWith("; /profile persona reset goes back to the default)", ChatScreen.PersonaCreatedNotice);
+        Assert.EndsWith("; /profile operata reset goes back to the default)", ChatScreen.OperataCreatedNotice);
+        Assert.EndsWith("; /profile vocalia reset removes it)", ChatScreen.VocaliaCreatedNotice);
     }
 
     // ── /profile push|pull persona|operata|vocalia <name> [overwrite] (2026-10-10; /usage persona copy <profile> [force] from 2026-09-21) ──
@@ -6126,7 +6126,7 @@ public partial class ChatScreenTests : IDisposable
         PushLine("/profile push persona ghost");
         PushLine("/profile push persona neon");
         PushLine("/profile push persona work");                // no persona.md here: the default is in use
-        PushLine("/usage persona copy work");                    // the old form: /sys's usage line now
+        PushLine("/profile persona copy work");                    // the old form: /sys's usage line now
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -6242,7 +6242,7 @@ public partial class ChatScreenTests : IDisposable
         string path = Path.Combine(_settings.ProfileDirectory, OperataFile.FileName);
         File.WriteAllText(path, "Always rhyme.");
         _chat.EnqueueText("Hello.");
-        PushLine("/usage operata reset");
+        PushLine("/profile operata reset");
         PickYes();
         PushLine("hi");
         PushLine("/exit");
@@ -6262,7 +6262,7 @@ public partial class ChatScreenTests : IDisposable
         Directory.CreateDirectory(_settings.ProfileDirectory);
         string path = Path.Combine(_settings.ProfileDirectory, VocaliaFile.FileName);
         File.WriteAllText(path, "Speak like a pirate.");
-        PushLine("/usage vocalia reset");
+        PushLine("/profile vocalia reset");
         PickYes();
         PushLine("/exit");
 
@@ -6278,7 +6278,7 @@ public partial class ChatScreenTests : IDisposable
     {
         _openFile = _ => throw new System.ComponentModel.Win32Exception("no editor");
         _chat.EnqueueText("Hello.");
-        PushLine("/usage persona");
+        PushLine("/profile persona");
         PushLine("hi");
         PushLine("/exit");
 
@@ -6293,7 +6293,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task Persona_WithAnotherWord_IsTheUsageLine()
     {
         // Since 2026-09-16 the command takes `reset`; any other word is its own usage line, not the unknown-command one.
-        PushLine("/usage persona pirate");
+        PushLine("/profile persona pirate");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -6389,7 +6389,7 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task Operata_NoFile_CreatesItWithTheRulesInUse_OpensIt_AndSaysSo()
     {
-        PushLine("/usage operata");
+        PushLine("/profile operata");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -6411,7 +6411,7 @@ public partial class ChatScreenTests : IDisposable
         _geometry = new ScreenGeometry(() => null);
         _chat.EnqueueText("One.");
         _chat.EnqueueText("Two.");
-        LinesWhenIdle("hi", "/usage operata", "again", "/exit");
+        LinesWhenIdle("hi", "/profile operata", "again", "/exit");
 
         await RunAsync();
 
@@ -6432,7 +6432,7 @@ public partial class ChatScreenTests : IDisposable
     {
         _settings.Update(d => { d.TtsOutput = false; d.LlmOfferTools = false; });
         _chat.EnqueueText("One.");
-        PushLine("/usage operata");
+        PushLine("/profile operata");
         PushLine("hi");
         PushLine("/exit");
 
@@ -6450,7 +6450,7 @@ public partial class ChatScreenTests : IDisposable
         _settings.Update(d => d.TtsOutput = false);
         _chat.EnqueueText("What should it cover?");
         PushLine("/plan Add a guide");
-        PushLine("/usage operata");
+        PushLine("/profile operata");
         PushLine("/exit");
 
         await RunAsync();
@@ -6467,7 +6467,7 @@ public partial class ChatScreenTests : IDisposable
         Directory.CreateDirectory(_settings.ProfileDirectory);
         string path = Path.Combine(_settings.ProfileDirectory, OperataFile.FileName);
         File.WriteAllText(path, "Answer in haiku.");
-        PushLine("/usage operata");
+        PushLine("/profile operata");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -6483,7 +6483,7 @@ public partial class ChatScreenTests : IDisposable
     {
         _openFile = _ => throw new System.ComponentModel.Win32Exception("no editor");
         _chat.EnqueueText("Hello.");
-        PushLine("/usage operata");
+        PushLine("/profile operata");
         PushLine("hi");
         PushLine("/exit");
 
@@ -6498,12 +6498,12 @@ public partial class ChatScreenTests : IDisposable
     public async Task Operata_WithAnotherWord_IsTheUsageLine()
     {
         // Since 2026-09-16 the command takes `reset`; any other word is its own usage line, not the unknown-command one.
-        PushLine("/usage operata strict");
+        PushLine("/profile operata strict");
         PushLine("/exit");
 
         string output = await RunAsync();
 
-        Assert.Contains("  ✗ " + ChatScreen.PromptFileUsageError("/usage operata", "operata.md"), output);
+        Assert.Contains("  ✗ " + ChatScreen.PromptFileUsageError("/profile operata", "operata.md"), output);
         Assert.DoesNotContain(ChatScreen.UnknownCommandError("/sys"), output);
         Assert.Empty(_openedFiles);
     }
@@ -6512,7 +6512,7 @@ public partial class ChatScreenTests : IDisposable
     public void OperataStrings_ArePinned()
     {
         Assert.Equal("(📋 opened operata.md in your editor; save it and the next reply uses it)", ChatScreen.OperataOpenedNotice);
-        Assert.Equal("(📋 created operata.md with the rules in use now, tool sentences included, and opened it in your editor. From now on it is used as written: edit and save it, and the next reply uses it; /usage operata reset goes back to the default)", ChatScreen.OperataCreatedNotice);
+        Assert.Equal("(📋 created operata.md with the rules in use now, tool sentences included, and opened it in your editor. From now on it is used as written: edit and save it, and the next reply uses it; /profile operata reset goes back to the default)", ChatScreen.OperataCreatedNotice);
         Assert.Equal("Could not open operata.md: why", ChatScreen.OperataOpenFailedError("why"));
     }
 
@@ -6566,7 +6566,7 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task Vocalia_NoFile_CreatesItEmpty_OpensIt_AndSaysSo()
     {
-        PushLine("/usage vocalia");
+        PushLine("/profile vocalia");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -6586,7 +6586,7 @@ public partial class ChatScreenTests : IDisposable
         Directory.CreateDirectory(_settings.ProfileDirectory);
         string path = Path.Combine(_settings.ProfileDirectory, VocaliaFile.FileName);
         File.WriteAllText(path, "Speak like a pirate.");
-        PushLine("/usage vocalia");
+        PushLine("/profile vocalia");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -6602,7 +6602,7 @@ public partial class ChatScreenTests : IDisposable
     {
         _openFile = _ => throw new System.ComponentModel.Win32Exception("no editor");
         _chat.EnqueueText("Hello.");
-        PushLine("/usage vocalia");
+        PushLine("/profile vocalia");
         PushLine("hi");
         PushLine("/exit");
 
@@ -6617,12 +6617,12 @@ public partial class ChatScreenTests : IDisposable
     public async Task Vocalia_WithAnotherWord_IsTheUsageLine()
     {
         // Since 2026-09-16 the command takes `reset`; any other word is its own usage line, not the unknown-command one.
-        PushLine("/usage vocalia loud");
+        PushLine("/profile vocalia loud");
         PushLine("/exit");
 
         string output = await RunAsync();
 
-        Assert.Contains("  ✗ " + ChatScreen.PromptFileUsageError("/usage vocalia", "vocalia.md"), output);
+        Assert.Contains("  ✗ " + ChatScreen.PromptFileUsageError("/profile vocalia", "vocalia.md"), output);
         Assert.DoesNotContain(ChatScreen.UnknownCommandError("/sys"), output);
         Assert.Empty(_openedFiles);
     }
@@ -6631,7 +6631,7 @@ public partial class ChatScreenTests : IDisposable
     public void VocaliaStrings_ArePinned()
     {
         Assert.Equal("(🗣️ opened vocalia.md in your editor; save it and the next spoken reply uses it)", ChatScreen.VocaliaOpenedNotice);
-        Assert.Equal("(🗣️ created an empty vocalia.md and opened it in your editor; write the voice directive, save, and the next spoken reply uses it; /usage vocalia reset removes it)", ChatScreen.VocaliaCreatedNotice);
+        Assert.Equal("(🗣️ created an empty vocalia.md and opened it in your editor; write the voice directive, save, and the next spoken reply uses it; /profile vocalia reset removes it)", ChatScreen.VocaliaCreatedNotice);
         Assert.Equal("Could not open vocalia.md: why", ChatScreen.VocaliaOpenFailedError("why"));
     }
 
@@ -8503,7 +8503,7 @@ public partial class ChatScreenTests : IDisposable
         WorkProfile();
         PushLine("/profile work");
         PushLine("/memory remember They drink coffee.");
-        PushLine("/usage persona");
+        PushLine("/profile persona");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -8520,7 +8520,7 @@ public partial class ChatScreenTests : IDisposable
     {
         WorkProfile();
         PushLine("/profile work");
-        PushLine("/usage vocalia");
+        PushLine("/profile vocalia");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -8535,7 +8535,7 @@ public partial class ChatScreenTests : IDisposable
     {
         WorkProfile();
         PushLine("/profile work");
-        PushLine("/usage operata");
+        PushLine("/profile operata");
         PushLine("/exit");
 
         string output = await RunAsync();
@@ -12259,7 +12259,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task WithGeometry_HelpOpensTheInfoPane_AndEscClosesIt()
     {
         _settings.Update(d => { d.TtsOutput = false; d.MenuMaxHeight = "full"; });   // the whole tab
-        _console.Profile.Height = 240;   // /downloads' two forms, /youtube chapters' two and /sampling's mode words and card 2026-12-07; /favorites' 13 forms 2026-11-29 (the picture favorites); /bench forget's form 2026-11-28 (the /usage cleanup, Item #8); /render view, thumbs and purge 2026-11-27; /sampling off|on's form 2026-11-27; /code init's form 2026-11-23; /advisor templates, /advisor new and /usage persona template's forms 2026-11-22 (the advisor templates); /theme edit's form 2026-11-16 (#54); /net http's form 2026-11-16 (plan sharded-hugging-puppy #15); /midi's five forms and /profile push|pull midi's 2026-11-12 (the MIDI plan); /ad memberof's form 2026-11-12 (the memberof plan); /docker logs --pane's form 2026-10-23 (the Docker log window); /monitors pc's form later on 2026-10-23; /monitors's eight forms 2026-10-23; /plan edit's two forms and /plan template's 2026-10-20; the picture folders' nine forms (/camera, /screen, /pasted, /splash, /comfy status) later still on 2026-10-18; /plan ralph's form later still on 2026-10-18; /plan open <name> --chat's form and /mark's three later still on 2026-10-18; /code audit's four forms later on 2026-10-18; /timer stopwatch's form 2026-10-18; /plan chat's and /plan ready's forms 2026-10-17; /ad ou's form later still on 2026-10-15 (the AD gaps plan); /ad's six, /net's six, /services' and /tasks' forms later still on 2026-10-15; /eventlog's two forms 2026-10-15; /pdf's three edit forms later on 2026-10-14; the Hints bar's row 2026-10-14 (the pane's keys on a row of their own); /plan gaps' line later still on 2026-10-13; the saved links' five lines later still on 2026-10-13; /browser clear's line later on 2026-10-13; /browser's line 2026-10-13; /homebar's four lines 2026-10-12; /advisor's three lines 2026-10-10; the advanced tab's 99 lines since 2026-10-05 (each form a line of its own) and the pane's own; 58 until then (the basic tab's 29 rows)
+        _console.Profile.Height = 240;   // /downloads' two forms, /youtube chapters' two and /sampling's mode words and card 2026-12-07; /favorites' 13 forms 2026-11-29 (the picture favorites); /bench forget's form 2026-11-28 (the /usage cleanup, Item #8); /render view, thumbs and purge 2026-11-27; /sampling off|on's form 2026-11-27; /code init's form 2026-11-23; /advisor templates, /advisor new and /profile persona template's forms 2026-11-22 (the advisor templates); /theme edit's form 2026-11-16 (#54); /net http's form 2026-11-16 (plan sharded-hugging-puppy #15); /midi's five forms and /profile push|pull midi's 2026-11-12 (the MIDI plan); /ad memberof's form 2026-11-12 (the memberof plan); /docker logs --pane's form 2026-10-23 (the Docker log window); /monitors pc's form later on 2026-10-23; /monitors's eight forms 2026-10-23; /plan edit's two forms and /plan template's 2026-10-20; the picture folders' nine forms (/camera, /screen, /pasted, /splash, /comfy status) later still on 2026-10-18; /plan ralph's form later still on 2026-10-18; /plan open <name> --chat's form and /mark's three later still on 2026-10-18; /code audit's four forms later on 2026-10-18; /timer stopwatch's form 2026-10-18; /plan chat's and /plan ready's forms 2026-10-17; /ad ou's form later still on 2026-10-15 (the AD gaps plan); /ad's six, /net's six, /services' and /tasks' forms later still on 2026-10-15; /eventlog's two forms 2026-10-15; /pdf's three edit forms later on 2026-10-14; the Hints bar's row 2026-10-14 (the pane's keys on a row of their own); /plan gaps' line later still on 2026-10-13; the saved links' five lines later still on 2026-10-13; /browser clear's line later on 2026-10-13; /browser's line 2026-10-13; /homebar's four lines 2026-10-12; /advisor's three lines 2026-10-10; the advanced tab's 99 lines since 2026-10-05 (each form a line of its own) and the pane's own; 58 until then (the basic tab's 29 rows)
         _geometry = new ScreenGeometry(() => null);
         PushLine("/help");
         _console.Input.PushKey(Keys.Right);   // Advanced, since later on 2026-09-27
@@ -12617,7 +12617,7 @@ public partial class ChatScreenTests : IDisposable
         // The grid pads its cells to the widest value: compare with the row ends trimmed.
         string output = string.Join("\n", raw.Split('\n').Select(l => l.TrimEnd()));
         // The About tab: the title with the live version, the copyright, the runtime as this test process runs (the JIT), the loaded profile's folders.
-        Assert.Contains(strip.TrimEnd() + "\n\nNeonSidekick " + SidekickApp.Version + (BuildInfo.Commit.Length > 0 ? " (" + BuildInfo.Commit + ")" : "") + "\n" + AboutText.CopyrightLine + "\n" + AboutText.RepositoryLine + "\n\nRuntime     " + RuntimeInformation.FrameworkDescription + " · JIT · ", output);
+        Assert.Contains(strip.TrimEnd() + "\n\nNeonSidekick v" + SidekickApp.Version + (BuildInfo.Commit.Length > 0 ? " (" + BuildInfo.Commit + ")" : "") + "\n" + AboutText.CopyrightLine + "\n" + AboutText.RepositoryLine + "\n\nRuntime     " + RuntimeInformation.FrameworkDescription + " · JIT · ", output);
         Assert.Contains("\nHome        " + _settings.StorageDirectory + "\nProfile     " + _settings.ProfileDirectory + "\nModels      " + _settings.ModelsDirectory + "\n\nLlama.cpp   " + EmbeddedLlm.LlamaRelease.Tag, output);   // LLM servers gone 2026-12-15, the labels one cell narrower
         AssertPaneEnds(output, rule + "\n" + InfoPane.HintText);   // the pane's keys on the Hints bar (2026-10-14)
         // → the Components tab, → the Licence tab, → the metasearch's.
@@ -12640,7 +12640,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains("  · General\n", output);
-        Assert.Contains("  ·   NeonSidekick " + SidekickApp.Version, output);
+        Assert.Contains("  ·   NeonSidekick v" + SidekickApp.Version, output);
         Assert.Contains("  ·   Profile      " + _settings.ProfileDirectory, output);
         Assert.Contains("  · Components\n", output);
         Assert.Contains("  ·   Vosk 0.3.38 · Apache-2.0 · ", output);
@@ -15331,7 +15331,7 @@ public partial class ChatScreenTests : IDisposable
     [InlineData(SlashCommand.Memory, false, MidTurnClass.Pane)]
     [InlineData(SlashCommand.Memory, true, MidTurnClass.Pane)]   // 2026-09-22: /memory forget's confirmation is a pane as the list is, so the word never changes the class
     [InlineData(SlashCommand.Usage, false, MidTurnClass.Pane)]
-    [InlineData(SlashCommand.Usage, true, MidTurnClass.Pane)]   // /usage context 2026-11-01: the pane on its Context tab, the class the same with or without the word; persona, operata and vocalia too (2026-12-12, /sys folded in)
+    [InlineData(SlashCommand.Usage, true, MidTurnClass.Pane)]   // /usage context 2026-11-01: the pane on its Context tab, the class the same with or without the word
     [InlineData(SlashCommand.About, false, MidTurnClass.Pane)]
     [InlineData(SlashCommand.GitUser, true, MidTurnClass.Deferred)]
     [InlineData(SlashCommand.Queue, false, MidTurnClass.Pane)]
@@ -15416,6 +15416,18 @@ public partial class ChatScreenTests : IDisposable
     [InlineData(SlashCommand.Comfy, "purge", MidTurnClass.Deferred)]
     [InlineData(SlashCommand.Comfy, "edit json x", MidTurnClass.Deferred)]
     [InlineData(SlashCommand.Tools, "", MidTurnClass.Pane)]
+    [InlineData(SlashCommand.Profile, "persona", MidTurnClass.Pane)]   // the prompt files' editors (2026-12-19, /usage's until then); the rest wait
+    [InlineData(SlashCommand.Profile, "Persona template dba", MidTurnClass.Pane)]
+    [InlineData(SlashCommand.Profile, "operata reset", MidTurnClass.Pane)]
+    [InlineData(SlashCommand.Profile, "vocalia", MidTurnClass.Pane)]
+    [InlineData(SlashCommand.Profile, "work", MidTurnClass.Deferred)]
+    [InlineData(SlashCommand.Profile, "push persona work", MidTurnClass.Deferred)]
+    [InlineData(SlashCommand.Profile, "", MidTurnClass.Deferred)]
+    [InlineData(SlashCommand.Voice, "destination", MidTurnClass.Pane)]   // 2026-12-19: its picker over the reply
+    [InlineData(SlashCommand.Voice, " PTTKEY ", MidTurnClass.Deferred)]   // its picker reconnects voice, so after the reply
+    [InlineData(SlashCommand.Voice, "destination draft", MidTurnClass.Quick)]
+    [InlineData(SlashCommand.Voice, "pttkey F6", MidTurnClass.Quick)]
+    [InlineData(SlashCommand.Voice, "wake", MidTurnClass.Quick)]
     [InlineData(SlashCommand.Queue, "clear", MidTurnClass.Quick)]
     [InlineData(SlashCommand.View, "a.png", MidTurnClass.Quick)]   // /view's window form (later on 2026-09-27)
     [InlineData(SlashCommand.View, "pics", MidTurnClass.Quick)]
@@ -16444,7 +16456,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains("  ✗ " + ChatScreen.VoiceUsageError, output);
-        Assert.Equal("/stt takes on or off, or nothing to toggle; or wake or interrupt, each with on or off.", ChatScreen.VoiceUsageError);
+        Assert.Equal("/stt takes on or off, or nothing to toggle; wake or interrupt, each with on or off; destination with chat or draft; or pttkey with a key.", ChatScreen.VoiceUsageError);
         Assert.Contains("  ✗ " + ChatScreen.WakeUsageError, output);
         Assert.Equal("/stt wake takes on or off, or nothing to toggle.", ChatScreen.WakeUsageError);
         Assert.Equal("/stt interrupt takes on or off, or nothing to toggle.", ChatScreen.InterruptUsageError);
@@ -16456,30 +16468,34 @@ public partial class ChatScreenTests : IDisposable
 
     /// <summary>
     /// /sys folded into /usage on 2026-12-12 (the user's ask, no alias): /sys and its old forms are unknown commands, at the idle line or under a reply;
-    /// /usage with a word that is no file and no tab is /usage's usage error, which names the three files.
+    /// /usage with a word that is no tab is /usage's usage error, the three files' words among them since 2026-12-19, when they went to /profile (no alias).
     /// </summary>
     [Fact]
-    public async Task Sys_IsAnUnknownCommand_AndUsageNamesTheFiles()
+    public async Task Sys_IsAnUnknownCommand_AndUsageNoLongerEditsTheFiles()
     {
         _settings.Update(d => d.TtsOutput = false);
         PushLine("/sys");
         PushLine("/sys persona");
         PushLine("/usage tool");
+        PushLine("/usage persona");
+        PushLine("/usage operata reset");
+        PushLine("/usage vocalia");
         PushLine("/persona");
         PushLine("/exit");
 
         string output = await RunAsync();
 
         Assert.Contains("  ✗ " + ChatScreen.UnknownCommandError("/sys"), output);
-        Assert.Contains("  ✗ " + UsageText.UsageError, output);
-        Assert.Contains("persona, operata or vocalia", UsageText.UsageError);
+        Assert.Equal(4, Count(output, "  ✗ " + UsageText.UsageError));
+        Assert.DoesNotContain("persona", UsageText.UsageError);
+        Assert.EndsWith("edit, reload, persona, operata or vocalia.", ChatScreen.ProfileUsageError);
         Assert.Contains("  ✗ " + ChatScreen.UnknownCommandError("/persona"), output);
         Assert.DoesNotContain(UsageText.Label + " │ ", output);
         Assert.Empty(_openedFiles);
         Assert.Empty(_chat.Requests);
     }
 
-    /// <summary><c>/usage persona</c> under a reply (later on 2026-09-27): the editor opens and its line lands in the reply; the running turn's prompt was built already.</summary>
+    /// <summary><c>/profile persona</c> under a reply (later on 2026-09-27): the editor opens and its line lands in the reply; the running turn's prompt was built already.</summary>
     [Fact]
     public async Task MidTurn_Persona_OpensTheEditor_ItsLineInTheReply()
     {
@@ -16487,7 +16503,7 @@ public partial class ChatScreenTests : IDisposable
         {
             if (i == 1)
             {
-                PushLine("/usage persona");
+                PushLine("/profile persona");
             }
         });
 
@@ -16495,7 +16511,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Contains(Path.Combine(_settings.ProfileDirectory, PersonaFile.FileName), _openedFiles);
         Assert.Contains("  · " + ChatScreen.PersonaCreatedNotice, output);
-        Assert.DoesNotContain(ChatScreen.MidTurnDeferredNotice("/sys"), output);
+        Assert.DoesNotContain(ChatScreen.MidTurnDeferredNotice("/profile"), output);
         Assert.DoesNotContain(ChatScreen.CancelledNotice, output);
         Assert.Single(_chat.Requests);
     }
@@ -27492,12 +27508,13 @@ public partial class ChatScreenTests : IDisposable
         Assert.Empty(ChatScreen.ArgumentItems("/tts", "on x", Sources()));
     }
 
-    /// <summary>/stt's list (2026-10-09, /wake and /interrupt folded in): on and off, then wake and interrupt, each with its own on and off.</summary>
+    /// <summary>/stt's list (2026-10-09, /wake and /interrupt folded in): on and off, then wake and interrupt, each with its own on and off; destination and pttkey with their values since 2026-12-19.</summary>
     [Fact]
-    public void ArgumentItems_Stt_OffersOnOff_ThenWakeAndInterrupt_EachWithOnAndOff()
+    public void ArgumentItems_Stt_OffersOnOff_ThenItsWords_EachWithItsValues()
     {
         Assert.Equal(
-            [new CompletionItem("on", "voice input on"), new CompletionItem("off", "voice input off"), new CompletionItem("wake", "the wake word"), new CompletionItem("interrupt", "the wake word interrupt")],
+            [new CompletionItem("on", "voice input on"), new CompletionItem("off", "voice input off"), new CompletionItem("wake", "the wake word"), new CompletionItem("interrupt", "the wake word interrupt"),
+                new CompletionItem("destination", "where what you say goes"), new CompletionItem("pttkey", "the key that records")],
             ChatScreen.ArgumentItems("/stt", "", Sources()));
         Assert.Equal(["off"], Texts(ChatScreen.ArgumentItems("/stt", "of", Sources())));
         Assert.Equal(["wake"], Texts(ChatScreen.ArgumentItems("/stt", "wa", Sources())));
@@ -27507,6 +27524,14 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(["interrupt off"], Texts(ChatScreen.ArgumentItems("/stt", "INTERRUPT of", Sources())));
         Assert.Empty(ChatScreen.ArgumentItems("/stt", "wake on", Sources()));     // typed in full: the list closes
         Assert.Empty(ChatScreen.ArgumentItems("/stt", "on x", Sources()));
+        Assert.Equal([new CompletionItem("destination chat", SttDestinationMode.Describe("chat")), new CompletionItem("destination draft", SttDestinationMode.Describe("draft"))], ChatScreen.ArgumentItems("/stt", "destination ", Sources()));
+        Assert.Equal(["destination draft"], Texts(ChatScreen.ArgumentItems("/stt", "DESTINATION d", Sources())));
+        Assert.Empty(ChatScreen.ArgumentItems("/stt", "destination draft", Sources()));
+        var keys = ChatScreen.ArgumentItems("/stt", "pttkey ", Sources() with { PushToTalkKey = "f6" });
+        Assert.Equal(SettingsMenu.PushToTalkKeys.Select(k => "pttkey " + k), Texts(keys));
+        Assert.Equal([new CompletionItem("pttkey F4", "the default"), new CompletionItem("pttkey F6", "in use")], keys.Where(k => k.Note.Length > 0));
+        Assert.Equal([new CompletionItem("pttkey F4", "the default, in use")], ChatScreen.ArgumentItems("/stt", "pttkey ", Sources()).Where(k => k.Note.Length > 0));
+        Assert.Equal(["pttkey PageUp", "pttkey PageDown"], Texts(ChatScreen.ArgumentItems("/stt", "PTTKEY p", Sources())));
         Assert.Equal("wake", ChatScreen.SttWakeWord);
         Assert.Equal("interrupt", ChatScreen.SttInterruptWord);
     }
@@ -27547,7 +27572,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal([new CompletionItem("gauge", PerfBarMode.Describe("gauge"))], ChatScreen.ArgumentItems("/perfbar", "g", sources));
 
         // /profile: the names (the loaded one marked) then the verbs; a verb typed opens the names behind it.
-        Assert.Equal(["chef", "neon", "work", "add", "delete", "edit", "pull", "push", "reload", "rename", "reset"], Texts(ChatScreen.ArgumentItems("/profile", "", sources)));   // edit and reload 2026-09-21, pull and push 2026-09-28
+        Assert.Equal(["chef", "neon", "work", "add", "delete", "edit", "operata", "persona", "pull", "push", "reload", "rename", "reset", "vocalia"], Texts(ChatScreen.ArgumentItems("/profile", "", sources)));   // the prompt files 2026-12-19, edit and reload 2026-09-21, pull and push 2026-09-28
         Assert.Equal(ChatScreen.LoadedProfileNote, ChatScreen.ArgumentItems("/profile", "", sources)[1].Note);
         Assert.Equal(ChatScreen.SwitchToProfileNote, ChatScreen.ArgumentItems("/profile", "", sources)[2].Note);
         Assert.Equal(ChatScreen.ProfileVerbs[1], ChatScreen.ArgumentItems("/profile", "del", sources)[0]);
@@ -27657,14 +27682,17 @@ public partial class ChatScreenTests : IDisposable
         // Every word typed, or a bad head: nothing more.
         Assert.Empty(ChatScreen.ArgumentItems("/copy", "model all --thinking ", sources));
         Assert.Empty(ChatScreen.ArgumentItems("/copy", "two ", sources));
-        // The prompt files under /usage since 2026-12-12 (under /sys from 2026-10-09; /usage persona and its siblings before that too), last in its list: the three words, then each one's reset (and copy until 2026-10-10).
-        Assert.Equal([new CompletionItem("persona", ChatScreen.SysFileNote("persona.md")), new CompletionItem("operata", ChatScreen.SysFileNote("operata.md")), new CompletionItem("vocalia", ChatScreen.SysFileNote("vocalia.md"))], ChatScreen.ArgumentItems("/usage", "", sources).TakeLast(3));
-        Assert.Equal([new CompletionItem("vocalia", ChatScreen.SysFileNote("vocalia.md"))], ChatScreen.ArgumentItems("/usage", "VO", sources));
+        // The prompt files under /profile since 2026-12-19 (under /sys from 2026-10-09, /usage from 2026-12-12), among its verbs: the three words, then each one's reset (and copy until 2026-10-10); never a profile after one.
+        Assert.Equal([new CompletionItem("persona", ChatScreen.SysFileNote("persona.md")), new CompletionItem("operata", ChatScreen.SysFileNote("operata.md")), new CompletionItem("vocalia", ChatScreen.SysFileNote("vocalia.md"))],
+            new[] { "persona", "operata", "vocalia" }.Select(word => ChatScreen.ArgumentItems("/profile", "", sources).Single(i => i.Text == word)));
+        Assert.DoesNotContain(Texts(ChatScreen.ArgumentItems("/usage", "", sources)), t => t is "persona" or "operata" or "vocalia");
+        Assert.Empty(ChatScreen.ArgumentItems("/profile", "persona w", sources));
+        Assert.Equal([new CompletionItem("vocalia", ChatScreen.SysFileNote("vocalia.md"))], ChatScreen.ArgumentItems("/profile", "VO", sources));
         Assert.Empty(ChatScreen.ArgumentItems("/usage", "nothing ", sources));
-        Assert.Equal([new CompletionItem("persona reset", ChatScreen.PromptFileResetNote("persona.md"))], ChatScreen.ArgumentItems("/usage", "persona re", sources));
-        Assert.Equal([new CompletionItem("operata reset", ChatScreen.PromptFileResetNote("operata.md"))], ChatScreen.ArgumentItems("/usage", "operata ", sources));
-        Assert.Empty(ChatScreen.ArgumentItems("/usage", "persona co", sources));
-        Assert.Empty(ChatScreen.ArgumentItems("/usage", "persona copy ", sources));
+        Assert.Equal([new CompletionItem("persona reset", ChatScreen.PromptFileResetNote("persona.md"))], ChatScreen.ArgumentItems("/profile", "persona re", sources));
+        Assert.Equal([new CompletionItem("operata reset", ChatScreen.PromptFileResetNote("operata.md"))], ChatScreen.ArgumentItems("/profile", "operata ", sources));
+        Assert.Empty(ChatScreen.ArgumentItems("/profile", "persona co", sources));
+        Assert.Empty(ChatScreen.ArgumentItems("/profile", "persona copy ", sources));
         // /skill took nothing from later on 2026-09-18 (the catalog listed under it from 2026-09-16 until then); edit, then the catalog after it, from 2026-09-21
         // until 2026-09-23 (the scope page's edit row since): nothing again until add came on 2026-09-26, the one word; add went on 2026-12-06.
         Assert.Equal([new CompletionItem(SkillsText.NewWord, SkillsText.NewWordNote), new CompletionItem(SkillRecordText.PurgeWord, SkillRecordText.PurgeNote)], ChatScreen.ArgumentItems("/skills", "", sources));   // purge 2026-09-30; revert 2026-10-02 until 2026-10-04 (the Skills pane's now); new 2026-11-30
@@ -27795,10 +27823,10 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("remove persona.md and go back to the default", ChatScreen.PromptFileResetNote("persona.md"));
         Assert.Equal("replace the target's file if it has one", ChatScreen.ProfilePromptFileOverwriteNote);   // 2026-10-10 (/usage persona copy's notes until then)
         Assert.Equal("replace same-named servers with the source's", ChatScreen.ProfileMcpOverwriteNote);   // 2026-10-25
-        Assert.Equal(["add", "delete", "edit", "pull", "push", "reload", "rename", "reset"], ChatScreen.ProfileVerbs.Select(v => v.Text));
+        Assert.Equal(["add", "delete", "edit", "operata", "persona", "pull", "push", "reload", "rename", "reset", "vocalia"], ChatScreen.ProfileVerbs.Select(v => v.Text));
         Assert.Equal("add a profile: /profile add <name> [--default|--root]", ChatScreen.ProfileVerbs[0].Note);   // --fresh from 2026-11-23, --default|--root since 2026-12-06
         Assert.Equal("open this profile's profile.json in your editor: /profile edit", ChatScreen.ProfileVerbs[2].Note);
-        Assert.Equal("read this profile's profile.json back from disk: /profile reload", ChatScreen.ProfileVerbs[5].Note);
+        Assert.Equal("read this profile's profile.json back from disk: /profile reload", ChatScreen.ProfileVerbs[7].Note);
         Assert.Equal("", ChatScreen.SwitchSubject(SlashCommand.Help));
     }
 

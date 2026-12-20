@@ -24,6 +24,12 @@ internal sealed partial class ChatScreen
     /// <summary>A favorites set's thumbnail browser (<see cref="ThumbsWindow.OpenSet"/>); null where there is none.</summary>
     internal static Action<FavoriteSetOpen>? FavoritesThumbs { get; set; }
 
+    /// <summary>
+    /// The thumbnail browser on one favorite's folder, held on it, the keyboard left in the pane (2026-12-19, <see cref="ThumbsWindow.Open(string, string?, bool)"/>;
+    /// the viewer's is <c>_showShot</c>); null where there is none.
+    /// </summary>
+    internal static Action<string, string?>? FavoritesThumbsQuietly { get; set; }
+
     /// <summary>The windows' set closers (G30, <see cref="PictureWindow.CloseSet"/>); <c>Program</c> sets them, null where there are none.</summary>
     internal static Func<bool>? FavoritesCloseSets { get; set; }
 
@@ -127,10 +133,10 @@ internal sealed partial class ChatScreen
         {
             case FavoritesVerb.Pane or FavoritesVerb.Categories when _pane.Enabled:
             {
-                var menu = new FavoritesMenu(FavoritesNow, _menuPane, _input, findMissing: FindMissingFavoritesAsync, comfyOffered: ComfyInputOffered(), zone: _time.LocalTimeZone) { Renamed = FavoritesRenamed, Deleted = name => TellSetRenamed(name, null), Suggest = SuggestCategoriesAsync, WorkingFolder = () => _files.Root, Home = UserProfileFolder, Time = _time };
+                var menu = new FavoritesMenu(FavoritesNow, _menuPane, _input, findMissing: FindMissingFavoritesAsync, comfyOffered: ComfyInputOffered(), zone: _time.LocalTimeZone) { Renamed = FavoritesRenamed, Deleted = name => TellSetRenamed(name, null), Suggest = SuggestCategoriesAsync, WorkingFolder = () => _files.Root, Home = UserProfileFolder, Time = _time, Open = OpenFromFavoritesPane };
                 if (await menu.ShowAsync(line.Category, line.Verb == FavoritesVerb.Categories, cancellationToken).ConfigureAwait(false) is { } pick)
                 {
-                    if (onWatcher && pick.Act is not (FavoritesAct.ViewSet or FavoritesAct.ThumbsSet or FavoritesAct.ShowSet or FavoritesAct.OpenViewer or FavoritesAct.OpenThumbs))
+                    if (onWatcher)
                     {
                         _favoritesDeferred.Enqueue(pick);   // the idle line runs it (an attach goes on the line there, a copy writes then)
                         sink.Notice(FavoritesText.AfterTheReply);
@@ -218,7 +224,7 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>A pane pick done (at the idle line, or under a reply for the windows' acts).</summary>
+    /// <summary>A pane pick done, at the idle line. A window's acts never come here: they open over the pane (<see cref="OpenFromFavoritesPane"/>).</summary>
     private async Task RunFavoritesPickAsync(FavoritesPick pick, CancellationToken cancellationToken)
     {
         var sink = (INoticeSink)_transcript;
@@ -226,15 +232,6 @@ internal sealed partial class ChatScreen
         {
             case FavoritesAct.AttachSet:
                 await AttachFavoritesAsync(pick.Category, null, sink, cancellationToken).ConfigureAwait(false);
-                return;
-            case FavoritesAct.ViewSet:
-                await OpenFavoritesSetAsync(FavoritesVerb.View, pick.Category, null, sink, cancellationToken).ConfigureAwait(false);
-                return;
-            case FavoritesAct.ThumbsSet:
-                await OpenFavoritesSetAsync(FavoritesVerb.Thumbs, pick.Category, null, sink, cancellationToken).ConfigureAwait(false);
-                return;
-            case FavoritesAct.ShowSet:
-                await OpenFavoritesSetAsync(FavoritesVerb.Show, pick.Category, null, sink, cancellationToken).ConfigureAwait(false);
                 return;
             case FavoritesAct.PinSet:
                 PinFavorites(pick.Category, sink);
@@ -252,12 +249,6 @@ internal sealed partial class ChatScreen
             case FavoritesAct.AlbumSet:
                 await AlbumFavoritesAsync(pick.Category, pick.Album, sink, cancellationToken).ConfigureAwait(false);
                 return;
-            case FavoritesAct.OpenViewer when pick.Item is { } item:
-                OpenFavoriteIn(_viewPicture is null ? null : () => _viewPicture(item.FullPath), sink);
-                return;
-            case FavoritesAct.OpenThumbs when pick.Item is { } item:
-                OpenFavoriteIn(_openThumbs is null ? null : () => _openThumbs(Path.GetDirectoryName(item.FullPath)!, item.FullPath), sink);
-                return;
             case FavoritesAct.AttachOne when pick.Item is { } item:
                 await AttachFavoritesAsync(null, [item], sink, cancellationToken).ConfigureAwait(false);
                 return;
@@ -270,21 +261,33 @@ internal sealed partial class ChatScreen
         }
     }
 
-    private static void OpenFavoriteIn(Action? open, INoticeSink sink)
+    /// <summary>
+    /// A window opened from the pane, which stays open with the keyboard in it (2026-12-19, the user's ask): a set's view, slide show or thumbnails,
+    /// or one picture in either. Why it could not, for the pane to say, or null. Never <see cref="OpenFavoritesSetAsync"/>: its watch would read the pane's keys.
+    /// </summary>
+    private string? OpenFromFavoritesPane(FavoritesPick pick)
     {
+        Action? open = pick.Act switch
+        {
+            FavoritesAct.ViewSet or FavoritesAct.ShowSet when FavoritesViewer is { } viewer => () => viewer(new FavoriteSetOpen(pick.Category, null, pick.Act == FavoritesAct.ShowSet, Quiet: true)),
+            FavoritesAct.ThumbsSet when FavoritesThumbs is { } thumbs => () => thumbs(new FavoriteSetOpen(pick.Category, Quiet: true)),
+            FavoritesAct.OpenViewer when _showShot is { } show && pick.Item is { } item => () => show(item.FullPath),
+            FavoritesAct.OpenThumbs when FavoritesThumbsQuietly is { } thumbs && pick.Item is { } item => () => thumbs(Path.GetDirectoryName(item.FullPath)!, item.FullPath),
+            _ => null,
+        };
         if (open is null)
         {
-            sink.Error(ViewerText.UnavailableHere);
-            return;
+            return FavoritesMenu.UnavailableFor(pick.Act);
         }
 
         try
         {
             open();
+            return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or PlatformNotSupportedException)
         {
-            sink.Error(FavoritesText.OpenFailed(ex.Message));
+            return FavoritesText.OpenFailed(ex.Message);
         }
     }
 

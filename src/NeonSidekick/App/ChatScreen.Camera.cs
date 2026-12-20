@@ -30,7 +30,7 @@ internal sealed partial class ChatScreen
     /// <summary>The picture viewer's live picture (<see cref="PictureWindow.ShowLive"/>) in the app on Windows; null in tests and elsewhere.</summary>
     private readonly Func<string, Action, ILiveView>? _liveView;
 
-    /// <summary>The picture viewer on a shot without the keyboard (<c>PictureWindow.OpenAt(path, false)</c>) in the app; null in tests and elsewhere.</summary>
+    /// <summary>The picture viewer on a shot, or on a favorite picked in its pane (2026-12-19), without the keyboard (<c>PictureWindow.OpenAt(path, false)</c>) in the app; null elsewhere.</summary>
     private readonly Action<string>? _showShot;
 
     /// <summary>Watch mode (<c>/camera watch</c>): off until asked for, never at startup.</summary>

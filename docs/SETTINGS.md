@@ -145,8 +145,8 @@ Voice input sets up in the background (🎙️ on the lower rule).
 | Setting | What it does | Default |
 |---|---|---|
 | STT input | Turns the microphone on: the push-to-talk key records a message (`/stt`). On a Mac, macOS asks once whether your terminal may use it. | off |
-| STT destination | `chat` sends what you say to the model; `draft` puts it on the input line to edit. | `chat` |
-| STT push-to-talk key | `F1`–`F8`, `Insert`, `Home`, `End`, `PageUp` or `PageDown`. | `F4` |
+| STT destination | `chat` sends what you say to the model; `draft` puts it on the input line to edit (`/stt destination`). | `chat` |
+| STT push-to-talk key | `F1`–`F8`, `Insert`, `Home`, `End`, `PageUp` or `PageDown` (`/stt pttkey`). | `F4` |
 | STT Whisper model | `ggml-tiny.en.bin`, `ggml-base.en.bin` or `ggml-small.en.bin` (downloaded on first use). | `ggml-base.en.bin` |
 | STT wake | Saying the wake phrase at the idle line starts listening (`/stt wake`). | off |
 | STT wake phrase | One to three words; also the interrupt phrase. | `hey neon` |
@@ -1073,7 +1073,7 @@ Your own `/name` prompts ([Custom commands](COMMANDS.md#custom-commands)) on the
 
 ## System prompt (`/usage`)
 
-The Prompt, Tools and Skills tabs of `/usage` (`/usage prompt`, `tools`, `skills`) are a read-only view of what the next request sends the model: the prompt section by section, every tool, and the skills block. `/usage persona`, `/usage operata` and `/usage vocalia` open its three files in your editor (`reset` restores the default); `/profile push|pull persona|operata|vocalia <name> [overwrite]` copies one to or from another profile.
+The Prompt, Tools and Skills tabs of `/usage` (`/usage prompt`, `tools`, `skills`) are a read-only view of what the next request sends the model: the prompt section by section, every tool, and the skills block. `/profile persona`, `/profile operata` and `/profile vocalia` open its three files in your editor (`reset` restores the default); `/profile push|pull persona|operata|vocalia <name> [overwrite]` copies one to or from another profile.
 
 ### Prompt
 

@@ -227,7 +227,7 @@ public static class HelpCommands
         ]),
         new("/favorites",
         [
-            new("/favorites", "Open your favorite pictures: a tab for all, one per category, Missing and Duplicates. Enter on a picture offers its actions (view, categories, note, attach, copy, ComfyUI input, remove). Beside the list is the highlighted picture, where the window is wide enough; a cloud-only file is never downloaded for it. On All or a category's tab, attach (Alt+A), view (Alt+V) and thumbs (Alt+T) take the whole set; ⋯ more (Alt+M) has the rest with their keys: slide show, pin, collage, copy to the working folder (asks first), album, categories, suggest, find and remove missing, clear. Shift+Del clears the set after a yes. On Duplicates, Enter keeps that one and unmarks its twins. Mark a picture with F in the picture viewer or thumbnails, or their right-click menu. Ctrl+Alt+F runs it too."),
+            new("/favorites", "Open your favorite pictures: a tab for all, one per category, Missing and Duplicates. Enter on a picture offers its actions (view, categories, note, attach, copy, ComfyUI input, remove). Beside the list is the highlighted picture, where the window is wide enough; a cloud-only file is never downloaded for it. Opening a picture or a set leaves the pane open and the keyboard in it, so you can open another. On All or a category's tab, attach (Alt+A), view (Alt+V) and thumbs (Alt+T) take the whole set; ⋯ more (Alt+M) has the rest with their keys: slide show, copy to the working folder (asks first), pin, collage, album, categories, suggest, find and remove missing, clear. Shift+Del clears the set after a yes. On Duplicates, Enter keeps that one and unmarks its twins. Mark a picture with F in the picture viewer or thumbnails, or their right-click menu. Ctrl+Alt+F runs it too."),
             new("/favorites list [<category>]", "Print the favorites, numbered, with their categories and notes. Headless, the one form that works."),
             new("/favorites categories", "Make, rename, merge, sort, clear and delete categories, and give each a note."),
             new("/favorites add [<path>|last] [<category>]", "Mark a picture: a path, `last` (the conversation's newest picture with a file), or the strip's highlighted one. Quote a name with spaces."),
@@ -463,6 +463,10 @@ public static class HelpCommands
             new("/profile push|pull vocalia <name> [overwrite]", "Copy `vocalia.md` (the spoken-reply directive) to another profile or from it, after a yes. One already in the target is replaced only with `overwrite`."),
             new("/profile push|pull avatar user|model <name>", "Copy the *User avatar* (`user`) or the *Model avatar* (`model`) to another profile or from it, after a yes, replacing the target's. A profile with none has nothing to copy."),
             new("/profile edit|reload", "Open `profile.json` in your editor (`edit`), or read it back and reconnect only what changed (`reload`)."),
+            new("/profile persona [reset]", "Edit `persona.md` (the persona) in your editor, or reset it to the default, which goes by the profile's name."),
+            new("/profile persona template [<id>]", "List the advisor templates, or write one's persona to `persona.md` after a yes."),
+            new("/profile operata [reset]", "Edit `operata.md` (the operating rules) in your editor, or reset it to the default. A missing file is created with the rules in use now, the sentences for the tools that are on included."),
+            new("/profile vocalia [reset]", "Edit `vocalia.md` (the spoken-reply directive, added last to every spoken reply; empty by default) in your editor, or remove it."),
         ]),
         new("/prompts",
         [
@@ -601,6 +605,8 @@ public static class HelpCommands
             new("/stt [on|off]", "Turn voice input on or off (*STT input*)."),
             new("/stt wake [on|off]", "Turn the wake word on or off (*STT wake*); off turns the interrupt off too."),
             new("/stt interrupt [on|off]", "Turn the wake-word interrupt during a spoken reply on or off (*STT interrupt*); it needs the wake word on."),
+            new("/stt destination [chat|draft]", "Send what you say at once (`chat`), or put it on the input line to edit (`draft`) (*STT destination*); alone, pick one."),
+            new("/stt pttkey [<key>]", "Set the key that records (*STT push-to-talk key*): `F1`-`F8`, `Insert`, `Home`, `End`, `PageUp` or `PageDown`; alone, pick one."),
         ]),
         new("/tasks",
         [
@@ -663,10 +669,6 @@ public static class HelpCommands
             new("/usage database", "Open it on the Database tab: the session database (its file and free space, what it holds, retention and logging, how much is measured, turns a week), then each model across the saved sessions (turns, sessions, tool calls a turn, error and cancel rates, output a turn and speed; turns a command answered are left out)."),
             new("/usage sysprompt [to=<path>]", "Write the system message and every tool offered to `neon-sysprompt-<timestamp>.md` in the working folder, or at `to=` (a file or a folder in it), never over a file."),
             new("/usage system|prompt|tools|skills|memory|project", "Open it on the System tab, on that sub-tab (Prompt for `system`): Prompt is the system message's persona, rules, and plan mode, MCP server notes or the voice directive when they apply; Tools each tool it offers, grouped; Skills the skills block's directive and each skill it offers; Memory what memory sends and costs, read-only (`/memory` manages it); Project the working folder's notes file, read-only (`/code init` drafts one). Prompt and Project are rendered as Markdown. Prompt's 🎭 persona button (Alt+P) opens `persona.md` in your editor; while the profile has that file, ↺ reset (Alt+R) goes back to the default persona, after a yes."),
-            new("/usage persona [reset]", "Edit `persona.md` (the persona) in your editor, or reset it to the default, which goes by the profile's name."),
-            new("/usage persona template [<id>]", "List the advisor templates, or write one's persona to `persona.md` after a yes."),
-            new("/usage operata [reset]", "Edit `operata.md` (the operating rules) in your editor, or reset it to the default. A missing file is created with the rules in use now, the sentences for the tools that are on included."),
-            new("/usage vocalia [reset]", "Edit `vocalia.md` (the spoken-reply directive, added last to every spoken reply; empty by default) in your editor, or remove it."),
         ]),
         new("/vault",
         [

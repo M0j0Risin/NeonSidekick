@@ -53,9 +53,9 @@ public static class PrivatePictures
     /// <summary>The menu hint next to a word. Pinned.</summary>
     public static string Describe(string name) => name switch
     {
-        "ask" => "asks whether to keep or delete them when the conversation ends",
-        "keep" => "they stay in the images folders",
-        "delete" => "deleted when the conversation ends, with those saved before it went private",
+        "ask" => "asks about images created in the session when the conversation ends",
+        "keep" => "images created in the session remain in the images folders",
+        "delete" => "deleted when the conversation ends, including those it saved before going private",
         _ => "",
     };
 

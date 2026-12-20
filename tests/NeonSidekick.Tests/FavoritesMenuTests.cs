@@ -4,6 +4,7 @@ using NeonSidekick.Favorites;
 using NeonSidekick.Files;
 using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
+using NeonSidekick.Viewer;
 using Spectre.Console.Testing;
 
 namespace NeonSidekick.Tests;
@@ -64,13 +65,29 @@ public sealed class FavoritesMenuTests : IDisposable
         return path;
     }
 
-    private FavoritesMenu Menu(Func<IReadOnlyList<FavoriteItem>, CancellationToken, Task<FavoriteSuggestions>>? suggest = null)
+    // Each window act asked of the screen; what it answers (null: opened).
+    private readonly List<FavoritesPick> _opened = [];
+    private Func<FavoritesPick, string?>? _open;
+
+    private FavoritesMenu Menu(Func<IReadOnlyList<FavoriteItem>, CancellationToken, Task<FavoriteSuggestions>>? suggest = null, bool windows = true)
     {
+        _store.FillFingerprints(CancellationToken.None);   // filled before the pane does it: its save would draw the pane once more, out of step
         _pane = new ScreenPane(_console, new ScreenGeometry(() => null, () => 100), _time) { Hint = () => "idle" };
         _pane.Show();
         var keys = new KeySource(_input, TimeSpan.FromMilliseconds(1)) { Mirror = _pane };
         _pane.OverlayResized = () => keys.Post(new InputEvent.Resize());
-        return new FavoritesMenu(() => _store, new MenuPane(_pane, keys), null) { Time = _time, WorkingFolder = () => _folder, Home = _dir, Suggest = suggest };
+        return new FavoritesMenu(() => _store, new MenuPane(_pane, keys), null)
+        {
+            Time = _time,
+            WorkingFolder = () => _folder,
+            Home = _dir,
+            Suggest = suggest,
+            Open = !windows ? null : pick =>
+            {
+                _opened.Add(pick);
+                return _open?.Invoke(pick);
+            },
+        };
     }
 
     // One step each time the pane waits with nothing queued; a refresh waits again, so a step after one sees what it drew.
@@ -92,7 +109,10 @@ public sealed class FavoritesMenuTests : IDisposable
 
     // ── The strip and the more page ──
 
-    /// <summary>The buttons' own row: attach first under the tabs' first title, and a click on each hits it, whatever the window's width.</summary>
+    /// <summary>
+    /// The buttons' own row: attach first under the tabs' first title, and a click on each hits it, whatever the window's width. Attach closes the pane;
+    /// view and thumbs open over it (2026-12-19).
+    /// </summary>
     [Theory]
     [InlineData(80, 0)]
     [InlineData(80, 1)]
@@ -115,11 +135,13 @@ public sealed class FavoritesMenuTests : IDisposable
             Assert.DoesNotContain("pets", lines[row]);
             Assert.Contains("│ " + FavoritesText.AttachButton + " · " + FavoritesText.ViewButton + " · " + FavoritesText.ThumbsButton + " · " + FavoritesText.MoreButton, lines[row]);
             _input.PushClick(TextCells.Width(lines[row][..lines[row].IndexOf(title, StringComparison.Ordinal)]) + 2, 100 + row);
-        });
+        },
+        () => _input.Push(Keys.Escape));
 
         var pick = await ShowAsync(menu);
 
-        Assert.Equal(new[] { FavoritesAct.AttachSet, FavoritesAct.ViewSet, FavoritesAct.ThumbsSet }[button], pick?.Act);
+        Assert.Equal(button == 0 ? FavoritesAct.AttachSet : null, pick?.Act);
+        Assert.Equal(button == 0 ? [] : [new FavoritesPick(button == 1 ? FavoritesAct.ViewSet : FavoritesAct.ThumbsSet, null)], _opened);
     }
 
     /// <summary>Alt+M's page for the tab on show: a pick there does what its key does, its keys press there too, and Esc comes back to the row it left.</summary>
@@ -149,7 +171,7 @@ public sealed class FavoritesMenuTests : IDisposable
             () =>
             {
                 Assert.Contains("\n▸ b.png", Last(Output));
-                _input.Push(Keys.Alt('m'), Keys.Down, Keys.Down, Keys.Enter);   // collage
+                _input.Push(Keys.Alt('m'), Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // collage
             });
 
         Assert.Equal((FavoritesAct.CollageSet, "pets"), await ShowAsync(menu) is { } collage ? (collage.Act, collage.Category) : default);
@@ -165,8 +187,8 @@ public sealed class FavoritesMenuTests : IDisposable
         static string[][] Labels(bool set, bool suggest, bool missing) =>
             FavoritesMenu.MoreGroups(set, suggest, missing).Select(g => g.Select(r => r.Label).ToArray()).ToArray();
 
-        Assert.Equal([["slide show"], ["pin", "collage", "copy", "album"], ["categories", "suggest"], ["find missing", "remove missing", "clear"]], Labels(true, true, true));
-        Assert.Equal([["slide show"], ["pin", "collage", "copy", "album"], ["categories", "suggest"], ["find missing", "clear"]], Labels(true, true, false));
+        Assert.Equal([["slide show"], ["copy", "pin", "collage", "album"], ["categories", "suggest"], ["find missing", "remove missing", "clear"]], Labels(true, true, true));
+        Assert.Equal([["slide show"], ["copy", "pin", "collage", "album"], ["categories", "suggest"], ["find missing", "clear"]], Labels(true, true, false));
         Assert.Equal([[], [], ["categories"], ["find missing", "remove missing"]], Labels(false, false, true));
 
         var all = FavoritesMenu.MoreGroups(true, true, true);
@@ -174,8 +196,8 @@ public sealed class FavoritesMenuTests : IDisposable
         int full = wide.Max(r => TextCells.Width(r.Label + r.Dim));
         Assert.Equal(wide, FavoritesMenu.MoreRows(all, full).SelectMany(g => g));
         var keys = FavoritesMenu.MoreRows(all, full - 1).SelectMany(g => g).ToList();
-        Assert.Equal(("pin               ", "Alt+P"), keys[1]);
-        Assert.Equal(("pin", ""), FavoritesMenu.MoreRows(all, 20).SelectMany(g => g).ElementAt(1));
+        Assert.Equal(("copy              ", "Alt+Y"), keys[1]);   // first under Use (2026-12-19, the user's ask)
+        Assert.Equal(("copy", ""), FavoritesMenu.MoreRows(all, 20).SelectMany(g => g).ElementAt(1));
         // Every button that isn't drawn is on the page, with the key that presses it.
         Assert.Equal(FavoritesMenu.Buttons.Where(b => b.Hidden).Select(b => b.Title).Order(), all.SelectMany(g => g).Select(r => r.Label).Order());
         Assert.All(all.SelectMany(g => g), r => Assert.Equal(FavoritesMenu.Buttons[r.Button].Key is { } k ? "Alt+" + char.ToUpperInvariant(k) : "Shift+Del", r.Key));
@@ -211,14 +233,193 @@ public sealed class FavoritesMenuTests : IDisposable
             () =>
             {
                 Assert.Contains(FavoritesText.MoreTitle("pets (2)"), Output);
-                _input.Push(Keys.Enter);   // slide show
+                _input.Push(Keys.Enter);   // slide show: over the page, which stays as it was (2026-12-19)
+            },
+            () =>
+            {
+                string page = Output[Output.LastIndexOf(FavoritesText.CategoryTitle("pets"), StringComparison.Ordinal)..];
+                Assert.Contains("▸ dog.webp", page);
+                Assert.DoesNotContain("cat.webp", page);
+                _input.Push(Keys.Enter, Keys.Enter);   // the picture, Open in the viewer
+            },
+            () =>
+            {
+                string page = Output[Output.LastIndexOf(FavoritesText.CategoryTitle("pets"), StringComparison.Ordinal)..];
+                Assert.Contains("▸ dog.webp", page);
+                Assert.DoesNotContain("cat.webp", page);
+                _input.Push(Keys.Escape, Keys.Escape, Keys.Escape);   // the filter, the page, the pane
             });
 
-        var pick = await ShowAsync(menu, "pets");
+        Assert.Null(await ShowAsync(menu, "pets"));
 
-        Assert.Equal((FavoritesAct.ShowSet, "pets"), (pick!.Act, pick.Category));
+        Assert.Equal([(FavoritesAct.ShowSet, "pets", null), (FavoritesAct.OpenViewer, null, "dog.webp")], _opened.Select(p => (p.Act, p.Category, p.Item?.Name)));
         Assert.Equal(0, asked);
         Assert.Contains(FavoritesText.FoldedKeys, Output);
+    }
+
+    // ── A window over the pane (2026-12-19, the user's ask) ──
+
+    /// <summary>Each of the five acts that open a window is asked of the screen once, and the pane is still on its tab, filter and row: never the top, nor the row's actions.</summary>
+    [Theory]
+    [InlineData(FavoritesAct.ViewSet)]
+    [InlineData(FavoritesAct.ThumbsSet)]
+    [InlineData(FavoritesAct.ShowSet)]
+    [InlineData(FavoritesAct.OpenViewer)]
+    [InlineData(FavoritesAct.OpenThumbs)]
+    public async Task AWindow_OpensOverThePane_WhichStaysWhereItStood(FavoritesAct act)
+    {
+        Picture("cat-one.png", 200, "pets");
+        string two = Picture("cat-two.png", 100, "pets");
+        Picture("dog.png", 50, "pets");      // not the filter's
+        Picture("cat-zzz.png", 20);          // not the tab's
+        var menu = Menu();
+        ConsoleKeyInfo[] keys = act switch
+        {
+            FavoritesAct.ViewSet => [Keys.Alt('v')],
+            FavoritesAct.ThumbsSet => [Keys.Alt('t')],
+            FavoritesAct.ShowSet => [Keys.Alt('s')],
+            FavoritesAct.OpenViewer => [Keys.Enter, Keys.Enter],
+            _ => [Keys.Enter, Keys.Down, Keys.Enter],
+        };
+        Steps(
+            () => _input.Push(Keys.Right, Keys.Char('c'), Keys.Char('a'), Keys.Down),
+            () => _input.Push(keys),
+            () =>
+            {
+                string now = Last(Output);
+                Assert.Contains("▸ cat-two.png", now);
+                Assert.DoesNotContain("dog.png", now);
+                Assert.DoesNotContain("cat-zzz.png", now);
+                _input.Push(Keys.Escape, Keys.Escape);   // the filter, then the pane
+            });
+
+        Assert.Null(await ShowAsync(menu));
+
+        var pick = Assert.Single(_opened);
+        bool one = act is FavoritesAct.OpenViewer or FavoritesAct.OpenThumbs;
+        Assert.Equal((act, one ? null : "pets", one ? two : null), (pick.Act, pick.Category, pick.Item?.FullPath));
+    }
+
+    /// <summary>The point of it: one picture, then the next, without opening the pane again.</summary>
+    [Fact]
+    public async Task TwoPictures_OpenOneAfterTheOther()
+    {
+        string a = Picture("a.png", 200);
+        string b = Picture("b.png", 100);
+        var menu = Menu();
+        Steps(
+            () => _input.Push(Keys.Enter, Keys.Enter),
+            () => _input.Push(Keys.Down, Keys.Enter, Keys.Enter),
+            () => _input.Push(Keys.Escape));
+
+        Assert.Null(await ShowAsync(menu));
+
+        Assert.Equal([a, b], _opened.Select(p => p.Item!.FullPath));
+        Assert.All(_opened, p => Assert.Equal(FavoritesAct.OpenViewer, p.Act));
+    }
+
+    /// <summary>What stops a window is said in the pane, which stays: an open that failed, and a machine with no windows.</summary>
+    [Fact]
+    public async Task AWindowThatFailsToOpen_IsSaidInThePane()
+    {
+        Picture("a.png", 200);
+        var menu = Menu();
+        _open = _ => FavoritesText.OpenFailed("no desktop");
+        Steps(
+            () => _input.Push(Keys.Alt('v')),
+            () =>
+            {
+                Assert.Contains(FavoritesText.OpenFailed("no desktop"), Last(Output));
+                _input.Push(Keys.Escape);
+            });
+        Assert.Null(await ShowAsync(menu));
+        Assert.Single(_opened);
+    }
+
+    [Fact]
+    public async Task WithNoWindowsHere_ThePaneSaysSo()
+    {
+        _console.Profile.Width = 70;   // no preview beside the list, so the lines don't wrap
+        Picture("a.png", 200);
+        var menu = Menu(windows: false);
+        Steps(
+            () => _input.Push(Keys.Alt('t')),
+            () =>
+            {
+                Assert.Contains(ThumbsText.UnavailableHere, Last(Output));
+                _input.Push(Keys.Enter, Keys.Enter);
+            },
+            () =>
+            {
+                Assert.Contains(ViewerText.UnavailableHere, Last(Output));
+                _input.Push(Keys.Escape);
+            });
+        Assert.Null(await ShowAsync(menu));
+    }
+
+    [Fact]
+    public async Task AWindow_OnASetWithEveryFileMissing_IsSaid_NotOpened()
+    {
+        File.Delete(Picture("gone.png", 50));
+        var menu = Menu();
+        Steps(() => _input.Push(Keys.Alt('v')), () => _input.Push(Keys.Escape));
+
+        Assert.Null(await ShowAsync(menu));
+
+        Assert.Contains(FavoritesText.AllMissing(1), Output);
+        Assert.Empty(_opened);
+    }
+
+    /// <summary>
+    /// A picture unmarked beside the pane (F in the viewer it opened) leaves it at once, the cursor on the one that took its place, the last one's on the new
+    /// last; one unmarked while the window opens, the same. Another profile's favorites change nothing here.
+    /// </summary>
+    [Fact]
+    public async Task AChangeFromOutside_IsFollowed_TheCursorKeepingItsPlace()
+    {
+        Picture("a.png", 200);
+        string b = Picture("b.png", 150);
+        string c = Picture("c.png", 100);
+        string d = Picture("d.png", 50);
+        var menu = Menu();
+        bool redrawn = false;
+        _open = pick =>
+        {
+            Assert.Equal(FavoriteOutcome.Done, _store.Remove(pick.Item!.Id));   // d, as its window opens
+            return null;
+        };
+        Steps(
+            () => _input.Push(Keys.Down),
+            () =>
+            {
+                Assert.Contains("▸ b.png", Last(Output));
+                Assert.Equal(FavoriteOutcome.Done, _store.Toggle(b, out _));
+            },
+            () =>
+            {
+                Assert.Contains("▸ c.png", Last(Output));
+                Assert.DoesNotContain("b.png", Last(Output));
+                Assert.Contains(FavoritesText.AllTab(3), Last(Output));
+                _input.Push(Keys.Down, Keys.Enter, Keys.Enter);   // d, Open in the viewer
+            },
+            () =>
+            {
+                Assert.Contains("▸ c.png", Last(Output));
+                Assert.DoesNotContain("d.png", Last(Output));
+                var other = new PictureFavorites(Path.Combine(_dir, "other"));
+                Assert.Equal(FavoriteOutcome.Done, other.Add(c, null, out _));
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(100);
+                    _input.Push(Keys.Escape);
+                });
+            },
+            () => redrawn = true);
+
+        Assert.Null(await ShowAsync(menu));
+
+        Assert.False(redrawn);
+        Assert.Equal(d, Assert.Single(_opened).Item!.FullPath);
     }
 
     // ── The set copy's question ──
@@ -233,7 +434,7 @@ public sealed class FavoritesMenuTests : IDisposable
         Picture("b.png", 100, "pets");
         File.Delete(Picture("gone.png", 50, "pets"));
         var menu = Menu();
-        ConsoleKeyInfo[] copy = more ? [Keys.Alt('m'), Keys.Down, Keys.Down, Keys.Down, Keys.Enter] : [Keys.Alt('y')];
+        ConsoleKeyInfo[] copy = more ? [Keys.Alt('m'), Keys.Down, Keys.Enter] : [Keys.Alt('y')];
         Steps(
             () => _input.Push([Keys.Right, .. copy]),
             () => _input.Push(Keys.Enter),   // No, where the cursor is

@@ -67,7 +67,7 @@ public class WebUiAboutPageTests
         string html = Served(WebUiAssets.AboutPage);
         string version = SidekickApp.Version;
 
-        Assert.Contains("<h1>NeonSidekick " + version + "</h1>", html, StringComparison.Ordinal);
+        Assert.Contains("<h1>NeonSidekick v" + version + "</h1>", html, StringComparison.Ordinal);
         Assert.Contains("href=\"" + AboutText.SourceUrl(version) + "\"", html, StringComparison.Ordinal);
         Assert.Contains("href=\"" + AboutText.SourceFileUrl(version) + "LICENSE\"", html, StringComparison.Ordinal);
         Assert.Contains("href=\"" + AboutText.SourceFileUrl(version) + "LICENSE-AGPL\"", html, StringComparison.Ordinal);
