@@ -17,16 +17,17 @@ namespace NeonSidekick.App;
 /// title row reads the list again. Mid-turn the list shows and a pick is refused. Without the pane the list prints as lines.
 /// The <see cref="LlmButton"/> beside it (2026-10-11, the user's ask) narrows the list to the LLM servers by <c>Docker server containers</c>'
 /// own rule (<see cref="DockerServerWords.Servers"/>: the match words, plus the containers chosen there), off each time the list opens.
+/// <see cref="RunningButton"/> beside that (2026-12-19, the user's ask) leaves the running ones, off at each opening too.
 /// The Docker tools page's manage button opens the same list (2026-10-11), ESC there back to the page (<c>closeWhenDone: false</c>).
 /// </summary>
 internal sealed class DockerMenu
 {
     // The key hints. Pinned.
     public const string Title = DockerText.Glyph + " Docker";
-    public const string Keys = "Enter = open · Alt + r refresh · l llm · " + MenuFilter.TypeAndCloseKeys;   // type to filter since 2026-10-07; l since 2026-10-11; Alt since 2026-12-09 (Item #11)
+    public const string Keys = "Enter = open · Alt + r refresh · l llm · f running · " + MenuFilter.TypeAndCloseKeys;   // type to filter since 2026-10-07; l since 2026-10-11; Alt since 2026-12-09 (Item #11); f since 2026-12-19
 
     /// <summary>The hint under a host that drew the list (2026-10-11, the Docker tools page's manage button): ESC goes back to it. Pinned.</summary>
-    public const string BackKeys = "Enter = open · Alt + r refresh · l llm · " + MenuFilter.TypeKeys + " · Esc = back";
+    public const string BackKeys = "Enter = open · Alt + r refresh · l llm · f running · " + MenuFilter.TypeKeys + " · Esc = back";
 
     public const string RowKeys = SettingsMenu.PickKeys;
 
@@ -44,15 +45,47 @@ internal sealed class DockerMenu
     /// <summary>The key that is <see cref="LlmButton"/>.</summary>
     public const char LlmKey = 'l';
 
-    /// <summary>The page's buttons: <see cref="RefreshButton"/>, then <see cref="LlmButton"/> lit while <paramref name="llmOnly"/>. Pinned.</summary>
-    public static IReadOnlyList<MenuButton> ButtonsFor(bool llmOnly) => [new(RefreshButton, RefreshKey), new(LlmButton, LlmKey, llmOnly)];
+    /// <summary>
+    /// The running containers alone (2026-12-19, the user's ask: <c>/process</c>' title and key), lit while on; pressed again, every
+    /// container. On and off only, no "not running", and off at each opening (the user's picks). Running is the rows' green ●
+    /// (<see cref="DockerContainer.Running"/>): a paused container, a state of its own here, is left out. Pinned.
+    /// </summary>
+    public const string RunningButton = "● running";
 
-    /// <summary>The caption while the LLM filter is on: <c>2 of 6 · LLM servers</c>, the typed filter counted in. Pinned.</summary>
-    public static string LlmCaption(int shown, int total) =>
-        shown.ToString(CultureInfo.InvariantCulture) + " of " + total.ToString(CultureInfo.InvariantCulture) + " · LLM servers";
+    /// <summary>The key that is <see cref="RunningButton"/>.</summary>
+    public const char RunningKey = 'f';
+
+    private const int LlmIndex = 1;
+    private const int RunningIndex = 2;
+
+    /// <summary>The page's buttons: <see cref="RefreshButton"/>, then <see cref="LlmButton"/> and <see cref="RunningButton"/>, each lit while its filter is on. Pinned.</summary>
+    public static IReadOnlyList<MenuButton> ButtonsFor(bool llmOnly, bool runningOnly) =>
+        [new(RefreshButton, RefreshKey), new(LlmButton, LlmKey, llmOnly), new(RunningButton, RunningKey, runningOnly)];
+
+    /// <summary>
+    /// The caption while a button narrows the list, the typed filter counted in: <c>2 of 6 · LLM servers</c>, <c>6 of 22 · running</c>,
+    /// <c>1 of 22 · running LLM servers</c> (2026-12-19); null with neither on. Pinned.
+    /// </summary>
+    public static string? FilterCaption(bool llmOnly, bool runningOnly, int shown, int total)
+    {
+        string? what = (llmOnly, runningOnly) switch
+        {
+            (true, true) => "running LLM servers",
+            (true, false) => "LLM servers",
+            (false, true) => "running",
+            _ => null,
+        };
+        return what is null ? null : shown.ToString(CultureInfo.InvariantCulture) + " of " + total.ToString(CultureInfo.InvariantCulture) + " · " + what;
+    }
 
     /// <summary>The list's one row while the LLM filter is on and no container is a server by the rule. Pinned.</summary>
     public const string NoLlmServersLine = "(no container is an LLM server by Docker server match words; l = every container)";
+
+    /// <summary>The list's one row while <see cref="RunningButton"/> is on and nothing runs (2026-12-19). Pinned.</summary>
+    public const string NoneRunningLine = "(no container is running; f = every container)";
+
+    /// <summary>The list's one row while both filters are on and there are LLM servers, none of them running (2026-12-19). Pinned.</summary>
+    public const string NoLlmRunningLine = "(no LLM server is running; f = stopped ones too)";
 
     public const string LogsWord = "logs";
     public const string CopyIdWord = "copy id";
@@ -225,7 +258,13 @@ internal sealed class DockerMenu
     public static string RowPageRow(string word) => RowPageRow(word, window: false);
 
     /// <summary>A container page's row; with <paramref name="window"/> (2026-10-23) the logs row says it opens the Docker log window.</summary>
-    public static string RowPageRow(string word, bool window) => Markup.Escape(word.PadRight(12)) + Theme.DimMarkup(word switch
+    /// <remarks>
+    /// <c>open</c> stands alone in the word column, its URL the description's start (2026-12-19, the user's pick: <c>open http://…</c> overran
+    /// the column into "in the browser"); <see cref="RowWords"/> keeps the whole <c>open &lt;url&gt;</c>, which the pick goes by.
+    /// </remarks>
+    public static string RowPageRow(string word, bool window) => word.StartsWith(OpenWord + " ", StringComparison.Ordinal)
+        ? Markup.Escape(OpenWord.PadRight(RowWordCells)) + Theme.DimMarkup(word[(OpenWord.Length + 1)..] + " in the browser")
+        : Markup.Escape(word.PadRight(RowWordCells)) + Theme.DimMarkup(word switch
     {
         "stop" => "stop it (asks first)",
         "restart" => "stop and start it again (asks first)",
@@ -235,8 +274,11 @@ internal sealed class DockerMenu
         LogsWord when window => Viewer.DockerLogWindowText.MenuNote,
         LogsWord => "its last " + DockerCommand.DefaultLogLines.ToString(CultureInfo.InvariantCulture) + " log lines, into the transcript",
         CopyIdWord => "its full id, to the clipboard",
-        _ => word.StartsWith(OpenWord + " ", StringComparison.Ordinal) ? "in the browser" : "",
+        _ => "",
     });
+
+    /// <summary>The container page's word column.</summary>
+    private const int RowWordCells = 12;
 
     /// <summary>The question before a change from the pane.</summary>
     public static string ConfirmPrompt(string action, DockerContainer container)
@@ -281,9 +323,12 @@ internal sealed class DockerMenu
             return;
         }
 
-        int cursor = 0;
+        // The container the cursor is on, by id (2026-12-19; by index before): a stop re-sorts the list, and the cursor stays on that
+        // container, or goes to the first row when the filter drops it.
+        string? cursor = null;
         string filter = "";
         bool llmOnly = false;
+        bool runningOnly = false;
         try
         {
             while (true)
@@ -293,19 +338,22 @@ internal sealed class DockerMenu
                 var listed = containers;
                 var (words, chosen) = _llmRule();
                 var servers = llmOnly ? DockerServerWords.Servers(listed, words, chosen, strict: true).Select(c => c.Name).ToHashSet(StringComparer.Ordinal) : null;
-                var shown = Enumerable.Range(0, listed.Count).Where(i => (servers is null || servers.Contains(listed[i].Name)) && Matches(filter, listed[i])).ToList();
-                List<string> rows = shown.Count > 0 ? shown.Select(i => RowMarkup(listed[i], width)).ToList()
-                    : servers is { Count: 0 } ? [Theme.DimMarkup(NoLlmServersLine)] : [MenuFilter.NoMatchRow(filter)];
+                var left = listed.Where(c => (servers is null || servers.Contains(c.Name)) && (!runningOnly || c.Running)).ToList();   // the buttons' alone
+                var shown = left.Where(c => Matches(filter, c)).ToList();
+                List<string> rows = shown.Count > 0 ? shown.Select(c => RowMarkup(c, width)).ToList()
+                    : servers is { Count: 0 } ? [Theme.DimMarkup(NoLlmServersLine)]
+                    : left.Count == 0 ? [Theme.DimMarkup(llmOnly ? NoLlmRunningLine : NoneRunningLine)]
+                    : [MenuFilter.NoMatchRow(filter)];
                 string keys = _closeWhenDone ? Keys : BackKeys;
                 var page = new MenuPage(Title, rows, MenuFilter.Hint(keys, filter))
                 {
-                    Buttons = ButtonsFor(llmOnly),
+                    Buttons = ButtonsFor(llmOnly, runningOnly),
                     Filter = filter,
                     Placeholder = shown.Count == 0,
-                    Caption = llmOnly ? LlmCaption(shown.Count, listed.Count) : MenuFilter.CaptionOrNull(filter, shown.Count, listed.Count),
-                    Footer = (_, row) => row < shown.Count ? Footer(listed[shown[row]]) : null,
+                    Caption = FilterCaption(llmOnly, runningOnly, shown.Count, listed.Count) ?? MenuFilter.CaptionOrNull(filter, shown.Count, listed.Count),
+                    Footer = (_, row) => row < shown.Count ? Footer(shown[row]) : null,
                 };
-                var picked = await _pane.PickAsync(page, Math.Max(0, shown.IndexOf(cursor)), cancellationToken).ConfigureAwait(false);
+                var picked = await _pane.PickAsync(page, Math.Max(0, shown.FindIndex(c => c.Id == cursor)), cancellationToken).ConfigureAwait(false);
                 if (picked is not { } pick)
                 {
                     return;
@@ -314,7 +362,7 @@ internal sealed class DockerMenu
                 if (pick.Filter is { } typed)
                 {
                     filter = typed;
-                    cursor = -1;   // the first row left
+                    cursor = null;   // the first row left
                     continue;
                 }
 
@@ -323,10 +371,20 @@ internal sealed class DockerMenu
                     continue;   // the no-match row
                 }
 
-                cursor = pick.Row >= 0 && pick.Row < shown.Count ? shown[pick.Row] : Math.Max(0, cursor);
-                if (pick.Button == 1)
+                var at = pick.Row >= 0 && pick.Row < shown.Count ? shown[pick.Row] : null;
+                cursor = at?.Id ?? cursor;
+                if (pick.Button is LlmIndex or RunningIndex)
                 {
-                    llmOnly = !llmOnly;   // the filter flips; the list is not read again
+                    // The filter flips; the list is not read again.
+                    if (pick.Button == LlmIndex)
+                    {
+                        llmOnly = !llmOnly;
+                    }
+                    else
+                    {
+                        runningOnly = !runningOnly;
+                    }
+
                     continue;
                 }
 
@@ -338,7 +396,7 @@ internal sealed class DockerMenu
                         continue;
                     }
 
-                    var outcome = await PickRowAsync(containers[cursor], cancellationToken).ConfigureAwait(false);
+                    var outcome = await PickRowAsync(at!, cancellationToken).ConfigureAwait(false);
                     if (outcome == RowOutcome.Close)
                     {
                         return;
@@ -363,8 +421,6 @@ internal sealed class DockerMenu
                     Sink.Notice(EmptyNotice);
                     return;
                 }
-
-                cursor = Math.Min(cursor, containers.Count - 1);
             }
         }
         finally
@@ -392,7 +448,7 @@ internal sealed class DockerMenu
         int logs = Math.Max(0, words.ToList().IndexOf(LogsWord));
         int copy = words.ToList().IndexOf(CopyIdWord) is >= 0 and var at ? at : words.Count;
         var ruled = RuledRows.Of([shown[..logs], shown[logs..copy], shown[copy..]]);
-        var page = new MenuPage(RowTitle(container), ruled.Rows, RowKeys) { Headings = ruled.Headings };
+        var page = new MenuPage(RowTitle(container), ruled.Rows, RowKeys) { Headings = ruled.Headings, Footer = (_, _) => Footer(container) };   // the list's band since 2026-12-19 (the user's pick)
         var picked = await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false);
         if (picked is not { Row: var pickedRow } || ruled.ItemOf(pickedRow) is not (>= 0 and var row))
         {

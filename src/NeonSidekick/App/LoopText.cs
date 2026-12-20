@@ -46,7 +46,8 @@ public static class LoopText
     public const string EndWord = "end";
     /// <summary><c>/loop kill</c>: the loop stopped at once, as Esc does.</summary>
     public const string KillWord = "kill";
-    public const string EndNote = "end the running loop after this pass; again before then keeps it going";
+    /// <summary>The completion list's words for <c>end</c> (the user's, 2026-12-19); the take-back is said by <see cref="EndAskedNotice"/>.</summary>
+    public const string EndNote = "end a running loop after the current pass";
     public const string KillNote = "stop the running loop now, as Esc does";
     /// <summary>The line <c>/loop end</c> says, a narrow window dropping the item that shows it (the click says nothing).</summary>
     public const string EndAskedNotice = "(loop ends after this pass; /loop end again keeps it going)";

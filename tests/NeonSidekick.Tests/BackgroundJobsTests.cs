@@ -90,6 +90,7 @@ public sealed class BackgroundJobsTests
         held.Done.SetResult();
         Assert.True(SpinWait.SpinUntil(() => jobs.HasCompletions, TimeSpan.FromSeconds(5)));
         Assert.Null(seen);   // not before the drain
+        SpinWait.SpinUntil(() => Volatile.Read(ref _signals) > 0, TimeSpan.FromSeconds(5));   // the nudge is the job's last act, after its end is there (2026-12-19, a gate flake)
         Assert.Equal(1, _signals);
         Assert.False(jobs.Running(BackgroundJobKind.EmbeddedDownload));
 

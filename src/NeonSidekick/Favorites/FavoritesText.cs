@@ -183,35 +183,61 @@ public static class FavoritesText
     public const string AttachButton = "⊕ attach";
     public const string ViewButton = "▣ view";
     public const string ThumbsButton = "▦ thumbs";
-    public const string ShowButton = "▶ show";
-    public const string PinButton = "📌 pin";
-    public const string CollageButton = "◫ collage o";
-    public const string CopyButton = "⧉ copy y";
-    public const string AlbumButton = "▤ album b";
-    public const string CategoriesButton = "≡ categories";
-    public const string FindMissingButton = "⌕ find missing";
-    public const string RemoveMissingButton = "⊗ remove missing x";
-    public const string SuggestButton = "✦ suggest g";
 
-    /// <summary>The clear button (2026-11-29, the user's ask): no letter, Shift+Del (<c>FavoritesMenu.Buttons</c>' named key).</summary>
-    public const string ClearButton = "⊠ clear";
+    /// <summary>The fourth button (2026-12-19, the user's pick: four drawn and the rest behind it, over thirteen on the strip).</summary>
+    public const string MoreButton = "⋯ more";
+
+    // The more page's rows (2026-12-19; buttons on the strip until then), grouped under its three headings, the slide show over them.
+    public const string ShowButton = "slide show";
+    public const string PinButton = "pin";
+    public const string CollageButton = "collage";
+    public const string CopyButton = "copy";
+    public const string AlbumButton = "album";
+    public const string CategoriesButton = "categories";
+    public const string SuggestButton = "suggest";
+    public const string FindMissingButton = "find missing";
+    public const string RemoveMissingButton = "remove missing";
+
+    /// <summary>Clear (2026-11-29, the user's ask): no letter, Shift+Del (<c>FavoritesMenu.Buttons</c>' named key).</summary>
+    public const string ClearButton = "clear";
+
+    public const string MoreUseHeading = "Use";
+    public const string MoreOrganizeHeading = "Organize";
+    public const string MoreCleanUpHeading = "Clean up";
+
+    // What each does, dim after it.
+    public const string ShowNote = "play them in the viewer";
+    public const string PinRowNote = "keep them in front of the model";
+    public const string CollageNote = "one picture made of all of them";
+    public const string CopyRowNote = "to the working folder (asks first)";
+    public const string AlbumNote = "a PDF or Word file";
+    public const string CategoriesNote = "make, rename, order, merge or delete them";
+    public const string SuggestNote = "let the model suggest categories";
+    public const string FindMissingNote = "look for files that moved";
+    public const string RemoveMissingNote = "unmark the ones that are gone (asks first)";
+    public const string ClearNote = "unmark every picture in this set (asks first)";
+
+    /// <summary>The more page's title: <c>💖 Favorites › astronomy (10)</c>, the tab it acts on.</summary>
+    public static string MoreTitle(string tab) => PaneTitle + " › " + tab;
+
+    public const string MorePageKeys = "Enter = choose · Esc = back";
 
     /// <summary>
-    /// The pane's hint (gap review #11 Q2: the buttons' letters show on the strip, as <c>/prompts</c>'). The strip draws titles only
-    /// (<c>MenuPane.Titles</c>), so on 2026-11-29 (the user's pick) the five titles that don't start with their letter carry it after the
-    /// word — copy y, collage o, album b, remove missing x, suggest g — and the other seven start with theirs after the glyph. The clear
-    /// button's Shift+Del is a named key, which no title shows, so the hint names it.
+    /// The pane's hint (gap review #11 Q2: the buttons' letters show on the strip, as <c>/prompts</c>'). Each drawn button starts with its letter
+    /// after the glyph; the more page names the rest's keys (2026-12-19; the titles carried them until then). Clear's Shift+Del is a named key,
+    /// which no title shows, so the hint names it.
     /// </summary>
     public const string PaneKeys = "Enter = actions · Alt+letter = button · Del = remove · Shift+Del = clear · " + UI.MenuFilter.TypeAndCloseKeys;
 
-    /// <summary>A category tab's hint: its order moves too.</summary>
-    public const string CategoryKeys = "Enter = actions · Shift+↑↓ = order · Alt+letter = button · Del = remove · Shift+Del = clear · " + UI.MenuFilter.TypeAndCloseKeys;
+    /// <summary>A category tab's hint: its order moves too. Without Shift+Del since 2026-12-19, to fit 119 cells: the more page names it.</summary>
+    public const string CategoryKeys = "Enter = actions · Shift+↑↓ = order · Alt+letter = button · Del = remove · " + UI.MenuFilter.TypeAndCloseKeys;
 
     public const string DuplicatesKeys = "Enter = keep this one · Alt+letter = button · Del = remove · " + UI.MenuFilter.TypeAndCloseKeys;
 
     public const string MoreKeys = "Enter = its pictures · Alt+letter = button · " + UI.MenuFilter.TypeAndCloseKeys;
 
-    public const string FoldedKeys = "Enter = actions · Esc = back";
+    /// <summary>A folded category's page: every button since 2026-12-19, and typing filters as on a tab.</summary>
+    public const string FoldedKeys = "Enter = actions · Alt+letter = button · " + UI.MenuFilter.TypeKeys + " · Esc = back";
 
     public const string ActionKeys = "Enter = pick · Esc = back";
 
@@ -270,19 +296,45 @@ public static class FavoritesText
 
     public static string DuplicatesTab(int count) => $"Duplicates ({Count(count)})";
 
-    /// <summary>A favorite's row: its name, folder and categories; a missing one says so.</summary>
-    public static string PaneRow(FavoriteItem item, IReadOnlyList<string> categories, bool missing) =>
-        item.Name + " — " + (Path.GetDirectoryName(item.FullPath) ?? "")
-        + (categories.Count > 0 ? " · " + string.Join(", ", categories) : "")
-        + (missing ? " " + MissingWord : "");
+    /// <summary>
+    /// A favorite's row (2026-12-19, the user's ask: no big long names and paths): its name in <paramref name="cells"/>, cut in the middle when
+    /// longer (generated names differ at their ends), a missing one saying so whole. The band under the list has the rest.
+    /// </summary>
+    public static string PaneRow(FavoriteItem item, bool missing, int cells)
+    {
+        string tail = missing ? " " + MissingWord : "";
+        return App.UsageText.CutMiddle(item.Name, Math.Max(1, cells - UI.TextCells.Width(tail))) + tail;
+    }
 
-    /// <summary>The footer: the full path, size, date added and note.</summary>
-    public static string Footer(FavoriteItem item, bool missing, DateTimeOffset added) =>
-        item.FullPath
-        + (item.Favorite.Size is long size ? " · " + SizeText(size) : "")
-        + " · added " + added.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
-        + (missing ? " · " + MissingWord : "")
-        + (item.Favorite.Note is { } note ? " · " + note : "");
+    /// <summary>
+    /// The band under the list (2026-12-19), <paramref name="rows"/> lines of <paramref name="width"/> cells: the categories and the size and date
+    /// on a line each, then the note, then the whole path (<paramref name="path"/>, <c>~</c> for the home folder) wrapped, so a long note or path never
+    /// pushes out the first two, and a note leaves the path two lines.
+    /// </summary>
+    public static string Band(FavoriteItem item, IReadOnlyList<string> categories, bool missing, DateTimeOffset added, string path, int width, int rows)
+    {
+        var lines = new List<string>();
+        if (categories.Count > 0)
+        {
+            lines.Add(UI.ScreenPane.Fit(string.Join(", ", categories), width));
+        }
+
+        lines.Add(UI.ScreenPane.Fit((item.Favorite.Size is long size ? SizeText(size) + " · " : "")
+            + "added " + added.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + (missing ? " · " + MissingWord : ""), width));
+        var whole = UI.MenuPane.CaptionRows(path, width, int.MaxValue);
+        if (item.Favorite.Note is { } note)
+        {
+            lines.AddRange(UI.MenuPane.CaptionRows(note, width, Math.Max(1, rows - lines.Count - Math.Min(2, whole.Count))));
+        }
+
+        lines.AddRange(UI.MenuPane.CaptionRows(path, width, Math.Max(0, rows - lines.Count)));
+        return string.Join("\n", lines.Take(Math.Max(0, rows)));
+    }
+
+    // The preview column's one line where there is no picture to draw (2026-12-19).
+    public const string PreviewMissing = "(the file is missing)";
+    public const string PreviewUnreadable = "(this picture can't be read)";
+    public const string PreviewCloudOnly = "(online only: no preview)";
 
     /// <summary>A file's size in KB or MB.</summary>
     public static string SizeText(long bytes) =>
@@ -731,8 +783,23 @@ public static class FavoritesText
     public static string ToolTagged(string category, int changed, int already, bool on) =>
         $"{Star} {Count(changed)} {(on ? "put into" : "taken out of")} {category}" + (already > 0 ? $", {Count(already)} {(on ? "already in it" : "weren't in it")}" : "");
 
+    /// <summary>
+    /// The pane's question before it copies a set (2026-12-19, the user's ask): <c>Copy 10 favorites from astronomy into ~\…\files?</c>, no
+    /// category on All.
+    /// </summary>
+    public static string CopySetQuestion(string? category, int count, string folder) => CopyWhat(category, count) + $" into {folder}?";
+
+    /// <summary>Its caption.</summary>
+    public const string CopySetNote = "A file already there is never overwritten.";
+
+    /// <summary>A yes given under a reply whose copy isn't made: the working folder changed before it could run (2026-12-19).</summary>
+    public static string CopyFolderChanged(string folder) => $"not copied: the working folder is no longer {folder}";
+
+    private static string CopyWhat(string? category, int count) =>
+        $"Copy {Count(count)} {(count == 1 ? "favorite" : "favorites")}" + (category is null ? "" : $" from {category}");
+
     public static string CopyQuestion(string category, int count, string folder, int outOfReach) =>
-        $"Copy {Count(count)} {(count == 1 ? "favorite" : "favorites")} from {category} into {folder}?" + (outOfReach > 0 ? $" {Count(outOfReach)} {(outOfReach == 1 ? "is" : "are")} outside the model's reach until copied." : "");
+        CopyWhat(category, count) + $" into {folder}?" + (outOfReach > 0 ? $" {Count(outOfReach)} {(outOfReach == 1 ? "is" : "are")} outside the model's reach until copied." : "");
 
     public const string CopyNotAsked = "Error: the copy needs the user's yes, and nobody could be asked.";
 

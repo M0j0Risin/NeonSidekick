@@ -534,12 +534,14 @@ public sealed class InfoPane
     /// The budget is the one <see cref="ScreenPane"/> tests before drawing the
     /// <see cref="ScreenPane.CloseGlyph"/>, so the first row always keeps the ×; the later rows take the
     /// same budget so the columns stay even. A title too wide for any row sits alone on its own. A badge counts in its
-    /// title's cells (<see cref="TitleCells"/>). The label is the one the strip shows (<see cref="StripLabel"/>, 2026-11-07). Pure.
+    /// title's cells (<see cref="TitleCells"/>). The label is the one the strip shows (<see cref="StripLabel"/>, 2026-11-07). A title in
+    /// <paramref name="rowStarts"/> starts a row of its own whatever room is left (2026-12-19, the user's ask: <c>/favorites</c>' buttons under its
+    /// tabs, <see cref="MenuButton.RowStart"/>); everything that measures the strip is handed the same ones. Pure.
     /// </summary>
-    public static (int Rows, (int Row, int Column)[] Places) TabStripLayout(string label, IReadOnlyList<string> titles, int width, IReadOnlyList<string?>? badges = null)
+    public static (int Rows, (int Row, int Column)[] Places) TabStripLayout(string label, IReadOnlyList<string> titles, int width, IReadOnlyList<string?>? badges = null, IReadOnlySet<int>? rowStarts = null)
     {
         ArgumentNullException.ThrowIfNull(label);
-        return Layout(StripIndent(StripLabel(label, titles, width, badges)), titles, width, badges);
+        return Layout(StripIndent(StripLabel(label, titles, width, badges, rowStarts)), titles, width, badges, rowStarts);
     }
 
     /// <summary>
@@ -552,7 +554,7 @@ public sealed class InfoPane
     /// else the label keeps both its ends around the "…". A strip with no titles keeps its label: it wraps, with nothing to misclick. Only the
     /// first strip decides: the second strip (<see cref="SubStripLayout"/>) is handed the label already cut. Pure.
     /// </summary>
-    public static string StripLabel(string label, IReadOnlyList<string> titles, int width, IReadOnlyList<string?>? badges = null)
+    public static string StripLabel(string label, IReadOnlyList<string> titles, int width, IReadOnlyList<string?>? badges = null, IReadOnlySet<int>? rowStarts = null)
     {
         ArgumentNullException.ThrowIfNull(label);
         ArgumentNullException.ThrowIfNull(titles);
@@ -570,7 +572,7 @@ public sealed class InfoPane
             return label;
         }
 
-        var (rows, places) = Layout(StripIndent(label), titles, width, badges);
+        var (rows, places) = Layout(StripIndent(label), titles, width, badges, rowStarts);
         bool runsOff = Enumerable.Range(0, titles.Count).Any(i => places[i].Column + TitleCells(titles, badges, i) > budget);
         if (rows <= MaxStripRows && !runsOff)
         {
@@ -628,7 +630,7 @@ public sealed class InfoPane
     /// <summary>The cells a strip's row has for its titles: the window less the last column and the ×'s room.</summary>
     private static int StripBudget(int width) => width - 1 - ScreenPane.TrailerGap - TextCells.Width(ScreenPane.CloseGlyph);
 
-    private static (int Rows, (int Row, int Column)[] Places) Layout(int indent, IReadOnlyList<string> titles, int width, IReadOnlyList<string?>? badges)
+    private static (int Rows, (int Row, int Column)[] Places) Layout(int indent, IReadOnlyList<string> titles, int width, IReadOnlyList<string?>? badges, IReadOnlySet<int>? rowStarts = null)
     {
         ArgumentNullException.ThrowIfNull(titles);
         int budget = StripBudget(width);
@@ -639,7 +641,7 @@ public sealed class InfoPane
         for (int i = 0; i < titles.Count; i++)
         {
             int cells = TitleCells(titles, badges, i);
-            if (!first && column + cells > budget)
+            if (!first && (column + cells > budget || rowStarts?.Contains(i) == true))
             {
                 row++;
                 column = indent;
@@ -690,8 +692,8 @@ public sealed class InfoPane
     }
 
     /// <summary><see cref="TabStripRows(string, IReadOnlyList{string}, int, int)"/> with any number of titles lit (later on 2026-09-29).</summary>
-    public static IReadOnlyList<string> TabStripRows(string label, IReadOnlyList<string> titles, IReadOnlySet<int> active, int width) =>
-        TabStripRows(label, titles, active, Theme.TabLit, width, null);
+    public static IReadOnlyList<string> TabStripRows(string label, IReadOnlyList<string> titles, IReadOnlySet<int> active, int width, IReadOnlySet<int>? rowStarts = null) =>
+        TabStripRows(label, titles, active, Theme.TabLit, width, null, rowStarts: rowStarts);
 
     /// <summary>
     /// The second strip (2026-10-10, <see cref="SubStripLayout"/>): every row the label's width of blanks and the bar carried down, the
@@ -720,8 +722,8 @@ public sealed class InfoPane
     // switch is off (2026-10-16), dim and italic.
     // buttons (2026-11-28, InfoTab.Button; a count since 2026-12-02, InfoTab.Buttons): the last titles are a tab's buttons, after a toggle's
     // when both, each drawn idle after a dim bar.
-    // litButtons (2026-12-04, InfoButton.Lit): per button, whether it is drawn lit.
-    private static IReadOnlyList<string> TabStripRows(string label, IReadOnlyList<string> titles, IReadOnlySet<int> active, Style lit, int width, IReadOnlyList<string?>? badges, bool sub = false, bool? toggle = null, IReadOnlyList<InfoAction>? actions = null, IReadOnlySet<int>? off = null, int buttons = 0, IReadOnlyList<bool>? litButtons = null)
+    // litButtons (2026-12-04, InfoButton.Lit): per button, whether it is drawn lit. rowStarts: the titles that start a row (2026-12-19).
+    private static IReadOnlyList<string> TabStripRows(string label, IReadOnlyList<string> titles, IReadOnlySet<int> active, Style lit, int width, IReadOnlyList<string?>? badges, bool sub = false, bool? toggle = null, IReadOnlyList<InfoAction>? actions = null, IReadOnlySet<int>? off = null, int buttons = 0, IReadOnlyList<bool>? litButtons = null, IReadOnlySet<int>? rowStarts = null)
     {
         int actionCount = actions?.Count ?? 0;
         ArgumentNullException.ThrowIfNull(label);
@@ -731,10 +733,10 @@ public sealed class InfoPane
         // arrives cut (MenuPane passes the first strip's).
         if (!sub)
         {
-            label = StripLabel(label, titles, width, badges);
+            label = StripLabel(label, titles, width, badges, rowStarts);
         }
 
-        var (rows, places) = sub ? SubStripLayout(label, titles, width, badges) : Layout(StripIndent(label), titles, width, badges);
+        var (rows, places) = sub ? SubStripLayout(label, titles, width, badges) : Layout(StripIndent(label), titles, width, badges, rowStarts);
         string separator = Theme.TabSeparator.ToMarkup();
         string bar = $"[{separator}]{Markup.Escape(LabelSeparator)}[/]";
         var lines = new System.Text.StringBuilder[rows];
@@ -837,8 +839,8 @@ public sealed class InfoPane
     /// <paramref name="row"/> of the strip as well as its column; null on the indent of a later row. A click on a badge is
     /// its tab's. Pure.
     /// </summary>
-    public static int? TabAt(string label, IReadOnlyList<string> titles, int width, int x, int row, IReadOnlyList<string?>? badges = null) =>
-        At(TabStripLayout(label, titles, width, badges).Places, titles, badges, x, row);
+    public static int? TabAt(string label, IReadOnlyList<string> titles, int width, int x, int row, IReadOnlyList<string?>? badges = null, IReadOnlySet<int>? rowStarts = null) =>
+        At(TabStripLayout(label, titles, width, badges, rowStarts).Places, titles, badges, x, row);
 
     /// <summary>Which sub-tab a click at column <paramref name="x"/> of the second strip's <paramref name="row"/> lands on (2026-10-10, <see cref="SubStripLayout"/>); null off every title. Pure.</summary>
     public static int? SubTabAt(string label, IReadOnlyList<string> titles, int width, int x, int row, IReadOnlyList<string?>? badges = null) =>

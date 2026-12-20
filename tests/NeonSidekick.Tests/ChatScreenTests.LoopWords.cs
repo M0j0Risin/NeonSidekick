@@ -591,9 +591,48 @@ public partial class ChatScreenTests
         await done.CancelAsync();
         await type;
 
-        Assert.True(answered);
+        Assert.True(answered, output);
         Assert.Contains("  · " + LoopText.CommandEndedNotice(1), output);
         Assert.DoesNotContain(ChatScreen.LoopTurnNotice(2, 5), output);
+    }
+
+    /// <summary>
+    /// An end typed ahead, its keys there as the reading's wait begins (2026-12-19, a gate flake): the watch reads them before that wait is reached,
+    /// and what it says still comes in the wait, not at the idle line after the loop.
+    /// </summary>
+    [Fact]
+    public async Task LoopEnd_TypedAheadOfALoopedReadingsWait_IsAnsweredInIt()
+    {
+        _playback.HoldBytes = true;
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        WriteNotes();
+        var input = LoopScript("/loop 5 /read notes.txt", "/exit");
+        var script = input.OnWait!;
+        bool first = true;
+        input.OnWait = () =>
+        {
+            script();
+            if (first)
+            {
+                first = false;
+                PushLine(input, "/loop end");   // right behind the loop's own line
+            }
+        };
+        using var done = new CancellationTokenSource();
+        var release = Task.Run(async () =>
+        {
+            await WaitUntilAsync(() => done.IsCancellationRequested || Output.Contains(LoopText.EndAskedNotice, StringComparison.Ordinal));
+            _playback.HoldBytes = false;
+        });
+
+        string output = await RunLoopAsync();
+        await done.CancelAsync();
+        await release;
+
+        int said = output.IndexOf(LoopText.EndAskedNotice, StringComparison.Ordinal);
+        int ended = output.IndexOf(LoopText.CommandEndedNotice(1), StringComparison.Ordinal);
+        Assert.True(said >= 0 && ended > said, $"said at {said}, ended at {ended}\n{output}");
     }
 
     private void WriteNotes()

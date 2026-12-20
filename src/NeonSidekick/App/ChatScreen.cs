@@ -3938,6 +3938,7 @@ internal sealed partial class ChatScreen
     {
         string? model = TurnModel();
         var bests = new Lazy<Sessions.ModelBests>(() => _sessions.ModelBests(model));
+        bool personaFile = File.Exists(_persona.FilePath);   // once a build: the Prompt tab's reset and its hint go by the one answer (2026-12-19)
         return
         [
             // The Statistics and Context tabs as one (2026-11-27, the user's calls): the meter, the breakdown, the trend, the tokens and the records,
@@ -3980,8 +3981,10 @@ internal sealed partial class ChatScreen
                     Buttons =
                     [
                         UsagePromptEditButton(UsageText.PromptPersonaButton, UsageText.PromptPersonaKey, SysPersonaWord),
+                        // Back to the default persona (2026-12-19, the user's ask), as /usage persona reset typed, while there is a file to remove.
+                        UsagePromptEditButton(UsageText.PromptResetButton, UsageText.PromptResetKey, SysPersonaWord + " " + ResetWord, personaFile),
                     ],
-                    HintPart = UsageText.PromptEditKeys,
+                    HintPart = personaFile ? UsageText.PromptEditResetKeys : UsageText.PromptEditKeys,
                 },
                 new(SystemPromptSummary.ToolsTabTitle, () => SystemPromptSummary.ToolsTab(ToolGroups(), _effective().LlmOfferTools)),
                 new(SystemPromptSummary.SkillsTabTitle, () => SystemPromptSummary.SkillsTab(SystemPromptFacts())),
@@ -15198,6 +15201,7 @@ internal sealed partial class ChatScreen
         using var killScope = BeginKillScope(compactCts);
         _queuedClicks.Reset();
         bool renewed = RenewPaneClose(cancellationToken);
+        using var loopWords = OpenLoopWords();   // before the watch, as WaitUnderWatchAsync's (2026-12-19)
         var watcher = _keys.WatchAsync(compactCts, stop.Token, null, null, LiveLineHook, spend: SpendScroll, onClick: _pane.Enabled ? HintClickLine : null, editor: LiveEditor);
         ConversationCompactor.Result? result = null;
         string? failure = null;
@@ -15224,6 +15228,7 @@ internal sealed partial class ChatScreen
         {
             stop.Cancel();
             await watcher.ConfigureAwait(false);
+            loopWords.Dispose();
             await EndAsideWatchAsync(renewed).ConfigureAwait(false);
         }
 
@@ -16439,6 +16444,7 @@ internal sealed partial class ChatScreen
         }
 
         bool renewed = pointer && RenewPaneClose(cancellationToken);   // the no-pointer form has no live row, so no picker
+        using var loopWords = pointer ? OpenLoopWords() : null;   // before the watch: it reads keys typed ahead as it starts (2026-12-19)
         var watcher = pointer
             ? _keys.WatchAsync(workCts, stop.Token, null, null, LiveLineHook, spend: SpendScroll, cancel: cancel, onClick: _pane.Enabled ? HintClickLine : null, editor: LiveEditor)
             : _keys.WatchAsync(workCts, stop.Token, null, null, cancel: cancel);
@@ -16475,6 +16481,7 @@ internal sealed partial class ChatScreen
         {
             stop.Cancel();
             await watcher.ConfigureAwait(false);
+            loopWords?.Dispose();
             await EndAsideWatchAsync(renewed).ConfigureAwait(false);
         }
 

@@ -690,10 +690,11 @@ A favorite points at a picture's file, never copies it. Favorites and categories
 
 * **Marking:** F in the [picture viewer](INTERFACE.md#the-picture-viewer) or [thumbnail browser](INTERFACE.md#the-thumbnail-browser), the [picture menu](INTERFACE.md#the-picture-menu)'s rows, `/favorites add`, or ☆ on the [Web UI](INTERFACE.md#pictures). A temporary copy can't be marked: save it first.
 * **Kept safe:** Del, the purges, the model's `delete` and a private conversation's end skip a favorite (unmark it first). While the favorites can't be read, nothing is deleted. Clearing only unmarks.
-* **Missing:** a file moved or renamed outside the app shows as missing; the pane's *find missing* looks in the working and images folders by name and contents.
+* **Missing:** a file moved or renamed outside the app shows as missing; *find missing* (**⋯ more** on the pane) looks in the working and images folders by name and contents.
 * **Attaching** takes up to *File view image max (per call)* and says how the set fits *Model › Max images* and *Model › Max images (MB)*. A camera photo or screenshot follows *Camera › Keep in sessions* or *Screen › Keep in sessions*.
 * **A pin** sends the set as it was pinned; after changing the category, pin it again. It is saved with the session; `/new`, `/clear` and a profile switch drop it. The Claude Code server gets it once.
-* **Suggest** on the pane asks a model that sees pictures for categories (on All, for the favorites in none), then asks you per picture.
+* **Copying a set** from the pane asks first, naming the working folder; `/favorites copy` doesn't ask.
+* **Suggest** (**⋯ more** on the pane) asks a model that sees pictures for categories (on All, for the favorites in none), then asks you per picture.
 * **Headless** has `/favorites list` only ([HEADLESS.md](HEADLESS.md#the-ones-that-work)). The model's tools: [TOOLS.md](TOOLS.md#image).
 
 ### Camera
@@ -721,7 +722,7 @@ A monitor, every monitor or one window, nothing to install (macOS 14 or later on
 ### Profiles
 
 * **Names:** 1 to 32 letters, digits, `-` or `_`, not starting with `-`, and not one of `/profile`'s words (`add`, `push`, `keys`…). One starting with `_` is temporary, off the picker. The default is `neon`.
-* **Adding one** from the picker's top row asks for a name, then offers the same three starts: a copy, `--default` or `--root`.
+* **Adding one** from the picker's top row asks for a name, then offers the same three starts (a copy, `--default` or `--root`), then its persona: this profile's own (when it has one), the default, or an [advisor template's](#advisor). Typed, it starts on the default persona.
 * **Files:** a folder per profile in the home's `profiles` folder: `profile.json`, `persona.md`, `operata.md` and `vocalia.md` at its top, the other settings files (memories, MCP servers, connections, prompts, videos, links) in `configs`.
 * **Starting:** every start opens `neon`; a switch lasts until the app closes. A desktop shortcut, `--profile <name>` or `NEONSIDEKICK_PROFILE` opens another for a launch; an unknown name exits with code 2.
 * **Reset** keeps the URLs, model, API keys, paths, *Web › Search method*, *Claude Code executable* and avatars unless `--all`; `neon` resets only while loaded. **Push and pull** ask first; the bare forms copy only `profile.json`.

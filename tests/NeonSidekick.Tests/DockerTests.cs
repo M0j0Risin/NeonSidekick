@@ -773,6 +773,27 @@ public sealed partial class DockerTests : IDisposable
         Assert.True(DockerMenu.AskFirst.SetEquals(["stop", "restart", "pause"]));
     }
 
+    /// <summary>The open row (2026-12-19, the user's pick): <c>open</c> alone in the word column, its URL the description.</summary>
+    [Fact]
+    public void ThePanesOpenRow_KeepsTheUrlOutOfTheWordColumn()
+    {
+        Assert.Equal("open        http://localhost:3306 in the browser", Spectre.Console.Markup.Remove(DockerMenu.RowPageRow("open http://localhost:3306")));
+        Assert.Equal("stop        stop it (asks first)", Spectre.Console.Markup.Remove(DockerMenu.RowPageRow("stop")));
+    }
+
+    /// <summary>The list's two filters (the running one 2026-12-19): the caption's three cases, and each button lit while its own is on.</summary>
+    [Fact]
+    public void ThePanesFilters_TheCaptionAndTheLitButtons()
+    {
+        Assert.Null(DockerMenu.FilterCaption(false, false, 6, 22));
+        Assert.Equal("2 of 6 · LLM servers", DockerMenu.FilterCaption(true, false, 2, 6));
+        Assert.Equal("6 of 22 · running", DockerMenu.FilterCaption(false, true, 6, 22));
+        Assert.Equal("1 of 22 · running LLM servers", DockerMenu.FilterCaption(true, true, 1, 22));
+        Assert.Equal([false, true, false], DockerMenu.ButtonsFor(llmOnly: true, runningOnly: false).Select(b => b.On));
+        Assert.Equal([false, false, true], DockerMenu.ButtonsFor(llmOnly: false, runningOnly: true).Select(b => b.On));
+        Assert.Equal([DockerMenu.RefreshKey, DockerMenu.LlmKey, DockerMenu.RunningKey], DockerMenu.ButtonsFor(false, false).Select(b => b.Key));
+    }
+
     // ── the turn ────────────────────────────────────────────────────────────
 
     [Fact]

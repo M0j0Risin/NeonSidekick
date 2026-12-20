@@ -3524,6 +3524,7 @@ public partial class SettingsMenuTests : IDisposable
         PushText("lab");
         Push(Keys.Enter);
         Push(Keys.Enter);                                        // Copy neon's settings (the cursor's)
+        Push(Keys.Enter);                                        // the default persona (the cursor's, 2026-12-19)
 
         Assert.True(await menu.PickProfileAsync(CancellationToken.None));
 
@@ -3533,7 +3534,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Empty(menu.TakeProfileCreatedNotices());
         Assert.Contains("+ Add a profile…", Output);
         // The name step says a choice follows, and the choices say what comes along and the switch that does the same (2026-12-18, the user's pick).
-        Assert.Contains("Name the new profile; next, choose what it starts from", Output);
+        Assert.Contains("Name the new profile; next, choose what it starts from and its persona", Output);
         Assert.Contains("Enter = next · Esc = back", Output);
         Assert.Contains("What should it start from?", Output);
         Assert.Contains("▸ Copy neon  its settings, memories and prompts\n  Default    default settings, nothing copied    --default\n  Root       everything off, nothing copied      --root\n", Output);
@@ -3602,7 +3603,7 @@ public partial class SettingsMenuTests : IDisposable
         Push(Keys.Char('+'), Keys.Enter);
         PushText("clean");
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Enter);                             // Default
+        Push(Keys.Down, Keys.Enter, Keys.Enter);                 // Default, the default persona
 
         Assert.True(await menu.PickProfileAsync(CancellationToken.None));
 
@@ -3621,7 +3622,7 @@ public partial class SettingsMenuTests : IDisposable
         Push(Keys.Char('+'), Keys.Enter);
         PushText("bare");
         Push(Keys.Enter);
-        Push(Keys.Down, Keys.Down, Keys.Enter);                  // Root
+        Push(Keys.Down, Keys.Down, Keys.Enter, Keys.Enter);      // Root, the default persona
 
         Assert.True(await menu.PickProfileAsync(CancellationToken.None));
 
@@ -3647,7 +3648,7 @@ public partial class SettingsMenuTests : IDisposable
         Push(Keys.Char('+'), Keys.Enter);
         PushText("blocked");
         Push(Keys.Enter);
-        Push(Keys.Enter);                                        // Copy: the create throws
+        Push(Keys.Enter, Keys.Enter);                            // Copy, the default persona: the create throws
         Push(Keys.Escape);                                       // back on the list
 
         Assert.False(await menu.PickProfileAsync(CancellationToken.None));
@@ -3713,10 +3714,10 @@ public partial class SettingsMenuTests : IDisposable
         var (menu, pane) = PaneMenu();
         Push(Keys.Enter, Keys.Char('+'), Keys.Enter);            // Profile, then its add row
         PushText("one");
-        Push(Keys.Enter, Keys.Enter);                            // Copy
+        Push(Keys.Enter, Keys.Enter, Keys.Enter);                // Copy, the default persona
         Push(Keys.Enter, Keys.Char('+'), Keys.Enter);            // again from the list
         PushText("two");
-        Push(Keys.Enter, Keys.Down, Keys.Enter);                 // Start from the default settings
+        Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Enter);     // Start from the default settings, the default persona
         Push(Keys.Escape);
 
         Assert.True((await menu.ShowAsync(CancellationToken.None)).HasFlag(SettingsChanges.Profile));
@@ -3737,7 +3738,7 @@ public partial class SettingsMenuTests : IDisposable
         Push(Keys.Up, Keys.Enter);                               // the prompt opens on neon; Up is the add row (the rule is no choice)
         PushText("solo");
         Push(Keys.Enter);
-        Push(Keys.Enter);                                        // Copy
+        Push(Keys.Enter, Keys.Enter);                            // Copy, the default persona (the prompt opens on it)
 
         Assert.True(await _menu.PickProfileAsync(CancellationToken.None));
 

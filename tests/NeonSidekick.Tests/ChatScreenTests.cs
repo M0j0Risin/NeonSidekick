@@ -12515,8 +12515,9 @@ public partial class ChatScreenTests : IDisposable
         string rule = new(ScreenPane.RuleGlyph, 240);
         // 12 rows, 7 of them the pane's under the strip: less the spacer, System's second strip (2026-11-28, Item #19 of the /usage cleanup)
         // and the more row, the first page is three lines (four until the second strip).
-        Assert.Contains(rule + "\n" + Titled(UsagePromptPaneTitle) + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── persona.md (24 chars)") + "\n  You are Rex, a [pirate].\n \n ▼ 1–3 of ", output);
-        Assert.Matches("\n[ ▲][ ▼] \\d+–\\d+ of \\d+\n" + System.Text.RegularExpressions.Regex.Escape(rule + "\n" + InfoPane.PlainHint(true, UsageText.PromptEditKeys) + "\n" + Row(ChatScreen.HintLine(), strip: ChatScreen.TtsGlyph)) + PaneEndPattern, output);   // speech on here: the strip stays under the pane's hint
+        // A persona.md here, so the reset stands after the persona button and in the hint (2026-12-19).
+        Assert.Contains(rule + "\n" + Titled(UsagePromptPaneTitle + InfoPane.ToggleSeparator + " " + UsageText.PromptResetButton + " ") + "\n" + UsageSubStrip(0) + "\n \n" + HeadingRow("── Persona ── persona.md (24 chars)") + "\n  You are Rex, a [pirate].\n \n ▼ 1–3 of ", output);
+        Assert.Matches("\n[ ▲][ ▼] \\d+–\\d+ of \\d+\n" + System.Text.RegularExpressions.Regex.Escape(rule + "\n" + InfoPane.PlainHint(true, UsageText.PromptEditResetKeys) + "\n" + Row(ChatScreen.HintLine(), strip: ChatScreen.TtsGlyph)) + PaneEndPattern, output);   // speech on here: the strip stays under the pane's hint
         Assert.DoesNotContain("── Memory ── read-write", output[..output.IndexOf("\n ▼ 1–", StringComparison.Ordinal)]);
         // Paged to the end: the voice directive last (speech on); the memory on the Memory tab since 2026-11-28 (Item #9), its list never the Prompt tab's (2026-09-26).
         Assert.DoesNotContain("── Memory ── read-write", output);
@@ -16161,12 +16162,14 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>A Docker engine over a stub (2026-10-02): the version, the fixture's containers, and 204 for every stop.</summary>
-    private StubHttpMessageHandler DockerEngine()
+    /// <param name="containers">The container list's JSON at each read (2026-12-19); the fixture's when null.</param>
+    private StubHttpMessageHandler DockerEngine(Func<string>? containers = null)
     {
         string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "docker", name));
         var stub = new StubHttpMessageHandler()
             .Map(NeonSidekick.Docker.DockerClient.Host + "/version", System.Net.HttpStatusCode.OK, Fixture("version.json"))
-            .Map(NeonSidekick.Docker.DockerClient.Host + "/v1.47/containers/json", System.Net.HttpStatusCode.OK, Fixture("containers.json"))
+            .Map(NeonSidekick.Docker.DockerClient.Host + "/v1.47/containers/json",
+                (_, _) => Task.FromResult(StubHttpMessageHandler.Json(System.Net.HttpStatusCode.OK, containers?.Invoke() ?? Fixture("containers.json"))))
             .Map(NeonSidekick.Docker.DockerClient.Host + "/v1.47/containers/c9e0889008d03fe42ce2ba7be159d07f2392a1c5abe9322dd7acb9bce852b7f3/stop", System.Net.HttpStatusCode.NoContent, "");
         _dockerClient = pipe => new NeonSidekick.Docker.DockerClient(pipe, new HttpClient(stub), transport: NeonSidekick.Docker.DockerTransport.Pipe);
         return stub;
@@ -16218,7 +16221,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync();
 
-        Assert.Contains(DockerMenu.LlmCaption(2, 6), output);   // searxng-core and open-webui of the six
+        Assert.Contains(DockerMenu.FilterCaption(true, false, 2, 6)!, output);   // searxng-core and open-webui of the six
         Assert.Contains("\n▸ ● searxng-core ", output);          // the first server, running, the cursor on it
         Assert.Contains("open-webui", output);
         Assert.Contains(DockerMenu.Keys, output);   // the bare /docker's own hint (Alt keys since 2026-12-09)
@@ -16242,7 +16245,125 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains(DockerMenu.NoLlmServersLine, output);
-        Assert.Contains(DockerMenu.LlmCaption(0, 6), output);
+        Assert.Contains(DockerMenu.FilterCaption(true, false, 0, 6)!, output);
+    }
+
+    /// <summary>The output from the last time <paramref name="marker"/> was drawn.</summary>
+    private static string FromLast(string output, string marker)
+    {
+        int at = output.LastIndexOf(marker, StringComparison.Ordinal);
+        Assert.True(at >= 0, marker);
+        return output[at..];
+    }
+
+    /// <summary>A container's page (2026-12-19, the user's ask): the open row's URL clear of the word column, and the list's details band under it.</summary>
+    [Fact]
+    public async Task Docker_TheContainersPage_AlignsItsOpenRow_AndShowsTheBand()
+    {
+        DockerEngine();
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        StepsWhenIdle(Line("/docker"), Key(Keys.Enter), Key(Keys.Escape), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        int page = output.IndexOf("▸ stop        stop it (asks first)\n", StringComparison.Ordinal);
+        Assert.True(page > 0);
+        string shown = output[page..];
+        shown = shown[..shown.IndexOf(DockerMenu.RowKeys, StringComparison.Ordinal)];
+        Assert.Contains("\n  open        http://localhost:3307 in the browser\n", shown);
+        Assert.Contains("mariadb_dev · mariadb:11", shown);
+        Assert.Contains("Up 41 hours (healthy)", shown);
+    }
+
+    /// <summary>
+    /// <c>/docker</c>'s running filter (2026-12-19, the user's ask): the list opens on all; Alt+F leaves the four running of the six (the paused
+    /// one out too) without reading the list again, and Alt+F again brings every one back.
+    /// </summary>
+    [Fact]
+    public async Task Docker_TheRunningButton_LeavesTheRunningOnes_AndPressedAgainEveryOne()
+    {
+        var engine = DockerEngine();
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        StepsWhenIdle(Line("/docker"), Key(Keys.Alt(DockerMenu.RunningKey)), Key(Keys.Alt(DockerMenu.RunningKey)), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        string caption = DockerMenu.FilterCaption(false, true, 4, 6)!;
+        int narrowed = output.IndexOf(caption, StringComparison.Ordinal);
+        Assert.True(narrowed > 0);
+        Assert.Contains("homeassistant", output[..narrowed]);   // opened on all
+        Assert.Contains("open-webui", output[..narrowed]);
+        string running = output[narrowed..];
+        int hint = running.IndexOf(DockerMenu.Keys, StringComparison.Ordinal);
+        Assert.Contains("searxng-valkey", running[..hint]);
+        Assert.DoesNotContain("homeassistant", running[..hint]);
+        Assert.DoesNotContain("open-webui", running[..hint]);
+        Assert.Contains("homeassistant", running[hint..]);
+        Assert.Contains("open-webui", running[hint..]);
+        Assert.Single(engine.Requests, r => r.Uri.PathAndQuery.Contains("/containers/json", StringComparison.Ordinal));
+    }
+
+    /// <summary>Both filters (2026-12-19): the running LLM servers, and the one dim line when none of the servers runs.</summary>
+    [Theory]
+    [InlineData("searxng", 1)]
+    [InlineData("open-webui", 0)]
+    public async Task Docker_TheRunningAndLlmButtons_Combine(string match, int left)
+    {
+        DockerEngine();
+        _settings.Update(d =>
+        {
+            d.TtsOutput = false;
+            d.DockerServerMatchWords = [match];
+            d.DockerServerContainers = ["open-webui"];
+        });
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        StepsWhenIdle(Line("/docker"), Key(Keys.Alt(DockerMenu.RunningKey)), Key(Keys.Alt(DockerMenu.LlmKey)), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        string both = FromLast(output, DockerMenu.FilterCaption(true, true, left, 6)!);
+        Assert.Equal(left == 0, both.Contains(DockerMenu.NoLlmRunningLine, StringComparison.Ordinal));
+        Assert.Equal(left == 1, both.Contains("▸ ● searxng-core ", StringComparison.Ordinal));
+        Assert.DoesNotContain("○ open-webui", both);
+    }
+
+    /// <summary>
+    /// After a stop (2026-12-19) the list is read again and re-sorted: the cursor stays on that container, where the index landed on another one,
+    /// and with the running filter on, which drops it, goes to the first row.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Docker_AfterAStop_TheCursorStaysOnThatContainer(bool runningOnly)
+    {
+        string json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "docker", "containers.json"));
+        var nodes = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsArray();
+        var stopped = nodes.Single(n => n!["Names"]![0]!.GetValue<string>() == "/mariadb_dev")!;
+        stopped["State"] = "exited";
+        stopped["Status"] = "Exited (0) 1 second ago";
+        int lists = 0;
+        DockerEngine(() => ++lists == 1 ? json : nodes.ToJsonString());
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        StepsWhenIdle(
+        [
+            Line("/docker"),
+            .. runningOnly ? [Key(Keys.Alt(DockerMenu.RunningKey))] : Array.Empty<Action<ScriptedInput>>(),
+            Key(Keys.Enter), Key(Keys.Enter), Key(Keys.Down), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"),
+        ]);
+
+        string output = await RunAsync();
+
+        string after = FromLast(output, "(🐳 stopped mariadb_dev)");
+        string before = output[..output.LastIndexOf("(🐳 stopped mariadb_dev)", StringComparison.Ordinal)];
+        string list = before[before.LastIndexOf(DockerMenu.Title, StringComparison.Ordinal)..] + after;
+        Assert.Contains(runningOnly ? "▸ ● mysql_dev" : "▸ ○ mariadb_dev", list);
     }
 
     /// <summary>
@@ -20694,6 +20815,7 @@ public partial class ChatScreenTests : IDisposable
 
         _console.Input.PushKey(Keys.Enter);
         _console.Input.PushKey(Keys.Enter);   // Copy this profile's settings
+        _console.Input.PushKey(Keys.Enter);   // the default persona (2026-12-19)
         PushLine("/exit");
 
         string output = await RunAsync();

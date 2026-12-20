@@ -8,6 +8,9 @@ using Spectre.Console;
 
 namespace NeonSidekick.App;
 
+/// <summary>A new profile's persona other than the default one (2026-12-19): a template's, or with none the loaded profile's own <c>persona.md</c>.</summary>
+internal sealed record NewProfilePersona(AdvisorTemplate? Template);
+
 // ── The Advisors tab's templates (2026-11-22, the user's ask) ─────────────────
 
 internal sealed partial class SettingsMenu
@@ -124,7 +127,7 @@ internal sealed partial class SettingsMenu
 
     public static string TemplateChangedNotice(string id) => $"(your {id} template changed or is gone since the list opened; here is the list as it is now)";
 
-    /// <summary>The persona's writer for a new advisor, a test's seam (the profile's <see cref="PersonaFile"/> when null).</summary>
+    /// <summary>The persona's writer for a new advisor and a new profile's template (2026-12-19), a test's seam (the profile's <see cref="PersonaFile"/> when null).</summary>
     internal Action<string, string>? AdvisorPersonaWriter { get; set; }
 
     /// <summary>A template page's pick: a lead row (<see cref="Lead"/>), a template, or a tail row (<see cref="Tail"/>); −1 for neither.</summary>
@@ -170,10 +173,15 @@ internal sealed partial class SettingsMenu
     /// so <c>d</c> never lands on <c>Default persona</c>). Delete on one of yours removes it after a yes and reads the list again; on any
     /// other row it does nothing. Null on Esc.
     /// </summary>
+    /// <param name="plain">
+    /// The add-profile step's page (2026-12-19): <paramref name="crumb"/> its whole title, this its caption and the row it opens on, and no Delete,
+    /// so no template goes while a profile is being made.
+    /// </param>
     private async Task<AdvisorTemplatePick?> PickAdvisorTemplateAsync(
-        string crumb, IReadOnlyList<(string Row, string Band)> lead, IReadOnlyList<(string Row, string Band)> tail, string? persona, CancellationToken cancellationToken)
+        string crumb, IReadOnlyList<(string Row, string Band)> lead, IReadOnlyList<(string Row, string Band)> tail, string? persona, CancellationToken cancellationToken,
+        (string Caption, int Start)? plain = null)
     {
-        int cursor = 0;
+        int cursor = plain?.Start ?? 0;
         bool reported = false;
         while (true)
         {
@@ -199,13 +207,17 @@ internal sealed partial class SettingsMenu
                 lead.Select(l => Markup.Escape(l.Row)).ToList(),
                 templates.Select(t => AdvisorTemplateRow(t, ReferenceEquals(t, current))).ToList(),
                 tail.Select(t => Markup.Escape(t.Row)).ToList()]);
-            var page = new MenuPage(Crumb(crumb), ruled.Rows, AdvisorTemplateKeys)
+            var page = new MenuPage(plain is null ? Crumb(crumb) : crumb, ruled.Rows, plain is null ? AdvisorTemplateKeys : PickKeys)
             {
+                Caption = plain?.Caption,
                 Headings = ruled.Headings,
                 JumpNames = Enumerable.Range(0, ruled.Rows.Count).Select(r => ruled.ItemOf(r) is >= 0 and var i ? jumps[i] : "").ToList(),
                 Footer = (_, row) => ruled.ItemOf(row) is >= 0 and var i && i < bands.Count && bands[i].Length > 0 ? new MenuFooter(bands[i]) : null,
             };
-            if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { Row: var pickedRow } pick)
+            (int Row, int Button, bool Remove)? picked = plain is null
+                ? await PickListAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false)
+                : await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is { } row ? (row, -1, false) : null;
+            if (picked is not { Row: var pickedRow } pick)
             {
                 return null;
             }
@@ -234,6 +246,64 @@ internal sealed partial class SettingsMenu
             }
 
             return at < templates.Count ? new AdvisorTemplatePick(-1, templates[at], -1) : new AdvisorTemplatePick(-1, null, at - templates.Count);
+        }
+    }
+
+    /// <summary>
+    /// The add row's third step (2026-12-19, the user's ask): the new profile's persona. The loaded profile's own, led by its avatar, there only while
+    /// it has one; the default one, where the cursor starts (what every new profile had until then); or a template, yours included, its persona
+    /// alone. False on Esc: back to the start choice, nothing made.
+    /// </summary>
+    private async Task<(bool Picked, NewProfilePersona? Persona)> PickNewProfilePersonaAsync(string title, CancellationToken cancellationToken)
+    {
+        string loaded = _settings.ProfileName;
+        List<(string Row, string Band)> lead = [(AvatarLead(UsageText.PersonaGlyph) + ProfileText.DefaultPersonaRow, ProfileText.DefaultPersonaBand)];
+        if (HasOwnPersona())
+        {
+            lead.Insert(0, (AvatarLead(ProfileAvatar(loaded)) + ProfileText.LoadedPersonaRow(loaded), ProfileText.LoadedPersonaBand(loaded)));
+        }
+
+        int fallback = lead.Count - 1;
+        if (await PickAdvisorTemplateAsync(title, lead, [], null, cancellationToken, (ProfileText.AddProfilePersonaTitle, fallback)).ConfigureAwait(false) is not { } pick)
+        {
+            return (false, null);
+        }
+
+        return (true, pick.Template is { } template ? new NewProfilePersona(template) : pick.Lead == fallback ? null : new NewProfilePersona(null));
+    }
+
+    /// <summary>Whether the loaded profile has a persona of its own: a <c>persona.md</c> with text that isn't the built-in persona under its name (2026-12-19).</summary>
+    private bool HasOwnPersona() =>
+        new PersonaFile(_settings.ProfileDirectory, _settings.ProfileName).Read() is { } own && !string.IsNullOrWhiteSpace(own)
+        && PersonaFile.Normalize(own) != PersonaFile.Normalize(Assistant.DefaultPersonaFor(_settings.ProfileName));
+
+    /// <summary>
+    /// Puts <paramref name="persona"/> in the new profile's <paramref name="folder"/> (2026-12-19): a template's text, or the loaded profile's file itself
+    /// (a <see cref="PromptFile.Read"/> would trim it and cut a long one), a built-in first line going by the new name as <c>/profile push persona</c> has
+    /// it. A <c>persona.md</c> there first is never written over: an <see cref="IOException"/>, as any failure, for the caller to take the profile back.
+    /// </summary>
+    private void PutPersona(string folder, string name, NewProfilePersona persona)
+    {
+        string target = Path.Combine(folder, PersonaFile.FileName);
+        if (persona.Template is not { } template)
+        {
+            File.Copy(Path.Combine(_settings.ProfileDirectory, PersonaFile.FileName), target);   // never over one there
+            PersonaFile.Rename(folder, _settings.ProfileName, name);
+            return;
+        }
+
+        if (File.Exists(target))
+        {
+            throw new IOException($"The file '{target}' already exists.");
+        }
+
+        if (AdvisorPersonaWriter is { } writer)
+        {
+            writer(folder, template.Persona);
+        }
+        else
+        {
+            new PersonaFile(folder, name).WriteText(template.Persona);
         }
     }
 

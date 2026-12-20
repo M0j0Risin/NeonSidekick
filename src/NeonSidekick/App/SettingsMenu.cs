@@ -6601,7 +6601,7 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// The profile picker under <paramref name="label"/>; <paramref name="close"/> false keeps the pane open for the settings list it came from.
     /// Its top row adds a profile (2026-11-24, the user's ask, <see cref="ProfileText.AddProfileRow"/>, <c>+</c> goes there): a name typed in
-    /// place, then copy this profile's settings, start from the defaults, or start with everything off (2026-12-06), then the switch, its created notice held for the screen
+    /// place, then copy this profile's settings, start from the defaults, or start with everything off (2026-12-06), then its persona (2026-12-19), then the switch, its created notice held for the screen
     /// (<see cref="TakeProfileCreatedNotices"/>). An add cancelled at the name or the seed page comes back to the list on the add row. A loop,
     /// so the name prompt and the way back have the pane; with <paramref name="close"/> the pane closes once the visit ends, as
     /// <see cref="PickOnceAsync"/> did.
@@ -6699,8 +6699,9 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The picker's add row (2026-11-24, the user's ask): the name typed under the list (or on the input row without the pane, as
-    /// <see cref="TypeStoreNameAsync"/> splits it), asked again with <c>/profile add</c>'s own error for an invalid or taken one, then the seed page.
-    /// The created profile's name and its notice, for the caller to hold once it has switched; null for Esc or a blank at either step, nothing made.
+    /// <see cref="TypeStoreNameAsync"/> splits it), asked again with <c>/profile add</c>'s own error for an invalid or taken one, then the seed page,
+    /// then the persona page (2026-12-19, the user's ask: <see cref="PickNewProfilePersonaAsync"/>), Esc there back to the seed page as it was.
+    /// The created profile's name and its notice, for the caller to hold once it has switched; null for Esc or a blank at the first two, nothing made.
     /// </summary>
     private async Task<(string Name, string Notice)?> AddProfileAsync(MenuPage page, int row, string label, CancellationToken cancellationToken)
     {
@@ -6740,12 +6741,20 @@ internal sealed partial class SettingsMenu
             {
                 Caption = ProfileText.AddProfileSeedTitle,
             };
-            if (await PickAsync(seed, 0, cancellationToken).ConfigureAwait(false) is not { } how)
+            int how = 0;
+            NewProfilePersona? persona = null;
+            for (bool chosen = false; !chosen;)
             {
-                return null;
+                if (await PickAsync(seed, how, cancellationToken).ConfigureAwait(false) is not { } start)
+                {
+                    return null;
+                }
+
+                how = start;
+                (chosen, persona) = await PickNewProfilePersonaAsync(seed.Title, cancellationToken).ConfigureAwait(false);
             }
 
-            var (failed, notice) = CreateProfile(name, how switch { 1 => ProfileSeed.Default, 2 => ProfileSeed.Root, _ => ProfileSeed.Copy });
+            var (failed, notice) = CreateProfile(name, how switch { 1 => ProfileSeed.Default, 2 => ProfileSeed.Root, _ => ProfileSeed.Copy }, persona);
             if (failed is not null)
             {
                 Sink.Error(failed);
@@ -6773,9 +6782,10 @@ internal sealed partial class SettingsMenu
     /// profile's saved settings and copies its basic files; <see cref="ProfileSeed.Default"/> (the compiled defaults) and <see cref="ProfileSeed.Root"/>
     /// (everything off, 2026-12-06) copy nothing. The saved values, never the effective ones; and its own files folder, not this one's (a
     /// sandbox is the sidekick's own). The memories come along when they exist on disk; the persona, operating rules and voice directive stay
-    /// behind (2026-10-10). The seed's rules live in <see cref="Profiles.NewProfileSeed"/>.
+    /// behind (2026-10-10), the persona unless <paramref name="persona"/> brings one, whatever the seed (2026-12-19, the picker's add row; the typed
+    /// <c>/profile add</c> passes none). The seed's rules live in <see cref="Profiles.NewProfileSeed"/>.
     /// </summary>
-    internal (string? Error, string? Notice) CreateProfile(string name, ProfileSeed seed)
+    internal (string? Error, string? Notice) CreateProfile(string name, ProfileSeed seed, NewProfilePersona? persona = null)
     {
         ArgumentNullException.ThrowIfNull(name);
         string home = _settings.StorageDirectory;
@@ -6792,7 +6802,8 @@ internal sealed partial class SettingsMenu
         // What was there before this call (2026-11-24, review #33): a folder that turned up after Resolve is never this call's to delete.
         string folder = Profiles.Directory(home, name);
         bool existed = Directory.Exists(folder);
-        var hadFiles = existed ? Profiles.BasicSidekickFiles.Where(f => File.Exists(Profiles.SidekickFilePath(folder, f))).ToHashSet(StringComparer.Ordinal) : [];
+        string[] mine = [.. Profiles.BasicSidekickFiles, Llm.PersonaFile.FileName];   // what this call may write beside profile.json
+        var hadFiles = existed ? mine.Where(f => File.Exists(Profiles.SidekickFilePath(folder, f))).ToHashSet(StringComparer.Ordinal) : [];
         bool claimed = false;
         try
         {
@@ -6803,13 +6814,18 @@ internal sealed partial class SettingsMenu
                 return (ChatScreen.ProfileExistsError(name), null);
             }
 
-            if (seed != ProfileSeed.Copy)
+            if (persona is not null)
             {
-                return (null, seed == ProfileSeed.Root ? ProfileText.ProfileCreatedRootNotice(name) : ProfileText.ProfileCreatedDefaultNotice(name));
+                PutPersona(folder, name, persona);
             }
 
-            IReadOnlyList<string> copied = Profiles.CopySidekickFiles(_settings.ProfileDirectory, home, name, Profiles.BasicSidekickFiles);
-            return (null, ChatScreen.ProfileCreatedNotice(name, copied));
+            string created = seed switch
+            {
+                ProfileSeed.Root => ProfileText.ProfileCreatedRootNotice(name),
+                ProfileSeed.Default => ProfileText.ProfileCreatedDefaultNotice(name),
+                _ => ChatScreen.ProfileCreatedNotice(name, Profiles.CopySidekickFiles(_settings.ProfileDirectory, home, name, Profiles.BasicSidekickFiles)),
+            };
+            return (null, ProfileText.WithPersona(created, _settings.ProfileName, persona));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -6825,7 +6841,7 @@ internal sealed partial class SettingsMenu
                 else if (claimed)
                 {
                     File.Delete(Profiles.ProfileFile(home, name));
-                    foreach (string file in Profiles.BasicSidekickFiles.Where(f => !hadFiles.Contains(f)))
+                    foreach (string file in mine.Where(f => !hadFiles.Contains(f)))
                     {
                         File.Delete(Profiles.SidekickFilePath(folder, file));
                     }

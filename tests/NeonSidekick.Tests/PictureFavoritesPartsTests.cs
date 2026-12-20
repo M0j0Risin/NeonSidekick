@@ -286,22 +286,22 @@ public sealed class PictureFavoritesPartsTests : IDisposable
     }
 
     /// <summary>
-    /// The pane's strip (2026-11-29): a button's letter is findable on its title, the seven that start with theirs after the glyph and the five
-    /// that don't ending with it; the clear button has no letter and is Shift+Del. The hints name Shift+Del.
+    /// The pane's strip (2026-12-19, the user's pick: four drawn, the rest on the more page): each drawn title starts with its letter after the glyph;
+    /// the hidden ones come last, clear the very last, with no letter and Shift+Del; no two keys alike.
     /// </summary>
     [Fact]
     public void ThePanesButtons_ShowTheirLetters_AndClearIsShiftDel()
     {
-        foreach (var button in FavoritesMenu.Buttons.Where(b => b.Key is not null))
-        {
-            string word = button.Title[(button.Title.IndexOf(' ', StringComparison.Ordinal) + 1)..];
-            Assert.True(word.StartsWith(button.Key!.Value) || word.EndsWith(" " + button.Key.Value, StringComparison.Ordinal), button.Title);
-        }
+        var drawn = FavoritesMenu.Buttons.TakeWhile(b => !b.Hidden).ToList();
+        Assert.Equal([FavoritesText.AttachButton, FavoritesText.ViewButton, FavoritesText.ThumbsButton, FavoritesText.MoreButton], drawn.Select(b => b.Title));
+        Assert.All(drawn, b => Assert.True(b.Title[(b.Title.IndexOf(' ', StringComparison.Ordinal) + 1)..].StartsWith(b.Key!.Value), b.Title));
+        Assert.True(drawn[0].RowStart);
+        Assert.All(FavoritesMenu.Buttons.Skip(drawn.Count), b => Assert.True(b.Hidden));
+        Assert.Equal("avtmspoybcgfx", string.Concat(FavoritesMenu.Buttons.Select(b => b.Key)));
 
         var clear = FavoritesMenu.Buttons[^1];
         Assert.Equal((FavoritesText.ClearButton, (char?)null, (ConsoleKey?)ConsoleKey.Delete, ConsoleModifiers.Shift), (clear.Title, clear.Key, clear.NamedKey, clear.NamedModifiers));
         Assert.Contains("Shift+Del = clear", FavoritesText.PaneKeys);
-        Assert.Contains("Shift+Del = clear", FavoritesText.CategoryKeys);
         Assert.Equal(FavoritesText.ClearPicturesRow, FavoritesMenu.CategoryActionLabels[4]);
         Assert.Equal(FavoritesText.DeleteCategoryRow, FavoritesMenu.CategoryActionLabels[^1]);
     }

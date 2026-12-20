@@ -116,8 +116,8 @@ public static class ProfileText
     /// <summary>The profile picker's top row (2026-11-24, the user's ask): a new profile, named, then copied, from the defaults, or with everything off. Pinned.</summary>
     public const string AddProfileRow = "+ Add a profile…";
 
-    /// <summary>The name prompt's title on the add row; since 2026-12-18 it says a second step follows (the user took Enter there for the create). Pinned.</summary>
-    public const string AddProfileNameTitle = "Name the new profile; next, choose what it starts from";
+    /// <summary>The name prompt's title on the add row; since 2026-12-18 it says what follows (the user took Enter there for the create), the persona too since 2026-12-19. Pinned.</summary>
+    public const string AddProfileNameTitle = "Name the new profile; next, choose what it starts from and its persona";
 
     /// <summary>The name step's keys: Enter goes on to the choices (2026-12-18; <c>Enter = save</c> until then). Pinned.</summary>
     public const string AddProfileNameKeys = "Enter = next · Esc = back";
@@ -164,6 +164,32 @@ public static class ProfileText
             string dim = ((withNotes ? UI.TextCells.Cell(r.Note, notes) : "") + (withSwitches ? r.Switch : "")).TrimEnd();
             return (dim.Length == 0 ? r.Label : UI.TextCells.Cell(r.Label, labels), dim);
         })];
+    }
+
+    // The add row's third step (2026-12-19, the user's ask): the new profile's persona. Pinned.
+    /// <summary>Its caption.</summary>
+    public const string AddProfilePersonaTitle = "Which persona should it have?";
+
+    /// <summary>The loaded profile's own persona, led by its avatar; there only while it has one (the user's ask).</summary>
+    public static string LoadedPersonaRow(string loaded) => loaded + "'s persona";
+
+    /// <summary>The default persona's row in the user's words, lowercase as the templates' ids are; led by <see cref="UsageText.PersonaGlyph"/>.</summary>
+    public const string DefaultPersonaRow = "default persona — friendly, concise, versatile";
+
+    /// <summary>Their bands; a template's row has the template's own.</summary>
+    public static string LoadedPersonaBand(string loaded) => "A copy of " + loaded + "'s persona.md, its own from then on.";
+
+    public const string DefaultPersonaBand = "The built-in persona, under the new profile's name.";
+
+    /// <summary>
+    /// A created notice with the persona it was given (2026-12-19), inside its brackets: <c>…, with neon's persona)</c>, <c>…, with the dba template's
+    /// persona)</c>; the default one adds nothing. Pure.
+    /// </summary>
+    internal static string WithPersona(string notice, string loaded, NewProfilePersona? persona)
+    {
+        ArgumentNullException.ThrowIfNull(notice);
+        return persona is null ? notice
+            : notice[..^1] + ", with " + (persona.Template is { } template ? "the " + template.Id + " template's persona" : LoadedPersonaRow(loaded)) + ")";
     }
 
     private static string Counted(int count, string one, string many) =>

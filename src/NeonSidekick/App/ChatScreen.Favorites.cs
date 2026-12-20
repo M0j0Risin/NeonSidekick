@@ -127,7 +127,7 @@ internal sealed partial class ChatScreen
         {
             case FavoritesVerb.Pane or FavoritesVerb.Categories when _pane.Enabled:
             {
-                var menu = new FavoritesMenu(FavoritesNow, _menuPane, _input, findMissing: FindMissingFavoritesAsync, comfyOffered: ComfyInputOffered(), zone: _time.LocalTimeZone) { Renamed = FavoritesRenamed, Deleted = name => TellSetRenamed(name, null), Suggest = SuggestCategoriesAsync };
+                var menu = new FavoritesMenu(FavoritesNow, _menuPane, _input, findMissing: FindMissingFavoritesAsync, comfyOffered: ComfyInputOffered(), zone: _time.LocalTimeZone) { Renamed = FavoritesRenamed, Deleted = name => TellSetRenamed(name, null), Suggest = SuggestCategoriesAsync, WorkingFolder = () => _files.Root, Home = UserProfileFolder, Time = _time };
                 if (await menu.ShowAsync(line.Category, line.Verb == FavoritesVerb.Categories, cancellationToken).ConfigureAwait(false) is { } pick)
                 {
                     if (onWatcher && pick.Act is not (FavoritesAct.ViewSet or FavoritesAct.ThumbsSet or FavoritesAct.ShowSet or FavoritesAct.OpenViewer or FavoritesAct.OpenThumbs))
@@ -241,6 +241,10 @@ internal sealed partial class ChatScreen
                 return;
             case FavoritesAct.CollageSet:
                 await CollageFavoritesAsync(pick.Category, sink, cancellationToken).ConfigureAwait(false);
+                return;
+            case FavoritesAct.CopySet when pick.Into is { } into && !string.Equals(into, _files.Root, StringComparison.OrdinalIgnoreCase):
+                // The yes was for the folder its question named (2026-12-19): one that waited for a reply isn't made in another.
+                sink.Error(FavoritesText.CopyFolderChanged(ScreenPane.HomeTilde(into, UserProfileFolder)));
                 return;
             case FavoritesAct.CopySet:
                 await CopyFavoritesAsync(pick.Category, null, null, sink, cancellationToken).ConfigureAwait(false);

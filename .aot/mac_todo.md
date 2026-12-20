@@ -48,6 +48,15 @@ Cleared 2026-12-17: every section proven in the pass of 2026-12-15 to 12-17 (on 
 `mac_results.md` as of 36147311, 284 boxes ticked, none open) was removed; what needs a 32 GB+ Mac and the video spike stay under Later. Add each new
 branch's "prove on a Mac" section below, newest first, above Later. Results go to `mac_results.md`.
 
+## Six panes (2026-12-19, on main)
+
+Built on Windows, unproven on the Mac: `/favorites`' preview reads pictures through ImageIO there.
+- [ ] Passes on the Mac (in the suite run): `PicturePreviewsTests`, `FavoritesMenuTests`, `MenuPaneTests` and `SettingsMenuTests`.
+- [ ] `/favorites` with a PNG, a JPEG and a HEIC marked: each draws beside the list a moment after the cursor rests on it.
+- [ ] `/favorites`, holding ↓ down a long list: the cursor moves smoothly, and only the picture it stops on is drawn.
+- [ ] `/favorites`: Alt+M (Option as Meta) opens **⋯ more**, and an Alt+letter there presses its row.
+- [ ] `/favorites` in iTerm2 and in Terminal.app: a click on each button of the row under the tabs presses that one.
+
 ## The review fixes of 2026-12-19 (55a01dc3, on main)
 
 Built on Windows, unproven on the Mac: the port check reads the system's listener list, and the Browser window's title changes are the Mac's alone.

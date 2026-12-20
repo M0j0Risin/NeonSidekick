@@ -43,18 +43,43 @@ public sealed record ImageThumbnail(int Width, int Height, Color[] Pixels)
     public static ImageThumbnail? Read(ImageAttachment image, int columns = Columns, int maxRows = MaxRows)
     {
         ArgumentNullException.ThrowIfNull(image);
+        return Read(image.Bytes, image.Path, columns, maxRows, file: false);
+    }
+
+    /// <summary>
+    /// A picture file's own bytes as they are on disk (2026-12-19, <see cref="PicturePreviews"/>), not an attachment's made smaller first: one past the
+    /// viewer's pixel limit is refused, and the codecs scale as they decode (<see cref="HybridScaleMode.Turbo"/>), as the thumbnail browser does.
+    /// Null when the codecs refuse them.
+    /// </summary>
+    public static ImageThumbnail? ReadFile(byte[] bytes, string name, int columns, int maxRows)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        return Read(bytes, name, columns, maxRows, file: true);
+    }
+
+    private static ImageThumbnail? Read(byte[] bytes, string name, int columns, int maxRows, bool file)
+    {
         ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxRows, 1);
         try
         {
+            if (file && (ImageFileInfo.Load(bytes) is not { Frames: [var frame, ..] } || (long)frame.Width * frame.Height > Viewer.ViewerImage.MaxPixels))
+            {
+                return null;
+            }
+
             var settings = new ProcessImageSettings
             {
                 Width = columns,
                 Height = maxRows * 2,
                 ResizeMode = CropScaleMode.Max,
             };
+            if (file)
+            {
+                settings.HybridMode = HybridScaleMode.Turbo;
+            }
 
-            using var source = new MemoryStream(image.Bytes, writable: false);
+            using var source = new MemoryStream(bytes, writable: false);
             using var pipeline = MagicImageProcessor.BuildPipeline(source, settings);
 
             // The pipeline hands back the source's own layout (a conversion transform is not
@@ -65,7 +90,7 @@ public sealed record ImageThumbnail(int Width, int Height, Color[] Pixels)
             int bytesPerPixel = BytesPerPixel(pixels.Format);
             if (width < 1 || height < 1 || bytesPerPixel == 0)
             {
-                DiagnosticLog.Trace("Image", $"No thumbnail for {image.Path}: {width}x{height}, pixel format {pixels.Format}.");
+                DiagnosticLog.Trace("Image", $"No thumbnail for {name}: {width}x{height}, pixel format {pixels.Format}.");
                 return null;
             }
 
@@ -76,7 +101,7 @@ public sealed record ImageThumbnail(int Width, int Height, Color[] Pixels)
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            DiagnosticLog.Trace("Image", $"No thumbnail for {image.Path}: {e.GetType().Name}: {e.Message}");
+            DiagnosticLog.Trace("Image", $"No thumbnail for {name}: {e.GetType().Name}: {e.Message}");
             return null;
         }
     }

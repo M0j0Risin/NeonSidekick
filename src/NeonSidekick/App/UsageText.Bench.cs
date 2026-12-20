@@ -151,13 +151,29 @@ public static partial class UsageText
     /// then the tab comes back built from it. Always drawn. Pinned. The rules and voice files' buttons (✏️ rules, ✏️ voice) went the same day, the
     /// user's call: those files are for advanced users, through <c>/usage operata</c> and <c>/usage vocalia</c>.
     /// </summary>
-    public const string PromptPersonaButton = "✏️ persona";
+    /// <remarks>🎭 since 2026-12-19 (the user's ask; ✏️ until then).</remarks>
+    public const string PromptPersonaButton = PersonaGlyph + " persona";
+
+    /// <summary>The persona's glyph (2026-12-19, the user's pick): this button's and the default persona's row in the add-profile step.</summary>
+    public const string PersonaGlyph = "🎭";
 
     /// <summary>The button's key, bare while no find is typed (Alt+letter then), as the Bench tab's run.</summary>
     public const char PromptPersonaKey = 'p';
 
     /// <summary>The Prompt tab's part of the hint: the button's key (the source toggle's <c>s</c> names itself). Pinned by the hint's fit test.</summary>
     public const string PromptEditKeys = "Alt + p persona";
+
+    /// <summary>
+    /// The Prompt tab's second button (2026-12-19, the user's ask; the Web UI pane's title and glyph for the same act): <c>/usage persona reset</c> as
+    /// typed, its question included. Drawn only while the loaded profile has a <c>persona.md</c>. Pinned.
+    /// </summary>
+    public const string PromptResetButton = "↺ reset";
+
+    /// <summary><see cref="PromptResetButton"/>'s key.</summary>
+    public const char PromptResetKey = 'r';
+
+    /// <summary>The Prompt tab's part of the hint while <see cref="PromptResetButton"/> is drawn (2026-12-19). Pinned by the hint's fit test.</summary>
+    public const string PromptEditResetKeys = PromptEditKeys + " · r reset";
 
     /// <summary>The run picker's title, under the pane's crumb.</summary>
     public const string BenchRunTitle = Label + " › " + BenchTabTitle + " › Run";

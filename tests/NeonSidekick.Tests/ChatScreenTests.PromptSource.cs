@@ -30,7 +30,7 @@ public partial class ChatScreenTests
         Assert.DoesNotContain("# Neon Heading", output);   // Alt+S never shows the source
         Assert.DoesNotContain(InfoPane.ToggleSeparator + " source ", output);
         Assert.DoesNotContain("Alt + s source", output);
-        Assert.Contains(InfoPane.PlainHint(true, UsageText.PromptEditKeys), output);
+        Assert.Contains(InfoPane.PlainHint(true, UsageText.PromptEditResetKeys), output);   // a persona.md here: the reset too (2026-12-19)
         Assert.Contains(InfoPane.PlainHint(true, UsageText.ProjectHint), output);
     }
 }

@@ -86,7 +86,37 @@ public class MenuPaneTests : IDisposable
         Assert.Equal(0, (await menu.PickAsync(page, 0, CancellationToken.None))!.Value.Button);
         Push(new ConsoleKeyInfo('D', ConsoleKey.D, shift: false, alt: false, control: false));
         Assert.Equal(0, (await menu.PickAsync(page, 0, CancellationToken.None))!.Value.Button);
+        // Alt+letter too, its character sent or not (2026-12-19: Windows may send none under Alt).
+        Push(Keys.Alt('d'));
+        Assert.Equal(0, (await menu.PickAsync(page, 0, CancellationToken.None))!.Value.Button);
+        Push(new ConsoleKeyInfo('\0', ConsoleKey.D, shift: false, alt: true, control: false));
+        Assert.Equal(0, (await menu.PickAsync(page, 0, CancellationToken.None))!.Value.Button);
         menu.Close();
+    }
+
+    /// <summary>
+    /// A button that starts a row on a tabbed page's strip (2026-12-19, <c>/favorites</c>): the buttons under the tabs whatever room is left, the bar
+    /// carried down, and the layout, the label and a click all reading the same rows.
+    /// </summary>
+    [Theory]
+    [InlineData(40)]
+    [InlineData(120)]
+    public void ARowStart_OnATabbedStrip_PutsTheButtonsUnderTheTabs(int width)
+    {
+        var page = MenuPage.Tabbed("Pets", [new MenuTab("All", ["a"]), new MenuTab("Cats", ["b"])], 0, "h") with
+        {
+            Buttons = [new MenuButton("one", '1') { RowStart = true }, new MenuButton("two", '2'), new MenuButton("hid", '3') { Hidden = true }],
+            TabButtons = true,
+        };
+
+        Assert.Equal(["Pets │ All · Cats ", "     │ one · two "], MenuPane.TopRows(page, width).Select(r => Markup.Remove(r)));
+        HashSet<int> starts = [2];
+        string[] titles = ["All", "Cats", "one", "two"];
+        Assert.Equal(2, InfoPane.TabStripLayout("Pets", titles, width, rowStarts: starts).Rows);
+        Assert.Equal(2, InfoPane.TabAt("Pets", titles, width, 8, 1, rowStarts: starts));
+        Assert.Equal(3, InfoPane.TabAt("Pets", titles, width, 14, 1, rowStarts: starts));
+        Assert.Equal(0, InfoPane.TabAt("Pets", titles, width, 8, 0, rowStarts: starts));
+        Assert.Null(InfoPane.TabAt("Pets", titles, width, 20, 0, rowStarts: starts));   // where they stood on the one row
     }
 
     [Fact]
@@ -590,7 +620,13 @@ public class MenuPaneTests : IDisposable
 
     /// <summary>A resize under a nudging page comes back as a refresh (2026-11-17, #114), so the host builds its bars at the new width.</summary>
     [Fact]
-    public async Task ANudgesPage_AResize_ComesBackAsARefresh()
+    public Task ANudgesPage_AResize_ComesBackAsARefresh() => AResizeRefreshes(Page("one", "two") with { Nudges = true });
+
+    /// <summary>As does a page whose rows the host cut to the list (2026-12-19, <see cref="MenuPage.SizedRows"/>).</summary>
+    [Fact]
+    public Task ASizedRowsPage_AResize_ComesBackAsARefresh() => AResizeRefreshes(Page("one", "two") with { SizedRows = true });
+
+    private async Task AResizeRefreshes(MenuPage page)
     {
         using var pane = Pane();
         pane.Show();
@@ -608,7 +644,7 @@ public class MenuPaneTests : IDisposable
         };
         var menu = new MenuPane(pane, keys);
 
-        Assert.Equal(new MenuPick(0, 1, Refresh: true), await menu.PickAsync(Page("one", "two") with { Nudges = true }, 1, CancellationToken.None));
+        Assert.Equal(new MenuPick(0, 1, Refresh: true), await menu.PickAsync(page, 1, CancellationToken.None));
         menu.Close();
     }
 

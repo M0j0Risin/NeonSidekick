@@ -1,0 +1,393 @@
+using NeonSidekick.App;
+using NeonSidekick.Computers;
+using NeonSidekick.Favorites;
+using NeonSidekick.Files;
+using NeonSidekick.Tests.Fakes;
+using NeonSidekick.UI;
+using Spectre.Console.Testing;
+
+namespace NeonSidekick.Tests;
+
+/// <summary>
+/// The Favorites pane on its own (2026-12-19, the user's ask): four buttons on a row under the tabs, the rest on the more page, names alone with one
+/// big preview beside them, and a question before a set is copied.
+/// </summary>
+public sealed class FavoritesMenuTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "neon-favmenu-" + Guid.NewGuid().ToString("N"));
+    private readonly IDisposable _cache = ConfigCache.Scope();
+    private readonly TestConsole _console = new TestConsole().Interactive();
+    private readonly ManualTimeProvider _time = new();
+    private readonly ScriptedInput _input = new();
+    private readonly PictureFavorites _store;
+    private ScreenPane? _pane;
+    private string _folder;
+
+    public FavoritesMenuTests()
+    {
+        _console.Profile.Width = 120;
+        _console.Profile.Height = 45;
+        _folder = Path.Combine(_dir, "work");
+        Directory.CreateDirectory(Path.Combine(_dir, "pictures"));
+        _store = new PictureFavorites(Path.Combine(_dir, "profile"));
+    }
+
+    public void Dispose()
+    {
+        PictureFavorites.WaitForFills(TimeSpan.FromSeconds(20));
+        _pane?.Dispose();
+        _console.Dispose();
+        _cache.Dispose();
+        Junction.DeleteTree(_dir);
+    }
+
+    private string Output => _console.Output;
+
+    // Each picture is one gray throughout, so its preview is a block of that color.
+    private string Picture(string name, byte gray, params string[] categories)
+    {
+        string path = Path.Combine(_dir, "pictures", name);
+        var pixels = new byte[64 * 64 * 4];
+        Array.Fill(pixels, gray);
+        File.WriteAllBytes(path, Camera.CameraJpeg.Encode(64, 64, pixels));
+        Assert.Equal(FavoriteOutcome.Done, _store.Add(path, null, out _));
+        foreach (string category in categories)
+        {
+            if (_store.Snapshot().Category(category) is null)
+            {
+                Assert.Equal(FavoriteOutcome.Done, _store.AddCategory(category));
+            }
+
+            Assert.Equal(FavoriteOutcome.Done, _store.SetCategory(path, category, on: true));
+        }
+
+        return path;
+    }
+
+    private FavoritesMenu Menu(Func<IReadOnlyList<FavoriteItem>, CancellationToken, Task<FavoriteSuggestions>>? suggest = null)
+    {
+        _pane = new ScreenPane(_console, new ScreenGeometry(() => null, () => 100), _time) { Hint = () => "idle" };
+        _pane.Show();
+        var keys = new KeySource(_input, TimeSpan.FromMilliseconds(1)) { Mirror = _pane };
+        _pane.OverlayResized = () => keys.Post(new InputEvent.Resize());
+        return new FavoritesMenu(() => _store, new MenuPane(_pane, keys), null) { Time = _time, WorkingFolder = () => _folder, Home = _dir, Suggest = suggest };
+    }
+
+    // One step each time the pane waits with nothing queued; a refresh waits again, so a step after one sees what it drew.
+    private void Steps(params Action[] steps)
+    {
+        int next = 0;
+        _input.OnWait = () =>
+        {
+            if (next < steps.Length)
+            {
+                steps[next++]();
+            }
+        };
+    }
+
+    private Task<FavoritesPick?> ShowAsync(FavoritesMenu menu, string? category = null) => menu.ShowAsync(category, categories: false, CancellationToken.None);
+
+    private static string Last(string output) => output[output.LastIndexOf(FavoritesText.PaneTitle, StringComparison.Ordinal)..];
+
+    // ── The strip and the more page ──
+
+    /// <summary>The buttons' own row: attach first under the tabs' first title, and a click on each hits it, whatever the window's width.</summary>
+    [Theory]
+    [InlineData(80, 0)]
+    [InlineData(80, 1)]
+    [InlineData(80, 2)]
+    [InlineData(120, 0)]
+    [InlineData(120, 1)]
+    [InlineData(120, 2)]
+    public async Task TheButtons_StandOnTheirOwnRow_AndAClickHitsEach(int width, int button)
+    {
+        _console.Profile.Width = width;
+        Picture("a.png", 200, "pets", "best", "a category with a long name", "another long category name");
+        var menu = Menu();
+        Steps(() =>
+        {
+            string[] lines = Last(Output).Split('\n');
+            string title = new[] { FavoritesText.AttachButton, FavoritesText.ViewButton, FavoritesText.ThumbsButton }[button];
+            int row = Array.FindIndex(lines, l => l.Contains(title, StringComparison.Ordinal));
+            Assert.True(row >= 1);
+            Assert.DoesNotContain("All (", lines[row]);
+            Assert.DoesNotContain("pets", lines[row]);
+            Assert.Contains("│ " + FavoritesText.AttachButton + " · " + FavoritesText.ViewButton + " · " + FavoritesText.ThumbsButton + " · " + FavoritesText.MoreButton, lines[row]);
+            _input.PushClick(TextCells.Width(lines[row][..lines[row].IndexOf(title, StringComparison.Ordinal)]) + 2, 100 + row);
+        });
+
+        var pick = await ShowAsync(menu);
+
+        Assert.Equal(new[] { FavoritesAct.AttachSet, FavoritesAct.ViewSet, FavoritesAct.ThumbsSet }[button], pick?.Act);
+    }
+
+    /// <summary>Alt+M's page for the tab on show: a pick there does what its key does, its keys press there too, and Esc comes back to the row it left.</summary>
+    [Fact]
+    public async Task TheMorePage_DoesWhatTheKeysDo_AndEscComesBackToTheRow()
+    {
+        Picture("a.png", 200, "pets");
+        Picture("b.png", 100, "pets");
+        var menu = Menu();
+        Steps(
+            () => _input.Push(Keys.Right, Keys.Down, Keys.Alt('m')),   // pets, b
+            () =>
+            {
+                Assert.Contains("\n" + FavoritesText.MoreTitle("pets (2)") + " ", Output);
+                Assert.Contains("\n▸ slide show      play them in the viewer                          Alt+S", Output);
+                Assert.Contains("\n  copy            to the working folder (asks first)               Alt+Y", Output);
+                Assert.Contains("\n  clear           unmark every picture in this set (asks first)    Shift+Del", Output);
+                foreach (string heading in new[] { FavoritesText.MoreUseHeading, FavoritesText.MoreOrganizeHeading, FavoritesText.MoreCleanUpHeading })
+                {
+                    Assert.Contains("\n  " + SectionRule.Lead + " " + heading + " ──", Output.Replace("\n" + SectionRule.Lead, "\n  " + SectionRule.Lead, StringComparison.Ordinal));
+                }
+
+                Assert.DoesNotContain("[/]", Output);   // a heading's markup never shows
+                Assert.DoesNotContain(FavoritesText.RemoveMissingNote, Output);   // nothing is missing
+                _input.Push(Keys.Escape);
+            },
+            () =>
+            {
+                Assert.Contains("\n▸ b.png", Last(Output));
+                _input.Push(Keys.Alt('m'), Keys.Down, Keys.Down, Keys.Enter);   // collage
+            });
+
+        Assert.Equal((FavoritesAct.CollageSet, "pets"), await ShowAsync(menu) is { } collage ? (collage.Act, collage.Category) : default);
+
+        Steps(() => _input.Push(Keys.Alt('m'), new ConsoleKeyInfo('\0', ConsoleKey.O, shift: false, alt: true, control: false)));   // Alt+O, its character not sent
+        Assert.Equal(FavoritesAct.CollageSet, (await ShowAsync(menu))?.Act);
+    }
+
+    /// <summary>The more page's rows: everything for a set, without a set's actions off one, and columns that give way in a narrow window.</summary>
+    [Fact]
+    public void MoreGroups_AndRows()
+    {
+        static string[][] Labels(bool set, bool suggest, bool missing) =>
+            FavoritesMenu.MoreGroups(set, suggest, missing).Select(g => g.Select(r => r.Label).ToArray()).ToArray();
+
+        Assert.Equal([["slide show"], ["pin", "collage", "copy", "album"], ["categories", "suggest"], ["find missing", "remove missing", "clear"]], Labels(true, true, true));
+        Assert.Equal([["slide show"], ["pin", "collage", "copy", "album"], ["categories", "suggest"], ["find missing", "clear"]], Labels(true, true, false));
+        Assert.Equal([[], [], ["categories"], ["find missing", "remove missing"]], Labels(false, false, true));
+
+        var all = FavoritesMenu.MoreGroups(true, true, true);
+        var wide = FavoritesMenu.MoreRows(all, 200).SelectMany(g => g).ToList();
+        int full = wide.Max(r => TextCells.Width(r.Label + r.Dim));
+        Assert.Equal(wide, FavoritesMenu.MoreRows(all, full).SelectMany(g => g));
+        var keys = FavoritesMenu.MoreRows(all, full - 1).SelectMany(g => g).ToList();
+        Assert.Equal(("pin               ", "Alt+P"), keys[1]);
+        Assert.Equal(("pin", ""), FavoritesMenu.MoreRows(all, 20).SelectMany(g => g).ElementAt(1));
+        // Every button that isn't drawn is on the page, with the key that presses it.
+        Assert.Equal(FavoritesMenu.Buttons.Where(b => b.Hidden).Select(b => b.Title).Order(), all.SelectMany(g => g).Select(r => r.Label).Order());
+        Assert.All(all.SelectMany(g => g), r => Assert.Equal(FavoritesMenu.Buttons[r.Button].Key is { } k ? "Alt+" + char.ToUpperInvariant(k) : "Shift+Del", r.Key));
+    }
+
+    /// <summary>A category folded under More: typing filters (a bare g asks nothing), and it has the same buttons and more page as a tab.</summary>
+    [Fact]
+    public async Task AFoldedCategorysPage_Filters_AndHasTheMorePage()
+    {
+        Picture("cat.webp", 200, "pets");   // no g in either name but the dog's
+        Picture("dog.webp", 100, "pets");
+        for (int i = 0; i < FavoritesMenu.MaxCategoryTabs; i++)
+        {
+            Assert.Equal(FavoriteOutcome.Done, _store.AddCategory("c" + i));
+        }
+
+        Assert.Equal(FavoriteOutcome.Done, _store.MoveCategory("pets", int.MaxValue));
+        int asked = 0;
+        var menu = Menu((_, _) =>
+        {
+            asked++;
+            return Task.FromResult(new FavoriteSuggestions([], null));
+        });
+        Steps(
+            () => _input.Push(Keys.Char('g')),
+            () =>
+            {
+                string page = Output[Output.LastIndexOf(FavoritesText.CategoryTitle("pets"), StringComparison.Ordinal)..];
+                Assert.Contains("▸ dog.webp", page);
+                Assert.DoesNotContain("cat.webp", page);
+                _input.Push(Keys.Alt('m'));
+            },
+            () =>
+            {
+                Assert.Contains(FavoritesText.MoreTitle("pets (2)"), Output);
+                _input.Push(Keys.Enter);   // slide show
+            });
+
+        var pick = await ShowAsync(menu, "pets");
+
+        Assert.Equal((FavoritesAct.ShowSet, "pets"), (pick!.Act, pick.Category));
+        Assert.Equal(0, asked);
+        Assert.Contains(FavoritesText.FoldedKeys, Output);
+    }
+
+    // ── The set copy's question ──
+
+    /// <summary>Alt+Y and the more page's copy ask first, the whole set counted less its missing one, the folder named; No keeps the pane and copies nothing.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CopyingASet_AsksFirst_NoKeepsThePane_YesHandsTheFolderOver(bool more)
+    {
+        Picture("a.png", 200, "pets");
+        Picture("b.png", 100, "pets");
+        File.Delete(Picture("gone.png", 50, "pets"));
+        var menu = Menu();
+        ConsoleKeyInfo[] copy = more ? [Keys.Alt('m'), Keys.Down, Keys.Down, Keys.Down, Keys.Enter] : [Keys.Alt('y')];
+        Steps(
+            () => _input.Push([Keys.Right, .. copy]),
+            () => _input.Push(Keys.Enter),   // No, where the cursor is
+            () =>
+            {
+                Assert.Contains(ChatScreen.KeptNotice, Last(Output));
+                _input.Push(Keys.Char('a'));   // a find narrows the rows, never the count
+            },
+            () => _input.Push([.. copy]),
+            () => _input.Push(Keys.Down, Keys.Enter));
+
+        var pick = await ShowAsync(menu);
+
+        string question = "Copy 2 favorites from pets into ~" + Path.DirectorySeparatorChar + "work?";
+        Assert.Equal(2, Output.Split(question).Length - 1 - (Output.Split("▸ Yes").Length - 1));   // each question drawn once on No, once more on Yes
+        Assert.Contains(FavoritesText.CopySetNote, Output);
+        Assert.Equal((FavoritesAct.CopySet, "pets", _folder), (pick!.Act, pick.Category, pick.Into));
+    }
+
+    [Fact]
+    public async Task CopyingASet_WithEveryFileMissing_IsSaid_NotAsked()
+    {
+        File.Delete(Picture("gone.png", 50));
+        var menu = Menu();
+        Steps(() => _input.Push(Keys.Alt('y')), () => _input.Push(Keys.Escape));
+
+        Assert.Null(await ShowAsync(menu));
+
+        Assert.Contains(FavoritesText.AllMissing(1), Output);
+        Assert.DoesNotContain("Copy 1", Output);
+        Assert.DoesNotContain(FavoritesText.CopySetNote, Output);
+    }
+
+    [Fact]
+    public void CopyTexts()
+    {
+        Assert.Equal("Copy 11 favorites into ~\\files?", FavoritesText.CopySetQuestion(null, 11, "~\\files"));
+        Assert.Equal("Copy 1 favorite from pets into X?", FavoritesText.CopySetQuestion("pets", 1, "X"));
+        Assert.Equal("Copy 2 favorites from pets into X? 1 is outside the model's reach until copied.", FavoritesText.CopyQuestion("pets", 2, "X", 1));
+    }
+
+    // ── The rows, the band and the preview ──
+
+    /// <summary>A row is the name alone, cut in its middle to the list; a resize cuts it again.</summary>
+    [Fact]
+    public async Task ARow_IsTheNameAlone_CutInTheMiddle_AndAgainAfterAResize()
+    {
+        string name = "in_pony_v20_txt2img_a_rather_long_name_" + new string('x', 30) + "-95327817287585.png";
+        Picture(name, 200);
+        var menu = Menu();
+        int wide = 0;
+        Steps(
+            () =>
+            {
+                string row = Last(Output).Split('\n').Single(l => l.StartsWith("▸ ", StringComparison.Ordinal));
+                wide = row.IndexOf(".png", StringComparison.Ordinal) + 4;
+                Assert.Contains("…", row);
+                Assert.Contains("87585.png", row);
+                Assert.DoesNotContain("pictures", row);   // its folder
+                _console.Profile.Width = 100;
+                _time.Advance(ScreenPane.Tick);
+            },
+            () =>
+            {
+                string row = Last(Output).Split('\n').Single(l => l.StartsWith("▸ ", StringComparison.Ordinal));
+                Assert.Contains("87585.png", row);
+                Assert.True(row.IndexOf(".png", StringComparison.Ordinal) + 4 < wide, row);
+                _input.Push(Keys.Escape);
+            });
+
+        Assert.Null(await ShowAsync(menu));
+    }
+
+    /// <summary>The band: categories, then size and date, each on one line; then the note, then the path wrapped, neither pushing the first two out.</summary>
+    [Fact]
+    public void TheBand_LeadsWithTheCategoriesAndTheDate()
+    {
+        var added = new DateTimeOffset(2026, 12, 2, 21, 37, 0, TimeSpan.Zero);
+        var item = new FavoriteItem(new PictureFavorite("1", "x.png", [], added) { Size = 1_468_006, Note = string.Join(' ', Enumerable.Repeat("note", 60)) }, "x.png");
+        string path = "~\\" + new string('p', 70) + "\\x.png";
+
+        string[] lines = FavoritesText.Band(item, ["astronomy", "test"], missing: false, added, path, 40, 5).Split('\n');
+
+        Assert.Equal(["astronomy, test", "1.4 MB · added 2026-12-02 21:37"], lines[..2]);
+        Assert.StartsWith("note note", lines[2]);
+        Assert.Equal(path, lines[3] + lines[4]);
+        Assert.All(lines, l => Assert.True(TextCells.Width(l) <= 40, l));
+
+        Assert.Equal(["added 2026-12-02 21:37 · (missing)", "~\\x.png"],
+            FavoritesText.Band(new FavoriteItem(new PictureFavorite("1", "x.png", [], added), "x.png"), [], missing: true, added, "~\\x.png", 40, 5).Split('\n'));
+    }
+
+    /// <summary>
+    /// The preview comes in once the cursor rests and the pane draws itself again where it stood, opening nothing; another tab previews its own row.
+    /// </summary>
+    [Fact]
+    public async Task APreview_ComesIn_AndTheTabTheFilterAndTheCursorStay()
+    {
+        Picture("cat-one.png", 200);
+        Picture("cat-two.png", 100, "pets");
+        Picture("dog.png", 50);
+        var menu = Menu();
+        Steps(
+            () => _input.Push(Keys.Char('c'), Keys.Char('a')),
+            () => _input.Push(Keys.Down),
+            () =>
+            {
+                Assert.DoesNotContain("▀", Output);
+                _time.Advance(PicturePreviews.Rest);
+            },
+            () =>
+            {
+                // Drawn again by the preview alone: the same tab, filter and cursor, the picture beside the rows, no page opened.
+                string now = Last(Output);
+                Assert.Contains("▀", now);
+                Assert.Contains("▸ cat-two.png", now);
+                Assert.DoesNotContain("dog.png", now);
+                Assert.DoesNotContain(FavoritesText.OpenInViewerRow, Output);
+                _input.Push(Keys.Up);
+            },
+            () =>
+            {
+                Assert.DoesNotContain("▀", Last(Output));   // not read yet
+                _time.Advance(PicturePreviews.Rest);
+            },
+            () =>
+            {
+                Assert.Contains("▀", Last(Output));
+                _input.Push(Keys.Right);   // pets: its one row, cat-two, from memory
+            },
+            () =>
+            {
+                Assert.Contains("▀", Last(Output));
+                _input.Push(Keys.Escape, Keys.Escape);   // the filter, then the pane
+            });
+
+        Assert.Null(await ShowAsync(menu));
+    }
+
+    /// <summary>A window too narrow for the column shows the list alone, and a missing favorite says so in it.</summary>
+    [Theory]
+    [InlineData(70, false)]
+    [InlineData(120, true)]
+    public async Task AMissingFavorite_SaysSoInTheColumn_WhereThereIsOne(int width, bool column)
+    {
+        _console.Profile.Width = width;
+        File.Delete(Picture("gone.png", 50));
+        var menu = Menu();
+        Action[] rest = column ? [() => _time.Advance(PicturePreviews.Rest)] : [];
+        Steps([.. rest, () => _input.Push(Keys.Escape)]);
+
+        Assert.Null(await ShowAsync(menu));
+
+        Assert.Contains("gone.png " + FavoritesText.MissingWord, Output);
+        Assert.Equal(column, Output.Contains(FavoritesText.PreviewMissing, StringComparison.Ordinal));
+    }
+}

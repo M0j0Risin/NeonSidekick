@@ -2,6 +2,7 @@ using System.Globalization;
 using NeonSidekick.Favorites;
 using NeonSidekick.UI;
 using Spectre.Console;
+using Spectre.Console.Rendering;
 
 namespace NeonSidekick.App;
 
@@ -30,51 +31,65 @@ public sealed record FavoriteSuggestion(FavoriteItem Item, IReadOnlyList<string>
 public sealed record FavoriteSuggestions(IReadOnlyList<FavoriteSuggestion> Found, string? Error);
 
 /// <summary>A pick off the pane: the act, the set's category (null: every favorite), the one picture for a row's act, an album's kind.</summary>
-public sealed record FavoritesPick(FavoritesAct Act, string? Category, FavoriteItem? Item = null, FavoritesAlbum Album = FavoritesAlbum.Pdf);
+public sealed record FavoritesPick(FavoritesAct Act, string? Category, FavoriteItem? Item = null, FavoritesAlbum Album = FavoritesAlbum.Pdf)
+{
+    /// <summary>The working folder a set copy's question named (2026-12-19): the yes is for that one alone. Null where none was asked about.</summary>
+    public string? Into { get; init; }
+}
 
 /// <summary>
 /// <c>/favorites</c>' pane (2026-11-29, the picture favorites plan's phase 4; <see cref="SavedPromptsMenu"/>'s shape): tabs <c>All (n)</c>, one
 /// per category while the strip has room (the rest under <c>More (k)</c>, gap review #2 R3), <c>Missing (k)</c> and <c>Duplicates (k)</c> when
-/// there are any. A row is a favorite (its name, folder and categories; a missing one dimmed, its existence read once per open off the
-/// screen's thread); the footer its full path, size, date and note. Typing filters. Del unmarks after a yes; on a category's tab
+/// there are any. A row is a favorite's name (a missing one dimmed, its existence read once per open off the screen's thread); the band its
+/// categories, size, date, note and full path, and the column beside the list its picture (2026-12-19, the user's ask: no big long names and paths,
+/// a list and one big preview; <see cref="PicturePreviews"/>). Typing filters. Del unmarks after a yes; on a category's tab
 /// Shift+↑↓ (and Home/End) set its order. Enter opens the row's actions (on Duplicates it keeps that one, on More it opens the category); the
-/// set buttons act on All's and the categories' tabs only. The Categories page
+/// set buttons act on All's and the categories' tabs only: attach, view and thumbs drawn on a row under the tabs, the rest on the
+/// more page (<see cref="MoreGroups"/>), each with its key from the list too (2026-12-19). The Categories page
 /// (<see cref="CategoriesAsync"/>) makes, renames, merges, orders, notes and deletes categories.
 /// </summary>
 internal sealed class FavoritesMenu
 {
-    /// <summary>The buttons in the order drawn.</summary>
+    /// <summary>
+    /// The buttons: the four drawn (2026-12-19, the user's pick), on a row of their own under the tabs, then the more page's, whose keys press from
+    /// the list too. Hidden ones go last, so a click's index (drawn ones alone) and a key's (all) are the same button's.
+    /// </summary>
     public static readonly IReadOnlyList<MenuButton> Buttons =
     [
-        new(FavoritesText.AttachButton, 'a'),
+        new(FavoritesText.AttachButton, 'a') { RowStart = true },
         new(FavoritesText.ViewButton, 'v'),
         new(FavoritesText.ThumbsButton, 't'),
-        new(FavoritesText.ShowButton, 's'),
-        new(FavoritesText.PinButton, 'p'),
-        new(FavoritesText.CollageButton, 'o'),
-        new(FavoritesText.CopyButton, 'y'),
-        new(FavoritesText.AlbumButton, 'b'),
-        new(FavoritesText.CategoriesButton, 'c'),
-        new(FavoritesText.FindMissingButton, 'f'),
-        new(FavoritesText.RemoveMissingButton, 'x'),
-        new(FavoritesText.SuggestButton, 'g'),
-        // 2026-11-29 (/favorites clear, the user's pick): Shift+Del, no letter; last, so no index above moves.
-        new(FavoritesText.ClearButton, null) { NamedKey = ConsoleKey.Delete, NamedModifiers = ConsoleModifiers.Shift },
+        new(FavoritesText.MoreButton, 'm'),
+        new(FavoritesText.ShowButton, 's') { Hidden = true },
+        new(FavoritesText.PinButton, 'p') { Hidden = true },
+        new(FavoritesText.CollageButton, 'o') { Hidden = true },
+        new(FavoritesText.CopyButton, 'y') { Hidden = true },
+        new(FavoritesText.AlbumButton, 'b') { Hidden = true },
+        new(FavoritesText.CategoriesButton, 'c') { Hidden = true },
+        new(FavoritesText.SuggestButton, 'g') { Hidden = true },
+        new(FavoritesText.FindMissingButton, 'f') { Hidden = true },
+        new(FavoritesText.RemoveMissingButton, 'x') { Hidden = true },
+        // 2026-11-29 (/favorites clear, the user's pick): Shift+Del, no letter.
+        new(FavoritesText.ClearButton, null) { Hidden = true, NamedKey = ConsoleKey.Delete, NamedModifiers = ConsoleModifiers.Shift },
     ];
 
     private const int AttachButton = 0;
     private const int ViewButton = 1;
     private const int ThumbsButton = 2;
-    private const int ShowButton = 3;
-    private const int PinButton = 4;
-    private const int CollageButton = 5;
-    private const int CopyButton = 6;
-    private const int AlbumButton = 7;
-    private const int CategoriesButton = 8;
-    private const int FindMissingButton = 9;
-    private const int RemoveMissingButton = 10;
-    private const int SuggestButton = 11;
-    private const int ClearButton = 12;
+    private const int MoreButton = 3;
+    private const int ShowButton = 4;
+    private const int PinButton = 5;
+    private const int CollageButton = 6;
+    private const int CopyButton = 7;
+    private const int AlbumButton = 8;
+    private const int CategoriesButton = 9;
+    private const int SuggestButton = 10;
+    private const int FindMissingButton = 11;
+    private const int RemoveMissingButton = 12;
+    private const int ClearButton = 13;
+
+    /// <summary>The rows the preview asks for under the strip, the band's among them, and the most its picture takes: a square one is about 40 pixels a side.</summary>
+    public const int PreviewRows = 20;
 
     /// <summary>The most category tabs before the rest fold into <c>More (k)</c>.</summary>
     public const int MaxCategoryTabs = 8;
@@ -86,6 +101,24 @@ internal sealed class FavoritesMenu
     private readonly Func<CancellationToken, Task<string>>? _findMissing;
     private readonly bool _comfyOffered;
     private readonly TimeZoneInfo _zone;
+
+    // Where the pane stands between its steps: the favorites missing as last read, the typed filter, the favorite under the cursor, and the tab to land
+    // on (2026-11-29, review #10): a category's by name, any other by its kind (Missing, Duplicates, More), else All.
+    private HashSet<string> _missing = [];
+    private string _filter = "";
+    private string? _onId;
+    private string? _onTab;
+    private TabKind? _onKind;
+    private PicturePreviews? _previews;
+
+    /// <summary>The working folder now, named by the set copy's question (2026-12-19); null: it says the working folder.</summary>
+    public Func<string>? WorkingFolder { get; init; }
+
+    /// <summary>The user's home folder, shown as <c>~</c> in a path.</summary>
+    public string? Home { get; init; }
+
+    /// <summary>The clock the preview rests by.</summary>
+    public TimeProvider Time { get; init; } = TimeProvider.System;
 
     /// <summary>A category renamed or merged away here (from, to): the screen moves a live pin's name with it (gap review #17 K1), and the windows showing its set follow it (review #41).</summary>
     public Action<string, string>? Renamed { get; init; }
@@ -133,167 +166,102 @@ internal sealed class FavoritesMenu
     /// </summary>
     public async Task<FavoritesPick?> ShowAsync(string? category, bool categories, CancellationToken cancellationToken)
     {
-        string filter = "";
-        string? onId = null;
-        // The tab to land on (2026-11-29, review #10): a category's by name, any other by its kind (Missing, Duplicates, More), else All.
-        string? onTab = category;
-        TabKind? onKind = category is null ? null : TabKind.Category;
-        HashSet<string> missing = await MissingAsync(cancellationToken).ConfigureAwait(false);
+        _onTab = category;
+        _onKind = category is null ? null : TabKind.Category;
+        _missing = await MissingAsync(cancellationToken).ConfigureAwait(false);
+        using var previews = new PicturePreviews(picture => _pane.Lines(picture.ToCanvas(), picture.Width), Time);
+        _previews = previews;
         try
         {
             if (categories && await CategoriesAsync(cancellationToken).ConfigureAwait(false) is { } shown)
             {
-                onTab = shown;
-                onKind = TabKind.Category;
+                _onTab = shown;
+                _onKind = TabKind.Category;
             }
 
             // The size and fingerprint of marks that have none (the windows write them without), as the pane opens (gap review G21).
             _ = _store().FillLater();
+            int onRow = 0;   // where a refresh found the cursor on a row that is no favorite (More's)
             while (true)
             {
                 var snapshot = _store().Snapshot();
-                var tabs = Tabs(snapshot, missing);
-                if (onTab is not null && snapshot.Category(onTab) is not null && !tabs.Exists(t => t.Kind == TabKind.Category && string.Equals(t.Category, onTab, StringComparison.OrdinalIgnoreCase)))
+                var tabs = Tabs(snapshot, _missing);
+                if (_onTab is not null && snapshot.Category(_onTab) is not null && !tabs.Exists(t => t.Kind == TabKind.Category && string.Equals(t.Category, _onTab, StringComparison.OrdinalIgnoreCase)))
                 {
                     // A category folded under More (review #40: /favorites <name>, Show its pictures) opens on its own page, as More's row does;
                     // Esc there lands on More.
-                    if (await RowsOfCategoryAsync(onTab, missing, cancellationToken).ConfigureAwait(false) is { } folded)
+                    if (await FoldedAsync(_onTab, cancellationToken).ConfigureAwait(false) is { } folded)
                     {
                         return folded;
                     }
 
-                    onTab = null;
-                    onKind = TabKind.More;
-                    filter = "";
                     continue;
                 }
 
-                int tab = TabIndex(tabs, onKind, onTab);
-                var menuTabs = tabs.Select(t => Tab(t, snapshot, missing, filter)).ToList();
+                int tab = TabIndex(tabs, _onKind, _onTab);
+                string filter = _filter;
+                var menuTabs = tabs.Select(t => Tab(t, snapshot, filter)).ToList();
                 var view = tabs[tab];
-                var shownItems = Shown(view, filter);
-                int at = onId is null ? -1 : shownItems.FindIndex(i => i.Id == onId);
+                int at = _onId is null ? -1 : Shown(view, filter).FindIndex(i => i.Id == _onId);
                 // TabButtons (2026-11-29, the line-undo plan's §7 first step): without it a tabbed page neither draws its buttons nor
                 // presses them, so the strip and its letters never worked here.
                 var page = MenuPage.Tabbed(FavoritesText.PaneTitle, menuTabs, tab, FavoritesText.PaneKeys) with
                 {
                     Buttons = Buttons,
                     TabButtons = true,
-                    Footer = (t, row) => Footer(tabs[Math.Clamp(t, 0, tabs.Count - 1)], filter, row, missing),
+                    SizedRows = true,
+                    Footer = (t, row) => Footer(tabs[Math.Clamp(t, 0, tabs.Count - 1)], snapshot, filter, row),
+                    // The column is asked by row alone: the tab on show is the pane's, set before every draw (TabShown comes after it).
+                    Side = (row, width, rows) => Preview(ItemAt(tabs[Math.Clamp(_pane.CursorPlace?.Tab ?? tab, 0, tabs.Count - 1)], filter, row), width, rows),
+                    SideRows = PreviewRows,
                 };
-                if (await _pane.PickAsync(page, Math.Max(0, at), cancellationToken).ConfigureAwait(false) is not { } pick)
+                if (await PickAsync(page, at >= 0 ? at : onRow, cancellationToken).ConfigureAwait(false) is not { } pick)
                 {
                     return null;
                 }
 
                 view = tabs[Math.Clamp(pick.Tab, 0, tabs.Count - 1)];
-                onTab = view.Category;
-                onKind = view.Kind;
+                _onTab = view.Category;
+                _onKind = view.Kind;
+                onRow = 0;
                 if (pick.Filter is { } typed)
                 {
-                    filter = typed;
-                    onId = null;
+                    _filter = typed;
+                    _onId = null;
                     continue;
                 }
 
-                shownItems = Shown(view, filter);
+                var shownItems = Shown(view, filter);
+                var item = pick.Row >= 0 && pick.Row < shownItems.Count ? shownItems[pick.Row] : null;
+                _onId = item?.Id ?? _onId;
+                if (pick.Refresh)
+                {
+                    // A preview came in, or the window changed size: built again where it stood, before any pick is looked at.
+                    onRow = item is null ? Math.Max(0, pick.Row) : 0;
+                    continue;
+                }
+
+                if (pick.Button >= 0)
+                {
+                    if (await ActAsync(pick.Button, view, shownItems, cancellationToken).ConfigureAwait(false) is { } acted)
+                    {
+                        return acted;
+                    }
+
+                    continue;
+                }
+
                 if (view.Kind == TabKind.More)
                 {
                     // A folded category's row opens its pictures, as its own tab would.
-                    var folded = view.More!.Where(c => FavoritesText.Matches(filter, c.Name)).ToList();
-                    if (pick.Button < 0 && pick.Row >= 0 && pick.Row < folded.Count)
+                    var under = view.More!.Where(c => FavoritesText.Matches(filter, c.Name)).ToList();
+                    if (pick.Row >= 0 && pick.Row < under.Count
+                        && await FoldedAsync(under[pick.Row].Name, cancellationToken).ConfigureAwait(false) is { } fromMore)
                     {
-                        filter = "";
-                        if (await RowsOfCategoryAsync(folded[pick.Row].Name, missing, cancellationToken).ConfigureAwait(false) is { } fromMore)
-                        {
-                            return fromMore;
-                        }
-
-                        onTab = null;   // back to More (review #104)
-                        continue;
-                    }
-                }
-
-                var item = pick.Row >= 0 && pick.Row < shownItems.Count ? shownItems[pick.Row] : null;
-                onId = item?.Id ?? onId;
-                // A refused set button (said) keeps the pane open on its tab (review #22), never closes it as an Esc would.
-                FavoritesAct? setAct = pick.Button switch
-                {
-                    AttachButton => FavoritesAct.AttachSet,
-                    ViewButton => FavoritesAct.ViewSet,
-                    ThumbsButton => FavoritesAct.ThumbsSet,
-                    ShowButton => FavoritesAct.ShowSet,
-                    CollageButton => FavoritesAct.CollageSet,
-                    CopyButton => FavoritesAct.CopySet,
-                    PinButton when view.Kind is TabKind.All or TabKind.Category => FavoritesAct.PinSet,
-                    _ => null,
-                };
-                if (setAct is { } chosenAct)
-                {
-                    if (Set(chosenAct, view, shownItems) is { } setPick)
-                    {
-                        return setPick;
+                        return fromMore;
                     }
 
-                    continue;
-                }
-
-                switch (pick.Button)
-                {
-                    case PinButton:
-                        _pane.Error(FavoritesText.PinNeedsATab);
-                        continue;
-                    case ClearButton when view.Kind is TabKind.All or TabKind.Category:
-                        // The tab's whole set (2026-11-29), not the rows a find shows: the question names how many.
-                        await ClearAsync(view.Kind == TabKind.All ? null : view.Category, cancellationToken).ConfigureAwait(false);
-                        onId = null;
-                        continue;
-                    case ClearButton:
-                        _pane.Error(FavoritesText.ClearNeedsATab);
-                        continue;
-                    case AlbumButton:
-                        // The tab is checked before the kind is asked (review #22), so the question is never asked only to be refused.
-                        if (SetRefusal(view, shownItems) is null && await AskAlbumAsync(cancellationToken).ConfigureAwait(false) is { } kind && Set(FavoritesAct.AlbumSet, view, shownItems) is { } album)
-                        {
-                            return album with { Album = kind };
-                        }
-
-                        if (SetRefusal(view, shownItems) is { } albumRefused)
-                        {
-                            _pane.Error(albumRefused);
-                        }
-
-                        continue;
-                    case CategoriesButton:
-                        if (await CategoriesAsync(cancellationToken).ConfigureAwait(false) is { } chosen)
-                        {
-                            onTab = chosen;
-                            onKind = TabKind.Category;
-                            filter = "";
-                            onId = null;
-                        }
-
-                        continue;
-                    case FindMissingButton:
-                        if (_findMissing is null)
-                        {
-                            _pane.Error(FavoritesText.FindMissingUnavailable);
-                        }
-                        else
-                        {
-                            _pane.Close();
-                            _pane.Notice(await _findMissing(cancellationToken).ConfigureAwait(false));
-                            missing = await MissingAsync(cancellationToken).ConfigureAwait(false);
-                        }
-
-                        continue;
-                    case RemoveMissingButton:
-                        await RemoveMissingAsync(missing, cancellationToken).ConfigureAwait(false);
-                        missing = await MissingAsync(cancellationToken).ConfigureAwait(false);
-                        continue;
-                    case SuggestButton:
-                        await SuggestAsync(view.Kind == TabKind.All ? shownItems.Where(i => i.Favorite.Categories.Count == 0) : shownItems, missing, cancellationToken).ConfigureAwait(false);
-                        continue;
+                    continue;   // back to More (review #104), or on the tab an act there asked for
                 }
 
                 if (item is null)
@@ -315,17 +283,17 @@ internal sealed class FavoritesMenu
                 if (pick.Remove)
                 {
                     await RemoveAsync(item, cancellationToken).ConfigureAwait(false);
-                    onId = null;
+                    _onId = null;
                     continue;
                 }
 
                 if (view.Kind == TabKind.Duplicates)
                 {
-                    await KeepOneAsync(item, view.Items, missing, cancellationToken).ConfigureAwait(false);
+                    await KeepOneAsync(item, view.Items, _missing, cancellationToken).ConfigureAwait(false);
                     continue;
                 }
 
-                if (await RowAsync(item, missing.Contains(item.Id), cancellationToken).ConfigureAwait(false) is { } act)
+                if (await RowAsync(item, _missing.Contains(item.Id), cancellationToken).ConfigureAwait(false) is { } act)
                 {
                     return act;
                 }
@@ -333,14 +301,27 @@ internal sealed class FavoritesMenu
         }
         finally
         {
+            _previews = null;
             _pane.Close();
         }
     }
 
-    // A More tab's category opened on a page of its own (its rows as on a tab, Enter the row's actions), read again after each step until Esc
-    // (review #104: a row's tag or note came back to it, not to the pane); null back to the pane, or when the category went meanwhile.
-    private async Task<FavoritesPick?> RowsOfCategoryAsync(string category, HashSet<string> missing, CancellationToken cancellationToken)
+    // A folded category's page, then where the pane goes on: More's tab, unless an act there named another (the Categories page's Show its pictures).
+    private async Task<FavoritesPick?> FoldedAsync(string category, CancellationToken cancellationToken)
     {
+        _filter = "";
+        _onTab = null;
+        _onKind = TabKind.More;
+        return await RowsOfCategoryAsync(category, cancellationToken).ConfigureAwait(false);
+    }
+
+    // A More tab's category opened on a page of its own (its rows as on a tab, Enter the row's actions), read again after each step until Esc
+    // (review #104: a row's tag or note came back to it, not to the pane); null back to the pane, or when the category went meanwhile. Since
+    // 2026-12-19 it has a tab's buttons, more page, band and preview, and filters as one: without a filter a stray letter would press a button.
+    private async Task<FavoritesPick?> RowsOfCategoryAsync(string category, CancellationToken cancellationToken)
+    {
+        string filter = "";
+        string? onId = null;
         int cursor = 0;
         while (true)
         {
@@ -350,28 +331,316 @@ internal sealed class FavoritesMenu
                 return null;
             }
 
-            var rows = set.Count == 0 ? [Theme.DimMarkup(FavoritesText.EmptyCategory(category))] : set.Select(i => Row(i, snapshot, missing.Contains(i.Id))).ToList();
-            var page = new MenuPage(FavoritesText.CategoryTitle(category), rows, FavoritesText.FoldedKeys) { Buttons = Buttons.Take(4).ToList() };
-            if (await _pane.PickAsync(page, Math.Min(cursor, Math.Max(0, rows.Count - 1)), cancellationToken).ConfigureAwait(false) is not { } pick)
+            var view = new TabView(FavoritesText.CategoryTab(category, set.Count), category, set, TabKind.Category);
+            var tab = Tab(view, snapshot, filter);
+            string typedFilter = filter;
+            var shown = Shown(view, typedFilter);
+            int at = onId is null ? -1 : shown.FindIndex(i => i.Id == onId);
+            var page = new MenuPage(FavoritesText.CategoryTitle(category), tab.Rows, MenuFilter.Hint(FavoritesText.FoldedKeys, filter))
+            {
+                Buttons = Buttons,
+                Filter = tab.Filter,
+                Placeholder = tab.Placeholder,
+                Caption = tab.Caption,
+                SizedRows = true,
+                Footer = (_, row) => Footer(view, snapshot, typedFilter, row),
+                Side = (row, width, rows) => Preview(ItemAt(view, typedFilter, row), width, rows),
+                SideRows = PreviewRows,
+            };
+            if (await PickAsync(page, at >= 0 ? at : Math.Min(cursor, Math.Max(0, tab.Rows.Count - 1)), cancellationToken).ConfigureAwait(false) is not { } pick)
             {
                 return null;
             }
 
+            if (pick.Filter is { } typed)
+            {
+                filter = typed;
+                onId = null;
+                cursor = 0;
+                continue;
+            }
+
             cursor = Math.Max(0, pick.Row);
-            var view = new TabView(category, category, set, TabKind.Category);
-            var result = pick.Button switch
+            var item = pick.Row >= 0 && pick.Row < shown.Count ? shown[pick.Row] : null;
+            onId = item?.Id;
+            if (pick.Refresh)
             {
-                AttachButton => Set(FavoritesAct.AttachSet, view, set),
-                ViewButton => Set(FavoritesAct.ViewSet, view, set),
-                ThumbsButton => Set(FavoritesAct.ThumbsSet, view, set),
-                ShowButton => Set(FavoritesAct.ShowSet, view, set),
-                _ => pick.Row >= 0 && pick.Row < set.Count ? await RowAsync(set[pick.Row], missing.Contains(set[pick.Row].Id), cancellationToken).ConfigureAwait(false) : null,
-            };
-            if (result is not null)
+                continue;
+            }
+
+            var result = pick.Button >= 0 ? await ActAsync(pick.Button, view, shown, cancellationToken).ConfigureAwait(false)
+                : item is null ? null
+                : await RowAsync(item, _missing.Contains(item.Id), cancellationToken).ConfigureAwait(false);
+            if (result is not null || _onKind != TabKind.More)
             {
-                return result;
+                return result;   // a pick, or the Categories page named a tab to show (FoldedAsync set More's)
             }
         }
+    }
+
+    /// <summary>
+    /// What button <paramref name="button"/> (<see cref="Buttons"/>) does on <paramref name="view"/>: the one way for a click, its key and a row of the
+    /// more page (2026-12-19). A pick closes the pane; null stays in it, whatever was refused said (review #22), never closed as an Esc would.
+    /// </summary>
+    private async Task<FavoritesPick?> ActAsync(int button, TabView view, IReadOnlyList<FavoriteItem> shown, CancellationToken cancellationToken)
+    {
+        bool ofASet = view.Kind is TabKind.All or TabKind.Category;
+        switch (button)
+        {
+            case MoreButton:
+                return await MoreAsync(view, cancellationToken).ConfigureAwait(false) is { } chosen
+                    ? await ActAsync(chosen, view, shown, cancellationToken).ConfigureAwait(false) : null;
+            case AttachButton:
+                return Set(FavoritesAct.AttachSet, view, shown);
+            case ViewButton:
+                return Set(FavoritesAct.ViewSet, view, shown);
+            case ThumbsButton:
+                return Set(FavoritesAct.ThumbsSet, view, shown);
+            case ShowButton:
+                return Set(FavoritesAct.ShowSet, view, shown);
+            case CollageButton:
+                return Set(FavoritesAct.CollageSet, view, shown);
+            case PinButton when ofASet:
+                return Set(FavoritesAct.PinSet, view, shown);
+            case PinButton:
+                _pane.Error(FavoritesText.PinNeedsATab);
+                return null;
+            case CopyButton:
+                return Set(FavoritesAct.CopySet, view, shown) is { } copy ? await AskCopyAsync(copy, view.Items, cancellationToken).ConfigureAwait(false) : null;
+            case AlbumButton:
+                // The tab is checked before the kind is asked (review #22), so the question is never asked only to be refused.
+                return Set(FavoritesAct.AlbumSet, view, shown) is { } album && await AskAlbumAsync(cancellationToken).ConfigureAwait(false) is { } kind
+                    ? album with { Album = kind } : null;
+            case ClearButton when ofASet:
+                // The tab's whole set (2026-11-29), not the rows a find shows: the question names how many.
+                await ClearAsync(view.Kind == TabKind.All ? null : view.Category, cancellationToken).ConfigureAwait(false);
+                _onId = null;
+                return null;
+            case ClearButton:
+                _pane.Error(FavoritesText.ClearNeedsATab);
+                return null;
+            case CategoriesButton:
+                if (await CategoriesAsync(cancellationToken).ConfigureAwait(false) is { } named)
+                {
+                    _onTab = named;
+                    _onKind = TabKind.Category;
+                    _filter = "";
+                    _onId = null;
+                }
+
+                return null;
+            case FindMissingButton when _findMissing is null:
+                _pane.Error(FavoritesText.FindMissingUnavailable);
+                return null;
+            case FindMissingButton:
+                _pane.Close();
+                _pane.Notice(await _findMissing(cancellationToken).ConfigureAwait(false));
+                _missing = await MissingAsync(cancellationToken).ConfigureAwait(false);
+                return null;
+            case RemoveMissingButton:
+                await RemoveMissingAsync(_missing, cancellationToken).ConfigureAwait(false);
+                _missing = await MissingAsync(cancellationToken).ConfigureAwait(false);
+                return null;
+            case SuggestButton:
+                await SuggestAsync(view.Kind == TabKind.All ? shown.Where(i => i.Favorite.Categories.Count == 0) : shown, _missing, cancellationToken).ConfigureAwait(false);
+                return null;
+            default:
+                return null;
+        }
+    }
+
+    // The set copy's question (2026-12-19, the user's ask), before the pane closes: the whole set's count less the missing (a find narrows the rows,
+    // not the copy), and the working folder as it is now, which the pick carries. Nothing left to copy is said, not asked.
+    private async Task<FavoritesPick?> AskCopyAsync(FavoritesPick copy, IReadOnlyList<FavoriteItem> set, CancellationToken cancellationToken)
+    {
+        int there = set.Count(i => !_missing.Contains(i.Id));
+        if (there == 0)
+        {
+            _pane.Error(FavoritesText.AllMissing(set.Count));
+            return null;
+        }
+
+        string? into = WorkingFolder?.Invoke();
+        string question = FavoritesText.CopySetQuestion(copy.Category, there, into is null ? FavoritesText.TheWorkingFolder : ScreenPane.HomeTilde(into, Home));
+        if (await ConfirmAsync(question, cancellationToken, FavoritesText.CopySetNote).ConfigureAwait(false))
+        {
+            return copy with { Into = into };
+        }
+
+        _pane.Notice(ChatScreen.KeptNotice);
+        return null;
+    }
+
+    // ── The more page (2026-12-19, the user's pick: four buttons drawn, the rest here) ──
+
+    /// <summary>A row of the more page: its button, what it does and the key that presses it from the list too.</summary>
+    internal sealed record MoreRow(int Button, string Note)
+    {
+        public string Label => Buttons[Button].Title;
+
+        public string Key => Buttons[Button].Key is { } letter ? "Alt+" + char.ToUpperInvariant(letter) : "Shift+Del";
+    }
+
+    /// <summary>
+    /// The more page's rows in their groups: without a set to act on (<paramref name="set"/>: Missing, Duplicates, More, an empty one) its actions are
+    /// left out, the suggestions where nothing is there to look at, and Remove missing where nothing is missing. Pure.
+    /// </summary>
+    internal static IReadOnlyList<IReadOnlyList<MoreRow>> MoreGroups(bool set, bool suggest, bool missing)
+    {
+        List<MoreRow> use = set
+            ? [new(PinButton, FavoritesText.PinRowNote), new(CollageButton, FavoritesText.CollageNote), new(CopyButton, FavoritesText.CopyRowNote), new(AlbumButton, FavoritesText.AlbumNote)]
+            : [];
+        List<MoreRow> organize = [new(CategoriesButton, FavoritesText.CategoriesNote)];
+        if (suggest)
+        {
+            organize.Add(new(SuggestButton, FavoritesText.SuggestNote));
+        }
+
+        List<MoreRow> cleanUp = [new(FindMissingButton, FavoritesText.FindMissingNote)];
+        if (missing)
+        {
+            cleanUp.Add(new(RemoveMissingButton, FavoritesText.RemoveMissingNote));
+        }
+
+        if (set)
+        {
+            cleanUp.Add(new(ClearButton, FavoritesText.ClearNote));
+        }
+
+        List<MoreRow> show = set ? [new(ShowButton, FavoritesText.ShowNote)] : [];
+        return [show, use, organize, cleanUp];
+    }
+
+    /// <summary>
+    /// <paramref name="groups"/>' rows in three columns: the label, then dim what it does and its key. Where <paramref name="cells"/> can't hold all
+    /// three the notes go first, then the keys; a label is never cut for them (as <see cref="ProfileText.SeedRows"/>). Pure.
+    /// </summary>
+    internal static IReadOnlyList<IReadOnlyList<(string Label, string Dim)>> MoreRows(IReadOnlyList<IReadOnlyList<MoreRow>> groups, int cells)
+    {
+        var all = groups.SelectMany(g => g).ToList();
+        int labels = all.Max(r => TextCells.Width(r.Label)) + 4;
+        int notes = all.Max(r => TextCells.Width(r.Note)) + 4;
+        int keys = all.Max(r => TextCells.Width(r.Key));
+        bool withNotes = labels + notes + keys <= cells;
+        bool withKeys = withNotes || labels + keys <= cells;
+        (string Label, string Dim) Row(MoreRow r) =>
+            (withKeys ? TextCells.Cell(r.Label, labels) : r.Label, (withNotes ? TextCells.Cell(r.Note, notes) : "") + (withKeys ? r.Key : ""));
+        return [.. groups.Select(g => (IReadOnlyList<(string Label, string Dim)>)[.. g.Select(Row)])];
+    }
+
+    // The more page for the tab on show: the button picked by its row or its key, or null for Esc. Its keys press here too, from the same buttons.
+    private async Task<int?> MoreAsync(TabView view, CancellationToken cancellationToken)
+    {
+        bool set = view.Kind is TabKind.All or TabKind.Category && view.Items.Count > 0;
+        var groups = MoreGroups(set, set || view.Kind == TabKind.Duplicates, _missing.Count > 0);
+        var buttons = groups.SelectMany(g => g).Select(r => r.Button).ToList();
+        string?[] headings = [null, FavoritesText.MoreUseHeading, FavoritesText.MoreOrganizeHeading, FavoritesText.MoreCleanUpHeading];
+        int cursor = 0;   // an item, not a page row
+        while (true)
+        {
+            var rows = MoreRows(groups, _pane.ListWidth(side: false) - TextCells.Width(MenuPane.NoPointer));
+            var ruled = RuledRows.Of(
+                [.. rows.Select(g => (IReadOnlyList<string>)[.. g.Select(r => Markup.Escape(r.Label) + (r.Dim.Length == 0 ? "" : Theme.DimMarkup(r.Dim)))])],
+                headings);
+            var page = new MenuPage(FavoritesText.MoreTitle(view.Title), ruled.Rows, FavoritesText.MorePageKeys)
+            {
+                Headings = ruled.Headings,
+                Buttons = [.. Buttons.Select(b => b with { Hidden = true })],
+                SizedRows = true,
+            };
+            if (await _pane.PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is not { } pick)
+            {
+                return null;
+            }
+
+            int item = ruled.ItemOf(pick.Row);
+            cursor = Math.Max(0, item);
+            if (pick.Button >= 0 && pick.Button != MoreButton)
+            {
+                return pick.Button;
+            }
+
+            if (!pick.Refresh && pick.Button < 0 && item >= 0 && item < buttons.Count)
+            {
+                return buttons[item];
+            }
+        }
+    }
+
+    // ── The preview (2026-12-19, the user's ask) ──
+
+    // A pick on a page with a preview: shown again (MenuPick.Refresh) when one comes in. A "ready" after the pick ended is dropped, its source gone
+    // or going (/process' BandWatch).
+    private async Task<MenuPick?> PickAsync(MenuPage page, int cursor, CancellationToken cancellationToken)
+    {
+        if (_previews is not { } previews)
+        {
+            return await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false);
+        }
+
+        using var stale = new CancellationTokenSource();
+        int ended = 0;
+        previews.Ready = () =>
+        {
+            if (Volatile.Read(ref ended) != 0)
+            {
+                return;
+            }
+
+            try
+            {
+                stale.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // The pick ended and its source went.
+            }
+        };
+        try
+        {
+            return await _pane.PickAsync(page, cursor, cancellationToken, stale: stale.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            Volatile.Write(ref ended, 1);
+            previews.Ready = null;
+        }
+    }
+
+    // The side column for the row it is drawn beside, so opening, a tab, a filter, a resize and an arrow key all ask for its picture one way.
+    private IReadOnlyList<IRenderable> Preview(FavoriteItem? item, int width, int rows)
+    {
+        if (_previews is not { } previews)
+        {
+            return [];
+        }
+
+        if (item is null)
+        {
+            previews.Leave();
+            return [];
+        }
+
+        // A box of PreviewRows at most: a status line coming and going under a long list must not ask for another size each time.
+        var preview = previews.Get(item.FullPath, width, Math.Clamp(rows, 1, PreviewRows));
+        return preview.State switch
+        {
+            PreviewState.Missing => [new Markup(Theme.DimMarkup(FavoritesText.PreviewMissing))],
+            PreviewState.Unreadable => [new Markup(Theme.DimMarkup(FavoritesText.PreviewUnreadable))],
+            PreviewState.CloudOnly => [new Markup(Theme.DimMarkup(FavoritesText.PreviewCloudOnly))],
+            _ => preview.Lines,
+        };
+    }
+
+    private static FavoriteItem? ItemAt(TabView view, string filter, int row)
+    {
+        if (view.Kind == TabKind.More)
+        {
+            return null;
+        }
+
+        var shown = Shown(view, filter);
+        return row >= 0 && row < shown.Count ? shown[row] : null;
     }
 
     // A set's pick, or null (said) when the tab is no set's (review #22: Missing, Duplicates, More) or shows nothing to act on.
@@ -456,7 +725,7 @@ internal sealed class FavoritesMenu
             .SelectMany(g => g)
             .ToList();
 
-    private MenuTab Tab(TabView view, FavoritesSnapshot snapshot, HashSet<string> missing, string filter)
+    private MenuTab Tab(TabView view, FavoritesSnapshot snapshot, string filter)
     {
         if (view.Kind == TabKind.More)
         {
@@ -470,7 +739,7 @@ internal sealed class FavoritesMenu
         bool empty = view.Items.Count == 0;
         List<string> rows = empty ? [Theme.DimMarkup(view.Kind == TabKind.All ? FavoritesText.NoneYet : FavoritesText.EmptyCategory(view.Category ?? ""))]
             : shown.Count == 0 ? [MenuFilter.NoMatchRow(filter)]
-            : shown.Select(i => Row(i, snapshot, missing.Contains(i.Id))).ToList();
+            : shown.Select(i => Row(i, _missing.Contains(i.Id))).ToList();
         string keys = view.Kind switch
         {
             TabKind.Category => FavoritesText.CategoryKeys,
@@ -491,27 +760,24 @@ internal sealed class FavoritesMenu
     private static List<FavoriteItem> Shown(TabView view, string filter) =>
         view.Items.Where(i => FavoritesText.Matches(filter, i.Name) || (i.Favorite.Note is { } n && FavoritesText.Matches(filter, n))).ToList();
 
-    private static string Row(FavoriteItem item, FavoritesSnapshot snapshot, bool missing)
+    // The name alone (2026-12-19), in the list's width beside the preview: the page asks to be built again at a resize (MenuPage.SizedRows).
+    private string Row(FavoriteItem item, bool missing)
     {
-        string text = Markup.Escape(FavoritesText.PaneRow(item, snapshot.CategoriesOf(item.FullPath), missing));
-        return missing ? Theme.DimMarkup(FavoritesText.PaneRow(item, snapshot.CategoriesOf(item.FullPath), missing)) : text;
+        string text = FavoritesText.PaneRow(item, missing, _pane.ListWidth(side: true) - TextCells.Width(MenuPane.NoPointer));
+        return missing ? Theme.DimMarkup(text) : Markup.Escape(text);
     }
 
-    private MenuFooter? Footer(TabView view, string filter, int row, HashSet<string> missing)
+    private MenuFooter? Footer(TabView view, FavoritesSnapshot snapshot, string filter, int row)
     {
-        if (view.Kind == TabKind.More)
+        if (ItemAt(view, filter, row) is not { } item)
         {
             return null;
         }
 
-        var shown = Shown(view, filter);
-        if (row < 0 || row >= shown.Count)
-        {
-            return null;
-        }
-
-        var item = shown[row];
-        return new MenuFooter(FavoritesText.Footer(item, missing.Contains(item.Id), item.Favorite.Added.ToOffset(_zone.GetUtcOffset(item.Favorite.Added))));
+        int width = _pane.ListWidth(side: true) - TextCells.Width(MenuPane.NoPointer);
+        string Band(int rows) => FavoritesText.Band(item, snapshot.CategoriesOf(item.FullPath), _missing.Contains(item.Id),
+            item.Favorite.Added.ToOffset(_zone.GetUtcOffset(item.Favorite.Added)), ScreenPane.HomeTilde(item.FullPath, Home), width, rows);
+        return new MenuFooter(Band(MenuPane.FooterRows)) { KeepLines = true, Layout = Band };
     }
 
     // Which favorites are missing (by id), read off the screen's thread: a share that answers slowly never holds the pane's key loop.
@@ -1073,9 +1339,10 @@ internal sealed class FavoritesMenu
         return typed is InputResult.Submitted { Text: var text } ? text.Trim() : null;
     }
 
-    private async Task<bool> ConfirmAsync(string question, CancellationToken cancellationToken)
+    // The caption (2026-12-19): a note under the question, as the custom commands' has.
+    private async Task<bool> ConfirmAsync(string question, CancellationToken cancellationToken, string? caption = null)
     {
-        var page = new MenuPage(question, SettingsMenu.ConfirmRows, SettingsMenu.ConfirmKeys) { Hotkeys = SettingsMenu.ConfirmHotkeys };
+        var page = new MenuPage(question, SettingsMenu.ConfirmRows, SettingsMenu.ConfirmKeys) { Hotkeys = SettingsMenu.ConfirmHotkeys, Caption = caption, CaptionGrows = caption is not null };
         var picked = await _pane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false);
         return picked is { Row: 1 };
     }

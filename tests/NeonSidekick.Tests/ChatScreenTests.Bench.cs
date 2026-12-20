@@ -390,8 +390,8 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// The Prompt tab's edit buttons (2026-12-12, the user's ask: /sys folded into /usage): ✏️ persona, ✏️ rules and ✏️ voice on its strip, the hint naming
-    /// their keys; Alt+P opens persona.md in the editor (its created line through the visit's sink) and the pane comes back on System › Prompt.
+    /// The Prompt tab's edit buttons (2026-12-12, the user's ask: /sys folded into /usage): the persona's on its strip, the hint naming
+    /// its key; Alt+P opens persona.md in the editor (its created line through the visit's sink) and the pane comes back on System › Prompt.
     /// </summary>
     [Fact]
     public async Task PromptTab_EditButtons_OpenTheFile_AndThePaneComesBack()
@@ -409,6 +409,58 @@ public partial class ChatScreenTests
         Assert.Contains(ChatScreen.PersonaCreatedNotice, output, StringComparison.Ordinal);
         int created = output.IndexOf(ChatScreen.PersonaCreatedNotice, StringComparison.Ordinal);
         Assert.Contains(UsageText.PromptPersonaButton, output[created..], StringComparison.Ordinal);   // the pane again after the edit
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>
+    /// The Prompt tab's reset (2026-12-19, the user's ask): no <c>persona.md</c>, no button, its key does nothing and the hint doesn't name it; the
+    /// persona button makes the file and the pane comes back with the reset.
+    /// </summary>
+    [Fact]
+    public async Task PromptTab_Reset_IsThereOnlyWithAPersonaFile()
+    {
+        BenchPane();
+        StepsWhenIdle(Line("/usage prompt"), Key(Keys.Alt(UsageText.PromptResetKey)), Key(Keys.Alt(UsageText.PromptPersonaKey)), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        int created = output.IndexOf(ChatScreen.PersonaCreatedNotice, StringComparison.Ordinal);
+        Assert.True(created > 0);
+        Assert.DoesNotContain(UsageText.PromptResetButton, output[..created], StringComparison.Ordinal);
+        Assert.DoesNotContain(UsageText.PromptEditResetKeys, output[..created], StringComparison.Ordinal);
+        Assert.Contains(UsageText.PromptResetButton, output[created..], StringComparison.Ordinal);
+        Assert.Contains(UsageText.PromptEditResetKeys, output[created..], StringComparison.Ordinal);
+        Assert.DoesNotContain("Remove persona.md", output, StringComparison.Ordinal);
+    }
+
+    /// <summary>The reset asks the typed form's question, the cursor on No: No keeps the file, Yes removes it, and the pane comes back without the button.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PromptTab_Reset_AsksFirst_AndYesRemovesTheFile(bool yes)
+    {
+        BenchPane();
+        string file = Path.Combine(_settings.ProfileDirectory, NeonSidekick.Llm.PersonaFile.FileName);
+        Directory.CreateDirectory(_settings.ProfileDirectory);
+        File.WriteAllText(file, "You are a pirate.");
+        StepsWhenIdle(
+            Line("/usage prompt"),
+            Key(Keys.Alt(UsageText.PromptResetKey)),
+            input => input.Push(yes ? [Keys.Down, Keys.Enter] : [Keys.Enter]),
+            Key(Keys.Escape),
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        string question = ChatScreen.PromptFileResetPrompt(NeonSidekick.Llm.PersonaFile.FileName, "the default persona");
+        int asked = output.IndexOf(question, StringComparison.Ordinal);
+        Assert.True(asked > 0);
+        Assert.Contains(UsageText.PromptResetButton, output[..asked], StringComparison.Ordinal);
+        Assert.Contains(UsageText.PromptEditResetKeys, output[..asked], StringComparison.Ordinal);
+        string after = output[asked..];
+        Assert.Contains(UsageText.PromptPersonaButton, after, StringComparison.Ordinal);   // back on System › Prompt
+        Assert.Equal(!yes, File.Exists(file));
+        Assert.Equal(!yes, after.Contains(UsageText.PromptResetButton, StringComparison.Ordinal));
         Assert.Empty(_chat.Requests);
     }
 

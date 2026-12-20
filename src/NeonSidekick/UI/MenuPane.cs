@@ -157,6 +157,7 @@ public sealed record MenuButton(string Title, char? Key, bool On = false)
     /// A button that starts a row of its own on a page's <see cref="MenuPage.ButtonsAt"/> row (2026-12-09, Item #2: <c>/server</c>'s settings row over
     /// its filter row, the user's ask): the drawn buttons split at each, row k drawn at <c>ButtonsAt + k</c>, each from the pointer's column. A click
     /// on row k hits among that row's titles and returns the button's index in the whole list. The caller makes the block that many rows.
+    /// On a <see cref="MenuPage.TabButtons"/> strip it starts a row of the strip under the tabs (2026-12-19, the user's ask: <c>/favorites</c>).
     /// </summary>
     public bool RowStart { get; init; }
 
@@ -220,6 +221,12 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     /// Ignored on a tabbed page: its strip is the tabs'.
     /// </summary>
     public IReadOnlyList<MenuButton>? Buttons { get; init; }
+
+    /// <summary>
+    /// The host sized <see cref="Rows"/> to the list's width (2026-12-19, <c>/favorites</c>' names cut in their middle): a resize comes back as a
+    /// <see cref="MenuPick.Refresh"/> for it to build them again, as a <see cref="Nudges"/> page's does.
+    /// </summary>
+    public bool SizedRows { get; init; }
 
     /// <summary>The active tab's index into <see cref="Tabs"/>; 0 on a one-list page.</summary>
     public int Tab { get; init; }
@@ -1493,7 +1500,7 @@ public sealed class MenuPane : INoticeSink
 
                 if (input is InputEvent.Resize)
                 {
-                    if (page.Nudges)
+                    if (page.Nudges || page.SizedRows)
                     {
                         // A nudging page's rows are sized to the list (2026-11-17, the admin-themes-render review's #114: the picker's bars):
                         // the host builds them again at the new width.
@@ -1572,7 +1579,7 @@ public sealed class MenuPane : INoticeSink
                             count = SwitchTab(page, held, page.Tab, sub);
                         }
                         else if (at < main && page.Tabs is { } buttoned && page.TabButtons && page.Buttons is { Count: > 0 } stripButtons
-                            && InfoPane.TabAt(page.Title, [.. StripTabTitles(page, buttoned), .. Titles(stripButtons)], Width, click.X, at) is int struck)
+                            && InfoPane.TabAt(page.Title, [.. StripTabTitles(page, buttoned), .. Titles(stripButtons)], Width, click.X, at, rowStarts: StripRowStarts(page, buttoned, stripButtons)) is int struck)
                         {
                             // A tabbed page with buttons (2026-10-15): a tab's title switches, a button's presses it. A lone tab left off the
                             // strip (HideLoneTab, 2026-12-06) puts the buttons first.
@@ -1903,8 +1910,9 @@ public sealed class MenuPane : INoticeSink
 
                 // One rule for every pane (2026-12-09, the user's call; a button's bare letter while nothing was typed and Shift+letter for a
                 // filter from 2026-10-07/13 until then, so "r" refreshed where "redis" was meant): on a page that filters, a button answers
-                // Alt+letter alone, whatever is typed, and every plain or shifted letter types. A page without a filter keeps the bare letter.
-                if (page.Filter is not null && page.Buttons is { Count: > 0 } altOffered && MenuFilter.AltChar(k) is char altKey
+                // Alt+letter alone, whatever is typed, and every plain or shifted letter types. A page without a filter keeps the bare letter, and
+                // answers Alt+letter too (2026-12-19: only when the key came with its character until then, which Windows may not send under Alt).
+                if (page.Buttons is { Count: > 0 } altOffered && MenuFilter.AltChar(k) is char altKey
                     && KeyedButton(page, altOffered, altKey) is int altPressed)
                 {
                     _status.Clear();
@@ -2154,6 +2162,10 @@ public sealed class MenuPane : INoticeSink
         return column > 0 ? Width - 1 - column - SideGap : Width - 1;
     }
 
+    /// <summary><paramref name="what"/> laid out for this pane at <paramref name="width"/> cells, one renderable a row: a <see cref="MenuPage.Side"/> column's lines made ahead (2026-12-19). Any thread.</summary>
+    internal IReadOnlyList<IRenderable> Lines(IRenderable what, int width) =>
+        [.. ScreenPane.RenderLines(what, _pane, width).Select(row => (IRenderable)new SegmentLines(row))];
+
     /// <summary>Whether the pane was dismissed by a double-click off it (<see cref="ScreenPane.Dismissed"/>, 2026-11-17, #75): every pick returns null until it closes.</summary>
     public bool Dismissed => _pane.Dismissed;
 
@@ -2226,6 +2238,14 @@ public sealed class MenuPane : INoticeSink
 
     /// <summary>The tab titles a <see cref="MenuPage.TabButtons"/> strip draws: none for a lone tab under <see cref="MenuPage.HideLoneTab"/>.</summary>
     private static List<string> StripTabTitles(MenuPage page, IReadOnlyList<MenuTab> tabs) => page.HideLoneTab && tabs.Count == 1 ? [] : Titles(tabs);
+
+    /// <summary>The titles of a <see cref="MenuPage.TabButtons"/> strip that start a row (2026-12-19, <see cref="MenuButton.RowStart"/>), counted after the tabs'; null for none.</summary>
+    private static HashSet<int>? StripRowStarts(MenuPage page, IReadOnlyList<MenuTab> tabs, IReadOnlyList<MenuButton> buttons)
+    {
+        int lead = StripTabTitles(page, tabs).Count;
+        var starts = buttons.Where(b => !b.Hidden).Select((b, i) => b.RowStart ? lead + i : -1).Where(i => i >= 0).ToHashSet();
+        return starts.Count > 0 ? starts : null;
+    }
 
     /// <summary>
     /// What a <see cref="MenuPage.TabButtons"/> strip lights: the tab on show and the lit buttons, these counted after the tabs; with the lone
@@ -2425,7 +2445,7 @@ public sealed class MenuPane : INoticeSink
     {
         ArgumentNullException.ThrowIfNull(page);
         return page.Tabs is { } withButtons && page.TabButtons && page.Buttons is { Count: > 0 } tabButtons
-                ? InfoPane.TabStripRows(page.Title, [.. StripTabTitles(page, withButtons), .. Titles(tabButtons)], StripLit(page, withButtons, tabButtons), width)
+                ? InfoPane.TabStripRows(page.Title, [.. StripTabTitles(page, withButtons), .. Titles(tabButtons)], StripLit(page, withButtons, tabButtons), width, StripRowStarts(page, withButtons, tabButtons))
             : page.Tabs is { } tabs ? [.. InfoPane.TabStripRows(page.Title, Titles(tabs), page.Tab, width, Badges(tabs), Offs(tabs)), .. SubStripRows(page, width)]
             : page.Buttons is { Count: > 0 } buttons && page.ButtonsAt is null ? InfoPane.TabStripRows(page.Title, Titles(buttons), Lit(buttons), width)
             : [TitleMarkup(page.Title)];
@@ -2452,7 +2472,8 @@ public sealed class MenuPane : INoticeSink
     {
         ArgumentNullException.ThrowIfNull(page);
         var (titles, badges) = FirstStrip(page);
-        return InfoPane.StripLabel(page.Title, titles, width, badges);
+        var rowStarts = page.TabButtons && page.Tabs is { } tabs && page.Buttons is { } buttons ? StripRowStarts(page, tabs, buttons) : null;
+        return InfoPane.StripLabel(page.Title, titles, width, badges, rowStarts);
     }
 
     /// <summary>The titles of <paramref name="page"/>'s first strip and their badges, as <see cref="TopRows"/> draws them; none on a title alone.</summary>

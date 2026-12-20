@@ -70,6 +70,14 @@ public class ConsistencyPassTests
         InfoPane.PlainHint(true, UsageText.MemoryManageHint),   // /usage › System › Memory, read-only (2026-11-28, Item #9 of the /usage cleanup)
         InfoPane.PlainHint(true, UsageText.ProjectHint),   // /usage › System › Project, read-only (2026-11-28, Item #18); its source toggle 2026-11-29 to 2026-12-13
         InfoPane.PlainHint(true, UsageText.PromptEditKeys),   // the Prompt tab's, its edit button's key (2026-12-12)
+        InfoPane.PlainHint(true, UsageText.PromptEditResetKeys),   // and with the reset's, while the profile has a persona.md (2026-12-19)
+        NeonSidekick.Favorites.FavoritesText.PaneKeys,
+        NeonSidekick.Favorites.FavoritesText.CategoryKeys,
+        NeonSidekick.Favorites.FavoritesText.DuplicatesKeys,
+        NeonSidekick.Favorites.FavoritesText.MoreKeys,
+        NeonSidekick.Favorites.FavoritesText.FoldedKeys,   // /favorites' tabs and a folded category's page (2026-12-19)
+        DockerMenu.Keys,
+        DockerMenu.BackKeys,   // /docker's list and the Docker tools page's (2026-12-19, the running filter's key)
         ToolsText.ShellTabKeys,   // Core › Shell's d and e (2026-12-02)
         ToolsText.ComfyTabKeys,   // Apps › ComfyUI's d (2026-12-13)
         EmbeddedLlmText.AliasKeys,   // the model page's alias edit (2026-12-11)

@@ -25,6 +25,12 @@ public static class ViewerImage
     /// <summary>The longest side a picture is kept at; a bigger one is downscaled as it is decoded.</summary>
     public const int MaxSide = 4096;
 
+    /// <summary>The largest file read for showing, the viewer's, the thumbnail browser's and a preview's (<see cref="PicturePreviews"/>).</summary>
+    public const long MaxFileBytes = ImageFile.MaxFileBytes * 4;
+
+    /// <summary>The most pixels a picture may have for showing.</summary>
+    public const long MaxPixels = ImageFile.MaxPixels * 4;
+
     /// <summary>How many times a picture is read before it counts as unreadable.</summary>
     public const int Attempts = 5;
 
@@ -48,7 +54,7 @@ public static class ViewerImage
         try
         {
             var info = ImageFileInfo.Load(bytes);
-            if (info.Frames.Count == 0 || (long)info.Frames[0].Width * info.Frames[0].Height > ImageFile.MaxPixels * 4)
+            if (info.Frames.Count == 0 || (long)info.Frames[0].Width * info.Frames[0].Height > MaxPixels)
             {
                 return null;
             }
@@ -114,7 +120,7 @@ public static class ViewerImage
             try
             {
                 await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, useAsync: true);
-                if (stream.Length is > 0 and <= ImageFile.MaxFileBytes * 4)
+                if (stream.Length is > 0 and <= MaxFileBytes)
                 {
                     bytes = new byte[stream.Length];
                     await stream.ReadExactlyAsync(bytes, cancellationToken).ConfigureAwait(false);

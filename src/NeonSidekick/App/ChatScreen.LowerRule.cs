@@ -599,7 +599,7 @@ internal sealed partial class ChatScreen
 
     private TaskCompletionSource _loopWordSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    /// <summary>The waits on now that print loop words (<see cref="WithLoopWordsAsync"/>).</summary>
+    /// <summary>The waits on now that print loop words (<see cref="OpenLoopWords"/>).</summary>
     private int _loopWordWaits;
 
     /// <summary>
@@ -638,45 +638,64 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <paramref name="work"/> awaited while loop words are answered (2026-12-19: during a looped <c>/read</c> or a compaction <c>/loop end</c> said
     /// nothing until the loop was over). On the screen's task, so it stays the transcript's one writer; a signal of its own, since the acts' belongs to
-    /// the turn and re-arming it here would strand an act. Loop words alone: no other act runs in these waits.
+    /// the turn and re-arming it here would strand an act. Loop words alone: no other act runs in these waits. Within an <see cref="OpenLoopWords"/>.
     /// </summary>
     private async Task WithLoopWordsAsync(Task work)
+    {
+        while (!work.IsCompleted)
+        {
+            Task signal;
+            lock (_loopWordGate)
+            {
+                if (_loopWordSignal.Task.IsCompleted)
+                {
+                    _loopWordSignal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                }
+
+                signal = _loopWordSignal.Task;
+            }
+
+            PrintLoopWords();
+            await Task.WhenAny(work, signal).ConfigureAwait(false);
+        }
+
+        await work.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A wait that answers loop words, open before its key watch starts and closed once that has stopped (2026-12-19, a gate flake: counted only as the
+    /// await began, so an end typed ahead, read as the watch started, was said at the idle line after the loop). Closing prints what is left, on the
+    /// screen's task; a second close does nothing.
+    /// </summary>
+    private LoopWordWait OpenLoopWords()
     {
         lock (_loopWordGate)
         {
             _loopWordWaits++;
         }
 
-        try
-        {
-            while (!work.IsCompleted)
-            {
-                Task signal;
-                lock (_loopWordGate)
-                {
-                    if (_loopWordSignal.Task.IsCompleted)
-                    {
-                        _loopWordSignal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                    }
+        return new LoopWordWait(this);
+    }
 
-                    signal = _loopWordSignal.Task;
-                }
+    private sealed class LoopWordWait(ChatScreen screen) : IDisposable
+    {
+        private bool _closed;
 
-                PrintLoopWords();
-                await Task.WhenAny(work, signal).ConfigureAwait(false);
-            }
-        }
-        finally
+        public void Dispose()
         {
-            lock (_loopWordGate)
+            if (_closed)
             {
-                _loopWordWaits--;
+                return;
             }
 
-            PrintLoopWords();
-        }
+            _closed = true;
+            lock (screen._loopWordGate)
+            {
+                screen._loopWordWaits--;
+            }
 
-        await work.ConfigureAwait(false);
+            screen.PrintLoopWords();
+        }
     }
 
     private void PrintLoopWords()

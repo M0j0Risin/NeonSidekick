@@ -137,6 +137,58 @@ public partial class ChatScreenTests
         Assert.Equal([("pets", (string?)"pets2"), ("pets2", null)], told);
     }
 
+    /// <summary>The pane's set copy asks, and a yes copies into the working folder it named; a typed <c>/favorites copy</c> never asks (2026-12-19).</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CopyingASet_FromThePane_Asks_TypedItDoesNot(bool pane)
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        TwoPets();
+        Action<Fakes.ScriptedInput>[] steps = pane
+            ? [Line("/favorites"), Key(Keys.Right), Key(Keys.Alt('y')), input => input.Push(Keys.Down, Keys.Enter), Line("/exit")]
+            : [Line("/favorites copy pets"), Line("/exit")];
+        StepsWhenIdle(steps);
+
+        string output = await RunAsync();
+
+        Assert.Equal(pane, output.Contains("Copy 2 favorites from pets into ", StringComparison.Ordinal));
+        Assert.Contains(FavoritesText.CopySummary("pets", null, 2, 0, 0, 0, FavoritesText.TheWorkingFolder), output);
+    }
+
+    /// <summary>
+    /// A yes given under a reply is done when it ends (2026-12-19), in the folder its question named: a working folder changed meanwhile stops it, said.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACopyWaitingForTheReply_IsMadeOnlyInTheFolderItNamed(bool changed)
+    {
+        TwoPets();
+        string other = Path.Combine(_settings.ProfileDirectory, "elsewhere");
+        Directory.CreateDirectory(other);
+        MidTurnHeldFixture(async ct =>
+        {
+            PushLine("/favorites");
+            await UntilAsync(() => Output.Contains(FavoritesText.AttachButton, StringComparison.Ordinal), ct);
+            Scripted().Push(Keys.Right, Keys.Alt('y'), Keys.Down, Keys.Enter);
+            await UntilAsync(() => Output.Contains(FavoritesText.AfterTheReply, StringComparison.Ordinal), ct);
+            if (changed)
+            {
+                _settings.Update(d => d.WorkingDirectory = other);
+            }
+        });
+
+        string output = await RunAsync();
+
+        Assert.Contains(FavoritesText.AfterTheReply, output);
+        Assert.Equal(changed, output.Contains("not copied: the working folder is no longer ", StringComparison.Ordinal));
+        Assert.Equal(!changed, output.Contains(" copied to " + FavoritesText.TheWorkingFolder, StringComparison.Ordinal));
+        Assert.False(File.Exists(Path.Combine(other, "a.png")));
+    }
+
     [Fact]
     public async Task ThePane_IsHeadedBy_TheHeart_AndOneSpace()
     {
