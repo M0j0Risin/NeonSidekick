@@ -201,6 +201,8 @@ public partial class ChatScreenTests : IDisposable
         // The avatar is 🤖 by default since later on 2026-10-10 (the user's call; none until then): the renders here pin a reply's ●,
         // so the fixture wears none, the synthwave shape (ModuleInit); the avatar tests set their own.
         _settings.Update(d => d.ModelAvatar = "");
+        // A run puts the profile's theme in force, cyberpunk for a fresh one since 2026-12-19: synthwave, which the renders here pin.
+        _settings.Update(d => d.Theme = "synthwave");
         _http.Map("http://127.0.0.1:1234/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("llama"));
         _session = new LlmSession(new LlmEndpointProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)), new ContextLengthProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)), (endpoint, _) => { _endpoints.Add(endpoint); return _chat; }, _time);
         _speech = new SpeechSession(_ => _synth, _ => _playback, new ModelStore(Path.Combine(_dir, "models"), new HttpClient(_http)));
@@ -3181,7 +3183,7 @@ public partial class ChatScreenTests : IDisposable
     /// <summary>The Memory mode row's saved notice for <paramref name="mode"/> (2026-10-04).</summary>
     private string Saved(string mode) => SettingsMenu.SavedNotice(SettingsField.MemoryMode, new AppSettingsData { MemoryMode = mode }, _settings.ProfileDirectory);
 
-    private static string MemoryPaneTitle(MemoryAccess mode) => MemoryMenu.Title + " │ " + string.Join(" · ", MemoryMenu.Buttons(mode, remember: true).Select(b => b.Title)) + " ";   // the add button after them since 2026-10-13   // Memory mode's buttons on the title row (2026-10-03; three since 2026-10-04)
+    private static string MemoryPaneTitle(MemoryAccess mode, bool tabs = true) => MemoryMenu.Title + " │ " + string.Join(" · ", (tabs ? MemoryText.TabTitles : []).Concat(MemoryMenu.Buttons(mode, remember: true).Select(b => b.Title))) + " ";   // the tabs since 2026-12-19, none over an empty store   // the add button after them since 2026-10-13   // Memory mode's buttons on the title row (2026-10-03; three since 2026-10-04)
     /// <summary>The Shell tab's policy row under the cursor, as a landing on it draws it (2026-12-01): the label padded to the tab's column, then <paramref name="value"/>.</summary>
     private static string PolicyRowLanded(string value) => "\n▸ Shell policy              " + SettingsMenu.ValueGlyph(SettingsField.ShellCommandPolicy, value) + " " + value + "\n";   // the toolbar's glyph since 2026-12-02
 
@@ -7297,7 +7299,7 @@ public partial class ChatScreenTests : IDisposable
         string rule = new(ScreenPane.RuleGlyph, 240);
         // The list in the pane: the title, a spacer, the rows with the pointer, the keys on the hint row.
         // The highlighted memory in full under the list since 2026-10-07: the footer band.
-        Assert.Contains(rule + "\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n \n▸ " + rows[0] + "\n  " + rows[1] + "\n" + MenuLayout.Footer(new MenuFooter("Their name is Chris."), 240) + rule + "\n" + MemoryMenu.SwitchKeys + "\n", output);   // the keys on the Hints bar (2026-10-14)
+        Assert.Contains(rule + "\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n \n▸ " + rows[0] + "\n  " + rows[1] + "\n" + MenuLayout.Footer(new MenuFooter("Their name is Chris."), 240) + rule + "\n" + MemoryMenu.Keys + "\n", output);   // the keys on the Hints bar (2026-10-14)
         // Re-shown after the removal with the notice as the status line, not a transcript line.
         HeldRows.AssertContains("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n  · (💾 removed: Their name is Chris.)\n▸ " + rows[1] + "\n" + MenuLayout.Footer(new MenuFooter("They live in Leeds."), 240), rule + "\n", output);
         Assert.DoesNotContain(SettingsMenu.PromptTitle(MemoryMenu.Title, MemoryMenu.Keys), output);
@@ -7794,9 +7796,9 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Equal("read-write", _settings.Current.MemoryMode);
-        Assert.Contains("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite)) + "\n \n▸ " + MemoryMenu.EmptyNotice + "\n", output);
-        Assert.Contains("\n" + Titled(MemoryPaneTitle(MemoryAccess.Disabled)) + "\n", output);
-        Assert.Contains("\n" + MemoryMenu.EmptySwitchKeys + "\n", output);   // on the Hints bar (2026-10-14)
+        Assert.Contains("\n" + Titled(MemoryPaneTitle(MemoryAccess.ReadWrite, tabs: false)) + "\n \n▸ " + MemoryMenu.EmptyNotice + "\n", output);
+        Assert.Contains("\n" + Titled(MemoryPaneTitle(MemoryAccess.Disabled, tabs: false)) + "\n", output);
+        Assert.Contains("\n" + MemoryMenu.EmptyPaneKeys + "\n", output);   // on the Hints bar (2026-10-14)
         int readOnly = output.IndexOf(Saved("read-only"), StringComparison.Ordinal);
         int off = output.IndexOf(Saved("off"), readOnly, StringComparison.Ordinal);
         Assert.True(readOnly > 0 && off > readOnly && output.IndexOf(Saved("read-write"), off, StringComparison.Ordinal) > off, output);
@@ -22311,7 +22313,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Contains("  ✗ " + SettingsMenu.ThemeNameError("matrix")[..60], output);   // the line wraps: sixty names since 2026-10-05
-        Assert.Equal(ThemeName.Default, _settings.Current.Theme);
+        Assert.Equal("synthwave", _settings.Current.Theme);
         Assert.Same(ShippedThemes.Synthwave, Theme.Current);
         Assert.Equal(0, Refreshes(output));   // nothing wiped the screen
     }
@@ -22330,7 +22332,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains(SettingsMenu.ThemeTitle, output);
         Assert.Contains("  · " + SettingsMenu.UnchangedNotice, output);
         Assert.Same(ShippedThemes.Synthwave, Theme.Current);
-        Assert.Equal(ThemeName.Default, _settings.Current.Theme);
+        Assert.Equal("synthwave", _settings.Current.Theme);
     }
 
     /// <summary>The preview beside the list (2026-10-02, the user's ask): the highlighted theme's, the one in force untouched until a pick.</summary>
@@ -22431,9 +22433,9 @@ public partial class ChatScreenTests : IDisposable
         Assert.False(File.Exists(path));
         Assert.Contains(ThemeText.DeleteQuestion("mine", Path.Combine("themes", "mine.json"), toBin: true, revealsBuiltIn: false), output);
         Assert.Contains(ThemeText.DeleteDone("mine", toBin: true), output);
-        Assert.Contains(ThemeText.DeleteInForce("synthwave"), output);   // held, then printed after the repaint
-        Assert.Equal("synthwave", _settings.Current.Theme);
-        Assert.Equal(ShippedThemes.Synthwave, Theme.Current);
+        Assert.Contains(ThemeText.DeleteInForce(ThemeName.Default), output);   // held, then printed after the repaint
+        Assert.Equal(ThemeName.Default, _settings.Current.Theme);
+        Assert.Equal(ThemeLibrary.Default, Theme.Current);
     }
 
     [Fact]

@@ -172,7 +172,7 @@ public class ThemeTests
     {
         using var scope = new ThemeScope();
         Assert.Same(ShippedThemes.Synthwave, Theme.Current);   // ModuleInit and ThemeScope: the renders the tests pin
-        Assert.Equal("synthwave", ThemeLibrary.Default.Name);  // what Theme starts on in the app (2026-11-07)
+        Assert.Equal("cyberpunk", ThemeLibrary.Default.Name);  // what Theme starts on in the app (2026-12-19)
         Assert.Equal(ShippedThemes.Synthwave.GradientStops, Theme.GradientStops);
     }
 

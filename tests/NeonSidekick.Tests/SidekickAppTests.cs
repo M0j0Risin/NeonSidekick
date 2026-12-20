@@ -54,7 +54,7 @@ public partial class SidekickAppTests : IDisposable
     public void Dispose()
     {
         Favorites.PictureFavorites.WaitForFills(TimeSpan.FromSeconds(20));   // a mark's fingerprint fill may still be writing in the profile
-        // A run puts the profile's theme in force, synthwave for a fresh one since 2026-11-07 (collider from 2026-10-05), but a test's may differ: synthwave back for the tests after.
+        // A run puts the profile's theme in force, cyberpunk for a fresh one since 2026-12-19 (synthwave from 2026-11-07): synthwave back for the tests after.
         Theme.Use(ShippedThemes.Synthwave);
         _mcpServers.DisposeAsync().AsTask().GetAwaiter().GetResult();
         _settings.Dispose();

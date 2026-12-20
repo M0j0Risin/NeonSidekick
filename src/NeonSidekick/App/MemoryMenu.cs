@@ -38,21 +38,59 @@ namespace NeonSidekick.App;
 ///
 /// <para>Delete (2026-10-16, the user's ask: every list that removes a row) goes straight to the forget question, skipping the choice
 /// (<see cref="MenuPage.Removes"/> while there are rows).</para>
+///
+/// <para>Since 2026-12-19 (the user's ask: no text filter, bare letters for keys where the filtering panes use Alt, and no way to see the
+/// folder's memories or the profile's alone) typing filters the pane by text, folder path and date (<see cref="Matches"/>), so its buttons
+/// answer Alt+letter; three tabs (<see cref="MemoryText.TabTitles"/>: All, Profile, This folder; <see cref="InTab"/>) choose by where a memory
+/// applies, the filter held across them; and + remember asks, once the text is typed, whether it is for the profile or this folder
+/// (<see cref="AskWhereAsync"/>; the slash command has <c>--here</c>). No tabs and no question where no folder is known, and with nothing
+/// remembered the one dim row alone, unfiltered. The cursor follows a memory by its text. A console without the pane keeps its plain list.</para>
 /// </summary>
 internal sealed class MemoryMenu
 {
     // The label and the key hints: the pane shows the label as its title and the keys in its hint
     // row; the prompt host joins them (SettingsMenu.PromptTitle). Pinned.
     public const string Title = ChatScreen.MemoryToolGlyph + " Memory";   // the glyph the toolbar wears for the pane too (2026-09-22)
-    public const string Keys = "Enter = choose · r = remember · Esc = close";   // close since 2026-10-07: the pane's top level; choose and add since 2026-10-13
 
-    /// <summary>The list's hint on a console without the pane (no title row, so no add). Pinned.</summary>
+    /// <summary>The list's hint on a console without the pane (no title row, so no add; no filter). Pinned.</summary>
     public const string PlainKeys = "Enter = choose · Esc = close";
     public const string EmptyNotice = "(" + NoticeGlyphs.Memory + "nothing remembered)";   // the disk since 2026-09-22
 
-    /// <summary>The pane's hints with Memory mode's button on the title row (2026-10-03; one cycling button since later on 2026-10-13): the rows, then with nothing remembered. Pinned.</summary>
-    public const string SwitchKeys = "Enter = choose · r = remember · m = memory mode · Esc = close";
-    public const string EmptySwitchKeys = "r = remember · m = memory mode · Esc = close";
+    /// <summary>
+    /// The pane's hint (2026-12-19: Alt keys and the filter's, one builder for every form; two constants and a string replace until then): with
+    /// <paramref name="any"/> memory to choose, or none (no filter then, so the plain close); the tabs' keys where a folder is known; the Alt keys of
+    /// the buttons there are. <see cref="MenuFilter.Hint"/> gives its filtering form. Pinned. Pure.
+    /// </summary>
+    public static string ListKeys(bool any, bool tabs, bool remember, bool mode)
+    {
+        string alt = MenuFilter.AltKeys([.. remember ? new[] { (RememberKey, "remember") } : [], .. mode ? new[] { (ModeKey, "mode") } : []]);
+        string head = (any ? "Enter = choose · " : "") + (any && tabs ? "←/→ tabs · " : "") + (alt.Length > 0 ? alt + " · " : "");
+        return head + (any ? MenuFilter.TypeAndCloseKeys : MenuPane.EmptyKeys);
+    }
+
+    /// <summary>The screen's pane, every key on it: with memories, then with nothing remembered.</summary>
+    public static readonly string Keys = ListKeys(any: true, tabs: true, remember: true, mode: true);
+    public static readonly string EmptyPaneKeys = ListKeys(any: false, tabs: true, remember: true, mode: true);
+
+    /// <summary>The tabs, in <see cref="MemoryText.TabTitles"/>' order (2026-12-19).</summary>
+    public const int AllTab = 0;
+    public const int ProfileTab = 1;
+    public const int FolderTab = 2;
+
+    /// <summary>Whether <paramref name="entry"/> is on <paramref name="tab"/> seen from <paramref name="folder"/>: every one on All (another folder's there alone), else by <see cref="ScopeOf"/>. Pure.</summary>
+    public static bool InTab(MemoryEntry entry, string? folder, int tab) => tab switch
+    {
+        ProfileTab => ScopeOf(entry, folder) == FolderScope.Everywhere,
+        FolderTab => ScopeOf(entry, folder) == FolderScope.Here,
+        _ => true,
+    };
+
+    /// <summary>Whether <paramref name="entry"/> stays under the typed <paramref name="filter"/> (2026-12-19): its text, or its date or folder path, holds it. Pure.</summary>
+    public static bool Matches(string filter, MemoryEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return MenuFilter.Matches(filter, entry.Text, DateLabel(entry)) || MenuFilter.Matches(filter, entry.Folder ?? "", null);
+    }
 
     /// <summary>
     /// The title row's add button (2026-10-13, the user's ask: a new memory from the pane): after Memory mode's. <c>+ remember</c> on <c>r</c>
@@ -175,16 +213,9 @@ internal sealed class MemoryMenu
         return next;
     }
 
-    /// <summary>The mode button's index among <see cref="Buttons(MemoryAccess, bool)"/>, and the remember button's after it.</summary>
-    private const int ModeIndex = 0;
-    private const int RememberIndex = 1;
-
     /// <summary>The title row's buttons with <paramref name="mode"/> in force: <see cref="ModeButton"/>, then <see cref="RememberButton"/> when <paramref name="remember"/> (2026-10-13: an input row to type on).</summary>
     public static IReadOnlyList<MenuButton> Buttons(MemoryAccess mode, bool remember = false) =>
         [new MenuButton(ModeButton(mode), ModeKey), .. remember ? new[] { new MenuButton(RememberButton, RememberKey) } : []];
-
-    /// <summary>A hint without the add key (2026-10-13): no input row to type a new memory on. Pure.</summary>
-    public static string WithoutRemember(string keys) => keys.Replace("r = remember · ", "", StringComparison.Ordinal);
 
     /// <summary>How an entry with no saved date shows; the width of a <c>yyyy-MM-dd</c> date.</summary>
     public const string NoDate = "----------";
@@ -203,7 +234,7 @@ internal sealed class MemoryMenu
     /// <param name="memoryMode">The Memory mode in force (2026-10-03 as Memory's switch): with <paramref name="setMemoryMode"/>, the buttons on the pane's title row; null, none.</param>
     /// <param name="setMemoryMode">Sets Memory mode, saving and saying so (<see cref="SettingsMenu.SetMemoryMode"/>).</param>
     /// <param name="input">The input row a memory is edited or added on (2026-10-13); null, or answering null, leaves edit and add out.</param>
-    /// <param name="folder">The working folder (2026-11-21, feature idea #6): its memories marked, and the choice to keep one to it or widen it; null, no folder choices.</param>
+    /// <param name="folder">The working folder (2026-11-21, feature idea #6): its memories marked, the choice to keep one to it or widen it, and (2026-12-19) the tabs and + remember's question; null, none of them.</param>
     public MemoryMenu(IAnsiConsole console, MemoryStore store, INoticeSink transcript, MenuPane pane, Func<MemoryAccess>? memoryMode = null, Func<MemoryAccess, bool>? setMemoryMode = null, Func<InputLine?>? input = null, Func<string?>? folder = null)
     {
         _input = input;
@@ -298,6 +329,57 @@ internal sealed class MemoryMenu
     /// </summary>
     private bool OpensEmpty => HasSwitch || (_pane.Enabled && Line is not null);
 
+    /// <summary>The list as drawn: its page, each tab's memories in row order (one list without tabs), and the mode its button shows.</summary>
+    private sealed record ListView(MenuPage Page, IReadOnlyList<IReadOnlyList<MemoryEntry>> Lists, MemoryAccess Mode);
+
+    /// <summary>
+    /// The list of <paramref name="entries"/> (2026-12-19): on the pane filtered by <paramref name="filter"/>, on the tabs where
+    /// <paramref name="folder"/> is known, one dim row with nothing remembered; else the plain list whole. Every pick maps through
+    /// <see cref="ListView.Lists"/>, never the store's order.
+    /// </summary>
+    private ListView ViewOf(IReadOnlyList<MemoryEntry> entries, string? folder, string filter, int tab)
+    {
+        if (!_pane.Enabled)
+        {
+            return new ListView(new MenuPage(Title, entries.Select(e => RowMarkup(e, folder)).ToList(), PlainKeys) { Footer = (_, row) => Footer(entries, row) }, [entries], default);
+        }
+
+        // Memory mode's button (2026-10-03) and + remember (2026-10-13), each where it is wired.
+        bool remember = Line is not null;
+        var mode = HasSwitch ? _memoryMode!() : default;
+        IReadOnlyList<MenuButton>? buttons = HasSwitch ? Buttons(mode, remember) : remember ? [new MenuButton(RememberButton, RememberKey)] : null;
+        string keys = ListKeys(entries.Count > 0, folder is not null, remember, HasSwitch);
+        if (entries.Count == 0)
+        {
+            return new ListView(new MenuPage(Title, [Theme.DimMarkup(EmptyNotice)], keys) { Placeholder = true, Buttons = buttons }, [entries], mode);
+        }
+
+        var lists = new List<IReadOnlyList<MemoryEntry>>();
+        var tabs = new List<MenuTab>();
+        for (int i = 0; i < (folder is null ? 1 : MemoryText.TabTitles.Count); i++)
+        {
+            var held = entries.Where(e => InTab(e, folder, i)).ToList();
+            var shown = held.Where(e => Matches(filter, e)).ToList();
+            lists.Add(shown);
+            tabs.Add(new MenuTab(MemoryText.TabTitles[i], held.Count == 0 ? [Theme.DimMarkup(i == FolderTab ? MemoryText.NoneForFolder : MemoryText.NoneForProfile)]
+                : shown.Count == 0 ? [MenuFilter.NoMatchRow(filter)]
+                : shown.Select(e => RowMarkup(e, folder)).ToList())
+            {
+                Filter = filter,
+                Caption = MenuFilter.CaptionOrNull(filter, shown.Count, held.Count),
+                Hint = MenuFilter.Hint(keys, filter),
+                Placeholder = shown.Count == 0,
+                Removes = shown.Count > 0,
+            });
+        }
+
+        var only = tabs[0];
+        var page = folder is null
+            ? new MenuPage(Title, only.Rows, only.Hint!) { Filter = filter, Caption = only.Caption, Placeholder = only.Placeholder, Removes = only.Removes }
+            : MenuPage.Tabbed(Title, tabs, tab, keys) with { TabButtons = true };
+        return new ListView(page with { Buttons = buttons, Footer = (t, row) => Footer(lists[t], row) }, lists, mode);
+    }
+
     public async Task ShowAsync(CancellationToken cancellationToken)
     {
         var entries = _store.EntriesSnapshot();
@@ -321,80 +403,88 @@ internal sealed class MemoryMenu
         // rather than on a status line the close forgets.
         string? closingNotice = null;
         string? closingError = null;
-        int cursor = 0;
+        string filter = "";
+        int tab = AllTab;
+        string? on = null;   // the memory the cursor follows, by its text (2026-12-19)
+        int stood = 0;       // the row it stood on, for when that one is gone from the list
         try
         {
             while (true)
             {
-                MenuPick? pick;
-                var shown = entries;
-                MenuPage list;
-                if (HasSwitch)
+                string? folder = _folder?.Invoke();
+                if (entries.Count == 0)
                 {
-                    // The buttons on the title row (2026-10-03): the list, or one dim row with nothing remembered.
-                    var mode = _memoryMode!();
-                    bool remember = Line is not null;
-                    string hint = entries.Count > 0 ? SwitchKeys : EmptySwitchKeys;
-                    list = entries.Count > 0
-                        ? new MenuPage(Title, entries.Select(e => RowMarkup(e, _folder?.Invoke())).ToList(), remember ? hint : WithoutRemember(hint)) { Footer = (_, row) => Footer(shown, row) }
-                        : new MenuPage(Title, [Theme.DimMarkup(EmptyNotice)], remember ? hint : WithoutRemember(hint)) { Placeholder = true };
-                    list = list with { Buttons = Buttons(mode, remember), Removes = entries.Count > 0 };
-                    pick = await _pane.PickAsync(list, cursor, cancellationToken).ConfigureAwait(false);
-                    if (pick is { Button: ModeIndex } pressed)
-                    {
-                        cursor = pressed.Row;
-                        _setMemoryMode!(NextMode(mode));
-                        continue;
-                    }
-                }
-                else if (_pane.Enabled)
-                {
-                    // The remember button alone on the title row (2026-10-13) where Memory's switch is not wired.
-                    bool remember = Line is not null;
-                    list = entries.Count > 0
-                        ? new MenuPage(Title, entries.Select(e => RowMarkup(e, _folder?.Invoke())).ToList(), remember ? Keys : PlainKeys) { Footer = (_, row) => Footer(shown, row) }
-                        : new MenuPage(Title, [Theme.DimMarkup(EmptyNotice)], remember ? Keys : PlainKeys) { Placeholder = true };
-                    list = list with { Buttons = remember ? [new MenuButton(RememberButton, RememberKey)] : null, Removes = entries.Count > 0 };
-                    pick = await _pane.PickAsync(list, cursor, cancellationToken).ConfigureAwait(false);
-                    if (pick is { Button: >= 0 } pressed)
-                    {
-                        pick = pressed with { Button = RememberIndex };
-                    }
-                }
-                else
-                {
-                    list = new MenuPage(Title, entries.Select(e => RowMarkup(e, _folder?.Invoke())).ToList(), PlainKeys) { Footer = (_, row) => Footer(shown, row) };
-                    pick = await PickAsync(list, cursor, cancellationToken).ConfigureAwait(false) is { } picked ? new MenuPick(0, picked) : null;
+                    filter = "";   // the one dim row: no filter and no tabs to come back to
                 }
 
-                if (pick is null)
+                if (entries.Count == 0 || folder is null)
+                {
+                    tab = AllTab;
+                }
+
+                var view = ViewOf(entries, folder, filter, tab);
+                int at = on is null ? -1 : view.Lists[tab].ToList().FindIndex(e => string.Equals(e.Text, on, StringComparison.OrdinalIgnoreCase));
+                int cursor = at >= 0 ? at : Math.Clamp(stood, 0, Math.Max(0, view.Page.Rows.Count - 1));
+                MenuPick? picking = _pane.Enabled ? await _pane.PickAsync(view.Page, cursor, cancellationToken).ConfigureAwait(false)
+                    : await PickAsync(view.Page, cursor, cancellationToken).ConfigureAwait(false) is { } chosen ? new MenuPick(0, chosen)
+                    : null;
+                if (picking is not { } pick)
                 {
                     return;
                 }
 
-                if (pick is { Button: var button } && button == RememberIndex)
+                tab = Math.Clamp(pick.Tab, 0, view.Lists.Count - 1);   // a switch happens inside the pick, so every pick says where it stands
+                if (pick.Filter is { } edited)
                 {
-                    // A new memory typed on the input row (2026-10-13, the user's ask): /memory remember's outcomes, the cursor on it.
-                    cursor = await RememberAsync(list, pick.Value.Row, cancellationToken).ConfigureAwait(false) ?? pick.Value.Row;
-                    entries = _store.EntriesSnapshot();
+                    filter = edited;
+                    on = null;
+                    stood = 0;
                     continue;
                 }
 
-                if (entries.Count == 0)
+                var shown = view.Lists[tab];
+                int row = Math.Max(0, pick.Row);
+                var drawn = row < shown.Count ? shown[row] : null;
+                stood = row;
+                on = drawn?.Text;
+                // The page as it stands, for the typing row under it.
+                var list = view.Page.Tab == tab ? view.Page : ViewOf(entries, folder, filter, tab).Page;
+                char? pressed = pick.Button >= 0 && view.Page.Buttons is { } buttons && pick.Button < buttons.Count ? buttons[pick.Button].Key : null;
+                if (pressed == ModeKey)
                 {
-                    continue;   // Enter on the empty row: nothing to choose
+                    _setMemoryMode!(NextMode(view.Mode));
+                    continue;
                 }
 
-                int row = pick.Value.Row;
-                cursor = row;
+                if (pressed == RememberKey)
+                {
+                    // A new memory typed on the input row (2026-10-13, the user's ask): /memory remember's outcomes, the cursor on it.
+                    string? saved = await RememberAsync(list, row, folder, startOnFolder: tab == FolderTab, cancellationToken).ConfigureAwait(false);
+                    entries = _store.EntriesSnapshot();
+                    if (saved is not null && Find(entries, saved) is { } landed)
+                    {
+                        // A filter or a tab that would hide it gives way (2026-12-19), so a save is never out of sight.
+                        on = landed.Text;
+                        filter = Matches(filter, landed) ? filter : "";
+                        tab = InTab(landed, folder, tab) ? tab : AllTab;
+                    }
+
+                    continue;
+                }
+
+                if (drawn is null)
+                {
+                    continue;   // Enter on the empty row, an empty tab's or the no-match one: nothing to choose
+                }
+
                 // The memory as the store holds it now, not as the list was drawn (2026-10-19, the code review): the Web UI may have edited,
                 // turned off or forgotten it meanwhile, and a toggle read off the drawn row flipped it the wrong way and said it was gone.
-                var entry = Find(_store.EntriesSnapshot(), entries[row].Text);
+                var entry = Find(_store.EntriesSnapshot(), drawn.Text);
                 string text = entry?.Text ?? "";
                 try
                 {
                     // Delete is forget, asked as ever; Enter offers the choice first. A memory gone meanwhile is said so, the list read again.
-                    var picked = entry is null ? null : pick.Value.Remove ? RowAction.Forget : await ChooseAsync(entry, cancellationToken).ConfigureAwait(false);
+                    var picked = entry is null ? null : pick.Remove ? RowAction.Forget : await ChooseAsync(entry, cancellationToken).ConfigureAwait(false);
                     switch (picked)
                     {
                         case null when entry is null:
@@ -402,7 +492,7 @@ internal sealed class MemoryMenu
                             break;
 
                         case RowAction.Edit:
-                            await EditAsync(list, row, text, cancellationToken).ConfigureAwait(false);
+                            on = await EditAsync(list, row, text, cancellationToken).ConfigureAwait(false) ?? on;
                             break;
 
                         case RowAction.Toggle:
@@ -528,14 +618,14 @@ internal sealed class MemoryMenu
 
     /// <summary>
     /// A memory's text edited on the input row under the list, pre-filled (2026-10-13): <see cref="MemoryStore.Edit"/>'s outcome said on the
-    /// status line; ESC keeps it.
+    /// status line; ESC keeps it. The new text once saved, for the cursor to follow (2026-12-19), else null.
     /// </summary>
-    private async Task EditAsync(MenuPage list, int row, string text, CancellationToken cancellationToken)
+    private async Task<string?> EditAsync(MenuPage list, int row, string text, CancellationToken cancellationToken)
     {
         if (await ReadTextAsync(list, row, text, cancellationToken).ConfigureAwait(false) is not { } typed)
         {
             Sink.Notice(ChatScreen.KeptNotice);
-            return;
+            return null;
         }
 
         var result = _store.Edit(text, typed);
@@ -543,7 +633,7 @@ internal sealed class MemoryMenu
         {
             case MemoryEditOutcome.Edited:
                 Sink.Notice(EditedNotice(result.Text));
-                break;
+                return result.Text;
             case MemoryEditOutcome.Duplicate:
                 Sink.Error(DuplicateError(result.Text));
                 break;
@@ -554,23 +644,48 @@ internal sealed class MemoryMenu
                 Sink.Notice(ChatScreen.KeptNotice);   // unchanged or empty
                 break;
         }
+
+        return null;
     }
 
     /// <summary>
-    /// A new memory typed on the input row under the list (2026-10-13, the user's ask): <c>/memory remember</c>'s outcomes said on the status line,
-    /// in its words (<see cref="ChatScreen.RememberAnswer"/>, 2026-11-20, review #33); the row it landed on (the list's last, or the one turned on
-    /// again), or null when nothing was added. Nothing typed says nothing. Every <i>Memory mode</i> takes it: the mode governs the model.
+    /// A new memory typed on the input row under the list (2026-10-13, the user's ask), then where it applies (<see cref="AskWhereAsync"/>,
+    /// 2026-12-19; not asked with no <paramref name="folder"/>), Esc there going back to the typed text: <c>/memory remember</c>'s outcomes, with
+    /// <c>--here</c> for the folder, said on the status line in its words (<see cref="ChatScreen.RememberAnswer"/>, 2026-11-20, review #33). The
+    /// text of the one added, turned on again or widened, or null when nothing changed. Nothing typed says nothing. Every <i>Memory mode</i>
+    /// takes it: the mode governs the model.
     /// </summary>
-    private async Task<int?> RememberAsync(MenuPage list, int row, CancellationToken cancellationToken)
+    private async Task<string?> RememberAsync(MenuPage list, int row, string? folder, bool startOnFolder, CancellationToken cancellationToken)
     {
-        if (Line is null || await ReadTextAsync(list, row, "", cancellationToken).ConfigureAwait(false) is not { } typed)
+        string typed = "";
+        bool scoped = false;
+        while (true)
         {
-            return null;
+            if (await ReadTextAsync(list, row, typed, cancellationToken).ConfigureAwait(false) is not { } text)
+            {
+                return null;
+            }
+
+            typed = text;
+            if (folder is null)
+            {
+                break;   // nowhere but the profile
+            }
+
+            if (await AskWhereAsync(typed, folder, startOnFolder, cancellationToken).ConfigureAwait(false) is { } here)
+            {
+                scoped = here;
+                break;
+            }
+
+            if (_pane.Dismissed || _pane.ReadDry || cancellationToken.IsCancellationRequested)
+            {
+                return null;   // the whole pane went, not the question alone: nothing to go back to
+            }
         }
 
-        // The user's own add enables a disabled one again (2026-10-13); for everywhere, so another folder's copy widens (2026-11-22, #34).
-        string? folder = _folder?.Invoke();
-        var result = _store.Remember(typed, folder, scoped: false, enableDisabled: true);
+        // The user's own add enables a disabled one again (2026-10-13); for everywhere, another folder's copy widens (2026-11-22, #34).
+        var result = _store.Remember(typed, folder, scoped, enableDisabled: true);
         if (result.Outcome == MemoryAddOutcome.Empty)
         {
             return null;   // nothing typed
@@ -586,12 +701,25 @@ internal sealed class MemoryMenu
             Sink.Notice(answer);
         }
 
-        return result.Outcome switch
-        {
-            MemoryAddOutcome.Added => _store.EntriesSnapshot().Count - 1,
-            MemoryAddOutcome.Enabled => _store.EntriesSnapshot().ToList().FindIndex(e => string.Equals(e.Text, result.Text, StringComparison.Ordinal)),
-            _ => null,
-        };
+        return result.Outcome is MemoryAddOutcome.Added or MemoryAddOutcome.Enabled || result.WidenedFrom is not null ? result.Text : null;
+    }
+
+    /// <summary>The rows of + remember's question (2026-12-19): the profile, then this folder, in the words of a row's own choice. Pinned.</summary>
+    public static IReadOnlyList<string> WhereRows() =>
+    [
+        Markup.Escape(MemoryText.ProfileWord.PadRight(ActionWordWidth)) + Theme.DimMarkup(MemoryText.EverywhereNote),
+        FolderActionRow(RowAction.ThisFolder),
+    ];
+
+    /// <summary>
+    /// Where a new memory applies (2026-12-19, the user's call: asked at save time, as the command has its switch): true for this folder alone,
+    /// false for the whole profile, null on Esc. The typed text and the folder's path under the rows; the cursor on the folder from its own tab.
+    /// </summary>
+    private async Task<bool?> AskWhereAsync(string typed, string folder, bool startOnFolder, CancellationToken cancellationToken)
+    {
+        var footer = new MenuFooter(MemoryStore.Normalize(typed), MemoryText.ThisFolder(folder));
+        var page = new MenuPage(MemoryText.WhereTitle, WhereRows(), ActionKeys) { Footer = (_, _) => footer };
+        return await PickAsync(page, startOnFolder ? 1 : 0, cancellationToken).ConfigureAwait(false) is { } picked ? picked == 1 : null;
     }
 
     /// <summary>

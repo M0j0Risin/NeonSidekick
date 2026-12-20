@@ -3,6 +3,7 @@ using NeonSidekick.Files;
 using NeonSidekick.Help;
 using NeonSidekick.Settings;
 using NeonSidekick.Shell;
+using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
 
@@ -430,6 +431,15 @@ public sealed class ShellContainmentTests : IDisposable
 
         Assert.Equal(ShellHost.Here.Backends.HasFlag(ShellBackends.Watch) ? "Police: detective" : "Police: patrol", ToolsMenu.PoliceLine(new AppSettingsData { ShellPoliceWatch = true }));
         Assert.Equal("🥷 off       [#9A8BB8]shell police disabled[/]", SettingsMenu.ShellPoliceLabel("off"));   // the toolbar's glyph first (2026-12-02)
+    }
+
+    /// <summary>The isolation network picker's descriptions are dim, as its siblings' are (2026-12-19, the user's catch: as bright as the names until then).</summary>
+    [Fact]
+    public void TheIsolationNetworkPicker_DimsItsDescriptions()
+    {
+        Assert.Equal("🧱 none     [#9A8BB8]no network at all[/]", SettingsMenu.IsolationNetworkLabel("none"));
+        Assert.All(IsolationNetworks.Names, name =>
+            Assert.EndsWith(Theme.DimMarkup(IsolationNetworks.Describe(name, !OperatingSystem.IsMacOS())), SettingsMenu.IsolationNetworkLabel(name), StringComparison.Ordinal));
     }
 
     [Fact]

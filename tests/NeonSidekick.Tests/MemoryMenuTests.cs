@@ -161,6 +161,9 @@ public class MemoryMenuTests : IDisposable
         return (menu, pane);
     }
 
+    /// <summary>The hint of a pane with no buttons and no folder (2026-12-19: it filters, so no longer the plain prompt's).</summary>
+    private static readonly string BareKeys = MemoryMenu.ListKeys(any: true, tabs: false, remember: false, mode: false);
+
     private static string Rule(int width) => new(ScreenPane.RuleGlyph, width);
 
     /// <summary>A title or strip row as the pane prints it since 2026-09-18: the text, then the × close glyph in column width − 2.</summary>
@@ -181,7 +184,7 @@ public class MemoryMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         // The highlighted memory in full under the list (2026-10-07): the footer band.
-        Assert.Contains(Rule(100) + "\n" + Titled(MemoryMenu.Title) + "\n \n▸ " + rows[0] + "\n  " + rows[1] + "\n" + MenuLayout.Footer(new MenuFooter("one"), 100) + Rule(100) + "\n" + MemoryMenu.PlainKeys + "\n", _console.Output);
+        Assert.Contains(Rule(100) + "\n" + Titled(MemoryMenu.Title) + "\n \n▸ " + rows[0] + "\n  " + rows[1] + "\n" + MenuLayout.Footer(new MenuFooter("one"), 100) + Rule(100) + "\n" + BareKeys + "\n", _console.Output);
         Assert.DoesNotContain(PromptTitle, _console.Output);
         Assert.False(pane.OverlayOpen);
         Assert.Equal(flow, pane.FlowRow);   // nothing reached the transcript
@@ -223,7 +226,7 @@ public class MemoryMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         // The re-shown list: the notice where the spacer was, the cursor on the row that slid up.
-        HeldRows.AssertContains("\n" + Titled(MemoryMenu.Title) + "\n  · (💾 removed: two)\n  " + rows[0] + "\n▸ " + rows[2] + "\n" + MenuLayout.Footer(new MenuFooter("three"), 100), Rule(100) + "\n" + MemoryMenu.PlainKeys + "\n", _console.Output);
+        HeldRows.AssertContains("\n" + Titled(MemoryMenu.Title) + "\n  · (💾 removed: two)\n  " + rows[0] + "\n▸ " + rows[2] + "\n" + MenuLayout.Footer(new MenuFooter("three"), 100), Rule(100) + "\n" + BareKeys + "\n", _console.Output);
         Assert.Equal(flow, pane.FlowRow);   // the notice was a status line, not a transcript line
         Assert.False(pane.OverlayOpen);
         Assert.Equal(new[] { "one", "three" }, new MemoryStore(_dir).Snapshot());
@@ -296,14 +299,14 @@ public class MemoryMenuTests : IDisposable
     {
         Seed("one");
         var (menu, pane, switched) = SwitchMenu(MemoryAccess.ReadWrite);
-        Push(Keys.Char('m'), Keys.Char('m'), Keys.Char('m'), Keys.Escape);
+        Push(Keys.Alt('m'), Keys.Alt('m'), Keys.Alt('m'), Keys.Escape);   // Alt since 2026-12-19: a bare letter filters
 
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal([MemoryAccess.ReadOnly, MemoryAccess.Disabled, MemoryAccess.ReadWrite], switched);
         Assert.Contains("\n" + Titled(SwitchTitle(MemoryAccess.ReadWrite)) + "\n", _console.Output);
         Assert.Contains("\n" + Titled(SwitchTitle(MemoryAccess.ReadOnly)) + "\n", _console.Output);
-        Assert.Contains("\n" + MemoryMenu.WithoutRemember(MemoryMenu.SwitchKeys) + "\n", _console.Output);   // no input row: no add
+        Assert.Contains("\n" + MemoryMenu.ListKeys(any: true, tabs: false, remember: false, mode: true) + "\n", _console.Output);   // no input row: no add
         Assert.Equal(["one"], _store.Snapshot());
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -323,7 +326,7 @@ public class MemoryMenuTests : IDisposable
         Assert.Equal(0, _store.Count);
         Assert.Equal([MemoryAccess.ReadWrite], switched);
         Assert.Contains("\n" + Titled(SwitchTitle(MemoryAccess.Disabled)) + "\n  · (💾 removed: only)\n▸ " + MemoryMenu.EmptyNotice + "\n", _console.Output);
-        Assert.Contains("\n" + MemoryMenu.WithoutRemember(MemoryMenu.EmptySwitchKeys) + "\n", _console.Output);
+        Assert.Contains("\n" + MemoryMenu.ListKeys(any: false, tabs: false, remember: false, mode: true) + "\n", _console.Output);
         Assert.Equal(flow, pane.FlowRow);   // nothing reached the transcript
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -346,11 +349,17 @@ public class MemoryMenuTests : IDisposable
         var undated = new MemoryEntry { Text = "z" };
 
         Assert.Equal("💾 Memory", MemoryMenu.Title);
-        Assert.Equal(MemoryMenu.Title + "   Enter = choose · r = remember · Esc = close", SettingsMenu.PromptTitle(MemoryMenu.Title, MemoryMenu.Keys));   // choose and add since 2026-10-13
+        Assert.Equal("Enter = choose · Esc = close", MemoryMenu.PlainKeys);
         Assert.Equal("(💾 nothing remembered)", MemoryMenu.EmptyNotice);
-        Assert.Equal("Enter = choose · r = remember · m = memory mode · Esc = close", MemoryMenu.SwitchKeys);   // 2026-10-03; one cycling button since later on 2026-10-13
-        Assert.Equal("r = remember · m = memory mode · Esc = close", MemoryMenu.EmptySwitchKeys);
-        Assert.Equal("Enter = choose · m = memory mode · Esc = close", MemoryMenu.WithoutRemember(MemoryMenu.SwitchKeys));
+        // The Alt keys, the tabs and the filter since 2026-12-19, as the mockup had them.
+        Assert.Equal("Enter = choose · ←/→ tabs · Alt + r remember · m mode · type = filter · Esc = close", MemoryMenu.Keys);
+        Assert.Equal("Enter = choose · ←/→ tabs · Alt + r remember · m mode · Backspace = erase · Esc = clear filter", MenuFilter.Hint(MemoryMenu.Keys, "x"));
+        Assert.Equal("Alt + r remember · m mode · Esc = close", MemoryMenu.EmptyPaneKeys);
+        Assert.Equal("Enter = choose · Alt + m mode · type = filter · Esc = close", MemoryMenu.ListKeys(any: true, tabs: false, remember: false, mode: true));
+        Assert.Equal("Enter = choose · type = filter · Esc = close", BareKeys);
+        Assert.Equal(["All", "Profile", "This folder"], MemoryText.TabTitles);
+        Assert.Equal("💾 Where should this apply?", MemoryText.WhereTitle);
+        Assert.Equal(["profile     [#9A8BB8]offer it in every folder[/]", "folder      [#9A8BB8]offer it only while working in this folder[/]"], MemoryMenu.WhereRows());
         Assert.Equal(["mode: read-write", "+ remember"], MemoryMenu.Buttons(MemoryAccess.ReadWrite, remember: true).Select(b => b.Title));
         Assert.Equal('r', MemoryMenu.Buttons(MemoryAccess.ReadWrite, remember: true)[^1].Key);   // 'a' until 2026-11-20
         Assert.Equal("💾 \"x\"", MemoryMenu.ActionTitle("x"));
@@ -380,9 +389,9 @@ public class MemoryMenuTests : IDisposable
     /// <summary>The menu over a pane with an input row (the screen's), Memory mode's switch wired at read-write.</summary>
     /// <summary>
     /// The pane with its input row; <paramref name="meanwhile"/> runs once, after the list's snapshot and before its first pick (a page's change);
-    /// Memory mode's switch starts at <paramref name="mode"/>.
+    /// Memory mode's switch starts at <paramref name="mode"/>; <paramref name="folder"/> is the working folder (2026-12-19: the tabs and the question).
     /// </summary>
-    private (MemoryMenu Menu, ScreenPane Pane) InputMenu(Action? meanwhile = null, MemoryAccess mode = MemoryAccess.ReadWrite)
+    private (MemoryMenu Menu, ScreenPane Pane) InputMenu(Action? meanwhile = null, MemoryAccess mode = MemoryAccess.ReadWrite, string? folder = null)
     {
         _console.Profile.Height = 40;
         var pane = new ScreenPane(_console, new ScreenGeometry(() => null), new ManualTimeProvider()) { Hint = () => "idle" };
@@ -392,7 +401,7 @@ public class MemoryMenuTests : IDisposable
         {
             Interlocked.Exchange(ref meanwhile, null)?.Invoke();
             return line;
-        });
+        }, folder is null ? null : () => folder);
         pane.Show();
         return (menu, pane);
     }
@@ -526,7 +535,7 @@ public class MemoryMenuTests : IDisposable
         Push(Keys.Char('a'));   // nothing: no input row opens, so "likes tea" below goes to r's
         Push(Keys.Char('r'));
         Type("likes tea");
-        Push(Keys.Enter, Keys.Char('r'));
+        Push(Keys.Enter, Keys.Alt('r'));   // Alt with a memory there: the bare letter filters now (2026-12-19)
         Type("likes tea");   // a duplicate: said so, nothing added
         Push(Keys.Enter, Keys.Escape);
 
@@ -578,6 +587,266 @@ public class MemoryMenuTests : IDisposable
         Assert.Contains(MemoryMenu.RememberButton, _console.Output);
         Assert.Contains(ChatScreen.RememberedNotice("likes tea"), _console.Output);
         Assert.Equal(["likes tea"], new MemoryStore(_dir).Snapshot());
+        pane.Dispose();
+    }
+
+    // ── The filter, the tabs and the question (2026-12-19, the user's ask) ──
+
+    private string Repo => Path.Combine(_dir, "Repo");
+
+    /// <summary>One memory for everywhere, two for this folder and one for another, in that order.</summary>
+    private void SeedScopes()
+    {
+        _store.Add("likes tea");
+        _store.Add("tests run with build.ps1", folder: Repo);
+        _store.Add("main is protected", folder: Repo);
+        _store.Add("the other one", folder: Path.Combine(_dir, "Other"));
+    }
+
+    private static string TabbedTitle => MemoryMenu.Title + " │ " + string.Join(" · ", MemoryText.TabTitles.Concat(MemoryMenu.Buttons(MemoryAccess.ReadWrite, remember: true).Select(b => b.Title))) + " ";
+
+    [Fact]
+    public void TheFilterReadsTheTextTheDateAndTheFolder_AndTheTabsTheScope()
+    {
+        var everywhere = new MemoryEntry { Text = "likes tea", SavedAt = new DateTimeOffset(2026, 9, 11, 18, 0, 0, TimeSpan.Zero) };
+        var here = new MemoryEntry { Text = "x", Folder = Repo };
+        var elsewhere = new MemoryEntry { Text = "y", Folder = Path.Combine(_dir, "Other") };
+
+        Assert.All(new[] { "", "TEA", "2026-09" }, filter => Assert.True(MemoryMenu.Matches(filter, everywhere)));
+        Assert.False(MemoryMenu.Matches("repo", everywhere));
+        Assert.True(MemoryMenu.Matches("repo", here));
+        Assert.Equal([true, true, true], new[] { everywhere, here, elsewhere }.Select(e => MemoryMenu.InTab(e, Repo, MemoryMenu.AllTab)));
+        Assert.Equal([true, false, false], new[] { everywhere, here, elsewhere }.Select(e => MemoryMenu.InTab(e, Repo, MemoryMenu.ProfileTab)));
+        Assert.Equal([false, true, false], new[] { everywhere, here, elsewhere }.Select(e => MemoryMenu.InTab(e, Repo, MemoryMenu.FolderTab)));
+    }
+
+    /// <summary>Every plain letter types, r and m too; Del acts on the memory the filter left, and the first Esc clears the filter, the second closes.</summary>
+    [Fact]
+    public async Task OnThePane_TypingFilters_AndDelTakesTheRowShown()
+    {
+        Seed("likes tea", "prefers PowerShell", "a remark on form");
+        var (menu, pane) = InputMenu();
+        Type("rm");                                       // no mode, no typing row: "form" alone
+        Push(Keys.Delete, Keys.Down, Keys.Enter);         // Yes: nothing matches now
+        Push(Keys.Enter);                                 // the no-match row: nothing
+        Push(Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(MenuFilter.Caption("rm", 1, 3), _console.Output);
+        Assert.Contains(MemoryMenu.RemovePrompt("a remark on form"), _console.Output);
+        Assert.Contains(MenuFilter.NoMatchLine("rm"), _console.Output);
+        Assert.DoesNotContain(MemoryMenu.EditKeys, _console.Output);
+        Assert.DoesNotContain(MemoryMenu.ModeButton(MemoryAccess.ReadOnly), _console.Output);
+        Assert.Equal(["likes tea", "prefers PowerShell"], _store.Snapshot());
+        pane.Dispose();
+    }
+
+    /// <summary>An edit under a filter is of the row shown; the text that no longer matches leaves the list, and the others stay as they were.</summary>
+    [Fact]
+    public async Task OnThePane_AnEditUnderAFilter_IsOfTheRowShown()
+    {
+        Seed("likes tea", "likes coffee", "coffee at nine");
+        var (menu, pane) = InputMenu();
+        Type("coffee");
+        Push(Keys.Down, Keys.Enter, Keys.Enter, Keys.End);   // the second of the two: edit
+        Type("!");
+        Push(Keys.Enter, Keys.Delete, Keys.Enter);           // the cursor still on it: Del asks about the new text, No
+        Push(Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(MemoryMenu.RemovePrompt("coffee at nine!"), _console.Output);
+        Assert.Equal(["likes tea", "likes coffee", "coffee at nine!"], _store.Snapshot());
+        pane.Dispose();
+    }
+
+    /// <summary>The tabs: all of them, the profile's, this folder's, ←/→ between; Del on a tab takes that tab's row, and the mode button keeps the tab.</summary>
+    [Fact]
+    public async Task OnThePane_TheTabsShowTheProfilesAndTheFolders()
+    {
+        SeedScopes();
+        var (menu, pane) = InputMenu(folder: Repo);
+        Push(Keys.Right, Keys.Delete, Keys.Enter);                  // Profile: "likes tea", No
+        Push(Keys.Right, Keys.Down, Keys.Alt('m'));                 // This folder, its second row; the mode stepped
+        Push(Keys.Delete, Keys.Down, Keys.Enter);                   // still there: "main is protected", Yes
+        Push(Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains("\n" + Titled(TabbedTitle) + "\n", _console.Output);
+        Assert.Contains("\n" + MemoryMenu.Keys + "\n", _console.Output);
+        Assert.Contains(MemoryMenu.RemovePrompt("likes tea"), _console.Output);
+        Assert.Contains(MemoryMenu.ModeButton(MemoryAccess.ReadOnly), _console.Output);
+        Assert.Contains(MemoryMenu.RemovedNotice("main is protected"), _console.Output);
+        Assert.Equal(["likes tea", "tests run with build.ps1", "the other one"], _store.EntriesSnapshot().Select(e => e.Text));
+        pane.Dispose();
+    }
+
+    /// <summary>A tab with nothing on it says so on a row nothing is done to, and a typed filter holds across the tabs.</summary>
+    [Fact]
+    public async Task OnThePane_AnEmptyTabSaysSo_AndTheFilterHoldsAcrossTheTabs()
+    {
+        Seed("likes tea", "likes coffee");
+        var (menu, pane) = InputMenu(folder: Repo);
+        Type("tea");
+        Push(Keys.Right, Keys.Right, Keys.Enter, Keys.Delete);   // Profile, This folder: nothing to choose or forget
+        Push(Keys.Escape, Keys.Escape);                          // the filter, still typed there, then the pane
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains("▸ " + MemoryText.NoneForFolder + "\n", _console.Output);
+        Assert.Contains(MenuFilter.Caption("tea", 1, 2), _console.Output);
+        Assert.DoesNotContain(MemoryMenu.ActionTitle("likes tea"), _console.Output);
+        Assert.DoesNotContain(MemoryMenu.RemovePrompt("likes tea"), _console.Output);
+        Assert.Equal(2, _store.Count);
+        pane.Dispose();
+    }
+
+    /// <summary>A memory widened off This folder's tab leaves it, and the cursor goes to the next row there.</summary>
+    [Fact]
+    public async Task OnThePane_AMemoryWidened_LeavesTheFoldersTab()
+    {
+        SeedScopes();
+        var (menu, pane) = InputMenu(folder: Repo);
+        Push(Keys.Right, Keys.Right, Keys.Enter);                        // "tests run with build.ps1"
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);               // edit, disable, forget, (the rule,) everywhere
+        Push(Keys.Delete, Keys.Enter, Keys.Escape);                      // the next one there, No
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(MemoryText.MovedEverywhere("tests run with build.ps1"), _console.Output);
+        Assert.Contains(MemoryMenu.RemovePrompt("main is protected"), _console.Output);
+        Assert.Null(_store.EntriesSnapshot()[1].Folder);
+        pane.Dispose();
+    }
+
+    /// <summary>+ remember asks where once the text is typed: the cursor on the profile, on the folder from its own tab; the text and the folder's path under the rows.</summary>
+    [Theory]
+    [InlineData(0, false, false)]
+    [InlineData(0, true, true)]     // ↓ to the folder
+    [InlineData(1, false, false)]
+    [InlineData(2, false, true)]    // This folder's tab
+    [InlineData(2, true, false)]    // ↓ wraps to the profile
+    public async Task OnThePane_RememberAsksWhere(int tab, bool other, bool scoped)
+    {
+        SeedScopes();
+        var (menu, pane) = InputMenu(folder: Repo);
+        Push([.. Enumerable.Repeat(Keys.Right, tab), Keys.Alt('r')]);
+        Type("uses Obsidian");
+        Push(Keys.Enter);
+        if (other)
+        {
+            Push(Keys.Down);
+        }
+
+        Push(Keys.Enter, Keys.Delete, Keys.Enter, Keys.Escape);   // the cursor on the new one, whatever tab it landed on: Del asks about it, No
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(MemoryText.WhereTitle, _console.Output);
+        Assert.Contains(MenuLayout.Footer(new MenuFooter("uses Obsidian", MemoryText.ThisFolder(Repo)), 100), _console.Output);
+        Assert.Contains("\n" + MemoryMenu.ActionKeys + "\n", _console.Output);
+        Assert.Contains(scoped ? MemoryText.RememberedHereNotice("uses Obsidian") : ChatScreen.RememberedNotice("uses Obsidian"), _console.Output);
+        Assert.Contains(MemoryMenu.RemovePrompt("uses Obsidian"), _console.Output);
+        Assert.Equal(scoped ? Repo : null, _store.EntriesSnapshot()[^1].Folder);
+        pane.Dispose();
+    }
+
+    /// <summary>Esc on the question goes back to the typed text; Esc there saves nothing.</summary>
+    [Fact]
+    public async Task OnThePane_EscOnTheQuestion_GoesBackToTheText()
+    {
+        SeedScopes();
+        var (menu, pane) = InputMenu(folder: Repo);
+        Push(Keys.Alt('r'));
+        Type("likes cake");
+        Push(Keys.Enter, Keys.Escape, Keys.End);   // the question, back
+        Type("s");
+        Push(Keys.Enter, Keys.Enter);              // the profile
+        Push(Keys.Alt('r'));
+        Type("never saved");
+        Push(Keys.Enter, Keys.Escape, Keys.Escape, Keys.Escape);   // the question, the text, the list
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal("likes cakes", _store.EntriesSnapshot()[^1].Text);
+        Assert.Equal(5, _store.Count);
+        pane.Dispose();
+    }
+
+    /// <summary>A command chord on the question closes the whole pane: the typed text isn't asked for again, and nothing is saved.</summary>
+    [Fact]
+    public async Task OnThePane_AChordOnTheQuestion_ClosesThePane()
+    {
+        SeedScopes();
+        var (menu, pane) = InputMenu(folder: Repo);
+        Push(Keys.Alt('r'));
+        Type("never saved");
+        Push(Keys.Enter, Keys.Ctrl(ConsoleKey.E));   // /explore
+
+        await menu.ShowAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Contains(MemoryText.WhereTitle, _console.Output);
+        Assert.False(pane.OverlayOpen);
+        Assert.Equal(4, _store.Count);
+        pane.Dispose();
+    }
+
+    /// <summary>A save a filter would hide clears the filter, so the new memory is there with the cursor on it.</summary>
+    [Fact]
+    public async Task OnThePane_ASaveUnderAFilter_IsShown()
+    {
+        SeedScopes();
+        var (menu, pane) = InputMenu(folder: Repo);
+        Type("protected");
+        Push(Keys.Alt('r'));
+        Type("uses Obsidian");
+        Push(Keys.Enter, Keys.Enter, Keys.Delete, Keys.Enter);   // the profile; Del asks about the new one, No
+        Push(Keys.Escape);                                       // one Esc closes: no filter is left
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(MemoryMenu.RemovePrompt("uses Obsidian"), _console.Output);
+        Assert.Equal("uses Obsidian", _store.EntriesSnapshot()[^1].Text);
+        pane.Dispose();
+    }
+
+    /// <summary>Another folder's memory saved for the profile widens and is shown, from the folder's tab too.</summary>
+    [Fact]
+    public async Task OnThePane_ASaveThatWidens_IsShownOnAll()
+    {
+        SeedScopes();
+        var (menu, pane) = InputMenu(folder: Repo);
+        Push(Keys.Right, Keys.Right, Keys.Alt('r'));
+        Type("the other one");
+        Push(Keys.Enter, Keys.Up, Keys.Enter, Keys.Delete, Keys.Enter, Keys.Escape);   // the profile; Del asks about it, No
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(MemoryText.WidenedNotice("the other one", Path.Combine(_dir, "Other")), _console.Output);
+        Assert.Contains(MemoryMenu.RemovePrompt("the other one"), _console.Output);
+        Assert.Null(_store.EntriesSnapshot()[^1].Folder);
+        Assert.Equal(4, _store.Count);
+        pane.Dispose();
+    }
+
+    /// <summary>With a folder known, an empty store still shows the one dim row: no tabs, and the bare letters press the buttons; the tabs come with the first memory.</summary>
+    [Fact]
+    public async Task OnThePane_AnEmptyStore_HasNoTabs_UntilTheFirstMemory()
+    {
+        var (menu, pane) = InputMenu(folder: Repo);
+        Push(Keys.Char('r'));
+        Type("likes tea");
+        Push(Keys.Enter, Keys.Enter, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        string empty = "\n" + Titled(MemoryMenu.Title + " │ " + string.Join(" · ", MemoryMenu.Buttons(MemoryAccess.ReadWrite, remember: true).Select(b => b.Title)) + " ") + "\n";
+        Assert.Contains(empty, _console.Output);
+        Assert.Contains("\n" + MemoryMenu.EmptyPaneKeys + "\n", _console.Output);
+        Assert.True(_console.Output.IndexOf(empty, StringComparison.Ordinal) < _console.Output.IndexOf(TabbedTitle, StringComparison.Ordinal), _console.Output);
+        Assert.Equal(["likes tea"], _store.Snapshot());
         pane.Dispose();
     }
 }

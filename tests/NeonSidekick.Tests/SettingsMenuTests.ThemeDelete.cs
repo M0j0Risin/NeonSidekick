@@ -143,7 +143,7 @@ public partial class SettingsMenuTests
         Assert.True(await _menu.DeleteThemeAsync("MINE", Answer(true, []), null, CancellationToken.None));
 
         Assert.Equal(ThemeLibrary.Default.Name, _settings.Current.Theme);
-        Assert.Equal(ShippedThemes.Synthwave, Theme.Current);
+        Assert.Equal(ThemeLibrary.Default, Theme.Current);
         Assert.Contains(ThemeText.DeleteInForce(ThemeLibrary.Default.Name), Held());
     }
 
@@ -168,21 +168,21 @@ public partial class SettingsMenuTests
 
     /// <summary>A typed delete of an in-force file named like the default (#27): the fallback put in force quietly, no "already" line.</summary>
     [Fact]
-    public async Task ThemeDelete_AnInForceFileNamedSynthwave_SaysNoAlready()
+    public async Task ThemeDelete_AnInForceFileNamedAsTheDefault_SaysNoAlready()
     {
         using var theme = new ThemeScope();
-        UserTheme("synthwave");
-        _settings.Update(d => d.Theme = "synthwave");
+        UserTheme(ThemeName.Default);
+        _settings.Update(d => d.Theme = ThemeName.Default);
         ThemeName.Apply(_settings.Current, _settings.ThemesDirectory);
         Assert.False(Theme.Current.IsBuiltIn);
 
-        await _menu.DeleteThemeAsync("synthwave", Answer(true, []), null, CancellationToken.None);
+        await _menu.DeleteThemeAsync(ThemeName.Default, Answer(true, []), null, CancellationToken.None);
 
         string held = Held();
-        Assert.Contains(ThemeText.DeleteDone("synthwave", toBin: false), held);
-        Assert.Contains(ThemeText.DeleteInForce("synthwave"), held);
-        Assert.DoesNotContain(SettingsMenu.ThemeAlreadyNotice("synthwave"), held);
-        Assert.Same(ShippedThemes.Synthwave, Theme.Current);
+        Assert.Contains(ThemeText.DeleteDone(ThemeName.Default, toBin: false), held);
+        Assert.Contains(ThemeText.DeleteInForce(ThemeName.Default), held);
+        Assert.DoesNotContain(SettingsMenu.ThemeAlreadyNotice(ThemeName.Default), held);
+        Assert.Same(ThemeLibrary.Default, Theme.Current);
     }
 
     /// <summary>
@@ -203,11 +203,11 @@ public partial class SettingsMenuTests
 
         Assert.True(await menu.PickThemeAsync("", cancel.Token));
 
-        Assert.Equal("synthwave", _settings.Current.Theme);
-        Assert.Equal(ShippedThemes.Synthwave, Theme.Current);
+        Assert.Equal(ThemeName.Default, _settings.Current.Theme);
+        Assert.Equal(ThemeLibrary.Default, Theme.Current);
         Assert.True(menu.TakeRepaintOwed());
         menu.PrintHeld();
-        Assert.Contains(ThemeText.DeleteInForce("synthwave"), _console.Output);
+        Assert.Contains(ThemeText.DeleteInForce(ThemeName.Default), _console.Output);
         Assert.DoesNotContain(SettingsMenu.UnchangedNotice, _console.Output);
     }
 
@@ -233,8 +233,8 @@ public partial class SettingsMenuTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => menu.PickThemeAsync("", CancellationToken.None));
 
         Assert.Equal(2, bin.Moved.Count);
-        Assert.Equal("synthwave", _settings.Current.Theme);
-        Assert.Equal(ShippedThemes.Synthwave, Theme.Current);
+        Assert.Equal(ThemeName.Default, _settings.Current.Theme);
+        Assert.Equal(ThemeLibrary.Default, Theme.Current);
         Assert.True(menu.TakeRepaintOwed());
         Assert.False(menu.TakeRepaintOwed());
     }

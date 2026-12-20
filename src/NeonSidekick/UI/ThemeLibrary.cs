@@ -41,7 +41,7 @@ public static class ThemeLibrary
     /// <summary>The built-ins, A to Z.</summary>
     public static IReadOnlyList<ThemePalette> All => s_embedded.Value.Themes;
 
-    /// <summary>The default theme (<see cref="ThemeName.Default"/>, synthwave since 2026-11-07).</summary>
+    /// <summary>The default theme (<see cref="ThemeName.Default"/>, cyberpunk since 2026-12-19).</summary>
     public static ThemePalette Default => s_embedded.Value.Default;
 
     /// <summary>The whole load: the themes, their categories and what went wrong.</summary>

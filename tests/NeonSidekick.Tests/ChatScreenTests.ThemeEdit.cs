@@ -479,15 +479,15 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Equal([mine], bin.Moved);
-        Assert.Contains("  · " + ThemeText.DeleteInForce("synthwave"), output);
-        Assert.Equal("synthwave", _settings.Current.Theme);
-        Assert.Equal(ShippedThemes.Synthwave, Theme.Current);
+        Assert.Contains("  · " + ThemeText.DeleteInForce(ThemeName.Default), output);
+        Assert.Equal(ThemeName.Default, _settings.Current.Theme);
+        Assert.Equal(ThemeLibrary.Default, Theme.Current);
 
         // The fallback waits for the list to close (2026-11-20, the memory-remember review's #4, #49): said on the status line before the
         // repaint's saved line, and put in force quietly (#27).
-        int fallsBack = output.IndexOf(ThemeText.DeleteFallsBack("synthwave"), StringComparison.Ordinal);
+        int fallsBack = output.IndexOf(ThemeText.DeleteFallsBack(ThemeName.Default), StringComparison.Ordinal);
         Assert.InRange(fallsBack, 0, output.IndexOf(SettingsMenu.SavedNotice(SettingsField.Theme, _settings.Current, _settings.ProfileDirectory), StringComparison.Ordinal));
-        Assert.DoesNotContain(SettingsMenu.ThemeAlreadyNotice("synthwave"), output);
+        Assert.DoesNotContain(SettingsMenu.ThemeAlreadyNotice(ThemeName.Default), output);
         Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
     }
 
@@ -504,9 +504,9 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Equal("synthwave", _settings.Current.Theme);
-        Assert.Equal(ShippedThemes.Synthwave, Theme.Current);
-        Assert.DoesNotContain(SettingsMenu.ThemeAlreadyNotice("synthwave"), output);
+        Assert.Equal(ThemeName.Default, _settings.Current.Theme);
+        Assert.Equal(ThemeLibrary.Default, Theme.Current);
+        Assert.DoesNotContain(SettingsMenu.ThemeAlreadyNotice(ThemeName.Default), output);
         Assert.Contains(SettingsMenu.SavedNotice(SettingsField.Theme, _settings.Current, _settings.ProfileDirectory), output);   // repainted
     }
 

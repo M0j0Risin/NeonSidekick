@@ -36,7 +36,7 @@ public class ConsistencyPassTests
     /// <summary>The hints a pane shows: no key letter in capitals (<c>W = watch</c> was), and the top-level panes' Esc closes.</summary>
     public static TheoryData<string> Hints() =>
     [
-        MemoryMenu.Keys, MemoryMenu.SwitchKeys, MemoryMenu.EmptySwitchKeys, QueueMenu.Keys, QueueMenu.KeysWithSend, QueueMenu.EmptyKeysWithClear, RewindText.Keys,
+        MemoryMenu.Keys, MenuFilter.Hint(MemoryMenu.Keys, "x"), MemoryMenu.EmptyPaneKeys, MemoryMenu.PlainKeys, MemoryMenu.ActionKeys, QueueMenu.Keys, QueueMenu.KeysWithSend, QueueMenu.EmptyKeysWithClear, RewindText.Keys,   // /memory filters and asks where (2026-12-19)
         SettingsMenu.SettingsTabKeys, SettingsMenu.WebUiTabKeys, ProfileText.AddProfileNameKeys,   // the Web UI tab's Alt+W and the add row's name step (2026-12-18)
         SettingsMenu.SwitchKeys, SettingsMenu.ToggleKeys, SettingsMenu.DefaultToggleKeys, SettingsMenu.ToolbarToggleKeys, SettingsMenu.PerfBarToggleKeys,
         SettingsMenu.AllowedCommandsKeys, SettingsMenu.AllowedCommandsPaneKeys, SettingsMenu.AllowedCommandsEmptyKeys, SettingsMenu.OfferedToggleKeys,
@@ -165,7 +165,7 @@ public class ConsistencyPassTests
     [Fact]
     public void TheTopLevelPanes_EscCloses()
     {
-        foreach (string hint in (string[])[MemoryMenu.Keys, MemoryMenu.SwitchKeys, MemoryMenu.EmptySwitchKeys, QueueMenu.Keys, QueueMenu.KeysWithSend, QueueMenu.EmptyKeysWithClear, RewindText.Keys, MenuPane.EmptyKeys, ShoppingText.PaneKeys])
+        foreach (string hint in (string[])[MemoryMenu.Keys, MemoryMenu.EmptyPaneKeys, MemoryMenu.PlainKeys, QueueMenu.Keys, QueueMenu.KeysWithSend, QueueMenu.EmptyKeysWithClear, RewindText.Keys, MenuPane.EmptyKeys, ShoppingText.PaneKeys])
         {
             Assert.EndsWith("Esc = close", hint);
         }

@@ -79,7 +79,7 @@ Elsewhere:
 | `/sessions title [<text>]`, `/rename [<name>]` | Renames the current session; alone, opens a box with its name. |
 | `/private [on\|off]` | Turns [private](INTERFACE.md#private-conversations) on or off for this conversation; alone, it toggles. Going private deletes a saved one's session after a yes; ending asks first. |
 | `/sessions export [<id>] [md\|html]` | Writes a session (this one without an id) into the working folder, never over a file: Markdown with Obsidian properties and a pictures folder, or one HTML page in your theme, with each turn's sources. |
-| `/memory` | Lists the memories, to edit, disable (kept, never offered to the model), keep to this folder or widen, forget or add one. A memory for one folder is marked; another folder's shows dim. |
+| `/memory` | Lists the memories, to edit, disable (kept, never offered to the model), keep to this folder or widen, forget or add one. The tabs show all, the profile's or this folder's. `+ remember` asks which of the two a new one is for. |
 | `/memory read-write\|read-only\|off` | Sets *Memory mode*. |
 | `/memory remember [--here] <text>` | Adds a memory, whatever *Memory mode* says. `--here`, before the text, offers it only while working in this folder; on a memory that's turned off it brings it back for this folder only, and one kept everywhere stays everywhere. |
 | `/memory forget\|edit` | Forgets every memory after a yes, or opens `memory.json` in your editor. |
@@ -760,7 +760,7 @@ A monitor, every monitor or one window, nothing to install (macOS 14 or later on
 
 ### Custom themes
 
-The sixty-eight built-in themes are JSON files in [`assets/themes`](../assets/themes), one folder per category; the default is `synthwave`. [`Theme Atlas.html`](../assets/themes/Theme%20Atlas.html) previews them all.
+The sixty-eight built-in themes are JSON files in [`assets/themes`](../assets/themes), one folder per category; the default is `cyberpunk`. [`Theme Atlas.html`](../assets/themes/Theme%20Atlas.html) previews them all.
 
 | Folder | Themes |
 |--------|--------|

@@ -125,7 +125,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 * **Second row of tabs** (`/settings`, `/tools`, `/skills`' Offered, `/mcp`'s Tools, `/usage`' System, `/sampling`): ←/→ step through each sub-tab and on into the next tab; Tab and Shift+Tab jump a whole tab. A click on a tab's name opens its first sub-tab.
 * **Under the list:** the row's description and default. A number after a tab's name (`Client³`) counts its settings changed from the default.
 * **Dim tabs** (`/tools`): a menu whose switch is off is dim and italic, as is a group whose menus are all off.
-* **Type to filter** on `/usage` › Sessions, `/server`, `/model`, `/docker`, the saved lists, the allowed commands and the Offered tabs; the first Esc clears it.
+* **Type to filter** on `/usage` › Sessions, `/server`, `/model`, `/docker`, `/memory`, the saved lists, the allowed commands and the Offered tabs; the first Esc clears it.
 * **Find** on the read-only panes (`/help`, `/usage`, `/about`, `/docker logs --pane`…): type to mark every match; Enter or F3 goes to the next, Shift+Enter or Shift+F3 back.
 * **Lettered buttons:** where you can type to filter or find (`/docker`, `/webui`, an `/ad` card, `/help`…), Alt+letter presses a button and every letter types; elsewhere the letter alone presses it.
 * **Pasting** into a filter or a find (Ctrl+V or a right-click) adds its first line, up to 40 characters.
@@ -142,7 +142,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | Pane | Keys |
 |---|---|
 | **Conversation** | |
-| `/memory` | Enter: edit, disable/enable, folder / everywhere, forget (asks) · Del forgets (asks) · `r` remember · `m` *Memory mode* |
+| `/memory` | ←/→ all, the profile's, this folder's · Enter: edit, disable/enable, folder / everywhere, forget (asks) · Del forgets (asks) · Alt+R remember, then for the profile or this folder · Alt+M *Memory mode* · type to filter |
 | `/queue` | Enter or Del removes (asks) · `x` clear all (on the empty pane too, while a sent message waits for the reply's end) · `s` send (while held, or under *Queue mode* `manual`) · `m` *Queue mode* · `c` *Queue cancel mode* |
 | `/rewind` | Enter rewinds to before the message |
 | `/rewind`'s files question | `f` conversation and files · `c` conversation only · Enter chooses · Esc cancels |

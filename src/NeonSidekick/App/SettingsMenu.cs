@@ -4544,11 +4544,12 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// One row of the isolation network picker: its glyph (2026-12-04, <see cref="Shell.IsolationNetworks.Glyph"/>) padded to two cells (both's four until 🌉, 2026-12-09) and a
-    /// space, the word padded, then what it opens (<see cref="Shell.IsolationNetworks.Describe"/>). Pinned.
+    /// space, the word padded, then what it opens (<see cref="Shell.IsolationNetworks.Describe"/>), dimmed as the other pickers' hints are
+    /// (2026-12-19, the user's catch: as bright as the names until then). Pinned.
     /// </summary>
     public static string IsolationNetworkLabel(string name) =>
-        Markup.Escape(TextCells.Cell(Shell.IsolationNetworks.Glyph(name) ?? "", Shell.IsolationNetworks.GlyphCells) + " " + name.PadRight(9)
-            + Shell.IsolationNetworks.Describe(name, !OperatingSystem.IsMacOS()));
+        Markup.Escape(TextCells.Cell(Shell.IsolationNetworks.Glyph(name) ?? "", Shell.IsolationNetworks.GlyphCells) + " " + name.PadRight(9))
+            + Theme.DimMarkup(Shell.IsolationNetworks.Describe(name, !OperatingSystem.IsMacOS()));
 
     /// <summary>The notice when the list already is the defaults (case ignored): nothing asked, nothing saved. Pinned.</summary>
     public static string ForbiddenAlreadyDefaultsNotice => FieldName(SettingsField.ShellPoliceForbiddenStrings) + ": already the defaults";

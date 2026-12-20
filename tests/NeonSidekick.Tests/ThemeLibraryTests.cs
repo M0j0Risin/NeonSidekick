@@ -81,12 +81,12 @@ public sealed class ThemeLibraryTests
     }
 
     [Fact]
-    public void TheBuiltIns_AreAToZ_AndBuiltIn_TheDefaultSynthwave()
+    public void TheBuiltIns_AreAToZ_AndBuiltIn_TheDefaultCyberpunk()
     {
         Assert.Equal(ThemeLibrary.All.Select(t => t.Name).Order(StringComparer.Ordinal), ThemeLibrary.All.Select(t => t.Name));
         Assert.All(ThemeLibrary.All, t => Assert.True(t.IsBuiltIn, t.Name));
-        Assert.Equal("synthwave", ThemeLibrary.Default.Name);
-        Assert.Equal("nights", ThemeLibrary.CategoryOf("synthwave"));
+        Assert.Equal("cyberpunk", ThemeLibrary.Default.Name);
+        Assert.Equal("nights", ThemeLibrary.CategoryOf("cyberpunk"));
         Assert.NotSame(ThemePalette.Emergency, ThemeLibrary.Default);
         Assert.True(ThemeLibrary.TryGet(" NOIR ", out var noir) && noir.Name == "noir");
         Assert.False(ThemeLibrary.TryGet("matrix", out var none));
@@ -127,6 +127,7 @@ public sealed class ThemeLibraryTests
         const string Rerun = " (run dotnet run tools/ThemeAtlas.cs)";
 
         Assert.True(entries.Keys.Order(StringComparer.Ordinal).SequenceEqual(ThemeLibrary.All.Select(t => t.Name)), "the atlas names other themes" + Rerun);
+        Assert.Contains("and the default is " + ThemeName.Default + ".", page);   // the footer, written by hand (2026-12-19): the generator keeps it
         foreach (var theme in ThemeLibrary.All)
         {
             var entry = entries[theme.Name];
@@ -155,16 +156,16 @@ public sealed class ThemeLibraryTests
     {
         var loaded = ThemeLibrary.Load(
         [
-            Resource("night\\synthwave.json", ThemeJson.File("\"name\": \"synthwave\"")),
+            Resource("night\\cyberpunk.json", ThemeJson.File("\"name\": \"cyberpunk\"")),   // the default's name, so the load has one
             Resource("loose.json", ThemeJson.File()),
             Resource("a/b/deep.json", ThemeJson.File()),
             Resource("night/partial.json", """{ "colors": { "primary": "#123456" } }"""),
             Resource("night/broken.json", "{"),
         ]);
 
-        Assert.Equal(["synthwave"], loaded.Themes.Select(t => t.Name));
-        Assert.Equal("night", loaded.Categories["synthwave"]);
-        Assert.Equal("synthwave", loaded.Default.Name);
+        Assert.Equal(["cyberpunk"], loaded.Themes.Select(t => t.Name));
+        Assert.Equal("night", loaded.Categories["cyberpunk"]);
+        Assert.Equal("cyberpunk", loaded.Default.Name);
         Assert.Null(loaded.Themes[0].SourcePath);
         Assert.Equal(
             ["a/b/deep.json", "loose.json", "night/broken.json", "night/partial.json"],

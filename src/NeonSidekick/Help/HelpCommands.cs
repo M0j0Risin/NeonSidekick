@@ -322,7 +322,7 @@ public static class HelpCommands
         ]),
         new("/memory",
         [
-            new("/memory", "List the memories on a pane. Enter on one offers **edit** (its text on the input row), **disable** (kept and grayed out, but never offered to the model; **enable** undoes it) and **folder** or **everywhere** (a memory for one folder is marked; another folder's shows dim), **forget** (after a yes); **+ remember** (`r`) types a new one. **mode: …** (`m`) on the title row steps *Memory mode*: read-write, read-only, off."),
+            new("/memory", "List the memories on a pane, on three tabs: all, the profile's (offered in every folder) and this folder's. Typing narrows the list; Esc clears it. Enter on one offers **edit** (its text on the input row), **disable** (kept and grayed out, but never offered to the model; **enable** undoes it) and **folder** or **everywhere** (a memory for one folder is marked; another folder's shows dim), **forget** (after a yes); **+ remember** (Alt+R) types a new one, then asks whether it is for the profile or this folder. **mode: …** (Alt+M) on the title row steps *Memory mode*: read-write, read-only, off."),
             new("/memory read-write|read-only|off", "Set *Memory mode*."),
             new("/memory remember [--here] <text>", "Add a memory, whatever *Memory mode* says. `--here`, before the text, offers it only while working in this folder."),
             new("/memory forget|edit", "Forget every memory, after a yes (`forget`), or open `memory.json` in your editor (`edit`; invalid JSON is ignored with a warning)."),

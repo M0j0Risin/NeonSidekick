@@ -63,6 +63,21 @@ public static class MemoryText
 
     public const string EverywhereNote = "offer it in every folder";
 
+    /// <summary>The pane's tabs (2026-12-19, the user's pick): every memory, the profile's (offered in every folder), this folder's. Pinned.</summary>
+    public static readonly IReadOnlyList<string> TabTitles = ["All", "Profile", "This folder"];
+
+    /// <summary>The one dim row of a tab that holds none (2026-12-19). Pinned.</summary>
+    public const string NoneForFolder = "Nothing remembered for this folder.";
+
+    public const string NoneForProfile = "Nothing remembered for the whole profile.";
+
+    /// <summary>+ remember's question once the text is typed (2026-12-19): its title, the profile's word beside <see cref="FolderWord"/>, and the folder under the rows. Pinned.</summary>
+    public const string WhereTitle = App.NoticeGlyphs.Memory + "Where should this apply?";
+
+    public const string ProfileWord = "profile";
+
+    public static string ThisFolder(string folder) => "This folder: " + folder;
+
     /// <summary>The model's answer for a save under <c>here</c>.</summary>
     public static string RememberedHere(string text) => "remembered for this folder only: " + text;
 
