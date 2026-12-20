@@ -286,6 +286,10 @@ internal static class MacBrowserWindows
 
         public bool Close() => MacBrowserWindows.Close();
 
+        // /window reset (2026-12-20): the close and its place run on the main thread within CloseAsUser, so asking there after it answers whether it
+        // is done; a close CloseAsUser left queued (a slow main thread) runs before this question does. A main thread that doesn't answer is a no.
+        public bool WaitEnded(TimeSpan timeout) => OpenNow() is null || (AppKitHost.Invoke(() => OpenNow() is null, out bool gone) && gone);
+
         public IBrowserDriver Driver { get; } = new MacBrowserDriver();
 
         // Ctrl+B (2026-10-18): asked on the AppKit thread, which owns the window's check; a check under way counts before it reaches the window.

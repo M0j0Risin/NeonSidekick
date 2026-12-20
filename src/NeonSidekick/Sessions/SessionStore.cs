@@ -165,6 +165,12 @@ public sealed partial class SessionStore : IDisposable
     private bool _replyColumns;
 
     /// <summary>
+    /// Whether <c>turns.copied</c> is there for this run (2026-12-20, <c>/tangent</c>, <see cref="CopiedColumns"/>): a turn a copied session carries
+    /// over, so <c>/usage</c>'s figures count each reply once. Without it <see cref="CopySession"/> refuses, so no copy is ever counted twice.
+    /// </summary>
+    private bool _copiedColumns;
+
+    /// <summary>
     /// Run inside the column adds' guard, before them: a test throws a <see cref="SqliteException"/> here to stand for another copy holding
     /// the write lock past the busy wait, which no file can be made to do on cue. Null in the app.
     /// </summary>
@@ -451,6 +457,112 @@ public sealed partial class SessionStore : IDisposable
             }
         }
     }
+
+    /// <summary>
+    /// A copy of session <paramref name="id"/> as a session of its own (2026-12-20, <c>/tangent</c>), in one transaction after the queued histories are
+    /// written: its row (titled <paramref name="title"/>, as typed, the original's start, updated now, <paramref name="historyJson"/> for its history),
+    /// its turns with their ordinals, dates and figures, each marked copied, and their sources. The original isn't touched; its reflections aren't
+    /// copied. The turns' columns are read from the table, so one added later is carried too. The new id, or null while unavailable, without every
+    /// added column (a copy's turns would count twice), or when the original is gone or the write failed (nothing written then).
+    /// </summary>
+    public long? CopySession(long id, string title, string historyJson)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        ArgumentNullException.ThrowIfNull(historyJson);
+        lock (_gate)
+        {
+            Interlocked.Increment(ref _version);
+            if (Open() is not { } connection || !_extraColumns || !_replyColumns || !_copiedColumns)
+            {
+                return null;
+            }
+
+            try
+            {
+                using var transaction = connection.BeginTransaction();
+                using var row = connection.CreateCommand();
+                row.Transaction = transaction;
+                row.CommandText = """
+                    INSERT INTO sessions(started_at, updated_at, title, title_source, model, turns, history_json, cwd)
+                    SELECT started_at, $updated, $title, $source, model, turns, $history, cwd FROM sessions WHERE id = $id RETURNING id
+                    """;
+                row.Parameters.AddWithValue("$id", id);
+                row.Parameters.AddWithValue("$updated", Stamp(_time.GetUtcNow()));
+                row.Parameters.AddWithValue("$title", title);
+                row.Parameters.AddWithValue("$source", Word(TitleSource.User));
+                row.Parameters.AddWithValue("$history", historyJson);
+                if (row.ExecuteScalar() is not long copy)
+                {
+                    transaction.Rollback();
+                    return null;
+                }
+
+                var columns = new List<string>();
+                using (var info = connection.CreateCommand())
+                {
+                    info.Transaction = transaction;
+                    info.CommandText = "SELECT name FROM pragma_table_info('turns') WHERE name NOT IN ('id', 'session_id', 'copied') ORDER BY cid";
+                    using var reader = info.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        columns.Add(reader.GetString(0));
+                    }
+                }
+
+                var turns = new List<long>();
+                using (var list = connection.CreateCommand())
+                {
+                    list.Transaction = transaction;
+                    list.CommandText = "SELECT id FROM turns WHERE session_id = $id ORDER BY ordinal, id";
+                    list.Parameters.AddWithValue("$id", id);
+                    using var reader = list.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        turns.Add(reader.GetInt64(0));
+                    }
+                }
+
+                string names = string.Join(", ", columns);
+                using var turn = connection.CreateCommand();
+                turn.Transaction = transaction;
+                turn.CommandText = $"INSERT INTO turns(session_id, copied, {names}) SELECT $copy, 1, {names} FROM turns WHERE id = $turn RETURNING id";
+                turn.Parameters.AddWithValue("$copy", copy);
+                var from = turn.Parameters.Add("$turn", SqliteType.Integer);
+                using var sources = connection.CreateCommand();
+                sources.Transaction = transaction;
+                sources.CommandText = "INSERT INTO turn_sources(turn_id, seq, kind, url, title) SELECT $to, seq, kind, url, title FROM turn_sources WHERE turn_id = $from";
+                var to = sources.Parameters.Add("$to", SqliteType.Integer);
+                var sourceFrom = sources.Parameters.Add("$from", SqliteType.Integer);
+                foreach (long old in turns)
+                {
+                    from.Value = old;
+                    long made = (long)turn.ExecuteScalar()!;
+                    to.Value = made;
+                    sourceFrom.Value = old;
+                    sources.ExecuteNonQuery();
+                }
+
+                transaction.Commit();
+                DiagnosticLog.Debug(Category, CopiedLogLine(id, copy, turns.Count));
+                return copy;
+            }
+            catch (SqliteException ex)
+            {
+                SaveFailed("copy a session", ex);
+                return null;
+            }
+        }
+    }
+
+    /// <summary><c>Copied session 42 to 43 (7 turns)</c> (2026-12-20, <c>/tangent</c>). Pinned.</summary>
+    public static string CopiedLogLine(long id, long copy, int turns) =>
+        string.Create(CultureInfo.InvariantCulture, $"Copied session {id} to {copy} ({turns} turns)");
+
+    /// <summary>
+    /// The clause that leaves out the turns a copy carried over (2026-12-20, <c>/tangent</c>): each reply is counted once, in the session it was answered in.
+    /// Empty while the column is missing for this run, when no copy exists either. <paramref name="joiner"/> is <c>WHERE</c> or <c>AND</c>.
+    /// </summary>
+    private string NotCopied(string joiner, string alias = "") => _copiedColumns ? $" {joiner} {(alias.Length == 0 ? "" : alias + ".")}copied IS NULL" : "";
 
     /// <summary>Replaces session <paramref name="id"/>'s stored history (<see cref="SessionHistory.ToJson"/>) — after every turn and every compact.</summary>
     public void SaveHistory(long id, string historyJson)
@@ -1006,7 +1118,8 @@ public sealed partial class SessionStore : IDisposable
             try
             {
                 using var command = connection.CreateCommand();
-                command.CommandText = "SELECT count(*), count(DISTINCT session_id), coalesce(sum(errors > 0), 0), max(at) FROM turns WHERE instr($fence || skills_loaded || $fence, $fence || $name || $fence) > 0";
+                command.CommandText = "SELECT count(*), count(DISTINCT session_id), coalesce(sum(errors > 0), 0), max(at) FROM turns WHERE instr($fence || skills_loaded || $fence, $fence || $name || $fence) > 0"
+                    + NotCopied("AND");   // a copy's turns once (2026-12-20)
                 command.Parameters.AddWithValue("$fence", NameSeparator.ToString());
                 command.Parameters.AddWithValue("$name", name);
                 using var reader = command.ExecuteReader();
@@ -1171,7 +1284,7 @@ public sealed partial class SessionStore : IDisposable
             try
             {
                 using var command = connection.CreateCommand();
-                command.CommandText = "SELECT at, session_id, skills_loaded, errors FROM turns WHERE skills_loaded <> '' ORDER BY at, id";
+                command.CommandText = "SELECT at, session_id, skills_loaded, errors FROM turns WHERE skills_loaded <> ''" + NotCopied("AND") + " ORDER BY at, id";   // a copy's turns once (2026-12-20)
                 using var reader = command.ExecuteReader();
                 var rows = new List<(DateTimeOffset, long, IReadOnlyList<string>, int)>();
                 while (reader.Read())
@@ -1701,6 +1814,7 @@ public sealed partial class SessionStore : IDisposable
             bool added = AddColumns(connection, BeforeColumnAdds);
             _extraColumns = added || HasAll(connection, FolderColumns);
             _replyColumns = added || HasAll(connection, ReplyColumns);
+            _copiedColumns = added || HasAll(connection, CopiedColumns);
 
             // A history longer than the cap (a file from before 2026-10-17, when the cap went from 1,000 to 100) cut at the open, so the
             // counts, the reads and a profile copy see the cap at once. Best effort: a failed trim never turns sessions off.
@@ -1743,8 +1857,14 @@ public sealed partial class SessionStore : IDisposable
         ("turns", "context_tokens", "INTEGER"), ("turns", "first_token_ms", "INTEGER"), ("turns", "reasoning_tokens", "INTEGER"),
     ];
 
-    /// <summary>Every added column, the adds' one list: <see cref="FolderColumns"/> then <see cref="ReplyColumns"/>.</summary>
-    private static readonly (string Table, string Column, string Type)[] AddedColumns = [.. FolderColumns, .. ReplyColumns];
+    /// <summary>
+    /// The copied mark (2026-12-20, <c>/tangent</c>): 1 on a turn <see cref="CopySession"/> carried into a copy, null on one answered in its session;
+    /// behind <see cref="_copiedColumns"/>, a third part with its own flag and warning.
+    /// </summary>
+    private static readonly (string Table, string Column, string Type)[] CopiedColumns = [("turns", "copied", "INTEGER")];
+
+    /// <summary>Every added column, the adds' one list: <see cref="FolderColumns"/>, <see cref="ReplyColumns"/>, then <see cref="CopiedColumns"/>.</summary>
+    private static readonly (string Table, string Column, string Type)[] AddedColumns = [.. FolderColumns, .. ReplyColumns, .. CopiedColumns];
 
     /// <summary>
     /// <see cref="AddedColumns"/>, each added when missing, in one transaction (the store's first column adds, 2026-11-21). Since 2026-11-22 (the
@@ -1790,8 +1910,10 @@ public sealed partial class SessionStore : IDisposable
                 }
 
                 // The warning names what is lost (2026-11-27, the last-3 review's #43): the folder columns when one of them is missing,
-                // else only the reply figures.
-                DiagnosticLog.Warn(Category, HasAll(connection, FolderColumns) ? ReplyColumnsFailedWarning(ex.Message) : ColumnsFailedWarning(ex.Message), ex);
+                // else the reply figures when one of those is, else only the copied mark (2026-12-20).
+                DiagnosticLog.Warn(Category, !HasAll(connection, FolderColumns) ? ColumnsFailedWarning(ex.Message)
+                    : !HasAll(connection, ReplyColumns) ? ReplyColumnsFailedWarning(ex.Message)
+                    : CopiedColumnsFailedWarning(ex.Message), ex);
                 return false;
             }
         }
@@ -1805,6 +1927,12 @@ public sealed partial class SessionStore : IDisposable
     /// review's #43): <c>/usage</c>'s trend and records for a restored conversation go without them. Pinned.
     /// </summary>
     public static string ReplyColumnsFailedWarning(string reason) => $"Could not add the reply figure columns in {FileName}: {reason}";
+
+    /// <summary>
+    /// Logged (Warn, once an open) when only <c>turns.copied</c> couldn't be added (2026-12-20): <c>/tangent</c> says the copy failed for this run, and
+    /// everything else goes on. Pinned.
+    /// </summary>
+    public static string CopiedColumnsFailedWarning(string reason) => $"Could not add the copied-turn column in {FileName}: {reason}";
 
     private static bool AllAdded(SqliteConnection connection) => HasAll(connection, AddedColumns);
 

@@ -231,9 +231,51 @@ internal abstract class AppKitWindow
         _observing = true;
     }
 
-    /// <summary>A drag out of the window ended: <paramref name="operation"/> what the drop did (0 nothing, a copy otherwise).</summary>
+    // The file a drag out carries (2026-10-07, the viewer's; on the base window since 2026-12-20, the thumbnail browser's too), until the drag ends.
+    private string? _dragging;
+
+    /// <summary>A drag out of the window ended: <paramref name="operation"/> what the drop did (0 nothing, a copy otherwise), logged for the file it carried.</summary>
     internal virtual void DragEnded(ulong operation)
     {
+        if (_dragging is { } name)
+        {
+            DiagnosticLog.Info("Viewer", operation != 0 ? $"Dragged {name} out: copied." : $"Dragged {name} out: nothing dropped.");
+            _dragging = null;
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="path"/> dragged out of the window as its file (2026-10-07, the viewer's, PictureWindowDrag's twin; shared with the thumbnail browser
+    /// since 2026-12-20): copied where it is dropped (Finder, the desktop, the terminal's line, any app taking a file), never moved. The drag's image is
+    /// <paramref name="cgImage"/> (0 for none) at <paramref name="frame"/>, in the content view's points. Nothing for a file that's gone; a failure only logged.
+    /// </summary>
+    protected void DragOutFile(nint e, string path, CGRect frame, nint cgImage)
+    {
+        if (!File.Exists(path))
+        {
+            return;
+        }
+
+        string name = Path.GetFileName(path);
+        try
+        {
+            nint url = Send(Class("NSURL"), Sel("fileURLWithPath:"), NSString(path));
+            nint item = Send(Send(Class("NSDraggingItem"), Sel("alloc")), Sel("initWithPasteboardWriter:"), url);
+            nint image = cgImage == 0 ? 0 : SendImageInit(Send(Class("NSImage"), Sel("alloc")), Sel("initWithCGImage:size:"), cgImage, frame.Width, frame.Height);
+            SendVoidRectNint(item, Sel("setDraggingFrame:contents:"), frame, image);
+            nint items = Send(Class("NSArray"), Sel("arrayWithObject:"), item);
+            Send(ContentView, Sel("beginDraggingSessionWithItems:event:source:"), items, e, ContentView);
+            _dragging = name;
+            SendVoid(item, Sel("release"));
+            if (image != 0)
+            {
+                SendVoid(image, Sel("release"));
+            }
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Warn("Viewer", ViewerText.DragFailed(name, ex.Message));
+        }
     }
 
     /// <summary>A trackpad's pinch (<c>magnifyWithEvent:</c>).</summary>

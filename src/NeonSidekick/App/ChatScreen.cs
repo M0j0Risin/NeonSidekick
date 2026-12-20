@@ -1492,6 +1492,7 @@ internal sealed partial class ChatScreen
         Action<string>? showInViewer = null,
         Action<string>? moveViewer = null,
         Func<bool>? closeThumbs = null,
+        Func<int>? closeWindows = null,
         Action<ProcessSession, Viewer.ProcessWindowActs>? openProcessWindow = null,
         Action<Docker.DockerLogSource>? openDockerLogWindow = null,
         Func<bool>? closeDockerLogWindow = null,
@@ -1592,6 +1593,7 @@ internal sealed partial class ChatScreen
         _showInViewer = showInViewer;
         _moveViewer = moveViewer;
         _closeThumbs = closeThumbs;
+        _closeWindows = closeWindows;
         _ownsMcp = mcp is null;
         _mcp = mcp ?? new McpSession(settings, (config, name, oauth) => McpSession.DefaultTransport(config, name, oauth), time);   // the sign-in's options reach the wire (2026-11-21)
         // A server that dropped, came back or changed its tools (2026-11-19, feature idea #30) wakes the idle read, so its notice prints at once.
@@ -4311,7 +4313,7 @@ internal sealed partial class ChatScreen
 
             if (_pane.TryHitRowAction(click.X, click.Y, out string rowLine))
             {
-                // The doctor's + note (2026-12-03, plan reactive-taco item #2): one click answers its /shell readfolders line, which the mid-turn
+                // The doctor's + note (2026-12-03, plan reactive-taco item #2): one click answers its /shell isolation readfolders line, which the mid-turn
                 // policy holds for the idle line (read folders change only there), as a typed one. Since 2026-12-03 its 🗑️ line answers
                 // /shell isolation purge the same way (it asks before anything is removed).
                 _queuedClicks.Reset();
@@ -7287,6 +7289,9 @@ internal sealed partial class ChatScreen
                 return sources.LogFile
                     ? MentionCompleter.Matches([new(LogViewText.FileWord, LogViewText.FileWordNote), new(LogViewText.PathWord, LogViewText.PathWordNote)], argText)
                     : [];
+
+            case SlashCommand.Window:
+                return WindowChoices(argText);   // size and reset (2026-12-20)
 
             case SlashCommand.Update:
                 // Its forms (2026-11-04, self-update); one word, so a space closes the list.
@@ -17670,6 +17675,10 @@ internal sealed partial class ChatScreen
                 // /rename (2026-10-05): /sessions title's two forms under a shorter word.
                 await HandleSessionAsync(RenameAsSessionArgs(args), cancellationToken).ConfigureAwait(false);
                 return false;
+            case SlashCommand.Tangent:
+                // /tangent [<name>] (2026-12-20): the session kept, the conversation going on in a copy; under a reply it waits (the default class).
+                StartTangent(args);
+                return false;
 
             case SlashCommand.Profile when IsPromptFileWord(args):
                 // /profile persona|operata|vocalia [reset] (2026-12-19, the user's ask, no alias: /usage's since 2026-12-12, /sys's from 2026-10-09, when
@@ -17965,7 +17974,7 @@ internal sealed partial class ChatScreen
                 return false;
 
             case SlashCommand.Window:
-                _transcript.Notice(WindowNotice(_pane.Profile.Width, _pane.Profile.Height));
+                HandleWindow(args);   // size, or reset (2026-12-20)
                 return false;
 
             case SlashCommand.Usage when UsageText.IsSysprompt(args):
@@ -22090,11 +22099,22 @@ internal sealed partial class ChatScreen
         // Written only while this conversation is saved (2026-11-26, the review's #32): a restore with Session logging off keeps the row's id.
         if (_sessionId is { } id && SavesSession(_effective()))
         {
-            var messages = _session.History.Messages;
             // Queued (2026-12-02, the startup-hangs plan's #4): the JSON is built here, the write and its sync behind the line; every read of the
             // store writes what's queued first, so a resume, /rewind, an export or the exit never sees an older row.
-            _sessions.QueueHistory(id, SessionHistory.ToJson(messages, _plan.ToStored(), _executingPlan, _claudeSessionId, _effective().SessionSaveThinking, _claudeServerSessionId, _effective().CameraKeepInSessions, _effective().ScreenKeepInSessions, _advisorThreads.Snapshot(), _advisorThreads.Sessions(), _markName, _madeFiles.Saved(messages), keepMcp: _effective().McpKeepInSessions, pinnedSet: PinnedSetName, pinnedPictures: PinnedPicturesNow));
+            _sessions.QueueHistory(id, SessionHistoryJson(_session.History.Messages, _claudeSessionId, _claudeServerSessionId, _advisorThreads.Sessions()));
         }
+    }
+
+    /// <summary>
+    /// A session row's history JSON: the messages, the plan, the mark, the made files and the pinned set beside them, as the settings keep them. The one
+    /// builder (2026-12-20) for <see cref="SaveSessionHistory"/>, <see cref="SaveClaudeHistory"/> and <c>/tangent</c>'s copy, which passes no Claude ids.
+    /// </summary>
+    private string SessionHistoryJson(IReadOnlyList<ChatMessage> messages, string? claudeSessionId, string? claudeServerSessionId, Dictionary<string, string>? advisorSessions)
+    {
+        var effective = _effective();
+        return SessionHistory.ToJson(messages, _plan.ToStored(), _executingPlan, claudeSessionId, effective.SessionSaveThinking, claudeServerSessionId, effective.CameraKeepInSessions,
+            effective.ScreenKeepInSessions, _advisorThreads.Snapshot(), advisorSessions, _markName, _madeFiles.Saved(messages), keepMcp: effective.McpKeepInSessions,
+            pinnedSet: PinnedSetName, pinnedPictures: PinnedPicturesNow);
     }
 
     /// <summary>

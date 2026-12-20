@@ -5434,7 +5434,7 @@ public partial class ScreenPaneTests : IDisposable
     public void ThePlaceholderPool_IsTheBasicListLessTheLeadAndExit()
     {
         var pool = NeonSidekick.App.ChatScreen.PlaceholderPool;
-        Assert.Equal(33, pool.Count);   // /msgclear left the basic list 2026-12-14 (/clear history)
+        Assert.Equal(34, pool.Count);   // /hf joined the basic list 2026-12-20; /msgclear left it 2026-12-14 (/clear history)
         Assert.Equal(pool.Order(StringComparer.Ordinal), pool);
         foreach (string lead in new[] { "/help", "/settings", "/tools", "/usage", "/about" })
         {

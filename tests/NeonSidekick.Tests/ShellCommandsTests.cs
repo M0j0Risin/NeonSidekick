@@ -84,10 +84,11 @@ public sealed class ShellCommandsTests : IDisposable
     [InlineData("policy Ask", ShellVerb.PolicySet, "ask")]
     [InlineData("police", ShellVerb.PoliceLand, "")]
     [InlineData("police off", ShellVerb.PoliceSet, "off")]
-    [InlineData("readfolders", ShellVerb.ReadFoldersLand, "")]
-    [InlineData(@"readfolders C:\X", ShellVerb.ReadFolderAdd, @"C:\X")]   // the folder's case kept (2026-12-03, item #2)
-    [InlineData(@"READFOLDERS c:\x", ShellVerb.ReadFolderAdd, @"c:\x")]
-    [InlineData(@"readfolders ""C:\Program Files\X""", ShellVerb.ReadFolderAdd, @"""C:\Program Files\X""")]   // unquoted by the add step
+    [InlineData("isolation readfolders", ShellVerb.ReadFoldersLand, "")]   // under isolation since 2026-12-20 (the user's ask)
+    [InlineData(@"isolation readfolders C:\X", ShellVerb.ReadFolderAdd, @"C:\X")]   // the folder's case kept (2026-12-03, item #2)
+    [InlineData(@"ISOLATION READFOLDERS c:\x", ShellVerb.ReadFolderAdd, @"c:\x")]
+    [InlineData(@"isolation ReadFolders   C:\Mixed\Case ", ShellVerb.ReadFolderAdd, @"C:\Mixed\Case")]
+    [InlineData(@"isolation readfolders ""C:\Program Files\X""", ShellVerb.ReadFolderAdd, @"""C:\Program Files\X""")]   // unquoted by the add step
     public void Parse_ReadsEachForm(string args, ShellVerb verb, string value)
     {
         var parsed = ShellCommand.Parse(args);
@@ -102,6 +103,9 @@ public sealed class ShellCommandsTests : IDisposable
     [InlineData("env x", ShellText.Usage)]
     [InlineData("check", ShellText.CheckUsage)]
     [InlineData("isolation maybe", ShellText.IsolationUsage)]
+    [InlineData("readfolders", ShellText.Usage)]   // its old place, unknown since 2026-12-20 as earlier renames went
+    [InlineData(@"readfolders C:\X", ShellText.Usage)]
+    [InlineData("isolation readfolder", ShellText.IsolationUsage)]
     [InlineData("isolation network wifi", ShellText.IsolationNetworkUsage)]   // 2026-12-09 (Item #1)
     [InlineData("isolation networks", ShellText.IsolationUsage)]
     [InlineData("policy loose", ShellText.PolicyUsage)]
@@ -131,11 +135,11 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.False(ShellCommand.Parse("police on").Asks);
         Assert.True(ShellCommand.Parse("isolation purge").Asks);
         Assert.False(ShellCommand.Parse("isolation on").Asks);
-        Assert.True(ShellCommand.Parse(@"readfolders C:\X").Asks);   // its yes/no (2026-12-03, item #2)
-        Assert.False(ShellCommand.Parse("readfolders").Asks);
-        Assert.False(ShellCommand.Parse(@"readfolders C:\X").Reads);
-        Assert.Equal(SettingsField.ShellIsolationReadFolders, ShellCommand.Parse("readfolders").Field);
-        Assert.Equal(SettingsField.ShellIsolationReadFolders, ShellCommand.Parse(@"readfolders C:\X").Field);
+        Assert.True(ShellCommand.Parse(@"isolation readfolders C:\X").Asks);   // its yes/no (2026-12-03, item #2)
+        Assert.False(ShellCommand.Parse("isolation readfolders").Asks);
+        Assert.False(ShellCommand.Parse(@"isolation readfolders C:\X").Reads);
+        Assert.Equal(SettingsField.ShellIsolationReadFolders, ShellCommand.Parse("isolation readfolders").Field);
+        Assert.Equal(SettingsField.ShellIsolationReadFolders, ShellCommand.Parse(@"isolation readfolders C:\X").Field);
 
         Assert.True(ShellCommand.Parse("doctor").Reads);
         Assert.True(ShellCommand.Parse("check x").Reads);
@@ -993,8 +997,9 @@ public sealed class ShellCommandsTests : IDisposable
     [Fact]
     public void ReadFoldersLine_QuotesAFolderWithASpace()
     {
-        Assert.Equal(@"/shell readfolders C:\Python313", ShellText.ReadFoldersLine(@"C:\Python313"));
-        Assert.Equal(@"/shell readfolders ""C:\Program Files\X""", ShellText.ReadFoldersLine(@"C:\Program Files\X"));
+        Assert.Equal(@"/shell isolation readfolders C:\Python313", ShellText.ReadFoldersLine(@"C:\Python313"));   // under isolation since 2026-12-20
+        Assert.Equal(@"/shell isolation readfolders ""C:\Program Files\X""", ShellText.ReadFoldersLine(@"C:\Program Files\X"));
+        Assert.Equal(ShellVerb.ReadFolderAdd, ShellCommand.Parse(ShellText.ReadFoldersLine(@"C:\Program Files\X")["/shell ".Length..]).Verb);   // the click parses
     }
 
     /// <summary>
@@ -1531,8 +1536,8 @@ public sealed class ShellCommandsTests : IDisposable
     [InlineData("policy", ShellText.HeadlessPaneError)]
     [InlineData("police", ShellText.HeadlessPaneError)]
     [InlineData("isolation", ShellText.HeadlessPaneError)]
-    [InlineData("readfolders", ShellText.HeadlessPaneError)]
-    [InlineData(@"readfolders C:\X", ShellText.HeadlessReadFolderError)]   // never adds headless (2026-12-03, item #2)
+    [InlineData("isolation readfolders", ShellText.HeadlessPaneError)]
+    [InlineData(@"isolation readfolders C:\X", ShellText.HeadlessReadFolderError)]   // never adds headless (2026-12-03, item #2)
     [InlineData("isolation purge", ShellText.HeadlessPurgeError)]
     [InlineData("police databases off", ShellText.HeadlessJurisdictionError)]   // no variable sets it (2026-12-04)
     [InlineData("isolation network lan", ShellText.HeadlessNetworkError)]   // nor this (2026-12-09, Item #1)
@@ -1589,9 +1594,9 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync("isolation network", Inputs(NoBackendHost), CancellationToken.None));
         Assert.Equal(["[notice] " + ShellText.PurgeNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync("isolation purge", Inputs(NoBackendHost), CancellationToken.None));
         Assert.Equal(["[notice] " + ShellText.PurgeMacNotice], await SidekickApp.HeadlessShellLinesAsync("isolation purge", Inputs(MacHost), CancellationToken.None));
-        Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync(@"readfolders C:\X", Inputs(NoBackendHost with { Windows = true }), CancellationToken.None));   // Windows named (2026-12-15, the Mac pass): off Windows the Mac's notice comes first, backend or not
-        Assert.Equal(["[notice] " + ShellText.ReadFoldersMacNotice], await SidekickApp.HeadlessShellLinesAsync("readfolders", Inputs(MacHost), CancellationToken.None));
-        Assert.Equal(["[notice] " + ShellText.ReadFoldersMacNotice], await SidekickApp.HeadlessShellLinesAsync("readfolders /x", Inputs(MacHost), CancellationToken.None));
+        Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync(@"isolation readfolders C:\X", Inputs(NoBackendHost with { Windows = true }), CancellationToken.None));   // Windows named (2026-12-15, the Mac pass): off Windows the Mac's notice comes first, backend or not
+        Assert.Equal(["[notice] " + ShellText.ReadFoldersMacNotice], await SidekickApp.HeadlessShellLinesAsync("isolation readfolders", Inputs(MacHost), CancellationToken.None));
+        Assert.Equal(["[notice] " + ShellText.ReadFoldersMacNotice], await SidekickApp.HeadlessShellLinesAsync("isolation readfolders /x", Inputs(MacHost), CancellationToken.None));
     }
 
     /// <summary>Headless detective names the watch's variable (2026-12-03, the review's #14), and says it isn't there where the watch can't run.</summary>

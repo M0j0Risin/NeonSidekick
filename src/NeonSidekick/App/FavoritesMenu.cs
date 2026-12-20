@@ -105,8 +105,8 @@ internal sealed class FavoritesMenu
     // The buttons this pane has: every one, less the file browser's where there is none.
     private IReadOnlyList<MenuButton> ButtonsHere => Reveal is null ? [.. Buttons.Take(RevealButton)] : Buttons;
 
-    /// <summary><see cref="PicturePane.PreviewRows"/>.</summary>
-    public const int PreviewRows = PicturePane.PreviewRows;
+    /// <summary><see cref="PicturePane.SideRows"/>.</summary>
+    public const int SideRows = PicturePane.SideRows;
 
     /// <summary>The most category tabs before the rest fold into <c>More</c>.</summary>
     public const int MaxCategoryTabs = 8;
@@ -255,7 +255,8 @@ internal sealed class FavoritesMenu
                     // The column is asked by row alone: the tab on show is the pane's, set before every draw (TabShown comes after it).
                     Side = (row, width, rows) => Preview(ItemAt(tabs[Math.Clamp(_pane.CursorPlace?.Tab ?? tab, 0, tabs.Count - 1)], filter, row), width, rows),
                     SideHit = OnPicture,
-                    SideRows = PreviewRows,
+                    SideRows = PicturePane.SideRows,
+                    SideAtList = true,   // the picture's top in line with the list's (2026-12-20)
                 };
                 if (await PickAsync(page, at >= 0 ? at : Math.Min(onRow, Math.Max(0, menuTabs[tab].Rows.Count - 1)), cancellationToken).ConfigureAwait(false) is not { } pick)
                 {
@@ -405,7 +406,8 @@ internal sealed class FavoritesMenu
                 Footer = (_, row) => Footer(view, snapshot, typedFilter, row),
                 Side = (row, width, rows) => Preview(ItemAt(view, typedFilter, row), width, rows),
                 SideHit = OnPicture,
-                SideRows = PreviewRows,
+                SideRows = PicturePane.SideRows,
+                SideAtList = true,   // the picture's top in line with the list's (2026-12-20)
             };
             if (await PickAsync(page, at >= 0 ? at : Math.Min(cursor, Math.Max(0, tab.Rows.Count - 1)), cancellationToken).ConfigureAwait(false) is not { } pick)
             {

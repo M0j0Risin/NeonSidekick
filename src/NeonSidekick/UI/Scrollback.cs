@@ -133,7 +133,7 @@ public sealed class Scrollback
 
         /// <summary>
         /// The slash line a click on this line's text runs (2026-12-03, plan reactive-taco item #2: <c>/shell doctor</c>'s <c>+</c> note, which
-        /// runs <c>/shell readfolders &lt;folder&gt;</c>). Null on most lines.
+        /// runs <c>/shell isolation readfolders &lt;folder&gt;</c>). Null on most lines.
         /// </summary>
         public string? RowAction;
 

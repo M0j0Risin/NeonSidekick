@@ -162,7 +162,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/shell readfolders &lt;folder&gt;</c> (2026-12-03, plan reactive-taco item #2, the user's picks: what the doctor's <c>+</c> note runs):
+    /// <c>/shell isolation readfolders &lt;folder&gt;</c> (2026-12-03, plan reactive-taco item #2, the user's picks: what the doctor's <c>+</c> note runs):
     /// the yes/no, cursor on No; a yes adds the folder through the list's own step (<see cref="SettingsMenu.AddReadFolder"/>: the same checks and
     /// notices) and, when it added, runs <c>/shell doctor</c> again so the tool's row shows the result. A no says kept; a duplicate or a refusal
     /// says why and runs nothing more.
@@ -185,7 +185,8 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <c>/shell</c>'s completion (2026-12-01): the subcommands, then a setting form's values (purge only where a container can exist), and after
     /// <c>check</c> <c>/cmd</c>'s <c>--shell</c> and shell names without its <c>--bg</c>. Pure. <paramref name="readFolders"/> (2026-12-03, plan
-    /// reactive-taco item #2) offers <c>readfolders</c> only where read folders exist: Windows with the isolation backend by default.
+    /// reactive-taco item #2) offers <c>readfolders</c> only where read folders exist: Windows with the isolation backend by default. After
+    /// <c>isolation </c> since 2026-12-20, no longer at the top.
     /// </summary>
     internal static IReadOnlyList<CompletionItem> ShellChoices(string argText, bool purge, bool? watch = null, bool? readFolders = null)
     {
@@ -193,9 +194,7 @@ internal sealed partial class ChatScreen
         int space = argText.IndexOf(' ', StringComparison.Ordinal);
         if (space < 0)
         {
-            bool folders = readFolders ?? (ShellHost.Here.Windows && ShellBackends.Here.HasFlag(ShellBackends.Isolation));
-            return MentionCompleter.Matches(ShellText.SubWords.Where(word => folders || word != ShellText.ReadFoldersWord)
-                .Select(word => new CompletionItem(word, ShellText.DescribeWord(word))).ToList(), argText);
+            return MentionCompleter.Matches(ShellText.SubWords.Select(word => new CompletionItem(word, ShellText.DescribeWord(word))).ToList(), argText);
         }
 
         string word = argText[..space].ToLowerInvariant();
@@ -232,7 +231,13 @@ internal sealed partial class ChatScreen
 
         string[] values = word switch
         {
-            ShellText.IsolationWord => purge ? ShellText.IsolationWords : ["on", "off", ShellText.NetworkWord],   // network whether or not purge is (2026-12-09)
+            // network whether or not purge is (2026-12-09); readfolders after isolation since 2026-12-20, where read folders exist.
+            ShellText.IsolationWord => [.. ShellText.IsolationWords.Where(value => value switch
+            {
+                ShellText.PurgeWord => purge,
+                ShellText.ReadFoldersWord => readFolders ?? (ShellHost.Here.Windows && ShellBackends.Here.HasFlag(ShellBackends.Isolation)),
+                _ => true,
+            })],
             ShellText.PolicyWord => ShellCommand.PolicyWords,
             ShellText.PoliceWord => [.. ShellText.PoliceModes(watch ?? ShellBackends.Here.HasFlag(ShellBackends.Watch)), .. ShellText.JurisdictionWords],
             ShellText.DoctorWord => [ShellText.TryFlag],

@@ -346,12 +346,14 @@ internal sealed class MacThumbsWindow : AppKitWindow
             return;
         }
 
-        // Told and drawn for the tile already selected too (2026-12-20), as on Windows.
+        // Told and drawn for the tile already selected too (2026-12-20), as on Windows. The press may become a drag out (2026-12-20, the user's ask:
+        // onto the terminal's line, as from the viewer): armed here only, so never by a Control-click, the bar or a second click.
         if (tile is int index)
         {
             _state.SelectIndex(index);
             Refresh();
             NotifyPicked();
+            _state.ArmDrag((int)x, (int)y);
         }
     }
 
@@ -360,15 +362,51 @@ internal sealed class MacThumbsWindow : AppKitWindow
         if (_thumbGrab is { } grab)
         {
             DragThumb((int)PointOf(e).Y - grab);
+            return;
+        }
+
+        var (x, y) = PointOf(e);
+        if (_state.DragPast((int)x, (int)y, MacPictureWindow.DragThreshold, MacPictureWindow.DragThreshold) is { } path)
+        {
+            DragTile(e, path, x, y);
         }
     }
 
     internal override void MouseUp(nint e)
     {
+        _state.EndPress();
         if (_thumbGrab is not null)
         {
             _thumbGrab = null;
             Redraw();
+        }
+    }
+
+    // The pressed thumbnail dragged out as its file (2026-12-20): the drag's image is the tile's cached bitmap where it is drawn, fitted as DrawTile fits
+    // it, or a 64-point box at the pointer while it isn't read yet (or the tile went).
+    private void DragTile(nint e, string path, double x, double y)
+    {
+        var frame = new CGRect(x - 32, y - 32, 64, 64);
+        nint image = 0;
+        if (_state.IndexOf(path) is >= 0 and int index && _cache.Get(path).Bitmap is { } bitmap)
+        {
+            var (left, top, side) = _state.TileRect(index);
+            double fit = Math.Min((double)side / bitmap.Width, (double)side / bitmap.Height);
+            double w = bitmap.Width * fit, h = bitmap.Height * fit;
+            frame = new CGRect(left + (side - w) / 2, top + (side - h) / 2, w, h);
+            image = CGImage(bitmap.Bgrx, bitmap.Width, bitmap.Height, BitmapBgrx);
+        }
+
+        try
+        {
+            DragOutFile(e, path, frame, image);
+        }
+        finally
+        {
+            if (image != 0)
+            {
+                CGImageRelease(image);
+            }
         }
     }
 

@@ -301,6 +301,18 @@ public static class BrowserWindow
 
         public bool Close() => BrowserWindow.Close();
 
+        // /window reset (2026-12-20): the handle stays set past the close until the next open, so the thread the user's close posted to is still found.
+        public bool WaitEnded(TimeSpan timeout)
+        {
+            BrowserWindowThread? open;
+            lock (s_gate)
+            {
+                open = s_open;
+            }
+
+            return open is null || open.WaitEnded(timeout);
+        }
+
         public IBrowserDriver Driver { get; } = new WindowsBrowserDriver(OpenNow);
 
         // Ctrl+B (2026-10-18): a check under way counts before its job reaches the window, as Unavailable's does.

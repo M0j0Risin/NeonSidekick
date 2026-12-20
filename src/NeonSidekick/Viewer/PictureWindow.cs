@@ -1817,20 +1817,10 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
     // window on meanwhile: the drag carries the picture it started with.
     private void DragOut(IntPtr hwnd)
     {
-        if (!_ole || _state.Current is not { } path || !File.Exists(path))
+        if (_ole && _state.Current is { } path)
         {
-            return;
+            PictureWindowDrag.Out(hwnd, path, "Viewer");   // shared with the thumbnail browser since 2026-12-20
         }
-
-        string name = Path.GetFileName(path);
-        var (hr, effect) = PictureWindowDrag.Start(hwnd, path);
-        if (hr < 0)
-        {
-            DiagnosticLog.Warn("Viewer", ViewerText.DragFailed(name, $"0x{hr:X8}"));
-            return;
-        }
-
-        DiagnosticLog.Info("Viewer", hr == DragDropDropped && (effect & DropEffectCopy) != 0 ? $"Dragged {name} out: copied." : $"Dragged {name} out: nothing dropped.");
     }
 
     // The folder's slide show from the picture shown (2026-12-19, the picture folders' pane); one already running goes on from it.

@@ -1399,6 +1399,47 @@ public class MenuPaneTests : IDisposable
     }
 
     /// <summary>
+    /// <see cref="MenuPage.SideAtList"/> (2026-12-20, the user's ask: the picture's top in line with the list's first row): the column's first line is
+    /// beside the list's first row, the spacer row over it has none, and the column gets the rows from there; a status line in the spacer's place
+    /// moves nothing.
+    /// </summary>
+    [Fact]
+    public async Task ASideColumnAtTheList_StartsBesideItsFirstRow_AndAStatusMovesNothing()
+    {
+        _console.Profile.Width = 100;
+        _console.Profile.Height = 30;
+        using var pane = Pane();
+        pane.Show();
+        var menu = new MenuPane(pane, _keys);
+        var asked = new List<int>();
+        var page = Page("one", "two", "three") with
+        {
+            SideAtList = true,
+            Side = (row, width, count) =>
+            {
+                asked.Add(count);
+                return Enumerable.Range(0, count).Select(i => (IRenderable)new Text($"side {row}:{i} w{width}")).ToList();
+            },
+        };
+        Push(Keys.Enter);
+
+        Assert.Equal(new MenuPick(0, 0), await menu.PickAsync(page, 0, CancellationToken.None));
+
+        static string Beside(string list, string side) => list + new string(' ', 36 - TextCells.Width(list) + MenuPane.SideGap) + side + " w61";
+        Assert.Contains(Titled("Settings", 100) + "\n \n" + Beside("▸ one", "side 0:0") + "\n" + Beside("  two", "side 0:1") + "\n", Output);
+        Assert.Equal(MenuPane.SideMinRows - 1, asked[0]);   // SideMinRows under the title, less the spacer over the list
+        menu.Close();
+
+        asked.Clear();
+        menu.Notice("saved");
+        Push(Keys.Enter);
+        Assert.Equal(new MenuPick(0, 0), await menu.PickAsync(page, 0, CancellationToken.None));
+        Assert.Contains(Beside("▸ one", "side 0:0"), Output[Output.LastIndexOf("saved", StringComparison.Ordinal)..]);
+        Assert.All(asked, count => Assert.Equal(MenuPane.SideMinRows - 1, count));
+        menu.Close();
+    }
+
+    /// <summary>
     /// A double-click on what the side column shows (2026-12-20, <see cref="MenuPage.SideHit"/>, the user's ask) is a pick of its own, the row still the
     /// cursor's. One click, a second too late, one on the list first, a cell the page doesn't say and a page that says none are nothing: the Enter
     /// after them is what comes back. At 100 columns the list is 36 cells, so the column starts at 38; the strip is buffer row 100.

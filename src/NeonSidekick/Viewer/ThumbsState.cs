@@ -535,6 +535,35 @@ public sealed class ThumbsState
         return index;
     }
 
+    // Where a press that may become a drag was made (2026-12-20, the user's ask: a thumbnail dragged onto the terminal's line, as the viewer's picture is);
+    // null with none. Its own state beside PressedPath, which a double-click reads and which outlives the release.
+    private (int X, int Y)? _dragFrom;
+
+    /// <summary>Whether a press waits to become a drag (<see cref="ArmDrag"/>).</summary>
+    public bool DragArmed => _dragFrom is not null;
+
+    /// <summary>A press on a tile at (<paramref name="x"/>, <paramref name="y"/>) may become a drag of <see cref="PressedPath"/>; nothing when it hit none.</summary>
+    public void ArmDrag(int x, int y) => _dragFrom = PressedPath is null ? null : (x, y);
+
+    /// <summary>
+    /// The path to drag once a move to (<paramref name="x"/>, <paramref name="y"/>) leaves the system's drag rectangle around the press
+    /// (<see cref="ViewerState.PastDragThreshold"/>): <see cref="PressedPath"/>, once, the press ended; null before then or with none armed. The pressed
+    /// picture, never the tile now under the pointer: selecting can scroll a cut-off tile, and a folder's change can move the selection.
+    /// </summary>
+    public string? DragPast(int x, int y, int dragWidth, int dragHeight)
+    {
+        if (_dragFrom is not { } from || PressedPath is not { } path || !ViewerState.PastDragThreshold(x - from.X, y - from.Y, dragWidth, dragHeight))
+        {
+            return null;
+        }
+
+        _dragFrom = null;
+        return path;
+    }
+
+    /// <summary>The press is over (the release, a move without the button, the capture lost): no drag starts from it.</summary>
+    public void EndPress() => _dragFrom = null;
+
     /// <summary>The tile at <paramref name="index"/>'s picture square in client coordinates (its caption is under it, <see cref="CaptionHeight"/> tall).</summary>
     public (int X, int Y, int Side) TileRect(int index)
     {

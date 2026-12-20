@@ -220,6 +220,12 @@ public sealed class FakeBrowserWindow : IBrowserWindow
     /// <summary>How many times <see cref="CloseAsUser"/> was called.</summary>
     public int UserCloses { get; private set; }
 
+    /// <summary>Run as a user's close goes through, as the real window writes its place while closing (2026-12-20, <c>/window reset</c>'s order).</summary>
+    public Action? OnUserClose { get; set; }
+
+    /// <summary>How many times <see cref="WaitEnded"/> was called (2026-12-20).</summary>
+    public int EndWaits { get; private set; }
+
     public BrowserCloseOutcome CloseAsUser()
     {
         UserCloses++;
@@ -227,9 +233,16 @@ public sealed class FakeBrowserWindow : IBrowserWindow
         if (outcome == BrowserCloseOutcome.Closing)
         {
             EndVisit();
+            OnUserClose?.Invoke();
         }
 
         return outcome;
+    }
+
+    public bool WaitEnded(TimeSpan timeout)
+    {
+        EndWaits++;
+        return true;
     }
 
     public Task<string?> ClearAsync(BrowserClear kind)

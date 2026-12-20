@@ -62,6 +62,12 @@ public interface IBrowserWindow
     BrowserCloseOutcome CloseAsUser();
 
     /// <summary>
+    /// Waits up to <paramref name="timeout"/> for a close <see cref="CloseAsUser"/> began to end, the window's place written (2026-12-20, <c>/window
+    /// reset</c>: it clears the places after the closes, which only post theirs); true when it has, or with no window. No default body, as above.
+    /// </summary>
+    bool WaitEnded(TimeSpan timeout);
+
+    /// <summary>
     /// The loaded profile's browser data cleared (<c>/browser clear history|all</c>, later on 2026-10-13): the history (and the window's
     /// own list of visits) or everything its profile keeps. With no window open one is started hidden for it and closed after. Null when
     /// done, else why not: no window could be had, a bot check waits in it, the runtime refused.

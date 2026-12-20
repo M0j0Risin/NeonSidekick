@@ -87,6 +87,16 @@ public partial class SidekickAppTests
         Assert.Contains("[error] " + HuggingFace.HfText.NotHeadlessError, output);
     }
 
+    [Theory]
+    [InlineData("/tangent\n")]
+    [InlineData("/tangent Side trip\n")]
+    public async Task Headless_Tangent_IsTheScreensAlone(string typed)
+    {
+        // 2026-12-20: headless keeps one conversation; the line never reaches the model as text.
+        string output = await Headless(typed, exitCode: 4);
+        Assert.Contains("[error] " + TangentText.NotHeadlessError, output);
+    }
+
     /// <summary>Headless <c>/downloads</c> prints the list, <c>clear</c> takes the finished rows off (2026-12-07).</summary>
     [Fact]
     public async Task Headless_Downloads_PrintsTheList_AndClears()

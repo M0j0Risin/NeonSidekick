@@ -12,8 +12,15 @@ namespace NeonSidekick.App;
 /// </summary>
 internal sealed class PicturePane : IDisposable
 {
-    /// <summary>The rows the preview asks for under the strip, the band's among them, and the most its picture takes: a square one is about 40 pixels a side.</summary>
-    public const int PreviewRows = 20;
+    /// <summary>
+    /// The rows the preview column asks for (<see cref="MenuPage.SideRows"/>): every row the pane may have, <c>Menus max height</c> and the window capping it
+    /// (2026-12-20, the user's ask: a portrait picture stopped at 20 rows with the pane twice that; 20 was both the ask and the most it took until then). The
+    /// pane opens at that height for a short list too, so the picture doesn't shrink as a filter narrows the list.
+    /// </summary>
+    public const int SideRows = 1000;
+
+    /// <summary>The fewest rows the picture is drawn in: a shorter column shows nothing and reads nothing (2026-12-20, the user's call), as a narrow window does.</summary>
+    public const int MinPreviewRows = 4;
 
     private readonly MenuPane _pane;
     private readonly PicturePreviews _previews;
@@ -97,15 +104,16 @@ internal sealed class PicturePane : IDisposable
     /// <summary>The side column for the row it is drawn beside, so opening, a tab, a filter, a resize and an arrow key all ask for its picture one way. Null: no picture there.</summary>
     public IReadOnlyList<IRenderable> Preview(string? path, int width, int rows)
     {
-        if (path is null)
+        if (path is null || rows < MinPreviewRows)
         {
             _previews.Leave();
             _drawn = PicturePreview.Reading;
             return [];
         }
 
-        // A box of PreviewRows at most: a status line coming and going under a long list must not ask for another size each time.
-        var preview = _drawn = _previews.Get(path, width, Math.Clamp(rows, 1, PreviewRows));
+        // Every row the column has, no cap since 2026-12-20: the column starts at the list's first row (MenuPage.SideAtList) and is padded to the pane's room,
+        // so a status line coming and going, or a filter narrowing the list, asks for no other size; the window, the bars and Menus max height do.
+        var preview = _drawn = _previews.Get(path, width, rows);
         return preview.State switch
         {
             PreviewState.Missing => [new Markup(Theme.DimMarkup(FavoritesText.PreviewMissing))],

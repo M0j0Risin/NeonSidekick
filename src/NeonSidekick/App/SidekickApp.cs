@@ -205,6 +205,9 @@ public sealed partial class SidekickApp
     private readonly Action<string>? _moveViewer;
     private readonly Func<bool>? _closeThumbs;
 
+    /// <summary>The app's own windows closed, how many were open (2026-12-20, <c>/window reset</c>); null in tests and where there are none.</summary>
+    private readonly Func<int>? _closeWindows;
+
     // The interactive screen while it runs (2026-09-28): the viewer's keys reach its strip through ViewerBrowsed.
     private volatile ChatScreen? _screen;
     private readonly string _externalSkills;
@@ -309,6 +312,7 @@ public sealed partial class SidekickApp
         Action<string>? showInViewer = null,
         Action<string>? moveViewer = null,
         Func<bool>? closeThumbs = null,
+        Func<int>? closeWindows = null,
         Action<Shell.ProcessSession, Viewer.ProcessWindowActs>? openProcessWindow = null,
         Action<Docker.DockerLogSource>? openDockerLogWindow = null,
         Func<bool>? closeDockerLogWindow = null,
@@ -378,6 +382,7 @@ public sealed partial class SidekickApp
         _showInViewer = showInViewer;
         _moveViewer = moveViewer;
         _closeThumbs = closeThumbs;
+        _closeWindows = closeWindows;
         // The screen (2026-10-04): GDI in the app on Windows, a fake in tests, none elsewhere.
         _screenSystem = screenSystem;
         _hotkeyProbe = hotkeyProbe;
@@ -2249,6 +2254,13 @@ public sealed partial class SidekickApp
                 if (LineParse(text) is (SlashCommand.WebUi, _))
                 {
                     await HeadlessLineAsync("[error] " + WebUi.WebUiText.NotHeadlessError).ConfigureAwait(false);
+                    continue;
+                }
+
+                // /tangent (2026-12-20): headless keeps one conversation.
+                if (LineParse(text) is (SlashCommand.Tangent, _))
+                {
+                    await HeadlessLineAsync("[error] " + TangentText.NotHeadlessError).ConfigureAwait(false);
                     continue;
                 }
 
@@ -4556,7 +4568,7 @@ public sealed partial class SidekickApp
         // on the row and hands it back to the terminal otherwise, so the terminal's own selection
         // and right-click copy work whenever there is nothing to click into.
         var mouse = _input as IMouseInput;
-        var screen = new ChatScreen(_console, _settings, () => EffectiveSettings, OverriddenBy, session, speech, new KeySource(_input ?? _console.Input), voice, PersonaFile.OpenInEditor, RenderScreen, _time, _geometry, _clipboard, mouse is null ? null : mouse.Capture, _copyToClipboard, clipboardImage: _clipboardImage, web: _web, setTitle: _setTitle, externalSkills: _externalSkills, holdWheel: mouse is null ? null : mouse.HoldWheel, splash: SplashImages.Source, editDraft: PersonaFile.EditAndWaitAsync, mcp: mcp, environment: _environment.System, logFile: _options.LogPath is { } logPath ? Path.GetFullPath(logPath) : null, comfyClient: _comfyClient, openImage: PersonaFile.OpenImage, claude: _claude, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, haClient: _haClient, haWire: _haWire, printSpooler: _printSpooler, perfSource: _perfSource, frames: _frames, dockerClient: _dockerClient, camera: _camera, liveView: _liveView, showShot: _showShot, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? PersonaFile.OpenTerminal : null, openCode: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? PersonaFile.OpenCode : null, screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, moveViewer: _moveViewer, closeThumbs: _closeThumbs, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, recycleBin: _recycleBin, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: _joinedDomain, tonePlayback: _playbackFactory, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, checkpoints: _checkpoints, tailscaleServe: _tailscaleServe, updater: _updater?.Invoke(), midiSystem: _midiSystem, shellContainer: _shellContainer, locateClaude: LocateClaude);
+        var screen = new ChatScreen(_console, _settings, () => EffectiveSettings, OverriddenBy, session, speech, new KeySource(_input ?? _console.Input), voice, PersonaFile.OpenInEditor, RenderScreen, _time, _geometry, _clipboard, mouse is null ? null : mouse.Capture, _copyToClipboard, clipboardImage: _clipboardImage, web: _web, setTitle: _setTitle, externalSkills: _externalSkills, holdWheel: mouse is null ? null : mouse.HoldWheel, splash: SplashImages.Source, editDraft: PersonaFile.EditAndWaitAsync, mcp: mcp, environment: _environment.System, logFile: _options.LogPath is { } logPath ? Path.GetFullPath(logPath) : null, comfyClient: _comfyClient, openImage: PersonaFile.OpenImage, claude: _claude, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, haClient: _haClient, haWire: _haWire, printSpooler: _printSpooler, perfSource: _perfSource, frames: _frames, dockerClient: _dockerClient, camera: _camera, liveView: _liveView, showShot: _showShot, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? PersonaFile.OpenTerminal : null, openCode: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? PersonaFile.OpenCode : null, screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, moveViewer: _moveViewer, closeThumbs: _closeThumbs, closeWindows: _closeWindows, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, recycleBin: _recycleBin, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: _joinedDomain, tonePlayback: _playbackFactory, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, checkpoints: _checkpoints, tailscaleServe: _tailscaleServe, updater: _updater?.Invoke(), midiSystem: _midiSystem, shellContainer: _shellContainer, locateClaude: LocateClaude);
         if (mouse is not null)
         {
             mouse.ModeChanged = screen.FlushConsole;

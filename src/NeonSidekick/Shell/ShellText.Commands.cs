@@ -57,13 +57,16 @@ public static partial class ShellText
     public const string ReadFoldersWord = "readfolders";
 
     /// <summary>
-    /// The words after <c>/shell</c>, in completion's order. Pinned. <see cref="ReadFoldersWord"/> after isolation since 2026-12-03 (plan
-    /// reactive-taco item #2), offered only where read folders exist (Windows with the isolation backend).
+    /// The words after <c>/shell</c>, in completion's order. Pinned. <see cref="ReadFoldersWord"/> left them on 2026-12-20 for
+    /// <see cref="IsolationWords"/> (the user's ask: <c>/shell isolation readfolders</c>).
     /// </summary>
-    public static readonly string[] SubWords = [DoctorWord, CheckWord, EnvWord, IsolationWord, ReadFoldersWord, PolicyWord, PoliceWord];
+    public static readonly string[] SubWords = [DoctorWord, CheckWord, EnvWord, IsolationWord, PolicyWord, PoliceWord];
 
-    /// <summary><c>/shell isolation</c>'s words after it, in completion's order.</summary>
-    public static readonly string[] IsolationWords = ["on", "off", NetworkWord, PurgeWord];
+    /// <summary>
+    /// <c>/shell isolation</c>'s words after it, in completion's order (the help's): <see cref="ReadFoldersWord"/> since 2026-12-20, offered only where
+    /// read folders exist (Windows with the isolation backend), and <see cref="PurgeWord"/> only where a container can.
+    /// </summary>
+    public static readonly string[] IsolationWords = ["on", "off", ReadFoldersWord, NetworkWord, PurgeWord];
 
     /// <summary><c>/shell police</c>'s words after it: <c>off</c>, <c>patrol</c>, <c>detective</c> (2026-12-02, the user's names: the police row's three values).</summary>
     public static readonly string[] PoliceWords = [PoliceOff, PolicePatrol, PoliceDetective];
@@ -112,8 +115,7 @@ public static partial class ShellText
         DoctorWord => "isolation status, tools and probes",
         CheckWord => "a dry run through the shell's guards",
         EnvWord => "what a shell command's environment holds",
-        IsolationWord => "Shell isolation: on, off, network or purge",
-        ReadFoldersWord => "Shell isolation read folders: add one",
+        IsolationWord => "Shell isolation: on, off, read folders, network or purge",   // read folders since 2026-12-20 (its word moved under isolation)
         PolicyWord => "Shell policy: off, ask or yolo",
         PoliceWord => "Shell police: off, patrol or detective, or what it checks",
         _ => "",
@@ -123,6 +125,7 @@ public static partial class ShellText
     public static string DescribeValue(string word, string value) => (word, value) switch
     {
         (IsolationWord, PurgeWord) => "remove the profile's container and its caches",
+        (IsolationWord, ReadFoldersWord) => "Shell isolation read folders: add one",   // a word of its own until 2026-12-20
         (IsolationWord, NetworkWord) => "Shell isolation network: none, internet, lan or both",
         (PolicyWord, "off") => "no shell commands",
         (PolicyWord, "ask") => "ask before a command not on the allowed list",
@@ -148,11 +151,11 @@ public static partial class ShellText
     public const string PoliceLandingLine = Word + " " + PoliceWord;
 
     /// <summary>
-    /// The line the doctor's <c>+</c> note runs (2026-12-03, plan reactive-taco item #2): <c>/shell readfolders &lt;folder&gt;</c>, the folder in
-    /// quotes when it holds a blank (the add step unquotes it as the slot unquotes a paste). Pure.
+    /// The line the doctor's <c>+</c> note runs (2026-12-03, plan reactive-taco item #2): <c>/shell isolation readfolders &lt;folder&gt;</c> (under
+    /// isolation since 2026-12-20), the folder in quotes when it holds a blank (the add step unquotes it as the slot unquotes a paste). Pure.
     /// </summary>
     public static string ReadFoldersLine(string folder) =>
-        Word + " " + ReadFoldersWord + " " + (folder.Contains(' ', StringComparison.Ordinal) ? "\"" + folder + "\"" : folder);
+        Word + " " + IsolationWord + " " + ReadFoldersWord + " " + (folder.Contains(' ', StringComparison.Ordinal) ? "\"" + folder + "\"" : folder);
 
     /// <summary>The line the toolbar's isolation item runs on a double-click (the upper rule's 🫧 until 2026-12-02): lands on <c>Shell › Isolation</c>. Pinned.</summary>
     public const string IsolationLandingLine = Word + " " + IsolationWord;
@@ -173,11 +176,11 @@ public static partial class ShellText
     public const string WebWorks = "/shell doctor, /shell check <line> or /shell env";
 
     /// <summary>A word no form takes. Pinned.</summary>
-    public const string Usage = "/shell takes doctor [" + TryFlag + "], check <line>, env, isolation [on|off|purge|network [none|internet|lan|both]], readfolders [<folder>], policy [off|ask|yolo], police ["
+    public const string Usage = "/shell takes doctor [" + TryFlag + "], check <line>, env, isolation [on|off|purge|readfolders [<folder>]|network [none|internet|lan|both]], policy [off|ask|yolo], police ["
         + PoliceOff + "|" + PolicePatrol + "|" + PoliceDetective + "] or police " + JurisdictionForms + " on|off, or nothing for the Shell tab.";   // the police's words since 2026-12-03 (the review's #12); --try and the jurisdiction 2026-12-04
 
     /// <summary><c>/shell isolation</c> with a word it doesn't take. Pinned.</summary>
-    public const string IsolationUsage = "/shell isolation takes on, off, network or purge, or nothing for its row.";
+    public const string IsolationUsage = "/shell isolation takes on, off, readfolders [<folder>], network or purge, or nothing for its row.";   // readfolders 2026-12-20
 
     /// <summary><c>/shell isolation network</c> with a word it doesn't take (2026-12-09, Item #1). Pinned.</summary>
     public const string IsolationNetworkUsage = "/shell isolation network takes none, internet, lan or both, or nothing for its row.";
@@ -303,13 +306,13 @@ public static partial class ShellText
         $"headless can't change the shell's guards; start it with {variable} set, or use the interactive screen.";
 
     /// <summary>
-    /// Headless, for <c>/shell readfolders &lt;folder&gt;</c> (2026-12-03, plan reactive-taco item #2): headless never loosens a guard, and read
+    /// Headless, for <c>/shell isolation readfolders &lt;folder&gt;</c> (2026-12-03, plan reactive-taco item #2): headless never loosens a guard, and read
     /// folders have no variable. Pinned.
     /// </summary>
     public const string HeadlessReadFolderError = "adding a read folder asks a yes on the interactive screen; headless runs /shell doctor, check and env.";
 
     /// <summary>
-    /// <c>/shell readfolders</c> on a Mac (2026-12-03, plan reactive-taco item #2): Seatbelt reads any folder but the denied ones, so there is
+    /// <c>/shell isolation readfolders</c> on a Mac (2026-12-03, plan reactive-taco item #2): Seatbelt reads any folder but the denied ones, so there is
     /// nothing to add (never "needs Windows"). Pinned.
     /// </summary>
     public const string ReadFoldersMacNotice = "Shell › Isolation read folders aren't used here: isolated commands may read any folder but the app's own and the credential folders.";

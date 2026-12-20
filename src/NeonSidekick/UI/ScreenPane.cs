@@ -336,6 +336,14 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     private string? _floorMenuHeight;
     private int _visitHolds;
 
+    // HoldVisit(keepShown: true) (2026-12-20, the user's ask: /webui's reset question dropped the tall pane to a short yes/no and threw it back up):
+    // how many such holds stand; whether _overlay is a closed pane left drawn under them (kept: not open, so it takes no key, no chord and no
+    // dismissal, and no pane opened over it hands it back); and the overlay the outermost one took over when it began over an open pane (/settings
+    // under Alt+W), handed back at its end with RestoreOverlay.
+    private int _keepHolds;
+    private bool _keptShown;
+    private OverlayMark _heldMark;
+
     // The overlay the last draw put on the screen (Draw is the only writer): the cursor's depth
     // is a fact about what is drawn, and a shape change lifts from the OLD shape before it draws
     // the new one — ShowOverlay and CloseOverlay set _overlay before the lift [scar 2026-09-13].
@@ -745,6 +753,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         DismissedByChord = dismissed && byChord;
     }
 
+    /// <summary>Under the lock: a pane is open, not a closed one a held visit keeps drawn (2026-12-20).</summary>
+    private bool PaneOpenLocked => _overlay is not null && !_keptShown;
+
     /// <summary>Raises <see cref="Dismissed"/>; nothing without an overlay to dismiss.</summary>
     public void Dismiss()
     {
@@ -755,7 +766,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
         lock (_gate)
         {
-            if (_overlay is not null)
+            if (PaneOpenLocked)
             {
                 SetDismissed(true);
             }
@@ -779,7 +790,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
         lock (_gate)
         {
-            if (_overlay is not null)
+            if (PaneOpenLocked)
             {
                 SetDismissed(true);
                 _dismissHit = hit;
@@ -882,7 +893,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
         lock (_gate)
         {
-            if (_overlay is null)
+            if (!PaneOpenLocked)
             {
                 return true;
             }
@@ -2542,14 +2553,14 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         }
     }
 
-    /// <summary>An overlay is on the pane in place of the input row.</summary>
+    /// <summary>An overlay is on the pane in place of the input row; a closed one a held visit keeps drawn isn't (2026-12-20).</summary>
     public bool OverlayOpen
     {
         get
         {
             lock (_gate)
             {
-                return _overlay is not null;
+                return PaneOpenLocked;
             }
         }
     }
@@ -4756,6 +4767,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             }
 
             _overlay = new Overlay(content, hint, input, close, aim);
+            _keptShown = false;
             _dismissHit = null;
             HideHoverLocked();
             Redraw();
@@ -4772,12 +4784,28 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
         lock (_gate)
         {
-            SetDismissed(false);
+            // Under a keepShown hold a chord's dismissal outlives the close (2026-12-20), so the visit's loop backs out and the hold's end passes it
+            // on; a double-click's closes this pane alone, as ever.
+            if (!(_keepHolds > 0 && DismissedByChord))
+            {
+                SetDismissed(false);
+            }
+
             if (_visitHolds > 0)
             {
                 // A held visit (2026-11-29, the user's ask): the height, the Hints bar's row and the drawn rows stay for the pane
-                // the visit opens next; the hold's end is the natural redraw.
-                _overlay = null;
+                // the visit opens next; the hold's end is the natural redraw. Under a keepShown hold (2026-12-20) the pane stays drawn too,
+                // without its aim, so a notice written meanwhile draws above it and not over a bare input line.
+                if (_keepHolds > 0 && _overlay is { } shown)
+                {
+                    _overlay = shown with { Aim = null };
+                    _keptShown = true;
+                }
+                else
+                {
+                    _overlay = null;
+                }
+
                 _hoverTarget = null;
                 return;
             }
@@ -4805,8 +4833,16 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// visit is padded to its tallest. A change of the window's height or of Menus max height still sets it afresh. Nested holds share
     /// the outer one. Disposing ends it: the floor dropped, the Hints bar free to collapse, and the input line drawn when nothing is on
     /// show. Disabled: a hold that does nothing.
+    /// <para>
+    /// With <paramref name="keepShown"/> (2026-12-20, the user's ask: <c>/webui</c>'s reset question opened short and its answer threw the pane back
+    /// up; <c>/webui</c> writes a notice and asks Tailscale or restarts its server between panes): a closed pane also stays drawn, kept, not open
+    /// (<see cref="OverlayOpen"/> false, <see cref="CurrentOverlay"/> none, no dismissal or chord reaches it). Begun over an open pane (<c>/settings</c>
+    /// under Alt+W) it takes that pane's mark and keeps it, so the visit's own closes keep its height, and its end hands the pane back
+    /// (<see cref="RestoreOverlay"/>) at its own height; with no mark the kept pane goes and the input line is drawn, a chord's dismissal cleared once
+    /// nothing is left to pass it to. Nested: the kept pane goes with the last keepShown hold, the height with the outermost hold.
+    /// </para>
     /// </summary>
-    public IDisposable HoldVisit()
+    public IDisposable HoldVisit(bool keepShown = false)
     {
         if (!Enabled)
         {
@@ -4816,36 +4852,73 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         lock (_gate)
         {
             _visitHolds++;
+            if (keepShown && _keepHolds++ == 0 && _overlay is { } shown && !_keptShown)
+            {
+                _heldMark = new OverlayMark(shown, _paneFloor, _floorMenuHeight, Height);
+                _keptShown = true;
+            }
         }
 
-        return new VisitHold(this);
+        return new VisitHold(this, keepShown);
     }
 
-    private void EndVisitHold()
+    private void EndVisitHold(bool keepShown)
     {
         lock (_gate)
         {
-            if (_visitHolds == 0 || --_visitHolds > 0)
+            if (_visitHolds == 0)
             {
+                return;
+            }
+
+            OverlayMark handBack = default;
+            if (keepShown && _keepHolds > 0 && --_keepHolds == 0)
+            {
+                handBack = _heldMark;
+                _heldMark = default;
+                if (_keptShown)
+                {
+                    _overlay = null;
+                    _keptShown = false;
+                    _hoverTarget = null;
+                }
+
+                if (!handBack.IsSome && DismissedByChord)
+                {
+                    SetDismissed(false);   // nothing under the visit to pass the chord on to: the screen runs it (TakeDismissChord)
+                }
+            }
+
+            if (--_visitHolds > 0)
+            {
+                if (handBack.IsSome)
+                {
+                    RestoreOverlay(handBack);
+                }
+
                 return;
             }
 
             _paneFloor = 0;
             _floorMenuHeight = null;
             _hintsCollapseDue = true;
-            if (_overlay is null)
+            if (handBack.IsSome)
+            {
+                RestoreOverlay(handBack);   // the pane the visit began over, at its own height; a chord's dismissal passes on to it
+            }
+            else if (_overlay is null)
             {
                 Redraw();
             }
         }
     }
 
-    private sealed class VisitHold(ScreenPane? pane) : IDisposable
+    private sealed class VisitHold(ScreenPane? pane, bool keepShown = false) : IDisposable
     {
         public static readonly VisitHold None = new(null);
         private ScreenPane? _pane = pane;
 
-        public void Dispose() => Interlocked.Exchange(ref _pane, null)?.EndVisitHold();
+        public void Dispose() => Interlocked.Exchange(ref _pane, null)?.EndVisitHold(keepShown);
     }
 
     /// <summary>
@@ -4863,7 +4936,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
             lock (_gate)
             {
-                return _overlay is { } shown ? new OverlayMark(shown, _paneFloor, _floorMenuHeight, Height) : default;
+                return PaneOpenLocked ? new OverlayMark(_overlay!, _paneFloor, _floorMenuHeight, Height) : default;
             }
         }
     }
@@ -4898,6 +4971,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             }
 
             _overlay = (Overlay)mark.Shown!;
+            _keptShown = false;
             HideHoverLocked();
             bool same = mark.Height == Height;
             _paneFloor = same ? mark.Floor : 0;
@@ -5439,6 +5513,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                     }
 
                     _overlay = null;
+                    _keptShown = false;
                     _hoverTarget = null;
                     _overlayRows = 0;
                     _drawnOverlay = false;

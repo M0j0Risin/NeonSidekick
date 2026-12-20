@@ -203,6 +203,44 @@ public sealed class ThumbsTests
         Assert.Null(state.PressedPath);
     }
 
+    /// <summary>
+    /// A pressed thumbnail dragged out (2026-12-20, the user's ask: onto the terminal's line, as from the viewer): a move inside the system's drag
+    /// rectangle is no drag, one past it gives the pressed path once; a press between the tiles, an unarmed press (a double-click's second) and a
+    /// released one give none; a tile that scrolled from under the pointer after the press still gives its own path.
+    /// </summary>
+    [Fact]
+    public void DragPast_GivesThePressedPathOnce_PastTheThreshold()
+    {
+        const int Drag = 4;   // SM_CXDRAG's usual 4 pixels: past 2 either way
+        var state = Grid(400);
+        state.ScrollTo(state.PitchY / 2);
+        int cut = state.Visible().Last;
+        var (x, y, _) = state.TileRect(cut);
+        int spotX = x + 1, spotY = state.ClientHeight - 1;
+        string pressed = state.Entries[cut].Path;
+
+        Assert.Equal(cut, state.Press(spotX, spotY));
+        state.ArmDrag(spotX, spotY);
+        state.SelectIndex(cut);   // scrolls the cut tile into view, another under the pointer
+        Assert.True(state.DragArmed);
+        Assert.Null(state.DragPast(spotX + 2, spotY - 2, Drag, Drag));   // inside the rectangle
+        Assert.Equal(pressed, state.DragPast(spotX + 3, spotY, Drag, Drag));
+        Assert.False(state.DragArmed);
+        Assert.Null(state.DragPast(spotX + 30, spotY, Drag, Drag));   // once
+
+        state.Press(spotX, spotY);
+        Assert.Null(state.DragPast(spotX + 30, spotY, Drag, Drag));   // pressed but not armed: a double-click's second press
+
+        state.ArmDrag(spotX, spotY);
+        state.EndPress();   // the release
+        Assert.Null(state.DragPast(spotX + 30, spotY, Drag, Drag));
+
+        Assert.Null(state.Press(0, 0));   // the margin
+        state.ArmDrag(0, 0);
+        Assert.False(state.DragArmed);
+        Assert.Null(state.DragPast(30, 30, Drag, Drag));
+    }
+
     [Fact]
     public void Keys_MoveTheSelection_ByTilesRowsAndPages()
     {

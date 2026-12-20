@@ -100,7 +100,7 @@ public static class WebCommands
         SlashCommand.Code,   // 2026-12-14: /code audit and /code init live under it (the bare word and a path are an editor at the PC)
         SlashCommand.Plan, SlashCommand.CodeAudit, SlashCommand.ProjectInit, SlashCommand.VaultInit, SlashCommand.Process, SlashCommand.Learn, SlashCommand.Imagine, SlashCommand.Comfy, SlashCommand.HomeAssistant,
         SlashCommand.Docker, SlashCommand.EventLog, SlashCommand.Net, SlashCommand.Services, SlashCommand.Tasks, SlashCommand.Ad, SlashCommand.Monitor, SlashCommand.Camera, SlashCommand.Screen, SlashCommand.Shopping, SlashCommand.Print, SlashCommand.Pdf, SlashCommand.Docx,
-        SlashCommand.Rename, SlashCommand.Claude, SlashCommand.Advisor, SlashCommand.Bench, SlashCommand.Avatar, SlashCommand.Loop,
+        SlashCommand.Rename, SlashCommand.Tangent, SlashCommand.Claude, SlashCommand.Advisor, SlashCommand.Bench, SlashCommand.Avatar, SlashCommand.Loop,
         SlashCommand.Shell,   // 2026-12-01: doctor, check and env alone; the forms that change the guards are the PC's
         SlashCommand.MsgClear, SlashCommand.Mark,   // /mark (2026-10-18): the PC's rules, set from the page too
         SlashCommand.Private,   // 2026-11-25: the private-conversations plan, its yes and its pictures question raced on the page and the PC
@@ -225,6 +225,7 @@ public static class WebCommands
             SlashCommand.Print => text.Length == 0 || Is(text, PrintText.PrintersWord) ? WebCommandVerdict.List : WebCommandVerdict.Run,
             SlashCommand.Avatar => Emojis.AvatarCommand.ParseLine(args).Verb is Emojis.AvatarVerb.Set or Emojis.AvatarVerb.Clear ? WebCommandVerdict.Run : Pane(word, "/avatar <emoji>|clear"),
             SlashCommand.Rename => text.Length > 0 ? WebCommandVerdict.Run : Pane(word, "/rename <name>"),
+            SlashCommand.Tangent => WebCommandVerdict.Run,   // 2026-12-20: its refusals and notice land on the page
             // /ask (2026-11-29) as /tts and /voice: from a phone a flip is a guess, so the page says which.
             SlashCommand.Tts or SlashCommand.Voice or SlashCommand.Ask => Is(text, "on") || Is(text, "off") ? WebCommandVerdict.Run : Pane(word, word + " on|off"),
             // /memory remember <text> (2026-11-20, /remember folded in) runs as /remember did, its usage error too.

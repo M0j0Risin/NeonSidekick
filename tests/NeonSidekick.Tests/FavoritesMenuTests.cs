@@ -387,6 +387,36 @@ public sealed class FavoritesMenuTests : IDisposable
         Assert.Equal(2, _store.Snapshot().Count);
     }
 
+    /// <summary>
+    /// The picture's top in line with the list's first row (2026-12-20, the user's ask), on All and on a category whose note stands over its list, where a
+    /// status line drawn over the list moves nothing either.
+    /// </summary>
+    [Fact]
+    public async Task ThePreview_StartsAtTheListsFirstRow_UnderACategorysNote()
+    {
+        _console.Profile.Height = 55;
+        Picture("a.png", 200, "pets");
+        Assert.Equal(FavoriteOutcome.Done, _store.SetCategoryNote("pets", "The neighbors' cats and our dog."));
+        var tops = new List<(int Picture, int Cursor)>();
+        void Record()
+        {
+            string[] lines = LastPage.Split('\n');
+            tops.Add((Array.FindIndex(lines, l => l.Contains('▀', StringComparison.Ordinal)), Array.FindIndex(lines, l => l.Contains("▸ ", StringComparison.Ordinal))));
+        }
+
+        Steps(
+            () => _time.Advance(PicturePreviews.Rest),
+            () => { Record(); _input.Push(Keys.Right); },   // pets: its note over the list
+            () => _time.Advance(PicturePreviews.Rest),   // the note leaves the picture fewer rows: read again at that size
+            () => { Record(); _input.Push(Keys.Escape); });
+
+        Assert.Null(await ShowAsync(Menu()));
+
+        Assert.Equal(2, tops.Count);
+        Assert.All(tops, t => Assert.Equal(t.Cursor, t.Picture));
+        Assert.True(tops[1].Cursor > tops[0].Cursor, string.Join(",", tops));   // the note took rows, and the picture moved down with the list
+    }
+
     // ── The file browser (2026-12-20, the user's ask) ──
 
     /// <summary>Show in Explorer (Finder on a Mac): the key, the more page's row and the picture's action each hand over the highlighted one, and the pane stays; a failure is said.</summary>

@@ -4557,7 +4557,7 @@ internal sealed partial class SettingsMenu
     public static string RemoveReadFolderQuestion(string folder) => $"Remove {folder} from the read folders? Isolated commands can no longer read it.";
 
     /// <summary>
-    /// The yes/no before <c>/shell readfolders &lt;folder&gt;</c> adds one (2026-12-03, plan reactive-taco item #2: the doctor's <c>+</c> note),
+    /// The yes/no before <c>/shell isolation readfolders &lt;folder&gt;</c> adds one (2026-12-03, plan reactive-taco item #2: the doctor's <c>+</c> note),
     /// <see cref="RemoveReadFolderQuestion"/>'s twin. Pinned.
     /// </summary>
     public static string AddReadFolderQuestion(string folder) => $"Add {folder} to the read folders? Isolated commands can then read and run programs from it.";
@@ -11762,7 +11762,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The read folders' add step (2026-12-03, plan reactive-taco item #2: shared by the list's add slot and <c>/shell readfolders &lt;folder&gt;</c>,
+    /// The read folders' add step (2026-12-03, plan reactive-taco item #2: shared by the list's add slot and <c>/shell isolation readfolders &lt;folder&gt;</c>,
     /// which the doctor's <c>+</c> note runs): <paramref name="typed"/> unquoted as a paste is, made full when it is fully qualified (a relative
     /// entry kept as typed), then refused as a duplicate (case ignored) or by <see cref="Shell.ShellContainment.ReadFolderReason"/> (the
     /// icacls line on its own row for one that needs an administrator), else saved; each with its notice to <paramref name="sink"/>. Whether it

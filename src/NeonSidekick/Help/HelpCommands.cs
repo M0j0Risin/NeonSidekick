@@ -567,7 +567,7 @@ public static class HelpCommands
             new("/shell check [--shell <shell>] <command>", "A dry run of a shell line through the shell police, *Shell policy* and *Shell › Isolation*, in the order a real command meets them, with the outcome: would run, would ask you, or refused. Nothing runs or is saved."),
             new("/shell env", "Show what a shell command's environment holds: the app's secret variables it never gets (names only), the ones the app sets, and while *Shell › Isolation* is on the folders isolation points them at."),
             new("/shell isolation [on|off]", "Turn *Shell › Isolation* on or off; turning it on says what it does to the working directory's permissions. Alone, it opens the tools pane on that row, where Enter shows its status. Under a reply it waits for the reply."),
-            new("/shell readfolders [<folder>]", "Alone, opens the tools pane on *Shell › Isolation read folders*. With a folder, asks, adds it and runs `/shell doctor` again. Under a reply it waits for the reply. Windows only."),
+            new("/shell isolation readfolders [<folder>]", "Alone, opens the tools pane on *Shell › Isolation read folders*. With a folder, asks, adds it and runs `/shell doctor` again. Under a reply it waits for the reply. Windows only."),
             new("/shell isolation network [none|internet|lan|both]", "Set *Shell › Isolation network*, what an isolated command may reach: 🧱 none, 🌍 internet, 🏡 lan or 🌉 both. No question asked. Alone, it opens the tools pane on that row. Under a reply it waits for the reply."),
             new("/shell isolation purge", "Remove the profile's isolation container and its caches after a yes naming the size; isolated background commands stop and the grants come out. The next isolated command makes a new one. Refused while another copy of the app uses it. Windows only."),
             new("/shell policy [off|ask|yolo]", "Set *Shell policy*; yolo asks first. Alone, it opens the tools pane on that row. The toolbar's 🚫, 🔒 and 🚀 run it."),
@@ -614,6 +614,10 @@ public static class HelpCommands
             new("/stt interrupt [on|off]", "Turn the wake-word interrupt during a spoken reply on or off (*STT interrupt*); it needs the wake word on."),
             new("/stt destination [chat|draft]", "Send what you say at once (`chat`), or put it on the input line to edit (`draft`) (*STT destination*); alone, pick one."),
             new("/stt pttkey [<key>]", "Set the key that records (*STT push-to-talk key*): `F1`-`F8`, `Insert`, `Home`, `End`, `PageUp` or `PageDown`; alone, pick one."),
+        ]),
+        new("/tangent",
+        [
+            new("/tangent [<name>]", "Keep the conversation so far as its own session and go on in a copy, named `<name>` or the title with *(tangent)*: two directions tried from one point (`/rewind` after it for an earlier one). The copy is a full session, kept until purged. Nothing is sent to the model. Files aren't copied: `/undo` and `/rewind files` in the copy reach only its own turns. Going private in the copy deletes the copy, never the original. Not in a private conversation or with *Session logging* off. Under a reply it waits for the reply. Not headless."),
         ]),
         new("/tasks",
         [
@@ -698,9 +702,9 @@ public static class HelpCommands
         [
             new("/view", "Open the working directory's own pictures (not its subfolders') in the picture pane: the list, newest first, with the highlighted picture beside it where the window is wide enough (a double-click on it opens it in the picture viewer). Enter on a picture offers its actions (view, thumbnails, show in the file browser, attach, copy to the working folder, ComfyUI input, favorite, delete). Attach (Alt+A) and ⋯ more's copy, pin, collage and album take the pictures listed, so typing a filter first narrows them; view (Alt+V), thumbs (Alt+T) and slide show (Alt+S) open the whole folder on the highlighted one and leave the pane open; Alt+E shows it in the file browser. Del deletes it after a yes (never a favorite). New pictures show as they arrive. Works while a reply runs: what needs the input line or your files waits for its end."),
             new("/view <image>|<folder>", "Open that folder, or the image's folder with the cursor on it, in the picture pane, as the bare `/view` does: a path in the working directory, or a full path in the profile's images folder. A PDF (`/view report.pdf`) opens in the Browser window's own PDF viewer instead, a copy of it that goes when the window closes; where the window can't take it, in its own program."),
-            new("/view <image>|<folder> --window", "Open an image in the picture viewer's window, or a folder there on its newest picture. The arrows or the mouse wheel step through the pictures, and a right-click opens the picture menu (show in the thumbnails, rotate, flip, color, resize, convert, shrink, copy the path, show in the file browser, attach, use as ComfyUI input, print, add to the splash images, delete; edits go where *Image › Edit mode* says). `--window` may be the first or last word. Works while a reply runs."),
+            new("/view <image>|<folder> --window", "Open an image in the picture viewer's window, or a folder there on its newest picture. The arrows or the mouse wheel step through the pictures, and a right-click opens the picture menu (show in the thumbnails, rotate, flip, color, resize, convert, shrink, copy the path, show in the file browser, attach, use as ComfyUI input, print, add to the splash images, delete; edits go where *Image › Edit mode* says). Drag the picture out to copy its file, or onto the terminal's line to attach it. `--window` may be the first or last word. Works while a reply runs."),
             new("/view <image> --chat", "Draw the image in the transcript instead; `--chat` may be the first or last word."),
-            new("/view <image>|<folder> --thumbs", "Open the folder (an image's folder, with the image selected) as thumbnails in a window of their own, in step with the picture viewer and the picture strip. A click selects a picture (an open viewer follows), a double-click or Enter opens it in the viewer, and the viewer's own moves select it here; new pictures go on the end, so nothing moves. + and − or Ctrl+wheel resize the tiles, F5 lists and fits again, and a right-click opens the picture menu. `--thumbs` may be the first or last word. Works while a reply runs."),
+            new("/view <image>|<folder> --thumbs", "Open the folder (an image's folder, with the image selected) as thumbnails in a window of their own, in step with the picture viewer and the picture strip. A click selects a picture (an open viewer follows), a double-click or Enter opens it in the viewer, and the viewer's own moves select it here; new pictures go on the end, so nothing moves. + and − or Ctrl+wheel resize the tiles, F5 lists and fits again, and a right-click opens the picture menu. Drag a thumbnail out to copy its file, or onto the terminal's line to attach it. `--thumbs` may be the first or last word. Works while a reply runs."),
             new("/view <video>", "Play a video file (MP4, M4V, MOV, WebM or MKV) as `/video <path>` does."),
         ]),
         new("/webui",
@@ -713,7 +717,8 @@ public static class HelpCommands
         ]),
         new("/window",
         [
-            new("/window", "Show the terminal window's width and height."),
+            new("/window [size]", "Show the terminal window's width and height."),
+            new("/window reset", "Close the app's own windows and forget where they were, so each opens where the system puts it next time. A Browser window holding a bot check stays. Under a reply it waits for the reply."),
         ]),
         new("/youtube",
         [

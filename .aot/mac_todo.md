@@ -170,6 +170,8 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] In Terminal and iTerm2 the cursor's highlight runs the pane's whole width in `/settings`, `/usage`, `/tree` and the `/` list, with no wrapped or leftover cells.
 - [ ] At 90 columns every pane's footer keeps its `Esc`.
 - [ ] Alt+D removes on `/prompts` (Option sent as Meta), and Del still does.
+- [ ] `/view <folder> --thumbs`: drag a thumbnail onto the terminal's line (its path is typed) and onto Finder (a copy; the original stays); a click, a double-click and a Control-click still behave as before.
+- [ ] Move the viewer, the thumbnails and the log window, then `/window reset`: all close, and each opens centered next time; the notice counts them. With the Browser window open it closes too and its sign-ins carry over.
 
 ## Later, out of this pass (2026-12-18, the user's call)
 

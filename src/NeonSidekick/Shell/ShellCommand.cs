@@ -48,11 +48,14 @@ public enum ShellVerb
     /// </summary>
     PoliceJurisdictionSet,
 
-    /// <summary>Bare <c>/shell readfolders</c>: lands on <i>Shell › Isolation read folders</i>' row (2026-12-03, plan reactive-taco item #2).</summary>
+    /// <summary>
+    /// Bare <c>/shell isolation readfolders</c>: lands on <i>Shell › Isolation read folders</i>' row (2026-12-03, plan reactive-taco item #2; under
+    /// <c>isolation</c> since 2026-12-20, the user's ask: it is isolation's setting).
+    /// </summary>
     ReadFoldersLand,
 
     /// <summary>
-    /// <c>/shell readfolders &lt;folder&gt;</c>: asks, adds the folder to <i>Shell › Isolation read folders</i> and runs the doctor again (2026-12-03,
+    /// <c>/shell isolation readfolders &lt;folder&gt;</c>: asks, adds the folder to <i>Shell › Isolation read folders</i> and runs the doctor again (2026-12-03,
     /// plan reactive-taco item #2: what the doctor's <c>+</c> note runs); the folder as typed, case kept, in <see cref="ShellCommandArgs.Value"/>.
     /// </summary>
     ReadFolderAdd,
@@ -125,7 +128,7 @@ public static class ShellCommand
             case ShellText.CheckWord:
                 return rest.Length == 0 ? Usage(ShellText.CheckUsage) : new ShellCommandArgs(ShellVerb.Check, rest);
             case ShellText.IsolationWord:
-                return value switch
+                return ReadFoldersForm(rest) ?? value switch
                 {
                     "" => new ShellCommandArgs(ShellVerb.IsolationLand),
                     "on" or "off" => new ShellCommandArgs(ShellVerb.IsolationSet, value),
@@ -144,14 +147,30 @@ public static class ShellCommand
                     ShellText.PoliceOnAlias => new ShellCommandArgs(ShellVerb.PoliceSet, ShellText.PolicePatrol),   // the old word (2026-12-02)   // strict: 2026-12-02
                     _ => PoliceJurisdictionForm(value),
                 };
-            case ShellText.ReadFoldersWord:
-                return rest.Length == 0 ? new ShellCommandArgs(ShellVerb.ReadFoldersLand) : new ShellCommandArgs(ShellVerb.ReadFolderAdd, rest);   // the folder's own case
             default:
                 return Usage(ShellText.Usage);
         }
     }
 
     private static ShellCommandArgs Usage(string line) => new(ShellVerb.Usage, line);
+
+    /// <summary>
+    /// <c>isolation readfolders [&lt;folder&gt;]</c> (2026-12-20, the user's ask: the setting is isolation's, so its command is too; a bare
+    /// <c>readfolders</c> after <c>/shell</c> is now the usage line, as earlier renames went): bare, the row's landing; with a folder, the add, the
+    /// folder as typed (its case kept, so <paramref name="rest"/> is the original text). Null when the first word isn't <c>readfolders</c>.
+    /// </summary>
+    private static ShellCommandArgs? ReadFoldersForm(string rest)
+    {
+        int blank = rest.IndexOfAny([' ', '\t']);
+        string word = blank < 0 ? rest : rest[..blank];
+        if (!string.Equals(word, ShellText.ReadFoldersWord, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        string folder = blank < 0 ? "" : rest[(blank + 1)..].Trim();
+        return folder.Length == 0 ? new ShellCommandArgs(ShellVerb.ReadFoldersLand) : new ShellCommandArgs(ShellVerb.ReadFolderAdd, folder);
+    }
 
     /// <summary>
     /// <c>isolation network [none|internet|lan|both]</c> (2026-12-09, Item #1, the user's ask): bare, the row's landing; a word

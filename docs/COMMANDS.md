@@ -55,6 +55,7 @@ Elsewhere:
 | `/compact auto [50–99\|off]` | Sets *Model › Auto compact*; alone, opens its row. |
 | `/rewind [<n>]` | After a yes, drops an earlier message and all after it from the conversation and stored session, its text back on the input row. If those turns changed files, it asks **Conversation and files** or **Conversation only**. |
 | `/rewind [<n>] files` | The same with **Conversation and files** chosen: those turns' file changes go back too ([what's covered](TOOLS.md#undoing-file-changes)). |
+| `/tangent [<name>]` | Keeps the conversation so far as its own session and goes on in a copy, a full session kept until purged. Nothing is sent to the model; `/rewind` after it picks an earlier point. |
 | `/undo [<n>]` | After a yes, puts back the files the last turn (or *n* turns) changed; the conversation stays, and your next message tells the model. No redo. |
 | `/undo purge [all]` | Deletes this working folder's file checkpoints (`all`: every folder's) after a yes; those turns can't be undone after. |
 | `/copy [model] [<n>\|all] [--thinking]` | Copies the last exchange (your prompt and the reply), the last *n* or every one as Markdown; `model` copies the replies alone, `--thinking` adds the thinking. |
@@ -151,7 +152,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/shell isolation purge` | After a yes, removes the profile's isolation container and its caches. Windows only. |
 | `/shell doctor`, `/shell check <line>`, `/shell env` | Checks the shell's guards: what runs isolated, what a line would meet, what a command's environment holds. |
 | `/shell doctor --try` | Runs `/cmd echo hi`, then the doctor. |
-| `/shell readfolders [<folder>]` | Opens *Shell › Isolation read folders*, or adds a read folder after a yes. Windows only. |
+| `/shell isolation readfolders [<folder>]` | Opens *Shell › Isolation read folders*, or adds a read folder after a yes. Windows only. |
 | `/ask [on\|off]` | Turns the model's questions (`ask_user`) on or off (*Ask user*); off during a reply stops its next question. |
 | `/skills` | Lists the skills, to view, move, copy, convert or clone as a command, rename, edit, revert, lock, disable or delete, and their settings; the **loaded** tab shows this conversation's, the **project** tab a repo's own, to [trust](SETTINGS.md#project-skills-and-trust). |
 | `/skills new <name> [--global]` | Makes a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. Refused while *Agent skills* is off. |
@@ -392,7 +393,8 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/midi forget <n>` | Removes binding *n*. |
 | `/log` | Opens the [log window](INTERFACE.md#the-log-window). |
 | `/log file`, `/log path` | Opens the `--log` file in your editor, or copies its path (only when started with `--log`). |
-| `/window` | Shows the terminal window's size. |
+| `/window [size]` | Shows the terminal window's size. |
+| `/window reset` | Closes the app's own windows and forgets where they were, so each opens where the system puts it next time. A Browser window holding a bot check stays open. |
 
 ### Automation
 
@@ -614,7 +616,7 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 
 * **`/shell doctor`:** isolation and the police (its mode, then the [jurisdiction](SETTINGS.md#shell)'s checks in force as their checklist glyphs), then whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. The folder and each tool are also tried, in the container or, with isolation off, as you, and say whether they'd work isolated. With no container yet, its `try:` line runs `/shell doctor --try`.
 * **The doctor's probes,** while isolation is on: a write inside, a write outside and a local connection, then the internet (`www.msftconnecttest.com`) and your router on Windows, or one `network` row on a Mac (its sandbox can't tell the two apart), each judged by *Shell › Isolation network*.
-* **`/shell readfolders [<folder>]`:** alone, opens *Shell › Isolation read folders*; with a folder, asks, adds it and runs the doctor again. The doctor's `+` note runs it.
+* **`/shell isolation readfolders [<folder>]`:** alone, opens *Shell › Isolation read folders*; with a folder, asks, adds it and runs the doctor again. The doctor's `+` note runs it.
 * **`/shell check [--shell <shell>] <line>`:** a dry run of a line through the police, the policy and isolation, in that order, ending with "would run", "would ask you" or "refused". Nothing runs or is saved.
 * **`/shell env`:** the variables a command never gets (names only), the ones the app sets, and on Windows what isolation adds.
 * **`/comfy doctor`** (ComfyUI's twin): the server, GPU, queue, tools' switch, folders and output, then each offered workflow checked against the server's nodes and models. Hidden workflows fold into one row unless one has a finding.

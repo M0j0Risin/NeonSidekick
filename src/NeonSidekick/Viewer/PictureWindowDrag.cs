@@ -17,6 +17,28 @@ namespace NeonSidekick.Viewer;
 internal static unsafe class PictureWindowDrag
 {
     /// <summary>
+    /// <paramref name="path"/> dragged out of <paramref name="hwnd"/> and the outcome logged under <paramref name="category"/> (out of the viewer's DragOut
+    /// on 2026-12-20, so the thumbnail browser's drag is the same): nothing for a file that's gone, a failure only logged, as a delete's is.
+    /// </summary>
+    public static void Out(IntPtr hwnd, string path, string category)
+    {
+        if (!File.Exists(path))
+        {
+            return;
+        }
+
+        string name = Path.GetFileName(path);
+        var (hr, effect) = Start(hwnd, path);
+        if (hr < 0)
+        {
+            Diagnostics.DiagnosticLog.Warn(category, ViewerText.DragFailed(name, $"0x{hr:X8}"));
+            return;
+        }
+
+        Diagnostics.DiagnosticLog.Info(category, hr == DragDropDropped && (effect & DropEffectCopy) != 0 ? $"Dragged {name} out: copied." : $"Dragged {name} out: nothing dropped.");
+    }
+
+    /// <summary>
     /// Drags <paramref name="path"/> out of <paramref name="hwnd"/> until the button is let go or Esc is pressed: the
     /// HRESULT (<see cref="DragDropDropped"/>, <see cref="DragDropCancelled"/> or a failure) and the effect the target took.
     /// On the window's thread, with OLE started on it; modal, the thread's messages still pumped.

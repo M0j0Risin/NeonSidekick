@@ -1,0 +1,148 @@
+using System.Reflection;
+using NeonSidekick.App;
+using NeonSidekick.Settings;
+using NeonSidekick.Tests.Fakes;
+using NeonSidekick.Viewer;
+using NeonSidekick.Web;
+
+namespace NeonSidekick.Tests;
+
+/// <summary>
+/// <c>/window</c> (2026-12-20, the user's ask): <c>size</c> or nothing shows the terminal window's size as since 2026-09-19; <c>reset</c> closes the
+/// app's own windows first, then forgets every remembered place, so a place a window writes while closing is gone too.
+/// </summary>
+public partial class ChatScreenTests
+{
+    private Func<int>? _closeWindows;   // Program's CloseAppWindows: null = none
+
+    /// <summary>Every window place in <see cref="AppSettingsData"/>: its <c>int?</c> properties named <c>…Left</c> or <c>…Top</c> (tests may reflect).</summary>
+    internal static PropertyInfo[] WindowPlaceProperties() =>
+        [.. typeof(AppSettingsData).GetProperties()
+            .Where(p => p.PropertyType == typeof(int?) && (p.Name.EndsWith("Left", StringComparison.Ordinal) || p.Name.EndsWith("Top", StringComparison.Ordinal)))];
+
+    private void SetEveryWindowPlace(int value) =>
+        _settings.Update(d =>
+        {
+            foreach (var place in WindowPlaceProperties())
+            {
+                place.SetValue(d, value);
+            }
+        });
+
+    /// <summary>
+    /// Two windows from Program's closer and the Browser window closed as the user's close: three counted, the Browser's close waited for, every place
+    /// null afterwards, including the ones the windows wrote as they closed (the order: close first, then forget).
+    /// </summary>
+    [Fact]
+    public async Task WindowReset_ClosesTheWindowsFirst_ThenForgetsEveryPlace()
+    {
+        _console.Profile.Width = 200;
+        SetEveryWindowPlace(40);
+        int closes = 0;
+        _closeWindows = () =>
+        {
+            closes++;
+            _settings.Update(d => (d.ViewerLeft, d.LogWindowTop) = (5, 6));   // written while closing, as the real windows do
+            return 2;
+        };
+        var browser = new FakeBrowserWindow { CloseAsUserAnswer = BrowserCloseOutcome.Closing };
+        browser.OnUserClose = () => _settings.Update(d => d.BrowserWindowLeft = 7);
+        _browserWindow = browser;
+        PushLine("/window reset");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Equal(1, closes);
+        Assert.Equal(1, browser.UserCloses);
+        Assert.Equal(1, browser.EndWaits);
+        Assert.Contains("  · " + WindowText.ResetNotice(3), output);
+        Assert.Contains("Closed 3 windows;", WindowText.ResetNotice(3), StringComparison.Ordinal);
+        Assert.Equal(16, WindowPlaceProperties().Length);
+        Assert.All(WindowPlaceProperties(), place => Assert.Null(place.GetValue(_settings.Current)));
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>With nothing open, the places are forgotten all the same and the notice says none was open.</summary>
+    [Fact]
+    public async Task WindowReset_WithNoneOpen_SaysSo_AndForgetsThePlaces()
+    {
+        _console.Profile.Width = 200;
+        SetEveryWindowPlace(40);
+        _closeWindows = () => 0;
+        _browserWindow = new FakeBrowserWindow();   // no visit held: None
+        PushLine("/window reset");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains("  · " + WindowText.ResetNotice(0), output);
+        Assert.StartsWith(NoticeGlyphs.Window + "No window was open;", WindowText.ResetNotice(0), StringComparison.Ordinal);
+        Assert.All(WindowPlaceProperties(), place => Assert.Null(place.GetValue(_settings.Current)));
+    }
+
+    /// <summary>A Browser window holding a bot check stays open and keeps its place, said so; every other place goes.</summary>
+    [Fact]
+    public async Task WindowReset_LeavesABotCheck_ItsPlaceKept()
+    {
+        _console.Profile.Width = 200;
+        SetEveryWindowPlace(40);
+        var browser = new FakeBrowserWindow { CloseAsUserAnswer = BrowserCloseOutcome.BotCheck };
+        _browserWindow = browser;
+        PushLine("/window reset");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Equal(0, browser.EndWaits);
+        Assert.Contains("  · " + WindowText.ResetNotice(0), output);
+        Assert.Contains(BotCheckText.KeptForBotCheck, output);
+        Assert.Equal(40, _settings.Current.BrowserWindowLeft);
+        Assert.Equal(40, _settings.Current.BrowserWindowTop);
+        Assert.All(WindowPlaceProperties().Where(p => !p.Name.StartsWith("BrowserWindow", StringComparison.Ordinal)),
+            place => Assert.Null(place.GetValue(_settings.Current)));
+    }
+
+    /// <summary>
+    /// Bare <c>/window</c> and <c>/window size</c> show today's size line and close nothing; another word is the usage error. <c>/windowsize</c> stays
+    /// unknown (until later on 2026-09-19).
+    /// </summary>
+    [Fact]
+    public async Task Window_PrintsTheConsoleProfileDimensions()
+    {
+        _console.Profile.Height = 30;
+        _closeWindows = () => throw new InvalidOperationException("size closes nothing");
+        PushLine("/window");
+        PushLine("/window SIZE");
+        PushLine("/window 80");
+        PushLine("/windowsize");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Equal(2, output.Split("  · " + ChatScreen.WindowNotice(240, 30)).Length - 1);
+        Assert.Contains("  ✗ " + WindowText.UsageError("80"), output);
+        Assert.Contains(ChatScreen.UnknownCommandError("/windowsize"), output);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>Under a reply, reset waits for it (a tool may be using the Browser window); size, bare and a bad word answer at once.</summary>
+    [Theory]
+    [InlineData("", MidTurnClass.Quick)]
+    [InlineData("size", MidTurnClass.Quick)]
+    [InlineData("reset", MidTurnClass.Deferred)]
+    [InlineData(" RESET ", MidTurnClass.Deferred)]
+    [InlineData("80", MidTurnClass.Quick)]
+    public void MidTurnPolicy_ClassesEachWindowForm(string args, MidTurnClass expected) =>
+        Assert.Equal(expected, ChatScreen.MidTurnPolicy(SlashCommand.Window, args));
+
+    /// <summary>The completion offers the two words with their notes, one word only.</summary>
+    [Fact]
+    public void WindowChoices_OfferSizeAndReset()
+    {
+        Assert.Equal(["size", "reset"], ChatScreen.WindowChoices("").Select(i => i.Text));
+        Assert.Equal(["reset"], ChatScreen.WindowChoices("r").Select(i => i.Text));
+        Assert.Equal(WindowText.ResetNote, ChatScreen.WindowChoices("r").Single().Note);
+        Assert.Empty(ChatScreen.WindowChoices("reset "));
+    }
+}

@@ -140,7 +140,7 @@ They need no server unless the row says so.
 | `/settings export [<path>]`, `/settings import [<zip>]` | [Moves settings](COMMANDS.md#moving-settings-to-another-computer) through a zip in Downloads; bare `import` lists the zips there. |
 | `/docx …` | [Makes a Word document](TOOLS.md#writing-office-files) of a Markdown or `.txt` file, or (with a server) of the last reply. |
 | `/bench …` | Runs the [benchmark tests](COMMANDS.md#benchmark-tests), a `[notice]` per test. A run needs a server; the listing doesn't. `/bench forget` deletes without asking. |
-| `/shell doctor\|check <line>\|env` | Prints the [shell reports](COMMANDS.md#shell-commands) as `[notice]` lines; `check` says a line that would ask is refused here. The other `/shell` forms are errors that name the variable to start with; `readfolders`, `doctor --try`, `isolation network` and `police project\|strings\|databases\|admin` need the interactive screen. A Mac's purge and `readfolders`, and every isolation form on a system without isolation, are `[notice]` lines saying so. |
+| `/shell doctor\|check <line>\|env` | Prints the [shell reports](COMMANDS.md#shell-commands) as `[notice]` lines; `check` says a line that would ask is refused here. The other `/shell` forms are errors that name the variable to start with; `isolation readfolders`, `doctor --try`, `isolation network` and `police project\|strings\|databases\|admin` need the interactive screen. A Mac's purge and `readfolders`, and every isolation form on a system without isolation, are `[notice]` lines saying so. |
 | `/commands`, `/commands new\|save <name> [--global]` | Prints your [custom commands](COMMANDS.md#custom-commands), or writes one and prints its path (no editor). `save` takes the last message you typed, never a custom command's. |
 | `/<name> [<words>]` | Sends a custom command's prompt after a `[notice]` naming its folder. The prompt is a message: a body starting `/plan` isn't run as `/plan`. |
 | `/prompts …`, `/browser save\|links\|unsave …` | Lists, prints, adds (`/browser save` needs the address) or removes prompts and links; `list --clear` or `links --clear` empties a list without asking. Other `/browser` forms are errors. |
@@ -152,6 +152,7 @@ They need no server unless the row says so.
 | `/help <words>` | Asks the model to look it up in the manual (`neon_help`); with no server, or *Help tools* or `neon_help` off, prints the manual's answer (after a `[notice]` if a server is there). A tool's answer says if headless offers it, and why not. |
 | `/webui …` | An error: the [Web UI](INTERFACE.md#web-ui) runs only with the full-screen app. |
 | `/midi …` | An error: MIDI buttons are heard only by the full-screen app. |
+| `/tangent …` | An error: headless keeps one conversation. |
 | `/hf …` | An error: the pane needs the screen; the [Hugging Face tools](TOOLS.md#hugging-face) work headless. |
 | `/update …` | An error: [updates](COMMANDS.md#updating) run only in the full-screen app. |
 | `/code init …`, `/vault init` | An error: they ask before they write, so they run only in the full-screen app. |

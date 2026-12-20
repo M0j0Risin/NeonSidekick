@@ -346,6 +346,8 @@ internal sealed partial class ChatScreen
             // doctor --try (2026-12-04) waits too: its /cmd belongs at the idle line, where the deferred line runs with ReplyRun.Idle.
             _ => MidTurnClass.Deferred,
         },
+        // /window reset waits for the reply to end (2026-12-20: a tool may be using the Browser window); size, bare and a bad word answer at once.
+        SlashCommand.Window => IsWindowReset(args) ? MidTurnClass.Deferred : MidTurnClass.Quick,
         _ => MidTurnPolicy(command, args.Length > 0),
     };
 
@@ -1110,8 +1112,8 @@ internal sealed partial class ChatScreen
 
                 break;
             case SlashCommand.Window:
-                // The window's size in the reply (later on 2026-09-27): read-only.
-                _transcript.Notice(WindowNotice(_pane.Profile.Width, _pane.Profile.Height));
+                // The window's size in the reply (later on 2026-09-27): read-only. reset waits for the reply (2026-12-20), so only size and a bad word reach here.
+                HandleWindow(args);
                 break;
             case SlashCommand.Cwd:
                 // The bare /cwd alone reaches here (later on 2026-09-27): the path in force, read-only.

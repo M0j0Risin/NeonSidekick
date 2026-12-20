@@ -102,7 +102,8 @@ public sealed partial class SessionStore
                 using (var command = connection.CreateCommand())
                 {
                     // By the minute (2026-12-03, the review's #10): a zone off the hour (+5:30, +5:45) puts part of an hour on another day.
-                    command.CommandText = "SELECT substr(at, 1, 16), count(*) FROM turns WHERE at >= $since GROUP BY 1";
+                    // A copy's turns once (2026-12-20, /tangent): the bars count replies, not the file's rows.
+                    command.CommandText = "SELECT substr(at, 1, 16), count(*) FROM turns WHERE at >= $since" + NotCopied("AND") + " GROUP BY 1";
                     command.Parameters.AddWithValue("$since", Stamp(now.ToUniversalTime().AddDays(-(DatabaseWeeks * 7) - 1)));
                     using var reader = command.ExecuteReader();
                     while (reader.Read())

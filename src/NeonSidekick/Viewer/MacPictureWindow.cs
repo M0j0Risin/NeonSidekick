@@ -338,7 +338,7 @@ internal sealed class MacPictureWindow : AppKitWindow
     private const double TextHeight = 22;
 
     /// <summary>How far (points) the mouse moves with the button down before the picture is dragged out: AppKit's own feel.</summary>
-    private const int DragThreshold = 4;
+    internal const int DragThreshold = 4;   // the thumbnail browser's too (2026-12-20)
 
     private readonly ViewerState _state = new() { IsFavorite = PictureMenu.IsFavorite, Protects = PictureMenu.Protects };
     private readonly ConcurrentQueue<Change> _changes = new();
@@ -359,7 +359,6 @@ internal sealed class MacPictureWindow : AppKitWindow
     private (int Side, uint Fill, uint Ink, double Scale) _arrowKey;
     private bool _hover;
     private (double X, double Y)? _press;
-    private string? _dragging;
     private ViewerAction _hot;
     private int _wheel;
 
@@ -604,43 +603,13 @@ internal sealed class MacPictureWindow : AppKitWindow
 
     internal override void MouseUp(nint e) => _press = null;
 
-    internal override void DragEnded(ulong operation)
-    {
-        if (_dragging is { } name)
-        {
-            DiagnosticLog.Info("Viewer", operation != 0 ? $"Dragged {name} out: copied." : $"Dragged {name} out: nothing dropped.");
-            _dragging = null;
-        }
-    }
-
+    // The session and its end are the base window's since 2026-12-20 (DragOutFile), shared with the thumbnail browser.
     private void DragOut(nint e)
     {
-        if (_state.Current is not { } path || !File.Exists(path))
+        if (_state.Current is { } path)
         {
-            return;
-        }
-
-        string name = Path.GetFileName(path);
-        try
-        {
-            nint url = Send(Class("NSURL"), Sel("fileURLWithPath:"), NSString(path));
-            nint item = Send(Send(Class("NSDraggingItem"), Sel("alloc")), Sel("initWithPasteboardWriter:"), url);
             var (width, height) = ClientSize;
-            var frame = DragFrame(width, height);
-            nint image = _image == 0 ? 0 : SendImageInit(Send(Class("NSImage"), Sel("alloc")), Sel("initWithCGImage:size:"), _image, frame.Width, frame.Height);
-            SendVoidRectNint(item, Sel("setDraggingFrame:contents:"), frame, image);
-            nint items = Send(Class("NSArray"), Sel("arrayWithObject:"), item);
-            Send(ContentView, Sel("beginDraggingSessionWithItems:event:source:"), items, e, ContentView);
-            _dragging = name;
-            SendVoid(item, Sel("release"));
-            if (image != 0)
-            {
-                SendVoid(image, Sel("release"));
-            }
-        }
-        catch (Exception ex)
-        {
-            DiagnosticLog.Warn("Viewer", ViewerText.DragFailed(name, ex.Message));
+            DragOutFile(e, path, DragFrame(width, height), _image);
         }
     }
 

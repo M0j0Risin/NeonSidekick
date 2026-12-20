@@ -409,6 +409,24 @@ public class AppSettingsTests : IDisposable
     /// source-generated contract, then the copy's JSON compared with the original's whole.
     /// </summary>
     [Fact]
+    public void WindowPlaces_Forget_ClearsEveryWindowsPlace_AndCanKeepTheBrowsers()
+    {
+        // /window reset (2026-12-20): every int? …Left/…Top of the profile is a window's place, so one added later can't be missed by the reset.
+        var places = ChatScreenTests.WindowPlaceProperties();
+        Assert.Equal(16, places.Length);
+        var data = new AppSettingsData();
+        foreach (var place in places)
+        {
+            place.SetValue(data, 9);
+        }
+
+        WindowPlaces.Forget(data, keepBrowser: true);
+        Assert.All(places, place => Assert.Equal(place.Name.StartsWith("BrowserWindow", StringComparison.Ordinal) ? 9 : null, (int?)place.GetValue(data)));
+        WindowPlaces.Forget(data);
+        Assert.All(places, place => Assert.Null(place.GetValue(data)));
+    }
+
+    [Fact]
     public void EveryProperty_SetOffItsDefault_SurvivesCopy()
     {
         var info = SettingsJsonContext.Default.AppSettingsData;

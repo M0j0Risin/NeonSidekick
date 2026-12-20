@@ -404,6 +404,168 @@ public sealed class PicturesMenuTests : IDisposable
         Assert.Equal(windows ? [(FavoritesAct.OpenViewer, old)] : [], _opened.Select(p => (p.Act, p.Item!.FullPath)));
     }
 
+    // ── The preview's size (2026-12-20, the user's ask: a portrait picture stopped at 20 rows with the pane twice that, and its top sat a row above the list's) ──
+
+    private string Picture(string name, int width, int height)
+    {
+        string path = Path.Combine(_pictures, name);
+        var pixels = new byte[width * height * 4];
+        Array.Fill(pixels, (byte)90);
+        File.WriteAllBytes(path, Camera.CameraJpeg.Encode(width, height, pixels));
+        File.SetCreationTimeUtc(path, new DateTime(2026, 12, 19, 10, _made++, 0, DateTimeKind.Utc));
+        return path;
+    }
+
+    // The last page's lines, and the picture's: where it starts, how many rows it takes, how wide it is; (−1, 0, 0) with none drawn.
+    private (int Top, int Rows, int Width) DrawnPicture()
+    {
+        string[] lines = Last.Split('\n');
+        int top = Array.FindIndex(lines, l => l.Contains('▀', StringComparison.Ordinal));
+        if (top < 0)
+        {
+            return (-1, 0, 0);
+        }
+
+        int rows = lines.Skip(top).TakeWhile(l => l.Contains('▀', StringComparison.Ordinal)).Count();
+        return (top, rows, lines[top].Count(c => c == '▀'));
+    }
+
+    // The row of the last page the cursor's row is drawn on: the list's first row when the cursor is on the first picture.
+    private int CursorRow() => Array.FindIndex(Last.Split('\n'), l => l.Contains("▸ ", StringComparison.Ordinal));
+
+    /// <summary>
+    /// At 120 × 55 a 2:3 portrait starts on the list's first row and runs well past the old 20 rows; a landscape one is held by the column's width. A
+    /// double-click on the picture's first and last rows opens it; one on the blank row above it doesn't.
+    /// </summary>
+    [Fact]
+    public async Task APortrait_FillsThePane_FromTheListsFirstRow_AndALandscapeIsHeldByTheWidth()
+    {
+        _console.Profile.Height = 55;
+        Picture("wide.jpg", 600, 300);
+        string tall = Picture("tall.jpg", 400, 600);
+        (int Top, int Rows, int Width) portrait = default, landscape = default;
+        int first = -1;
+        void Twice(int x, int y) => _input.PushClick(x, y).PushClick(x, y);
+        Steps(
+            () => _time.Advance(PicturePreviews.Rest),
+            () =>
+            {
+                portrait = DrawnPicture();
+                first = CursorRow();
+                _input.Push(Keys.Down);
+            },
+            () => _time.Advance(PicturePreviews.Rest),
+            () =>
+            {
+                landscape = DrawnPicture();
+                _input.Push(Keys.Up);
+            },
+            () =>
+            {
+                var at = StripChecks.Preview(Last);   // the tall one again, from memory
+                _time.Advance(TimeSpan.FromSeconds(1));
+                Twice(at.X + 1, 100 + at.Y - 1);   // the blank row above the picture
+            },
+            () =>
+            {
+                Assert.Empty(_opened);
+                var at = StripChecks.Preview(Last);
+                _time.Advance(TimeSpan.FromSeconds(1));
+                Twice(at.X + 1, 100 + at.Y);   // its first row
+            },
+            () =>
+            {
+                var at = StripChecks.Preview(Last);
+                _time.Advance(TimeSpan.FromSeconds(1));
+                Twice(at.X + 1, 100 + at.Y + portrait.Rows - 1);   // its last row
+            },
+            () => _input.Push(Keys.Escape));
+
+        Assert.Null(await ShowAsync(Menu()));
+
+        Assert.Equal(first, portrait.Top);   // in line with the list's first row
+        Assert.True(portrait.Rows > 30, portrait.ToString());
+        Assert.True(landscape.Rows < portrait.Rows, landscape.ToString());
+        Assert.Equal(MenuPane.SideWidth(120), landscape.Width);   // the column's width holds it
+        Assert.Equal([tall, tall], _opened.Select(p => p.Item!.FullPath));
+    }
+
+    /// <summary>Three pictures or fifty: the same size, since the pane opens at its full height (a filter narrowing the list can't shrink it).</summary>
+    [Fact]
+    public async Task AShortListAndALongOne_GiveTheSamePicture()
+    {
+        _console.Profile.Height = 55;
+        for (int i = 0; i < 2; i++)
+        {
+            Picture("few-" + i + ".jpg", 64, 64);
+        }
+
+        Picture("top.jpg", 400, 600);
+        (int Top, int Rows, int Width) few = default, many = default;
+        Steps(() => _time.Advance(PicturePreviews.Rest), () => { few = DrawnPicture(); _input.Push(Keys.Escape); });
+        await ShowAsync(Menu());
+        _pane!.Dispose();
+        for (int i = 0; i < 47; i++)
+        {
+            Picture("many-" + i + ".jpg", 64, 64);
+        }
+
+        Picture("newest.jpg", 400, 600);
+        Steps(() => _time.Advance(PicturePreviews.Rest), () => { many = DrawnPicture(); _input.Push(Keys.Escape); });
+        await ShowAsync(Menu());
+
+        Assert.True(few.Rows > 30, few.ToString());
+        Assert.Equal(few, many);
+    }
+
+    /// <summary>A filter typed over the list asks for no other size: the picture keeps its place and its rows.</summary>
+    [Fact]
+    public async Task AFilter_KeepsThePicturesPlaceAndSize()
+    {
+        _console.Profile.Height = 55;
+        Picture("other.jpg", 64, 64);
+        Picture("tall.jpg", 400, 600);
+        (int Top, int Rows, int Width) before = default, after = default;
+        Steps(
+            () => _time.Advance(PicturePreviews.Rest),
+            () => { before = DrawnPicture(); _input.Push(Keys.Char('t'), Keys.Char('a')); },
+            () => { after = DrawnPicture(); _input.Push(Keys.Escape, Keys.Escape); });   // the same picture at the same size: nothing to read again
+
+        await ShowAsync(Menu());
+
+        Assert.True(before.Rows > 30, before.ToString());
+        Assert.Equal(before, after);
+    }
+
+    /// <summary>A shorter window gives a smaller picture; one too short for it draws the list alone, and made taller again the picture comes back.</summary>
+    [Fact]
+    public async Task AShortWindow_DrawsTheListAlone_AndATallerOneBringsThePictureBack()
+    {
+        _console.Profile.Height = 55;
+        Picture("tall.jpg", 400, 600);
+        (int Top, int Rows, int Width) big = default, small = default, none = default, back = default;
+        void Resize(int height)
+        {
+            _console.Profile.Height = height;
+            _time.Advance(ScreenPane.Tick);
+        }
+
+        Steps(
+            () => _time.Advance(PicturePreviews.Rest),
+            () => { big = DrawnPicture(); Resize(35); },
+            () => _time.Advance(PicturePreviews.Rest),
+            () => { small = DrawnPicture(); Resize(14); },
+            () => { none = DrawnPicture(); Resize(55); },   // nothing read below the fewest rows
+            () => { back = DrawnPicture(); _input.Push(Keys.Escape); });   // the first size again, from memory
+
+        await ShowAsync(Menu());
+
+        Assert.True(small.Rows > 0 && small.Rows < big.Rows, $"{big} {small}");
+        Assert.Equal(-1, none.Top);
+        Assert.Contains("tall.jpg", Last);
+        Assert.Equal(big.Rows, back.Rows);
+    }
+
     // ── The file browser (2026-12-20, the user's ask) ──
 
     /// <summary>Show in Explorer (Finder on a Mac): the key, the more page's row and the picture's action each hand over the highlighted one, and the pane stays.</summary>

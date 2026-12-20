@@ -210,7 +210,8 @@ internal sealed class PicturesMenu
             Footer = (_, row) => At(row) is { } picture ? Footer(picture, MenuPane.BandTextWidth(_pane.ListWidth(side: true))) : null,
             Side = (row, columns, lines) => _shown?.Preview(At(row)?.Path, columns, lines) ?? [],
             SideHit = (x, y) => _shown?.OnPicture(x, y) == true,
-            SideRows = PicturePane.PreviewRows,
+            SideRows = PicturePane.SideRows,
+            SideAtList = true,   // the picture's top in line with the list's (2026-12-20)
         };
     }
 

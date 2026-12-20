@@ -446,6 +446,14 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     /// </summary>
     public int SideRows { get; init; }
 
+    /// <summary>
+    /// Whether the <see cref="Side"/> column starts at the list's first row (2026-12-20, the user's ask: the picture's top in line with the first file's), under
+    /// the title, the caption's rows and the one blank row, and not right under the title; its rows are the ones left from there, and
+    /// <see cref="SideHit"/>'s row counts from there too. A one-line status takes the blank row's place and a longer one takes the list's rows, so the
+    /// column neither moves nor changes size for one. False (the theme pages): from under the title, as before.
+    /// </summary>
+    public bool SideAtList { get; init; }
+
     /// <summary>The footer band's slab rows (2026-11-24, the <c>/theme edit</c> pane's taller band); 0 for <see cref="MenuPane.FooterRows"/>.</summary>
     public int FooterRows { get; init; }
 
@@ -914,6 +922,9 @@ public sealed class MenuPane : INoticeSink
     private int _subRows;
     private int _inputRows;
     private int _sideWidth;
+
+    // The side column's first row under the strip (MenuPage.SideAtList, 2026-12-20): the caption's rows and the blank row over the list, else 0.
+    private int _sideTop;
     private int _listWidth;
     private bool _open;
 
@@ -1692,7 +1703,7 @@ public sealed class MenuPane : INoticeSink
                     else if (_sideWidth > 0 && click.X >= _listWidth)
                     {
                         // The side column (2026-10-02): it shows, and picks nothing but by a double-click where the page says (2026-12-20, SideHit).
-                        if (page.SideHit?.Invoke(click.X - _listWidth - SideGap, at - _stripRows) != true)
+                        if (page.SideHit?.Invoke(click.X - _listWidth - SideGap, at - _stripRows - _sideTop) != true)
                         {
                             _clicks.Reset();
                             continue;
@@ -2616,6 +2627,7 @@ public sealed class MenuPane : INoticeSink
     {
         var page = _page!;
         _sideWidth = page.Side is not null && page.Rows.Count > 0 ? SideWidth(Width) : 0;
+        _sideTop = 0;
         _listWidth = _sideWidth > 0 ? Width - 1 - _sideWidth - SideGap : Width;
         var top = TopRows(page, Width);
         // A strip with titles is drawn one row per layout row (2026-11-07, the code review), its label cut to fit (StripLabel), so the clicks'
@@ -2824,12 +2836,14 @@ public sealed class MenuPane : INoticeSink
         if (_sideWidth > 0)
         {
             // Under the title, each row is the list's part, the gap and the side's line (2026-10-02); the title row keeps
-            // the window's width, so the × keeps its corner.
+            // the window's width, so the × keeps its corner. Under SideAtList (2026-12-20) the column's lines start at the list's first row.
             int rows = lines.Count - topLines.Count;
-            var side = page.Side!(_cursor, _sideWidth, rows);
+            _sideTop = page.SideAtList ? Math.Min(_captionRows + 1, rows) : 0;
+            var side = page.Side!(_cursor, _sideWidth, rows - _sideTop);
             for (int i = 0; i < rows; i++)
             {
-                lines[topLines.Count + i] = new SideBySide(lines[topLines.Count + i], _listWidth, SideGap, i < side.Count ? side[i] : null, _sideWidth);
+                int at = i - _sideTop;
+                lines[topLines.Count + i] = new SideBySide(lines[topLines.Count + i], _listWidth, SideGap, at >= 0 && at < side.Count ? side[at] : null, _sideWidth);
             }
         }
 

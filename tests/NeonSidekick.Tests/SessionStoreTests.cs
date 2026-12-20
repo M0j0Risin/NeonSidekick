@@ -5,7 +5,7 @@ using NeonSidekick.Tests.Fakes;
 
 namespace NeonSidekick.Tests;
 
-public class SessionStoreTests : IDisposable
+public partial class SessionStoreTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "NeonSidekick.Tests", Guid.NewGuid().ToString("N"));
     private readonly ManualTimeProvider _time = new();

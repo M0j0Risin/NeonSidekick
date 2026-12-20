@@ -271,8 +271,14 @@ public sealed class PrivateDeletesTests : IDisposable
         Assert.Contains(FileText.RecycleBinName, PrivateText.DeletesForGoodNote, StringComparison.Ordinal);
     }
 
-    /// <summary>The warning says when a change counts (2026-12-19): the mode is fixed as a conversation goes private.</summary>
+    /// <summary>
+    /// The warning (2026-12-20, the user's wording): the bin and the way to the setting on one line of a 120-column window. When a change counts is said
+    /// in the setting's own help, no longer here.
+    /// </summary>
     [Fact]
-    public void TheWarning_SaysAChangeIsTheNextConversations() =>
-        Assert.Contains("from the next private conversation on", PrivateText.DeletesForGoodNote, StringComparison.Ordinal);
+    public void TheWarning_IsOneLine_WithTheWayToTheSetting()
+    {
+        Assert.Equal("⚠️ Deletes skip the " + FileText.RecycleBinName + ": /settings › Client › Sessions › Private deletes.", PrivateText.DeletesForGoodNote);
+        Assert.True(TextCells.Width(PrivateText.DeletesForGoodNote) <= 119);
+    }
 }

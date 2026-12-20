@@ -578,6 +578,11 @@ internal sealed unsafe class ThumbsWindowThread
             SetThreadDpiAwarenessContext(PerMonitorAwareV2);
             int ole = OleInitialize(IntPtr.Zero);
             _ole = ole >= 0;
+            if (!_ole)
+            {
+                DiagnosticLog.Warn("Viewer", $"OLE did not start on the thumbnail browser's thread (0x{ole:X8}): no thumbnail can be dragged out of it.");
+            }
+
             IntPtr instance = GetModuleHandle(IntPtr.Zero);
             if (!EnsureClass(instance, out _failure))
             {
@@ -810,6 +815,13 @@ internal sealed unsafe class ThumbsWindowThread
                     _state.SelectIndex(index);
                     Refresh();
                     NotifyPicked();
+                    if (_ole)
+                    {
+                        // The press may become a drag out (2026-12-20, the user's ask: onto the terminal's line, as from the viewer); the capture keeps the
+                        // moves coming once the pointer leaves the window.
+                        _state.ArmDrag(x, y);
+                        SetCapture(hwnd);
+                    }
                 }
 
                 return IntPtr.Zero;
@@ -862,14 +874,37 @@ internal sealed unsafe class ThumbsWindowThread
             case WmMouseMove when _thumbGrab is { } grab:
                 DragThumb(PointOf(lParam).Y - grab);
                 return IntPtr.Zero;
-            case WmLeftButtonUp:
-                if (_thumbGrab is not null)
+            case WmMouseMove when _state.DragArmed:
+            {
+                // A pressed thumbnail dragged out (2026-12-20): past the system's drag rectangle, the capture let go first, then the shell's drag of the
+                // pressed picture (PictureWindowDrag, the viewer's); a move without the button ends the press.
+                if (((int)wParam & MkLeftButton) == 0)
                 {
+                    _state.EndPress();
+                    ReleaseCapture();
+                    return IntPtr.Zero;
+                }
+
+                var (x, y) = PointOf(lParam);
+                if (_state.DragPast(x, y, GetSystemMetrics(SmCxDrag), GetSystemMetrics(SmCyDrag)) is { } path)
+                {
+                    ReleaseCapture();
+                    PictureWindowDrag.Out(hwnd, path, "Viewer");
+                }
+
+                return IntPtr.Zero;
+            }
+
+            case WmLeftButtonUp:
+                if (_thumbGrab is not null || _state.DragArmed)
+                {
+                    _state.EndPress();
                     ReleaseCapture();
                 }
 
                 return IntPtr.Zero;
             case WmCaptureChanged:
+                _state.EndPress();
                 if (_thumbGrab is not null)
                 {
                     _thumbGrab = null;

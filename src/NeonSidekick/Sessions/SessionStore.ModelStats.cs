@@ -96,19 +96,19 @@ public sealed partial class SessionStore
             try
             {
                 using var command = connection.CreateCommand();
-                command.CommandText = """
+                command.CommandText = $$"""
                     SELECT m, max(speed), max(output_tokens), max(first_token_ms), sum(output_tokens) FROM (
                       SELECT COALESCE(NULLIF(t.model, ''), s.model) AS m, t.output_tokens, t.first_token_ms,
                              CASE WHEN t.output_ms > 0 AND t.timed_output > 0 AND t.timed_output * 1000.0 / t.output_ms <= $cap
                                   THEN t.timed_output * 1000.0 / t.output_ms END AS speed
-                      FROM turns t JOIN sessions s ON s.id = t.session_id)
+                      FROM turns t JOIN sessions s ON s.id = t.session_id{{NotCopied("WHERE", "t")}})
                     GROUP BY m COLLATE NOCASE;
                     SELECT m, context_tokens FROM (
                       SELECT COALESCE(NULLIF(t.model, ''), s.model) AS m, t.context_tokens,
                              ROW_NUMBER() OVER (PARTITION BY COALESCE(NULLIF(t.model, ''), s.model) COLLATE NOCASE ORDER BY t.first_token_ms DESC, t.id DESC) AS rn
-                      FROM turns t JOIN sessions s ON s.id = t.session_id WHERE t.first_token_ms IS NOT NULL)
+                      FROM turns t JOIN sessions s ON s.id = t.session_id WHERE t.first_token_ms IS NOT NULL{{NotCopied("AND", "t")}})
                     WHERE rn = 1;
-                    """;
+                    """;   // a copy's turns once (2026-12-20, /tangent)
                 command.Parameters.AddWithValue("$cap", Llm.TokenUsage.MaxPlausibleTokensPerSecond);
                 using var reader = command.ExecuteReader();
                 var bests = new Dictionary<string, ModelBest>(StringComparer.OrdinalIgnoreCase);
@@ -160,19 +160,19 @@ public sealed partial class SessionStore
             {
                 using var command = connection.CreateCommand();
                 command.CommandText = _extraColumns
-                    ? """
+                    ? $$"""
                       SELECT COALESCE(NULLIF(t.model, ''), s.model) AS m, count(*), count(DISTINCT t.session_id), sum(t.tool_calls), sum(min(t.errors, t.tool_calls)),
                              sum(t.cancelled), sum(t.output_tokens),
                              sum(CASE WHEN t.output_ms > 0 AND t.timed_output > 0 THEN t.timed_output ELSE 0 END),
                              sum(CASE WHEN t.output_ms > 0 AND t.timed_output > 0 THEN t.output_ms ELSE 0 END),
                              max(t.at), sum(CASE WHEN t.model IS NULL OR t.model = '' THEN 1 ELSE 0 END)
-                      FROM turns t JOIN sessions s ON s.id = t.session_id GROUP BY m COLLATE NOCASE ORDER BY max(t.at) DESC, m
+                      FROM turns t JOIN sessions s ON s.id = t.session_id{{NotCopied("WHERE", "t")}} GROUP BY m COLLATE NOCASE ORDER BY max(t.at) DESC, m
                       """
-                    : """
+                    : $$"""
                       SELECT s.model AS m, count(*), count(DISTINCT t.session_id), sum(t.tool_calls), sum(min(t.errors, t.tool_calls)),
                              sum(t.cancelled), sum(t.output_tokens), 0, 0, max(t.at), count(*)
-                      FROM turns t JOIN sessions s ON s.id = t.session_id GROUP BY m COLLATE NOCASE ORDER BY max(t.at) DESC, m
-                      """;
+                      FROM turns t JOIN sessions s ON s.id = t.session_id{{NotCopied("WHERE", "t")}} GROUP BY m COLLATE NOCASE ORDER BY max(t.at) DESC, m
+                      """;   // a copy's turns once (2026-12-20, /tangent)
                 using var reader = command.ExecuteReader();
                 var stats = new List<ModelStat>();
                 while (reader.Read())

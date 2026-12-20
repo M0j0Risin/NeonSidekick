@@ -531,7 +531,7 @@ public partial class ChatScreenTests
         Assert.DoesNotContain(report, e => e.Text.Length == 0);
     }
 
-    // ── /shell readfolders <folder> (2026-12-03, plan we-re-going-to-start-reactive-taco item #2: what the doctor's + note runs) ──
+    // ── /shell isolation readfolders <folder> (2026-12-03, plan we-re-going-to-start-reactive-taco item #2: what the doctor's + note runs; under isolation since 2026-12-20) ──
 
     /// <summary>
     /// <c>/shell readfolders "&lt;folder&gt;"</c> with a yes: the folder unquoted and saved with the list's notice, then the doctor runs again; with a
@@ -557,9 +557,9 @@ public partial class ChatScreenTests
             StepsWhenIdle(
                 Line(ShellText.ReadFoldersLine(added.FullName)),
                 input => input.Push(Keys.Char('y'), Keys.Enter),
-                Line("/shell readfolders " + refused.FullName),
+                Line("/shell isolation readfolders " + refused.FullName),
                 Key(Keys.Escape),
-                Line("/shell readfolders " + kept),
+                Line("/shell isolation readfolders " + kept),
                 input => input.Push(Keys.Char('y'), Keys.Enter),
                 Line("/exit"));
 
@@ -615,7 +615,7 @@ public partial class ChatScreenTests
         Assert.Empty(_chat.Requests);
     }
 
-    /// <summary>Bare <c>/shell readfolders</c> lands on <i>Shell › Isolation read folders</i>' row where the list is used (Windows, with a backend).</summary>
+    /// <summary>Bare <c>/shell isolation readfolders</c> (under isolation since 2026-12-20) lands on <i>Shell › Isolation read folders</i>' row where the list is used (Windows, with a backend).</summary>
     [WindowsFact]
     public async Task ShellReadFolders_Bare_LandsOnItsRow()
     {
@@ -626,7 +626,7 @@ public partial class ChatScreenTests
 
         ShellPaneFixture();
         _console.Profile.Width = 200;
-        StepsWhenIdle(Line("/shell readfolders"), Key(Keys.Escape), Line("/exit"));
+        StepsWhenIdle(Line("/shell isolation readfolders"), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
 
@@ -710,8 +710,8 @@ public partial class ChatScreenTests
     [InlineData("isolation network", MidTurnClass.Pane)]
     [InlineData("isolation off", MidTurnClass.Deferred)]
     [InlineData("isolation purge", MidTurnClass.Deferred)]
-    [InlineData("readfolders", MidTurnClass.Pane)]                // 2026-12-03, item #2: the landing as isolation's
-    [InlineData(@"readfolders C:\X", MidTurnClass.Deferred)]     // its yes/no at the idle line
+    [InlineData("isolation readfolders", MidTurnClass.Pane)]      // 2026-12-03, item #2: the landing as isolation's (under it since 2026-12-20)
+    [InlineData(@"isolation readfolders C:\X", MidTurnClass.Deferred)]   // its yes/no at the idle line
     public void MidTurnPolicy_ClassesEachShellForm(string args, MidTurnClass expected) =>
         Assert.Equal(expected, ChatScreen.MidTurnPolicy(SlashCommand.Shell, args));
 
@@ -726,15 +726,22 @@ public partial class ChatScreenTests
     {
         var words = ChatScreen.ShellChoices("", purge: false, readFolders: true);
         Assert.Equal(ShellText.SubWords, words.Select(i => i.Text));
-        Assert.Equal(ShellText.SubWords.Where(w => w != ShellText.ReadFoldersWord), ChatScreen.ShellChoices("", purge: false, readFolders: false).Select(i => i.Text));   // a Mac, no backend (2026-12-03)
-        Assert.Equal(["readfolders"], ChatScreen.ShellChoices("rea", purge: false, readFolders: true).Select(i => i.Text));
-        Assert.Empty(ChatScreen.ShellChoices("readfolders ", purge: false, readFolders: true));   // no values
+        Assert.DoesNotContain(ShellText.ReadFoldersWord, words.Select(i => i.Text));   // after isolation since 2026-12-20, never at the top
+        Assert.Empty(ChatScreen.ShellChoices("rea", purge: false, readFolders: true));
+        // isolation readfolders where read folders exist (2026-12-03; under isolation since 2026-12-20), noted as the word was; no values after it.
+        Assert.Equal(["isolation on", "isolation off", "isolation readfolders", "isolation network"],
+            ChatScreen.ShellChoices("isolation ", purge: false, readFolders: true).Select(i => i.Text));
+        Assert.Equal(["isolation readfolders"], ChatScreen.ShellChoices("isolation rea", purge: false, readFolders: true).Select(i => i.Text));
+        Assert.Equal(ShellText.DescribeValue(ShellText.IsolationWord, ShellText.ReadFoldersWord),
+            ChatScreen.ShellChoices("isolation rea", purge: false, readFolders: true).Single().Note);
+        Assert.Empty(ChatScreen.ShellChoices("isolation rea", purge: true, readFolders: false));   // a Mac, no backend
+        Assert.Empty(ChatScreen.ShellChoices("isolation readfolders ", purge: false, readFolders: true));
         Assert.Equal(ShellText.DescribeWord(ShellText.PolicyWord), words.Single(i => i.Text == ShellText.PolicyWord).Note);
         Assert.Equal(["policy", "police"], ChatScreen.ShellChoices("po", purge: false).Select(i => i.Text));
         Assert.Empty(ChatScreen.ShellChoices("doctor", purge: false));   // the word whole: nothing left to offer
 
-        Assert.Equal(["isolation on", "isolation off", "isolation network"], ChatScreen.ShellChoices("isolation ", purge: false).Select(i => i.Text));
-        Assert.Equal(["isolation on", "isolation off", "isolation network", "isolation purge"], ChatScreen.ShellChoices("isolation ", purge: true).Select(i => i.Text));
+        Assert.Equal(["isolation on", "isolation off", "isolation network"], ChatScreen.ShellChoices("isolation ", purge: false, readFolders: false).Select(i => i.Text));
+        Assert.Equal(["isolation on", "isolation off", "isolation network", "isolation purge"], ChatScreen.ShellChoices("isolation ", purge: true, readFolders: false).Select(i => i.Text));
         // isolation network's four words with their glyph notes (2026-12-09, Item #1).
         Assert.Equal(["isolation network none", "isolation network internet", "isolation network lan", "isolation network both"],
             ChatScreen.ShellChoices("isolation network ", purge: false).Select(i => i.Text));

@@ -1477,6 +1477,11 @@ internal sealed partial class ChatScreen
             await RetryWebUiAsync(cancellationToken).ConfigureAwait(false);   // opened by the user, never as it comes back by itself
         }
 
+        // One visit across the passes and the reset question (2026-12-20, the user's ask: reset dropped the tall pane to a short yes/no and its answer
+        // threw it back up): the question opens at the pane's height, and a closed pane stays drawn while a notice is written, Tailscale is asked or the
+        // server restarts, so no frame of the bare input line shows between. Over /settings (Alt+W) the hold keeps /settings too and hands it back at its
+        // own height as it ends. Closing the pane, or its stepping aside, ends it.
+        using var held = _pane.HoldVisit(keepShown: true);
         try
         {
             await ShowWebUiPassesAsync(sink, onWatcher, stepsAside, stay, cancellationToken).ConfigureAwait(false);
@@ -1629,9 +1634,15 @@ internal sealed partial class ChatScreen
                     sink.Notice(SettingsMenu.SavedNotice(SettingsField.WebUiReach, _settings.Current, _settings.ProfileDirectory));
                     break;
                 case WebUiText.ResetKey:
-                    // A no keeps the token and the server as they are; the pane opens again either way.
+                    // A no keeps the token and the server as they are; the pane opens again either way, unless a chord closed the question (2026-12-20:
+                    // under the visit's hold its dismissal outlives the close, so the chord runs once everything is closed, /webui not opened again first).
                     if (!await ResetWebUiTokenAsync(sink, cancellationToken).ConfigureAwait(false))
                     {
+                        if (_pane.DismissedByChord)
+                        {
+                            return;
+                        }
+
                         continue;
                     }
 

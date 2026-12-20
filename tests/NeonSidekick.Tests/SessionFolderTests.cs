@@ -67,7 +67,8 @@ public sealed class SessionFolderTests : IDisposable
         Assert.Equal(SessionStore.SchemaVersion, store.SchemaStored());
         Assert.Equal(3, SessionStore.SchemaVersion);
         foreach (var (table, column) in new[] { ("sessions", "cwd"), ("turns", "model"), ("turns", "output_ms"), ("turns", "timed_output"), ("turns", "cwd"),
-            ("turns", "context_tokens"), ("turns", "first_token_ms"), ("turns", "reasoning_tokens") })   // /usage's per-reply figures (2026-11-27)
+            ("turns", "context_tokens"), ("turns", "first_token_ms"), ("turns", "reasoning_tokens"),   // /usage's per-reply figures (2026-11-27)
+            ("turns", "copied") })   // /tangent's copied mark (2026-12-20)
         {
             Assert.True(store.HasColumn(table, column), column);
         }
@@ -304,5 +305,49 @@ public sealed class SessionFolderTests : IDisposable
         var warned = Assert.Single(warnings);
         Assert.StartsWith(SessionStore.ReplyColumnsFailedWarning(""), warned.Message);
         Assert.StartsWith("Could not add the reply figure columns in sessions.db: ", warned.Message);
+    }
+
+    /// <summary>
+    /// A file with every column but <c>turns.copied</c> (2026-12-20, <c>/tangent</c>), whose add fails busy: sessions, the model and folder and the reply
+    /// figures all go on, a copy is refused (its turns would count twice), and the warning names the copied mark alone. The next open adds it.
+    /// </summary>
+    [Fact]
+    public void AFailedAddOfTheCopiedColumn_KeepsTheRest_AndRefusesACopy()
+    {
+        long first;
+        using (var setup = new SessionStore(_dir, _time))
+        {
+            first = setup.Begin("older", "llama")!.Value;
+            setup.AppendTurn(first, "hi", "hello", 0, [], [], 0, 1, 2, false);
+        }
+
+        Raw("ALTER TABLE turns DROP COLUMN copied;");
+        var warnings = new List<DiagnosticEvent>();
+        Action<DiagnosticEvent> capture = e => { if (e.Category == "Sessions" && e.Level >= DiagnosticLevel.Warning) { warnings.Add(e); } };
+        DiagnosticLog.Emitted += capture;
+        try
+        {
+            using var store = new SessionStore(_dir, _time) { BeforeColumnAdds = () => throw new SqliteException("database is locked", 5) };
+            long id = store.Begin("new", "m", _dir)!.Value;
+            var usage = new TokenUsage(100, 40, 140, 1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2));
+            Assert.Equal(1, store.AppendTurn(id, "x", "y", 0, [], [], 0, 100, 40, false, model: "qwen", usage: usage, cwd: _dir, contextTokens: 99));
+            var turn = Assert.Single(store.Load(id)!.Turns);
+            Assert.Equal(("qwen", 99L), (turn.Model, turn.ContextTokens));
+            Assert.Null(store.CopySession(first, "copy", "[]"));
+            Assert.Equal(2, store.List(0).Count);
+            Assert.NotEmpty(store.ModelStats());   // the figures read without the column
+        }
+        finally
+        {
+            DiagnosticLog.Emitted -= capture;
+        }
+
+        var warned = Assert.Single(warnings);
+        Assert.StartsWith(SessionStore.CopiedColumnsFailedWarning(""), warned.Message);
+        Assert.StartsWith("Could not add the copied-turn column in sessions.db: ", warned.Message);
+
+        using var reopened = new SessionStore(_dir, _time);
+        Assert.True(reopened.HasColumn("turns", "copied"));
+        Assert.NotNull(reopened.CopySession(first, "copy", "[]"));
     }
 }
