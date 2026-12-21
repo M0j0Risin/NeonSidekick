@@ -6475,7 +6475,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(["Connection", "Search", "Playing"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.YouTubeTabTitle)].Select(s => s.Title));
         Assert.Equal(["Mentions", "Folding", "Diffs"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.OptionsTabTitle)].Select(s => s.Title));
         Assert.Equal(["Sources", "Project notes", "Prompt and mentions"], SettingsMenu.SkillsMenuSections[0].Select(s => s.Title));   // Project notes since 2026-11-30 (Project file no skill source)
-        Assert.Equal(["Skills"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.SkillsMenuTitle)].Select(s => s.Title));   // Core › Skills, 2026-11-30
+        Assert.Equal(["Skills", "Commands"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.SkillsMenuTitle)].Select(s => s.Title));   // Core › Skills, 2026-11-30; Commands since 2026-12-20
         Assert.Equal([SettingsField.AgentSkills, SettingsField.SkillEditor, SettingsField.CommandEditor], SettingsMenu.ToolsTabFields[ToolsText.MenuIndex(ToolsText.SkillsMenuTitle)]);   // Command editor since 2026-12-13   // Reflection › Auto-run back on /skills › Reflection since 2026-12-02
         Assert.Equal(["When it runs", "What it reads", "Where it runs", "Effort", "What it may change"], SettingsMenu.SkillsMenuSections[1].Select(s => s.Title));   // Where it runs since 2026-12-11 (Reflection › Profile)   // 2026-11-28 (Learning, What it reads, Pace, What it may change from 2026-10-10)
         Assert.Equal(["Servers", "Pictures"], SettingsMenu.McpMenuSections[0].Select(s => s.Title));

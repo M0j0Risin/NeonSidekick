@@ -8400,13 +8400,13 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>
-    /// A root seed (2026-12-06, the user's ask) is the defaults but for thirteen values, the eleven switches off (the project file since 2026-12-07,
-    /// review #5; Global and Project skills the same day, the user's ask) and the two avatars: compared as serialized JSON with those thirteen
-    /// patched, so a new setting can't slip in unnoticed. The new-profile rules hold; every key is empty (the LLM's
+    /// A root seed (2026-12-06, the user's ask) is the defaults but for fourteen values, the eleven switches off (the project file since 2026-12-07,
+    /// review #5; Global and Project skills the same day, the user's ask), command_editor off by name (2026-12-20) and the two avatars: compared
+    /// as serialized JSON with those fourteen patched, so a new setting can't slip in unnoticed. The new-profile rules hold; every key is empty (the LLM's
     /// the default placeholder).
     /// </summary>
     [Fact]
-    public void RootProfileSeed_IsTheDefaults_ButThirteenValues_AndKeepsTheNewProfileRules()
+    public void RootProfileSeed_IsTheDefaults_ButFourteenValues_AndKeepsTheNewProfileRules()
     {
         var root = Profiles.RootProfileSeed();
         // The skill sources off too since 2026-12-07 (the user's ask): Global and Project skills.
@@ -8423,6 +8423,7 @@ public partial class ChatScreenTests : IDisposable
             GlobalCommands = false,
             ReflectionAutoLearn = false,
             ProjectFile = false,
+            ToolsDisabled = ToolsText.SetOff(new AppSettingsData().ToolsDisabled, Llm.Tools.CommandEditorTool.ToolName, off: true),   // 2026-12-20, the user's ask
             ModelAvatar = "🔰",
             UserAvatar = "🌱",
         };
@@ -28197,10 +28198,10 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public void ConnectRows_AreEveryWayToAModel()
     {
-        Assert.Equal([ConnectChoice.SelfHosted, ConnectChoice.Embedded, ConnectChoice.Docker, ConnectChoice.Anthropic, ConnectChoice.OpenAI, ConnectChoice.Gemini, ConnectChoice.OpenRouter, ConnectChoice.ClaudeCli, ConnectChoice.NotNow], ChatScreen.ConnectRows(embedded: true, docker: true).Select(r => r.Choice));
+        Assert.Equal([ConnectChoice.SelfHosted, ConnectChoice.Embedded, ConnectChoice.Docker, ConnectChoice.ClaudeCli, ConnectChoice.Anthropic, ConnectChoice.OpenAI, ConnectChoice.Gemini, ConnectChoice.OpenRouter, ConnectChoice.NotNow], ChatScreen.ConnectRows(embedded: true, docker: true).Select(r => r.Choice));
         Assert.Contains(ChatScreen.ConnectRows(embedded: false, docker: true), r => r.Choice == ConnectChoice.Docker);   // after Embedded (2026-10-05), wherever it can run
         Assert.DoesNotContain(ChatScreen.ConnectRows(embedded: false, docker: true), r => r.Choice == ConnectChoice.Embedded);
-        Assert.Equal([ConnectChoice.SelfHosted, ConnectChoice.Embedded, ConnectChoice.Anthropic, ConnectChoice.OpenAI, ConnectChoice.Gemini, ConnectChoice.OpenRouter, ConnectChoice.ClaudeCli, ConnectChoice.NotNow], ChatScreen.ConnectRows(embedded: true, docker: false).Select(r => r.Choice));   // a Mac (2026-10-14)
+        Assert.Equal([ConnectChoice.SelfHosted, ConnectChoice.Embedded, ConnectChoice.ClaudeCli, ConnectChoice.Anthropic, ConnectChoice.OpenAI, ConnectChoice.Gemini, ConnectChoice.OpenRouter, ConnectChoice.NotNow], ChatScreen.ConnectRows(embedded: true, docker: false).Select(r => r.Choice));   // a Mac (2026-10-14)
         Assert.Equal(OperatingSystem.IsWindows(), NeonSidekick.Docker.DockerEndpoint.Here);
         Assert.Equal("Not now", ChatScreen.ConnectRows(embedded: false, docker: true)[^1].Label);
         Assert.Equal("ab   " + Theme.DimMarkup("note"), ChatScreen.ConnectRow("ab", "note", 5));

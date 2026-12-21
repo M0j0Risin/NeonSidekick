@@ -62,7 +62,7 @@ internal sealed partial class ChatScreen
     /// The page's rows for this screen: every way to a model that is offered here — a self-hosted server (by URL or a scan, one row since
     /// 2026-12-11, the user's pick), the embedded catalog (where the
     /// embedded model can run), a Docker container (2026-10-05; only where Docker servers can run since 2026-10-14, the user's ask:
-    /// a Mac offered it and led to a checklist whose containers could never serve), the two APIs, Claude Code — each with what it
+    /// a Mac offered it and led to a checklist whose containers could never serve), Claude Code, the hosted APIs — each with what it
     /// does, then <c>Not now</c>. Pinned.
     /// </summary>
     public static IReadOnlyList<(ConnectChoice Choice, string Label, string Note)> ConnectRows(bool embedded, bool docker)
@@ -81,11 +81,11 @@ internal sealed partial class ChatScreen
             rows.Add((ConnectChoice.Docker, ConnectText.DockerLabel, ConnectText.DockerNote));
         }
 
+        rows.Add((ConnectChoice.ClaudeCli, ConnectText.ClaudeCliLabel, ConnectText.ClaudeCliNote));   // heads the hosted group (2026-12-20, the user's ask)
         rows.Add((ConnectChoice.Anthropic, ConnectText.AnthropicLabel, ConnectText.ApiNote));
         rows.Add((ConnectChoice.OpenAI, ConnectText.OpenAILabel, ConnectText.ApiNote));
         rows.Add((ConnectChoice.Gemini, ConnectText.Use(Llm.Hosted.HostedProviders.Gemini), ConnectText.ApiNote));   // 2026-12-11, the table's order
         rows.Add((ConnectChoice.OpenRouter, ConnectText.Use(Llm.Hosted.HostedProviders.OpenRouter), ConnectText.ApiNote));
-        rows.Add((ConnectChoice.ClaudeCli, ConnectText.ClaudeCliLabel, ConnectText.ClaudeCliNote));
         rows.Add((ConnectChoice.NotNow, ConnectText.NotNowLabel, ConnectText.NotNowNote));
         return rows;
     }

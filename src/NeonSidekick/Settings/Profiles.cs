@@ -290,7 +290,8 @@ public static class Profiles
     /// A root profile's settings (2026-12-06, the user's ask: <c>/profile add &lt;name&gt; --root</c>, "start from new settings, everything
     /// disabled", the user's hand-made <c>root</c> profile built in): <see cref="DefaultProfileSeed"/> with the switches that default to on turned
     /// off (memory, the session tool, ask_user, the clock and help tools, agent skills, global commands, Reflection's auto-learn, and the project
-    /// file since 2026-12-07, the user's answer to review #5). File › Checkpoints and session saving stay on, as in the user's own <c>root</c>
+    /// file since 2026-12-07, the user's answer to review #5; the command editor since 2026-12-20, the user's ask, by name in
+    /// <see cref="AppSettingsData.ToolsDisabled"/> beside the defaults' names). File › Checkpoints and session saving stay on, as in the user's own <c>root</c>
     /// profile; skills are off through <see cref="AppSettingsData.AgentSkills"/>, and since 2026-12-07 (the user's ask: <c>/skills</c> › Options
     /// as their own <c>root2</c> shows it) their sources too, <see cref="AppSettingsData.GlobalSkills"/> and <see cref="AppSettingsData.ProjectSkills"/>,
     /// so turning agent skills on later still reads none until each is turned on (<c>ExternalSkills</c> is off by default).
@@ -311,6 +312,7 @@ public static class Profiles
         GlobalCommands = false,
         ReflectionAutoLearn = false,
         ProjectFile = false,
+        ToolsDisabled = App.ToolsText.SetOff(new AppSettingsData().ToolsDisabled, Llm.Tools.CommandEditorTool.ToolName, off: true),   // 2026-12-20, the user's ask
         ModelAvatar = Emojis.AvatarRules.RootModelAvatar,
         UserAvatar = Emojis.AvatarRules.RootUserAvatar,
     };
