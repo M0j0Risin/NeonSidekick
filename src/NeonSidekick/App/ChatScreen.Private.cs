@@ -260,7 +260,7 @@ internal sealed partial class ChatScreen
         var summary = row is { } id ? _sessions.Summary(id) : null;
         // With no row, the turns' file checkpoints are the only trace left (logging off, a failed turn): asked about, and removed on a yes (2026-11-26).
         var stamped = summary is null ? CheckpointTurns.Stamped(_session.History.Messages).Select(s => s.Id).Distinct(StringComparer.Ordinal).ToList() : [];
-        if (summary is not null && !await ConfirmAsync(PrivateText.SwitchQuestion(summary.Id, summary.Turns, summary.StartedAt), cancellationToken).ConfigureAwait(false))
+        if (summary is not null && !await ConfirmAsync(PrivateText.SwitchQuestion(summary.Id, summary.Turns, summary.StartedAt, _sessions.SharingTurns(summary.Id)), cancellationToken).ConfigureAwait(false))
         {
             return;
         }

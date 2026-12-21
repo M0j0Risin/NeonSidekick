@@ -191,7 +191,7 @@ internal sealed unsafe partial class BrowserWindowThread
 
         _closeClearing = true;
         TerminalHandoff.ReturnFocus(_hwnd);
-        _chrome.RememberPosition(BrowserWindow.Placed);
+        RememberPlace();
         ShowWindow(_hwnd, SwHide);
         var timeout = _noHarvest ? ExitClearTimeout : CloseClearTimeout;
         SetTimer(_hwnd, CloseClearTimer, (uint)timeout.TotalMilliseconds, IntPtr.Zero);

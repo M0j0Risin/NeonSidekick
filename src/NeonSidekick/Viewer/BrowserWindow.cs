@@ -301,24 +301,12 @@ public static class BrowserWindow
 
         public bool Close() => BrowserWindow.Close();
 
-        // /window reset (2026-12-20): the handle stays set past the close until the next open, so the thread the user's close posted to is still found.
-        public bool WaitEnded(TimeSpan timeout)
-        {
-            BrowserWindowThread? open;
-            lock (s_gate)
-            {
-                open = s_open;
-            }
-
-            return open is null || open.WaitEnded(timeout);
-        }
-
         public IBrowserDriver Driver { get; } = new WindowsBrowserDriver(OpenNow);
 
         // Ctrl+B (2026-10-18): a check under way counts before its job reaches the window, as Unavailable's does.
-        public BrowserCloseOutcome CloseAsUser() =>
+        public BrowserCloseOutcome CloseAsUser(bool forgetPlace = false) =>
             Volatile.Read(ref _solving) > 0 ? BrowserCloseOutcome.BotCheck
-            : OpenNow() is { } window ? window.CloseAsUser()
+            : OpenNow() is { } window ? window.CloseAsUser(forgetPlace)
             : BrowserCloseOutcome.None;
 
         public Task<(string Url, string? Title)?> CurrentPageAsync() =>
@@ -433,6 +421,10 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
     private BrowserCheck? _job;
     private HashSet<string>? _visited;
     private bool _harvested;
+
+    // /window reset (2026-12-21, the review series' #1): this window writes no place until it is shown again, so a close that ends after the reset's
+    // forget (the harvest and the clear can take ~4 s) can't put the old place back. Window thread only.
+    private bool _placeForgotten;
     private string? _pageTitle;
     private string? _shownTitle;
     private Thread? _thread;
@@ -570,7 +562,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
     /// 2026-10-20, the code review's E4: the posted close stayed queued and fired later, closing the window the chord had just sent home), and
     /// counts as none only then; one that took it just as the wait ran out counts as closing, so nothing is opened over it.
     /// </summary>
-    public BrowserCloseOutcome CloseAsUser()
+    public BrowserCloseOutcome CloseAsUser(bool forgetPlace = false)
     {
         var done = new TaskCompletionSource<BrowserCloseOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
         var claim = new BrowserCloseClaim();
@@ -584,8 +576,12 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
             if (_job is not null)
             {
                 done.TrySetResult(BrowserCloseOutcome.BotCheck);
+                return;
             }
-            else if (!IsWindowVisible(_hwnd))
+
+            // Before the visibility test, so a window hidden in a linger or already harvesting after the user's own close forgets it too.
+            _placeForgotten |= forgetPlace;
+            if (!IsWindowVisible(_hwnd))
             {
                 done.TrySetResult(BrowserCloseOutcome.None);
             }
@@ -966,7 +962,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
                 }
 
                 TerminalHandoff.ReturnFocus(hwnd);
-                _chrome.RememberPosition(BrowserWindow.Placed);
+                RememberPlace();
                 KeepHistoryAtClose();
                 _host?.Close();
                 DestroyWindow(hwnd);
@@ -1035,10 +1031,20 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
         }
     }
 
+    // The window's place written for the next open, unless /window reset forgot it (_placeForgotten).
+    private void RememberPlace()
+    {
+        if (!_placeForgotten)
+        {
+            _chrome.RememberPosition(BrowserWindow.Placed);
+        }
+    }
+
     // The window up and in front: the user has to click in it. Without activation (2026-12-09, the model's open under browser-control) it shows
     // where it is and the keyboard stays with whoever has it: the spike found input and pictures reach such a window as any.
     private void Show(bool activate = true)
     {
+        _placeForgotten = false;   // shown again (a linger window reused): its places count again
         if (!activate)
         {
             if (!IsWindowVisible(_hwnd) || IsIconic(_hwnd))
@@ -1203,7 +1209,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
         }
 
         TerminalHandoff.ReturnFocus(_hwnd);
-        _chrome.RememberPosition(BrowserWindow.Placed);
+        RememberPlace();
         ShowWindow(_hwnd, SwHide);
         var hosts = HandedOverHosts();
         SetTimer(_hwnd, HarvestTimer, (uint)HarvestTimeout.TotalMilliseconds, IntPtr.Zero);

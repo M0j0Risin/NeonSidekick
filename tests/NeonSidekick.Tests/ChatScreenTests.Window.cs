@@ -32,8 +32,9 @@ public partial class ChatScreenTests
         });
 
     /// <summary>
-    /// Two windows from Program's closer and the Browser window closed as the user's close: three counted, the Browser's close waited for, every place
-    /// null afterwards, including the ones the windows wrote as they closed (the order: close first, then forget).
+    /// Two windows from Program's closer and the Browser window closed as the user's close: three counted, the Browser window told to forget its place
+    /// (2026-12-21, the review series' #1: its close's last write can land after the forget, so it writes none), every place null afterwards,
+    /// including the ones the other windows wrote as they closed (the order: close first, then forget).
     /// </summary>
     [Fact]
     public async Task WindowReset_ClosesTheWindowsFirst_ThenForgetsEveryPlace()
@@ -48,7 +49,7 @@ public partial class ChatScreenTests
             return 2;
         };
         var browser = new FakeBrowserWindow { CloseAsUserAnswer = BrowserCloseOutcome.Closing };
-        browser.OnUserClose = () => _settings.Update(d => d.BrowserWindowLeft = 7);
+        browser.OnUserClose = () => _settings.Update(d => d.BrowserWindowLeft = 7);   // a close that kept its place would write this
         _browserWindow = browser;
         PushLine("/window reset");
         PushLine("/exit");
@@ -57,7 +58,7 @@ public partial class ChatScreenTests
 
         Assert.Equal(1, closes);
         Assert.Equal(1, browser.UserCloses);
-        Assert.Equal(1, browser.EndWaits);
+        Assert.True(browser.LastForgetPlace);
         Assert.Contains("  · " + WindowText.ResetNotice(3), output);
         Assert.Contains("Closed 3 windows;", WindowText.ResetNotice(3), StringComparison.Ordinal);
         Assert.Equal(16, WindowPlaceProperties().Length);
@@ -130,7 +131,6 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Equal(0, browser.EndWaits);
         Assert.Contains("  · " + WindowText.ResetNotice(0), output);
         Assert.Contains(BotCheckText.KeptForBotCheck, output);
         Assert.Equal(40, _settings.Current.BrowserWindowLeft);

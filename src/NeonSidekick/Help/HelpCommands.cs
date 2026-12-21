@@ -427,7 +427,7 @@ public static class HelpCommands
         ]),
         new("/private",
         [
-            new("/private [on|off]", "Turn [private](INTERFACE.md#private-conversations) on or off for this conversation; alone, it toggles. Going private deletes a saved one's session and input lines after a yes; ending asks first, and Esc stays private. Off is refused under `--private` or `NEONSIDEKICK_PRIVATE`. Waits for a running reply."),
+            new("/private [on|off]", "Turn [private](INTERFACE.md#private-conversations) on or off for this conversation; alone, it toggles. Going private deletes a saved one's session and input lines after a yes (a `/tangent` copy or original keeps the turns they share, named in the question); ending asks first, and Esc stays private. Off is refused under `--private` or `NEONSIDEKICK_PRIVATE`. Waits for a running reply."),
         ]),
         new("/process",
         [

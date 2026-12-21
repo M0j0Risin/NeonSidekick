@@ -560,6 +560,46 @@ public sealed partial class SessionStore : IDisposable
         }
     }
 
+    /// <summary>
+    /// The other sessions holding a turn of the same first answer as one of session <paramref name="id"/>'s (2026-12-21, the review series' #3): a
+    /// <c>/tangent</c> copy, its original, a copy's copy, found from either end. <c>/private</c>'s question names them, as deleting this session leaves
+    /// theirs. Ascending; empty while the copied column is missing for this run, the store is unavailable or the read fails.
+    /// </summary>
+    public IReadOnlyList<long> SharingTurns(long id)
+    {
+        lock (_gate)
+        {
+            if (Open() is not { } connection || !_copiedColumns)
+            {
+                return [];
+            }
+
+            try
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = """
+                    SELECT DISTINCT session_id FROM turns
+                    WHERE COALESCE(copied, id) IN (SELECT COALESCE(copied, id) FROM turns WHERE session_id = $id) AND session_id <> $id
+                    ORDER BY session_id
+                    """;
+                command.Parameters.AddWithValue("$id", id);
+                var sessions = new List<long>();
+                using var reader = command.ExecuteReader();
+                while (reader.Read())
+                {
+                    sessions.Add(reader.GetInt64(0));
+                }
+
+                return sessions;
+            }
+            catch (SqliteException ex)
+            {
+                Fail("read a session's copies", ex);
+                return [];
+            }
+        }
+    }
+
     /// <summary><c>Copied session 42 to 43 (7 turns)</c> (2026-12-20, <c>/tangent</c>). Pinned.</summary>
     public static string CopiedLogLine(long id, long copy, int turns) =>
         string.Create(CultureInfo.InvariantCulture, $"Copied session {id} to {copy} ({turns} turns)");
@@ -1885,6 +1925,10 @@ public sealed partial class SessionStore : IDisposable
             _extraColumns = added || HasAll(connection, FolderColumns);
             _replyColumns = added || HasAll(connection, ReplyColumns);
             _copiedColumns = added || HasAll(connection, CopiedColumns);
+            if (_copiedColumns)
+            {
+                RepairCopiedMarks(connection);
+            }
 
             // A history longer than the cap (a file from before 2026-10-17, when the cap went from 1,000 to 100) cut at the open, so the
             // counts, the reads and a profile copy see the cap at once. Best effort: a failed trim never turns sessions off.
@@ -1929,10 +1973,96 @@ public sealed partial class SessionStore : IDisposable
 
     /// <summary>
     /// The copied mark (2026-12-20, <c>/tangent</c>): on a turn <see cref="CopySession"/> carried into a copy, the id of the turn it was first answered
-    /// as (since the review series' #4; 1 on the first days' copies), null on one answered in its session; behind <see cref="_copiedColumns"/>, a third
-    /// part with its own flag and warning.
+    /// as (since the review series' #4), null on one answered in its session; behind <see cref="_copiedColumns"/>, a third part with its own flag and
+    /// warning. The first build's copies carried 1 instead: <see cref="RepairCopiedMarks"/> (2026-12-21) translates them once.
     /// </summary>
     private static readonly (string Table, string Column, string Type)[] CopiedColumns = [("turns", "copied", "INTEGER")];
+
+    /// <summary>The <c>meta</c> key of <see cref="RepairCopiedMarks"/>'s pass, and its value once done (2026-12-21). <c>'schema'</c> is untouched, so older builds still open the file.</summary>
+    private const string CopiedMarksKey = "copied_marks";
+
+    private const long CopiedMarksDone = 2;
+
+    /// <summary>
+    /// The first <c>/tangent</c> build's marks translated, once a file (2026-12-21, the review series' #2): its copies carried <c>copied = 1</c>, not their
+    /// first answer's id, so <see cref="PromoteCopies"/> read them all as copies of turn 1. Each such turn, in id order, finds the turns with its
+    /// <c>at</c>, <c>ordinal</c> and <c>user_text</c> (copied verbatim, <c>at</c> to 100 ns): the lowest of them is its first answer, whose mark it
+    /// takes, already translated by then; when it is the lowest itself, its original is gone and it is counted (null), as a promotion would have made
+    /// it. A genuine copy of turn 1 keeps its 1 (turn 1 is its group's lowest), so a second pass changes nothing; the <c>meta</c> row only saves the
+    /// scan. Best effort, as the column adds: a failure is logged once, as a warning, and the next open tries again.
+    /// </summary>
+    private static void RepairCopiedMarks(SqliteConnection connection)
+    {
+        try
+        {
+            using var transaction = connection.BeginTransaction();
+            using (var done = connection.CreateCommand())
+            {
+                done.Transaction = transaction;
+                done.CommandText = "SELECT count(*) FROM meta WHERE key = $key AND value >= $done";
+                done.Parameters.AddWithValue("$key", CopiedMarksKey);
+                done.Parameters.AddWithValue("$done", CopiedMarksDone);
+                if (done.ExecuteScalar() is long rows && rows > 0)
+                {
+                    return;
+                }
+            }
+
+            var marked = new List<long>();
+            using (var list = connection.CreateCommand())
+            {
+                list.Transaction = transaction;
+                list.CommandText = "SELECT id FROM turns WHERE copied = 1 ORDER BY id";
+                using var reader = list.ExecuteReader();
+                while (reader.Read())
+                {
+                    marked.Add(reader.GetInt64(0));
+                }
+            }
+
+            using (var fix = connection.CreateCommand())
+            {
+                fix.Transaction = transaction;
+                fix.CommandText = """
+                    UPDATE turns SET copied = (
+                        SELECT CASE WHEN g.id = turns.id THEN NULL ELSE COALESCE(g.copied, g.id) END FROM turns g
+                        WHERE g.at = turns.at AND g.ordinal = turns.ordinal AND g.user_text = turns.user_text ORDER BY g.id LIMIT 1)
+                    WHERE id = $id
+                    """;
+                var turn = fix.Parameters.Add("$id", SqliteType.Integer);
+                foreach (long id in marked)
+                {
+                    turn.Value = id;
+                    fix.ExecuteNonQuery();
+                }
+            }
+
+            using (var stamp = connection.CreateCommand())
+            {
+                stamp.Transaction = transaction;
+                stamp.CommandText = "INSERT OR REPLACE INTO meta(key, value) VALUES ($key, $done)";
+                stamp.Parameters.AddWithValue("$key", CopiedMarksKey);
+                stamp.Parameters.AddWithValue("$done", CopiedMarksDone);
+                stamp.ExecuteNonQuery();
+            }
+
+            transaction.Commit();
+            if (marked.Count > 0)
+            {
+                DiagnosticLog.Debug(Category, string.Create(CultureInfo.InvariantCulture, $"Checked {marked.Count} copied turns' marks from the first /tangent build"));
+            }
+        }
+        catch (SqliteException ex)
+        {
+            DiagnosticLog.Warn(Category, CopiedMarksFailedWarning(ex.Message), ex);
+        }
+    }
+
+    /// <summary>
+    /// Logged (Warn, once an open) when <see cref="RepairCopiedMarks"/> failed (2026-12-21): the first build's copies keep their old marks for this run,
+    /// and the next open tries again. Pinned.
+    /// </summary>
+    public static string CopiedMarksFailedWarning(string reason) => $"Could not check the copied turns' marks in {FileName}: {reason}";
 
     /// <summary>Every added column, the adds' one list: <see cref="FolderColumns"/>, <see cref="ReplyColumns"/>, then <see cref="CopiedColumns"/>.</summary>
     private static readonly (string Table, string Column, string Type)[] AddedColumns = [.. FolderColumns, .. ReplyColumns, .. CopiedColumns];

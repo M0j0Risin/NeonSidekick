@@ -172,6 +172,7 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] Alt+D removes on `/prompts` (Option sent as Meta), and Del still does.
 - [ ] `/view <folder> --thumbs`: drag a thumbnail onto the terminal's line (its path is typed) and onto Finder (a copy; the original stays); a click, a double-click and a Control-click still behave as before.
 - [ ] Move the viewer, the thumbnails and the log window, then `/window reset`: all close, and each opens centered next time; the notice counts them. With the Browser window open it closes too and its sign-ins carry over.
+- [ ] Move the Browser window during a bot check, then within its 3 s linger after the check `/window reset`; once the linger ends, Ctrl+B opens it centered. Moved again and closed with Ctrl+B, it reopens where it was moved.
 
 ## Later, out of this pass (2026-12-18, the user's call)
 

@@ -76,13 +76,41 @@ public partial class SessionStoreTests
         return ids;
     }
 
-    // The figures that count replies, without the session ids a skill load names (a handed-on turn is the copy's session's then).
-    private string ReplyFigures() => string.Join("\n",
-        string.Join(";", _store.ModelStats()),
-        string.Join(";", _store.ModelBestsByModel()),
-        string.Join(",", _store.DatabaseStats(_time.GetUtcNow(), 0, TimeZoneInfo.Utc)!.Weeks),
-        _store.SkillUsageOf("travel")?.ToString() ?? "none",
-        string.Join(";", _store.SkillLoads().Select(l => string.Join("+", l.Skills))));
+    // The figures that count replies, without the session ids a skill load names (a handed-on turn is the copy's session's then). A store reopened
+    // over the same folder (the copied marks' repair runs at the open) is passed in.
+    private string ReplyFigures(SessionStore? store = null)
+    {
+        store ??= _store;
+        return string.Join("\n",
+            string.Join(";", store.ModelStats()),
+            string.Join(";", store.ModelBestsByModel()),
+            string.Join(",", store.DatabaseStats(_time.GetUtcNow(), 0, TimeZoneInfo.Utc)!.Weeks),
+            store.SkillUsageOf("travel")?.ToString() ?? "none",
+            string.Join(";", store.SkillLoads().Select(l => string.Join("+", l.Skills))));
+    }
+
+    // Raw SQL on the store's file, foreign keys on (a session's delete takes its turns, as the store's own do): how an older build's rows are made.
+    private void RawSql(string sql)
+    {
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = StoreFile, Pooling = false }.ToString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA foreign_keys = ON; " + sql;
+        command.ExecuteNonQuery();
+    }
+
+    private long? MetaValue(string key)
+    {
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = StoreFile, Pooling = false }.ToString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT value FROM meta WHERE key = $key";
+        command.Parameters.AddWithValue("$key", key);
+        return command.ExecuteScalar() as long?;
+    }
+
+    // The first /tangent build's marks (121b1da1): every copied turn carried 1, and its repair not yet run on the file.
+    private void MakeFirstBuildMarks() => RawSql("UPDATE turns SET copied = 1 WHERE copied IS NOT NULL; DELETE FROM meta WHERE key = 'copied_marks';");
 
     private long SessionWithTwoTurns()
     {
@@ -219,6 +247,105 @@ public partial class SessionStoreTests
         Assert.Null(_store.Load(id));
         Assert.Equal(2, _store.Load(copy)!.Turns.Count);
         Assert.Equal(before, ReplyFigures());
+    }
+
+    /// <summary>
+    /// The first build's marks (2026-12-21, the review series' #2): every copy said 1, so a purge of turn 1's session repointed them and a purge of their
+    /// real originals promoted none. At the next open each names its first answer again, a copy's copy too; then turn 1's session goes with nothing
+    /// handed on, and the real original's purge hands its replies to the copy, the figures unchanged.
+    /// </summary>
+    [Fact]
+    public void FirstBuildMarks_AreRepairedAtOpen_EachToItsFirstAnswer()
+    {
+        long first = Begin("Hello");
+        var usage = new TokenUsage(10, 5, 15, 1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        Assert.Equal(1, _store.AppendTurn(first, "hello", "Hi.", 0, [], [], 0, 10, 5, false, model: "qwen", usage: usage));
+        Assert.Equal([1L], TurnIds(first));   // turn 1 is another session's
+        long id = SessionWithTwoTurns();
+        var originalIds = TurnIds(id);
+        long copy = _store.CopySession(id, "copy", "[]")!.Value;
+        long copyOfCopy = _store.CopySession(copy, "copy of copy", "[]")!.Value;
+        MakeFirstBuildMarks();
+        Assert.Equal([1L, 1L], CopiedMarks(copy));
+        _store.Dispose();
+
+        using var reopened = new SessionStore(_dir, _time);
+        Assert.True(reopened.Available);   // the open, where the repair runs
+
+        Assert.Equal(originalIds.Cast<object?>(), CopiedMarks(copy));
+        Assert.Equal(originalIds.Cast<object?>(), CopiedMarks(copyOfCopy));
+        Assert.Equal(2L, MetaValue("copied_marks"));
+        Assert.True(reopened.Purge(first));
+        Assert.Equal(originalIds.Cast<object?>(), CopiedMarks(copy));   // nothing handed on: none was turn 1's copy
+        string before = ReplyFigures(reopened);
+        Assert.True(reopened.Purge(id));
+        Assert.Equal(before, ReplyFigures(reopened));
+        Assert.Equal([null, null], CopiedMarks(copy));
+        Assert.Equal(TurnIds(copy).Cast<object?>(), CopiedMarks(copyOfCopy));
+    }
+
+    /// <summary>A first-build copy whose original went before the handing on existed: the repair makes it the counted one, so its replies count again.</summary>
+    [Fact]
+    public void AFirstBuildCopy_WhoseOriginalIsGone_IsCountedAfterTheRepair()
+    {
+        long id = SessionWithTwoTurns();
+        string before = ReplyFigures();
+        long copy = _store.CopySession(id, "copy", "[]")!.Value;
+        MakeFirstBuildMarks();
+        RawSql("DELETE FROM sessions WHERE id = " + id.ToString(System.Globalization.CultureInfo.InvariantCulture) + ";");   // that build's purge: no hand-on
+        _store.Dispose();
+
+        using var reopened = new SessionStore(_dir, _time);
+        Assert.True(reopened.Available);
+
+        Assert.Equal([null, null], CopiedMarks(copy));
+        Assert.Equal(before, ReplyFigures(reopened));
+    }
+
+    /// <summary>A genuine copy of turn 1 keeps its mark through the repair; once the file is marked done, an open doesn't scan again.</summary>
+    [Fact]
+    public void ACopyOfTurnOne_KeepsItsMark_AndAMarkedFileIsNotScannedAgain()
+    {
+        long id = SessionWithTwoTurns();
+        long copy = _store.CopySession(id, "copy", "[]")!.Value;
+        Assert.Equal([1L, 2L], CopiedMarks(copy).Cast<long>());
+        RawSql("DELETE FROM meta WHERE key = 'copied_marks';");
+        _store.Dispose();
+
+        using (var reopened = new SessionStore(_dir, _time))
+        {
+            Assert.True(reopened.Available);
+            Assert.Equal([1L, 2L], CopiedMarks(copy).Cast<long>());
+            Assert.Equal(2L, MetaValue("copied_marks"));
+        }
+
+        RawSql("UPDATE turns SET copied = 1 WHERE copied IS NOT NULL;");   // marked done: left as they are
+        using var again = new SessionStore(_dir, _time);
+        Assert.True(again.Available);
+        Assert.Equal([1L, 1L], CopiedMarks(copy).Cast<long>());
+    }
+
+    /// <summary>
+    /// <see cref="SessionStore.SharingTurns"/> (2026-12-21, the review series' #3): a copy, its original and a copy's copy each name the other two; an
+    /// unrelated session none and is named by none; once the original is purged, the copies still share.
+    /// </summary>
+    [Fact]
+    public void SharingTurns_NamesTheCopiesAndTheOriginal_FromEitherEnd()
+    {
+        long unrelated = Begin("Other");
+        var usage = new TokenUsage(10, 5, 15, 1, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        _store.AppendTurn(unrelated, "hello", "Hi.", 0, [], [], 0, 10, 5, false, model: "qwen", usage: usage);
+        long id = SessionWithTwoTurns();
+        long copy = _store.CopySession(id, "copy", "[]")!.Value;
+        long copyOfCopy = _store.CopySession(copy, "copy of copy", "[]")!.Value;
+
+        Assert.Equal([copy, copyOfCopy], _store.SharingTurns(id));
+        Assert.Equal([id, copyOfCopy], _store.SharingTurns(copy));
+        Assert.Equal([id, copy], _store.SharingTurns(copyOfCopy));
+        Assert.Empty(_store.SharingTurns(unrelated));
+        Assert.True(_store.Purge(id));
+        Assert.Equal([copyOfCopy], _store.SharingTurns(copy));
+        Assert.Equal([copy], _store.SharingTurns(copyOfCopy));
     }
 
     /// <summary>The reply figures, records, weekly bars and skill counts are the same after a copy and a copy of the copy; a turn the copy answers counts.</summary>

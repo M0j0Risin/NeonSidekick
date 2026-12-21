@@ -286,16 +286,12 @@ internal static class MacBrowserWindows
 
         public bool Close() => MacBrowserWindows.Close();
 
-        // /window reset (2026-12-20): the close and its place run on the main thread within CloseAsUser, so asking there after it answers whether it
-        // is done; a close CloseAsUser left queued (a slow main thread) runs before this question does. A main thread that doesn't answer is a no.
-        public bool WaitEnded(TimeSpan timeout) => OpenNow() is null || (AppKitHost.Invoke(() => OpenNow() is null, out bool gone) && gone);
-
         public IBrowserDriver Driver { get; } = new MacBrowserDriver();
 
         // Ctrl+B (2026-10-18): asked on the AppKit thread, which owns the window's check; a check under way counts before it reaches the window.
         // A main thread that does not answer within Invoke's wait has its close called off (BrowserCloseClaim, 2026-10-20, the code review's
         // E4 on Windows, the same shape here): none is then reported only when none will happen; one already running counts as closing.
-        public BrowserCloseOutcome CloseAsUser()
+        public BrowserCloseOutcome CloseAsUser(bool forgetPlace = false)
         {
             if (Volatile.Read(ref s_solving) > 0)
             {
@@ -308,7 +304,7 @@ internal static class MacBrowserWindows
             }
 
             var claim = new BrowserCloseClaim();
-            if (AppKitHost.Invoke(() => claim.TakeForWork() ? open.CloseAsUser() : BrowserCloseOutcome.None, out var outcome))
+            if (AppKitHost.Invoke(() => claim.TakeForWork() ? open.CloseAsUser(forgetPlace) : BrowserCloseOutcome.None, out var outcome))
             {
                 return outcome;
             }
@@ -537,7 +533,11 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
 
     private volatile bool _alive = true;
 
-    protected override Action<int, int>? Placed => _probe ? null : MacBrowserWindows.Placed;
+    // /window reset (2026-12-21, the review series' #1): no place written until the window is shown again, so a window hidden in a check's linger,
+    // closed by the linger after the reset's forget, can't put the old place back. Main thread.
+    private bool _placeForgotten;
+
+    protected override Action<int, int>? Placed => _probe || _placeForgotten ? null : MacBrowserWindows.Placed;
 
     /// <summary>The page's address as the window shows it: a staged PDF's https address for its file, else the view's own.</summary>
     private string? Source
@@ -692,9 +692,10 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
     /// See <see cref="IBrowserWindow.CloseAsUser"/> (2026-10-18, Ctrl+B): the window's own close (<see cref="MacBrowserAction.Close"/>'s, so the
     /// visit's cookies are handed over), unless a check waits in it; a window hidden in a check's linger (<c>orderOut:</c>) is none. One in the
     /// Dock counts as open (2026-10-20, the code review's J4: <c>isVisible</c> is NO for it, so Ctrl+B took it home instead of closing it and
-    /// the visit never handed its cookies over; Windows' <c>IsWindowVisible</c> is true for a minimized window). Main thread.
+    /// the visit never handed its cookies over; Windows' <c>IsWindowVisible</c> is true for a minimized window). With <paramref name="forgetPlace"/>
+    /// (<c>/window reset</c>) no place is written until it is shown again, set before the visibility test so a hidden linger window forgets it too. Main thread.
     /// </summary>
-    internal BrowserCloseOutcome CloseAsUser()
+    internal BrowserCloseOutcome CloseAsUser(bool forgetPlace = false)
     {
         if (!Live || !Alive)
         {
@@ -706,6 +707,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
             return BrowserCloseOutcome.BotCheck;
         }
 
+        _placeForgotten |= forgetPlace;
         if (SendBool(Window, Sel("isVisible")) == 0 && SendBool(Window, Sel("isMiniaturized")) == 0)
         {
             return BrowserCloseOutcome.None;
@@ -785,6 +787,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
     /// <summary>Up, in front and with the keyboard (the app activated over the terminal), back from the Dock if it was there.</summary>
     private void Show(bool activate = true)
     {
+        _placeForgotten = false;   // shown again (a linger window reused): its places count again
         if (SendBool(Window, Sel("isMiniaturized")) != 0)
         {
             SendVoid(Window, Sel("deminiaturize:"), 0);

@@ -674,7 +674,7 @@ A browser window of the app's own (Windows; macOS 14+ on a Mac, where it is WebK
 
 A private conversation leaves nothing in the session history. `/private on` makes the one on screen private, `/private off` ends it, and `/private` alone toggles. 🕶️ among the status bar's Status icons marks it; a double-click clears it, as `/clear`, after a yes.
 
-* **Going private:** a saved conversation asks first, then its session and its input lines are deleted from `sessions.db`, with its file checkpoints. An unsaved one with file checkpoints asks too.
+* **Going private:** a saved conversation asks first, then its session, input lines and file checkpoints are deleted; the question names any `/tangent` copy or original, which keeps the turns they share. An unsaved one with file checkpoints asks too.
 * **Every conversation:** `--private`, `NEONSIDEKICK_PRIVATE` or [Private at start](SETTINGS.md#sessions). Under the flag or variable `/private off` is refused.
 * **It ends** with `/private off`, a profile switch, restoring a session (it asks first) or the exit.
 * **Ending asks first:** yes/no, or Stay private / End, keep them / End, delete them when there are pictures. Esc stays private.

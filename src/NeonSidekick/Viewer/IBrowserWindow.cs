@@ -57,15 +57,11 @@ public interface IBrowserWindow
     /// The open window closed as the user closes it (2026-10-18, Ctrl+B a second time): the visit's cookies handed over and its close notice
     /// following, as the window's own close does. <see cref="BrowserCloseOutcome.BotCheck"/> leaves a window a bot check waits in open;
     /// <see cref="BrowserCloseOutcome.None"/> with no window shown — none open, one started hidden for a clear, one hidden in a check's
-    /// linger — so the caller opens it. No default body: a window that forgot it would reopen on every press.
+    /// linger — so the caller opens it. No default body: a window that forgot it would reopen on every press. With <paramref name="forgetPlace"/>
+    /// (2026-12-21, <c>/window reset</c>) the window writes no place for this close, nor while hidden, until it is shown again: the reset forgets the
+    /// places at once, and a close still harvesting or a linger ending later can't put the old one back.
     /// </summary>
-    BrowserCloseOutcome CloseAsUser();
-
-    /// <summary>
-    /// Waits up to <paramref name="timeout"/> for a close <see cref="CloseAsUser"/> began to end, the window's place written (2026-12-20, <c>/window
-    /// reset</c>: it clears the places after the closes, which only post theirs); true when it has, or with no window. No default body, as above.
-    /// </summary>
-    bool WaitEnded(TimeSpan timeout);
+    BrowserCloseOutcome CloseAsUser(bool forgetPlace = false);
 
     /// <summary>
     /// The loaded profile's browser data cleared (<c>/browser clear history|all</c>, later on 2026-10-13): the history (and the window's

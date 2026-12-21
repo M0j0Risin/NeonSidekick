@@ -11,7 +11,7 @@ namespace NeonSidekick.App;
 /// </summary>
 internal sealed partial class ChatScreen
 {
-    /// <summary>How long <c>/window reset</c> waits for the Browser window's close to end, as each other window's close waits for its own.</summary>
+    /// <summary>How long <c>/window reset</c> waits for the camera's live window's close to end, as each other window's close waits for its own.</summary>
     internal static readonly TimeSpan WindowCloseWait = TimeSpan.FromSeconds(2);
 
     /// <summary>
@@ -57,9 +57,11 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// <c>/window reset</c>: close first, then forget, since each window writes its place as it closes (each close waits up to 2 seconds for that).
-    /// The Browser window closes as the user's close does (Ctrl+B's), so the visit's sign-ins carry over; one holding a bot check stays open and keeps
-    /// its place, said so. The camera's live window ends through <see cref="StopLive"/>, so the camera lets go too; its close is only posted, so it is
-    /// waited for (<see cref="_waitLiveClosed"/>) before the places are forgotten, or its late write would put its place back.
+    /// The Browser window closes as the user's close does (Ctrl+B's), so the visit's sign-ins carry over, told to forget its place rather than
+    /// waited for (2026-12-21, the review series' #1: its close's last write can come ~4 s in, after the harvest and the clear, and a window hidden
+    /// in a check's linger writes when the linger ends); one holding a bot check stays open and keeps its place, said so. The camera's live window
+    /// ends through <see cref="StopLive"/>, so the camera lets go too; its close is only posted, so it is waited for (<see cref="_waitLiveClosed"/>)
+    /// before the places are forgotten, or its late write would put its place back.
     /// </summary>
     private void ResetWindows()
     {
@@ -74,11 +76,10 @@ internal sealed partial class ChatScreen
         bool botCheck = false;
         if (_browserWindow is { } browser)
         {
-            switch (browser.CloseAsUser())
+            switch (browser.CloseAsUser(forgetPlace: true))
             {
                 case BrowserCloseOutcome.Closing:
                     closed++;
-                    browser.WaitEnded(WindowCloseWait);
                     break;
                 case BrowserCloseOutcome.BotCheck:
                     botCheck = true;

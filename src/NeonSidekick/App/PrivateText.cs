@@ -108,10 +108,39 @@ public static class PrivateText
     /// <summary>A bot chat running.</summary>
     public const string BotChatRefused = "/private waits for the bot chat to end.";
 
-    /// <summary>The switch's yes/no on a saved conversation. Pinned.</summary>
-    public static string SwitchQuestion(long id, int turns, DateTimeOffset started) =>
-        string.Create(CultureInfo.InvariantCulture,
+    /// <summary>
+    /// The switch's yes/no on a saved conversation; with <paramref name="sharing"/> (2026-12-21, the review series' #3), <see cref="SharedTurnsLine"/>
+    /// as a third line. Pinned.
+    /// </summary>
+    public static string SwitchQuestion(long id, int turns, DateTimeOffset started, IReadOnlyList<long> sharing)
+    {
+        ArgumentNullException.ThrowIfNull(sharing);
+        string question = string.Create(CultureInfo.InvariantCulture,
             $"Make this conversation private?\nSession #{id} ({turns} turn{(turns == 1 ? "" : "s")}, from {started:yyyy-MM-dd}) is deleted from the store with its input lines, and its earlier file changes can no longer be undone.");
+        return sharing.Count == 0 ? question : question + "\n" + SharedTurnsLine(sharing);
+    }
+
+    /// <summary>How many sharing sessions <see cref="SharedTurnsLine"/> names before "and N more", so the line fits one row.</summary>
+    private const int SharedNamed = 3;
+
+    /// <summary>
+    /// The sessions a <c>/tangent</c> shares turns with (2026-12-21, the review series' #3): going private deletes this session only, so theirs keep the
+    /// shared turns; erasing them is the user's call. <c>Session #12 keeps…</c>, <c>Sessions #12 and #14 keep…</c>, at most three named, then
+    /// <c>and 2 more</c>. Pinned.
+    /// </summary>
+    public static string SharedTurnsLine(IReadOnlyList<long> sharing)
+    {
+        ArgumentNullException.ThrowIfNull(sharing);
+        var names = sharing.Take(SharedNamed).Select(id => "#" + id.ToString(CultureInfo.InvariantCulture)).ToList();
+        if (sharing.Count > SharedNamed)
+        {
+            names.Add(string.Create(CultureInfo.InvariantCulture, $"{sharing.Count - SharedNamed} more"));
+        }
+
+        return sharing.Count == 1
+            ? $"Session {names[0]} keeps the turns it shares (a /tangent); delete it in /sessions."
+            : $"Sessions {BotChat.JoinNames(names)} keep the turns they share (a /tangent); delete them in /sessions.";
+    }
 
     /// <summary>The switch's yes/no when the conversation holds file checkpoints but no row (logging off, a failed turn).</summary>
     public const string SwitchCheckpointsQuestion = "Make this conversation private?\nIts earlier file changes can no longer be undone.";

@@ -244,6 +244,7 @@ public partial class ChatScreenTests
     [Fact]
     public async Task Private_OnASavedConversation_AsksThenDeletesItsRowAndLines_FromTheFileToo()
     {
+        _console.Profile.Width = 200;
         _settings.Update(d => d.TtsOutput = false);
         _geometry = new ScreenGeometry(() => null);
         _chat.EnqueueText("One ZebraQuartz.").EnqueueText("Two.");
@@ -254,6 +255,7 @@ public partial class ChatScreenTests
             string output = await RunAsync();
 
             Assert.Contains(PrivateText.DeletedNotice(1), output);
+            Assert.DoesNotContain("keeps the turns it shares", output, StringComparison.Ordinal);   // no /tangent: no sharing line (2026-12-21)
             using (var store = OpenSessions())
             {
                 Assert.Equal(0, store.Count);

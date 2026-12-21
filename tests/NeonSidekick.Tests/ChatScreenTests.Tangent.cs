@@ -61,10 +61,14 @@ public partial class ChatScreenTests
         Assert.NotEmpty(_checkpoints!.Records);   // the original's, untouched
     }
 
-    /// <summary>Going private in the copy deletes the copy's row alone: the original and the line typed before the tangent stay.</summary>
+    /// <summary>
+    /// Going private in the copy deletes the copy's row alone: the original and the line typed before the tangent stay, and the question names the
+    /// original as keeping the turns they share (2026-12-21, the review series' #3).
+    /// </summary>
     [Fact]
     public async Task Tangent_GoingPrivateInTheCopy_KeepsTheOriginal_AndItsTypedLine()
     {
+        _console.Profile.Width = 200;   // the question's lines whole
         _settings.Update(d => d.TtsOutput = false);
         _geometry = new ScreenGeometry(() => null);
         _chat.EnqueueText("One.");
@@ -75,6 +79,7 @@ public partial class ChatScreenTests
             string output = await RunAsync();
 
             Assert.Contains(PrivateText.DeletedNotice(2), output, StringComparison.Ordinal);   // the copy, #2
+            Assert.Contains(PrivateText.SharedTurnsLine([1]), output, StringComparison.Ordinal);   // the original, #1, keeps the shared turn
             Assert.Contains(PrivateText.StartNotice, output, StringComparison.Ordinal);
             using var store = OpenSessions();
             var left = Assert.Single(store.List(0));

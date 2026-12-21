@@ -44,6 +44,7 @@ public partial class ChatScreenTests
 
         Assert.Equal([BrowserHome], window.Browses);
         Assert.Equal(2, window.UserCloses);
+        Assert.False(window.LastForgetPlace);   // Ctrl+B's close keeps the window's place (only /window reset forgets it)
         Assert.Equal(0, window.Closes);   // never the quiet close, which hands nothing over
         Assert.Contains(BotCheckText.Opened(BrowserHome.AbsoluteUri), output);
         Assert.Equal(1, output.Split("The Browser window closed;").Length - 1);
@@ -64,6 +65,7 @@ public partial class ChatScreenTests
         Assert.Contains(BotCheckText.KeptForBotCheck, output);
         Assert.Empty(window.Browses);
         Assert.Equal(1, window.UserCloses);
+        Assert.False(window.LastForgetPlace);
     }
 
     /// <summary>A window hidden in a bot check's linger answers none: Ctrl+B opens the home page in it, as a typed <c>/browser</c> does.</summary>

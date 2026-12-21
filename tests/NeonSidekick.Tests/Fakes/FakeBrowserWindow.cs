@@ -220,29 +220,30 @@ public sealed class FakeBrowserWindow : IBrowserWindow
     /// <summary>How many times <see cref="CloseAsUser"/> was called.</summary>
     public int UserCloses { get; private set; }
 
-    /// <summary>Run as a user's close goes through, as the real window writes its place while closing (2026-12-20, <c>/window reset</c>'s order).</summary>
+    /// <summary>
+    /// Run as a user's close goes through, as the real window writes its place while closing (2026-12-20, <c>/window reset</c>'s order); not when
+    /// the close was told to forget its place (2026-12-21), as the real window then writes none.
+    /// </summary>
     public Action? OnUserClose { get; set; }
 
-    /// <summary>How many times <see cref="WaitEnded"/> was called (2026-12-20).</summary>
-    public int EndWaits { get; private set; }
+    /// <summary>The <c>forgetPlace</c> the last <see cref="CloseAsUser"/> was given (2026-12-21); null before any.</summary>
+    public bool? LastForgetPlace { get; private set; }
 
-    public BrowserCloseOutcome CloseAsUser()
+    public BrowserCloseOutcome CloseAsUser(bool forgetPlace = false)
     {
         UserCloses++;
+        LastForgetPlace = forgetPlace;
         var outcome = CloseAsUserAnswer ?? (_held is not null ? BrowserCloseOutcome.Closing : BrowserCloseOutcome.None);
         if (outcome == BrowserCloseOutcome.Closing)
         {
             EndVisit();
-            OnUserClose?.Invoke();
+            if (!forgetPlace)
+            {
+                OnUserClose?.Invoke();
+            }
         }
 
         return outcome;
-    }
-
-    public bool WaitEnded(TimeSpan timeout)
-    {
-        EndWaits++;
-        return true;
     }
 
     public Task<string?> ClearAsync(BrowserClear kind)

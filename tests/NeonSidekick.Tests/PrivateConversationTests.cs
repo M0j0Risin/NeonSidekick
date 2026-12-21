@@ -285,6 +285,27 @@ public sealed class PrivateConversationTests : IDisposable
         Assert.Null(PrivateText.LeftAtExitLine([], []));
     }
 
+    /// <summary>
+    /// The sessions a <c>/tangent</c> shares turns with (2026-12-21, the review series' #3): one, joined as names are, and at most three named; the
+    /// switch's question carries the line only when there are any.
+    /// </summary>
+    [Fact]
+    public void TheSharedTurnsLine_NamesUpToThree_AndTheQuestionCarriesIt()
+    {
+        Assert.Equal("Session #12 keeps the turns it shares (a /tangent); delete it in /sessions.", PrivateText.SharedTurnsLine([12]));
+        Assert.StartsWith("Sessions #12 and #14 keep the turns they share", PrivateText.SharedTurnsLine([12, 14]), StringComparison.Ordinal);
+        Assert.StartsWith("Sessions #12, #14 and #15 keep", PrivateText.SharedTurnsLine([12, 14, 15]), StringComparison.Ordinal);
+        Assert.StartsWith("Sessions #12, #14, #15 and 2 more keep", PrivateText.SharedTurnsLine([12, 14, 15, 16, 17]), StringComparison.Ordinal);
+        Assert.EndsWith("delete them in /sessions.", PrivateText.SharedTurnsLine([12, 14]), StringComparison.Ordinal);
+        Assert.True(PrivateText.SharedTurnsLine([1001, 1002, 1003, 1004, 1005]).Length < 119);   // one row of the pane
+
+        var started = new DateTimeOffset(2026, 12, 21, 9, 0, 0, TimeSpan.Zero);
+        Assert.Equal(2, PrivateText.SwitchQuestion(7, 3, started, []).Split('\n').Length);
+        string asked = PrivateText.SwitchQuestion(7, 3, started, [12]);
+        Assert.Equal(3, asked.Split('\n').Length);
+        Assert.EndsWith("\n" + PrivateText.SharedTurnsLine([12]), asked, StringComparison.Ordinal);
+    }
+
     /// <summary>The end's and <c>/clear</c>'s rows say "it" for one file and "them" for more; their questions count each kind (2026-11-30).</summary>
     [Fact]
     public void TheEndRows_SayItOrThem_AndTheQuestionsCount()
