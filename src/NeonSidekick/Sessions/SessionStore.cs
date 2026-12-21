@@ -430,6 +430,11 @@ public sealed partial class SessionStore : IDisposable
                 sources.Parameters.AddWithValue("$id", id);
                 sources.Parameters.AddWithValue("$keep", keepThrough);
                 sources.ExecuteNonQuery();
+                PromoteCopies(connection, transaction, "WHERE session_id = $id AND ordinal > $keep", c =>
+                {
+                    c.Parameters.AddWithValue("$id", id);
+                    c.Parameters.AddWithValue("$keep", keepThrough);
+                });
                 using var delete = connection.CreateCommand();
                 delete.Transaction = transaction;
                 delete.CommandText = "DELETE FROM turns WHERE session_id = $id AND ordinal > $keep";
@@ -461,7 +466,8 @@ public sealed partial class SessionStore : IDisposable
     /// <summary>
     /// A copy of session <paramref name="id"/> as a session of its own (2026-12-20, <c>/tangent</c>), in one transaction after the queued histories are
     /// written: its row (titled <paramref name="title"/>, as typed, the original's start, updated now, <paramref name="historyJson"/> for its history),
-    /// its turns with their ordinals, dates and figures, each marked copied, and their sources. The original isn't touched; its reflections aren't
+    /// its turns with their ordinals, dates and figures, each marked copied with the id of the turn first answered (a copy's copy names the same one,
+    /// so <see cref="PromoteCopies"/> finds every copy of a turn), and their sources. The original isn't touched; its reflections aren't
     /// copied. The turns' columns are read from the table, so one added later is carried too. The new id, or null while unavailable, without every
     /// added column (a copy's turns would count twice), or when the original is gone or the write failed (nothing written then).
     /// </summary>
@@ -525,7 +531,7 @@ public sealed partial class SessionStore : IDisposable
                 string names = string.Join(", ", columns);
                 using var turn = connection.CreateCommand();
                 turn.Transaction = transaction;
-                turn.CommandText = $"INSERT INTO turns(session_id, copied, {names}) SELECT $copy, 1, {names} FROM turns WHERE id = $turn RETURNING id";
+                turn.CommandText = $"INSERT INTO turns(session_id, copied, {names}) SELECT $copy, COALESCE(copied, id), {names} FROM turns WHERE id = $turn RETURNING id";
                 turn.Parameters.AddWithValue("$copy", copy);
                 var from = turn.Parameters.Add("$turn", SqliteType.Integer);
                 using var sources = connection.CreateCommand();
@@ -563,6 +569,63 @@ public sealed partial class SessionStore : IDisposable
     /// Empty while the column is missing for this run, when no copy exists either. <paramref name="joiner"/> is <c>WHERE</c> or <c>AND</c>.
     /// </summary>
     private string NotCopied(string joiner, string alias = "") => _copiedColumns ? $" {joiner} {(alias.Length == 0 ? "" : alias + ".")}copied IS NULL" : "";
+
+    /// <summary>
+    /// Before turns are deleted (2026-12-20, the review series' #4: a purge, a retention sweep, a rewind's trim or a private delete of the original took
+    /// a tangent's shared replies out of <c>/usage</c>, its copies being left out by <see cref="NotCopied"/>): each answered turn about to go
+    /// (<c>copied IS NULL</c>, in <c>SELECT id FROM turns </c><paramref name="turnsWhere"/>) that has a copy staying hands its place to the copy with the
+    /// lowest id, which is counted from then on, the other copies pointing at it. <paramref name="bind"/> adds the clause's parameters. Nothing while
+    /// the column is missing (no copy exists then) or when every turn goes. Inside the caller's transaction, the lock held.
+    /// </summary>
+    private void PromoteCopies(SqliteConnection connection, SqliteTransaction transaction, string turnsWhere, Action<SqliteCommand> bind)
+    {
+        if (!_copiedColumns || turnsWhere.Length == 0)
+        {
+            return;
+        }
+
+        var heirs = new List<(long Origin, long Heir)>();
+        using (var find = connection.CreateCommand())
+        {
+            find.Transaction = transaction;
+            find.CommandText = $"""
+                SELECT o.id, min(c.id) FROM turns o JOIN turns c ON c.copied = o.id
+                WHERE o.copied IS NULL AND o.id IN (SELECT id FROM turns {turnsWhere}) AND c.id NOT IN (SELECT id FROM turns {turnsWhere})
+                GROUP BY o.id
+                """;
+            bind(find);
+            using var reader = find.ExecuteReader();
+            while (reader.Read())
+            {
+                heirs.Add((reader.GetInt64(0), reader.GetInt64(1)));
+            }
+        }
+
+        if (heirs.Count == 0)
+        {
+            return;
+        }
+
+        using var answered = connection.CreateCommand();
+        answered.Transaction = transaction;
+        answered.CommandText = "UPDATE turns SET copied = NULL WHERE id = $heir";
+        var heir = answered.Parameters.Add("$heir", SqliteType.Integer);
+        using var repoint = connection.CreateCommand();
+        repoint.Transaction = transaction;
+        repoint.CommandText = "UPDATE turns SET copied = $heir WHERE copied = $origin";
+        var newOrigin = repoint.Parameters.Add("$heir", SqliteType.Integer);
+        var origin = repoint.Parameters.Add("$origin", SqliteType.Integer);
+        foreach (var (was, now) in heirs)
+        {
+            heir.Value = now;
+            answered.ExecuteNonQuery();
+            newOrigin.Value = now;
+            origin.Value = was;
+            repoint.ExecuteNonQuery();
+        }
+
+        DiagnosticLog.Debug(Category, string.Create(CultureInfo.InvariantCulture, $"Handed {heirs.Count} answered turns to their copies before a delete"));
+    }
 
     /// <summary>Replaces session <paramref name="id"/>'s stored history (<see cref="SessionHistory.ToJson"/>) — after every turn and every compact.</summary>
     public void SaveHistory(long id, string historyJson)
@@ -1654,6 +1717,13 @@ public sealed partial class SessionStore : IDisposable
             using var sources = connection.CreateCommand();
             sources.Transaction = transaction;
             sources.CommandText = "DELETE FROM turn_sources WHERE turn_id IN (SELECT id FROM turns " + turnsWhere + ")";
+            PromoteCopies(connection, transaction, turnsWhere, c =>
+            {
+                if (parameter is { } bound)
+                {
+                    c.Parameters.AddWithValue(bound.Name, bound.Value);
+                }
+            });
             using var turns = connection.CreateCommand();
             turns.Transaction = transaction;
             turns.CommandText = "DELETE FROM turns " + turnsWhere;
@@ -1858,8 +1928,9 @@ public sealed partial class SessionStore : IDisposable
     ];
 
     /// <summary>
-    /// The copied mark (2026-12-20, <c>/tangent</c>): 1 on a turn <see cref="CopySession"/> carried into a copy, null on one answered in its session;
-    /// behind <see cref="_copiedColumns"/>, a third part with its own flag and warning.
+    /// The copied mark (2026-12-20, <c>/tangent</c>): on a turn <see cref="CopySession"/> carried into a copy, the id of the turn it was first answered
+    /// as (since the review series' #4; 1 on the first days' copies), null on one answered in its session; behind <see cref="_copiedColumns"/>, a third
+    /// part with its own flag and warning.
     /// </summary>
     private static readonly (string Table, string Column, string Type)[] CopiedColumns = [("turns", "copied", "INTEGER")];
 

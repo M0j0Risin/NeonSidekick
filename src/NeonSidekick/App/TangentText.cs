@@ -32,6 +32,10 @@ public static class TangentText
     /// <summary>The copy couldn't be written: nothing changed. Pinned.</summary>
     public const string FailedError = "The copy couldn't be saved, so the conversation goes on where it was. See /log.";
 
+    /// <summary>The plan file couldn't be copied for the copy (2026-12-20): it saves a new one; the original keeps its file. Pinned.</summary>
+    public const string PlanNotCopiedWarning =
+        "The plan file couldn't be copied, so this copy saves its plan to a new file next time; the original keeps its file. See /log.";
+
     /// <summary>Headless: the screen's alone. Pinned.</summary>
     public const string NotHeadlessError = "/tangent is the interactive screen's; headless keeps one conversation.";
 }

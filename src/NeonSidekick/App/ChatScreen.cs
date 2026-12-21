@@ -1493,6 +1493,7 @@ internal sealed partial class ChatScreen
         Action<string>? moveViewer = null,
         Func<bool>? closeThumbs = null,
         Func<int>? closeWindows = null,
+        Func<TimeSpan, bool>? waitLiveClosed = null,
         Action<ProcessSession, Viewer.ProcessWindowActs>? openProcessWindow = null,
         Action<Docker.DockerLogSource>? openDockerLogWindow = null,
         Func<bool>? closeDockerLogWindow = null,
@@ -1594,6 +1595,7 @@ internal sealed partial class ChatScreen
         _moveViewer = moveViewer;
         _closeThumbs = closeThumbs;
         _closeWindows = closeWindows;
+        _waitLiveClosed = waitLiveClosed;
         _ownsMcp = mcp is null;
         _mcp = mcp ?? new McpSession(settings, (config, name, oauth) => McpSession.DefaultTransport(config, name, oauth), time);   // the sign-in's options reach the wire (2026-11-21)
         // A server that dropped, came back or changed its tools (2026-11-19, feature idea #30) wakes the idle read, so its notice prints at once.
@@ -14354,6 +14356,7 @@ internal sealed partial class ChatScreen
                 }
 
                 TakeUnpinOnIdle();   // 📌 double-clicked under the reply (2026-11-30), before the pending lines
+                await TakePinRestoreAsync(cancellationToken).ConfigureAwait(false);   // a resumed pin, loaded off the screen's thread (2026-12-20)
                 if (await TakePrivateClearOnIdleAsync(cancellationToken).ConfigureAwait(false))   // 🕶️ double-clicked under it (2026-12-01)
                 {
                     return 0;

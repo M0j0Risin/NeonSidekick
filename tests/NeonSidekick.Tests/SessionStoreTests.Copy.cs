@@ -59,6 +59,31 @@ public partial class SessionStoreTests
         return marks;
     }
 
+    private List<long> TurnIds(long session)
+    {
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = StoreFile, Pooling = false }.ToString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id FROM turns WHERE session_id = $id ORDER BY ordinal";
+        command.Parameters.AddWithValue("$id", session);
+        using var reader = command.ExecuteReader();
+        var ids = new List<long>();
+        while (reader.Read())
+        {
+            ids.Add(reader.GetInt64(0));
+        }
+
+        return ids;
+    }
+
+    // The figures that count replies, without the session ids a skill load names (a handed-on turn is the copy's session's then).
+    private string ReplyFigures() => string.Join("\n",
+        string.Join(";", _store.ModelStats()),
+        string.Join(";", _store.ModelBestsByModel()),
+        string.Join(",", _store.DatabaseStats(_time.GetUtcNow(), 0, TimeZoneInfo.Utc)!.Weeks),
+        _store.SkillUsageOf("travel")?.ToString() ?? "none",
+        string.Join(";", _store.SkillLoads().Select(l => string.Join("+", l.Skills))));
+
     private long SessionWithTwoTurns()
     {
         long id = Begin("Trip plan");
@@ -94,15 +119,18 @@ public partial class SessionStoreTests
         Assert.Equal(before.Summary.Cwd, copied.Summary.Cwd);
         Assert.Equal("[\"copy\"]", copied.HistoryJson);
         Assert.Equal(originalTurns, TurnColumns(copy.Value));   // every column, one added later too
-        Assert.Equal([1L, 1L], CopiedMarks(copy.Value));
+        var originalIds = TurnIds(id);
+        Assert.Equal(originalIds.Cast<object?>(), CopiedMarks(copy.Value));   // each names the turn first answered (the review series' #4)
         Assert.Equal([null, null], CopiedMarks(id));
+        long copyOfCopy = _store.CopySession(copy.Value, "again", "[]")!.Value;
+        Assert.Equal(originalIds.Cast<object?>(), CopiedMarks(copyOfCopy));   // a copy's copy names the same turns, not the copy's
         Assert.Equal(before.Turns.Select(t => t.SourceList), copied.Turns.Select(t => t.SourceList));
 
         var after = _store.Load(id)!;   // the original as it was
         Assert.Equal(before.Summary, after.Summary);
         Assert.Equal(before.HistoryJson, after.HistoryJson);
         Assert.Equal(originalTurns, TurnColumns(id));
-        Assert.Equal(2, _store.Search("Lisbon", 10).Count);   // a shared turn is found in both
+        Assert.Equal(3, _store.Search("Lisbon", 10).Count);   // a shared turn is found in each: the original, the copy and its copy
     }
 
     [Fact]
@@ -126,6 +154,71 @@ public partial class SessionStoreTests
 
         Assert.True(_store.Purge(copy));
         Assert.Equal(2, _store.Load(other)!.Turns.Count);
+    }
+
+    /// <summary>
+    /// The original's turns deleted every way (2026-12-20, the review series' #4): purged, rewound, deleted for a private conversation; the copy's shared
+    /// turns are counted from then on, so the figures stay as they were before the copy.
+    /// </summary>
+    [Theory]
+    [InlineData("purge")]
+    [InlineData("rewind")]
+    [InlineData("private")]
+    public void TheFigures_KeepACopysSharedTurns_WhenTheOriginalsGo(string how)
+    {
+        long id = SessionWithTwoTurns();
+        string before = ReplyFigures();
+        long copy = _store.CopySession(id, "copy", "[]")!.Value;
+
+        switch (how)
+        {
+            case "purge":
+                Assert.True(_store.Purge(id));
+                break;
+            case "rewind":
+                Assert.Equal(2, _store.TruncateTurns(id, 0));
+                break;
+            default:
+                Assert.Equal(PrivateDeleteOutcome.Deleted, _store.DeleteForPrivate(id, []));
+                break;
+        }
+
+        Assert.Equal(before, ReplyFigures());
+        Assert.Equal([null, null], CopiedMarks(copy));
+    }
+
+    /// <summary>A copy and a copy of the copy, the first two purged: the last counts each shared turn once; the middle one purged first, the same.</summary>
+    [Fact]
+    public void TheFigures_CountOnce_WhenACopysCopyIsAllThatIsLeft()
+    {
+        long id = SessionWithTwoTurns();
+        string before = ReplyFigures();
+        long copy = _store.CopySession(id, "copy", "[]")!.Value;
+        long copyOfCopy = _store.CopySession(copy, "copy of copy", "[]")!.Value;
+
+        Assert.True(_store.Purge(id));
+        Assert.Equal(before, ReplyFigures());
+        Assert.Equal([null, null], CopiedMarks(copy));   // the lowest id inherits
+        Assert.Equal(TurnIds(copy).Cast<object?>(), CopiedMarks(copyOfCopy));
+        Assert.True(_store.Purge(copy));
+        Assert.Equal(before, ReplyFigures());
+        Assert.Equal([null, null], CopiedMarks(copyOfCopy));
+    }
+
+    /// <summary>The retention sweep takes the older original and keeps the newer copy: the copy's shared turns are counted from then on.</summary>
+    [Fact]
+    public void TheFigures_KeepACopysSharedTurns_WhenRetentionTakesTheOriginal()
+    {
+        long id = SessionWithTwoTurns();
+        string before = ReplyFigures();
+        _time.Advance(TimeSpan.FromDays(2));
+        long copy = _store.CopySession(id, "copy", "[]")!.Value;
+
+        Assert.Equal(1, _store.PurgeOlderThan(_time.GetUtcNow() - TimeSpan.FromDays(1)));
+
+        Assert.Null(_store.Load(id));
+        Assert.Equal(2, _store.Load(copy)!.Turns.Count);
+        Assert.Equal(before, ReplyFigures());
     }
 
     /// <summary>The reply figures, records, weekly bars and skill counts are the same after a copy and a copy of the copy; a turn the copy answers counts.</summary>

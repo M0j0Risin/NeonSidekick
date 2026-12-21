@@ -55,7 +55,7 @@ Elsewhere:
 | `/compact auto [50–99\|off]` | Sets *Model › Auto compact*; alone, opens its row. |
 | `/rewind [<n>]` | After a yes, drops an earlier message and all after it from the conversation and stored session, its text back on the input row. If those turns changed files, it asks **Conversation and files** or **Conversation only**. |
 | `/rewind [<n>] files` | The same with **Conversation and files** chosen: those turns' file changes go back too ([what's covered](TOOLS.md#undoing-file-changes)). |
-| `/tangent [<name>]` | Keeps the conversation so far as its own session and goes on in a copy, a full session kept until purged. Nothing is sent to the model; `/rewind` after it picks an earlier point. |
+| `/tangent [<name>]` | Keeps the conversation so far as its own session and goes on in a copy, a full session kept until purged; a plan goes on in its own copy (`<name>-tangent.md`). Nothing is sent to the model; `/rewind` after it picks an earlier point. |
 | `/undo [<n>]` | After a yes, puts back the files the last turn (or *n* turns) changed; the conversation stays, and your next message tells the model. No redo. |
 | `/undo purge [all]` | Deletes this working folder's file checkpoints (`all`: every folder's) after a yes; those turns can't be undone after. |
 | `/copy [model] [<n>\|all] [--thinking]` | Copies the last exchange (your prompt and the reply), the last *n* or every one as Markdown; `model` copies the replies alone, `--thinking` adds the thinking. |

@@ -137,6 +137,7 @@ public sealed partial class SessionStore
                     exists.CommandText = "SELECT count(*) FROM sessions WHERE id = $id";
                     exists.Parameters.AddWithValue("$id", id);
                     gone = (long)exists.ExecuteScalar()! == 0;
+                    PromoteCopies(connection, transaction, "WHERE session_id = $id", c => c.Parameters.AddWithValue("$id", id));   // a tangent's copy keeps counting its shared replies
                     foreach (string sql in new[]
                     {
                         "DELETE FROM reflections WHERE session_id = $id",

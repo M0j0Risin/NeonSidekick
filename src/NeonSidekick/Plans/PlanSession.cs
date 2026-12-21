@@ -322,6 +322,17 @@ public sealed class PlanSession
         Settle(title);
     }
 
+    /// <summary>
+    /// The plan's file moved to <paramref name="path"/> (2026-12-20, the review series' #2: <c>/tangent</c>'s copy goes on in its own copy of the file),
+    /// the revision, title and first save kept; null forgets the file (revision 0, as <see cref="Restore"/> has a row with none), so the next
+    /// <c>present_plan</c> saves a new one. <paramref name="revision"/>, when given with a path, puts a revision back (a move undone).
+    /// </summary>
+    public void MoveTo(string? path, int? revision = null)
+    {
+        Path = path;
+        Revision = path is null ? 0 : revision ?? Revision;
+    }
+
     /// <summary>The approval noted, to act on when the turn ends.</summary>
     public void Approve(bool fresh)
     {

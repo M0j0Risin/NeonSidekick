@@ -141,8 +141,8 @@ public partial class ChatScreenTests
     // The windows' seams caught for a test, and put back.
     private sealed class FavoritesWindows : IDisposable
     {
-        private readonly (Action<FavoriteSetOpen>? Viewer, Action<FavoriteSetOpen>? Thumbs, Action<string, string?>? One) _before =
-            (ChatScreen.FavoritesViewer, ChatScreen.FavoritesThumbs, ChatScreen.FavoritesThumbsQuietly);
+        private readonly (Action<FavoriteSetOpen>? Viewer, Action<FavoriteSetOpen>? Thumbs, Action<string, string?>? One, Action<string>? Picked) _before =
+            (ChatScreen.FavoritesViewer, ChatScreen.FavoritesThumbs, ChatScreen.FavoritesThumbsQuietly, ChatScreen.FavoritesViewerQuietly);
 
         public System.Collections.Concurrent.ConcurrentQueue<(string Window, FavoriteSetOpen? Set, string? Picture)> Opened { get; } = new();
 
@@ -151,9 +151,11 @@ public partial class ChatScreenTests
             ChatScreen.FavoritesViewer = set => Opened.Enqueue(("viewer", set, null));
             ChatScreen.FavoritesThumbs = set => Opened.Enqueue(("thumbs", set, null));
             ChatScreen.FavoritesThumbsQuietly = (folder, picture) => Opened.Enqueue(("thumbs", null, Path.Combine(folder, Path.GetFileName(picture!))));
+            ChatScreen.FavoritesViewerQuietly = picture => Opened.Enqueue(("viewer", null, picture));
         }
 
-        public void Dispose() => (ChatScreen.FavoritesViewer, ChatScreen.FavoritesThumbs, ChatScreen.FavoritesThumbsQuietly) = _before;
+        public void Dispose() =>
+            (ChatScreen.FavoritesViewer, ChatScreen.FavoritesThumbs, ChatScreen.FavoritesThumbsQuietly, ChatScreen.FavoritesViewerQuietly) = _before;
     }
 
     /// <summary>The pane's windows open without the keyboard, which stays in the pane (2026-12-19, the user's ask); a typed <c>/favorites view</c>'s takes it.</summary>
@@ -183,12 +185,13 @@ public partial class ChatScreenTests
             ("viewer", new FavoriteSetOpen("pets", Quiet: true), null),
             ("thumbs", new FavoriteSetOpen("pets", Quiet: true), null),
             ("viewer", new FavoriteSetOpen("pets", Slides: true, Quiet: true), null),
+            ("viewer", null, a),   // the pane's own pick, which stops a show (2026-12-20, the review series' #8)
             ("thumbs", null, a),
             ("viewer", new FavoriteSetOpen("pets"), null),
             ("thumbs", new FavoriteSetOpen(null), null),
             ("viewer", new FavoriteSetOpen("pets", Slides: true), null),
         ], windows.Opened);
-        Assert.Equal([a], _shotsShown);   // the viewer's quiet opener for one picture
+        Assert.Empty(_shotsShown);   // never the shots' opener, which leaves a show running
     }
 
     /// <summary>Over a reply the window opens at once with the pane still up, nothing left for the reply's end.</summary>
@@ -203,14 +206,14 @@ public partial class ChatScreenTests
             PushLine("/favorites");
             await UntilAsync(() => Output.Contains(FavoritesText.AttachButton, StringComparison.Ordinal), ct);
             Scripted().Push(Keys.Alt('v'), Keys.Enter, Keys.Enter);
-            await UntilAsync(() => _shotsShown.Count == 1, ct);
+            await UntilAsync(() => windows.Opened.Count == 2, ct);
             Scripted().Push(Keys.Escape);
         });
 
         string output = await RunAsync();
 
-        Assert.Equal([("viewer", new FavoriteSetOpen(null, Quiet: true), null)], windows.Opened);
-        Assert.Equal([a], _shotsShown);
+        Assert.Equal([("viewer", new FavoriteSetOpen(null, Quiet: true), null), ("viewer", null, a)], windows.Opened);
+        Assert.Empty(_shotsShown);
         Assert.DoesNotContain(FavoritesText.AfterTheReply, output);
         Assert.DoesNotContain(ChatScreen.CancelledNotice, output);
     }

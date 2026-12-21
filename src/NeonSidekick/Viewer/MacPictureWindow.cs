@@ -25,27 +25,27 @@ internal static class MacPictureWindows
     private static int s_registered;
 
     /// <summary>The viewer on <paramref name="folder"/>, held on <paramref name="select"/>: opened, or the open one pointed at it. Throws when it could not be.</summary>
-    public static void Open(string folder, string? select, bool activate, bool raise = true, bool slides = false)
+    public static void Open(string folder, string? select, bool activate, bool raise = true, bool slides = false, bool stopSlides = false)
     {
         RegisterEnd();
 
         // An open window is only posted to, as Windows posts its message: the caller never waits on the main thread for it.
-        if (s_open is { Alive: true } && AppKitHost.Post(() => OpenOnMain(folder, select, activate, raise, slides)))
+        if (s_open is { Alive: true } && AppKitHost.Post(() => OpenOnMain(folder, select, activate, raise, slides, stopSlides)))
         {
             return;
         }
 
-        if (!AppKitHost.Invoke(() => OpenOnMain(folder, select, activate, raise, slides), out _))
+        if (!AppKitHost.Invoke(() => OpenOnMain(folder, select, activate, raise, slides, stopSlides), out _))
         {
             throw new InvalidOperationException("the window did not start");
         }
     }
 
-    private static bool OpenOnMain(string folder, string? select, bool activate, bool raise, bool slides)
+    private static bool OpenOnMain(string folder, string? select, bool activate, bool raise, bool slides, bool stopSlides)
     {
         if (s_open is { Alive: true } open)
         {
-            open.Retarget(folder, select, activate, raise, slides);
+            open.Retarget(folder, select, activate, raise, slides, stopSlides);
             return true;
         }
 
@@ -462,12 +462,15 @@ internal sealed class MacPictureWindow : AppKitWindow
         return _state.Pictures.Any(p => Favorites.PictureFavorites.Key(p.Path) == key);
     }
 
-    /// <summary>Pointed at <paramref name="folder"/> (held on <paramref name="select"/>) and brought forward, or shown quietly, its slide show started when asked.</summary>
-    public void Retarget(string folder, string? select, bool activate, bool raise, bool slides = false)
+    /// <summary>
+    /// Pointed at <paramref name="folder"/> (held on <paramref name="select"/>) and brought forward, or shown quietly, its slide show started when asked,
+    /// or stopped when <paramref name="stopSlides"/> (a pane's pick; since 2026-12-20, the review series' #8, no other quiet open stops it).
+    /// </summary>
+    public void Retarget(string folder, string? select, bool activate, bool raise, bool slides = false, bool stopSlides = false)
     {
-        if (!activate && raise && !slides && _state.Slides(ViewerAction.StopSlideShow))
+        if (stopSlides && !slides && _state.Slides(ViewerAction.StopSlideShow))
         {
-            RestartSlides();   // one picture picked in the /favorites pane (2026-12-19): the next slide would take it away again
+            RestartSlides();   // one picture picked in a pane (2026-12-19): the next slide would take it away again
             UpdateTitle();
         }
 

@@ -2,6 +2,7 @@ using System.Reflection;
 using NeonSidekick.App;
 using NeonSidekick.Settings;
 using NeonSidekick.Tests.Fakes;
+using NeonSidekick.UI;
 using NeonSidekick.Viewer;
 using NeonSidekick.Web;
 
@@ -14,6 +15,7 @@ namespace NeonSidekick.Tests;
 public partial class ChatScreenTests
 {
     private Func<int>? _closeWindows;   // Program's CloseAppWindows: null = none
+    private Func<TimeSpan, bool>? _waitLiveClosed;   // PictureWindow.WaitLiveClosed: null = none
 
     /// <summary>Every window place in <see cref="AppSettingsData"/>: its <c>int?</c> properties named <c>…Left</c> or <c>…Top</c> (tests may reflect).</summary>
     internal static PropertyInfo[] WindowPlaceProperties() =>
@@ -61,6 +63,40 @@ public partial class ChatScreenTests
         Assert.Equal(16, WindowPlaceProperties().Length);
         Assert.All(WindowPlaceProperties(), place => Assert.Null(place.GetValue(_settings.Current)));
         Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>
+    /// The camera's live window (2026-12-20, the review series' #1): its end is only posted, and its close writes its place, so the reset waits for it
+    /// (the fake writes the place when waited for, as the real close does on its own thread) and only then forgets: the place is null afterwards.
+    /// </summary>
+    [Fact]
+    public async Task WindowReset_WaitsForTheLiveWindowsClose_BeforeForgetting()
+    {
+        _console.Profile.Width = 200;
+        _cameraSystem = new FakeCameraSystem();
+        _settings.Update(d => d.TtsOutput = false);
+        SetEveryWindowPlace(40);
+        var view = new FakeLiveView();
+        _liveView = (_, _) => view;
+        var waits = new List<TimeSpan>();
+        _waitLiveClosed = timeout =>
+        {
+            Assert.True(view.Disposed);   // waited for only after the use's end
+            waits.Add(timeout);
+            _settings.Update(d => (d.CameraWindowLeft, d.CameraWindowTop) = (5, 6));
+            return true;
+        };
+        StepsWhenIdle(
+            Key(Keys.CtrlAlt(ConsoleKey.V)),
+            Line("/window reset"),
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Equal([ChatScreen.WindowCloseWait], waits);
+        Assert.Contains("  · " + WindowText.ResetNotice(1), output);
+        Assert.Null(_settings.Current.CameraWindowLeft);
+        Assert.Null(_settings.Current.CameraWindowTop);
     }
 
     /// <summary>With nothing open, the places are forgotten all the same and the notice says none was open.</summary>

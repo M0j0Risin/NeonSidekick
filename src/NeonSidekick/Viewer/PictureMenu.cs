@@ -797,7 +797,9 @@ public static class PictureMenu
     // Explorer's window may come in front of the terminal only when the process in front lets it: AllowSetForegroundWindow, which is itself the
     // foreground's to give, so the input is shared with the terminal for that one call (WindowChrome.BringForward's way) and let go before the
     // shell is asked. Never held across the shell's call: one stuck on a dead share would hold the terminal's keyboard with it.
-    private static string? InExplorer(string path)
+    // Since 2026-12-20 (the review series' #7, the user's pick) the right goes to the shell's Explorer alone, not to any process (ASFW_ANY): a folder
+    // window Explorer runs in a process of its own (its "separate process" option) may open behind the terminal; no shell, nothing granted.
+    private static unsafe string? InExplorer(string path)
     {
         int ole = OleInitialize(IntPtr.Zero);
         try
@@ -808,7 +810,12 @@ public static class PictureMenu
             bool attached = theirs != 0 && theirs != ours && AttachThreadInput(ours, theirs, true);
             try
             {
-                AllowSetForegroundWindow(AsfwAny);
+                IntPtr shell = GetShellWindow();
+                uint pid = 0;
+                if (shell != IntPtr.Zero && GetWindowThreadProcessId(shell, (IntPtr)(&pid)) != 0 && pid != 0)
+                {
+                    AllowSetForegroundWindow(pid);
+                }
             }
             finally
             {

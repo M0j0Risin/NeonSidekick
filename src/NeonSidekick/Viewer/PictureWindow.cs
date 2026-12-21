@@ -108,13 +108,26 @@ public static class PictureWindow
     /// <summary>
     /// The window on the whole folder of <paramref name="picture"/>, held on it, without the keyboard (2026-12-19, the picture folders' pane, which
     /// keeps it): a favorites set the window shows gives way to the folder, though it may hold the picture too. <paramref name="slides"/> starts
-    /// the slide show from there; without it a running one stops, as any one picture opened quietly stops it. Throws as <see cref="Open(string)"/> does.
+    /// the slide show from there; without it a running one stops, the pick being the user's (since 2026-12-20, the review series' #8, only the panes'
+    /// own picks stop it: <see cref="OpenPicked"/>). Throws as <see cref="Open(string)"/> does.
     /// </summary>
     public static void OpenFolderQuietly(string picture, bool slides)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(picture);
         string folder = Path.GetDirectoryName(picture) ?? throw new ArgumentException($"{picture} has no folder", nameof(picture));
-        OpenOn(folder, picture, activate: false, whole: true, slides);
+        OpenOn(folder, picture, activate: false, whole: true, slides, stopSlides: !slides);
+    }
+
+    /// <summary>
+    /// One picture picked in the <c>/favorites</c> pane (2026-12-20, the review series' #8): <see cref="OpenAt(string, bool)"/> without the keyboard,
+    /// and a running slide show stopped, since its next slide would take the pick away. Any other quiet open (a camera shot, the watch's, <c>/screen</c>'s,
+    /// the chord's open behind) leaves a show running. Throws as <see cref="Open(string)"/> does.
+    /// </summary>
+    public static void OpenPicked(string picture)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(picture);
+        string folder = Path.GetDirectoryName(picture) ?? throw new ArgumentException($"{picture} has no folder", nameof(picture));
+        OpenOn(folder, picture, activate: false, stopSlides: true);
     }
 
     /// <summary>
@@ -191,7 +204,7 @@ public static class PictureWindow
         }
     }
 
-    private static void OpenOn(string folder, string? select, bool activate = true, bool whole = false, bool slides = false)
+    private static void OpenOn(string folder, string? select, bool activate = true, bool whole = false, bool slides = false, bool stopSlides = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
         if (!IsAvailable)
@@ -201,13 +214,13 @@ public static class PictureWindow
 
         if (OperatingSystem.IsMacOS())
         {
-            MacPictureWindows.Open(folder, select, activate, slides: slides);   // a Mac's window always leaves a set for a folder
+            MacPictureWindows.Open(folder, select, activate, slides: slides, stopSlides: stopSlides);   // a Mac's window always leaves a set for a folder
             return;
         }
 
         lock (s_gate)
         {
-            if (s_open is { Alive: true } open && open.Retarget(folder, select, activate, whole: whole, slides: slides))
+            if (s_open is { Alive: true } open && open.Retarget(folder, select, activate, whole: whole, slides: slides, stopSlides: stopSlides))
             {
                 return;
             }
@@ -418,6 +431,27 @@ public static class PictureWindow
         return true;
     }
 
+    /// <summary>
+    /// Whether the camera's live window is gone, waited for up to <paramref name="timeout"/> (2026-12-20, the review series' #1): a live use's end
+    /// only posts its close, and the close writes the window's place, so <c>/window reset</c> waits for it before forgetting the places. True
+    /// with no live window; on a Mac, once the main thread has run the posted end.
+    /// </summary>
+    public static bool WaitLiveClosed(TimeSpan timeout)
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            return !AppKitHost.IsEnabled || MacLiveWindows.WaitClosed();
+        }
+
+        PictureWindowThread? live;
+        lock (s_gate)
+        {
+            live = s_live;
+        }
+
+        return live is null || live.WaitEnded(timeout);
+    }
+
     /// <summary>The open windows closed — the picture viewer and the camera's — each waited for briefly; nothing without one.</summary>
     public static void CloseAll()
     {
@@ -532,6 +566,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
     private bool _pendingRaise = true;
     private bool _pendingWhole;
     private bool _pendingSlides;
+    private bool _pendingStopSlides;
     private ContextMenuWindow? _menu;
     private string? _menuPath;
     private IReadOnlyList<string> _menuCategories = [];
@@ -632,7 +667,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
     /// 2026-10-04, the thumbnail browser's click); false when the window is gone. <paramref name="whole"/> and <paramref name="slides"/>:
     /// <see cref="PictureWindow.OpenFolderQuietly"/>.
     /// </summary>
-    public bool Retarget(string folder, string? select = null, bool activate = true, bool raise = true, bool whole = false, bool slides = false)
+    public bool Retarget(string folder, string? select = null, bool activate = true, bool raise = true, bool whole = false, bool slides = false, bool stopSlides = false)
     {
         lock (_gate)
         {
@@ -641,6 +676,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
             _pendingSet = null;   // review #5: a folder asked after a set wins
             _pendingWhole = whole;
             _pendingSlides = slides;
+            _pendingStopSlides = stopSlides;
             _pendingActivate = activate;
             _pendingRaise = raise;
         }
@@ -760,6 +796,9 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
             PostMessageW(_hwnd, LiveEndMessage, IntPtr.Zero, IntPtr.Zero);
         }
     }
+
+    /// <summary>Whether the window's thread has ended, waited for up to <paramref name="timeout"/>; true when it never started.</summary>
+    public bool WaitEnded(TimeSpan timeout) => _thread is not { } thread || thread.Join(timeout);
 
     /// <summary>The window asked to close, and its thread waited for a moment.</summary>
     public void Close()
@@ -1283,22 +1322,26 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
                 bool raise;
                 bool whole;
                 bool slides;
+                bool stopSlides;
                 lock (_gate)
                 {
                     activate = _pendingActivate;
                     raise = _pendingRaise;
                     whole = _pendingWhole;
                     slides = _pendingSlides;
+                    stopSlides = _pendingStopSlides;
                     _pendingActivate = true;
                     _pendingRaise = true;
                     _pendingWhole = false;
                     _pendingSlides = false;
+                    _pendingStopSlides = false;
                 }
 
-                if (set is null && !activate && raise && !slides && _state.Slides(ViewerAction.StopSlideShow))
+                if (set is null && stopSlides && !slides && _state.Slides(ViewerAction.StopSlideShow))
                 {
-                    // One picture picked in the /favorites pane (2026-12-19): the next slide would take it away again. A click in the
-                    // thumbnails (raise false) moves within the show and keeps it.
+                    // One picture picked in a pane (2026-12-19): the next slide would take it away again. Since 2026-12-20 (the review series'
+                    // #8) only the panes' picks ask it: a camera shot, the watch's, /screen's or the chord's open behind leaves the show running,
+                    // and a click in the thumbnails moves within the show and keeps it.
                     RestartSlides();
                     UpdateTitle();
                 }

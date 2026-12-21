@@ -525,30 +525,91 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// What the session saves (G16): the pinned category's name, <c>""</c> for all favorites, null with no pin; a resumed pin that couldn't be
-    /// rebuilt because the favorites couldn't be read keeps its saved name (review #11, 2026-11-29), so a save doesn't drop it.
+    /// rebuilt because the favorites couldn't be read keeps its saved name (review #11, 2026-11-29), so a save doesn't drop it, and so does one
+    /// still waiting for the idle line to load it (2026-12-20, <see cref="_pinRestore"/>).
     /// </summary>
-    private string? PinnedSetName => _pinned is { } pinned ? pinned.Folder is null ? pinned.Category ?? "" : null : _pinUnrestored;
+    private string? PinnedSetName =>
+        _pinned is { } pinned ? pinned.Folder is null ? pinned.Category ?? "" : null
+        : _pinRestore is { } restore ? restore.Folder is null ? restore.Saved : null
+        : _pinUnrestored;
 
-    /// <summary>What the session saves of a pinned folder (2026-12-19): its label and the files pinned, beside <see cref="PinnedSetName"/>, never with it.</summary>
-    private Sessions.StoredPinnedPictures? PinnedPicturesNow => _pinned is { Folder: { } folder } pinned ? new() { Label = folder, Paths = [.. pinned.Paths] } : null;
+    /// <summary>
+    /// What the session saves of a pinned folder (2026-12-19): its label and the files pinned, beside <see cref="PinnedSetName"/>, never with it; a
+    /// resumed one not loaded yet, or whose folder couldn't be reached (2026-12-20, the review series' #5), as it was saved.
+    /// </summary>
+    private Sessions.StoredPinnedPictures? PinnedPicturesNow =>
+        _pinned is { } pinned ? pinned.Folder is { } folder ? new() { Label = folder, Paths = [.. pinned.Paths] } : null
+        : _pinRestore is { } restore ? restore.Folder
+        : _pinPicturesUnrestored;
 
     // A resumed session's saved pin that the favorites couldn't be read to rebuild (review #11); any pin, unpin or forget clears it.
     private string? _pinUnrestored;
 
+    // A resumed session's pinned folder that couldn't be reached, or whose load was stopped (2026-12-20, the review series' #5): kept for the save,
+    // cleared as _pinUnrestored is.
+    private Sessions.StoredPinnedPictures? _pinPicturesUnrestored;
+
+    /// <summary>A resumed session's pin waiting for the idle line (2026-12-20): the saved category's name, or a folder's label and files.</summary>
+    private sealed class PinRestore(string? saved, Sessions.StoredPinnedPictures? folder)
+    {
+        public string? Saved { get; } = saved;
+
+        public Sessions.StoredPinnedPictures? Folder { get; } = folder;
+    }
+
     /// <summary>
-    /// A resumed session's pin (K1): the saved category pinned as it stands now; a name that is no longer a category pins nothing, said.
-    /// Quiet when the session had none. Since review #11 (2026-11-29) neither the vision check nor the size check runs (the pin is kept and
-    /// <see cref="PinnedParts"/> says why it isn't sent), and favorites that can't be read keep the saved name instead of saying it's gone.
+    /// The resumed pin <see cref="TakePinRestoreAsync"/> loads at the idle line's top, and the token its load commits by: a pin, an unpin or a forget
+    /// (another resume's too) during the load clears it, and the load's result is dropped (acts run under the watch).
+    /// </summary>
+    private PinRestore? _pinRestore;
+
+    /// <summary>
+    /// A resumed session's pin (K1), noted for the idle line's top (<see cref="TakePinRestoreAsync"/>), which loads it off the screen's thread
+    /// (2026-12-20, the review series' #6: a folder of hundreds decoded on it froze the screen). Quiet when the session had none.
     /// </summary>
     private void RestorePin(string? saved, Sessions.StoredPinnedPictures? folder)
     {
-        if (folder is { Label.Length: > 0, Paths.Count: > 0 })
+        bool hasFolder = folder is { Label.Length: > 0, Paths.Count: > 0 };
+        _pinRestore = hasFolder || saved is not null ? new PinRestore(hasFolder ? null : saved, hasFolder ? folder : null) : null;
+    }
+
+    /// <summary>
+    /// The idle line's top (2026-12-20): a resumed pin loaded under the watch (Esc stops it, and the session keeps the pin). The saved category pinned
+    /// as it stands now; a name that is no longer a category pins nothing, said. Since review #11 (2026-11-29) neither the vision check nor the size
+    /// check runs (the pin is kept and <see cref="PinnedParts"/> says why it isn't sent), and favorites that can't be read keep the saved name instead
+    /// of saying it's gone. A folder's (2026-12-19): the files pinned then, those still there; none there with no folder of theirs reachable (a share
+    /// offline, a drive not mounted, the review series' #5) keeps the pin, said, and none there in a folder that is there is gone, said.
+    /// </summary>
+    private async Task TakePinRestoreAsync(CancellationToken cancellationToken)
+    {
+        if (_pinRestore is not { } restore)
         {
-            // A folder's (2026-12-19): the files pinned then, those still there.
+            return;
+        }
+
+        if (restore.Folder is { } folder)
+        {
             var files = new PictureSet(folder.Label, null, [.. folder.Paths.Select(p => PictureSet.OfFile(p))]) { Folder = true };
-            if (BuildPin(files, default, CancellationToken.None).Pinned is { } back)
+            var loaded = await FavoritesWorkAsync(FavoritesText.Pinning, token => Task.Run(() => FolderPin(files, folder, token), token), cancellationToken).ConfigureAwait(false);
+            if (!ReferenceEquals(_pinRestore, restore))
+            {
+                return;   // pinned, unpinned or forgotten while it loaded
+            }
+
+            _pinRestore = null;
+            if (loaded is null)
+            {
+                _pinPicturesUnrestored = folder;
+                SayRestoreStopped(folder.Label, cancellationToken);
+            }
+            else if (loaded.Pinned is { } back)
             {
                 Commit(back, files.Items.Count, _transcript);
+            }
+            else if (loaded.Unreachable)
+            {
+                _pinPicturesUnrestored = folder;
+                _transcript.Warning(Viewer.PicturesText.PinUnreachable(folder.Label));
             }
             else
             {
@@ -558,14 +619,11 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        if (saved is null)
-        {
-            return;
-        }
-
+        string saved = restore.Saved!;
         var snapshot = FavoritesSnapshotNow();
         if (!snapshot.Sure)
         {
+            _pinRestore = null;
             _pinUnrestored = saved;
             _transcript.Warning(FavoritesText.PinUnrestored(saved.Length == 0 ? null : saved));
             return;
@@ -573,14 +631,27 @@ internal sealed partial class ChatScreen
 
         if (saved.Length > 0 && snapshot.Category(saved) is null)
         {
+            _pinRestore = null;
             _transcript.Notice(FavoritesText.PinGone(saved));
             return;
         }
 
         string? category = saved.Length == 0 ? null : saved;
         var set = FavoritesSet(category);
-        var built = BuildPin(set, default, CancellationToken.None);   // no limits: PinnedParts says why one isn't sent
-        if (built.Pinned is { } pin)
+        // No limits: PinnedParts says why one isn't sent.
+        var built = await FavoritesWorkAsync(FavoritesText.Pinning, token => Task.Run(() => BuildPin(set, default, token), token), cancellationToken).ConfigureAwait(false);
+        if (!ReferenceEquals(_pinRestore, restore))
+        {
+            return;
+        }
+
+        _pinRestore = null;
+        if (built is null)
+        {
+            _pinUnrestored = saved;
+            SayRestoreStopped(category ?? FavoritesText.AllFavorites, cancellationToken);
+        }
+        else if (built.Pinned is { } pin)
         {
             Commit(pin, set.Items.Count, _transcript);
         }
@@ -588,6 +659,30 @@ internal sealed partial class ChatScreen
         {
             _transcript.Error(built.Error!);
         }
+    }
+
+    // A resumed pin's load stopped with Esc: the session keeps it, said; quiet when the screen is ending.
+    private void SayRestoreStopped(string label, CancellationToken cancellationToken)
+    {
+        if (!cancellationToken.IsCancellationRequested)
+        {
+            _transcript.Warning(FavoritesText.PinRestoreStopped(label));
+        }
+    }
+
+    /// <summary>
+    /// A resumed folder pin's files loaded (any thread); none there and no folder of theirs reachable is <see cref="PinBuild.Unreachable"/>: a share
+    /// offline or a drive not mounted is not the files gone.
+    /// </summary>
+    private PinBuild FolderPin(PictureSet files, Sessions.StoredPinnedPictures folder, CancellationToken cancellationToken)
+    {
+        var built = BuildPin(files, default, cancellationToken);
+        if (built.Pinned is null && !folder.Paths.Any(p => Path.GetDirectoryName(p) is { Length: > 0 } parent && Directory.Exists(parent)))
+        {
+            return built with { Unreachable = true };
+        }
+
+        return built;
     }
 
     /// <summary>
@@ -648,7 +743,7 @@ internal sealed partial class ChatScreen
     internal Action<CancellationToken>? PinLoadingForTests { get; set; }
 
     // A pin loaded, or why not.
-    private sealed record PinBuild(FavoritesPinned? Pinned, string? Error = null);
+    private sealed record PinBuild(FavoritesPinned? Pinned, string? Error = null, bool Unreachable = false);
 
     /// <summary>
     /// The set's present pictures loaded into a pin (review #11, 2026-11-29: shared by a new pin and a resumed one), its heading first; null with
@@ -701,6 +796,8 @@ internal sealed partial class ChatScreen
         string? before = _pinned?.Label;
         _pinned = pin;
         _pinUnrestored = null;
+        _pinPicturesUnrestored = null;
+        _pinRestore = null;
         Volatile.Write(ref _pinSkipSaid, (int)PinSkip.None);
         _session.Assistant?.ResetPinnedSent();
         sink.Notice(FavoritesText.Pinned(pin.Name, pin.Paths.Count, setCount - pin.Paths.Count, before));
@@ -712,6 +809,8 @@ internal sealed partial class ChatScreen
         if (_pinned is null)
         {
             _pinUnrestored = null;
+            _pinPicturesUnrestored = null;
+            _pinRestore = null;
             sink.Notice(FavoritesText.NothingPinned);
             return;
         }
@@ -770,6 +869,8 @@ internal sealed partial class ChatScreen
     internal void ForgetPin(INoticeSink? sink = null)
     {
         _pinUnrestored = null;
+        _pinPicturesUnrestored = null;
+        _pinRestore = null;
         Volatile.Write(ref _unpinOnIdle, 0);
         if (_pinned is not { } pinned)
         {

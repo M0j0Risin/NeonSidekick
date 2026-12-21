@@ -358,6 +358,111 @@ public partial class ChatScreenTests
         Assert.Contains(allGone ? FavoritesText.NothingPinned : FavoritesText.Unpinned("comfy"), output);
     }
 
+    // A stored session whose row pins the folder pictures at paths (2026-12-20); its id.
+    private long SessionPinning(string label, IReadOnlyList<string> paths)
+    {
+        long id = SeedSession();
+        using var store = OpenSessions();
+        var history = new Llm.ConversationHistory("");
+        history.AddUser("Look.");
+        history.AddAssistant("Yes.");
+        store.SaveHistory(id, SessionHistory.ToJson(history.Messages, pinnedPictures: new StoredPinnedPictures { Label = label, Paths = [.. paths] }));
+        return id;
+    }
+
+    private StoredPinnedPictures? StoredPinOf(long id)
+    {
+        using var store = OpenSessions();
+        SessionHistory.FromJsonWhole(store.Load(id)!.HistoryJson, out var stored);
+        return stored.PinnedPictures;
+    }
+
+    /// <summary>
+    /// A resumed folder pin whose folder can't be reached (2026-12-20, the review series' #5: a share offline lost the pin for good): said, nothing
+    /// sent, and the session keeps the pin, so the next save writes it back and a resume once the folder is back pins it.
+    /// </summary>
+    [Fact]
+    public async Task AResumedFolderPin_WhoseFolderCantBeReached_IsKeptWithTheSession()
+    {
+        PicturesFixture();
+        _console.Profile.Width = 220;
+        string offline = Path.Combine(_settings.ProfileImagesDirectory, "offline");
+        string[] paths = [Path.Combine(offline, "a.png"), Path.Combine(offline, "b.png")];
+        long id = SessionPinning("offline", paths);
+        _chat.EnqueueText("Again.");
+        StepsWhenIdle(Line("/sessions " + id.ToString(System.Globalization.CultureInfo.InvariantCulture)), Line("again"), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(PicturesText.PinUnreachable("offline"), output);
+        Assert.DoesNotContain(PicturesText.PinGone("offline"), output);
+        Assert.Equal(0, PicturesIn(_chat.Requests[0]));
+        var kept = StoredPinOf(id);
+        Assert.Equal("offline", kept?.Label);
+        Assert.Equal(paths, kept!.Paths);
+    }
+
+    /// <summary>Esc while a resumed pin loads (2026-12-20, the review series' #6: the load is off the screen's thread, under the watch): the session keeps it, said.</summary>
+    [Fact]
+    public async Task AResumedPinsLoad_StoppedByEsc_IsKeptWithTheSession()
+    {
+        PicturesFixture();
+        _console.Profile.Width = 220;
+        var made = Pictures(Path.Combine(_settings.ProfileImagesDirectory, "comfy"), "a.png", "b.png");
+        long id = SessionPinning("comfy", made);
+        bool cancelled = false;
+        _chat.EnqueueText("Again.");
+        StepsWhenIdle(
+            input =>
+            {
+                _running!.PinLoadingForTests = token =>
+                {
+                    input.Push(Keys.Escape);
+                    cancelled = token.WaitHandle.WaitOne(TimeSpan.FromSeconds(20));
+                };
+                PushLine(input, "/sessions " + id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            },
+            input =>
+            {
+                _running!.PinLoadingForTests = null;
+                PushLine(input, "again");
+            },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.True(cancelled);
+        Assert.Contains(FavoritesText.PinRestoreStopped("comfy"), output);
+        Assert.Equal(0, PicturesIn(_chat.Requests[0]));
+        Assert.Equal(made, StoredPinOf(id)!.Paths);
+    }
+
+    /// <summary>A forget (an unpin, another resume, <c>/new</c>) while a resumed pin loads wins: the load's pictures are dropped, nothing pinned or kept.</summary>
+    [Fact]
+    public async Task AResumedPinsLoad_ForgottenWhileItLoads_PinsNothing()
+    {
+        PicturesFixture();
+        _console.Profile.Width = 220;
+        var made = Pictures(Path.Combine(_settings.ProfileImagesDirectory, "comfy"), "a.png");
+        long id = SessionPinning("comfy", made);
+        _chat.EnqueueText("Again.");
+        StepsWhenIdle(
+            input =>
+            {
+                _running!.PinLoadingForTests = _ => _running!.ForgetPin();
+                PushLine(input, "/sessions " + id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            },
+            Line("again"),
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.DoesNotContain(" pinned: ", output);
+        Assert.DoesNotContain(FavoritesText.PinRestoreStopped("comfy"), output);
+        Assert.Equal(0, PicturesIn(_chat.Requests[0]));
+        Assert.Null(StoredPinOf(id));
+    }
+
     /// <summary>Esc while a folder's pictures load for a pin stops it: nothing pinned, the screen back at its line.</summary>
     [Fact]
     public async Task APinBeingLoaded_IsStoppedByEsc()

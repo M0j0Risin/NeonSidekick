@@ -27,9 +27,15 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The thumbnail browser on one favorite's folder, held on it, the keyboard left in the pane (2026-12-19, <see cref="ThumbsWindow.Open(string, string?, bool)"/>;
-    /// the viewer's is <c>_showShot</c>); null where there is none.
+    /// the viewer's is <see cref="FavoritesViewerQuietly"/>); null where there is none.
     /// </summary>
     internal static Action<string, string?>? FavoritesThumbsQuietly { get; set; }
+
+    /// <summary>
+    /// The viewer on one favorite, the keyboard left in the pane, a running slide show stopped (2026-12-20, the review series' #8,
+    /// <see cref="PictureWindow.OpenPicked"/>: <c>_showShot</c>'s shots no longer stop one); null where there is none.
+    /// </summary>
+    internal static Action<string>? FavoritesViewerQuietly { get; set; }
 
     /// <summary>
     /// A picture shown in Explorer or Finder from the <c>/favorites</c> and picture panes (2026-12-20, <see cref="PictureMenu.ShowInFolderAsync"/>): why it
@@ -292,7 +298,7 @@ internal sealed partial class ChatScreen
         {
             FavoritesAct.ViewSet or FavoritesAct.ShowSet when FavoritesViewer is { } viewer => () => viewer(new FavoriteSetOpen(pick.Category, null, pick.Act == FavoritesAct.ShowSet, Quiet: true)),
             FavoritesAct.ThumbsSet when FavoritesThumbs is { } thumbs => () => thumbs(new FavoriteSetOpen(pick.Category, Quiet: true)),
-            FavoritesAct.OpenViewer when _showShot is { } show && pick.Item is { } item => () => show(item.FullPath),
+            FavoritesAct.OpenViewer when FavoritesViewerQuietly is { } show && pick.Item is { } item => () => show(item.FullPath),
             FavoritesAct.OpenThumbs when FavoritesThumbsQuietly is { } thumbs && pick.Item is { } item => () => thumbs(Path.GetDirectoryName(item.FullPath)!, item.FullPath),
             _ => null,
         };

@@ -94,6 +94,10 @@ public static class PicturesText
     /// <summary>A resumed session's folder pin none of whose files is there.</summary>
     public static string PinGone(string label) => $"📌 {label}'s pinned pictures are gone; nothing pinned";
 
+    /// <summary>A resumed session's folder pin whose folder can't be reached (2026-12-20, the review series' #5): the session keeps it. Pinned.</summary>
+    public static string PinUnreachable(string label) =>
+        $"📌 {label} isn't pinned yet: its folder can't be reached (the session keeps the pin; resume it again once the folder is back)";
+
     private static string Pictures(int n) => Count(n) + (n == 1 ? " picture" : " pictures");
 
     private static string Count(int n) => n.ToString(CultureInfo.InvariantCulture);

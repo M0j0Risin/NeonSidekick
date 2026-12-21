@@ -172,6 +172,54 @@ public sealed class PlanReferencesTests : IDisposable
         Assert.Equal(PlanText.Glyph + " 2 reference pictures attached.", PlanText.ReferencesAttachedNotice(2));
     }
 
+    /// <summary>
+    /// <c>/tangent</c>'s copy of a plan (2026-12-20, the review series' #2): the file and its folder copied to <c>-tangent</c>, the Ralph lock left
+    /// behind; a tangent's tangent counts on rather than nesting; a file that isn't there gives null and leaves nothing; the copy is taken away whole.
+    /// </summary>
+    [Fact]
+    public void CopyForTangent_CopiesTheFileAndItsFolder_CountsOn_AndTakesItAwayWhole()
+    {
+        string plans = Path.Combine(_dir, ".neon", "plans");
+        Directory.CreateDirectory(Path.Combine(plans, "guide"));
+        File.WriteAllText(Path.Combine(plans, "guide.md"), "# Guide\n");
+        File.WriteAllBytes(Path.Combine(plans, "guide", "ref-1.png"), Red);
+        File.WriteAllText(Path.Combine(plans, "guide", RalphLog.LockName), "held");
+
+        string? copy = PlanFiles.CopyForTangent(_files, PlanPath, _time);
+
+        Assert.Equal(".neon/plans/guide-tangent.md", copy);
+        Assert.Equal("# Guide\n", File.ReadAllText(Path.Combine(plans, "guide-tangent.md")));
+        Assert.Equal(Red, File.ReadAllBytes(Path.Combine(plans, "guide-tangent", "ref-1.png")));
+        Assert.False(File.Exists(Path.Combine(plans, "guide-tangent", RalphLog.LockName)));
+        Assert.True(File.Exists(Path.Combine(plans, "guide", RalphLog.LockName)));   // the original's untouched
+        Assert.Equal(".neon/plans/guide-tangent-2.md", PlanFiles.CopyForTangent(_files, copy!, _time));
+        Assert.Null(PlanFiles.CopyForTangent(_files, ".neon/plans/gone.md", _time));
+        Assert.False(File.Exists(Path.Combine(plans, "gone-tangent.md")));
+
+        PlanFiles.DeleteCopy(_files, copy!);
+
+        Assert.False(File.Exists(Path.Combine(plans, "guide-tangent.md")));
+        Assert.False(Directory.Exists(Path.Combine(plans, "guide-tangent")));
+        Assert.True(File.Exists(Path.Combine(plans, "guide.md")));
+    }
+
+    /// <summary><see cref="PlanSession.MoveTo"/>: a path keeps the revision (or takes one given back); none forgets the file at revision 0.</summary>
+    [Fact]
+    public void PlanSessionMoveTo_KeepsTheRevision_AndNoneForgetsTheFile()
+    {
+        var session = new PlanSession();
+        session.Open(PlanPath, "Guide", "Add a guide", 3, null);
+
+        session.MoveTo(".neon/plans/guide-tangent.md");
+        Assert.Equal((".neon/plans/guide-tangent.md", 3, "Guide"), (session.Path, session.Revision, session.Title));
+
+        session.MoveTo(null);
+        Assert.Equal(((string?)null, 0, true), (session.Path, session.Revision, session.Active));
+
+        session.MoveTo(PlanPath, 3);
+        Assert.Equal((PlanPath, 3), (session.Path!, session.Revision));
+    }
+
     [Fact]
     public void ANewPlansName_StepsPastAFolderLeftBehind()
     {

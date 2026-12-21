@@ -687,6 +687,10 @@ public static class FavoritesText
     public static string PinUnrestored(string? category) =>
         $"📌 {(category ?? AllFavorites)} isn't pinned yet: the favorites couldn't be read (the session keeps the pin; resume it again once favorites.json reads)";
 
+    /// <summary>A resumed pin whose load Esc stopped (2026-12-20): the session keeps it. Pinned.</summary>
+    public static string PinRestoreStopped(string label) =>
+        $"📌 {label} isn't pinned yet: the load was stopped (the session keeps the pin; resume it again to load it)";
+
     public static string Unpinned(string? category) => $"📌 {(category ?? AllFavorites)} unpinned";
 
     public static string PinNotSent(string? category) => $"📌 {(category ?? AllFavorites)} isn't sent: this model can't see pictures";

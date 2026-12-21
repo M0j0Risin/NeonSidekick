@@ -50,6 +50,13 @@ internal static class MacLiveWindows
         window.Start(view);
     }
 
+    /// <summary>
+    /// Whether the live window is gone, asked on the main thread (2026-12-20, <see cref="PictureWindow.WaitLiveClosed"/>): the use's end is posted
+    /// before this, so it has run (and the window written its place) by the time the answer comes. True when the loop isn't running.
+    /// </summary>
+    public static bool WaitClosed() =>
+        !AppKitHost.IsRunning || (AppKitHost.Invoke(() => s_live is not { Alive: true }, out bool gone) && gone);
+
     internal static void Gone(MacLiveWindow window)
     {
         if (s_live == window)

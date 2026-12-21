@@ -358,6 +358,64 @@ public static class PlanFiles
 
     private static string? NullIfBlank(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
+    /// <summary>
+    /// A copy of the plan at <paramref name="path"/> for <c>/tangent</c>'s copy of the session (2026-12-20, the review series' #2: both sessions saved
+    /// over one file): <c>&lt;slug&gt;-tangent.md</c>, then <c>-tangent-2</c> and on (a tangent's tangent counts on), with its folder (pictures, a Ralph
+    /// log) when there is one, the Ralph lock left behind. Returns the copy's path, or null when it couldn't be made (nothing left behind).
+    /// </summary>
+    public static string? CopyForTangent(WorkingDirectory files, string path, TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(time);
+        string name = Path.GetFileName(path.Replace('\\', '/'));
+        string stem = name.EndsWith(PlanSlug.Extension, StringComparison.OrdinalIgnoreCase) ? name[..^PlanSlug.Extension.Length] : name;
+        stem = s_tangentEnding.Replace(stem, "");
+        string target = PlanSlug.Choose(stem + TangentSuffix, p => Taken(files, p), time.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
+        if (WriteGuard.AsApp(() => files.Copy(path, target, overwrite: false)).Outcome != FileOutcome.Ok)
+        {
+            return null;
+        }
+
+        string folder = PlanReferences.FolderOf(path);
+        if (files.Resolve(folder, forWrite: false, out string full) == FileOutcome.Ok && Directory.Exists(full))
+        {
+            if (WriteGuard.AsApp(() => files.Copy(folder, PlanReferences.FolderOf(target), overwrite: false)).Outcome != FileOutcome.Ok)
+            {
+                DeleteCopy(files, target);
+                return null;
+            }
+
+            string copiedLock = RalphLog.LockPathFor(target);
+            if (files.Resolve(copiedLock, forWrite: false, out string lockFull) == FileOutcome.Ok && File.Exists(lockFull))
+            {
+                WriteGuard.AsApp(() => files.Delete(copiedLock));
+            }
+        }
+
+        return target;
+    }
+
+    /// <summary>A plan copy <see cref="CopyForTangent"/> made taken away again, its folder too (the session's copy failed after it).</summary>
+    public static void DeleteCopy(WorkingDirectory files, string path)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(path);
+        WriteGuard.AsApp(() => files.Delete(path));
+        string folder = PlanReferences.FolderOf(path);
+        if (files.Resolve(folder, forWrite: false, out string full) == FileOutcome.Ok && Directory.Exists(full))
+        {
+            WriteGuard.AsApp(() => files.Delete(folder));
+        }
+    }
+
+    /// <summary>What a tangent's copy of a plan adds to its slug (<see cref="CopyForTangent"/>).</summary>
+    public const string TangentSuffix = "-tangent";
+
+    // A tangent's tangent counts on (-tangent-2) rather than nesting (-tangent-tangent), as TangentTitle does for the session's name.
+    private static readonly System.Text.RegularExpressions.Regex s_tangentEnding =
+        new(@"-tangent(-\d+)?$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     /// <summary>A plan path is taken by a file or folder of that name, and since 2026-10-18 by its own folder (<see cref="PlanReferences.FolderOf"/>: pictures, a Ralph log) left by a plan whose file went.</summary>
     /// <remarks>The template's name is always taken (2026-10-20), so a plan titled "Plan template" is <c>plan-template-2</c>.</remarks>
     private static bool Taken(WorkingDirectory files, string path) =>

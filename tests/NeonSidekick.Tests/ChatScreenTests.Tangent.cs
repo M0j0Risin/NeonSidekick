@@ -1,5 +1,6 @@
 using NeonSidekick.App;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Files;
 using NeonSidekick.Llm;
 using NeonSidekick.Llm.Tools;
 using NeonSidekick.Sessions;
@@ -86,6 +87,92 @@ public partial class ChatScreenTests
             PrivateMode.HideLog = false;
             PrivateMode.HidAtExit = false;
         }
+    }
+
+    /// <summary>The plan in each stored row: the plan mode's and the one being carried out.</summary>
+    private (StoredPlan? Plan, StoredPlan? Executing) StoredPlansOf(SessionStore store, long id)
+    {
+        SessionHistory.FromJson(store.Load(id)!.HistoryJson, out var plan, out var executing);
+        return (plan, executing);
+    }
+
+    private string PlanFileAt(string relative) =>
+        Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName, relative.Replace('/', Path.DirectorySeparatorChar));
+
+    /// <summary>
+    /// Plan mode with a presented plan (2026-12-20, the review series' #2): the copy goes on in its own copy of the plan file, the same text, and the
+    /// original's row keeps the original's file, so the two never save over one file.
+    /// </summary>
+    [Fact]
+    public async Task Tangent_InPlanMode_TheCopyGetsItsOwnPlanFile()
+    {
+        PlanFixture([[Keys.Escape]], "/plan Add a guide", "/tangent Side trip", "/exit");
+        _chat.Enqueue(PresentPlanCall());
+        _chat.EnqueueText("Here it is.");
+
+        string output = await RunAsync();
+
+        using var store = OpenSessions();
+        var sessions = store.List(0);
+        var copy = sessions.Single(s => s.Title == "Side trip");
+        var original = sessions.Single(s => s.Id != copy.Id);
+        Assert.Equal(PlanPath, StoredPlansOf(store, original.Id).Plan?.Path);
+        var copied = StoredPlansOf(store, copy.Id).Plan;
+        Assert.Equal(".neon/plans/add-guide-tangent.md", copied?.Path);
+        Assert.Equal(1, copied!.Revision);
+        Assert.Equal(File.ReadAllText(PlanFile), File.ReadAllText(PlanFileAt(copied.Path!)));
+        Assert.DoesNotContain(TangentText.PlanNotCopiedWarning, output);
+    }
+
+    /// <summary>A plan being carried out moves to the copy's own file too; the original's row keeps carrying out the original's.</summary>
+    [Fact]
+    public async Task Tangent_WhileAPlanIsCarriedOut_TheCopyCarriesOutItsOwnFile()
+    {
+        PlanFixture([[Keys.Escape]], "/plan Add a guide", "/plan approve", "/tangent Side trip", "/exit");
+        _chat.Enqueue(PresentPlanCall());
+        _chat.EnqueueText("Here it is.");
+        _chat.EnqueueText("Started.");
+
+        await RunAsync();
+
+        using var store = OpenSessions();
+        var sessions = store.List(0);
+        var copy = sessions.Single(s => s.Title == "Side trip");
+        var original = sessions.Single(s => s.Id != copy.Id);
+        Assert.Equal(PlanPath, StoredPlansOf(store, original.Id).Executing?.Path);
+        string? copied = StoredPlansOf(store, copy.Id).Executing?.Path;
+        Assert.Equal(".neon/plans/add-guide-tangent.md", copied);
+        Assert.True(File.Exists(PlanFileAt(copied!)));
+    }
+
+    /// <summary>A plan file that can't be copied (gone here): the copy keeps plan mode without a file, said so; the original's row keeps its path.</summary>
+    [Fact]
+    public async Task Tangent_APlanFileThatCantBeCopied_IsLetGoInTheCopy_AndSaid()
+    {
+        PlanGapsFixture(
+            [[Keys.Escape]],
+            Line("/plan Add a guide"),
+            input =>
+            {
+                File.Delete(PlanFile);
+                PushLine(input, "/tangent Side trip");
+            },
+            Line("/exit"));
+        _chat.Enqueue(PresentPlanCall());
+        _chat.EnqueueText("Here it is.");
+
+        string output = await RunAsync();
+
+        Assert.Contains("  ! " + TangentText.PlanNotCopiedWarning, output);
+        using var store = OpenSessions();
+        var sessions = store.List(0);
+        var copy = sessions.Single(s => s.Title == "Side trip");
+        var original = sessions.Single(s => s.Id != copy.Id);
+        Assert.Equal(PlanPath, StoredPlansOf(store, original.Id).Plan?.Path);
+        var copied = StoredPlansOf(store, copy.Id).Plan;
+        Assert.NotNull(copied);
+        Assert.Null(copied!.Path);
+        Assert.Equal(0, copied.Revision);
     }
 
     /// <summary>Each refusal says why and changes nothing: no stored session yet, and Session logging off.</summary>

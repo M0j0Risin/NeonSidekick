@@ -21,6 +21,12 @@ internal sealed partial class ChatScreen
     /// </summary>
     private readonly Func<int>? _closeWindows;
 
+    /// <summary>
+    /// Waits up to the given time for the camera's live window to be gone (2026-12-20, the review series' #1): <see cref="StopLive"/> only posts its
+    /// close, and that close writes the window's place, so the forget waits for it. Null = no live window here (and in tests that don't set it).
+    /// </summary>
+    private readonly Func<TimeSpan, bool>? _waitLiveClosed;
+
     /// <summary>Whether <paramref name="args"/> is <c>/window reset</c>, the form that waits for a reply to end (a tool may be using the Browser window).</summary>
     internal static bool IsWindowReset(string args) => string.Equals(args.Trim(), WindowText.ResetWord, StringComparison.OrdinalIgnoreCase);
 
@@ -52,7 +58,8 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <c>/window reset</c>: close first, then forget, since each window writes its place as it closes (each close waits up to 2 seconds for that).
     /// The Browser window closes as the user's close does (Ctrl+B's), so the visit's sign-ins carry over; one holding a bot check stays open and keeps
-    /// its place, said so. The camera's live window ends through <see cref="StopLive"/>, so the camera lets go too.
+    /// its place, said so. The camera's live window ends through <see cref="StopLive"/>, so the camera lets go too; its close is only posted, so it is
+    /// waited for (<see cref="_waitLiveClosed"/>) before the places are forgotten, or its late write would put its place back.
     /// </summary>
     private void ResetWindows()
     {
@@ -61,6 +68,7 @@ internal sealed partial class ChatScreen
         {
             StopLive();
             closed++;
+            _waitLiveClosed?.Invoke(WindowCloseWait);
         }
 
         bool botCheck = false;
