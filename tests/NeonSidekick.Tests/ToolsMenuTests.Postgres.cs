@@ -125,7 +125,7 @@ public partial class ToolsMenuTests
 
         (menu, _, _) = PaneMenu();
         OpenMenuRow(ToolsText.PostgresTabTitle, SettingsField.PostgresStatementsAllowed);
-        Push(Keys.Char('d'));
+        Push(Keys.Alt('d'));
         Push(Keys.Escape);
         Push(Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
@@ -133,8 +133,8 @@ public partial class ToolsMenuTests
 
         (menu, _, _) = PaneMenu();
         OpenMenuRow(ToolsText.PostgresTabTitle, SettingsField.PostgresStatementsAllowed);
-        Push(Keys.Char('n'));
-        Push(Keys.Char('a'));
+        Push(Keys.Alt('n'));
+        Push(Keys.Alt('a'));
         Push(Keys.Escape);
         Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
         await menu.ShowAsync(CancellationToken.None);

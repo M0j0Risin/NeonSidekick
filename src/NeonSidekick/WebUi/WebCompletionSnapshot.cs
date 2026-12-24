@@ -119,10 +119,14 @@ public sealed class WebCompletionSnapshot(CompletionSources sources, CompletionL
         }
     }
 
-    /// <summary>What a pick writes: the mention's character and the match, then a space — none after a folder the list stays open on.</summary>
+    /// <summary>
+    /// What a pick writes: the mention's character and the match, then a space — none after a folder the list stays open on, nor after a
+    /// word ending in <c>:</c>, <c>=</c> or <c>:\</c> (<see cref="MentionCompleter.TakesSpace"/>, the input line's own rule).
+    /// </summary>
     private string Insert(CompletionAnswer answer, string match)
     {
         bool folder = !answer.IsWordList && (match.EndsWith('/') || match.EndsWith('\\'));
-        return answer.Prefix + match + (folder && folderRemains ? "" : " ");
+        bool space = !(folder && folderRemains) && MentionCompleter.TakesSpace(match, answer.IsWordList);
+        return answer.Prefix + match + (space ? " " : "");
     }
 }

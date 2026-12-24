@@ -29,7 +29,7 @@ public static class ServiceCommand
         string state = "running";
         var words = new List<string>();
         // Quoted words kept whole (2026-10-23, the admin review's P3: computer:"…" and a display name with spaces), as /eventlog reads them.
-        foreach (string word in EventLog.EventLogCommand.Words(args))
+        foreach (string word in UI.CompletionWord.Words(args))
         {
             if (word.StartsWith("computer:", StringComparison.OrdinalIgnoreCase))
             {
@@ -91,16 +91,21 @@ public static class ServiceCommand
         return Llm.Tools.UntrustedText.Unfenced(ServiceRender.Line(entry));
     }
 
+    /// <summary>
+    /// <c>/services</c>' argument list: <c>computer:</c> and <c>state:</c>, each offered once (2026-12-23, the completion review); after
+    /// <c>computer:</c> the <paramref name="computers"/>, quoted when they hold a blank (#10), after <c>state:</c> the states. Pure.
+    /// </summary>
     public static IReadOnlyList<CompletionItem> Complete(string argText, IReadOnlyList<string> computers)
     {
         ArgumentNullException.ThrowIfNull(argText);
-        int last = argText.LastIndexOf(' ');
-        string head = argText[..(last + 1)];
-        string current = argText[(last + 1)..];
-        IEnumerable<string> pool = current.StartsWith("computer:", StringComparison.OrdinalIgnoreCase) ? computers.Select(c => "computer:" + c)
+        ArgumentNullException.ThrowIfNull(computers);
+        int start = CompletionWord.WordStart(argText);
+        string head = argText[..start];
+        string current = argText[start..];
+        IEnumerable<string> pool = current.StartsWith("computer:", StringComparison.OrdinalIgnoreCase) ? computers.Select(c => "computer:" + CompletionWord.Quoted(c))
             : current.StartsWith("state:", StringComparison.OrdinalIgnoreCase) ? States.Select(s => "state:" + s)
-            : ["computer:", "state:"];
-        return MentionCompleter.Matches(pool.Select(p => new CompletionItem(head + p, "")).ToList(), argText);
+            : CompletionWord.Unused(["computer:", "state:"], CompletionWord.Words(head));
+        return CompletionWord.Narrow(head, current, pool.Select(p => new CompletionItem(p, "")));
     }
 
     private static ServiceCommandResult Failed(string error) => new([error.Replace("Error: ", "", StringComparison.Ordinal)], true);

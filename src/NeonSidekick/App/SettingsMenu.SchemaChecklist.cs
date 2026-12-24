@@ -17,7 +17,7 @@ namespace NeonSidekick.App;
 internal sealed partial class SettingsMenu
 {
     /// <summary>The schema checklist's hint: <see cref="ToggleKeys"/> with the move keys and Continue. Pinned.</summary>
-    public const string WizardSchemaKeys = "Enter / Space = on/off · Shift+↑/↓, Shift+Home/End = move · a = all · n = none · Continue = next · Esc = back";
+    public const string WizardSchemaKeys = "Enter / Space = on/off · Shift+↑/↓ = move · Alt + a all · n none · Continue = next · " + MenuFilter.TypeAndBackKeys;   // the Alt form and the filter since 2026-12-23; Shift+Home/End still moves, unnamed
 
     /// <summary>The checklist's last row, which goes on to the next step.</summary>
     public const string WizardSchemaContinueRow = "Continue";
@@ -232,6 +232,7 @@ internal sealed partial class SettingsMenu
     /// </summary>
     private async Task<List<string>?> WizardSchemaChecklistAsync(string title, string caption, WizardSchemaState state, CancellationToken cancellationToken)
     {
+        var filter = new ChecklistFilter();   // typed to narrow the names (2026-12-23); Continue always shows, and a move waits for the filter to clear
         while (true)
         {
             // Names are read whole (#147) and scrubbed only here, for the screen; padded by cells (#58), so a wide character lines up.
@@ -241,13 +242,20 @@ internal sealed partial class SettingsMenu
                 + (state.Missing.Contains(n) ? Theme.DimMarkup(WizardSchemaMissing) : state.Refused.ContainsKey(n) ? Theme.DimMarkup(WizardSchemaNotAllowed) : "")).ToList();
             rows.Add(Markup.Escape(WizardSchemaContinueRow));
             var page = new MenuPage(title, rows, WizardSchemaKeys) { SpaceToggles = true, Caption = caption };
-            if (await PickOrderedChecklistAsync(page, Math.Min(state.Cursor, rows.Count - 1), cancellationToken, ChecklistButtons).ConfigureAwait(false) is not { } pick)
+            List<string?> matches = [.. rows.Take(state.Order.Count).Select(r => (string?)Markup.Remove(r)), null];
+            if (await PickFilteredChecklistAsync(page, matches, Math.Min(state.Cursor, rows.Count - 1), filter, cancellationToken, ChecklistButtons, moves: true).ConfigureAwait(false) is not { } pick)
             {
                 return null;
             }
 
-            state.Cursor = pick.Row;
-            bool onName = pick.Row < state.Order.Count;
+            state.Cursor = pick.Row >= 0 ? pick.Row : state.Cursor;
+            if (pick.Row < 0 && pick.Button < 0)
+            {
+                continue;
+            }
+
+            bool onName = pick.Row >= 0 && pick.Row < state.Order.Count;
+            var pressed = pick.Shown.Where(i => i < state.Order.Count).Select(i => state.Order[i]).ToList();   // all and none: the names the filter shows
             if (pick.Move != 0)
             {
                 if (onName)
@@ -265,11 +273,11 @@ internal sealed partial class SettingsMenu
 
             if (pick.Button == SelectAllIndex)
             {
-                state.On.UnionWith(state.Order.Where(n => !state.Missing.Contains(n) && !state.Refused.ContainsKey(n)));
+                state.On.UnionWith(pressed.Where(n => !state.Missing.Contains(n) && !state.Refused.ContainsKey(n)));
             }
             else if (pick.Button == SelectNoneIndex)
             {
-                state.On.Clear();
+                state.On.ExceptWith(pressed);
             }
             else if (!onName)
             {

@@ -337,7 +337,8 @@ public sealed class PdfEditTests : IDisposable
         Assert.Equal(["merge"], PdfCommand.Complete("me").Select(c => c.Text));
         Assert.Contains("reply", PdfCommand.Complete("").Select(c => c.Text));
         Assert.Equal(["rotate a.pdf pages=", "rotate a.pdf angle=90", "rotate a.pdf angle=180", "rotate a.pdf angle=270", "rotate a.pdf to=", "rotate a.pdf overwrite"], PdfCommand.Complete("rotate a.pdf ").Select(c => c.Text));
-        Assert.Equal(["merge a.pdf b.pdf to=", "merge a.pdf b.pdf overwrite"], PdfCommand.Complete("merge a.pdf b.pdf ").Select(c => c.Text));
+        Assert.Equal(["merge a.pdf b.pdf paths=", "merge a.pdf b.pdf to=", "merge a.pdf b.pdf overwrite"], PdfCommand.Complete("merge a.pdf b.pdf ").Select(c => c.Text));   // paths= since 2026-12-23 (#13)
+        Assert.Equal(["merge a.pdf b.pdf to=x.pdf overwrite"], PdfCommand.Complete("merge a.pdf b.pdf to=x.pdf o").Select(c => c.Text));   // each once
         Assert.DoesNotContain("extract a.pdf pages=", PdfCommand.Complete("extract a.pdf pages=1 ").Select(c => c.Text));
     }
 

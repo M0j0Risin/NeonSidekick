@@ -123,6 +123,9 @@ public static class PdfText
 
     public const string ToWord = "to=";
 
+    /// <summary><c>paths=</c>' note on <c>/pdf merge</c>'s list (2026-12-23, the completion review's #13). Pinned.</summary>
+    public const string PathsNote = "more PDFs to merge, by commas: paths=a.pdf,b.pdf";
+
     public const string PaperWord = "paper=";
 
     public const string OverwriteWord = "overwrite";

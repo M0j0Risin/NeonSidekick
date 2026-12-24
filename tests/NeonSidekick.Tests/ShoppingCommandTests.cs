@@ -98,7 +98,8 @@ public sealed class ShoppingCommandTests : IDisposable
     {
         Assert.Equal(["add", "check", "uncheck", "remove", "rename", "list", "clear", "store", "export", "print", "reindex"], ShoppingCommand.Words.Select(w => w.Word));
         Assert.Equal(["clear"], ShoppingCommand.Complete("cl", [], []).Select(c => c.Text));
-        Assert.Equal(["store add ", "store rename ", "store remove ", "store Costco", "store H-E-B"], ShoppingCommand.Complete("store ", ["Costco", "H-E-B"], []).Select(c => c.Text));
+        // No blank of their own (2026-12-23, #15): the pick adds the one.
+        Assert.Equal(["store add", "store rename", "store remove", "store Costco", "store H-E-B"], ShoppingCommand.Complete("store ", ["Costco", "H-E-B"], []).Select(c => c.Text));
         Assert.Equal(["check Soy milk"], ShoppingCommand.Complete("check so", [], ["Soy milk", "Bread"]).Select(c => c.Text));
         Assert.Empty(ShoppingCommand.Complete("add mi", ["Costco"], ["Milk"]));
         Assert.Equal(["milk", "2 eggs", "bread x2"], ShoppingCommand.Items(" milk, 2 eggs;; bread x2 ,"));
@@ -119,6 +120,9 @@ public sealed class ShoppingCommandTests : IDisposable
         Assert.Equal(["export Costco verbose"], ShoppingCommand.Complete("export Costco ", stores, []).Select(c => c.Text));
         Assert.Equal(["print H-E-B verbose"], ShoppingCommand.Complete("print H-E-B v", stores, []).Select(c => c.Text));
         Assert.Contains("export verbose", ShoppingCommand.Complete("export ", stores, []).Select(c => c.Text));   // as before
+        // rename <item> then to (2026-12-23, #32), the longest item named, as store rename's.
+        Assert.Equal(["rename Soy milk to"], ShoppingCommand.Complete("rename Soy milk ", stores, ["Soy", "Soy milk"]).Select(c => c.Text));
+        Assert.Empty(ShoppingCommand.Complete("rename Soy milk to ", stores, ["Soy milk"]));
     }
 
     [Fact]

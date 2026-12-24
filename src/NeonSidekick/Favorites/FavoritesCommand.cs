@@ -273,7 +273,7 @@ public static class FavoritesCommand
     /// The input line's list after <c>/favorites </c>: the words while the first is typed, then the categories (quoted when they hold a space)
     /// after a word that takes one. <paramref name="categories"/> is asked only then. Pure.
     /// </summary>
-    public static IReadOnlyList<CompletionItem> Complete(string argText, Func<IReadOnlyList<string>> categories, IReadOnlyList<string>? only = null)
+    public static IReadOnlyList<CompletionItem> Complete(string argText, Func<IReadOnlyList<string>> categories, IReadOnlyList<string>? only = null, Func<string, IReadOnlyList<string>>? folders = null)
     {
         ArgumentNullException.ThrowIfNull(argText);
         ArgumentNullException.ThrowIfNull(categories);
@@ -332,6 +332,20 @@ public static class FavoritesCommand
 
             string head2 = argText[..(space + 1 + end + 1)];
             return MentionCompleter.Matches(categories().Select(c => new CompletionItem(head2 + Quoted(c), FavoritesText.NoteCategory)).ToList(), argText);
+        }
+
+        // copy <category> then the working folder's folders (2026-12-23, the completion review's #30: "into the working folder").
+        if (word == CopyWord && folders is not null)
+        {
+            string after = argText[(space + 1)..];
+            int end = FirstWordEnd(after);
+            if (end >= 0)
+            {
+                string folderHead = argText[..(space + 1 + end + 1)];
+                string typed = after[(end + 1)..];
+                return FirstWordEnd(typed) >= 0 ? []
+                    : CompletionWord.Narrow(folderHead, typed, folders(typed.Trim('"')).Select(f => new CompletionItem(CompletionWord.Quoted(f), FavoritesText.NoteFolder)));
+            }
         }
 
         // Review #57 (2026-11-29): pin takes all too (Parse has always read "pin all" as every favorite).

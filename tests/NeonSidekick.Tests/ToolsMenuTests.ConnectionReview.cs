@@ -57,7 +57,7 @@ public partial class ToolsMenuTests
         SqlProfileFile($$"""{ "connections": { "aw": {{WindowsEntry}} } }""");
         var (menu, _, _) = PaneMenu();
         OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
-        Push(Keys.Char(SettingsMenu.ConnectionOpenFileKey));
+        Push(Keys.Alt(SettingsMenu.ConnectionOpenFileKey));
         Push(Keys.Down, Keys.Enter);                     // the global file
         Push(Keys.Escape, Keys.Escape, Keys.Escape);
 

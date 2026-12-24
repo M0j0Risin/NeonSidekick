@@ -805,7 +805,7 @@ public sealed class OfficeToolsTests : IDisposable
             AnyFiles = prefix => new MentionResult(FileOutcome.Ok, new[] { "docs/", "report.png", "report.md", "notes.txt" }.Where(p => p.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList(), false),
         };
         Assert.Equal(["docs/", "report.md", "notes.txt"], App.ChatScreen.ArgumentPaths("/docx", "", sources)!.Paths);
-        Assert.Equal(["report.md"], App.ChatScreen.ArgumentPaths("/docx", "rep", sources)!.Paths);
+        Assert.Equal([PdfCommandWords.Reply, "report.md"], App.ChatScreen.ArgumentPaths("/docx", "rep", sources)!.Paths);   // a verb and a file both start so (2026-12-23, #13)
         Assert.Null(App.ChatScreen.ArgumentPaths("/docx", "re", new App.ChatScreen.ArgumentSources(() => [], "default", [], _ => [], _ => new MentionResult(FileOutcome.Ok, [], false), _ => new MentionResult(FileOutcome.Ok, [], false))
         {
             AnyFiles = prefix => new MentionResult(FileOutcome.Ok, new[] { "report.png" }.Where(p => p.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList(), false),

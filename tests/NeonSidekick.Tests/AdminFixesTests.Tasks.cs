@@ -139,7 +139,7 @@ public sealed partial class AdminFixesTests
     {
         string line = TaskCommand.HistoryLine(@"\Ops\Sync computer:dc02", "app01");
         Assert.EndsWith("computer:\"app01\" level:all \"\\Ops\\Sync computer:dc02\"", line);
-        var parsed = NeonSidekick.EventLog.EventLogCommand.Words(line);
+        var parsed = NeonSidekick.UI.CompletionWord.Words(line);
         Assert.Equal(@"\Ops\Sync computer:dc02", parsed[^1]);
 
         var (tasks, error) = TaskCommand.Parse(@"folder:""\Microsoft\Windows\Windows Defender"" microsoft");

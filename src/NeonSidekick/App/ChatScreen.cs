@@ -928,6 +928,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>The recent commits <c>/code audit commit </c> offers (2026-11-25), cached by folder and HEAD's tip; the PC's and the page's lists share it.</summary>
     private readonly AuditCommitList _auditCommits;
+    private readonly AuditBranchList _auditBranches;
     private readonly AuditDoneMenu _auditMenu;
     private readonly PresentAuditTool _presentAudit;
     private readonly IReadOnlyList<AIFunction> _askTools;
@@ -1667,6 +1668,7 @@ internal sealed partial class ChatScreen
         // The git tools (2026-09-20) sit on the same sandbox: the repository is looked for from a sandbox path, never above the root.
         _git = new GitAccess(_files, time);
         _auditCommits = new AuditCommitList(() => _git.ResolveCommit("", GitAccess.Head).Sha, count => _git.Log("", GitAccess.Head, count));
+        _auditBranches = new AuditBranchList(() => _git.ResolveCommit("", GitAccess.Head).Sha, () => _git.Refs(""));   // 2026-12-23, #29
         _gitTools = GitTools(_git, _effective);
         // The vault tools (2026-09-22): their own root, the setting Obsidian › Vault read at every call.
         // The system's bin for a vault whose trashOption is system (2026-10-22, review U6): the screen's, null in a test without one.
@@ -1979,6 +1981,7 @@ internal sealed partial class ChatScreen
         {
         };
         _input.PathArgument = TakesPathArgument;   // a mention in any other command's text completes (2026-09-30)
+        _input.ArgumentHint = CustomArgumentHint;   // a custom command's argument-hint on the Hints bar (2026-12-23, #23)
         _input.Remembered = StoreCommand;
         _input.IsPrivateNow = () => _private.IsPrivate;   // one read tags a line and keeps it unstored (2026-11-26)
         _input.OpenPicture = OpenPicture;
@@ -6291,7 +6294,9 @@ internal sealed partial class ChatScreen
         bool GlobalCommandsOff = false, Func<string, IReadOnlyList<CompletionItem>>? Favorites = null,
         Func<IReadOnlyList<CompletionItem>>? Commands = null, bool GlobalSkillsOff = false, Func<string, IReadOnlyList<CompletionItem>>? Shell = null,
          bool ComfyTry = true,   // 2026-12-13: /comfy doctor --try offered after doctor, never on the page (it refuses it)
-         string? PushToTalkKey = null);   // 2026-12-19: /stt pttkey's key in use; null reads as the default
+         string? PushToTalkKey = null,   // 2026-12-19: /stt pttkey's key in use; null reads as the default
+         Func<IReadOnlyList<CompletionItem>>? AuditBranches = null,   // 2026-12-23 (#29): /code audit branch's local branches
+         Func<string, string?>? AuditExisting = null);   // 2026-12-23 (#14): a /code audit word's path, so the brief's start is the parse's
 
     /// <summary>The note beside <c>on</c> / <c>off</c> on a switch's list: what the switch is. Pinned.</summary>
     public static string SwitchSubject(SlashCommand command) => command switch
@@ -6580,6 +6585,12 @@ internal sealed partial class ChatScreen
         if (SubCommandHead(kind, argText) is { } subHead)
         {
             return [.. ArgumentItems(command + " " + subHead.TrimEnd(), argText[subHead.Length..], sources).Select(item => item with { Text = subHead + item.Text })];
+        }
+
+        // A command another one runs (2026-12-23, the completion review's #20, #21, #24): /loop's, a timer's prompt's, /midi learn's.
+        if (InnerLine(kind, argText) is { } inner)
+        {
+            return InnerCommandItems(inner.Head, inner.Inner, sources, inner.Allows);
         }
 
         switch (kind)
@@ -6961,20 +6972,7 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Timer:
             {
-                // A timer's prompt that is a command (2026-11-29): after ` -- /` the commands the bare / lists, the head kept.
-                if (TimerPromptSeparatorAt(argText) is var sep and >= 0
-                    && argText[(sep + TimerText.PromptSeparator.Length)..].TrimStart() is { } promptPart
-                    && promptPart.StartsWith('/') && !promptPart.Contains(' '))
-                {
-                    if (sources.Commands is not { } commands)
-                    {
-                        return [];
-                    }
-
-                    string head = argText[..^promptPart.Length];
-                    return MentionCompleter.Matches(commands().Select(item => new CompletionItem(head + item.Text, item.Note)).ToList(), argText);
-                }
-
+                // A timer's prompt that is a command (2026-11-29) is InnerLine's, above.
                 if (argText.StartsWith("stop ", StringComparison.OrdinalIgnoreCase))
                 {
                     var stops = new List<CompletionItem> { new("stop all", TimerStopAllNote) };
@@ -7079,9 +7077,10 @@ internal sealed partial class ChatScreen
             case SlashCommand.Help:
                 // The command names without the slash, neon_help's command lookup (2026-10-14): only once a letter is typed, since
                 // Enter on an open list takes its pick and the bare /help must still open the pane; nothing after a space (free words).
+                // The custom commands too (2026-12-23, the completion review's #22): the bare / list's own, which holds them.
                 return argText.Length == 0 || argText.Contains(' ', StringComparison.Ordinal)
                     ? []
-                    : MentionCompleter.Matches(SlashCommands.Completions.Select(item => item with { Text = item.Text.TrimStart('/') }).ToList(), argText);
+                    : MentionCompleter.Matches((sources.Commands?.Invoke() ?? SlashCommands.Completions).Select(item => item with { Text = item.Text.TrimStart('/') }).ToList(), argText);
 
             case SlashCommand.Skills:
                 // purge (2026-09-30): its second word, list or commit, then the age as free text. (add, 2026-09-26, retired 2026-12-06.)
@@ -7098,7 +7097,7 @@ internal sealed partial class ChatScreen
                 if (argText.StartsWith(SkillsText.NewWord + " ", StringComparison.OrdinalIgnoreCase))
                 {
                     var words = argText.Split(' ');
-                    return !sources.GlobalSkillsOff && words.Length == 3 && words[1].Length > 0
+                    return !sources.GlobalSkillsOff && words.Length == 3 && words[1].Length > 0 && !string.Equals(words[1], SkillsText.GlobalSwitch, StringComparison.OrdinalIgnoreCase)
                         ? MentionCompleter.Matches([new CompletionItem(words[0] + " " + words[1] + " " + SkillsText.GlobalSwitch, SkillsText.GlobalSwitchNote)], argText)
                         : [];
                 }
@@ -7234,7 +7233,7 @@ internal sealed partial class ChatScreen
             case SlashCommand.CodeAudit:
                 // 2026-10-18: the verbs, the reports after open, fix and resume, the reviewer, scope and focus words, and the folders; the recent
                 // commits after commit (2026-11-25), offered only while File tools is on.
-                return AuditCommand.Complete(argText, sources.Audits, sources.Folders, sources.AuditCommits);
+                return AuditCommand.Complete(argText, sources.Audits, sources.Folders, sources.AuditCommits, sources.AuditBranches, sources.AuditExisting);
 
             case SlashCommand.Video:
                 // The verbs while one is being typed (2026-11-12); a path otherwise, through ArgumentPaths.
@@ -7375,9 +7374,10 @@ internal sealed partial class ChatScreen
     /// installed (<paramref name="embedded"/>), <c>claude-code</c> while Claude Code is offered (<paramref name="claudeCli"/>),
     /// <c>docker</c> and one <c>docker:&lt;name&gt;</c> per chosen container while Docker servers are offered
     /// (<paramref name="dockerContainers"/>, null when not) — what <c>/server</c>'s own words pick. One word: a space ends it,
-    /// and a URL is free text. Pure.
+    /// and a URL is free text. Pure. Since 2026-12-23 (the completion review): <c>kv</c> always (#18: it runs with no model installed), and
+    /// <paramref name="urls"/>, the saved servers' and the offered hosted providers' addresses, each named in its note (#33).
     /// </summary>
-    public static IReadOnlyList<CompletionItem> ServerItems(string argText, bool embedded, bool claudeCli, IReadOnlyList<string>? dockerContainers)
+    public static IReadOnlyList<CompletionItem> ServerItems(string argText, bool embedded, bool claudeCli, IReadOnlyList<string>? dockerContainers, IReadOnlyList<CompletionItem>? urls = null)
     {
         ArgumentNullException.ThrowIfNull(argText);
         if (argText.Contains(' ', StringComparison.Ordinal))
@@ -7389,8 +7389,9 @@ internal sealed partial class ChatScreen
         if (embedded)
         {
             items.Add(new(EmbeddedLlm.EmbeddedEndpoint.Alias, ServerEmbeddedNote));
-            items.Add(new(ServerKvWord, ServerKvNote));   // 2026-12-04: the KV cache's row
         }
+
+        items.Add(new(ServerKvWord, ServerKvNote));   // 2026-12-04: the KV cache's row; offered always since 2026-12-23 (#18)
 
         if (claudeCli)
         {
@@ -7403,6 +7404,7 @@ internal sealed partial class ChatScreen
             items.AddRange(dockerContainers.Select(name => new CompletionItem(DockerEndpoint.AliasPrefix + name, ServerDockerContainerNote)));
         }
 
+        items.AddRange((urls ?? []).DistinctBy(u => u.Text, StringComparer.OrdinalIgnoreCase));
         return MentionCompleter.Matches(items, argText);
     }
 
@@ -7417,9 +7419,15 @@ internal sealed partial class ChatScreen
     /// sub-commands count: <c>/code</c> takes a path, <c>/code audit …</c> and <c>/code init …</c> don't, and a mention in their text completes.</para>
     /// </summary>
     public static bool TakesPathArgument(string line) =>
-        SlashCommands.Parse(line).Command is SlashCommand.Read or SlashCommand.View or SlashCommand.Print or SlashCommand.Pdf or SlashCommand.Docx
+        SlashCommands.Parse(line) is var (command, args)
+        && (command is SlashCommand.Read or SlashCommand.View or SlashCommand.Print or SlashCommand.Pdf or SlashCommand.Docx
             or SlashCommand.Tree or SlashCommand.Explore or SlashCommand.Terminal or SlashCommand.Vault or SlashCommand.Cwd
-            or SlashCommand.Open or SlashCommand.Delete or SlashCommand.Video or SlashCommand.Code;
+            or SlashCommand.Open or SlashCommand.Delete or SlashCommand.Video or SlashCommand.Code
+            // /shell isolation readfolders' folder (2026-12-23, #28), a path list of any drive's folders as /cwd's
+            || command == SlashCommand.Shell && args.StartsWith(ReadFoldersHead, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The words before <c>/shell isolation readfolders</c>' folder, a blank after them (2026-12-23).</summary>
+    private const string ReadFoldersHead = Shell.ShellText.IsolationWord + " " + Shell.ShellText.ReadFoldersWord + " ";
 
     /// <summary>
     /// The path list for a command whose argument is a sandbox path — <c>/read</c> (2026-09-17),
@@ -7448,6 +7456,17 @@ internal sealed partial class ChatScreen
         {
             return ArgumentPaths(command + " " + subHead.TrimEnd(), argText[subHead.Length..], sources) is { } sub
                 ? sub with { Paths = [.. sub.Paths.Select(p => subHead + p)] }
+                : null;
+        }
+
+        // A command another one runs (2026-12-23): its own paths once its word and a blank are typed (/loop 3 /read <path>).
+        if (InnerLine(kind, argText) is { } inner)
+        {
+            int gap = inner.Inner.IndexOf(' ', StringComparison.Ordinal);
+            string word = gap < 0 ? "" : inner.Inner[..gap];
+            string lead = inner.Head + (gap < 0 ? "" : inner.Inner[..(gap + 1)]);
+            return gap >= 0 && inner.Allows(word) && ArgumentPaths(word, inner.Inner[(gap + 1)..], sources) is { } innerPaths
+                ? innerPaths with { Paths = [.. innerPaths.Paths.Select(p => lead + p)] }
                 : null;
         }
 
@@ -7495,6 +7514,31 @@ internal sealed partial class ChatScreen
             }
 
             return files with { Paths = [.. Viewer.VideoFileCommand.VerbsStarting(argText), .. files.Paths] };
+        }
+
+        // /shell isolation readfolders <folder> (2026-12-23, the completion review's #28): any drive's folders, /cwd's list, the head kept.
+        if (kind == SlashCommand.Shell && argText.StartsWith(ReadFoldersHead, StringComparison.OrdinalIgnoreCase))
+        {
+            return CwdPaths(argText[ReadFoldersHead.Length..], sources) is { } machine
+                ? machine with { Paths = [.. machine.Paths.Select(p => argText[..ReadFoldersHead.Length] + p)] }
+                : null;
+        }
+
+        // /favorites add's first word (2026-12-23, the completion review's #30): last and the categories ahead of the working folder's pictures,
+        // as /video's verbs are; with no picture to list, null (the word list, with its notes). After it, the categories, as before.
+        if (kind == SlashCommand.Favorites && sources.ImageFiles is { } images
+            && argText.StartsWith(Favorites.FavoritesCommand.AddWord + " ", StringComparison.OrdinalIgnoreCase))
+        {
+            string addHead = argText[..(Favorites.FavoritesCommand.AddWord.Length + 1)];
+            string after = argText[addHead.Length..];
+            if (after.StartsWith('"') || after.Contains(' ', StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            var pictures = HeadedPaths(addHead, after, images, keep: p => p.EndsWith('/') || ImageFile.IsImagePath(p), shape: p => p.EndsWith('/') ? p : CompletionWord.Quoted(p));
+            var words = (sources.Favorites?.Invoke(argText) ?? []).Select(i => i.Text).ToList();
+            return pictures.Paths.Count == 0 ? null : pictures with { Paths = [.. words, .. pictures.Paths] };
         }
 
         // /code's words (2026-12-14: audit and init) while the first word is typed, before its paths, as /video's verbs are (a word that is a
@@ -7680,23 +7724,37 @@ internal sealed partial class ChatScreen
         if (space >= 0)
         {
             string head = argText[..space].Trim();
+            var headWords = PrintCommand.Words(head).ToList();
             if (string.Equals(head.Split(' ')[0], PrintText.ReplyWord, StringComparison.OrdinalIgnoreCase)
                 || verbs.Any(v => string.Equals(head, v, StringComparison.OrdinalIgnoreCase))
-                || head.Contains('=', StringComparison.Ordinal))
+                || head.Contains('=', StringComparison.Ordinal)
+                || headWords.Any(w => string.Equals(w, PrintText.LandscapeWord, StringComparison.OrdinalIgnoreCase) || string.Equals(w, PdfText.OverwriteWord, StringComparison.OrdinalIgnoreCase))
+                || headWords.Count > 0 && PdfCommand.IsWebAddress(headWords[0]))
             {
+                // An option word or a web page's address is on the line (2026-12-23, the completion review's #12): the options come next.
                 return null;
             }
 
-            var whole = files(head);
-            if (whole.Paths.Any(p => string.Equals(p, head.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase)))
+            // A whole path up to any blank in the head: notes.txt landscape is a path and an option, not a path of its own.
+            for (int at = 0; at <= head.Length; at++)
             {
-                return null;
+                if (at < head.Length && head[at] != ' ')
+                {
+                    continue;
+                }
+
+                string candidate = head[..at].Trim().Trim('"');
+                if (candidate.Length > 0 && files(candidate).Paths.Any(p => string.Equals(p, candidate.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase)))
+                {
+                    return null;
+                }
             }
         }
 
         var found = files(argText);
-        if (found.Paths.Count == 0 && argText.Length > 0 && !argText.Contains(' ', StringComparison.Ordinal)
-            && verbs.Any(v => v.StartsWith(argText, StringComparison.OrdinalIgnoreCase)))
+        bool first = argText.Length > 0 && !argText.Contains(' ', StringComparison.Ordinal);
+        var verbsStarting = first ? verbs.Where(v => v.StartsWith(argText, StringComparison.OrdinalIgnoreCase) && !string.Equals(v, argText, StringComparison.OrdinalIgnoreCase)).ToList() : [];
+        if (found.Paths.Count == 0 && first && verbs.Any(v => v.StartsWith(argText, StringComparison.OrdinalIgnoreCase)))
         {
             return null;
         }
@@ -7706,7 +7764,8 @@ internal sealed partial class ChatScreen
             return new MentionResult(FileOutcome.Ok, [], false);
         }
 
-        return found;
+        // A first word that starts a verb and a file lists both, the verbs first (2026-12-23, #13: a file hid merge), as /video's list does.
+        return verbsStarting.Count == 0 ? found : found with { Paths = [.. verbsStarting, .. found.Paths] };
     }
 
     /// <summary><paramref name="found"/>'s folders and Markdown or text files, what <c>/docx</c> converts.</summary>
@@ -7753,6 +7812,11 @@ internal sealed partial class ChatScreen
         if (listed.Count == 1 && string.Equals(listed[0], word, StringComparison.OrdinalIgnoreCase))
         {
             return new MentionResult(FileOutcome.Ok, [], false);   // typed in full: the list closes
+        }
+
+        if (listed.Count == 0 && word.Length > 0)
+        {
+            return null;   // no PDF starts so (2026-12-23, #13): the options' word list, so merge a.pdf b.pdf o offers overwrite
         }
 
         return found with { Paths = [.. listed.Select(p => prefix + p)] };
@@ -7805,6 +7869,8 @@ internal sealed partial class ChatScreen
             Ad: AdChoices,
             Audits: AuditChoices,
             AuditCommits: _effective().FileTools ? AuditCommitChoices : null,
+            AuditBranches: _effective().FileTools ? AuditBranchChoices : null,   // /code audit branch's bases (2026-12-23, #29)
+            AuditExisting: _effective().FileTools ? ExistingAuditPath : null,   // where /code audit's brief starts (2026-12-23, #14)
             Monitor: MonitorChoices,
             Shell: argText => ShellChoices(argText, IsolationGrants, IsolationHost.Backends.HasFlag(Shell.ShellBackends.Watch)),
             PlanState: PlanCompletionNow(web: false),
@@ -7855,8 +7921,42 @@ internal sealed partial class ChatScreen
             argText,
             embedded: _session.EmbeddedRows(effective).Count > 0,
             claudeCli: _session.ClaudeCliOffered(effective),
-            dockerContainers: _session.DockerOffered(effective) && effective.DockerServers ? DockerEndpoint.ChosenNames(effective) : null);
+            dockerContainers: _session.DockerOffered(effective) && effective.DockerServers ? DockerEndpoint.ChosenNames(effective) : null,
+            urls: ServerUrlItems(effective));
     }
+
+    /// <summary>
+    /// The addresses <c>/server &lt;url&gt;</c> would take (2026-12-23, the completion review's #33): the saved servers' (Docker's left out: its
+    /// words are above) and each hosted provider's while it is offered, through the checks the command refuses by; the name as the note. Pure.
+    /// </summary>
+    public static IReadOnlyList<CompletionItem> ServerUrlItems(AppSettingsData effective)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        var items = new List<CompletionItem>();
+        foreach (var server in effective.LlmServers ?? [])
+        {
+            if (!SelfHostedServers.IsDockerEntry(server) && !string.IsNullOrWhiteSpace(server.Url))
+            {
+                items.Add(new(server.Url.Trim(), string.IsNullOrWhiteSpace(server.Name) ? ServerSavedNote : server.Name.Trim()));
+            }
+        }
+
+        if (Llm.Anthropic.ClaudeApi.Offered(effective))
+        {
+            items.Add(new(Llm.Anthropic.ClaudeApi.BaseUrl.ToString(), Llm.Anthropic.ClaudeApi.ServerName));
+        }
+
+        if (Llm.OpenAIPlatform.OpenAIApi.Offered(effective))
+        {
+            items.Add(new(Llm.OpenAIPlatform.OpenAIApi.BaseUrl.ToString(), Llm.OpenAIPlatform.OpenAIApi.ServerName));
+        }
+
+        items.AddRange(Llm.Hosted.HostedProviders.All.Where(row => Llm.Hosted.HostedProviders.Offered(effective, row)).Select(row => new CompletionItem(row.BaseUrl.ToString(), row.ServerName)));
+        return items;
+    }
+
+    /// <summary>The note beside a saved server's address that has no name of its own. Pinned.</summary>
+    public const string ServerSavedNote = "a saved server";
 
     /// <summary><c>/model</c>'s argument list (2026-10-04): the installed embedded models while the embedded server is the one in use; none for any other server.</summary>
     private IReadOnlyList<CompletionItem> EmbeddedModelChoices()
@@ -13230,15 +13330,136 @@ internal sealed partial class ChatScreen
     /// </summary>
     private static string? SubCommandHead(SlashCommand kind, string argText)
     {
-        foreach (var (parent, word, _) in SlashCommands.SubCommands)
+        foreach (var (parent, word, target) in SlashCommands.SubCommands)
         {
-            if (parent == kind && argText.Length > word.Length && argText.StartsWith(word, StringComparison.OrdinalIgnoreCase) && char.IsWhiteSpace(argText[word.Length]))
+            // /vault init counts only alone (SlashCommands.SubCommand's rule, 2026-12-23, the completion review's #19): with words after it the
+            // line is a folder's, so its list is /vault's own.
+            if (parent == kind && target != SlashCommand.VaultInit && argText.Length > word.Length && argText.StartsWith(word, StringComparison.OrdinalIgnoreCase) && char.IsWhiteSpace(argText[word.Length]))
             {
                 return argText[..(word.Length + 1)];
             }
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The command another command runs, as typed so far (2026-12-23, the completion review's #20, #21, #24): <c>/loop</c>'s after its count or
+    /// <c>infinite</c> and a delay, a timer's prompt after <c> -- </c>, <c>/midi learn</c>'s. The head is the argument up to the
+    /// inner command's <c>/</c>; the judge takes an inner line (its word alone, or its word and more) as the outer command
+    /// would run it, so no command lists itself and the recursion ends. Null while no inner command has started.
+    /// </summary>
+    private static (string Head, string Inner, Func<string, bool> Allows)? InnerLine(SlashCommand kind, string argText)
+    {
+        int at = kind switch
+        {
+            SlashCommand.Loop => LoopInnerStart(argText),
+            SlashCommand.Timer => TimerPromptSeparatorAt(argText) is var sep and >= 0
+                && argText[(sep + TimerText.PromptSeparator.Length)..].TrimStart() is { Length: > 0 } prompt && prompt[0] == '/'
+                ? argText.Length - prompt.Length
+                : -1,
+            SlashCommand.Midi => argText.StartsWith(NeonSidekick.Midi.MidiCommand.LearnWord + " /", StringComparison.OrdinalIgnoreCase) ? NeonSidekick.Midi.MidiCommand.LearnWord.Length + 1 : -1,
+            _ => -1,
+        };
+        if (at < 0)
+        {
+            return null;
+        }
+
+        Func<string, bool> allows = kind switch
+        {
+            // What /loop runs (COMMANDS.md): /comfy imagine and /read; /comfy itself only as the word on its way there.
+            SlashCommand.Loop => line => SlashCommands.Parse(line).Command is SlashCommand.Read or SlashCommand.Imagine
+                || SlashCommands.Parse(line).Command == SlashCommand.Comfy && !line.Contains(' ', StringComparison.Ordinal),
+            SlashCommand.Timer => TimerPromptAllows,
+            _ => line => SlashCommands.Parse(line).Command != SlashCommand.Midi,
+        };
+        return (argText[..at], argText[at..], allows);
+    }
+
+    /// <summary>
+    /// Whether a timer's prompt may be this command line (2026-12-23, the user's call, the completion review's #1): never <c>/timer</c>, so a ring
+    /// never sets the next timer, and <c>/loop</c> only as <c>end</c> or <c>kill</c> (COMMANDS.md's <c>/timer 20m -- /loop end</c>), never a loop of its
+    /// own. The word alone passes, so <c>/loop</c> is listed on its way to those two.
+    /// </summary>
+    internal static bool TimerPromptAllows(string line)
+    {
+        var (command, args) = SlashCommands.Parse(line);
+        return command switch
+        {
+            SlashCommand.Timer => false,
+            SlashCommand.Loop => !line.Contains(' ', StringComparison.Ordinal) || LoopText.WordOf(args) is not null,
+            _ => true,
+        };
+    }
+
+    // Where /loop's command starts: after the count or infinite, a blank, an optional delay and a blank, at a '/'; else -1.
+    private static int LoopInnerStart(string argText)
+    {
+        int i = 0;
+        int WordEnd(int from)
+        {
+            int end = from;
+            while (end < argText.Length && !char.IsWhiteSpace(argText[end]))
+            {
+                end++;
+            }
+
+            return end;
+        }
+
+        int SkipBlanks(int from)
+        {
+            while (from < argText.Length && char.IsWhiteSpace(argText[from]))
+            {
+                from++;
+            }
+
+            return from;
+        }
+
+        i = SkipBlanks(i);
+        int firstEnd = WordEnd(i);
+        string first = argText[i..firstEnd];
+        bool counted = string.Equals(first, LoopInfiniteWord, StringComparison.OrdinalIgnoreCase)
+            || int.TryParse(first, NumberStyles.None, CultureInfo.InvariantCulture, out int n) && n >= 1;
+        if (!counted || firstEnd >= argText.Length)
+        {
+            return -1;
+        }
+
+        i = SkipBlanks(firstEnd);
+        int nextEnd = WordEnd(i);
+        string next = argText[i..nextEnd];
+        if (nextEnd < argText.Length && next.Length > 0 && !next.All(char.IsAsciiDigit) && TimerText.TryParseDuration(next, out _))
+        {
+            i = SkipBlanks(nextEnd);
+        }
+
+        return i < argText.Length && argText[i] == '/' ? i : -1;
+    }
+
+    /// <summary>
+    /// An inner command's list (2026-12-23): the bare <c>/</c> list's commands while its word is typed, then its own argument list, each item with
+    /// <paramref name="head"/> kept; only what <paramref name="allows"/> lets the outer command run.
+    /// </summary>
+    private static IReadOnlyList<CompletionItem> InnerCommandItems(string head, string inner, ArgumentSources sources, Func<string, bool> allows)
+    {
+        int gap = inner.IndexOf(' ', StringComparison.Ordinal);
+        if (gap < 0)
+        {
+            var commands = sources.Commands?.Invoke() ?? [];
+            return [.. MentionCompleter.Matches([.. commands.Where(c => allows(c.Text))], inner).Select(item => item with { Text = head + item.Text })];
+        }
+
+        string word = inner[..gap];
+        if (!allows(word))
+        {
+            return [];
+        }
+
+        string lead = head + inner[..(gap + 1)];
+        return [.. ArgumentItems(word, inner[(gap + 1)..], sources).Where(item => allows(word + " " + item.Text)).Select(item => item with { Text = lead + item.Text })];
     }
 
     /// <summary>The argument-list notes. Pinned.</summary>

@@ -293,23 +293,25 @@ public static class PdfCommand
     public static List<CompletionItem> OptionItems(string head, bool layout, string toNote, string landscapeNote, string overwriteNote)
     {
         ArgumentNullException.ThrowIfNull(head);
+        // Each once, judged on the words (2026-12-23, the completion review: a file named "landscape notes.txt" hid landscape).
+        var given = Printing.PrintCommand.Words(head).ToList();
         var items = new List<CompletionItem>();
-        if (!head.Contains(PdfText.ToWord, StringComparison.OrdinalIgnoreCase))
+        if (!UI.CompletionWord.Given(PdfText.ToWord, given))
         {
             items.Add(new CompletionItem(head + PdfText.ToWord, toNote));
         }
 
-        if (layout && !head.Contains(PdfText.PaperWord, StringComparison.OrdinalIgnoreCase))
+        if (layout && !UI.CompletionWord.Given(PdfText.PaperWord, given))
         {
             items.AddRange(PdfPaper.Names.Select(n => new CompletionItem(head + PdfText.PaperWord + n, PdfText.PaperNote(n))));
         }
 
-        if (layout && !head.Contains(" " + PrintText.LandscapeWord, StringComparison.OrdinalIgnoreCase))
+        if (layout && !UI.CompletionWord.Given(PrintText.LandscapeWord, given))
         {
             items.Add(new CompletionItem(head + PrintText.LandscapeWord, landscapeNote));
         }
 
-        if (!head.Contains(" " + PdfText.OverwriteWord, StringComparison.OrdinalIgnoreCase))
+        if (!UI.CompletionWord.Given(PdfText.OverwriteWord, given))
         {
             items.Add(new CompletionItem(head + PdfText.OverwriteWord, overwriteNote));
         }
@@ -317,16 +319,23 @@ public static class PdfCommand
         return items;
     }
 
-    // An edit's options not given yet (2026-10-14): pages= for all but a merge, the turns for rotate, then to= and overwrite.
+    // An edit's options not given yet (2026-10-14): pages= for all but a merge, the turns for rotate, then to= and overwrite; paths= for a merge
+    // (2026-12-23, the completion review's #13: never offered).
     private static List<CompletionItem> EditOptions(string head, string verb)
     {
+        var given = Printing.PrintCommand.Words(head).ToList();
         var items = new List<CompletionItem>();
-        if (verb != PdfEditPlan.MergeWord && !head.Contains(PagesWord, StringComparison.OrdinalIgnoreCase))
+        if (verb == PdfEditPlan.MergeWord && !UI.CompletionWord.Given(PathsWord, given))
+        {
+            items.Add(new CompletionItem(head + PathsWord, PdfText.PathsNote));
+        }
+
+        if (verb != PdfEditPlan.MergeWord && !UI.CompletionWord.Given(PagesWord, given))
         {
             items.Add(new CompletionItem(head + PagesWord, verb == PdfEditPlan.RotateWord ? "pages=2-5, every page when left out" : "pages=2-5, \"5-\" to the end, or 1,3,7-9"));
         }
 
-        if (verb == PdfEditPlan.RotateWord && !head.Contains(AngleWord, StringComparison.OrdinalIgnoreCase))
+        if (verb == PdfEditPlan.RotateWord && !UI.CompletionWord.Given(AngleWord, given))
         {
             items.AddRange(PdfEditPlan.Angles.Select(a => new CompletionItem(head + AngleWord + a.ToString(System.Globalization.CultureInfo.InvariantCulture), "turn " + a.ToString(System.Globalization.CultureInfo.InvariantCulture) + "° clockwise")));
         }

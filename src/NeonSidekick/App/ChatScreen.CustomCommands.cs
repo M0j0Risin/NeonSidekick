@@ -38,6 +38,30 @@ internal sealed partial class ChatScreen
     // The folders the last announcement read, so a profile switch announces its own folders with no site of its own. Screen task only.
     private CustomCommandRoots? _announcedRoots;
 
+    /// <summary>
+    /// The Hints bar's line while the cursor is in a custom command's arguments (2026-12-23, the user's call, the completion review's #23): the word and its
+    /// <c>argument-hint</c>, <c>/review &lt;subject&gt; ["style"]</c>; null for a built-in (which always wins), a word still being typed, or a command
+    /// with no hint. Reads the recent scan only, so a key never scans.
+    /// </summary>
+    private string? CustomArgumentHint(string line) => CustomArgumentHint(line, _customCommands.Recent());
+
+    /// <summary><see cref="CustomArgumentHint(string)"/> over <paramref name="scan"/>. Pure.</summary>
+    internal static string? CustomArgumentHint(string line, CustomCommandScan scan)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        ArgumentNullException.ThrowIfNull(scan);
+        int space = line.IndexOf(' ', StringComparison.Ordinal);
+        if (!line.StartsWith('/') || space < 0)
+        {
+            return null;
+        }
+
+        string word = line[..space];
+        return SlashCommands.Parse(word).Command == SlashCommand.Unknown && scan.Find(word) is { ArgumentHint: { Length: > 0 } hint } command
+            ? command.Word + " " + hint.Trim()
+            : null;
+    }
+
     /// <summary><see cref="SlashCommands.Parse(string, Func{string, bool}?)"/> with this run's custom commands (the catalog's recent scan).</summary>
     private (SlashCommand Command, string Args) ParseWithCustom(string text) => SlashCommands.Parse(text, _customCommands.Knows);
 

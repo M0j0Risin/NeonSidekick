@@ -226,11 +226,11 @@ public partial class ChatScreenTests
     [Fact]
     public void ServerItems_EachWord_OnlyWhileItIsOffered()
     {
-        Assert.Empty(ChatScreen.ServerItems("", embedded: false, claudeCli: false, dockerContainers: null));
+        Assert.Equal([new CompletionItem("kv", ChatScreen.ServerKvNote)], ChatScreen.ServerItems("", embedded: false, claudeCli: false, dockerContainers: null));   // kv always (2026-12-23, #18)
         Assert.Equal(
             [
                 new CompletionItem("embedded", ChatScreen.ServerEmbeddedNote),
-                new CompletionItem("kv", ChatScreen.ServerKvNote),   // 2026-12-04: the KV cache's row, while embedded models are offered
+                new CompletionItem("kv", ChatScreen.ServerKvNote),   // 2026-12-04: the KV cache's row
                 new CompletionItem("claude-code", ChatScreen.ServerClaudeCliNote),
                 new CompletionItem("docker", ChatScreen.ServerDockerNote),
                 new CompletionItem("docker:vllm", ChatScreen.ServerDockerContainerNote),
@@ -240,7 +240,9 @@ public partial class ChatScreenTests
         Assert.Equal(["docker", "docker:vllm"], ChatScreen.ServerItems("do", embedded: true, claudeCli: true, dockerContainers: ["vllm"]).Select(i => i.Text));
         Assert.Equal(["docker:vllm"], ChatScreen.ServerItems("docker:", embedded: false, claudeCli: false, dockerContainers: ["vllm"]).Select(i => i.Text));
         Assert.Empty(ChatScreen.ServerItems("http://x y", embedded: true, claudeCli: true, dockerContainers: []));   // a space ends it
-        Assert.Empty(ChatScreen.ArgumentItems("/server", "", Sources()));                                          // no source: nothing offered
+        Assert.Equal(["kv"], ChatScreen.ArgumentItems("/server", "", Sources()).Select(i => i.Text));                 // no source: kv alone
+        // The saved servers' and the offered providers' addresses, named in the note (2026-12-23, #33).
+        Assert.Equal([new CompletionItem("http://box:8080/v1", "Box")], ChatScreen.ServerItems("http", false, false, null, [new("http://box:8080/v1", "Box")]));
         Assert.Equal(["claude-code"], ChatScreen.ArgumentItems("/server", "c", Sources() with { Server = text => ChatScreen.ServerItems(text, false, true, null) }).Select(i => i.Text));
     }
 

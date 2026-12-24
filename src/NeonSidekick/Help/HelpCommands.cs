@@ -397,7 +397,7 @@ public static class HelpCommands
         new("/perfbar",
         [
             new("/perfbar [off|text|gauge|led]", "Show or hide the performance bar (*Performance bar*). Alone, it hides the bar or shows it again with its last meters (CPU, RAM, GPU, VRAM, CTX, TOKS and TTFT the first time); `off` hides it, and a look (`text`, `gauge`, `led`) sets that look and shows the bar. Works while a reply runs."),
-            new("/perfbar edit", "Choose the bar's meters, their order and their sides on the *Performance bar* checklist. Enter or Space checks a meter, Shift+←/→ pins it a group over (left, center, right), Shift+↑/↓ moves it, Shift+Home/End to its group's top or bottom, Delete unchecks; `a`, `n` and `d` pick all, none or the default; `h` hides or shows the bar, keeping its items."),
+            new("/perfbar edit", "Choose the bar's meters, their order and their sides on the *Performance bar* checklist. Enter or Space checks a meter, Shift+←/→ pins it a group over (left, center, right), Shift+↑/↓ moves it, Shift+Home/End to its group's top or bottom, Delete unchecks; Alt+A, Alt+N and Alt+D pick all, none or the default; Alt+H hides or shows the bar, keeping its items."),
         ]),
         new("/plan",
         [
@@ -644,7 +644,7 @@ public static class HelpCommands
         new("/toolbar",
         [
             new("/toolbar [on|off]", "Show or hide the toolbar (*Tool bar*): alone it hides the toolbar, or shows it again with the items it last had (the default items the first time); `on` and `off` say which. Works while a reply runs."),
-            new("/toolbar edit", "Choose the toolbar's items, their sides and their order on the *Tool bar* checklist. Enter or Space checks an item, Shift+←/→ pins it left or right, Shift+↑/↓ moves it, Shift+Home/End to its group's top or bottom, Delete unchecks, and `+` adds a divider after it; `a`, `n` and `d` pick all, none or the default; `h` hides or shows the bar, keeping its items."),
+            new("/toolbar edit", "Choose the toolbar's items, their sides and their order on the *Tool bar* checklist. Enter or Space checks an item, Shift+←/→ pins it left or right, Shift+↑/↓ moves it, Shift+Home/End to its group's top or bottom, Delete unchecks, and Alt+V adds a divider after it; Alt+A, Alt+N and Alt+D pick all, none or the default; Alt+H hides or shows the bar, keeping its items."),
         ]),
         new("/tools",
         [

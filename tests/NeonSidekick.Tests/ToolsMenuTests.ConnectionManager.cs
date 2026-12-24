@@ -49,7 +49,7 @@ public partial class ToolsMenuTests
     [Fact]
     public void ConnectionManager_Strings_ArePinned()
     {
-        Assert.Equal("Enter = open · Space = offer · a = all · n = none · o = open a file · Del = delete · Esc = back", SettingsMenu.ConnectionManagerKeys);
+        Assert.Equal("Enter = open · Space = offer · Del = delete · Alt + a all · n none · o open a file · type = filter · Esc = back", SettingsMenu.ConnectionManagerKeys);   // the Alt form since 2026-12-23
         Assert.Equal("Enter = open · Esc = back", SettingsMenu.ConnectionManagerPlainKeys);
         Assert.Equal("Delete connection 'aw' from x.json?", SettingsMenu.ConnectionDeleteQuestion("connection", "aw", "x.json", "", ""));
         Assert.Equal("Delete connection 'aw' from x.json? The global connection 'aw' shows in its place, not offered.",
@@ -113,14 +113,14 @@ public partial class ToolsMenuTests
 
         (menu, _, _) = PaneMenu();
         OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
-        Push(Keys.Char('a'));
+        Push(Keys.Alt('a'));
         Push(Keys.Escape, Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         Assert.Equal(["aw", "bw"], _settings.Current.SqlConnectionsOffered);
 
         (menu, _, _) = PaneMenu();
         OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
-        Push(Keys.Char('n'));
+        Push(Keys.Alt('n'));
         Push(Keys.Escape, Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         Assert.Empty(_settings.Current.SqlConnectionsOffered!);

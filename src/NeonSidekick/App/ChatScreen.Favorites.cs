@@ -120,7 +120,8 @@ internal sealed partial class ChatScreen
 
     /// <summary>The completion after <c>/favorites </c>: the words, then the categories (read only when a word takes one).</summary>
     private IReadOnlyList<CompletionItem> FavoriteChoices(string argText) =>
-        FavoritesCommand.Complete(argText, () => FavoritesSnapshotNow().Categories.Select(c => c.Name).ToList());
+        FavoritesCommand.Complete(argText, () => FavoritesSnapshotNow().Categories.Select(c => c.Name).ToList(),
+            folders: prefix => [.. _files.Complete(prefix).Paths.Where(path => path.EndsWith('/'))]);   // copy's folders (2026-12-23, #30)
 
     /// <summary>
     /// <c>/favorites</c> (2026-11-29, the picture favorites plan's phase 4): every form of <see cref="FavoritesCommand"/>. <paramref name="onWatcher"/>:

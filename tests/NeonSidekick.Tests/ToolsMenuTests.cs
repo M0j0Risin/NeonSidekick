@@ -1560,7 +1560,7 @@ public partial class ToolsMenuTests : IDisposable
 
         (menu, _, _) = PaneMenu();
         Push([.. ToTab(ToolsText.SqlTabTitle), Keys.Down, Keys.Down, Keys.Down, Keys.Enter]);
-        Push(Keys.Char('a'));
+        Push(Keys.Alt('a'));
         Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -3242,8 +3242,8 @@ public partial class ToolsMenuTests : IDisposable
         var (menu, pane, _) = PaneMenu();
         Push(ToTab(ToolsText.ShellTabTitle));   // Shell
         Push([.. Enumerable.Repeat(Keys.Down, ToolsText.ShownFields(ToolsText.MenuIndex(ToolsText.ShellTabTitle)).ToList().IndexOf(SettingsField.ShellCodeLanguages)), Keys.Enter]);   // Shell › Code languages, at its place in this machine's rows (2026-11-30)
-        Push(Keys.Char('n'));                       // refused
-        Push(Keys.Char('a'));                       // all three
+        Push(Keys.Alt('n'));                       // refused
+        Push(Keys.Alt('a'));                       // all three
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -3266,10 +3266,10 @@ public partial class ToolsMenuTests : IDisposable
         Push(ToTab(ToolsText.ShellTabTitle));
         Push([.. Enumerable.Repeat(Keys.Down, ToolsText.ShownFields(ToolsText.MenuIndex(ToolsText.ShellTabTitle)).ToList().IndexOf(SettingsField.ShellPoliceJurisdiction)), Keys.Enter]);
         Push(Keys.Enter);                                   // Outside and trusted paths: refused
-        Push(Keys.Char('n'));                               // on it: the four cleared, not refused
+        Push(Keys.Alt('n'));                               // on it: the four cleared, not refused
         Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter);  // Database commands back on (past Forbidden strings and Project file)
-        Push(Keys.Char('a'));                               // all four
-        Push(Keys.Char('a'));                               // nothing to change: no save
+        Push(Keys.Alt('a'));                               // all four
+        Push(Keys.Alt('a'));                               // nothing to change: no save
         Push(Keys.Escape, Keys.Escape);
         _settings.Changed += _ => saves++;
 
@@ -3360,7 +3360,7 @@ public partial class ToolsMenuTests : IDisposable
         File.WriteAllText(path, """{ "connections": { "aw": { "server": "x", "database": "db", "auth": "windows" }, "prod": { "server": "y", "database": "db", "auth": "windows" } } }""");
         var (menu, _, _) = PaneMenu();
         Push([.. ToTab(ToolsText.SqlTabTitle), Keys.Down, Keys.Down, Keys.Down, Keys.Enter]);   // SQL, the offered row
-        Push(Keys.Char('a'));
+        Push(Keys.Alt('a'));
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -3369,7 +3369,7 @@ public partial class ToolsMenuTests : IDisposable
 
         (menu, _, _) = PaneMenu();
         Push([.. ToTab(ToolsText.SqlTabTitle), Keys.Down, Keys.Down, Keys.Down, Keys.Enter]);
-        Push(Keys.Char('n'));
+        Push(Keys.Alt('n'));
         Push(Keys.Escape, Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
         await menu.ShowAsync(CancellationToken.None);

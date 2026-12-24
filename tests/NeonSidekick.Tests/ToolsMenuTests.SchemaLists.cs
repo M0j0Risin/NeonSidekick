@@ -85,7 +85,7 @@ public partial class ToolsMenuTests
         Push(Keys.Enter, Keys.Enter);                                 // the entry (the list opens on it, 2026-11-27), then Edit
         Push([.. Enumerable.Repeat(Keys.Down, 10), Keys.Enter]);      // from Save hidden to the Schemas row
         Push(Keys.Down, Keys.Down, Keys.Enter);                       // HR ✓, GONE ✓ (missing), SYSTEM (not allowed), OE, SH: SYSTEM refused
-        Push(Keys.Char('n'), Keys.Char('a'));                         // none, then all: HR, OE and SH, never GONE or SYSTEM
+        Push(Keys.Alt('n'), Keys.Alt('a'));                         // none, then all: HR, OE and SH, never GONE or SYSTEM
         Push(Keys.Down, Keys.Down);                                   // SH
         Push(Keys.Shift(ConsoleKey.UpArrow));                         // above OE
         Push(Keys.Shift(ConsoleKey.Home));                            // to the top: SH, HR, GONE, SYSTEM, OE

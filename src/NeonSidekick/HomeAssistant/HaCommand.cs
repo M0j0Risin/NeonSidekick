@@ -370,8 +370,7 @@ public static class HaCommand
 
         IEnumerable<CompletionItem> items = verb switch
         {
-            "on" or "off" or "toggle" => snapshot.Areas.Select(a => new CompletionItem(head + a.Name, "room"))
-                .Concat(snapshot.Entities.Where(e => SwitchableDomains.Contains(e.Domain, StringComparer.Ordinal) && !e.Unavailable).Select(e => new CompletionItem(head + e.Name, e.Domain + " · " + e.State))),
+            "on" or "off" or "toggle" => TargetItems(snapshot, argText, head),
             "scene" => snapshot.Of("scene").Select(e => new CompletionItem(head + e.Name, e.Area ?? "scene")),
             "tv" => TvItems(snapshot, argText, head),
             "states" => StatesItems(snapshot).Select(i => i with { Text = head + i.Text }),
@@ -379,6 +378,63 @@ public static class HaCommand
             _ => [],
         };
         return MentionCompleter.Matches(items.DistinctBy(i => i.Text, StringComparer.OrdinalIgnoreCase).ToList(), argText);
+    }
+
+    /// <summary>
+    /// <c>/ha on|off|toggle</c>'s targets (2026-12-23, the completion review): the target being typed, the last after a comma or " and "
+    /// (<see cref="HaSnapshot.SplitTargets"/>'s rule, #40), less those already named; <c>all</c> and <c>everything</c> as the first (#25); the rooms
+    /// and the switchable names. A name that would split as two (a comma, " and ") or that another switchable shares is written as its entity id,
+    /// the name in the note (#11, the user's call), and a room so named as its area id, which the resolve reads with <c>_</c> as a blank. A room
+    /// that shares an entity's name isn't offered: that name reaches the entity first.
+    /// </summary>
+    private static IEnumerable<CompletionItem> TargetItems(HaSnapshot snapshot, string argText, string head)
+    {
+        string rest = argText[head.Length..];
+        int comma = rest.LastIndexOf(',');
+        int and = rest.LastIndexOf(" and ", StringComparison.OrdinalIgnoreCase);
+        int start = Math.Max(comma < 0 ? 0 : comma + 1, and < 0 ? 0 : and + " and ".Length);
+        int cut = comma > and ? comma : and;   // where the last separator starts: the targets named are before it
+        while (start < rest.Length && rest[start] == ' ')
+        {
+            start++;
+        }
+
+        string lead = head + rest[..start];
+        var named = start == 0 ? [] : HaSnapshot.SplitTargets(rest[..cut]).Select(HaSnapshot.Normalize).ToHashSet(StringComparer.Ordinal);
+        var switchable = snapshot.Entities.Where(e => SwitchableDomains.Contains(e.Domain, StringComparer.Ordinal)).ToList();
+        var shared = switchable.GroupBy(e => HaSnapshot.Normalize(e.Name), StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+        var entityNames = switchable.Select(e => HaSnapshot.Normalize(e.Name)).ToHashSet(StringComparer.Ordinal);
+        bool Splits(string name) => !(HaSnapshot.SplitTargets(name) is [var whole] && string.Equals(whole, name.Trim(), StringComparison.Ordinal));
+        bool Named(string target) => named.Contains(HaSnapshot.Normalize(target));
+
+        var items = new List<CompletionItem>();
+        if (start == 0)
+        {
+            items.Add(new(lead + HaText.AllWord, HaText.AllTargetsNote));
+            items.Add(new(lead + HaText.EverythingWord, HaText.AllTargetsNote));
+        }
+
+        foreach (var area in snapshot.Areas.Where(a => !entityNames.Contains(HaSnapshot.Normalize(a.Name))))
+        {
+            bool byId = Splits(area.Name);
+            string target = byId ? area.Id : area.Name;
+            if (!Named(target) && !Named(area.Name))
+            {
+                items.Add(new(lead + target, byId ? area.Name + " · room" : "room"));
+            }
+        }
+
+        foreach (var entity in switchable.Where(e => !e.Unavailable))
+        {
+            bool byId = Splits(entity.Name) || shared.Contains(HaSnapshot.Normalize(entity.Name));
+            string target = byId ? entity.Id : entity.Name;
+            if (!Named(target))
+            {
+                items.Add(new(lead + target, (byId ? entity.Name + " · " : "") + entity.Domain + " · " + entity.State));
+            }
+        }
+
+        return items;
     }
 
     /// <summary>

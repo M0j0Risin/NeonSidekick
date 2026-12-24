@@ -77,7 +77,7 @@ Connect a frontier model as your main model, an advisor or both; an advisor gets
 
 The file tools are restricted to the working directory by design, so they police themselves. Every other tool has safety built in relative to the  job it does, but the shell can do almost **anything**. So the shell must be held by three tiers which you can set to fit your needs from completely locked down, to the **wild west!**
 
-**Tier 1 - Policy:** the outer policy decides whether the model gets a shell at all, and whether a command not on your allowed list asks first.
+**Tier 1 - Policy:** the main policy decides whether the model gets a shell at all, and whether a command not on your allowed list asks first.
 
 - 🚫 **off** (default): no shell or script tool is offered.
 - 🔒 **ask**: you approve each command not on the allowed list.

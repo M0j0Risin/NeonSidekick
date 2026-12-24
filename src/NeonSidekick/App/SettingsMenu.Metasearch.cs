@@ -32,20 +32,25 @@ internal sealed partial class SettingsMenu
         var names = BuiltInMetaSearch.EngineNames;
         bool changed = false;
         int cursor = 0;
+        var filter = new ChecklistFilter();   // typed to narrow the rows (2026-12-23), kept across the passes
         while (true)
         {
             var on = BuiltInMetaSearch.EnginesOn(_settings.Current.WebMetasearchEngines).ToHashSet(StringComparer.Ordinal);
             var page = new MenuPage(Crumb(QualifiedName(SettingsField.WebMetasearchEngines)), names.Select(n => MetasearchEngineRow(n, on.Contains(n))).ToList(), DefaultToggleKeys) { SpaceToggles = true };
-            var picked = await PickChecklistAsync(page, Math.Min(cursor, names.Count - 1), cancellationToken, DefaultChecklistButtons).ConfigureAwait(false);
+            var picked = await PickFilteredChecklistAsync(page, PlainRows(page.Rows), Math.Min(cursor, names.Count - 1), filter, cancellationToken, DefaultChecklistButtons).ConfigureAwait(false);
             if (picked is not { } pick)
             {
                 return changed;
             }
 
-            cursor = pick.Row;
-            List<string> next = pick.Button == SelectAllIndex || pick.Button == DefaultsIndex ? [.. names]
-                : pick.Button == SelectNoneIndex ? []
-                : names.Where(n => on.Contains(n) != (n == names[pick.Row])).ToList();
+            if (pick.Row < 0 && pick.Button < 0)
+            {
+                continue;   // the no-match row
+            }
+
+            cursor = pick.Row >= 0 ? pick.Row : cursor;
+            // The default (every engine) resets the whole list; all and none act on the rows the filter shows (2026-12-23).
+            List<string> next = pick.Button == DefaultsIndex ? [.. names] : ChecklistNext(names, on, pick, StringComparer.Ordinal);
             if (on.SetEquals(next))
             {
                 continue;

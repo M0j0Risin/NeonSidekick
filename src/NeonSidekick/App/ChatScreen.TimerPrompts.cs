@@ -67,6 +67,12 @@ internal sealed partial class ChatScreen
             return TimerText.PromptUnknownCommand(NoArgumentError(SlashCommands.FirstWord(prompt)));
         }
 
+        // Never another timer, nor a loop of its own (2026-12-23, the user's call): a ring that sets the next timer never ends.
+        if (!TimerPromptAllows(prompt))
+        {
+            return TimerText.PromptNoTimerOrLoop;
+        }
+
         if (FromWebNow && WebCommands.Check(prompt, WebCommandSettingsNow()) is { Allowed: false } verdict)
         {
             return TimerText.PromptRefusedOnPage(verdict.Reason ?? "");

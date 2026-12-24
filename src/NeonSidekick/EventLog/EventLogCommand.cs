@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using NeonSidekick.UI;
 
 namespace NeonSidekick.EventLog;
@@ -72,46 +71,6 @@ public static class EventLogCommand
     /// <summary>The four logs the pane's tabs offer, in order. Pinned.</summary>
     public static readonly IReadOnlyList<string> TabLogs = ["Application", "System", "Security", "Setup"];
 
-    /// <summary>The words split as a person types them: spaces part words, double quotes keep a word's spaces (<c>"Directory Service"</c>, <c>provider:"Service Control Manager"</c>).</summary>
-    public static IReadOnlyList<string> Words(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        var words = new List<string>();
-        var word = new StringBuilder();
-        bool quoted = false, any = false;
-        foreach (char c in text)
-        {
-            if (c == '"')
-            {
-                quoted = !quoted;
-                any = true;
-                continue;
-            }
-
-            if (char.IsWhiteSpace(c) && !quoted)
-            {
-                if (any)
-                {
-                    words.Add(word.ToString());
-                    word.Clear();
-                    any = false;
-                }
-
-                continue;
-            }
-
-            word.Append(c);
-            any = true;
-        }
-
-        if (any)
-        {
-            words.Add(word.ToString());
-        }
-
-        return words;
-    }
-
     /// <summary><paramref name="args"/> read into a query (times from <paramref name="now"/> in <paramref name="zone"/>), or the first refusal.</summary>
     public static (EventLogCommandArgs? Args, string? Error) Parse(string args, DateTimeOffset now, TimeZoneInfo zone, int limit)
     {
@@ -125,7 +84,7 @@ public static class EventLogCommand
         var fields = new List<EventFieldTerm>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         bool first = true;
-        foreach (string word in Words(args))
+        foreach (string word in UI.CompletionWord.Words(args))
         {
             int colon = word.IndexOf(':', StringComparison.Ordinal);
             string key = colon > 0 ? word[..(colon + 1)].ToLowerInvariant() : "";
@@ -255,17 +214,22 @@ public static class EventLogCommand
         ArgumentNullException.ThrowIfNull(argText);
         ArgumentNullException.ThrowIfNull(computers);
         ArgumentNullException.ThrowIfNull(files);
-        int start = argText.LastIndexOf(' ') + 1;
+        // The word being typed runs past a blank inside a quote (2026-12-23, #16: a quoted .evtx name with a blank emptied the list).
+        int start = CompletionWord.WordStart(argText);
         string head = argText[..start];
         string last = argText[start..];
         IEnumerable<CompletionItem> pool;
         if (last.StartsWith("computer:", StringComparison.OrdinalIgnoreCase))
         {
-            pool = computers.Select(c => new CompletionItem("computer:" + c, c == EventLogText.LocalName ? EventLogText.ThisPc : "an offered computer"));
+            pool = computers.Select(c => new CompletionItem("computer:" + CompletionWord.Quoted(c), c == EventLogText.LocalName ? EventLogText.ThisPc : "an offered computer"));
         }
         else if (last.StartsWith("level:", StringComparison.OrdinalIgnoreCase))
         {
-            pool = new[] { "critical", "error", "warning", "information", "verbose", "all" }.Select(l => new CompletionItem("level:" + l, "the level"));
+            // Levels go by commas (2026-12-23, #27): after level:error, the ones not yet named.
+            int comma = last.LastIndexOf(',');
+            string chosen = comma < 0 ? "level:" : last[..(comma + 1)];
+            var named = chosen["level:".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            pool = Levels.Where(l => comma < 0 || l != "all" && !named.Contains(l, StringComparer.OrdinalIgnoreCase)).Select(l => new CompletionItem(chosen + l, "the level"));
         }
         else if (last.StartsWith("audit:", StringComparison.OrdinalIgnoreCase))
         {
@@ -277,16 +241,22 @@ public static class EventLogCommand
             if (head.Trim().Length == 0)
             {
                 items.AddRange(TabLogs.Select(l => new CompletionItem(l, "a log")));
-                items.AddRange(EventLogQuery.Aliases.Select(a => new CompletionItem(a.Key, a.Value)));
-                items.AddRange(files.Select(f => new CompletionItem(f.Contains(' ', StringComparison.Ordinal) ? "\"" + f + "\"" : f, "an .evtx file")));
+                // An alias that only spells a log's own name another case (setup) isn't listed beside it (2026-12-23, #16).
+                items.AddRange(EventLogQuery.Aliases.Where(a => !TabLogs.Contains(a.Key, StringComparer.OrdinalIgnoreCase)).Select(a => new CompletionItem(a.Key, a.Value)));
+                items.AddRange(files.Select(f => new CompletionItem(CompletionWord.Quoted(f), "an .evtx file")));
             }
 
-            items.AddRange(Keys.Select(k => new CompletionItem(k, KeyNote(k))));
+            // Each key once (2026-12-23, #6), but field:, which takes one name a word and may come again.
+            var given = CompletionWord.Words(head);
+            items.AddRange(Keys.Where(k => k == "field:" || !CompletionWord.Given(k, given)).Select(k => new CompletionItem(k, KeyNote(k))));
             pool = items;
         }
 
-        return MentionCompleter.Matches(pool.Select(i => i with { Text = head + i.Text }).ToList(), argText);
+        return CompletionWord.Narrow(head, last, pool);
     }
+
+    /// <summary>The words <c>level:</c> takes, in completion's order.</summary>
+    private static readonly string[] Levels = ["critical", "error", "warning", "information", "verbose", "all"];
 
     private static string KeyNote(string key) => key switch
     {

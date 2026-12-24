@@ -636,9 +636,11 @@ public sealed class PrintTests : IDisposable
         var sources = new ChatScreen.ArgumentSources(() => [], "default", [], _ => [], q => _files.Complete(q), q => _files.Complete(q), AnyFiles: q => _files.Complete(q));
 
         Assert.Equal(["a.txt", "report.md"], ChatScreen.PrintPaths("", sources)!.Paths);
-        Assert.Equal(["report.md"], ChatScreen.PrintPaths("re", sources)!.Paths);
+        Assert.Equal([PrintText.ReplyWord, "report.md"], ChatScreen.PrintPaths("re", sources)!.Paths);   // a verb and a file both start so (2026-12-23, #13)
         Assert.Null(ChatScreen.PrintPaths("repl", sources));             // no file, a verb: the word list
         Assert.Null(ChatScreen.PrintPaths("a.txt ", sources));           // a whole path and a space: the options
+        Assert.Null(ChatScreen.PrintPaths("a.txt landscape ", sources)); // and after an option word too (2026-12-23, #12)
+        Assert.Null(ChatScreen.PrintPaths("a.txt landscape c", sources));
         Assert.Null(ChatScreen.PrintPaths("reply ", sources));
         Assert.Empty(ChatScreen.PrintPaths("a.txt", sources)!.Paths);    // typed in full: closed
         Assert.Null(ChatScreen.PrintPaths("", sources with { AnyFiles = null }));

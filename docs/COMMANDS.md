@@ -422,7 +422,7 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/bench forget all\|last\|<model> [<level>]` | Deletes saved runs: all, the newest, or one model's (at one level if given; `-` for none). A model name may hold spaces; one named `all` or `last` needs its level. Asks first, except headless. |
 | `/learn [<note>]`, `/learn sessions [<n>\|<search>]` | Writes or improves a skill in the background from the last turn, or stored sessions (the newest 5, *n* up to 20, or a search); *Reflection › Writes* `update-only` only improves one. Needs *Agent skills* and *Model › Offer tools*. |
 | `/timer [<duration> [<name>]]`, `/timer stopwatch [<name>]`, `/timer stop <name>\|all` | Lists or starts timers (`10m`, `1h30m`; a bare number is minutes; up to 24 hours), starts a stopwatch (again, it says its time), or stops one or all. A timer rings *Timer tone*, a stopwatch never; works with *Timer tools* off. |
-| `/timer <duration> [<name>] -- <prompt>` | When it ends, sends the prompt (one line; a `/` runs a command). See *Timers › Command priority* and *Timers › Loop priority*. |
+| `/timer <duration> [<name>] -- <prompt>` | When it ends, sends the prompt (one line; a `/` runs a command, but never `/timer` or a new `/loop`: `/loop end` and `/loop kill` work). See *Timers › Command priority* and *Timers › Loop priority*. |
 
 ## Command details
 

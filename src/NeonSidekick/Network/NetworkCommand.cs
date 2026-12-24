@@ -117,13 +117,20 @@ public static class NetworkCommand
         int space = argText.IndexOf(' ', StringComparison.Ordinal);
         if (space < 0)
         {
-            return MentionCompleter.Matches(NetworkText.Verbs.Select(v => new CompletionItem(v, NetworkText.VerbNote(v))).ToList(), argText);
+            // ports, port's other spelling, listed too (2026-12-23, the completion review's #33).
+            return MentionCompleter.Matches([.. NetworkText.Verbs.Select(v => new CompletionItem(v, NetworkText.VerbNote(v))), new(NetworkText.PortsWord, NetworkText.VerbNote("port"))], argText);
         }
 
         string verb = argText[..space].ToLowerInvariant();
         int last = argText.LastIndexOf(' ');
         string head = argText[..(last + 1)];
         int words = argText[..last].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+        if (verb == "tls" && words == 2)
+        {
+            // The usual TLS ports after the host (2026-12-23, #33), each with what answers there.
+            return MentionCompleter.Matches([.. NetworkText.TlsPorts.Select(p => new CompletionItem(head + p.Port.ToString(CultureInfo.InvariantCulture), p.Note))], argText);
+        }
+
         IEnumerable<string> pool = verb switch
         {
             "dns" when words == 2 => DnsWire.Types.Keys,

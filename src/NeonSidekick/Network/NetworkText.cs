@@ -307,6 +307,22 @@ public static class NetworkText
     /// <summary><c>/net</c>'s verbs, in the order completion offers them.</summary>
     public static readonly IReadOnlyList<string> Verbs = ["ping", "trace", "port", "dns", "tls", "http"];   // certs went on 2026-12-02 with net_certs (the user's call)
 
+    /// <summary><c>port</c>'s other spelling, which the parse takes too (2026-12-23, offered on the list).</summary>
+    public const string PortsWord = "ports";
+
+    /// <summary>The usual TLS ports <c>/net tls &lt;host&gt;</c> offers (2026-12-23, the completion review's #33), each with what answers there. Pinned.</summary>
+    public static readonly IReadOnlyList<(int Port, string Note)> TlsPorts =
+    [
+        (443, "HTTPS"),
+        (8443, "HTTPS, another port"),
+        (465, "mail sending (SMTPS)"),
+        (587, "mail sending, with starttls smtp"),
+        (993, "IMAP"),
+        (995, "POP3"),
+        (636, "LDAP"),
+        (853, "DNS over TLS"),
+    ];
+
     /// <summary>The completion note beside a verb. Pinned.</summary>
     public static string VerbNote(string verb) => verb switch
     {

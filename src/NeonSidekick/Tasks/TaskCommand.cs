@@ -29,7 +29,7 @@ public static class TaskCommand
         var words = new List<string>();
         // Quoted words kept whole (2026-10-23, the admin review's P3: folder:"\Microsoft\Windows\Windows Defender" could not be named), as
         // /eventlog reads them.
-        foreach (string word in EventLog.EventLogCommand.Words(args))
+        foreach (string word in UI.CompletionWord.Words(args))
         {
             if (word.StartsWith("computer:", StringComparison.OrdinalIgnoreCase))
             {
@@ -109,10 +109,11 @@ public static class TaskCommand
     public static IReadOnlyList<CompletionItem> Complete(string argText, IReadOnlyList<string> computers, Func<string?, IReadOnlyList<string>>? folders = null)
     {
         ArgumentNullException.ThrowIfNull(argText);
-        int start = WordStart(argText);
+        int start = CompletionWord.WordStart(argText);
         string head = argText[..start];
         string current = argText[start..];
-        string? computer = head.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault(w => w.StartsWith("computer:", StringComparison.OrdinalIgnoreCase))?["computer:".Length..];
+        var given = CompletionWord.Words(head);
+        string? computer = given.LastOrDefault(w => w.StartsWith("computer:", StringComparison.OrdinalIgnoreCase))?["computer:".Length..];
         if (current.StartsWith("folder:", StringComparison.OrdinalIgnoreCase))
         {
             string[] offered = ["folder:\\", .. (folders?.Invoke(computer) ?? []).Select(f => "folder:" + CompletionWord.Quoted(f))];
@@ -122,30 +123,11 @@ public static class TaskCommand
                 : [.. offered.Where(f => CompletionWord.StartsQuoteBlind(f, current)).Select(f => new CompletionItem(head + f, ""))];
         }
 
-        IEnumerable<string> pool = current.StartsWith("computer:", StringComparison.OrdinalIgnoreCase) ? computers.Select(c => "computer:" + c)
+        // Each word offered once (2026-12-23, the completion review); a computer with a blank quoted (#10).
+        IEnumerable<string> pool = current.StartsWith("computer:", StringComparison.OrdinalIgnoreCase) ? computers.Select(c => "computer:" + CompletionWord.Quoted(c))
             : current.StartsWith("state:", StringComparison.OrdinalIgnoreCase) ? States.Select(s => "state:" + s)
-            : ["computer:", "folder:\\", "state:", "microsoft"];
-        return MentionCompleter.Matches(pool.Select(p => new CompletionItem(head + p, "")).ToList(), argText);
-    }
-
-    // Where the word being typed starts: after the last blank outside a double quote.
-    private static int WordStart(string text)
-    {
-        bool quoted = false;
-        int start = 0;
-        for (int i = 0; i < text.Length; i++)
-        {
-            if (text[i] == '"')
-            {
-                quoted = !quoted;
-            }
-            else if (text[i] == ' ' && !quoted)
-            {
-                start = i + 1;
-            }
-        }
-
-        return start;
+            : CompletionWord.Unused(["computer:", "folder:\\", "state:", "microsoft"], given);
+        return CompletionWord.Narrow(head, current, pool.Select(p => new CompletionItem(p, "")));
     }
 
     private static TaskCommandResult Failed(string error) => new([error.Replace("Error: ", "", StringComparison.Ordinal)], true);

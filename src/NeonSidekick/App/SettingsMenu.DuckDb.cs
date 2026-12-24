@@ -69,21 +69,25 @@ internal sealed partial class SettingsMenu
         var kinds = Enum.GetValues<DuckDbStatementKind>();
         bool changed = false;
         int cursor = 0;
+        var filter = new ChecklistFilter();   // typed to narrow the rows (2026-12-23), kept across the passes
         while (true)
         {
             var on = DuckDbStatementKinds.Resolve(_settings.Current.DuckDbStatementsAllowed).ToHashSet();
             var page = new MenuPage(Crumb(QualifiedName(SettingsField.DuckDbStatementsAllowed)), kinds.Select(k => DuckDbStatementRow(k, on.Contains(k))).ToList(), DefaultToggleKeys) { SpaceToggles = true };
-            var picked = await PickChecklistAsync(page, Math.Min(cursor, kinds.Length - 1), cancellationToken, DefaultChecklistButtons).ConfigureAwait(false);
+            var picked = await PickFilteredChecklistAsync(page, PlainRows(page.Rows), Math.Min(cursor, kinds.Length - 1), filter, cancellationToken, DefaultChecklistButtons).ConfigureAwait(false);
             if (picked is not { } pick)
             {
                 return changed;
             }
 
-            cursor = pick.Row;
-            var next = pick.Button == SelectAllIndex ? kinds.ToList()
-                : pick.Button == SelectNoneIndex ? []
-                : pick.Button == DefaultsIndex ? DuckDbStatementKinds.Resolve(DuckDbStatementKinds.Default()).ToList()
-                : kinds.Where(k => on.Contains(k) != (k == kinds[pick.Row])).ToList();
+            if (pick.Row < 0 && pick.Button < 0)
+            {
+                continue;   // the no-match row
+            }
+
+            cursor = pick.Row >= 0 ? pick.Row : cursor;
+            // The default resets the whole list; all and none act on the rows the filter shows (2026-12-23).
+            var next = pick.Button == DefaultsIndex ? DuckDbStatementKinds.Resolve(DuckDbStatementKinds.Default()).ToList() : ChecklistNext(kinds, on, pick);
             if (next.Count == on.Count && next.All(on.Contains))
             {
                 continue;

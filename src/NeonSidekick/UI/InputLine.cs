@@ -668,6 +668,13 @@ public sealed partial class InputLine
     public Func<string, bool>? PathArgument { get; set; }
 
     /// <summary>
+    /// A custom command's argument hint for the line up to the cursor (2026-12-23, the user's call, the completion review's #23): the screen's
+    /// answer while the cursor is in a custom command's arguments (<c>/review &lt;subject&gt; ["style"]</c>), shown on the Hints bar while no list
+    /// is open (<see cref="ScreenPane.SetArgumentHint"/>); null = none.
+    /// </summary>
+    public Func<string, string?>? ArgumentHint { get; set; }
+
+    /// <summary>
     /// What a click on a picture strip tile does with its id (2026-09-28, the user's ask: a click selects it, a double-click
     /// selects and opens it): the screen highlights it and moves an open viewer to it; null = nothing. Called on every click
     /// on a tile, the first of a double-click included, ahead of the pairing.

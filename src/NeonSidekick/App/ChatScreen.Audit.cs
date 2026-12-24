@@ -54,6 +54,9 @@ internal sealed partial class ChatScreen
     /// </summary>
     private IReadOnlyList<CompletionItem> AuditCommitChoices() => _auditCommits.For(_files.Root);
 
+    /// <summary>The <c>/code audit branch </c> completion list (2026-12-23, #29): the local branches, through <see cref="AuditBranchList"/>'s cache. On the screen's task only.</summary>
+    private IReadOnlyList<CompletionItem> AuditBranchChoices() => _auditBranches.For(_files.Root);
+
     /// <summary>
     /// Why an audit cannot start now, or null (2026-10-18): plan mode on, tools off, or a turn that would not offer <c>read_file</c> (File
     /// tools off, or <c>read_file</c> off on <c>/tools</c>) — a pass could verify nothing. The model is checked after these, by

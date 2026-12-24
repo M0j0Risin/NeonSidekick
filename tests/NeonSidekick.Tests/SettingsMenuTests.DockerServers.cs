@@ -152,7 +152,7 @@ public partial class SettingsMenuTests
         Down(1);
         Push(Keys.Enter);                                  // the checklist: postgres_dev (ticked), sglang_a, qwen_custom, tagged
         Push(Keys.Enter);                                  // postgres_dev unticked: still listed
-        Push(Keys.Char(SettingsMenu.SelectAllKey));        // every row shown
+        Push(Keys.Alt(SettingsMenu.SelectAllKey));        // every row shown
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);

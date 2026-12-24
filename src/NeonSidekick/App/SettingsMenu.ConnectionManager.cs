@@ -27,7 +27,7 @@ namespace NeonSidekick.App;
 internal sealed partial class SettingsMenu
 {
     /// <summary>The list's hint (≤119 cells).</summary>
-    public const string ConnectionManagerKeys = "Enter = open · Space = offer · a = all · n = none · o = open a file · Del = delete · Esc = back";
+    public const string ConnectionManagerKeys = "Enter = open · Space = offer · Del = delete · Alt + a all · n none · o open a file · " + MenuFilter.TypeAndBackKeys;   // the Alt form and the filter since 2026-12-23
 
     /// <summary>The list's hint without the pane (2026-11-28, #52): its rows are picked by number, so only Enter and Esc.</summary>
     public const string ConnectionManagerPlainKeys = "Enter = open · Esc = back";
@@ -388,6 +388,7 @@ internal sealed partial class SettingsMenu
         string? follow = null;
         bool? followGlobal = null;
         int cursor = 1;
+        var filter = new ChecklistFilter();   // typed to narrow the list (2026-12-23, the user's ask: these lists get large); + New always shows
         while (true)
         {
             var state = ConnectionRead(spec);
@@ -405,7 +406,17 @@ internal sealed partial class SettingsMenu
 
             cursor = Math.Clamp(cursor, 0, items.Count - 1);
             var rows = ConnectionRows(items, on);
-            List<IReadOnlyList<string>> groups = [[Markup.Escape(ConnectionWizardNewRow(spec.Noun))], rows.Entries, rows.Skipped];
+            // Each item's row (the add row, the entries, then the skipped ones: the items' own order), the columns laid out over all of them, so
+            // a filter never moves them; the filter keeps the add row and the items whose row holds it (the name, the scope, the note or reason).
+            List<string> itemRows = [Markup.Escape(ConnectionWizardNewRow(spec.Noun)), .. rows.Entries, .. rows.Skipped];
+            string typed = _pane.Enabled ? filter.Text : "";
+            var shownItems = Enumerable.Range(0, items.Count).Where(i => i == 0 || MenuFilter.Matches(typed, Markup.Remove(itemRows[i]), null)).ToList();
+            List<IReadOnlyList<string>> groups =
+            [
+                [itemRows[0]],
+                [.. shownItems.Where(i => items[i].Entry is not null).Select(i => itemRows[i])],
+                [.. shownItems.Where(i => items[i].Problem is not null).Select(i => itemRows[i])],
+            ];
             List<string?> headings = [null, null, ComfySkippedHeading];
             if (!_pane.Enabled)
             {
@@ -414,21 +425,32 @@ internal sealed partial class SettingsMenu
             }
 
             var ruled = RuledRows.Of(groups, headings);
-            var page = new MenuPage(Crumb(QualifiedName(spec.Field)), ruled.Rows, _pane.Enabled ? ConnectionManagerKeys : ConnectionManagerPlainKeys)
+            int ItemAt(int row) => ruled.ItemOf(row) is var k && k >= 0 && k < shownItems.Count ? shownItems[k] : k == shownItems.Count ? items.Count : -1;
+            int shownAt = shownItems.IndexOf(cursor);
+            int startRow = ruled.RowOf(shownAt >= 0 ? shownAt : shownItems.Count > 1 ? 1 : 0);
+            string keys = _pane.Enabled ? ConnectionManagerKeys : ConnectionManagerPlainKeys;
+            var page = new MenuPage(Crumb(QualifiedName(spec.Field)), ruled.Rows, _pane.Enabled ? MenuFilter.Hint(keys, typed) : keys)
             {
                 Headings = ruled.Headings,
                 SpaceToggles = true,
-                Footer = (_, row) => ConnectionBand(spec, items, ruled.ItemOf(row)),
+                Footer = (_, row) => ConnectionBand(spec, items, ItemAt(row)),
             };
 
             MenuPick? pick;
             if (_pane.Enabled)
             {
-                pick = await _pane.PickAsync(page with { Buttons = ConnectionChecklistButtons, Removes = true }, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false);
+                // No no-match row: + New always shows; the caption says how many of the rest are left.
+                pick = await _pane.PickAsync(page with
+                {
+                    Buttons = ConnectionChecklistButtons,
+                    Removes = true,
+                    Filter = typed,
+                    Caption = MenuFilter.CaptionOrNull(typed, shownItems.Count - 1, items.Count - 1),
+                }, startRow, cancellationToken).ConfigureAwait(false);
             }
             else
             {
-                pick = await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is { } row ? new MenuPick(0, row) : null;
+                pick = await PickAsync(page, startRow, cancellationToken).ConfigureAwait(false) is { } row ? new MenuPick(0, row) : null;
             }
 
             if (pick is not { } picked)
@@ -436,9 +458,21 @@ internal sealed partial class SettingsMenu
                 return changed;   // Esc itself says nothing (2026-12-20)
             }
 
+            if (picked.Filter is { } edited)
+            {
+                filter.Text = edited;
+                cursor = ItemAt(picked.Row) is var stood and >= 0 && stood < items.Count ? stood : cursor;
+                continue;
+            }
+
             if (picked.Button == SelectAllIndex || picked.Button == SelectNoneIndex)
             {
-                changed |= ConnectionSetOffered(spec, state, on, picked.Button == SelectAllIndex ? [.. state.Listed] : []);
+                // All and none act on the rows the filter shows (2026-12-23); the rest keep their ticks.
+                var pressed = shownItems.Where(i => items[i].Entry is not null && !items[i].Hidden).Select(i => items[i].Entry!.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var next = picked.Button == SelectAllIndex
+                    ? state.Listed.Where(n => on.Contains(n) || pressed.Contains(n)).ToList()
+                    : state.Listed.Where(n => on.Contains(n) && !pressed.Contains(n)).ToList();
+                changed |= ConnectionSetOffered(spec, state, on, next);
                 continue;
             }
 
@@ -448,7 +482,7 @@ internal sealed partial class SettingsMenu
                 continue;
             }
 
-            int item = ruled.ItemOf(picked.Row);
+            int item = ItemAt(picked.Row);
             if (item == items.Count && !_pane.Enabled)
             {
                 await ConnectionOpenEitherAsync(spec, page, picked.Row, cancellationToken).ConfigureAwait(false);

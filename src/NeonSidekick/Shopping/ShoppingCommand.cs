@@ -208,6 +208,12 @@ public static class ShoppingCommand
             return MentionCompleter.Matches(storeItems, argText);
         }
 
+        // rename <item> then to (2026-12-23, the completion review's #32), as store rename has it.
+        if (word == "rename" && StoreNamed(rest, items) is { } item)
+        {
+            return MentionCompleter.Matches([new(head + rest[..(item.Length + 1)] + "to", ShoppingText.RenameToNote)], argText);
+        }
+
         if (word is "export" or "print" && StoreNamed(rest, stores) is { } named)
         {
             return MentionCompleter.Matches([new(head + rest[..(named.Length + 1)] + VerboseWord, ShoppingText.RoomyNote)], argText);
@@ -217,7 +223,8 @@ public static class ShoppingCommand
         {
             "clear" => MentionCompleter.Matches([new(head + "all", ShoppingText.ClearAllNote)], argText),
             "store" => MentionCompleter.Matches(
-                [new(head + "add ", ShoppingText.StoreAddNote), new(head + "rename ", ShoppingText.StoreRenameNote), new(head + "remove ", ShoppingText.StoreRemoveNote), .. stores.Select(s => new CompletionItem(head + s, ShoppingText.ShopAtNote(s)))],
+                // No blank of their own (2026-12-23, #15): the pick adds one, and two kept the stores from matching.
+                [new(head + "add", ShoppingText.StoreAddNote), new(head + "rename", ShoppingText.StoreRenameNote), new(head + "remove", ShoppingText.StoreRemoveNote), .. stores.Select(s => new CompletionItem(head + s, ShoppingText.ShopAtNote(s)))],
                 argText),
             "check" or "tick" or "uncheck" or "untick" or "remove" or "rename" => MentionCompleter.Matches(items.Select(i => new CompletionItem(head + i, "")).ToList(), argText),
             "list" => MentionCompleter.Matches(stores.Select(s => new CompletionItem(head + s, ShoppingText.AisleOrderNote(s))).ToList(), argText),

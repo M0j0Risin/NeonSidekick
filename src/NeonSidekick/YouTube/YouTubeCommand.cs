@@ -384,8 +384,10 @@ public static class YouTubeCommand
                 return UI.MentionCompleter.Matches(valued.Values.Select(v => new UI.CompletionItem(head + v, valued.Note)).ToList(), argText);
             }
 
+            // Each switch once (2026-12-23, the completion review's #3).
+            var given = head.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             return current.StartsWith('-')
-                ? UI.MentionCompleter.Matches(Switches.Select(s => new UI.CompletionItem(head + s.Switch, s.Note)).ToList(), argText)
+                ? UI.MentionCompleter.Matches(Switches.Where(s => !given.Contains(s.Switch, StringComparer.OrdinalIgnoreCase)).Select(s => new UI.CompletionItem(head + s.Switch, s.Note)).ToList(), argText)
                 : [];
         }
 

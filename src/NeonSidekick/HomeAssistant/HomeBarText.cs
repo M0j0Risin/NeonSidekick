@@ -55,6 +55,12 @@ public static class HomeBarText
     /// <inheritdoc cref="DefaultNameNote"/>
     public const string DefaultEmojiNote = "its own emoji again";
 
+    /// <summary>The note beside <c>=</c> after <c>/homebar name &lt;item&gt;</c> (2026-12-23, the completion review's #31). Pinned.</summary>
+    public const string EqualsNameNote = "then the new name, or default";
+
+    /// <inheritdoc cref="EqualsNameNote"/>
+    public const string EqualsEmojiNote = "then the new emoji, or default";
+
     /// <summary>The bar shown, hidden. Pinned.</summary>
     public const string Shown = "Home bar shown";
 

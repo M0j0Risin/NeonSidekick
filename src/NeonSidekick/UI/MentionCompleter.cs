@@ -247,6 +247,12 @@ public static class MentionCompleter
         {
             if (string.Equals(item.Text, query, StringComparison.OrdinalIgnoreCase))
             {
+                // A key typed whole (monitor:, to=) stays open on its values (2026-12-23, #9): it is no answer of its own.
+                if (!TakesSpace(item.Text, isWordList: true))
+                {
+                    continue;
+                }
+
                 return [];
             }
 
@@ -257,6 +263,17 @@ public static class MentionCompleter
         }
 
         return matches;
+    }
+
+    /// <summary>
+    /// Whether a pick is followed by a space (2026-12-23, the completion review's #9): a word-list pick ending in <c>:</c>, <c>=</c> or <c>:\</c>
+    /// (<c>monitor:</c>, <c>state:</c>, <c>to=</c>, <c>/tasks</c>' <c>folder:\</c>) takes none, so its values list next; every other word takes one.
+    /// A path is the caller's (a folder under folder-remain takes none). The input line and the Web UI's dropdown both ask here, so they agree.
+    /// </summary>
+    public static bool TakesSpace(string pick, bool isWordList)
+    {
+        ArgumentNullException.ThrowIfNull(pick);
+        return !isWordList || !(pick.EndsWith(':') || pick.EndsWith('=') || pick.EndsWith(":\\", StringComparison.Ordinal));
     }
 
     /// <summary>

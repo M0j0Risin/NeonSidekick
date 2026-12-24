@@ -23,7 +23,7 @@ internal sealed partial class SettingsMenu
     public const string ComfySkippedHeading = "Skipped";
 
     /// <summary>The list's hint (≤119 cells).</summary>
-    public const string ComfyManagerKeys = "Enter = open · Space = offer · a = all · n = none · c = check · Del = delete · Esc = back";
+    public const string ComfyManagerKeys = "Enter = open · Space = offer · Del = delete · Alt + a all · n none · c check · " + MenuFilter.TypeAndBackKeys;   // the Alt form and the filter since 2026-12-23
 
     /// <summary>The actions page's hint.</summary>
     public const string ComfyActionKeys = "Enter = choose · Del = delete · Esc = back";
@@ -131,6 +131,7 @@ internal sealed partial class SettingsMenu
         _comfyTestSetup = new ComfyTestSetup();
         string? follow = null;
         int cursor = 1;
+        var filter = new ChecklistFilter();   // typed to narrow the list (2026-12-23, the user's ask: these lists get large); + New always shows
         try
         {
             while (true)
@@ -155,23 +156,34 @@ internal sealed partial class SettingsMenu
 
                 cursor = Math.Clamp(cursor, 0, items.Count - 1);
                 var rows = ComfyManagerRows(installed, problems, on);
-                var ruled = RuledRows.Of([[Markup.Escape(ComfyNewWorkflowRow)], rows.Workflows, rows.Skipped], [null, null, ComfySkippedHeading]);
-                var page = new MenuPage(Crumb(QualifiedName(SettingsField.ComfyWorkflowsOffered)), ruled.Rows, ComfyManagerKeys)
+                // Each item's row in the items' own order, the columns over all of them; the filter keeps the add row and the items whose row or
+                // description (the band's text) holds it: the name, family, shape and scope are on the row.
+                List<string> itemRows = [Markup.Escape(ComfyNewWorkflowRow), .. rows.Workflows, .. rows.Skipped];
+                string typed = _pane.Enabled ? filter.Text : "";
+                var shownItems = Enumerable.Range(0, items.Count).Where(i => i == 0 || MenuFilter.Matches(typed, Markup.Remove(itemRows[i]), items[i].Workflow?.Description)).ToList();
+                var ruled = RuledRows.Of(
+                    [[itemRows[0]], [.. shownItems.Where(i => items[i].Workflow is not null).Select(i => itemRows[i])], [.. shownItems.Where(i => items[i].Problem is not null).Select(i => itemRows[i])]],
+                    [null, null, ComfySkippedHeading]);
+                int ItemAt(int row) => ruled.ItemOf(row) is var k && k >= 0 && k < shownItems.Count ? shownItems[k] : -1;
+                int shownAt = shownItems.IndexOf(cursor);
+                int startRow = ruled.RowOf(shownAt >= 0 ? shownAt : shownItems.Count > 1 ? 1 : 0);
+                var page = new MenuPage(Crumb(QualifiedName(SettingsField.ComfyWorkflowsOffered)), ruled.Rows, MenuFilter.Hint(ComfyManagerKeys, typed))
                 {
                     Headings = ruled.Headings,
                     SpaceToggles = true,
-                    Caption = ComfyManagerCaption(on.Count),
-                    Footer = (_, row) => ComfyManagerBand(items, ruled.ItemOf(row)),
+                    // While a filter is typed its caption wins; the next step comes back when it is cleared.
+                    Caption = MenuFilter.CaptionOrNull(typed, shownItems.Count - 1, items.Count - 1) ?? ComfyManagerCaption(on.Count),
+                    Footer = (_, row) => ComfyManagerBand(items, ItemAt(row)),
                 };
 
                 MenuPick? pick;
                 if (_pane.Enabled)
                 {
-                    pick = await _pane.PickAsync(page with { Buttons = ComfyManagerButtons, Removes = true }, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false);
+                    pick = await _pane.PickAsync(page with { Buttons = ComfyManagerButtons, Removes = true, Filter = typed }, startRow, cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
-                    pick = await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is { } row ? new MenuPick(0, row) : null;
+                    pick = await PickAsync(page, startRow, cancellationToken).ConfigureAwait(false) is { } row ? new MenuPick(0, row) : null;
                 }
 
                 if (pick is not { } picked)
@@ -179,9 +191,21 @@ internal sealed partial class SettingsMenu
                     return changed;
                 }
 
+                if (picked.Filter is { } edited)
+                {
+                    filter.Text = edited;
+                    cursor = ItemAt(picked.Row) is var stood and >= 0 ? stood : cursor;
+                    continue;
+                }
+
                 if (picked.Button == SelectAllIndex || picked.Button == SelectNoneIndex)
                 {
-                    changed |= ComfySetOffered(installed, chosen, picked.Button == SelectAllIndex ? installed.Select(w => w.Name).ToList() : []);
+                    // All and none act on the rows the filter shows (2026-12-23); the rest keep their ticks.
+                    var pressed = shownItems.Select(i => items[i].Workflow?.Name).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    var next = picked.Button == SelectAllIndex
+                        ? installed.Select(w => w.Name).Where(n => on.Contains(n) || pressed.Contains(n)).ToList()
+                        : installed.Select(w => w.Name).Where(n => on.Contains(n) && !pressed.Contains(n)).ToList();
+                    changed |= ComfySetOffered(installed, chosen, next);
                     continue;
                 }
 
@@ -191,7 +215,7 @@ internal sealed partial class SettingsMenu
                     continue;
                 }
 
-                int item = ruled.ItemOf(picked.Row);
+                int item = ItemAt(picked.Row);
                 if (item < 0 || item >= items.Count)
                 {
                     continue;

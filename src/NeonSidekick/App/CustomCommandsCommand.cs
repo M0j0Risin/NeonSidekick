@@ -98,7 +98,9 @@ public static class CustomCommandsCommand
         }
 
         var words = argText.Split(' ');
-        if (globalOn && words.Length == 3 && words[0].ToLowerInvariant() is CustomCommandText.NewWord or CustomCommandText.SaveWord && words[1].Length > 0)
+        // After a name only, never after the switch itself (2026-12-23, the completion review's #8: typed first, it was offered again).
+        if (globalOn && words.Length == 3 && words[0].ToLowerInvariant() is CustomCommandText.NewWord or CustomCommandText.SaveWord && words[1].Length > 0
+            && !string.Equals(words[1], CustomCommandText.GlobalSwitch, StringComparison.OrdinalIgnoreCase))
         {
             string head = words[0] + " " + words[1] + " ";
             return MentionCompleter.Matches([new CompletionItem(head + CustomCommandText.GlobalSwitch, CustomCommandText.GlobalSwitchNote)], argText);

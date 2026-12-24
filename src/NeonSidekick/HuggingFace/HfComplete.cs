@@ -50,8 +50,10 @@ public static class HfComplete
             return null;   // "-@owner" is no exclusion Parse reads (it would exclude the text "@owner"): nothing offered (2026-12-08, review fix #129)
         }
 
+        // A word already on the line, kept or excluded, isn't offered again (2026-12-23, the completion review's #39).
+        var given = words.Take(words.Count - 1).Select(w => w.TrimStart('-')).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var matches = Candidates(stem, rows)
-            .Where(c => c.Word.StartsWith(stem, StringComparison.OrdinalIgnoreCase) && c.Word.Length > stem.Length)
+            .Where(c => c.Word.StartsWith(stem, StringComparison.OrdinalIgnoreCase) && c.Word.Length > stem.Length && !given.Contains(c.Word))
             .DistinctBy(c => c.Word, StringComparer.OrdinalIgnoreCase)
             .Take(MaxMatches)
             .Select(c => c with { Word = sign + (stem[0] == '@' ? c.Word : Cased(stem, c.Word)) })

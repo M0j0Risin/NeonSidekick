@@ -27698,7 +27698,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Empty(ChatScreen.ArgumentItems("/skills", "h", sources));
 
         // Free text and the rest: nothing.
-        Assert.Empty(ChatScreen.ArgumentItems("/server", "", sources));
+        Assert.Equal([ChatScreen.ServerKvWord], Texts(ChatScreen.ArgumentItems("/server", "", sources)));   // kv runs either way (2026-12-23, #18)
         Assert.Empty(ChatScreen.ArgumentItems("/model", "", sources));
         Assert.Empty(ChatScreen.ArgumentItems("/compact", "focus ", sources));   // /compact offers focus and auto since 2026-12-09 (Item #22); a focus is free text
         Assert.Empty(ChatScreen.ArgumentItems("/help", "", sources));   // the bare /help's Enter must open the pane, never take a pick

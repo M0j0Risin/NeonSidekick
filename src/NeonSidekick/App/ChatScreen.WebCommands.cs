@@ -509,12 +509,14 @@ internal sealed partial class ChatScreen
     /// The Web UI dropdown's lists, built here on the screen's task (later on 2026-10-14; the idle line's top, while a page is connected): every list
     /// read now and kept as it is, the argument lists' sources over that copy — the last Home Assistant and Docker reads, the printers last listed,
     /// the shopping list's lines and stores — and the working directory's paths only while <i>File tools</i> is on. Leaves out what the page may
-    /// not run anyway (sessions, themes, servers, the screen's targets, processes, any drive's folders) and the embedded models. Since 2026-10-27
+    /// not run anyway (themes, servers, the screen's targets, processes, any drive's folders). Since 2026-10-27
     /// (the user's call: the page's <c>/vault &lt;path&gt;</c> already lists a folder's contents, so the names reveal nothing new) the vault's
     /// folders too, its root read here once and nothing while <i>Obsidian tools</i> is off; the saved prompts and links read here once (the
     /// links' <c>unsave &lt;n&gt;</c> alone, since a number opens a window on the PC); the stopwatches. Since 2026-11-25 the recent commits for
     /// <c>/code audit commit </c> (the page may run <c>/code audit</c>), read here once, eagerly, so libgit2 is never reached from a Kestrel thread,
-    /// and only while <i>File tools</i> is on, as the paths are. Nothing here refreshes, probes or writes.
+    /// and only while <i>File tools</i> is on, as the paths are; since 2026-12-23 the local branches beside them, and the installed embedded models,
+    /// the stored sessions and the saved bench runs, which <c>/model &lt;id&gt;</c>, <c>/sessions #12</c> and <c>/bench forget</c> take on the page
+    /// (the completion review's #34-#36). Nothing here refreshes, probes or writes.
     /// </summary>
     private WebCompletionSnapshot WebCompletionsNow()
     {
@@ -542,6 +544,11 @@ internal sealed partial class ChatScreen
         var plans = PlanChoices();
         var audits = AuditChoices();
         IReadOnlyList<CompletionItem> commits = files ? AuditCommitChoices() : [];
+        IReadOnlyList<CompletionItem> branches = files ? AuditBranchChoices() : [];   // 2026-12-23 (#29): read here, eagerly, as the commits are
+        // What /model <id>, /sessions #12 and /bench forget take on the page (2026-12-23, the completion review's #34-#36), read here once.
+        var models = EmbeddedModelChoices();
+        var sessionList = SessionChoices();
+        var benchRuns = BenchCompletionRuns();
         var ha = _ha.Last;
         var docker = _docker.Last;
         var printers = _printerNames.Last;
@@ -576,6 +583,11 @@ internal sealed partial class ChatScreen
             ComfyTry: false,   // 2026-12-13: the page refuses /comfy doctor --try (a picture made on the PC)
             Audits: () => audits,
             AuditCommits: () => commits,
+            AuditBranches: () => branches,
+            Models: () => models,
+            Sessions: () => sessionList,
+            BenchRuns: () => benchRuns,
+            AuditExisting: files ? word => ExistingAuditPath(word) : null,
             PlanState: PlanCompletionNow(web: true),   // 2026-10-20: only the /plan verbs that run, and no edit (the page refuses it)
             Stopwatches: stopwatches,
             Prompts: argText => PromptsCommand.Complete(argText, () => promptList),

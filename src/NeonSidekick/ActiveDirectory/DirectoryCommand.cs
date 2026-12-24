@@ -1,5 +1,4 @@
 using System.Globalization;
-using NeonSidekick.EventLog;
 using NeonSidekick.Files;
 using NeonSidekick.UI;
 
@@ -77,7 +76,7 @@ public static class DirectoryCommand
         var keys = new Dictionary<string, string>(StringComparer.Ordinal);
         bool nested = false;
         var words = new List<string>();
-        foreach (string word in EventLogCommand.Words(args))
+        foreach (string word in CompletionWord.Words(args))
         {
             if (KeyWord(word) is { } key)
             {
@@ -403,16 +402,20 @@ public static class DirectoryCommand
 
     /// <summary>
     /// The words a line's last word may become (2026-10-15, the AD gaps plan: <c>key:value</c> words may stand anywhere, so the verb is the first
-    /// word that is none): the verbs and the domains first; a find's kinds; a group's <c>nested</c> and <c>members:</c>; a key's values.
+    /// word that is none): the verbs and the domains first; a find's kinds; a group's <c>nested</c> and <c>members:</c>; a key's values. Since
+    /// 2026-12-23 (the completion review): each option offered once (#5: <c>nested</c> stands first or last, so a second one became part of the
+    /// name), a find's options only those its kind takes (#17, <see cref="DirectoryQueries"/>' own tables), <c>match:</c> after
+    /// a bare name and <c>domain:</c> after any verb (#26).
     /// </summary>
     public static IReadOnlyList<CompletionItem> Complete(string argText, IReadOnlyList<string> domains)
     {
         ArgumentNullException.ThrowIfNull(argText);
         ArgumentNullException.ThrowIfNull(domains);
-        int last = argText.LastIndexOf(' ');
-        string head = argText[..(last + 1)];
-        string current = argText[(last + 1)..];
-        var before = head.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => KeyWord(w) is null).ToList();
+        int start = CompletionWord.WordStart(argText);
+        string head = argText[..start];
+        string current = argText[start..];
+        var given = CompletionWord.Words(head);
+        var before = given.Where(w => KeyWord(w) is null).ToList();
         IEnumerable<string> pool;
         if (current.Contains(':', StringComparison.Ordinal))
         {
@@ -429,23 +432,53 @@ public static class DirectoryCommand
         }
         else if (before.Count == 0)
         {
-            pool = Verbs.Concat(domains.Select(d => "domain:" + d));
+            pool = CompletionWord.Given("domain:", given) ? Verbs : Verbs.Concat(domains.Select(d => "domain:" + d));
         }
         else
         {
-            string verb = before[0].ToLowerInvariant();
-            pool = verb switch
+            // The verb as Parse reads it: lower case as written; any other first word starts a name search.
+            string verb = Verbs.Contains(before[0], StringComparer.Ordinal) ? before[0] : "";
+            IEnumerable<string> options = verb switch
             {
                 "find" when before.Count == 1 => DirectoryQueries.FindKinds,
-                "find" => ["type:", "field:", "match:", "ou:", "to:"],
-                "group" => ["nested", "members:", "to:"],
-                "memberof" => ["nested", "type:", "compare:", "to:"],
-                "ou" => ["to:"],
-                _ => [],
+                "find" => FindOptions(before[1].ToLowerInvariant()),
+                "group" => ["nested", "members:", "to:", "domain:"],
+                "memberof" => ["nested", "type:", "compare:", "to:", "domain:"],
+                "ou" => ["to:", "domain:"],
+                "user" or "computer" or "domain" => ["domain:"],
+                _ => ["match:", "domain:"],
             };
+            pool = CompletionWord.Unused(options, given);
         }
 
-        return MentionCompleter.Matches(pool.Select(p => new CompletionItem(head + p, "")).ToList(), argText);
+        return CompletionWord.Narrow(head, current, pool.Select(p => new CompletionItem(p, "")));
+    }
+
+    // The keys a find of this kind takes (2026-12-23, #17), from the tables FindProblem refuses by.
+    private static IEnumerable<string> FindOptions(string kind)
+    {
+        if (DirectoryQueries.TypeKinds.Contains(kind))
+        {
+            yield return "type:";
+        }
+
+        if (DirectoryQueries.FieldKinds.Contains(kind))
+        {
+            yield return "field:";
+        }
+
+        if (DirectoryQueries.MatchKinds.Contains(kind))
+        {
+            yield return "match:";
+        }
+
+        if (DirectoryQueries.OuKinds.Contains(kind))
+        {
+            yield return "ou:";
+        }
+
+        yield return "to:";
+        yield return "domain:";
     }
 
     private static DirectoryCommandResult Failed(string error) => new(null, [Bare(error)], true);

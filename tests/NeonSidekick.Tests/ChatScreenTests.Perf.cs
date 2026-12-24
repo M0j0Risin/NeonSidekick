@@ -221,10 +221,10 @@ public partial class ChatScreenTests
         _console.Profile.Height = 60;
         _geometry = new ScreenGeometry(() => null);
         PushLine("/toolbar edit");
-        _console.Input.PushKey(Keys.Char('n'));   // none
+        _console.Input.PushKey(Keys.Alt('n'));   // none (Alt since 2026-12-23: a bare letter filters)
         _console.Input.PushKey(Keys.Escape);
         PushLine("/perfbar EDIT");
-        _console.Input.PushKey(Keys.Char('n'));
+        _console.Input.PushKey(Keys.Alt('n'));
         _console.Input.PushKey(Keys.Escape);
         PushLine("/exit");
 

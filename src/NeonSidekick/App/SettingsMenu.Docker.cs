@@ -165,25 +165,33 @@ internal sealed partial class SettingsMenu
             return changed;
         }
 
-        var shown = containers.Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
         int cursor = 0;
         int width = containers.Max(c => c.Name.Length) + 2;
+        var filter = new ChecklistFilter();   // typed to narrow the rows (2026-12-23), kept across the passes
         while (true)
         {
             var saved = _settings.Current.DockerServerContainers;
             var on = (saved ?? []).Select(n => n.Trim()).ToHashSet(StringComparer.Ordinal);
-            var page = new MenuPage(title ?? Crumb(QualifiedName(SettingsField.DockerServerContainers)), containers.Select(c => DockerServerRow(c, on.Contains(c.Name), width)).ToList(), ToggleKeys) { SpaceToggles = true };
-            var picked = await PickChecklistAsync(page, Math.Min(cursor, containers.Count - 1), cancellationToken).ConfigureAwait(false);
+            var rows = containers.Select(c => DockerServerRow(c, on.Contains(c.Name), width)).ToList();
+            var page = new MenuPage(title ?? Crumb(QualifiedName(SettingsField.DockerServerContainers)), rows, ToggleKeys) { SpaceToggles = true };
+            var picked = await PickFilteredChecklistAsync(page, [.. rows.Select(r => (string?)Markup.Remove(r))], Math.Min(cursor, containers.Count - 1), filter, cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {
                 return changed;
             }
 
-            cursor = pick.Row;
-            string name = containers[pick.Row].Name;
-            // A shown row takes the press; a hidden one keeps its tick.
-            var next = all.Select(c => c.Name).Where(n => !shown.Contains(n) ? on.Contains(n)
-                : pick.Button == SelectAllIndex || (pick.Button != SelectNoneIndex && on.Contains(n) != string.Equals(n, name, StringComparison.Ordinal))).ToList();
+            if (pick.Row < 0 && pick.Button < 0)
+            {
+                continue;   // the no-match row
+            }
+
+            cursor = Math.Max(0, pick.Row);
+            string? name = pick.Row >= 0 ? containers[pick.Row].Name : null;
+            // A row the filter shows takes all and none; any other keeps its tick (a container the match words hide included).
+            var pressed = pick.Shown.Select(i => containers[i].Name).ToHashSet(StringComparer.Ordinal);
+            var next = all.Select(c => c.Name).Where(n => pick.Button == SelectAllIndex ? pressed.Contains(n) || on.Contains(n)
+                : pick.Button == SelectNoneIndex ? !pressed.Contains(n) && on.Contains(n)
+                : on.Contains(n) != string.Equals(n, name, StringComparison.Ordinal)).ToList();
             if (next.Count == all.Count(c => on.Contains(c.Name)) && next.All(on.Contains))
             {
                 continue;

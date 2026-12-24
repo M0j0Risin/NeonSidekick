@@ -306,10 +306,13 @@ public static partial class AuditCommand
     /// The completion list for the argument typed so far: the verbs as the first word, a report's name after <c>open</c>, <c>fix</c> or
     /// <c>resume</c>, the recent commits alone after <c>commit</c> (2026-11-25, <paramref name="commits"/>, read only then; behind a typed
     /// <c>from..</c> too), and otherwise the reviewer, scope and focus words and the working directory's folders (a blank-holding folder in
-    /// double quotes, so the line parses back to the same path).
+    /// double quotes, so the line parses back to the same path). Since 2026-12-23 (the completion review): each word offered once and the
+    /// reviewers as one group, none once any is typed (#2: a second is refused); nothing at all once the brief has started, judged by
+    /// <see cref="Parse"/> itself over <paramref name="existing"/> (#14); the local branches after <c>branch</c> (<paramref name="branches"/>, #29).
     /// </summary>
     public static IReadOnlyList<CompletionItem> Complete(
-        string argText, Func<IReadOnlyList<CompletionItem>>? reports, Func<string, IReadOnlyList<string>> folders, Func<IReadOnlyList<CompletionItem>>? commits = null)
+        string argText, Func<IReadOnlyList<CompletionItem>>? reports, Func<string, IReadOnlyList<string>> folders, Func<IReadOnlyList<CompletionItem>>? commits = null,
+        Func<IReadOnlyList<CompletionItem>>? branches = null, Func<string, string?>? existing = null)
     {
         ArgumentNullException.ThrowIfNull(argText);
         ArgumentNullException.ThrowIfNull(folders);
@@ -346,11 +349,32 @@ public static partial class AuditCommand
             return MentionCompleter.Matches(shas, argText);
         }
 
-        items.AddRange(Reviewers);
+        // The brief has started (#14): the rest is the user's text, so nothing more is offered. The parse says where it starts.
+        if (first != AuditText.ResumeWord && typed.Count > 0
+            && (typed.Contains(AuditText.BriefSwitch) || Parse(head, existing ?? (_ => null)) is { Error: null, Brief.Length: > 0 }))
+        {
+            return [];
+        }
+
+        // The reviewers as one group: none once one is typed (#2).
+        if (!typed.Any(w => PlanText.ParseReviewer(w) is not null))
+        {
+            items.AddRange(Reviewers);
+        }
+
         if (first != AuditText.ResumeWord)
         {
+            bool scoped = typed.Any(w => w is AuditText.DiffWord or AuditText.StagedWord or AuditText.BranchWord or AuditText.CommitWord);
+
+            // The local branches as branch's base (#29), right after the word, where the parser takes one.
+            if (typed.Count > 0 && typed[^1] == AuditText.BranchWord
+                && !typed.Take(typed.Count - 1).Any(w => w is AuditText.DiffWord or AuditText.StagedWord or AuditText.BranchWord or AuditText.CommitWord))
+            {
+                items.InsertRange(0, branches?.Invoke() ?? []);
+            }
+
             // The scope words until one is typed (2026-11-26): the parser refuses a second beside commit.
-            if (!typed.Any(w => w is AuditText.DiffWord or AuditText.StagedWord or AuditText.BranchWord or AuditText.CommitWord))
+            if (!scoped)
             {
                 items.Add(new(AuditText.DiffWord, AuditText.DiffNote));
                 items.Add(new(AuditText.StagedWord, AuditText.StagedNote));
@@ -358,9 +382,14 @@ public static partial class AuditCommand
                 items.Add(new(AuditText.CommitWord, AuditText.CommitNote));
             }
 
-            items.AddRange(AuditFocus.Dimensions.Select(d => new CompletionItem(d, AuditText.FocusNote)));
-            items.Add(new(AuditFocus.AllWord, AuditText.AllFocusNote));
-            items.AddRange(folders(last.TrimStart('"')).Select(f => new CompletionItem(f.Any(char.IsWhiteSpace) ? "\"" + f + "\"" : f, "")));
+            // Each focus word, all and a folder once (#2).
+            items.AddRange(AuditFocus.Dimensions.Where(d => !typed.Any(w => !LooksLikePath(w) && AuditFocus.Parse(w) == d)).Select(d => new CompletionItem(d, AuditText.FocusNote)));
+            if (!typed.Contains(AuditFocus.AllWord))
+            {
+                items.Add(new(AuditFocus.AllWord, AuditText.AllFocusNote));
+            }
+
+            items.AddRange(folders(last.TrimStart('"')).Where(f => !CompletionWord.Given(f, typed)).Select(f => new CompletionItem(CompletionWord.Quoted(f), "")));
         }
 
         return MentionCompleter.Matches(items.Select(i => new CompletionItem(head + i.Text, i.Note)).ToList(), argText);

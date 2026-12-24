@@ -88,7 +88,7 @@ public partial class ToolsMenuTests
         ComfyWorkflowFile(_settings.GlobalComfyDirectory, "landscape");
         var (menu, _, _) = PaneMenu();
         OpenComfyList();
-        Push(Keys.Char('a'));
+        Push(Keys.Alt('a'));
         Push(Keys.Escape, Keys.Escape);   // the list, then the tab (the group menu stays out on the second run's count)
 
         await menu.ShowAsync(CancellationToken.None);
@@ -97,7 +97,7 @@ public partial class ToolsMenuTests
 
         (menu, _, _) = PaneMenu();
         OpenComfyList();
-        Push(Keys.Char('n'));
+        Push(Keys.Alt('n'));
         Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -700,7 +700,7 @@ public partial class ToolsMenuTests
         var (client, _) = ComfyPictureStub();
         var (menu, _, _) = PaneMenu(comfy: () => client);
         OpenComfyList();
-        Push(Keys.Char('c'));
+        Push(Keys.Alt('c'));
         Push(Keys.Escape, Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);

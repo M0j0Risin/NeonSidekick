@@ -1002,6 +1002,7 @@ internal sealed partial class SettingsMenu
     {
         bool changed = false;
         int cursor = 0;
+        var filter = new ChecklistFilter();   // typed to narrow the rows (2026-12-23): the name, family and shape, as the workflow manager's
         while (true)
         {
             var (installed, problems) = ScanComfyWorkflows(_settings.ProfileDirectory);
@@ -1017,21 +1018,25 @@ internal sealed partial class SettingsMenu
             var chosen = read(current) ?? [];
             var on = ComfyWorkflowCatalog.Offered(installed, chosen).Select(w => w.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var columns = ComfyOfferedColumns.Of(installed);
-            var page = new MenuPage(Crumb(QualifiedName(field)), installed.Select(w => ComfyOfferedRow(w, on.Contains(w.Name), columns)).ToList(), ToggleKeys)
+            var rows = installed.Select(w => ComfyOfferedRow(w, on.Contains(w.Name), columns)).ToList();
+            var page = new MenuPage(Crumb(QualifiedName(field)), rows, ToggleKeys)
             {
                 SpaceToggles = true,
             };
-            var picked = await PickChecklistAsync(page, Math.Min(cursor, installed.Count - 1), cancellationToken).ConfigureAwait(false);
+            var picked = await PickFilteredChecklistAsync(page, PlainRows(rows), Math.Min(cursor, installed.Count - 1), filter, cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {
                 return changed;
             }
 
-            cursor = pick.Row;
-            string name = installed[pick.Row].Name;
-            var next = pick.Button == SelectAllIndex ? installed.Select(w => w.Name).ToList()
-                : pick.Button == SelectNoneIndex ? []
-                : installed.Select(w => w.Name).Where(n => on.Contains(n) != string.Equals(n, name, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (pick.Row < 0 && pick.Button < 0)
+            {
+                continue;   // the no-match row
+            }
+
+            cursor = pick.Row >= 0 ? pick.Row : cursor;
+            // All and none act on the rows the filter shows (2026-12-23).
+            var next = ChecklistNext(installed.Select(w => w.Name).ToList(), on, pick, StringComparer.OrdinalIgnoreCase);
             if (next.Count == on.Count && next.All(on.Contains))
             {
                 continue;   // a button that changes nothing saves nothing (null and empty both offer none, 2026-10-01)

@@ -374,6 +374,9 @@ public static class FavoritesText
     public const string NoteCollage = "a set as one captioned picture, attached";
     public const string NotePin = "send a set with every request of this conversation: /favorites pin all|<category>";
     public const string NoteUnpin = "drop the pinned set";
+    /// <summary>A folder's note on <c>/favorites copy &lt;category&gt;</c>'s list (2026-12-23). Pinned.</summary>
+    public const string NoteFolder = "copy the set into this folder";
+
     public const string NoteCopy = "copy a set into the working folder: /favorites copy [<category>] [<folder>]";
     public const string NoteAlbum = "a set as a PDF or Word album: /favorites album pdf|docx [<category>]";
     public const string NoteSplash = "copy a set into the welcome splash pictures";

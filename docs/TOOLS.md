@@ -545,7 +545,7 @@ Prefer source_anime; keep rating_safe unless asked.
 
 *ComfyUI › Workflows* lists every installed workflow with its family, shape, size and folder. Files it can't read are listed under **Skipped** with the reason.
 
-* **Space** offers or hides one, `a` / `n` all or none, **Del** deletes one (to the Recycle bin under *File › Delete to Recycle bin*), `c` checks them all against the server.
+* Typing filters the list. **Space** offers or hides one, Alt+A / Alt+N all or none of the rows shown, **Del** deletes one (to the Recycle bin under *File › Delete to Recycle bin*), Alt+C checks them all against the server.
 * **Enter** opens one: **Edit** (the wizard's summary, over the installed files), **Test**, **Check against the server**, **Duplicate**, **Rename**, **Move** to the other folder, **Open** the JSON or the Markdown.
 * **Edit** changes only what it can change safely: a part it can't (two samplers, a value another node sets) shows why. Only the keys you change are written.
 * **Trigger words:** on the LoRAs page, `t` sets a LoRA's words. They go in front of every prompt for that workflow, `/comfy imagine` and your own prompts too, never twice, and only while the LoRA is in play.

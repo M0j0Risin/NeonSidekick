@@ -254,6 +254,7 @@ internal sealed partial class SettingsMenu
     {
         bool changed = false;
         int index = 0;
+        var filter = new ChecklistFilter();   // typed to narrow the items by their labels (2026-12-23); moves, sides and dividers wait for it to clear
         while (true)
         {
             var saved = _settings.Current;
@@ -269,7 +270,10 @@ internal sealed partial class SettingsMenu
             ItemOrder.Sided Back(ItemOrder.Sided edited) => here is null ? edited : ItemOrder.Reinsert(whole, edited, here);
             var all = sides.All;
             var (rows, headings) = SidedRows(sides, id => hidden ? Theme.DimMarkup(Markup.Remove(list.Label(id, on.Contains(id)))) : list.Label(id, on.Contains(id)));
-            var page = new MenuPage(Crumb(QualifiedName(list.Field)), rows, OwnKeys(list.Hint)) { SpaceToggles = true, Headings = headings };
+            var blanks = Enumerable.Range(0, rows.Count).Where(i => !headings.Contains(i) && SidedItemAt(sides, i) < 0).ToHashSet();
+            var page = new MenuPage(Crumb(QualifiedName(list.Field)), rows, OwnKeys(list.Hint)) { SpaceToggles = true, Headings = headings, Notes = blanks.Count == 0 ? null : blanks };
+            // A divider has nothing to match: shown only while nothing is typed (empty, never null, which would show it always).
+            var matches = Enumerable.Range(0, rows.Count).Select(i => SidedItemAt(sides, i) is var item and >= 0 && !ItemOrder.IsDivider(all[item]) ? (string?)Markup.Remove(rows[i]) : "").ToList();
             IReadOnlyList<MenuButton> buttons = list.Dividers ? DividerChecklistButtons
                 : list.Look ? [.. DefaultChecklistButtons, new(PerfBarMode.LookButton(PerfBarMode.Parse(saved.PerformanceBarLook)), PerfBarMode.LookKey)]
                 : DefaultChecklistButtons;
@@ -280,13 +284,13 @@ internal sealed partial class SettingsMenu
                 buttons = [.. buttons, new(ShowBarButton(isShown(this, saved)), ShowBarKey)];
             }
 
-            var picked = await PickSidedChecklistAsync(page, SidedRowOf(sides, Math.Clamp(index, 0, all.Count - 1)), buttons, cancellationToken).ConfigureAwait(false);
+            var picked = await PickFilteredChecklistAsync(page, matches, SidedRowOf(sides, Math.Clamp(index, 0, all.Count - 1)), filter, cancellationToken, buttons, moves: true, sides: true).ConfigureAwait(false);
             if (picked is not { } pick)
             {
                 return changed;
             }
 
-            int at = SidedItemAt(sides, pick.Row);
+            int at = pick.Row >= 0 ? SidedItemAt(sides, pick.Row) : -1;
             if (pick.Button == DefaultsIndex)
             {
                 // Hidden (2026-11-21): judged on the kept checks, and the reset's checks go to the kept items, the bar left hidden.
@@ -381,8 +385,10 @@ internal sealed partial class SettingsMenu
                 continue;
             }
 
-            var next = pick.Button == SelectAllIndex ? list.Names.ToHashSet(StringComparer.Ordinal)
-                : pick.Button == SelectNoneIndex ? fixedIds.ToHashSet(StringComparer.Ordinal)
+            // All and none act on the items the filter shows (2026-12-23); an always-on item stays.
+            var pressed = pick.Shown.Select(r => SidedItemAt(sides, r)).Where(i => i >= 0).Select(i => all[i]).ToHashSet(StringComparer.Ordinal);
+            var next = pick.Button == SelectAllIndex ? list.Names.Where(n => on.Contains(n) || pressed.Contains(n)).ToHashSet(StringComparer.Ordinal)
+                : pick.Button == SelectNoneIndex ? list.Names.Where(n => fixedIds.Contains(n) || on.Contains(n) && !pressed.Contains(n)).ToHashSet(StringComparer.Ordinal)
                 : pick.Remove ? list.Names.Where(n => on.Contains(n) && n != row).ToHashSet(StringComparer.Ordinal)
                 : list.Names.Where(n => on.Contains(n) != (n == row)).ToHashSet(StringComparer.Ordinal);
             if (next.SetEquals(on))
@@ -408,17 +414,4 @@ internal sealed partial class SettingsMenu
         }
     }
 
-    /// <summary>
-    /// <see cref="PickOrderedChecklistAsync"/> for a checklist in two groups (2026-10-13): <see cref="MenuPage.Sides"/> on too, the pick
-    /// whole. Without the pane, the row alone (no buttons, moves or sides).
-    /// </summary>
-    private async Task<MenuPick?> PickSidedChecklistAsync(MenuPage page, int cursor, IReadOnlyList<MenuButton> buttons, CancellationToken cancellationToken)
-    {
-        if (_pane.Enabled)
-        {
-            return await _pane.PickAsync(page with { Buttons = buttons, Moves = true, Sides = true }, cursor, cancellationToken).ConfigureAwait(false);
-        }
-
-        return await PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is { } row ? new MenuPick(0, row) : null;
-    }
 }

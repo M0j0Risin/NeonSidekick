@@ -115,7 +115,7 @@ public partial class ToolsMenuTests
         _settings.Update(d => d.DuckDbStatementsAllowed = ["delete", "drop", "pragma"]);
         var (menu, _, _) = PaneMenu();
         OpenMenuRow(ToolsText.DuckDbTabTitle, SettingsField.DuckDbStatementsAllowed);
-        Push(Keys.Char('d'));
+        Push(Keys.Alt('d'));
         Push(Keys.Escape);
         Push(Keys.Escape, Keys.Escape);
 

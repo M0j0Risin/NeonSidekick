@@ -4206,14 +4206,17 @@ internal sealed partial class SettingsMenu
             + Shell.ShellPoliceChecks.Switchable.Count(which => Shell.ShellPoliceChecks.SwitchOn(data, which));
     }
 
-    /// <summary>The checklists' hint (the code-languages list's first; A and N since 2026-09-29, <see cref="ChecklistButtons"/>). Pinned.</summary>
-    public const string ToggleKeys = "Enter / Space = on/off · a = all · n = none · Esc = back";
+    /// <summary>
+    /// The checklists' hint (the code-languages list's first; A and N since 2026-09-29, <see cref="ChecklistButtons"/>). Since 2026-12-23 (the
+    /// user's ask: every checklist filters as you type) the buttons answer Alt+letter and every letter types (<see cref="PickFilteredChecklistAsync"/>). Pinned.
+    /// </summary>
+    public const string ToggleKeys = "Enter / Space = on/off · Alt + a all · n none · " + MenuFilter.TypeAndBackKeys;
 
     /// <summary>
     /// <see cref="ToggleKeys"/> on a row that can't be flipped (2026-12-04, the user's ask: the police jurisdiction's Paths and Trusted files):
     /// no <c>Enter / Space = on or off</c>, the buttons' keys kept.
     /// </summary>
-    public const string LockedToggleKeys = "a = all · n = none · Esc = back";
+    public const string LockedToggleKeys = "Alt + a all · n none · " + MenuFilter.TypeAndBackKeys;
 
     /// <summary>
     /// The checklists' first title-row button (2026-09-29, the user's ask, the Folders pane's <c>collapse all</c> its
@@ -4259,20 +4262,27 @@ internal sealed partial class SettingsMenu
     private const int DefaultsIndex = 2;
 
     /// <summary>The hint of a checklist with a default: <see cref="ToggleKeys"/> with D (2026-09-29, Show toolbar's; SQLite statements allowed's since 2026-10-05). Pinned.</summary>
-    public const string DefaultToggleKeys = "Enter / Space = on/off · a = all · n = none · d = default · Esc = back";
+    public const string DefaultToggleKeys = "Enter / Space = on/off · Alt + a all · n none · d default · " + MenuFilter.TypeAndBackKeys;
 
     /// <summary>
     /// Show toolbar's hint (2026-10-12, the user's ask: the home bar picker's move keys on this checklist): <see cref="DefaultToggleKeys"/>
     /// with the move. Shift+Home/End (to the top or the bottom) and Delete (unchecks) work too, but the hint leaves them out to stay
     /// on one row of a 120-cell window; the docs and <c>neon_help</c> name them. Pinned.
     /// </summary>
-    public const string ToolbarToggleKeys = "Space = on/off · Shift+↑/↓ = move · Shift+←/→ = side · + = divider · a = all · n = none · d = default · Esc = back";   // the side since 2026-10-13 (the user's ask: pinned left or right); + = divider later that day, Enter left unnamed to keep one row
+    /// <remarks>
+    /// Since 2026-12-23 (the filter): the move and the side one piece, which the filtering hint drops whole (a filter turns both off), the divider
+    /// on Alt+V (a button on a filtering page answers Alt alone, and <c>+</c> takes Shift on most layouts), and the buttons in the Alt form.
+    /// </remarks>
+    public const string ToolbarToggleKeys = "Space = on/off · " + MoveSideKeys + " · Alt + v divider · a all · n none · d default · " + MenuFilter.TypeAndBackKeys;   // the side since 2026-10-13 (the user's ask: pinned left or right); the divider later that day, Enter left unnamed to keep one row
+
+    /// <summary>The bars' move-and-side piece of a hint (2026-12-23): it starts with <see cref="MenuFilter.MoveKeys"/>, so the filtering hint drops it.</summary>
+    public const string MoveSideKeys = MenuFilter.MoveKeys + "/←/→ = move";   // ←/→ pin to a side, which reads as a move; ", side" made the tool bar's Esc = close form 120 cells
 
     /// <summary>The Tool bar checklist's fourth title-row button (2026-10-13, the user's ask: dividers on the tool bar): a new divider after the cursor's item. Pinned.</summary>
     public const string DividerButton = "+ divider";
 
     /// <summary>The key that is <see cref="DividerButton"/>.</summary>
-    public const char DividerKey = '+';
+    public const char DividerKey = 'v';   // '+' until 2026-12-23: Alt alone answers on a filtering page
 
     /// <summary>The Tool bar checklist's buttons: <see cref="DefaultChecklistButtons"/>, then <see cref="DividerButton"/> (index 3).</summary>
     public static readonly IReadOnlyList<MenuButton> DividerChecklistButtons = [.. DefaultChecklistButtons, new(DividerButton, DividerKey)];
@@ -4303,10 +4313,10 @@ internal sealed partial class SettingsMenu
     /// default); they went on 2026-10-12, and since 2026-10-14 (the user's ask) one button after default steps through them
     /// (<see cref="PerfBarMode.LookButton"/>, <c>l = look</c>), as the Queue pane's mode button does. Pinned.
     /// </summary>
-    public const string PerfBarToggleKeys = "Space = on/off · Shift+↑/↓ = move · Shift+←/→ = side · a = all · n = none · d = default · l = look · Esc = back";   // Enter left unnamed since the look came (2026-10-14), to keep one row, as the tool bar's   // the side since later on 2026-10-13 (the user's ask: pinned left, center or right)
+    public const string PerfBarToggleKeys = "Space = on/off · " + MoveSideKeys + " · Alt + a all · n none · d default · l look · " + MenuFilter.TypeAndBackKeys;   // Enter left unnamed since the look came (2026-10-14), to keep one row, as the tool bar's   // the side since later on 2026-10-13 (the user's ask: pinned left, center or right)
 
     /// <summary>The Hint bar checklist's hint (2026-10-12): the toolbar's keys, the same string until the tool bar's dividers (2026-10-13). Pinned.</summary>
-    public const string StatusBarToggleKeys = "Enter / Space = on/off · Shift+↑/↓ = move · Shift+←/→ = side · a = all · n = none · d = default · Esc = back";
+    public const string StatusBarToggleKeys = "Space = on/off · " + MoveSideKeys + " · Alt + a all · n none · d default · " + MenuFilter.TypeAndBackKeys;
 
     /// <summary>The Toolbar order page's hint (2026-10-12): the move keys and default, nothing to check. Pinned.</summary>
     public const string BarOrderKeys = "Shift+↑/↓ = move · Shift+Home/End = top or bottom · d = default · Esc = back";
@@ -11836,6 +11846,7 @@ internal sealed partial class SettingsMenu
         bool changed = false;
         int cursor = 0;
         var names = Shell.ShellText.PoliceJurisdictionNames;
+        var filter = new ChecklistFilter();   // typed to narrow the rows (2026-12-23), kept across the passes
         while (true)
         {
             var saved = _settings.Current;
@@ -11849,14 +11860,15 @@ internal sealed partial class SettingsMenu
                 HintAt = row => row >= 0 && row < names.Length && Shell.ShellPoliceChecks.Always((Shell.PoliceJurisdiction)row) ? LockedToggleKeys : null,
                 Caption = EffectiveNow().ShellPolice ? null : Shell.ShellText.JurisdictionPoliceOffNote,
             };
-            var picked = await PickChecklistAsync(page, cursor, cancellationToken).ConfigureAwait(false);
+            var picked = await PickFilteredChecklistAsync(page, PlainRows(rows), cursor, filter, cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {
                 return changed;
             }
 
-            cursor = pick.Row;
-            // The buttons first: they come back with the cursor's row too, and select none on a locked row clears the four.
+            cursor = pick.Row >= 0 ? pick.Row : cursor;
+            // The buttons first: they come back with the cursor's row too, and select none on a locked row clears the switchable ones shown
+            // (2026-12-23: the rows the filter shows).
             if (pick.Button >= 0)
             {
                 if (pick.Button is not (SelectAllIndex or SelectNoneIndex))
@@ -11865,20 +11877,26 @@ internal sealed partial class SettingsMenu
                 }
 
                 bool all = pick.Button == SelectAllIndex;
-                if (Shell.ShellPoliceChecks.Switchable.All(which => Shell.ShellPoliceChecks.SwitchOn(saved, which) == all))
+                var pressed = Shell.ShellPoliceChecks.Switchable.Where(which => pick.Shown.Contains((int)which)).ToList();
+                if (pressed.All(which => Shell.ShellPoliceChecks.SwitchOn(saved, which) == all))
                 {
                     continue;   // already all on, or all off: nothing to save
                 }
 
                 Apply(SettingsField.ShellPoliceJurisdiction, d =>
                 {
-                    foreach (var which in Shell.ShellPoliceChecks.Switchable)
+                    foreach (var which in pressed)
                     {
                         Shell.ShellPoliceChecks.SetSwitch(d, which, all);
                     }
                 });
                 changed = true;
                 continue;
+            }
+
+            if (pick.Row < 0)
+            {
+                continue;   // the no-match row
             }
 
             var row = (Shell.PoliceJurisdiction)pick.Row;
@@ -11929,27 +11947,31 @@ internal sealed partial class SettingsMenu
         bool changed = false;
         int cursor = 0;
         var installed = _installedLanguages();
+        var filter = new ChecklistFilter();   // typed to narrow the rows (2026-12-23), kept across the passes
         while (true)
         {
             var enabled = Shell.CodeLanguages.Resolve(_settings.Current).Select(Shell.CodeLanguages.Name).ToHashSet(StringComparer.Ordinal);
             var page = new MenuPage(Crumb(QualifiedName(SettingsField.ShellCodeLanguages)), Shell.CodeLanguages.Names.Select(name => CodeLanguageLabel(name, enabled.Contains(name), installed.Contains(name))).ToList(), ToggleKeys) { SpaceToggles = true };
-            var picked = await PickChecklistAsync(page, cursor, cancellationToken).ConfigureAwait(false);
+            var picked = await PickFilteredChecklistAsync(page, PlainRows(page.Rows), cursor, filter, cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {
                 return changed;
             }
 
-            cursor = pick.Row;
-            string name = Shell.CodeLanguages.Names[pick.Row];
-            if (pick.Button == SelectNoneIndex || (pick.Button < 0 && enabled.Contains(name) && enabled.Count == 1))
+            if (pick.Row < 0 && pick.Button < 0)
+            {
+                continue;   // the no-match row
+            }
+
+            cursor = pick.Row >= 0 ? pick.Row : cursor;
+            // All and none act on the rows the filter shows (2026-12-23); one language always stays.
+            var next = ChecklistNext(Shell.CodeLanguages.Names, enabled, pick, StringComparer.Ordinal);
+            if (next.Count == 0)
             {
                 Sink.Error(LastLanguageError);
                 continue;
             }
 
-            var next = pick.Button == SelectAllIndex
-                ? Shell.CodeLanguages.Names.ToList()
-                : Shell.CodeLanguages.Names.Where(n => enabled.Contains(n) != string.Equals(n, name, StringComparison.Ordinal)).ToList();
             if (next.Count == enabled.Count && next.All(enabled.Contains))
             {
                 continue;   // select all with every language on: nothing to save
@@ -12370,6 +12392,7 @@ internal sealed partial class SettingsMenu
     {
         bool changed = false;
         int cursor = 0;
+        var filter = new ChecklistFilter();   // typed to narrow the rows (2026-12-23): a skill by its name and description, a gone one by its name
         while (true)
         {
             var skills = _botChatSkills();
@@ -12389,18 +12412,23 @@ internal sealed partial class SettingsMenu
             {
                 SpaceToggles = true,
             };
-            var picked = await PickChecklistAsync(page, Math.Min(cursor, names.Count - 1), cancellationToken).ConfigureAwait(false);
+            var matches = skills.Select(s => (string?)(s.Name + " " + s.Description)).Concat(gone.Select(n => (string?)n)).ToList();
+            var picked = await PickFilteredChecklistAsync(page, matches, Math.Min(cursor, names.Count - 1), filter, cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {
                 return changed;
             }
 
-            cursor = pick.Row;
-            string name = names[pick.Row];
-            var next = pick.Button == SelectAllIndex ? [.. names]
-                : pick.Button == SelectNoneIndex ? []
-                : names.Where(n => on.Contains(n) != string.Equals(n, name, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (next.Count == names.Count(on.Contains) && next.All(on.Contains))
+            if (pick.Row < 0 && pick.Button < 0)
+            {
+                continue;   // the no-match row
+            }
+
+            cursor = pick.Row >= 0 ? pick.Row : cursor;
+            // All and none act on the rows the filter shows (2026-12-23); a ticked name the list doesn't show stays as it was.
+            var next = ChecklistNext(names, on, pick, StringComparer.OrdinalIgnoreCase);
+            next.AddRange(on.Where(n => !names.Contains(n, StringComparer.OrdinalIgnoreCase)));
+            if (next.Count == on.Count && next.All(on.Contains))
             {
                 continue;   // a button that changes nothing saves nothing
             }
@@ -12423,6 +12451,7 @@ internal sealed partial class SettingsMenu
         bool changed = false;
         bool pruned = false;
         int cursor = -1;
+        var filter = new ChecklistFilter();   // typed to narrow the tools (2026-12-23): a group with none shown goes, its heading too
         while (true)
         {
             var groups = _botChatTools();
@@ -12453,23 +12482,28 @@ internal sealed partial class SettingsMenu
             {
                 SpaceToggles = true,
                 Headings = ToolsText.HeadingRows(rows),
+                // The blank row before a heading (2026-12-23): no stop, and gone with its group under a filter.
+                Notes = Enumerable.Range(0, rows.Count).Where(i => rows[i].Tool is null && !rows[i].Heading).ToHashSet(),
             };
-            var picked = await PickChecklistAsync(page, Math.Min(cursor, rows.Count - 1), cancellationToken).ConfigureAwait(false);
+            var matches = rows.Select(r => r.Tool is null ? "" : (string?)Markup.Remove(r.Markup)).ToList();
+            var picked = await PickFilteredChecklistAsync(page, matches, Math.Min(cursor, rows.Count - 1), filter, cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {
                 return changed;
             }
 
-            cursor = pick.Row;
-            string? name = rows[pick.Row].Tool;
+            cursor = pick.Row >= 0 ? pick.Row : cursor;
+            string? name = pick.Row >= 0 ? rows[pick.Row].Tool : null;
+            // All and none act on the tools the filter shows (2026-12-23).
+            var pressed = pick.Shown.Select(i => rows[i].Tool).OfType<string>().ToHashSet(StringComparer.Ordinal);
             List<string> next;
             if (pick.Button == SelectAllIndex)
             {
-                next = [.. names];
+                next = [.. names.Where(n => on.Contains(n) || pressed.Contains(n))];
             }
             else if (pick.Button == SelectNoneIndex)
             {
-                next = [];
+                next = [.. names.Where(n => on.Contains(n) && !pressed.Contains(n))];
             }
             else if (name is null)
             {
@@ -13507,7 +13541,7 @@ internal sealed partial class SettingsMenu
     public static readonly IReadOnlyList<MenuButton> CodeAuditFocusButtons = [new(SelectAllButton, SelectAllKey), new(DefaultsButton, DefaultsKey)];
 
     /// <summary>The focus checklist's hint: <see cref="DefaultToggleKeys"/> without none. Pinned.</summary>
-    public const string CodeAuditFocusKeys = "Enter / Space = on/off · a = all · d = default · Esc = back";
+    public const string CodeAuditFocusKeys = "Enter / Space = on/off · Alt + a all · d default · " + MenuFilter.TypeAndBackKeys;
 
     /// <summary>
     /// <see cref="AppSettingsData.CodeAuditFocus"/>'s checklist (2026-10-18, <see cref="EditWriteStatementsAsync"/>'s shape): Enter or Space flips a
@@ -13519,18 +13553,27 @@ internal sealed partial class SettingsMenu
         var dimensions = Audits.AuditFocus.Dimensions;
         bool changed = false;
         int cursor = 0;
+        var filter = new ChecklistFilter();   // typed to narrow the rows (2026-12-23), kept across the passes
         while (true)
         {
             var on = Audits.AuditFocus.Normalize(_settings.Current.CodeAuditFocus).ToHashSet(StringComparer.Ordinal);
             var page = new MenuPage(Crumb(QualifiedName(SettingsField.CodeAuditFocus)), dimensions.Select(d => Markup.Escape((on.Contains(d) ? "[x] " : "[ ] ") + d)).ToList(), CodeAuditFocusKeys) { SpaceToggles = true };
-            var picked = await PickChecklistAsync(page, Math.Min(cursor, dimensions.Count - 1), cancellationToken, CodeAuditFocusButtons).ConfigureAwait(false);
+            var picked = await PickFilteredChecklistAsync(page, [.. dimensions], Math.Min(cursor, dimensions.Count - 1), filter, cancellationToken, CodeAuditFocusButtons).ConfigureAwait(false);
             if (picked is not { } pick)
             {
                 return changed;
             }
 
-            cursor = Math.Max(0, pick.Row);
-            var next = pick.Button is 0 or 1 ? dimensions.ToList()
+            if (pick.Row < 0 && pick.Button < 0)
+            {
+                continue;   // the no-match row
+            }
+
+            cursor = pick.Row >= 0 ? pick.Row : cursor;
+            // Default (index 1) all five, the whole list; all (index 0) the rows the filter shows (2026-12-23); a row's press flips it.
+            var shown = pick.Shown.Select(i => dimensions[i]).ToHashSet(StringComparer.Ordinal);
+            var next = pick.Button == 1 ? dimensions.ToList()
+                : pick.Button == 0 ? dimensions.Where(d => on.Contains(d) || shown.Contains(d)).ToList()
                 : dimensions.Where(d => on.Contains(d) != (d == dimensions[cursor])).ToList();
             if (next.Count == 0)
             {

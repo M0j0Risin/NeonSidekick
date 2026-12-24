@@ -238,15 +238,28 @@ public static class DockerCommand
 
         string verb = argText[..space].ToLowerInvariant();
         string after = argText[(space + 1)..];
-        if (verb == "logs" && after.IndexOf(' ', StringComparison.Ordinal) is var gap and > 0)
+        if (verb == "logs")
         {
-            // After the container (and a count): --pane (2026-10-23), unless it is there already.
-            string tail = after[(gap + 1)..];
-            string lastWord = tail[(tail.LastIndexOf(' ') + 1)..];
-            string before = argText[..(argText.Length - lastWord.Length)];
-            return tail.Split(' ').Any(w => string.Equals(w, Viewer.DockerLogWindowText.PaneWord, StringComparison.OrdinalIgnoreCase))
-                ? []
-                : MentionCompleter.Matches([new CompletionItem(before + Viewer.DockerLogWindowText.PaneWord, DockerText.PaneNote)], argText);
+            // --pane (2026-10-23) once, wherever it stands; the container is the first other word (2026-12-23, the completion review's #4:
+            // --pane before it was offered again and the containers never came).
+            var words = after.Split(' ');
+            string current = words[^1];
+            var done = words[..^1].Where(w => w.Length > 0).ToList();
+            bool pane = done.Any(w => string.Equals(w, Viewer.DockerLogWindowText.PaneWord, StringComparison.OrdinalIgnoreCase));
+            bool named = done.Any(w => !string.Equals(w, Viewer.DockerLogWindowText.PaneWord, StringComparison.OrdinalIgnoreCase));
+            string before = argText[..(argText.Length - current.Length)];
+            var items = new List<CompletionItem>();
+            if (!named && last is not null)
+            {
+                items.AddRange(DockerText.Ordered(last).Select(c => new CompletionItem(before + c.Name, c.State + " · " + c.Image)));
+            }
+
+            if (!pane && (named || current.StartsWith('-')))
+            {
+                items.Add(new CompletionItem(before + Viewer.DockerLogWindowText.PaneWord, DockerText.PaneNote));
+            }
+
+            return MentionCompleter.Matches(items, argText);
         }
 
         if (last is null || after.Contains(' ', StringComparison.Ordinal))

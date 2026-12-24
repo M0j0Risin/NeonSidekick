@@ -305,6 +305,9 @@ public static class TimerText
     /// <summary>Pinned.</summary>
     public const string PromptEmpty = "Error: give the prompt after --, as /timer 20m pasta -- tell me how to drain it";
 
+    /// <summary>A timer's prompt that is <c>/timer</c>, or a <c>/loop</c> other than <c>end</c> or <c>kill</c> (2026-12-23, the user's call). Pinned.</summary>
+    public const string PromptNoTimerOrLoop = "Error: a timer's prompt can't set another timer or start a loop (/loop end and /loop kill work)";
+
     /// <summary>Pinned.</summary>
     public const string StopwatchNoPrompt = "Error: a stopwatch never ends, so it can't send a prompt";
 

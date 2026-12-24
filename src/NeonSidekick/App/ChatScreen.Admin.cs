@@ -651,7 +651,7 @@ internal sealed partial class ChatScreen
     private async Task OpenTaskHistoryAsync(string line, INoticeSink sink, CancellationToken cancellationToken, bool onWatcher)
     {
         // The line's words as /eventlog reads them, quotes and all (the History line quotes its computer since 2026-10-23, E8).
-        string? computer = NeonSidekick.EventLog.EventLogCommand.Words(line).FirstOrDefault(w => w.StartsWith("computer:", StringComparison.Ordinal)) is { } word ? word[9..] : null;
+        string? computer = NeonSidekick.UI.CompletionWord.Words(line).FirstOrDefault(w => w.StartsWith("computer:", StringComparison.Ordinal)) is { } word ? word[9..] : null;
         var (source, error) = _eventLog.Resolve(computer, TaskText.HistoryLog, forceRedacted: false);
         if (source is null)
         {

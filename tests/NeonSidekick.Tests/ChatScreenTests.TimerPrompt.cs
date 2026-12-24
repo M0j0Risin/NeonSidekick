@@ -71,14 +71,30 @@ public partial class ChatScreenTests
     public async Task TimerPrompt_ASlashPrompt_RunsTheCommand()
     {
         StepsWhenIdle(
-            Line("/timer 1s -- /timer 5m tea"),
+            Line("/timer 1s -- /loop end"),
             AdvanceBy(TimeSpan.FromSeconds(1)),
             Line("/exit"));
 
         string output = await RunAsync();
 
-        Assert.Contains("(⏰ started the tea timer: 5 minutes", output);
+        Assert.Contains(LoopText.NoLoopNotice, output);
         Assert.Empty(_chat.Requests);
+    }
+
+    // 2026-12-23 (the user's call, the completion review's #1): a ring never sets the next timer nor starts a loop; /loop end and kill still run.
+    [Fact]
+    public async Task TimerPrompt_AnotherTimerOrALoop_IsRefusedWhenSet()
+    {
+        StepsWhenIdle(
+            Line("/timer 10m -- /timer 5m tea"),
+            Line("/timer 10m -- /loop 3 /read notes.txt"),
+            Line("/timer"),
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Equal(2, output.Split(TimerText.PromptNoTimerOrLoop).Length - 1);
+        Assert.Contains(ChatScreen.NoTimersNotice, output);
     }
 
     [Fact]

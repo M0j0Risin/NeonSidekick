@@ -60,7 +60,7 @@ public static class MacLogCommand
         var parsed = new MacLogCommandArgs(DefaultLog, false);
         var text = new List<string>();
         var exclude = new List<string>();
-        foreach (string word in EventLogCommand.Words(args))
+        foreach (string word in NeonSidekick.UI.CompletionWord.Words(args))
         {
             int colon = word.IndexOf(':', StringComparison.Ordinal);
             string key = colon > 0 ? word[..(colon + 1)].ToLowerInvariant() : "";
@@ -139,7 +139,7 @@ public static class MacLogCommand
     {
         ArgumentNullException.ThrowIfNull(argText);
         ArgumentNullException.ThrowIfNull(archives);
-        int start = argText.LastIndexOf(' ') + 1;
+        int start = NeonSidekick.UI.CompletionWord.WordStart(argText);
         string head = argText[..start];
         string last = argText[start..];
         IEnumerable<CompletionItem> pool;
@@ -155,14 +155,16 @@ public static class MacLogCommand
                 items.Add(new CompletionItem("system", MacLogText.SystemReadable));
                 items.Add(new CompletionItem("crashes", MacLogText.CrashesNote));
                 items.Add(new CompletionItem("install", MacLogText.InstallNote));
-                items.AddRange(archives.Select(a => new CompletionItem(a.Contains(' ', StringComparison.Ordinal) ? "\"" + a + "\"" : a, MacLogText.ArchiveLine)));
+                items.AddRange(archives.Select(a => new CompletionItem(NeonSidekick.UI.CompletionWord.Quoted(a), MacLogText.ArchiveLine)));
             }
 
-            items.AddRange(Keys.Select(k => new CompletionItem(k, MacLogText.KeyNote(k))));
+            // Each key once (2026-12-23, the completion review's #38), but exclude:, whose words add up.
+            var given = NeonSidekick.UI.CompletionWord.Words(head);
+            items.AddRange(Keys.Where(k => k == "exclude:" || !NeonSidekick.UI.CompletionWord.Given(k, given)).Select(k => new CompletionItem(k, MacLogText.KeyNote(k))));
             pool = items;
         }
 
-        return MentionCompleter.Matches(pool.Select(i => i with { Text = head + i.Text }).ToList(), argText);
+        return NeonSidekick.UI.CompletionWord.Narrow(head, last, pool);
     }
 
     /// <summary>

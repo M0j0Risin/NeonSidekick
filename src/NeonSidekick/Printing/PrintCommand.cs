@@ -179,23 +179,25 @@ public static class PrintCommand
             return [];
         }
 
+        // Each option once, judged on the words (2026-12-23, the completion review: a file named "landscape notes.txt" hid landscape).
+        var given = Words(head).ToList();
         var items = new List<CompletionItem>();
-        if (!head.Contains(PrinterOption, StringComparison.OrdinalIgnoreCase))
+        if (!CompletionWord.Given(PrinterOption, given))
         {
-            items.AddRange(printers.Select(p => new CompletionItem(head + PrinterOption + (p.Contains(' ', StringComparison.Ordinal) ? "\"" + p + "\"" : p), "print on " + p)));
+            items.AddRange(printers.Select(p => new CompletionItem(head + PrinterOption + CompletionWord.Quoted(p), "print on " + p)));
         }
 
-        if (!head.Contains(" " + PrintText.LandscapeWord, StringComparison.OrdinalIgnoreCase))
+        if (!CompletionWord.Given(PrintText.LandscapeWord, given))
         {
             items.Add(new CompletionItem(head + PrintText.LandscapeWord, "turn the page sideways"));
         }
 
-        if (!head.Contains(CopiesOption, StringComparison.OrdinalIgnoreCase))
+        if (!CompletionWord.Given(CopiesOption, given))
         {
             items.Add(new CompletionItem(head + CopiesOption, "copies=2 for two, up to " + PrintText.MaxCopies.ToString(CultureInfo.InvariantCulture)));
         }
 
-        if (!head.Contains(PagesOption, StringComparison.OrdinalIgnoreCase))
+        if (!CompletionWord.Given(PagesOption, given))
         {
             items.Add(new CompletionItem(head + PagesOption, "pages=1-3, 4- or 1,3"));
         }

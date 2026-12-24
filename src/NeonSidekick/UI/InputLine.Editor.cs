@@ -402,10 +402,16 @@ public sealed partial class InputLine
             var pastes = _line._pastes;
             _line._pane.ShowInput(pastes.Display(draft, unbreakable: true), pastes.ToDisplayIndex(draft, _cursor), _anchor < 0 ? -1 : pastes.ToDisplayIndex(draft, _anchor), pastes.LabelRanges(draft));
             RefreshList();
+            // A custom command's argument hint on the Hints bar while no list is open (2026-12-23, #23).
+            _line._pane.SetArgumentHint(_list is null && _commanding && draft.StartsWith('/') ? _line.ArgumentHint?.Invoke(draft[.._cursor]) : null);
         }
 
-        /// <summary>The row emptied on the screen (a read's end); the draft itself stays.</summary>
-        internal void EndRow() => _line._pane.ClearInput();
+        /// <summary>The row emptied on the screen (a read's end); the draft itself stays, the argument hint goes.</summary>
+        internal void EndRow()
+        {
+            _line._pane.ClearInput();
+            _line._pane.SetArgumentHint(null);
+        }
 
         /// <summary>
         /// The draft cleared, as Esc clears it at the idle line, and the row drawn again (pulled out 2026-12-05 for the ✕, which does
@@ -1925,7 +1931,7 @@ public sealed partial class InputLine
             string pick = open.Matches[open.Cursor];
             // A folder ends in '/', or in '\' on /cwd's list of any drive's folders (2026-10-05).
             bool remain = !open.IsWordList && (pick.EndsWith('/') || pick.EndsWith('\\')) && _o.Mentions == MentionFolderAction.Remain;
-            (string replaced, int at) = MentionCompleter.Apply(_text.ToString(), open.Start, open.End, open.Prefix + pick, !remain);
+            (string replaced, int at) = MentionCompleter.Apply(_text.ToString(), open.Start, open.End, open.Prefix + pick, !remain && MentionCompleter.TakesSpace(pick, open.IsWordList));
             _text.Clear().Append(replaced);
             _cursor = at;
             _anchor = -1;

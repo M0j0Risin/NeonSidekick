@@ -509,6 +509,15 @@ public static class HomeBarItems
         string head = argText[..(space + 1)];
         int equals = argText.IndexOf('=', StringComparison.Ordinal);
         string after = equals < 0 ? "" : argText[(equals + 1)..].TrimStart();
+
+        // name|emoji <item> then = (2026-12-23, the completion review's #31): the step was never offered, so default came only by typing "= d".
+        // Picked with no blank after it (MentionCompleter.TakesSpace), and default still waits for a letter.
+        if (equals < 0 && verb is HomeBarText.NameWord or HomeBarText.EmojiWord
+            && named.Where(i => argText[head.Length..].StartsWith(i.Text + " ", StringComparison.OrdinalIgnoreCase)).MaxBy(i => i.Text.Length) is { } item)
+        {
+            string itemHead = argText[..(head.Length + item.Text.Length + 1)];
+            return MentionCompleter.Matches([new(itemHead + "=", verb == HomeBarText.NameWord ? HomeBarText.EqualsNameNote : HomeBarText.EqualsEmojiNote)], argText);
+        }
         IEnumerable<CompletionItem> items = verb switch
         {
             HomeBarText.TapWord or HomeBarText.ShowWord => drawn,

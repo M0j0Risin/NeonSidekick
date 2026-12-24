@@ -18,6 +18,42 @@ public partial class SettingsMenuTests
     private static readonly ConsoleKeyInfo ShiftRight = new('\0', ConsoleKey.RightArrow, shift: true, alt: false, control: false);
     private static readonly ConsoleKeyInfo DeleteKey = new('\0', ConsoleKey.Delete, shift: false, alt: false, control: false);
 
+    /// <summary>
+    /// The bars filter as you type too (2026-12-23, the user's ask: every checklist): while a filter is typed the move keys move nothing, and once
+    /// Esc clears it they move again.
+    /// </summary>
+    [Fact]
+    public async Task OnThePane_ShowToolbar_WhileAFilterIsTyped_TheMovesWait_AndComeBackWhenItIsCleared()
+    {
+        var (menu, pane) = PaneMenu();
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
+        Push(Keys.Enter);
+        Push(Keys.Char('e'));                   // a filter: the moves are off
+        Push(ShiftDown);
+        Push(Keys.Escape);                      // the filter cleared
+        Push(Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Null(_settings.Current.ToolbarOrder);   // nothing moved
+        Assert.Contains(MenuFilter.FilteringKeys, Output);
+        pane.Dispose();
+
+        (menu, pane) = PaneMenu();
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
+        Push(Keys.Enter);
+        Push(Keys.Char('e'), Keys.Escape);      // typed and cleared
+        Push(ShiftDown);                        // a move again
+        Push(Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.NotNull(_settings.Current.ToolbarOrder);
+        pane.Dispose();
+    }
+
     [Fact]
     public async Task OnThePane_ShowToolbar_TheMoveKeysOrderIt_ThePathStaysLast_DeleteUnchecks_DefaultPutsItBack()
     {
@@ -45,8 +81,8 @@ public partial class SettingsMenuTests
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter);
-        Push(Keys.Char('d'));                   // the default checks and order
-        Push(Keys.Char('d'));                   // again: nothing to save
+        Push(Keys.Alt('d'));                   // the default checks and order
+        Push(Keys.Alt('d'));                   // again: nothing to save
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -113,7 +149,7 @@ public partial class SettingsMenuTests
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ShowPerformanceBar));
         Push(Keys.Enter);
-        Push(Keys.Char('d'));                   // the default meters and order; the look stays
+        Push(Keys.Alt('d'));                   // the default meters and order; the look stays
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -318,8 +354,8 @@ public partial class SettingsMenuTests
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.StatusBarItems));
         Push(Keys.Enter);
-        Push(Keys.Char('d'));                   // the default sections, the row's own order
-        Push(Keys.Char('d'));                   // again: nothing to save
+        Push(Keys.Alt('d'));                   // the default sections, the row's own order
+        Push(Keys.Alt('d'));                   // again: nothing to save
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -343,7 +379,7 @@ public partial class SettingsMenuTests
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.StatusBarItems));
         Push(Keys.Enter, Keys.Down);            // on Spinner, after Status
         Push(Keys.Char(' '), Keys.Enter, DeleteKey);   // off, thrice: it stays
-        Push(Keys.Char('n'));                   // select none: every section but the spinner
+        Push(Keys.Alt('n'));                   // select none: every section but the spinner
         Push(ShiftRight);                       // the spinner pinned right, the right group's first
         Push(Keys.Escape, Keys.Escape);
 
@@ -406,7 +442,7 @@ public partial class SettingsMenuTests
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter);
-        Push(Keys.Char('d'));
+        Push(Keys.Alt('d'));
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -449,7 +485,7 @@ public partial class SettingsMenuTests
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ShowPerformanceBar));
         Push(Keys.Enter);
-        Push(Keys.Char('d'));
+        Push(Keys.Alt('d'));
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -471,7 +507,7 @@ public partial class SettingsMenuTests
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter);                       // on Settings
-        Push(Keys.Char('+'));                   // a divider after Settings, the cursor on it
+        Push(Keys.Alt('v'));                   // a divider after Settings, the cursor on it
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);

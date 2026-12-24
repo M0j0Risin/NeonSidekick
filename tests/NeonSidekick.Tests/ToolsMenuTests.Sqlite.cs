@@ -126,7 +126,7 @@ public partial class ToolsMenuTests
         _settings.Update(d => d.SqliteStatementsAllowed = ["delete", "drop", "pragma"]);
         var (menu, _, _) = PaneMenu();
         OpenMenuRow(ToolsText.SqliteTabTitle, SettingsField.SqliteStatementsAllowed);
-        Push(Keys.Char('d'));
+        Push(Keys.Alt('d'));
         Push(Keys.Escape);
         Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 
@@ -143,8 +143,8 @@ public partial class ToolsMenuTests
     {
         var (menu, _, _) = PaneMenu();
         OpenMenuRow(ToolsText.SqliteTabTitle, SettingsField.SqliteStatementsAllowed);
-        Push(Keys.Char('n'));
-        Push(Keys.Char('a'));
+        Push(Keys.Alt('n'));
+        Push(Keys.Alt('a'));
         Push(Keys.Escape);
         Push(Keys.Escape, Keys.Escape);   // one more for the group menu (2026-10-09)
 

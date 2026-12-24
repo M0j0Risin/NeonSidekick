@@ -5503,8 +5503,8 @@ public partial class SettingsMenuTests : IDisposable
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter);
-        Push(Keys.Char('a'));                   // every item
-        Push(Keys.Char('A'));                   // again: nothing to save
+        Push(Keys.Alt('a'));                   // every item
+        Push(Keys.Alt('a'));                   // again: nothing to save
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -5521,7 +5521,7 @@ public partial class SettingsMenuTests : IDisposable
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter);
-        Push(Keys.Char('n'));                   // none: no toolbar
+        Push(Keys.Alt('n'));                   // none: no toolbar
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -5542,8 +5542,8 @@ public partial class SettingsMenuTests : IDisposable
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter);
-        Push(Keys.Char('d'));                   // the defaults
-        Push(Keys.Char('D'));                   // again: nothing to save
+        Push(Keys.Alt('d'));                   // the defaults
+        Push(Keys.Alt('d'));                   // again: nothing to save
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -5571,8 +5571,8 @@ public partial class SettingsMenuTests : IDisposable
         Push(Keys.Enter);
         Push(Keys.Down, Keys.Enter);            // RAM
         Push(Keys.Up, Keys.Enter);              // CPU
-        Push(Keys.Char('g'));                   // no button of its own: the look stays text
-        Push(Keys.Char('l'));                   // the look button: text to gauge (2026-10-14)
+        Push(Keys.Alt('g'));                   // no button of its own: the look stays text
+        Push(Keys.Alt('l'));                   // the look button: text to gauge (2026-10-14)
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -5587,14 +5587,14 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains("  · Performance bar: CPU, RAM · gauge", Output);
         Assert.DoesNotContain("◔ gauge", Output);
         Assert.DoesNotContain("t / g / l", Output);
-        Assert.Contains("l = look", SettingsMenu.PerfBarToggleKeys);   // the hint bar's keys and the look (2026-10-14); the tool bar's name + too
+        Assert.Contains("l look", SettingsMenu.PerfBarToggleKeys);   // the hint bar's keys and the look (2026-10-14), in the Alt form since 2026-12-23
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ShowPerformanceBar));
         Push(Keys.Enter);
-        Push(Keys.Char('n'));                   // none: no bar
+        Push(Keys.Alt('n'));                   // none: no bar
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -5620,8 +5620,8 @@ public partial class SettingsMenuTests : IDisposable
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ShowPerformanceBar));
         Push(Keys.Enter);
-        Push(Keys.Char('d'));                   // the defaults
-        Push(Keys.Char('D'));                   // again: nothing to save
+        Push(Keys.Alt('d'));                   // the defaults
+        Push(Keys.Alt('d'));                   // again: nothing to save
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -5683,7 +5683,7 @@ public partial class SettingsMenuTests : IDisposable
         GoTo(SettingsTab.BotChat);
         Down(SettingsMenu.TabFields[(int)SettingsTab.BotChat].ToList().IndexOf(SettingsField.BotChatLimitedSkills));
         Push(Keys.Enter);
-        Push(Keys.Char('a'));                   // both
+        Push(Keys.Alt('a'));                   // both
         Push(Keys.Escape, Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         pane.Dispose();
@@ -5694,7 +5694,7 @@ public partial class SettingsMenuTests : IDisposable
         GoTo(SettingsTab.BotChat);
         Down(SettingsMenu.TabFields[(int)SettingsTab.BotChat].ToList().IndexOf(SettingsField.BotChatLimitedSkills));
         Push(Keys.Enter);
-        Push(Keys.Char('n'));                   // none, the gone name too
+        Push(Keys.Alt('n'));                   // none, the gone name too
         Push(Keys.Escape, Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         pane.Dispose();
@@ -5748,7 +5748,7 @@ public partial class SettingsMenuTests : IDisposable
         GoTo(SettingsTab.BotChat);
         Down(row);
         Push(Keys.Enter);
-        Push(Keys.Char('a'));                   // both
+        Push(Keys.Alt('a'));                   // both
         Push(Keys.Escape, Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         pane.Dispose();
@@ -5759,7 +5759,7 @@ public partial class SettingsMenuTests : IDisposable
         GoTo(SettingsTab.BotChat);
         Down(row);
         Push(Keys.Enter);
-        Push(Keys.Char('n'));                   // none
+        Push(Keys.Alt('n'));                   // none
         Push(Keys.Escape, Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         pane.Dispose();
@@ -5808,7 +5808,7 @@ public partial class SettingsMenuTests : IDisposable
         Down(SettingsMenu.TabFields[(int)SettingsTab.BotChat].ToList().IndexOf(SettingsField.BotChatLimitedTools));
         Push(Keys.Enter);
         Push(Keys.Char(' '));                   // the clock, the first tool, off
-        Push(Keys.Char('a'));                   // all three
+        Push(Keys.Alt('a'));                   // all three
         Push(Keys.Escape, Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         pane.Dispose();
@@ -5819,7 +5819,7 @@ public partial class SettingsMenuTests : IDisposable
         GoTo(SettingsTab.BotChat);
         Down(SettingsMenu.TabFields[(int)SettingsTab.BotChat].ToList().IndexOf(SettingsField.BotChatLimitedTools));
         Push(Keys.Enter);
-        Push(Keys.Char('n'));                   // none
+        Push(Keys.Alt('n'));                   // none
         Push(Keys.Escape, Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         pane.Dispose();
@@ -5891,7 +5891,7 @@ public partial class SettingsMenuTests : IDisposable
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter);
-        Push(Keys.Char(SettingsMenu.ShowBarKey));
+        Push(Keys.Alt(SettingsMenu.ShowBarKey));
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -5951,7 +5951,7 @@ public partial class SettingsMenuTests : IDisposable
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter);
-        Push(Keys.Char(SettingsMenu.ShowBarKey));   // hidden
+        Push(Keys.Alt(SettingsMenu.ShowBarKey));   // hidden
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -5967,7 +5967,7 @@ public partial class SettingsMenuTests : IDisposable
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
         Push(Keys.Enter);
-        Push(Keys.Char(SettingsMenu.ShowBarKey));   // shown again
+        Push(Keys.Alt(SettingsMenu.ShowBarKey));   // shown again
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -5989,7 +5989,7 @@ public partial class SettingsMenuTests : IDisposable
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ShowPerformanceBar));
         Push(Keys.Enter);
-        Push(Keys.Char(SettingsMenu.ShowBarKey));
+        Push(Keys.Alt(SettingsMenu.ShowBarKey));
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -6008,7 +6008,7 @@ public partial class SettingsMenuTests : IDisposable
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ShowPerformanceBar));
         Push(Keys.Enter);
-        Push(Keys.Char(SettingsMenu.ShowBarKey));
+        Push(Keys.Alt(SettingsMenu.ShowBarKey));
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -6022,7 +6022,7 @@ public partial class SettingsMenuTests : IDisposable
         GoTo(SettingsTab.Layout);
         Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ShowPerformanceBar));
         Push(Keys.Enter);
-        Push(Keys.Char(SettingsMenu.ShowBarKey));
+        Push(Keys.Alt(SettingsMenu.ShowBarKey));
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -6061,7 +6061,7 @@ public partial class SettingsMenuTests : IDisposable
         pane.Dispose();
 
         (menu, pane) = OpenBarPage(SettingsField.ShowPerformanceBar);
-        Push(Keys.Char(SettingsMenu.ShowBarKey), Keys.Escape, Keys.Escape);
+        Push(Keys.Alt(SettingsMenu.ShowBarKey), Keys.Escape, Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         Assert.Equal(["cpu", "ram", "gpu"], _settings.Current.PerformanceBarItems);
         pane.Dispose();
@@ -6073,7 +6073,7 @@ public partial class SettingsMenuTests : IDisposable
     {
         _settings.Update(d => { d.PerformanceBarItems = []; d.PerformanceBarLastItems = ["cpu", "ram"]; });
         var (menu, pane) = OpenBarPage(SettingsField.ShowPerformanceBar);
-        Push(Keys.Char(SettingsMenu.SelectNoneKey));
+        Push(Keys.Alt(SettingsMenu.SelectNoneKey));
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -6096,7 +6096,7 @@ public partial class SettingsMenuTests : IDisposable
     {
         _settings.Update(d => { d.PerformanceBarItems = []; d.PerformanceBarLastItems = ["net"]; d.PerformanceBarLeft = ["cpu"]; });
         var (menu, pane) = OpenBarPage(SettingsField.ShowPerformanceBar);
-        Push(Keys.Char(SettingsMenu.DefaultsKey));
+        Push(Keys.Alt(SettingsMenu.DefaultsKey));
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -6108,7 +6108,7 @@ public partial class SettingsMenuTests : IDisposable
         pane.Dispose();
 
         (menu, pane) = OpenBarPage(SettingsField.ShowPerformanceBar);
-        Push(Keys.Char(SettingsMenu.DefaultsKey), Keys.Escape, Keys.Escape);
+        Push(Keys.Alt(SettingsMenu.DefaultsKey), Keys.Escape, Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         Assert.Empty(_settings.Current.PerformanceBarItems!);   // still hidden: the kept list was the defaults already
         Assert.Equal(PerfBarItems.Defaults, _settings.Current.PerformanceBarLastItems);
@@ -6134,7 +6134,7 @@ public partial class SettingsMenuTests : IDisposable
         pane.Dispose();
 
         (menu, pane) = OpenBarPage(SettingsField.ToolbarItems);
-        Push(Keys.Char(SettingsMenu.ShowBarKey), Keys.Escape, Keys.Escape);
+        Push(Keys.Alt(SettingsMenu.ShowBarKey), Keys.Escape, Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         Assert.Equal(ToolbarItems.Resolve(null), ToolbarItems.Resolve(_settings.Current.ToolbarItems));
         pane.Dispose();
@@ -6152,7 +6152,7 @@ public partial class SettingsMenuTests : IDisposable
         var delete = new ConsoleKeyInfo('\0', ConsoleKey.Delete, shift: false, alt: false, control: false);
         Push(delete);                                   // settings (the first row) off
         Push(Keys.Down, Keys.Char(' '));                // tools on (the default order's second since 2026-11-23)
-        Push(Keys.Char(SettingsMenu.DividerKey));       // a divider after it
+        Push(Keys.Alt(SettingsMenu.DividerKey));       // a divider after it
         Push(Keys.Escape, Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
@@ -6163,7 +6163,7 @@ public partial class SettingsMenuTests : IDisposable
         pane.Dispose();
 
         (menu, pane) = OpenBarPage(SettingsField.ToolbarItems);
-        Push(Keys.Char(SettingsMenu.ShowBarKey), Keys.Escape, Keys.Escape);
+        Push(Keys.Alt(SettingsMenu.ShowBarKey), Keys.Escape, Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         Assert.Equal(["tools", "usage"], _settings.Current.ToolbarItems);
         Assert.NotNull(_settings.Current.ToolbarOrder);

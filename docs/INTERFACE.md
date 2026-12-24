@@ -118,6 +118,8 @@ A list opens over the input line as you type `/` at the start, a command's argum
 
 * **Keys:** ↑/↓ move the highlight, Enter or Tab applies it, Esc closes the list (it stays closed for that word).
 * **Mouse:** the row under the pointer is marked. A click highlights a row, a double-click applies it. The wheel over the list moves the highlight; elsewhere it scrolls the transcript. A click on the `▲▼` row pages.
+* **Keys with values:** a pick ending in `:` or `=` (`state:`, `to=`) adds no space, so its values list next.
+* **Options in any order** (`/services`, `/eventlog`, `/ad`, `/code audit`…): each is offered once; the list still opens at every blank with what's left.
 
 ## Panes
 
@@ -125,7 +127,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 * **Second row of tabs** (`/settings`, `/tools`, `/skills`' Offered, `/mcp`'s Tools, `/usage`' System, `/sampling`): ←/→ step through each sub-tab and on into the next tab; Tab and Shift+Tab jump a whole tab. A click on a tab's name opens its first sub-tab.
 * **Under the list:** the row's description and default. A number after a tab's name (`Client³`) counts its settings changed from the default.
 * **Dim tabs** (`/tools`): a menu whose switch is off is dim and italic, as is a group whose menus are all off.
-* **Type to filter** on `/usage` › Sessions, `/server`, `/model`, `/docker`, `/memory`, the saved lists, the allowed commands and the Offered tabs; the first Esc clears it.
+* **Type to filter** on `/usage` › Sessions, `/server`, `/model`, `/docker`, `/memory`, the saved lists, the allowed commands, the Offered tabs, every settings checklist and the connection and workflow lists; the first Esc clears it. There a button answers Alt+its letter, so every letter types.
 * **Find** on the read-only panes (`/help`, `/usage`, `/about`, `/docker logs --pane`…): type to mark every match; Enter or F3 goes to the next, Shift+Enter or Shift+F3 back.
 * **Lettered buttons:** where you can type to filter or find (`/docker`, `/webui`, an `/ad` card, `/help`…), Alt+letter presses a button and every letter types; elsewhere the letter alone presses it.
 * **Pasting** into a filter or a find (Ctrl+V or a right-click) adds its first line, up to 40 characters.
@@ -198,8 +200,8 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/tools` › Apps › ComfyUI | `d` runs `/comfy doctor` (the pane closes, the report lands in the transcript) |
 | `/settings` › Client › Web UI | Alt+W opens the `/webui` pane, the sign-in links; Esc there comes back |
 | `/tools camera` | `w` watch · `l` live · `s` snap · `c` screen |
-| *ComfyUI › Workflows* | Space offers or hides · `a` all · `n` none · `c` checks against the server · Enter opens a workflow's actions · Del deletes (asks) · the top row adds one |
-| The connection lists (*SQL connections* … *UNC shares*, *EventLog › Computers*, *Services › Computers*, *Tasks › Computers*, *Directory › Domains*) | Space offers or hides · `a` all · `n` none · `o` opens a file · Enter opens an entry's actions · Del deletes (asks) · the top row adds one |
+| *ComfyUI › Workflows* | Type to filter · Space offers or hides · Alt+A all · Alt+N none (of the rows shown) · Alt+C checks against the server · Enter opens a workflow's actions · Del deletes (asks) · the top row adds one |
+| The connection lists (*SQL connections* … *UNC shares*, *EventLog › Computers*, *Services › Computers*, *Tasks › Computers*, *Directory › Domains*) | Type to filter · Space offers or hides · Alt+A all · Alt+N none (of the rows shown) · Alt+O opens a file · Enter opens an entry's actions · Del deletes (asks) · the top row adds one |
 | A ComfyUI workflow's LoRAs page | Enter strength · Space on/off · `t` trigger words · Del removes · Esc back |
 | A ComfyUI test or check under way | Esc cancels it |
 | A wizard's summary, a ComfyUI workflow's Edit | Enter on a row changes it, the cursor coming back to it · Esc or Cancel with unsaved changes asks: Save (offered or hidden as it was), Discard or Keep editing · Cancel on a new one asks first |
@@ -240,7 +242,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/theme` | a letter jumps to the next theme with it · → edit (as `/theme edit`), then back to the list · Del deletes one of yours (asks) |
 | `/theme edit` | ←/→ lighter or darker (Shift ×5) · Enter opens the color picker · `s` save · `r` the row back · Esc close, asking Save, Discard or Keep editing when there are changes |
 | `/theme edit`'s color picker | ↑/↓ a bar · ←/→ move it (Shift ×5) · Enter uses the color, or on *Hex value* types one · Esc back, unchanged |
-| The Oracle and PostgreSQL wizards' *Schemas* page | Enter or Space ticks · `a` all · `n` none · Shift+↑/↓, Shift+Home/End move: the first ticked is current (Oracle) or first on the search path · Continue goes on · Esc back |
+| The Oracle and PostgreSQL wizards' *Schemas* page | Type to filter · Enter or Space ticks · Alt+A all · Alt+N none · Shift+↑/↓, Shift+Home/End move (not while filtering): the first ticked is current (Oracle) or first on the search path · Continue goes on · Esc back |
 | `/toolbar edit`, `/perfbar edit`, *Status bar* | [Bar checklists](#bar-checklists) |
 | `/homebar edit` | **On the bar**: [Bar checklists](#bar-checklists); Enter for rename and emoji · other tabs: Space or Enter adds or removes, type to filter |
 | A room's pane on the home bar | Space switches a device · Enter its actions |
@@ -397,9 +399,10 @@ The keys that apply right now, on a row of their own over the status bar (*Hints
 
 1. The kill switch's warning (Ctrl+Alt+X, press again to unload).
 2. A waiting second press: Ctrl+C to exit, Esc to rewind, Del for a splash picture.
-3. An open pane's keys.
-4. The link or path under the pointer.
-5. What the arrows do right now: the splash's pictures, the picture strip, `/read`'s keys.
+3. A custom command's argument hint (`/review <subject>`) while you type its arguments and no list is open.
+4. An open pane's keys.
+5. The link or path under the pointer.
+6. What the arrows do right now: the splash's pictures, the picture strip, `/read`'s keys.
 
 * **auto** (the default): the row comes with a hint and stays, blank, until you send, a reply ends, a pane opens or closes, the window is resized, or 10 idle seconds pass. Typing never moves the input line; a hover never brings the row up.
 * **always** keeps the row; **off** puts the hints at the end of the status bar's left group.
@@ -512,15 +515,16 @@ Chips for Home Assistant rooms and devices, the shopping list and this PC's moni
 The *Status bar*, *Tool bar* (`/toolbar edit`) and *Performance bar* (`/perfbar edit`) checklists, and the home bar's **On the bar**, share these keys:
 
 * Space or Enter checks or unchecks; Del unchecks (on the home bar, takes off). None checked hides the toolbar or the performance bar.
-* **bar:** on the title row hides the bar and keeps its items, as `/toolbar`, `/perfbar` and `/homebar` do; again brings them back. While hidden, the page still lists them, dim, and changes keep it hidden. Its key is `h` on the Tool bar and Performance bar pages.
+* **bar:** on the title row hides the bar and keeps its items, as `/toolbar`, `/perfbar` and `/homebar` do; again brings them back. While hidden, the page still lists them, dim, and changes keep it hidden. Its key is Alt+H on the Tool bar and Performance bar pages.
 * On the home bar picker, **bar:** is at the end of the tab strip and has no key, because the tabs filter as you type.
 * The Tool bar's **bar:** reads hidden whenever nothing checked is drawn, such as only 🧩 and 📅 on a Mac.
-* `a`, `n` and `d` pick all, none or the default; `d` also puts back the default order, sides and dividers.
+* Typing filters the list; while it does, moves, pins and dividers wait until Esc clears it.
+* Alt+A and Alt+N pick all or none of the rows shown; Alt+D the default, which also puts back the default order, sides and dividers.
 * Shift+←/→ (or Alt+←/→) pins the item to the other side; on the performance and home bars, to the next group over (left ↔ center ↔ right).
 * Shift+↑/↓ (or Alt+↑/↓) moves it a place, crossing into the next group at the edge; Shift+Home/End to its group's top or bottom.
-* **Performance bar:** **look:** on the title row (`l`) steps text, gauge, led.
+* **Performance bar:** **look:** on the title row (Alt+L) steps text, gauge, led.
 * **Status bar:** the Spinner can only be moved, not unchecked. The row reads `default`, `all`, `none`, or the left group's sections, `|`, then the right group's.
-* **Tool bar dividers:** `+` (*+ divider* on the title row) puts a dim `│` after the item under the cursor; it moves like an item, and Del takes it out. The default draws five: `⚙️ 🛠️ 💬 │ 🪪 🧮 📊 │ 💾 🎓 🦉 │ 🪄 📣 ⏳ │ 📁 🌐 📱 │ 🔒 👮`.
+* **Tool bar dividers:** Alt+V (*+ divider* on the title row) puts a dim `│` after the item under the cursor; it moves like an item, and Del takes it out. The default draws five: `⚙️ 🛠️ 💬 │ 🪪 🧮 📊 │ 💾 🎓 🦉 │ 🪄 📣 ⏳ │ 📁 🌐 📱 │ 🔒 👮`.
 
 *Toolbar order* orders the five bars: Shift+↑/↓ (or Alt+↑/↓) moves the bar under the cursor, Shift+Home/End to the top or bottom, `d` the default. A bar that is off keeps its place.
 

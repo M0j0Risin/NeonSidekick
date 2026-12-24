@@ -108,7 +108,7 @@ public class YouTubeCommandTests
         Assert.Equal(YouTubeCommand.Switches.Count, YouTubeCommand.Complete("search -").Count);
         Assert.Equal(["search --order"], YouTubeCommand.Complete("search --or").Select(c => c.Text));
         Assert.Equal(["search --order date"], YouTubeCommand.Complete("search --order d").Select(c => c.Text));
-        Assert.Equal(["--live --lang", "--live --length", "--live --live"], YouTubeCommand.Complete("--live --l").Select(c => c.Text).Order());
+        Assert.Equal(["--live --lang", "--live --length"], YouTubeCommand.Complete("--live --l").Select(c => c.Text).Order());   // each switch once (2026-12-23, #3)
         Assert.Equal(YouTubeSearchFilters.SafeSearches.Count, YouTubeCommand.Complete("search --safe ").Count);
         Assert.Empty(YouTubeCommand.Complete("search lofi"));
         Assert.Empty(YouTubeCommand.Complete("search --region "));                                  // a code is free

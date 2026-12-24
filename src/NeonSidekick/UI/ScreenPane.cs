@@ -276,6 +276,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     private string _shownHint = "";
     // The row's whole text while a picture is dragged toward the chat line (2026-09-28, SetDragHint); null for none.
     private string? _dragHint;
+
+    // A custom command's argument hint (2026-12-23, SetArgumentHint); null for none.
+    private string? _argumentHint;
     // The row's whole text while an alert stands (2026-10-01, SetAlertHint), and the UTC tick it lapses at; null for none.
     private string? _alertHint;
 
@@ -1947,7 +1950,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// </summary>
     private string? HintsText() => HintsBarMode.Pick(
         _alertHint is { } alert && !_alertFlash ? alert : null,
-        _busyLabel is null ? _armedHint() : null,
+        _busyLabel is null ? _armedHint() ?? _argumentHint : null,
         _overlay is { } open ? MenuFilter.Fitted(Spaced(open.Hint), Math.Max(1, Width - 1)) : null,
         _hintsRows > 0 || HintsBarMode.Resolve(_hintsBar()) == HintsBarStyle.Always ? _linkHint : null,
         _busyLabel is null ? _keysHint() : null);
@@ -5393,6 +5396,36 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     public string? DragHint
     {
         get { lock (_gate) { return _dragHint; } }
+    }
+
+    /// <summary>
+    /// A custom command's argument hint (2026-12-23, the user's call, the completion review's #23: <c>/review &lt;subject&gt; ["style"]</c> while the
+    /// cursor is in its arguments): the input line's, on the Hints bar at rest, after an armed prompt (a drag's hint still owns the Status bar),
+    /// until null takes it back. Any thread; disabled: nothing.
+    /// </summary>
+    public void SetArgumentHint(string? text)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            if (string.Equals(text, _argumentHint, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _argumentHint = text;
+            RefreshHintsLocked();
+        }
+    }
+
+    /// <summary>The text <see cref="SetArgumentHint"/> put on the Hints bar, or null.</summary>
+    public string? ArgumentHint
+    {
+        get { lock (_gate) { return _argumentHint; } }
     }
 
     /// <summary>

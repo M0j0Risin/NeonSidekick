@@ -54,6 +54,13 @@ public static partial class HaText
     // ─── /ha's argument list and /ha stills (moved here 2026-10-27, the review: they were inline in HaCommand and HaStillsCommand) ──
 
     /// <summary>A <c>/ha</c> verb's note in the argument list; empty for one with none.</summary>
+    /// <summary><c>/ha on|off|toggle</c>'s two words for every one of them (2026-12-23, the completion review's #25), as the resolve reads them.</summary>
+    public const string AllWord = "all";
+    public const string EverythingWord = "everything";
+
+    /// <summary>Their note on the argument list. Pinned.</summary>
+    public const string AllTargetsNote = "every one it can switch that is on hand";
+
     public static string VerbNote(string verb) => verb switch
     {
         "on" => "turn a room or a light on, optionally at a brightness",

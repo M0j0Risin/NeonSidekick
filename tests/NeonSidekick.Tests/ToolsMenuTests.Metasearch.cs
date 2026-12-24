@@ -109,7 +109,7 @@ public partial class ToolsMenuTests
         _settings.Update(d => d.WebMetasearchEngines = ["bing"]);
         var (menu, pane, _) = PaneMenu();
         OpenWebRow(MetasearchEnginesRow);
-        Push(Keys.Char(key));
+        Push(Keys.Alt(key));
         Push(Keys.Escape);
         Push(Keys.Escape);
 
@@ -125,7 +125,7 @@ public partial class ToolsMenuTests
     {
         var (menu, pane, _) = PaneMenu();
         OpenWebRow(MetasearchEnginesRow);
-        Push(Keys.Char('n'));
+        Push(Keys.Alt('n'));
         Push(Keys.Escape);
         Push(Keys.Escape);
 
