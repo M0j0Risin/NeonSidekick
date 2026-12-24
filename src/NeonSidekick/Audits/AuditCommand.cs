@@ -309,6 +309,8 @@ public static partial class AuditCommand
     /// double quotes, so the line parses back to the same path). Since 2026-12-23 (the completion review): each word offered once and the
     /// reviewers as one group, none once any is typed (#2: a second is refused); nothing at all once the brief has started, judged by
     /// <see cref="Parse"/> itself over <paramref name="existing"/> (#14); the local branches after <c>branch</c> (<paramref name="branches"/>, #29).
+    /// Later that day (the user's calls): <c>all</c> and the focus words hide each other, since <c>all</c> covers the five and would cancel a
+    /// dimension just named. The focus given is the parser's too, which knows the word after <c>commit</c> for a revision.
     /// </summary>
     public static IReadOnlyList<CompletionItem> Complete(
         string argText, Func<IReadOnlyList<CompletionItem>>? reports, Func<string, IReadOnlyList<string>> folders, Func<IReadOnlyList<CompletionItem>>? commits = null,
@@ -350,8 +352,8 @@ public static partial class AuditCommand
         }
 
         // The brief has started (#14): the rest is the user's text, so nothing more is offered. The parse says where it starts.
-        if (first != AuditText.ResumeWord && typed.Count > 0
-            && (typed.Contains(AuditText.BriefSwitch) || Parse(head, existing ?? (_ => null)) is { Error: null, Brief.Length: > 0 }))
+        var given = first != AuditText.ResumeWord && typed.Count > 0 ? Parse(head, existing ?? (_ => null)) : null;
+        if (given is not null && (typed.Contains(AuditText.BriefSwitch) || given is { Error: null, Brief.Length: > 0 }))
         {
             return [];
         }
@@ -382,9 +384,10 @@ public static partial class AuditCommand
                 items.Add(new(AuditText.CommitWord, AuditText.CommitNote));
             }
 
-            // Each focus word, all and a folder once (#2).
-            items.AddRange(AuditFocus.Dimensions.Where(d => !typed.Any(w => !LooksLikePath(w) && AuditFocus.Parse(w) == d)).Select(d => new CompletionItem(d, AuditText.FocusNote)));
-            if (!typed.Contains(AuditFocus.AllWord))
+            // Each focus word and a folder once (#2); all only while no focus is given, and no focus word once all is (2026-12-23).
+            var focus = given?.Focus;
+            items.AddRange(AuditFocus.Dimensions.Where(d => focus?.Contains(d) != true).Select(d => new CompletionItem(d, AuditText.FocusNote)));
+            if (focus is null)
             {
                 items.Add(new(AuditFocus.AllWord, AuditText.AllFocusNote));
             }

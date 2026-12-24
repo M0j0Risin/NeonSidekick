@@ -62,7 +62,7 @@ public partial class ChatScreenTests
 
         Assert.NotNull(seen);
         Assert.Equal(title, seen!.Title);
-        Assert.Equal(["keep", "discard"], seen.Choices.Select(c => c.Id));
+        Assert.Equal([("keep", "Keep"), ("always", "Always allow new skills"), ("discard", "Discard")], seen.Choices.Select(c => (c.Id, c.Label)));   // Always since 2026-12-23
         Assert.Equal(ChatScreen.LearnAskRows[1], seen.DetailLabel);
         Assert.StartsWith("Description: ", seen.Detail, StringComparison.Ordinal);
         Assert.Contains("Instructions:", seen.Detail, StringComparison.Ordinal);

@@ -74,6 +74,26 @@ public static class ReflectionConfirmMode
         _ => false,
     };
 
+    /// <summary>
+    /// <paramref name="scope"/> once writes of <paramref name="kind"/> are always allowed (2026-12-23, the ask's Always row): the other kind
+    /// still asks if it did. A scope that never asked for the kind stays as it is. Pure.
+    /// </summary>
+    public static ReflectionConfirmScope Without(ReflectionConfirmScope scope, SkillChangeKind kind) => (scope, kind) switch
+    {
+        (ReflectionConfirmScope.All, SkillChangeKind.New) => ReflectionConfirmScope.Edit,
+        (ReflectionConfirmScope.All, SkillChangeKind.Edit) => ReflectionConfirmScope.New,
+        _ => Asks(scope, kind) ? ReflectionConfirmScope.None : scope,
+    };
+
+    /// <summary>The word saved for <paramref name="scope"/>, the one <see cref="TryParse"/> reads back.</summary>
+    public static string Name(ReflectionConfirmScope scope) => scope switch
+    {
+        ReflectionConfirmScope.All => "all",
+        ReflectionConfirmScope.New => "new",
+        ReflectionConfirmScope.Edit => "edit",
+        _ => "none",
+    };
+
     /// <summary>The choice in force for <paramref name="effective"/>; an unknown saved value warns and uses <see cref="Default"/>.</summary>
     public static ReflectionConfirmScope Resolve(AppSettingsData effective)
     {

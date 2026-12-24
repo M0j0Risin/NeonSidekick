@@ -215,8 +215,8 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | **Servers and processes** | |
 | `/server`, `/model` | Enter chooses · type to filter · on `/server`'s Embedded section Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+O sort · Alt+X uncensored (when one is installed) · *📦 Manage catalog…* ends the section and opens the catalog (Alt+C too; Esc back) · *🐳 Manage LLM containers…* ends the Docker section and opens *Docker server containers* (Esc back to the list) |
 | `/model` on OpenRouter | Alt+M maker · Alt+P price · Alt+C context · Alt+R reasoning · Alt+I pictures · Alt+O sort · the maker list's Esc goes back; the buttons stay set until the app closes |
-| *Embedded models* | type to filter (name or alias, quantization or `installed`) · Enter opens the model's page · Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+I installed or not · Alt+O sort · Alt+D drafter · Alt+X uncensored |
-| Model page (*Embedded models*, `/hf`) | Enter on a row: *Use now*, *Remove*, *Install and use*, *Install only*, *Stop the download*, *Alias* (shown in the lists as typed, and as an id such as `qwen3.8-27b-turbo-fable` on the bars, `/usage` and the Web UI; not on /hf), *Vision*, *Drafter* (this build only), *Forget* (🤗 hf), the other view's link, *Copy file name* |
+| `/catalog` (*Embedded catalog*) | type to filter (name or alias, quantization or `installed`) · Enter opens the model's page · Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+I installed or not · Alt+O sort · Alt+D drafter · Alt+X uncensored |
+| Model page (`/catalog`, `/hf`) | Enter on a row: *Use now*, *Remove*, *Install and use*, *Install only*, *Stop the download*, *Alias* (shown in the lists as typed, and as an id such as `qwen3.8-27b-turbo-fable` on the bars, `/usage` and the Web UI; not on /hf), *Vision*, *Drafter* (this build only), *Forget* (🤗 hf), the other view's link, *Copy file name* |
 | `/hf` install page | Enter changes a row (name, weights, vision, drafter, sampling) · I installs · Esc cancels, nothing written |
 | `/downloads` | `p` pause (the queue waits) or resume · `x` cancel (a resumable download asks; a queued one leaves the queue) · `s` start a queued one now · Shift+↑/↓ move a queued one · `d` delete a partial (asks) · `c` clear finished · `o` purge orphans (asks) |
 | `/process` | Enter opens the [window](#the-process-window) · `k` kills (asks) · `b` moves a foreground run to the background (asks) · `f` running, ended, all (opens on running while any runs) |
@@ -229,6 +229,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | Its trust question | Enter on `trust` trusts what is shown · Enter on a skill views its `SKILL.md`, or the change since its trust · Esc cancels |
 | `/commands` | ←/→ the scopes (none shown while there is only one), then the Options tab · **+ New command…** asks a name and where, then opens the template · type to filter |
 | `/commands` › a command | Enter: use (to the draft line), improve (a prompt for the model to the draft line), view (rendered and source), move, copy, rename, edit, arguments, convert or clone as a skill (profile or global), clone as a prompt (its text only), delete; changes ask · a Shadowed file: view, rename, edit, arguments, delete (a hidden global one: move) · a Skipped file: view, edit, delete |
+| A reflection's ask | Keep writes · Always allow writes and stops asking for new skills, or for edits (*Reflection › Confirm mode*) · View shows the change whole · Discard or Esc writes nothing |
 | `command_editor`'s ask | Keep writes · View shows the new file whole, the old one under it · Discard or Esc writes nothing |
 | `/commands` › a command › arguments | `a` adds · `n` or Enter renames · `r` or Space marks required · `t` (or `q`) steps the type: open, numeric, quoted · `d` or Del removes · Shift+↑/↓ moves · `s` saves both keys · Esc with changes asks first |
 | **Shopping** | |
@@ -718,7 +719,7 @@ A browser front end for the loaded profile, on your phone or another computer: t
 
 Turn it on with `/webui on` or *Web UI* (`/settings` › Client › Web UI). Not headless.
 
-Out of the box only this computer reaches it. For a phone, set *Web UI › Reach* to `lan` (`l` in the pane), or keep `local` and turn on [HTTPS through Tailscale Serve](#https-through-tailscale-serve).
+Out of the box only this computer reaches it. For a phone, set *Web UI › Reach* to `lan` (Alt+L in the pane), or keep `local` and turn on [HTTPS through Tailscale Serve](#https-through-tailscale-serve).
 
 ☰ › ℹ️ About shows the version, its licenses and a link to this version's source code on GitHub. A build between releases may link to a tag that doesn't exist yet, or to an older one without its changes.
 
@@ -737,8 +738,9 @@ Out of the box only this computer reaches it. For a phone, set *Web UI › Reach
 #### The pane's buttons
 
 * **The strip:** `📱 Web UI │ HTTPS · 100.78.20.125 · 192.168.1.217 │ ● enabled │ ⇄ lan │ ↺ reset │ ⧉  copy`, the address tabs, then the buttons.
-* `e` turns *Web UI* on or off, `l` switches *Web UI › Reach* between `lan` and `local`, `r` makes a new token after a yes (as `/webui reset`). The server restarts at once.
-* **copy** (`c`) puts the shown tab's sign-in link on the clipboard; `/webui copy` puts the first tab's.
+* Alt+E turns *Web UI* on or off, Alt+L switches *Web UI › Reach* between `lan` and `local`, Alt+R makes a new token after a yes (as `/webui reset`). The server restarts at once.
+* **copy** (Alt+C) puts the shown tab's sign-in link on the clipboard; `/webui copy` puts the first tab's. On **Set up HTTPS** it copies the command.
+* **↻ check** (Alt+K, Windows only) is there with the **Set up HTTPS** tab: it asks Tailscale again.
 * **A double-click on the link or the QR code** opens it on the app's computer, as `/webui browser` does.
 * **Over a reply** the buttons act at once; a phone watching that reply drops for a moment and reconnects.
 
@@ -750,19 +752,22 @@ Out of the box only this computer reaches it. For a phone, set *Web UI › Reach
 
 #### Away from home
 
-* Install Tailscale on both devices and sign them in to one tailnet. Scan the HTTPS tab's code once, or the Tailscale tab's without Serve.
+* Install Tailscale on both devices and sign them in to one tailnet; `/webui`'s **Set up HTTPS** tab has the steps. Scan the HTTPS tab's code once, or the Tailscale tab's without Serve.
 * Nothing to open on the router; *Web UI › Reach* must be `lan`, or `local` with [Tailscale Serve](#https-through-tailscale-serve). If Windows calls Tailscale's network Public, the phone can't connect over plain http ([the firewall](#safety-and-the-network)).
 
 #### HTTPS through Tailscale Serve
 
 The page is plain HTTP. Tailscale Serve puts HTTPS in front of it with a real certificate, reachable only on your tailnet.
 
-* **Once, in Tailscale's admin console:** turn on MagicDNS and HTTPS certificates (DNS page).
-* **On the app's computer:** run `tailscale serve --bg <port>`, where `<port>` is *Web UI › Port*. `tailscale serve status` shows the address, `https://<computer>.<tailnet>.ts.net`. For HTTPS alone, keep *Web UI › Reach* at `local` ([Signing in](#signing-in)).
+With HTTPS the page works at home or away, and can use the phone's microphone.
+
+* **The steps are in `/webui`:** its last tab, **Set up HTTPS**, shows them until an HTTPS address is found. On Windows it also marks the ones done. The app shows and copies the command, and never runs it.
+* **On the app's computer:** run `tailscale serve --bg <port>`, where `<port>` is *Web UI › Port*. If it prints a link, open it and allow HTTPS. `tailscale serve status` shows the address, `https://<computer>.<tailnet>.ts.net`. For HTTPS alone, keep *Web UI › Reach* at `local` ([Signing in](#signing-in)).
+* **If HTTPS still doesn't work,** turn on MagicDNS and HTTPS certificates by hand, on the DNS page of Tailscale's admin console. HTTPS puts the computer's name in a public certificate log.
 * **Signing in:** `/webui` then opens on an **HTTPS** tab with that address's QR code and link. Windows finds the address itself; on a Mac, type it into *Web UI › HTTPS address*.
 * **Use `tailscale serve`, not `tailscale funnel`:** under `local`, Funnel puts the page on the internet with only the token in the way; `lan` refuses Funnel's requests. The HTTPS tab says which; a Funnel address gets only one-time links, each good once for a minute.
 * **Another port:** Serve doesn't follow a new *Web UI › Port*: run `tailscale serve --bg <port>` again. A second profile takes its own HTTPS port, e.g. `tailscale serve --bg --https=8443 8766`.
-* **No rule for the port:** `/webui` names the command that adds one. **To stop:** `tailscale serve reset`.
+* **To stop:** `tailscale serve reset`.
 * The cookie is per address: a phone signed in over http signs in again over https.
 
 ### The tabs
@@ -829,7 +834,7 @@ The button at the message box's left (or a bare `/prompts` or `/queue` from the 
 #### Questions
 
 * **On both sides at once** (the first answer wins): a command's approval, `ask_user`, an allow (camera, screen, a database write, an MCP call), a yes/no, the plan's approval, a code audit's done pane and a reflection's skill.
-* The page shows a command, a statement or an MCP call's arguments whole, and a reflection's skill or a `command_editor` write as its summary with **Keep** and **Discard**.
+* The page shows a command, a statement or an MCP call's arguments whole, and a reflection's skill or a `command_editor` write as its summary with **Keep** and **Discard**; a reflection's also has **Always allow**.
 * **`ask_user`** on the page: **Submit** sends your answers, the rest as skipped; a second tap clears a pick. **Decline** opens a note box; a second tap or Send declines them all. Answers survive a reconnect.
 * **The camera's shutter** (*Camera › Shutter* `user`) offers **Take and send**: the PC's camera takes the photo, with no preview.
 * **At the PC only:** the plan's Close gaps and a code audit's reviewer page; meanwhile the page says "waiting for an answer at the PC".
@@ -910,7 +915,7 @@ With *Web UI › Commands* on (off by default), the page sends slash commands to
 | Run | Your [custom commands](COMMANDS.md#custom-commands), `/update notes`, `/new`, `/clear`, `/splash`, `/compact`, `/compact focus <text>`, `/compact auto <50–99\|off>`, `/plan …` (`/plan ralph` too), `/mark <color>`, `/code audit …`, `/code init [<focus> ...]`, `/vault init` (needs *Obsidian tools*), `/claude`, `/advisor`, `/help <words>`, `/comfy imagine`, `/loop …`, `/botchat …`, `/learn [<note>]`, `/bench …`, `/pdf …`, `/docx …`, `/print <file\|reply>`, `/avatar <emoji>\|clear`, `/timer …`, `/rename <name>`, `/tangent [<name>]`, `/sessions <id>`, `/sessions title <text>`, `/tts on\|off`, `/stt on\|off`, `/memory <mode>`, `/memory remember <text>`, `/cwd`, `/model <id>`, `/reasoning <level>`, `/ha …` (not `stills` or `camera`), `/docker …`, `/shopping …`, `/prompts list\|save\|remove\|<n>`, `/browser save\|unsave`, `/clear history`, `/undo [<n>]`, `/shell doctor\|check\|env` (not `doctor --try`), `/comfy doctor` (not `--try`), `/monitors use\|back\|undo\|save\|rename\|delete\|profile`, `/delete` (needs *File tools*) | Their lines; the status row shows its spinner while it runs |
 | Pick | `/model`, `/reasoning`, `/rewind [<n>]`, `/plan open [--chat]` | A card with the choices, the one in use marked, a filter for a long list |
 | List | `/ha states`, `/docker logs`, `/eventlog …`, `/net …`, `/services …`, `/tasks …`, `/ad …`, `/code audit open`, `/print`, `/print printers`, `/camera list`, `/screen list`, `/monitors list`, bare `/monitors use\|profile`, `/tree` (needs *File tools*), `/vault` (needs *Obsidian tools*), `/process`, `/comfy offered` | A card with the lines; Close |
-| Never | `/exit`, `/webui`, `/cmd`, `/profile`, `/plan edit`, `/cwd <path>`, `/advisor new`, `/sessions purge\|export` (and their `/usage sessions` twins), `/skills`, `/commands`, `/youtube` (bare and `list` point at the tab), `/video`, `/queue clear`, `/sampling`, `/server`, `/usage` (but `/usage sessions` is `/sessions`), `/midi`, `/hf`, `/downloads`, `/settings export\|import`, `/clear pictures`, the `/shell` forms that change a setting or purge | Refused: they run at the PC only |
+| Never | `/exit`, `/webui`, `/cmd`, `/profile`, `/plan edit`, `/cwd <path>`, `/advisor new`, `/sessions purge\|export` (and their `/usage sessions` twins), `/skills`, `/commands`, `/youtube` (bare and `list` point at the tab), `/video`, `/queue clear`, `/sampling`, `/server`, `/usage` (but `/usage sessions` is `/sessions`), `/midi`, `/hf`, `/catalog`, `/downloads`, `/settings export\|import`, `/clear pictures`, the `/shell` forms that change a setting or purge | Refused: they run at the PC only |
 | Page | bare `/prompts`, `/sessions` (or `/usage sessions`), `/queue` | Opens the [queue and prompts sheet](#queue-prompts-history-and-memory) on its Prompts or Queue tab, or the 🗂️ sheet on its Sessions tab (the sheets' buttons do too, even with *Web UI › Commands* off) |
 | Other | Every form that opens a pane or a window at the PC, and `/update`'s others, since installing happens at the PC (`/settings`, bare `/compact auto`, `/advisor list`, `/code` and `/code <path>`, `/theme`, `/view`, `/prompts list --clear`, `/camera`, `/screen`, `/ha stills`, `/undo purge`…) | Refused, naming the form that works here when there is one |
 

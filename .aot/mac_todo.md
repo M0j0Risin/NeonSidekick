@@ -174,6 +174,14 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] Move the viewer, the thumbnails and the log window, then `/window reset`: all close, and each opens centered next time; the notice counts them. With the Browser window open it closes too and its sign-ins carry over.
 - [ ] Move the Browser window during a bot check, then within its 3 s linger after the check `/window reset`; once the linger ends, Ctrl+B opens it centered. Moved again and closed with Ctrl+B, it reopens where it was moved.
 
+## Set up HTTPS in /webui, "Always allow", /catalog, the pinned page header (2026-12-23)
+
+- [ ] Passes on the Mac: `TailscaleServeTests`, `ReflectionConfirmModeTests`, `WebUiPageTests`, `ChatScreenTests`' `*SetupTab*`, `LearnAsk_*` and `Catalog_*`.
+- [ ] `/webui` with *HTTPS address* on `auto`: the last tab is `Set up HTTPS`, says "this Mac" throughout, has no ✓ or → and no `↻ check`; Alt+C on it copies `tailscale serve --bg 8765`.
+- [ ] A double-click on its step 1 opens https://tailscale.com/download in the default browser, and nothing with `signin` in the address.
+- [ ] `/Applications/Tailscale.app/Contents/MacOS/Tailscale serve status` prints the https address once Serve runs; typed into *HTTPS address*, `/webui` opens on the HTTPS tab and the setup tab is gone.
+- [ ] Safari, on the Mac and on an iPhone: a long chat scrolls under the page's header, which stays at the top.
+
 ## Later, out of this pass (2026-12-18, the user's call)
 
 Design work, not checks: plain bullets, counted by no tally.

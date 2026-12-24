@@ -239,7 +239,8 @@ public partial class ChatScreenTests
 
         Assert.DoesNotContain(output.Split('\n'), QrView.IsQrRow);
         Assert.Contains("http://localhost:", output, StringComparison.Ordinal);
-        Assert.Contains(WebUiText.LocalOnlyNote, output);
+        Assert.Contains(WebUiText.LocalPaneNote + WebUiText.LocalSetupPointer, output);   // the pane's own words since 2026-12-23
+        Assert.DoesNotContain(WebUiText.LocalOnlyNote, output);
         Assert.Contains(WebUiText.LinkOnlyOpenHint, output);
         Assert.DoesNotContain(WebUiText.ScanHint, output);
         Assert.Contains(WebUiText.LocalLinkHint, output);       // review P1-5
@@ -272,7 +273,7 @@ public partial class ChatScreenTests
 
         Assert.Contains(output.Split('\n'), QrView.IsQrRow);
         Assert.Contains(WebUiText.LinkOpenHint, output);
-        Assert.DoesNotContain(WebUiText.LocalOnlyNote, output);   // the reach line names the HTTPS address instead
+        Assert.DoesNotContain(WebUiText.LocalPaneNote, output);   // the reach line names the HTTPS address instead
     }
 
     /// <summary>The copy notice names localhost's limit for its link alone (2026-11-08): a lan address, or the HTTPS link, keeps the plain one.</summary>
@@ -283,6 +284,7 @@ public partial class ChatScreenTests
         Assert.Equal(WebUiText.LocalCopiedNotice, WebUiText.CopiedNoticeFor(new WebUiLink("http://localhost:8765/signin?t=x", WebUiLinkKind.Localhost)));
         Assert.Equal(WebUiText.CopiedNotice, WebUiText.CopiedNoticeFor(new WebUiLink("http://192.168.1.217:8765/signin?t=x")));
         Assert.Equal(WebUiText.CopiedNotice, WebUiText.CopiedNoticeFor(new WebUiLink(ServeAddress + "/signin?t=x", WebUiLinkKind.Https)));
-        Assert.Equal("Double-click the link to open it on this PC; c copies it.", WebUiText.LinkOnlyOpenHint);
+        Assert.Equal("Double-click the link to open it on this PC. Alt+C copies the link.", WebUiText.LinkOnlyOpenHint);   // a bare c starts a find
+        Assert.Equal("Double-click the link or the QR code to open it on this PC. Alt+C copies the link.", WebUiText.LinkOpenHint);
     }
 }

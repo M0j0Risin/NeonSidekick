@@ -306,14 +306,15 @@ function diffBlock(d, open) {
 }
 
 // A change the page makes on its own (a run or a thinking block folding) keeps the reading place: near the bottom it stays at the bottom, and
-// a change above the view moves the view by as much (Safari has no scroll anchoring of its own).
+// a change above the view moves the view by as much (Safari has no scroll anchoring of its own). Above the view is above the pinned header's
+// lower edge (2026-12-23), as topEntry measures it.
 function keepPlace(node, change) {
   const was = nearBottom();
   const top = node.getBoundingClientRect().top;
   const height = node.offsetHeight;
   change();
   if (was) keepBottom(true);
-  else if (top < 0) window.scrollBy(0, node.offsetHeight - height);
+  else if (top < headerEl.offsetHeight) window.scrollBy(0, node.offsetHeight - height);
 }
 
 function append(entry) {

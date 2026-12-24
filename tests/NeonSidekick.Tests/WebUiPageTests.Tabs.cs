@@ -333,6 +333,68 @@ public sealed partial class WebUiPageTests
         await page.WaitAsync("document.getElementById('to-top').classList.contains('hidden')", "the buttons hidden under the card");
     }
 
+    /// <summary>The header's top and how far the footer's lower edge is from the window's, once scrolled to <paramref name="to"/> (a script's number).</summary>
+    private static async Task PinnedAtAsync(HeadlessPage page, string to)
+    {
+        await page.EvalAsync("window.scrollTo({ top: " + to + ", behavior: 'instant' })");
+        await page.WaitAsync("Math.abs(window.scrollY - (" + to + ")) < 2", "scrolled to " + to);
+        Assert.Equal(0, (await page.EvalAsync("Math.round(document.querySelector('header.top').getBoundingClientRect().top)")).GetInt32());
+        Assert.Equal(0, (await page.EvalAsync("Math.round(window.innerHeight - document.querySelector('footer.bottom').getBoundingClientRect().bottom)")).GetInt32());
+    }
+
+    private const string MostScroll = "(document.documentElement.scrollHeight - window.innerHeight)";
+
+    /// <summary>The top bar stays while the transcript scrolls (2026-12-23, the user's ask): a body held to one screen let it go after about one.</summary>
+    [WindowsFact]
+    public async Task TheHeader_StaysAtTheTop_HoweverFarTheTranscriptIsScrolled()
+    {
+        _backend.Snap = new WebSnapshot(Notices(3), [], State(), WebUiText.Words);
+        if (await SignedInAsync("/") is not { } page)
+        {
+            return;
+        }
+
+        // A short page: nothing to scroll, the footer at the window's bottom.
+        await page.WaitAsync("document.querySelectorAll('.entry.notice').length === 3", "three lines");
+        Assert.Equal(0, (await page.EvalAsync(MostScroll)).GetInt32());
+        await PinnedAtAsync(page, "0");
+
+        _backend.Snap = new WebSnapshot(Notices(120), [], State(), WebUiText.Words);
+        await page.GoAsync(Root);
+        await page.WaitAsync("document.querySelectorAll('.entry.notice').length === 120", "a long transcript");
+        await page.WaitAsync("document.getElementById('to-bottom').classList.contains('hidden')", "at the bottom");
+        Assert.True((await page.EvalAsync(MostScroll + " > 2 * window.innerHeight")).GetBoolean(), "over two screens to scroll");
+        await PinnedAtAsync(page, MostScroll);
+        await PinnedAtAsync(page, "Math.floor(" + MostScroll + " / 2)");
+        await PinnedAtAsync(page, "0");
+    }
+
+    /// <summary>
+    /// A block folding by itself behind the header moves the view by as much (2026-12-23): what is above the view is above the header's lower
+    /// edge, no longer above the window's.
+    /// </summary>
+    [WindowsFact]
+    public async Task ABlockFoldingBehindTheHeader_KeepsTheReadingPlace()
+    {
+        _backend.Snap = new WebSnapshot(Notices(120), [], State(), WebUiText.Words);
+        if (await SignedInAsync("/") is not { } page)
+        {
+            return;
+        }
+
+        await page.WaitAsync("document.querySelectorAll('.entry.notice').length === 120", "a long transcript");
+        await page.WaitAsync("document.getElementById('to-bottom').classList.contains('hidden')", "at the bottom");
+
+        // Line 40 a tall block whose top stands 10 px down, behind the header; it folds, and line 45 stays where it was. The browser's own
+        // anchoring is off, as Safari has none.
+        await page.EvalAsync("document.documentElement.style.overflowAnchor = 'none'; window.tall = document.querySelectorAll('.entry.notice')[39]; tall.style.height = '80px'; window.scrollBy({ top: tall.getBoundingClientRect().top - 10, behavior: 'instant' })");
+        await page.WaitAsync("Math.abs(tall.getBoundingClientRect().top - 10) < 2", "the block behind the header");
+        double before = (await page.EvalAsync("document.querySelectorAll('.entry.notice')[44].getBoundingClientRect().top")).GetDouble();
+        await page.EvalAsync("keepPlace(tall, () => { tall.style.height = '30px'; })");
+        double after = (await page.EvalAsync("document.querySelectorAll('.entry.notice')[44].getBoundingClientRect().top")).GetDouble();
+        Assert.InRange(after - before, -1.5, 1.5);
+    }
+
     [WindowsFact]
     public async Task TheKeyboardsInset_IsWhatTheViewportLosesAtTheBottom()
     {

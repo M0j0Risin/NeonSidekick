@@ -12,11 +12,13 @@ namespace NeonSidekick.App;
 /// ask on the pane (<see cref="AnswerLearnAsksAsync"/>) — Keep, View, Discard — while the reflection waits. Under a reply or a botchat the
 /// ask waits for the idle line. A reflection cancelled while it waits (Ctrl+L, the 🧠's double-click, a pause for a turn, the exit) takes
 /// its ask with it; one paused and run again asks again. Without the pane there is no one to ask: the write is declined at once.
+/// Since 2026-12-23 (the user's ask) a row under Keep, <i>Always allow new skills</i> or <i>Always allow edits</i>, keeps the write and takes
+/// its kind out of the setting (<see cref="AllowAlways"/>), on the pane and on the page.
 /// </summary>
 internal sealed partial class ChatScreen
 {
-    /// <summary>One reflection write waiting for the user: what it would write, and the answer the reflection awaits.</summary>
-    private sealed record LearnAsk(SkillProposal Proposal, TaskCompletionSource<bool> Answer)
+    /// <summary>One reflection write waiting for the user: what it would write, the profile's skills folder it was decided under, and the answer the reflection awaits.</summary>
+    private sealed record LearnAsk(SkillProposal Proposal, string Profile, TaskCompletionSource<bool> Answer)
     {
         /// <summary>The same ask on the Web UI's page (2026-10-14): whichever side claims it first answers.</summary>
         public WebUi.WebAskHandle? Web { get; init; }
@@ -31,8 +33,26 @@ internal sealed partial class ChatScreen
     /// <summary>Whether a reflection waits for your Keep / View / Discard (2026-11-30): the lower rule's 🧠 without its spinner then.</summary>
     private bool LearnWaitsForAnswer => Volatile.Read(ref _learnAsksOpen) > 0;
 
-    /// <summary>The ask's three rows, Keep first. Pinned.</summary>
+    /// <summary>The ask's three rows, Keep first; the reflection's own fourth (<see cref="LearnAlwaysLabel"/>) stands under Keep. Pinned.</summary>
     public static readonly IReadOnlyList<string> LearnAskRows = ["Keep", "View", "Discard"];
+
+    /// <summary>The Always row and the page's button (2026-12-23, the user's ask), by the kind the ask is about. Pinned.</summary>
+    public static string LearnAlwaysLabel(SkillChangeKind kind) => kind == SkillChangeKind.New ? "Always allow new skills" : "Always allow edits";
+
+    /// <summary>The setting's change, dim after the Always row's label: <c>Confirm mode: all → edit</c>. Pinned.</summary>
+    public static string LearnAlwaysNote(ReflectionConfirmScope from, SkillChangeKind kind) =>
+        "Confirm mode: " + ReflectionConfirmMode.Name(from) + " → " + ReflectionConfirmMode.Name(ReflectionConfirmMode.Without(from, kind));
+
+    /// <summary>The notice once Always changed the setting, by the mode it leaves. Pinned.</summary>
+    public static string LearnAlwaysNotice(ReflectionConfirmScope left) => "(" + LearnGlyph + left switch
+    {
+        ReflectionConfirmScope.Edit => "new skills are now kept without asking; edits still ask: Confirm mode is edit)",
+        ReflectionConfirmScope.New => "edits are now kept without asking; new skills still ask: Confirm mode is new)",
+        _ => "reflections no longer ask: Confirm mode is " + ReflectionConfirmMode.Name(left) + ")",
+    };
+
+    /// <summary>The notice when the profile changed while an Always waited: the write is kept, another profile's setting is not touched. Pinned.</summary>
+    public const string LearnAlwaysOtherProfileNotice = "(" + LearnGlyph + "kept this one; Confirm mode is unchanged: the profile changed while it waited)";
 
     /// <summary>The ask's keys. Pinned.</summary>
     public const string LearnAskKeys = "Enter = choose · Esc = discard";
@@ -113,12 +133,15 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The editor's ask for a reflection decided under <paramref name="scope"/>: null for <see cref="ReflectionConfirmScope.None"/> (no ask
     /// at all), else yes at once for a kind the scope leaves be, no at once without the pane, and otherwise the user's answer at the idle
-    /// line, awaited under the reflection's token (its cancel withdraws the ask).
+    /// line, awaited under the reflection's token (its cancel withdraws the ask). Since 2026-12-23 the setting as it stands counts too, while
+    /// <paramref name="profile"/> (the decision's skills folder) is still the loaded profile's: a kind allowed since (an Always, <c>/skills</c>)
+    /// is written unasked by a reflection that waited in the slot. It only narrows, so a mode made stricter meanwhile adds no ask.
     /// </summary>
-    private Func<SkillProposal, CancellationToken, Task<bool>>? LearnConfirm(ReflectionConfirmScope scope) =>
+    private Func<SkillProposal, CancellationToken, Task<bool>>? LearnConfirm(ReflectionConfirmScope scope, string profile) =>
         scope == ReflectionConfirmScope.None ? null : async (proposal, cancellationToken) =>
         {
-            if (!ReflectionConfirmMode.Asks(scope, proposal.Kind))
+            if (!ReflectionConfirmMode.Asks(scope, proposal.Kind)
+                || (IsLoadedProfile(profile) && !ReflectionConfirmMode.Asks(ReflectionConfirmMode.Resolve(_settings.Current), proposal.Kind)))
             {
                 return true;
             }
@@ -132,13 +155,26 @@ internal sealed partial class ChatScreen
             // The Web UI's page asks at once (2026-10-14), even before the idle line reaches it: Keep or Discard. Since 2026-10-17 (the user's
             // question: on a phone the whole proposal, an update's SKILL.md and all, pushed the buttons far down) the summary is the body, as
             // the PC's caption, and the proposal sits folded under the buttons behind View, the PC's own word.
-            var web = _webUi.Asks.Open(new WebUi.WebAskSpec("learn", LearnAskTitle(proposal),
-                [new WebUi.WebChoice("keep", LearnAskRows[0]), new WebUi.WebChoice("discard", LearnAskRows[2])],
+            var choices = new List<WebUi.WebChoice> { new("keep", LearnAskRows[0]), new("discard", LearnAskRows[2]) };
+            if (LearnAlwaysFrom(proposal, profile) is not null)
+            {
+                choices.Insert(1, new WebUi.WebChoice(LearnAlwaysChoice, LearnAlwaysLabel(proposal.Kind)));
+            }
+
+            var web = _webUi.Asks.Open(new WebUi.WebAskSpec("learn", LearnAskTitle(proposal), choices,
                 Body: LearnAskCaption(proposal), Detail: LearnAskDetail(proposal), DetailLabel: LearnAskRows[1]));
-            var ask = new LearnAsk(proposal, new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously)) { Web = web };
+            var ask = new LearnAsk(proposal, profile, new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously)) { Web = web };
             _ = web.Answered.ContinueWith(answered =>
             {
-                if (answered.IsCompletedSuccessfully && ask.Answer.TrySetResult(answered.Result.Choice == "keep"))
+                bool always = answered.IsCompletedSuccessfully && answered.Result.Choice == LearnAlwaysChoice;
+                if (always && !ask.Answer.Task.IsCompleted)
+                {
+                    // Off the screen's task: into the learned line's own queue, ahead of it, never straight to the transcript.
+                    _learnNotices.Enqueue(AllowAlways(proposal, profile));
+                    SignalAlert();
+                }
+
+                if (answered.IsCompletedSuccessfully && ask.Answer.TrySetResult(always || answered.Result.Choice == "keep"))
                 {
                     string said = web.Describe(answered.Result);
                     DiagnosticLog.Info(WebUiCategory, WebUi.WebUiText.AnsweredLogLine(web.Spec.Title, said, web.Remote));
@@ -161,12 +197,50 @@ internal sealed partial class ChatScreen
             }
         };
 
+    /// <summary>The page's id for the Always button.</summary>
+    private const string LearnAlwaysChoice = "always";
+
+    /// <summary>Whether <paramref name="profile"/>, a reflection's skills folder, is the loaded profile's: a profile switch leaves a waiting reflection its own.</summary>
+    private bool IsLoadedProfile(string profile) => string.Equals(_settings.SkillsView.ProfileSkills, profile, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The mode an Always on <paramref name="proposal"/> would change, or null where it has nothing to change and is not offered: another
+    /// profile's reflection, or a mode that no longer asks for the kind.
+    /// </summary>
+    private ReflectionConfirmScope? LearnAlwaysFrom(SkillProposal proposal, string profile) =>
+        IsLoadedProfile(profile) && ReflectionConfirmMode.Resolve(_settings.Current) is var now && ReflectionConfirmMode.Asks(now, proposal.Kind) ? now : null;
+
+    /// <summary>
+    /// Always, from either side (2026-12-23, the user's ask): <paramref name="proposal"/>'s kind out of <c>Reflection › Confirm mode</c>, saved,
+    /// and the notice to show. Called before the ask is answered, so the notice stands above <c>learned</c>. Thread-safe.
+    /// </summary>
+    private string AllowAlways(SkillProposal proposal, string profile)
+    {
+        var left = ReflectionConfirmMode.Without(ReflectionConfirmMode.Resolve(_settings.Current), proposal.Kind);
+        bool saved = false;
+        if (IsLoadedProfile(profile))
+        {
+            _settings.Update(d =>
+            {
+                // Asked again under the settings' own lock: a profile switch in between must not get this profile's answer.
+                if (IsLoadedProfile(profile))
+                {
+                    d.ReflectionConfirmMode = ReflectionConfirmMode.Name(left);
+                    saved = true;
+                }
+            });
+        }
+
+        return saved ? LearnAlwaysNotice(left) : LearnAlwaysOtherProfileNotice;
+    }
+
     /// <summary>The ask's pane closed under the user because the reflection was cancelled meanwhile (2026-10-13, the code review). Pinned.</summary>
     public const string LearnAskWithdrawnNotice = "(" + LearnGlyph + "the reflection was canceled: nothing was written)";
 
     /// <summary>
-    /// The loop top's turn for the asks (2026-10-12): each waiting one on the pane — its title, the summary as caption, Keep / View / Discard;
-    /// View shows the proposal whole on the info pane and comes back; ESC is Discard. One the reflection withdrew meanwhile is skipped.
+    /// The loop top's turn for the asks (2026-10-12): each waiting one on the pane — its title, the summary as caption, Keep / Always allow …
+    /// (2026-12-23, <see cref="LearnAlwaysFrom"/>) / View / Discard; View shows the proposal whole on the info pane and comes back; ESC is
+    /// Discard. One the reflection withdrew meanwhile is skipped.
     /// </summary>
     private async Task AnswerLearnAsksAsync(CancellationToken cancellationToken)
     {
@@ -177,7 +251,7 @@ internal sealed partial class ChatScreen
                 continue;   // withdrawn: the reflection was cancelled while it waited
             }
 
-            bool keep = false;
+            var answer = KeepAnswer.Discard;
             // The pane goes with the ask (2026-10-13, the code review): a reflection cancelled while it waits (a reconnect, Ctrl+L) closes it
             // and says nothing was written, rather than leave a Keep that would be dropped.
             using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -195,7 +269,10 @@ internal sealed partial class ChatScreen
             try
             {
                 // The one Keep · View · Discard pane (2026-12-13: shared with command_editor's ask), which closes itself on the way out.
-                keep = await KeepViewDiscardAsync(LearnAskTitle(ask.Proposal), LearnAskCaption(ask.Proposal), LearnAskDetail(ask.Proposal), withdrawn.Token).ConfigureAwait(false);
+                string? always = LearnAlwaysFrom(ask.Proposal, ask.Profile) is { } from
+                    ? LearnAlwaysLabel(ask.Proposal.Kind) + "  " + Theme.DimMarkup(LearnAlwaysNote(from, ask.Proposal.Kind))
+                    : null;
+                answer = await KeepViewDiscardAsync(LearnAskTitle(ask.Proposal), LearnAskCaption(ask.Proposal), LearnAskDetail(ask.Proposal), withdrawn.Token, always).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
@@ -207,7 +284,12 @@ internal sealed partial class ChatScreen
                 // by its own continuation.
                 if (ask.Web is not { } web || web.TryClaim(WebUi.AskSource.Pc) || web.Winner == WebUi.AskSource.Pc)
                 {
-                    if (!ask.Answer.TrySetResult(keep) && ask.Answer.Task.IsCanceled && !cancellationToken.IsCancellationRequested)
+                    if (answer == KeepAnswer.Always && !ask.Answer.Task.IsCompleted)
+                    {
+                        _transcript.Notice(AllowAlways(ask.Proposal, ask.Profile));
+                    }
+
+                    if (!ask.Answer.TrySetResult(answer != KeepAnswer.Discard) && ask.Answer.Task.IsCanceled && !cancellationToken.IsCancellationRequested)
                     {
                         _transcript.Notice(LearnAskWithdrawnNotice);
                     }

@@ -129,6 +129,30 @@ public sealed class CompletionReviewTests
         Assert.DoesNotContain("diff branch", Texts(AuditCommand.Complete("diff ", null, _ => [])));
     }
 
+    /// <summary>The focus words still offered after <paramref name="head"/>, without the head.</summary>
+    private static List<string> FocusAfter(string head) =>
+        [.. Texts(AuditCommand.Complete(head, null, _ => ["src/"])).Select(t => t[head.Length..]).Where(t => t == AuditFocus.AllWord || AuditFocus.Parse(t) is not null)];
+
+    /// <summary>Later on 2026-12-23 (the user's calls): <c>all</c> covers the five, and would cancel one just named, so each hides the other.</summary>
+    [Fact]
+    public void Audit_AllAndTheFocusWords_HideEachOther()
+    {
+        string[] every = [.. AuditFocus.Dimensions, AuditFocus.AllWord];
+        Assert.Equal(every, FocusAfter(""));
+        Assert.Empty(FocusAfter("all "));
+        Assert.Empty(FocusAfter("ALL "));
+        Assert.Equal(["correctness", "performance", "maintainability", "tests"], FocusAfter("security "));
+        Assert.Equal(["correctness", "performance", "maintainability"], FocusAfter("Security model tests "));
+        Assert.Empty(FocusAfter("security correctness performance maintainability tests "));
+        Assert.Equal(every, FocusAfter("commit all "));   // the revision, not the focus
+        Assert.Equal(every, FocusAfter("model advisor "));   // a refused line has no focus: Enter says why
+
+        var after = Texts(AuditCommand.Complete("all ", null, _ => ["src/"])).ToList();
+        Assert.Contains("all model", after);
+        Assert.Contains("all diff", after);
+        Assert.Contains("all src/", after);
+    }
+
     [Fact]
     public void YouTube_Docker_Commands_Hf_EachOnce()
     {

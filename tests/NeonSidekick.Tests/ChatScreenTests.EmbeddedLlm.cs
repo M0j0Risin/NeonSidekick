@@ -74,7 +74,7 @@ public partial class ChatScreenTests
         _geometry = new ScreenGeometry(() => null, () => 100);
     }
 
-    /// <summary>The keys from the input line to the catalog's Install of its first model: <c>/settings</c>, the Embedded tab, the <c>Embedded models</c> door, the model, Install.</summary>
+    /// <summary>The keys from the input line to the catalog's Install of its first model: <c>/settings</c>, the Embedded tab, the <c>Catalog</c> door, the model, Install.</summary>
     private static void InstallTheFirstModelFromTheCatalog(ScriptedInput input)
     {
         PushLine(input, "/settings");
@@ -104,6 +104,51 @@ public partial class ChatScreenTests
         Assert.Equal([model.Id], embedded.Starts);
         Assert.Contains(NoticeGlyphs.Llm + EmbeddedLlmText.Installed(model), output);
         Assert.Equal(model.Id, _settings.Current.LlmModel);
+    }
+
+    /// <summary>
+    /// <c>/catalog</c> (2026-12-23, the user's ask) opens the list alone, under its place's title, and one Esc is back at the input line: the
+    /// <c>/exit</c> after it is typed there.
+    /// </summary>
+    [Fact]
+    public async Task Catalog_OpensTheListAlone_AndOneEscIsTheChat()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        UsePane();
+        UseEmbedded(new FakeEmbeddedLlm());
+        var input = new ScriptedInput();
+        PushLine(input, "/catalog");
+        input.Push(Keys.Escape);
+        PushLine(input, "/exit");
+
+        string output = await RunAsync(input);
+
+        Assert.Contains(SettingsMenu.EmbeddedCatalogCrumb, output);
+        string hint = MenuFilter.HintBeforeEsc(MenuFilter.Closing(SettingsMenu.EmbeddedModelsKeys), "");
+        Assert.EndsWith("Esc = close", hint);
+        Assert.True(TextCells.Width(hint) <= InfoPane.HintCells, hint);
+        Assert.Contains(hint, output);
+        Assert.DoesNotContain("Esc = back", output);
+        Assert.Equal(MidTurnClass.Deferred, ChatScreen.MidTurnPolicy(SlashCommand.Catalog, hasArgs: false));   // under a reply it waits, as /server
+    }
+
+    [Fact]
+    public async Task Catalog_UseNow_SwitchesToTheInstalledModel()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        UsePane();
+        var embedded = UseEmbedded(new FakeEmbeddedLlm().Installed("gemma-4-e2b"));
+        var input = new ScriptedInput();
+        PushLine(input, "/catalog");
+        input.Push("gemma 4 e2b".Select(Keys.Char).ToArray());   // typing filters
+        input.Push(Keys.Enter, Keys.Enter);                       // its page, Use now
+        PushLine(input, "/exit");
+
+        await RunAsync(input);
+
+        Assert.Equal(["gemma-4-e2b"], embedded.Starts);
+        Assert.Empty(embedded.Installs);
+        Assert.Equal("gemma-4-e2b", _settings.Current.LlmModel);
     }
 
     /// <summary>

@@ -34,6 +34,27 @@ public sealed partial class WebUiPageTests
         return page;
     }
 
+    /// <summary>The shared header stays on a page without the chat's script too (2026-12-23): a list of three screens, scrolled to its end.</summary>
+    [WindowsFact]
+    public async Task Shopping_TheHeader_StaysAtTheTopOfALongList()
+    {
+        _backend.List = new WebShopping("Shopping list: 90 items to get.", null, [new WebShopGroup("Unplaced", [.. Enumerable.Range(1, 90).Select(i => ShopLine(i, "Item " + i))])], "Ticked", [], "(guess)", "tag")
+        {
+            Writable = true,
+            AnyOpen = true,
+            Words = WebUiText.ShopWords,
+        };
+        if (await SignedInAsync("/shopping") is not { } page)
+        {
+            return;
+        }
+
+        await page.WaitAsync("document.querySelectorAll('.shop-row').length === 90", "the list");
+        await page.EvalAsync("window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })");
+        await page.WaitAsync("window.scrollY > 2 * window.innerHeight", "over two screens down");
+        Assert.Equal(0, (await page.EvalAsync("Math.round(document.querySelector('header.top').getBoundingClientRect().top)")).GetInt32());
+    }
+
     private static async Task OpenMilkAsync(HeadlessPage page)
     {
         await page.EvalAsync("document.querySelector('.shop-row .shop-more').click()");

@@ -115,15 +115,15 @@ public static class WebUiText
     /// <summary>The <c>/webui</c> pane's copy button (later on 2026-10-15, the user's ask): the shown tab's link to the clipboard.</summary>
     public const char CopyKey = 'c';
 
-    public const string CopyWord = "copy link";
+    public const string CopyWord = "copy";   // "copy link" until 2026-12-23: on the Set up HTTPS tab it copies the command
 
     public const string CopyButton = "⧉  copy";   // the glyphs 2026-12-18, the user's ask: bare words read as more address tabs; two blanks, the glyph draws wide (as /hf's)
 
-    /// <summary>The pane's hint under the link: a double-click on it, or on the QR code (2026-10-20), opens it here.</summary>
-    public const string LinkOpenHint = "Double-click the link or the QR code to open it on this PC; c copies it.";
+    /// <summary>The pane's hint under the link: a double-click on it, or on the QR code (2026-10-20), opens it here. The key as the pane takes it since 2026-12-23 (a bare c starts a find).</summary>
+    public const string LinkOpenHint = "Double-click the link or the QR code to open it on this PC. Alt+C copies the link.";
 
     /// <summary>The <c>localhost</c> tab's, which has no QR code (2026-11-08, the user's call: a phone that scans it opens its own localhost). Pinned.</summary>
-    public const string LinkOnlyOpenHint = "Double-click the link to open it on this PC; c copies it.";
+    public const string LinkOnlyOpenHint = "Double-click the link to open it on this PC. Alt+C copies the link.";
 
     /// <summary><c>/webui copy</c> with nothing serving. Pinned.</summary>
     public const string NoLinkError = "/webui copy: the Web UI is not serving, so there is no link (/webui on).";
@@ -157,16 +157,29 @@ public static class WebUiText
 
     /// <summary>
     /// After the reach line under <c>local</c> with no HTTPS address and no Serve hint (2026-11-08, the default since that day): how a phone gets in.
-    /// Names the settings, not the pane's keys (it rides the no-pane notices too), and claims nothing of who reaches it, which Serve may change
-    /// unseen (review P1-4, P2-6, P3-1, P3-6). Pinned.
+    /// Names the settings, not the pane's keys (the no-pane notices' alone since 2026-12-23: the pane has <see cref="LocalPaneNote"/>), and claims
+    /// nothing of who reaches it, which Serve may change unseen (review P1-4, P2-6, P3-1, P3-6). Serve alone is enough where its address is found,
+    /// so the setting is pointed at, not asked for. Pinned.
     /// </summary>
-    public const string LocalOnlyNote = "A phone needs Web UI › Reach lan, or Tailscale Serve and Web UI › HTTPS address (/settings › Client › Web UI).";
+    public const string LocalOnlyNote = "A phone needs Web UI › Reach lan, or Tailscale Serve (see Web UI › HTTPS address), both in /settings › Client › Web UI.";
+
+    /// <summary><see cref="LocalOnlyNote"/> on the pane (2026-12-23), by its own key. Pinned.</summary>
+    public const string LocalPaneNote = "On a phone: Alt+L opens it to your home network.";
+
+    /// <summary>After <see cref="LocalPaneNote"/> while the Set up HTTPS tab is there. Pinned.</summary>
+    public const string LocalSetupPointer = " The Set up HTTPS tab does more: away from home, and the microphone.";
+
+    /// <summary>Under <c>lan</c> while the Set up HTTPS tab is there (2026-12-23): what HTTPS adds. Pinned.</summary>
+    public const string LanSetupPointer = "For the microphone, or to use it away from home, see the Set up HTTPS tab.";
+
+    /// <summary><see cref="LanSetupPointer"/> beside a Tailscale tab, which works away from home already. Pinned.</summary>
+    public const string TailnetSetupPointer = "For the microphone, see the Set up HTTPS tab.";
 
     /// <summary>Above the <c>localhost</c> link, in place of the scan hint (2026-11-08, review P1-5: the tab has no QR code). Pinned.</summary>
     public const string LocalLinkHint = "Open the link below in a browser on this computer. It signs the browser in and leaves the address bar at once.";
 
     /// <summary>Under the <c>localhost</c> link, <see cref="TokenWarning"/> without the code its tab doesn't show (2026-11-08, review P2-1). Pinned.</summary>
-    public const string LinkTokenWarning = "The link holds the token: anyone who sees it can sign in. /webui reset makes a new one.";
+    public const string LinkTokenWarning = "The link holds the token: anyone who sees it can sign in. Alt+R makes a new one.";
 
     /// <summary>
     /// Whether the HTTPS link is a one-time one (2026-11-02, review P12-5, the user's call): a public (Funnel) address under <c>local</c>, which
@@ -176,6 +189,9 @@ public static class WebUiText
 
     /// <summary>Under a one-time HTTPS link, in place of <see cref="TokenWarning"/> (2026-11-02, review P12-5). Pinned.</summary>
     public const string OnceLinkNote = "Open to the internet, so this link signs in once, within a minute; /webui shows a fresh one.";
+
+    /// <summary><see cref="OnceLinkNote"/> on the pane (2026-12-23), where <c>/webui</c> can't be typed: Alt+C mints a link of its own. Pinned.</summary>
+    public const string OnceLinkPaneNote = "Open to the internet, so this link signs in once, within a minute. Alt+C copies a fresh one.";
 
     /// <summary><c>/webui copy</c> of a one-time HTTPS link (2026-11-02, review P12-5): its own, not the pane's. Pinned.</summary>
     public const string OnceCopiedNotice = "(" + Glyph + "a one-time sign-in link is on the clipboard: it signs in once, within a minute)";
@@ -278,18 +294,21 @@ public static class WebUiText
     /// <summary>
     /// The pane's first lines: on or off, the port, the reach. Under <c>local</c> with an HTTPS address the reach says so (2026-10-31: the tab
     /// beside it reaches the tailnet); <paramref name="serveHint"/> (<see cref="WebUiHttpsState.ServeHint"/>) ends them, a line per <c>\n</c>.
-    /// <paramref name="problem"/> is why a start failed (2026-12-18).
+    /// <paramref name="problem"/> is why a start failed (2026-12-18). Since 2026-12-23 (the user: some hints were outright wrong)
+    /// <paramref name="pane"/> names the pane's own keys, since no command can be typed while it is open; <paramref name="setup"/> whether the
+    /// Set up HTTPS tab is there to point at, <paramref name="tailnet"/> whether a Tailscale tab is.
     /// </summary>
-    public static IReadOnlyList<string> StatusLines(bool on, bool serving, int port, WebUiAudience audience, WebUiHttps? https = null, string? serveHint = null, WebUiPortProblem problem = WebUiPortProblem.None)
+    public static IReadOnlyList<string> StatusLines(bool on, bool serving, int port, WebUiAudience audience, WebUiHttps? https = null, string? serveHint = null, WebUiPortProblem problem = WebUiPortProblem.None,
+        bool pane = false, bool setup = false, bool tailnet = false)
     {
         var lines = new List<string>
         {
-            "Web UI: " + (on ? serving ? "on" : "on, not serving" + (NotServingWhy(port, problem) is { } why ? ": " + why : " yet") : "off (/webui on, or /settings › Client › Web UI)"),
+            "Web UI: " + (on ? serving ? "on" : "on, not serving" + (NotServingWhy(port, problem) is { } why ? ": " + why : " yet") : pane ? "off (Alt+E turns it on)" : "off (/webui on, or /settings › Client › Web UI)"),
             "Port: " + port.ToString(CultureInfo.InvariantCulture),
             "Reach: " + WebUiReach.Name(audience) + " — " + WebUiReach.Describe(WebUiReach.Name(audience))
                 + (audience == WebUiAudience.Local && https is not null ? LocalPlusHttps : ""),
         };
-        if (serving && audience == WebUiAudience.Local && https is null && string.IsNullOrEmpty(serveHint))
+        if (!pane && serving && audience == WebUiAudience.Local && https is null && string.IsNullOrEmpty(serveHint))
         {
             // 2026-11-08: local is the default, so a first-time user learns how a phone gets in; Serve's own hint speaks instead (review P3-1).
             lines.Add(LocalOnlyNote);
@@ -298,6 +317,19 @@ public static class WebUiText
         if (!string.IsNullOrEmpty(serveHint))
         {
             lines.AddRange(serveHint.Split('\n'));
+        }
+
+        // The pane's own pointers (2026-12-23), under Serve's hint: how a phone gets in, and what the tab beside adds.
+        if (pane && serving && https is null)
+        {
+            if (audience == WebUiAudience.Local)
+            {
+                lines.Add(LocalPaneNote + (setup ? LocalSetupPointer : ""));
+            }
+            else if (setup)
+            {
+                lines.Add(tailnet ? TailnetSetupPointer : LanSetupPointer);
+            }
         }
 
         return lines;
@@ -361,6 +393,87 @@ public static class WebUiText
 
     /// <summary>Serve couldn't be asked (2026-11-01, the review's P6-1): the kind, never a body. Pinned.</summary>
     public static string ServeAskFailedHint(string failure) => "Tailscale Serve couldn't be asked (" + failure + "): no HTTPS tab.";
+
+    // ── The Set up HTTPS tab (2026-12-23, the user's ask: how to set up Tailscale, or HTTPS in it, in the pane) ──
+
+    /// <summary>The tab's title, after the address tabs. Pinned.</summary>
+    public const string SetupTabTitle = "Set up HTTPS";
+
+    /// <summary>Tailscale's own download page: the only address the tab opens.</summary>
+    public const string TailscaleDownloadUrl = "https://tailscale.com/download";
+
+    /// <summary>The check button's key: k, since c is copy's.</summary>
+    public const char CheckKey = 'k';
+
+    /// <summary>What the pane's hint calls the check button. Pinned.</summary>
+    public const string CheckWord = "check";
+
+    /// <summary>The check button on <c>/webui</c>'s strip, there with the setup tab: Tailscale asked again. Pinned.</summary>
+    public const string CheckButton = "↻ check";
+
+    /// <summary>The setup tab's command copied. Pinned.</summary>
+    public const string SetupCopiedNotice = "(" + Glyph + "the command is on the clipboard: run it in a terminal)";
+
+    /// <summary>The serve command the tab shows and copies: <see cref="ServeCommand"/> on <paramref name="servePort"/>, or with a blank to fill in when no suggested port is free.</summary>
+    public static string SetupCommand(int? servePort, int port) =>
+        servePort is { } free ? ServeCommand(free, port) : "tailscale serve --bg --https=<port> " + port.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The Set up HTTPS tab (2026-12-23, the mockups the user agreed to): always the same five steps, ticked and pointed at as
+    /// <paramref name="state"/> says; the phone's step never, since the app can't tell. The app shows and copies the command and never runs it.
+    /// <paramref name="mac"/> says "this Mac" and where the Mac app keeps its command. Pinned.
+    /// </summary>
+    public static string SetupTabText(TailscaleSetup state, int? servePort, int port, bool mac)
+    {
+        string here = mac ? "this Mac" : "this PC";
+        int next = state switch
+        {
+            TailscaleSetup.Unknown => 0,
+            TailscaleSetup.NotInstalled => 1,
+            TailscaleSetup.NotConnected => 2,
+            _ => 4,
+        };
+        string Mark(int step) => (step == next ? "→ " : step < next && step != 3 ? "✓ " : "  ") + step.ToString(CultureInfo.InvariantCulture) + ". ";
+        var lines = new List<string>
+        {
+            "HTTPS through Tailscale: use the page at home or away, with the microphone.",
+            "Only devices on your own Tailscale network can reach it.",
+            "",
+            Mark(1) + "Install Tailscale on " + here + (state is TailscaleSetup.NotInstalled or TailscaleSetup.Unknown ? ": " + TailscaleDownloadUrl : "."),
+            Mark(2) + "Open Tailscale on " + here + ", and sign in or connect.",
+            Mark(3) + "Install Tailscale on your phone, and sign in with the same account.",
+            Mark(4) + "Run this in a terminal on " + here + " (Alt+C copies it):",
+            "",
+            "         " + SetupCommand(servePort, port),
+            "",
+        };
+        if (servePort is null)
+        {
+            lines.Add("     Pick a free port for <port>.");
+        }
+
+        if (state == TailscaleSetup.Unknown && mac)
+        {
+            lines.Add("     If tailscale isn't found, use /Applications/Tailscale.app/Contents/MacOS/Tailscale instead.");
+        }
+
+        if (state != TailscaleSetup.HttpsOn)
+        {
+            lines.Add(state == TailscaleSetup.HttpsOff ? "     It prints a link: open it and allow HTTPS." : "     If it prints a link, open it and allow HTTPS.");
+        }
+
+        lines.Add(Mark(5) + (state == TailscaleSetup.Unknown
+            ? "Run tailscale serve status, and type its https address into HTTPS address in /settings › Client › Web UI."
+            : "Press Alt+K. An HTTPS tab with its own QR code appears."));
+        lines.Add("");
+        lines.Add("Use serve, not funnel: funnel opens the page to the whole internet.");
+        if (state != TailscaleSetup.HttpsOn)
+        {
+            lines.Add("Allowing HTTPS puts " + here + "'s name in a public certificate log.");
+        }
+
+        return string.Join("\n", lines);
+    }
 
     /// <summary>A saved <i>Web UI › HTTPS address</i> that is neither a word nor an address (2026-11-01, the review's P4-3). Never echoes it. Pinned.</summary>
     public const string HttpsSettingBrokenHint = "Web UI › HTTPS address isn't auto, off or an https address: detecting instead.";
@@ -456,7 +569,7 @@ public static class WebUiText
     }
 
     /// <summary>Under the link: what holding it means. Pinned.</summary>
-    public const string TokenWarning = "The code and the link hold the token: anyone who sees them can sign in. /webui reset makes a new one.";
+    public const string TokenWarning = "The code and the link hold the token: anyone who sees them can sign in. Alt+R makes a new one.";
 
     /// <summary>The on/off button's key on <c>/webui</c>'s pane (2026-10-14, the user's ask: <c>📱 Web UI │ enabled │ lan │ …</c>).</summary>
     public const char EnabledKey = 'e';

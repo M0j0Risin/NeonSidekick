@@ -73,6 +73,32 @@ public sealed class ReflectionConfirmModeTests : IDisposable
         Assert.True(ReflectionConfirmMode.Asks(ReflectionConfirmScope.Edit, SkillChangeKind.Edit));
     }
 
+    /// <summary>The ask's Always row (2026-12-23): its kind stops asking, the other's asks stay; a kind already allowed changes nothing.</summary>
+    [Theory]
+    [InlineData(ReflectionConfirmScope.All, SkillChangeKind.New, ReflectionConfirmScope.Edit)]
+    [InlineData(ReflectionConfirmScope.New, SkillChangeKind.New, ReflectionConfirmScope.None)]
+    [InlineData(ReflectionConfirmScope.All, SkillChangeKind.Edit, ReflectionConfirmScope.New)]
+    [InlineData(ReflectionConfirmScope.Edit, SkillChangeKind.Edit, ReflectionConfirmScope.None)]
+    [InlineData(ReflectionConfirmScope.Edit, SkillChangeKind.New, ReflectionConfirmScope.Edit)]
+    [InlineData(ReflectionConfirmScope.New, SkillChangeKind.Edit, ReflectionConfirmScope.New)]
+    [InlineData(ReflectionConfirmScope.None, SkillChangeKind.New, ReflectionConfirmScope.None)]
+    public void Without_TakesTheKindOut(ReflectionConfirmScope scope, SkillChangeKind kind, ReflectionConfirmScope left)
+    {
+        Assert.Equal(left, ReflectionConfirmMode.Without(scope, kind));
+        Assert.False(ReflectionConfirmMode.Asks(left, kind));
+    }
+
+    [Fact]
+    public void Name_IsTheWordTryParseReads()
+    {
+        foreach (var scope in Enum.GetValues<ReflectionConfirmScope>())
+        {
+            Assert.Contains(ReflectionConfirmMode.Name(scope), ReflectionConfirmMode.Names);
+            Assert.True(ReflectionConfirmMode.TryParse(ReflectionConfirmMode.Name(scope), out var read));
+            Assert.Equal(scope, read);
+        }
+    }
+
     [Fact]
     public void Resolve_ReadsTheSavedWord_AndAnUnknownOne_WarnsAndUsesTheDefault()
     {
@@ -164,5 +190,13 @@ public sealed class ReflectionConfirmModeTests : IDisposable
         Assert.Equal("🧠 A reflection wants to change notes.md in skill “haiku”", NeonSidekick.App.ChatScreen.LearnAskTitle(new SkillProposal(SkillChangeKind.Edit, "write_file", "haiku", Path: "notes.md")));
         Assert.Equal("(🧠 discarded: the new skill 'haiku')", NeonSidekick.App.ChatScreen.LearnDeclinedNotice(new SkillEditResult(SkillEditOutcome.Declined, "haiku", SkillScope.Profile, Detail: "create")));
         Assert.Equal("(🧠 discarded: the change to skill 'haiku')", NeonSidekick.App.ChatScreen.LearnDeclinedNotice(new SkillEditResult(SkillEditOutcome.Declined, "haiku", SkillScope.Profile, Detail: "update")));
+        Assert.Equal("Always allow new skills", NeonSidekick.App.ChatScreen.LearnAlwaysLabel(SkillChangeKind.New));
+        Assert.Equal("Always allow edits", NeonSidekick.App.ChatScreen.LearnAlwaysLabel(SkillChangeKind.Edit));
+        Assert.Equal("Confirm mode: all → edit", NeonSidekick.App.ChatScreen.LearnAlwaysNote(ReflectionConfirmScope.All, SkillChangeKind.New));
+        Assert.Equal("Confirm mode: edit → none", NeonSidekick.App.ChatScreen.LearnAlwaysNote(ReflectionConfirmScope.Edit, SkillChangeKind.Edit));
+        Assert.Equal("(🧠 new skills are now kept without asking; edits still ask: Confirm mode is edit)", NeonSidekick.App.ChatScreen.LearnAlwaysNotice(ReflectionConfirmScope.Edit));
+        Assert.Equal("(🧠 edits are now kept without asking; new skills still ask: Confirm mode is new)", NeonSidekick.App.ChatScreen.LearnAlwaysNotice(ReflectionConfirmScope.New));
+        Assert.Equal("(🧠 reflections no longer ask: Confirm mode is none)", NeonSidekick.App.ChatScreen.LearnAlwaysNotice(ReflectionConfirmScope.None));
+        Assert.Equal("(🧠 kept this one; Confirm mode is unchanged: the profile changed while it waited)", NeonSidekick.App.ChatScreen.LearnAlwaysOtherProfileNotice);
     }
 }

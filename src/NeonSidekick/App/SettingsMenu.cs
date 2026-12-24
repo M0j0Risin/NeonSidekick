@@ -592,7 +592,7 @@ public enum SettingsField
     /// <summary>
     /// A picker: <c>single</c> / <c>parallel</c>, how the embedded models' files come down from Hugging Face
     /// (<see cref="Settings.AppSettingsData.EmbeddedHfDownloadType"/>, 2026-09-30, the user's ask). The Embedded tab's row
-    /// after Embedded models (after Embedded filter type until 2026-10-02, when that setting went, the user's call); no
+    /// after the embedded catalog (after Embedded filter type until 2026-10-02, when that setting went, the user's call); no
     /// reconnect (read as each download starts).
     /// </summary>
     EmbeddedHfDownloadType,
@@ -2445,7 +2445,7 @@ internal sealed partial class SettingsMenu
         return pending;
     }
 
-    /// <summary>The <c>Embedded models</c> row with no embedded model offered, or before the catalog is read. Pinned.</summary>
+    /// <summary>The <c>Embedded catalog</c> row with no embedded model offered, or before the catalog is read. Pinned.</summary>
     public const string EmbeddedModelsDoorLabel = "(Enter to install, use or remove)";
 
     /// <summary>
@@ -2454,7 +2454,13 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public const string EmbeddedContextFitLabel = "fit";
 
-    /// <summary>The catalog picker's title and keys (2026-09-29).</summary>
+    /// <summary>
+    /// The catalog's title (2026-12-23, the user's ask): <c>Settings › Local › Catalog</c>, the same from <c>/settings</c>, <c>/server</c>,
+    /// <c>/hf</c> and <c>/catalog</c>. Pinned.
+    /// </summary>
+    public static string EmbeddedCatalogCrumb => GroupCrumb(SettingsTab.Embedded) + " › " + RowName(SettingsField.EmbeddedModels, EmbeddedTabTitle);
+
+    /// <summary>The catalog picker's keys (2026-09-29).</summary>
     public const string EmbeddedModelsKeys = NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.CatalogKeys + " · Esc = back";   // no Enter = choose since 2026-12-09 (Item #15: 119 cells)
     public const string UseNowRow = "Use now";
     public const string BackRow = "Back";
@@ -3259,7 +3265,7 @@ internal sealed partial class SettingsMenu
         SettingsField.GeminiApiKey => "Gemini API key",
         SettingsField.OpenRouterApi => "OpenRouter API enabled",
         SettingsField.OpenRouterApiKey => "OpenRouter API key",
-        SettingsField.EmbeddedModels => "Embedded models",
+        SettingsField.EmbeddedModels => "Embedded catalog",   // "Embedded models" until 2026-12-23 (the user's ask, with /catalog): Catalog on its tab
         SettingsField.EmbeddedBackend => "Embedded backend",
         SettingsField.EmbeddedContextSize => "Embedded context length",
         SettingsField.EmbeddedGpuLayers => "Embedded GPU layers",
@@ -5144,7 +5150,7 @@ internal sealed partial class SettingsMenu
     /// are refused with <see cref="NotWhileReplyRunsNotice"/> on the status line (<see cref="RefusedMidTurn"/>),
     /// so the result never carries a flag the screen would act on mid-turn; the other rows edit as ever.
     /// <paramref name="open"/> (2026-09-30) starts on that row's tab with the cursor on it and runs its edit at once, as Enter
-    /// would: the app's start opens Embedded models so. ESC from the edit leaves the pane on the settings list at that row, unless
+    /// would: the app's start opens the embedded catalog so. ESC from the edit leaves the pane on the settings list at that row, unless
     /// <paramref name="only"/> (2026-11-23, <c>/advisor list</c>, the user's pick): the opened row alone, so when its edit ends the menu closes.
     /// </summary>
     public Task<SettingsChanges> ShowAsync(CancellationToken cancellationToken, bool midTurn, SettingsField? open = null, string? words = null, bool only = false) =>
@@ -5678,7 +5684,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The live value of the <c>Embedded models</c> row (<c>2 of 4 installed (9.4 GB)</c>) and the <c>Embedded backend</c> row
+    /// The live value of the <c>Embedded catalog</c> row (<c>2 of 4 installed (9.4 GB)</c>) and the <c>Embedded backend</c> row
     /// (<c>auto (cuda: NVIDIA driver 610.88)</c>), from <see cref="EmbeddedLlm"/>; null for every other row, or with none.
     /// </summary>
     private string? EmbeddedValue(SettingsField field, AppSettingsData saved)
@@ -10645,6 +10651,8 @@ internal sealed partial class SettingsMenu
     /// Alt+letter; the model in use is marked. Since 2026-12-10 (Items #8, #10, #12 and #13, the user's picks) the order is the control row (KV and
     /// VRAM budget │ the filter buttons, two rows when their widest titles don't fit, <see cref="ControlRowJoins"/>), a blank, the rows, a blank and the
     /// legend of what the shown rows carry (🤗 <c>hf</c> for your catalog's models, their column), ending with the GPU size.
+    /// Since 2026-12-23 (the user's asks, with <c>/catalog</c>) its title is <see cref="EmbeddedCatalogCrumb"/> from every door, and opened alone
+    /// (<c>/catalog</c>, <c>/hf</c>'s jump) its hint ends in <c>Esc = close</c>.
     /// </summary>
     internal async Task<bool> PickEmbeddedModelAsync(CancellationToken cancellationToken)
     {
@@ -10672,6 +10680,7 @@ internal sealed partial class SettingsMenu
         // The row marked in use (2026-12-09, Item #5, the user's pick): the running model, else the saved one.
         var marked = RunningContext?.Invoke() is { } runningNow ? NeonSidekick.EmbeddedLlm.EmbeddedModelCatalog.Find(runningNow.ModelId, embedded.Catalog) ?? inUse : inUse;
         string text = "";   // the typed filter (2026-12-09, Item #4), kept across a model's page and a button press
+        string keys = _openOnly ? MenuFilter.Closing(EmbeddedModelsKeys) : EmbeddedModelsKeys;
         while (true)
         {
             // Every row laid out over the whole catalog, so a filter does not move the columns.
@@ -10691,7 +10700,7 @@ internal sealed partial class SettingsMenu
             List<string> rows = shown.Count > 0 ? [.. shown.Select(i => labels[i])]
                 : text.Length > 0 ? [MenuFilter.NoMatchRow(text)] : [Theme.DimMarkup(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.NoFilterMatch)];
             int legendAt = block.Count + rows.Count;
-            var page = new MenuPage(Crumb(QualifiedName(SettingsField.EmbeddedModels)), [.. block, .. rows, .. legend], MenuFilter.HintBeforeEsc(EmbeddedModelsKeys, text))
+            var page = new MenuPage(EmbeddedCatalogCrumb, [.. block, .. rows, .. legend], MenuFilter.HintBeforeEsc(keys, text))
             {
                 Placeholder = shown.Count == 0,
                 Filter = paned ? text : null,
@@ -10757,7 +10766,7 @@ internal sealed partial class SettingsMenu
 
             // The model page (2026-12-09, Item #19): one page for the catalog and /hf; a model handed over or a jump closes the pane.
             var model = embedded.Catalog[cursor];
-            string CrumbOf(NeonSidekick.EmbeddedLlm.EmbeddedModel m) => Crumb(QualifiedName(SettingsField.EmbeddedModels)) + " › " + m.Display + " " + m.Quant;
+            string CrumbOf(NeonSidekick.EmbeddedLlm.EmbeddedModel m) => EmbeddedCatalogCrumb + " › " + m.Display + " " + m.Quant;
             var catalogBefore = embedded.Catalog;
             if (await ModelPageAsync(embedded, model, ModelPageView.Catalog, CrumbOf(model), cancellationToken,
                 fit: (marks.Fit, marks.Context is { } pageCell ? m => pageCell(EmbeddedCatalogRow(m)) : null), crumbOf: CrumbOf).ConfigureAwait(false) == ModelPageEnd.Closed)

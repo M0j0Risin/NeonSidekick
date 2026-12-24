@@ -48,7 +48,7 @@ internal sealed partial class LlmSession : IDisposable
     /// out. The screen's alone; headless keeps its own line. One line, no hint (later that day, the user's call). Pinned.
     /// </summary>
     public const string NoEmbeddedLine =
-        "LLM: no server set and no embedded model downloaded. Download one in /settings › Local › Embedded, set Model › Server, or add one in Saved servers.";
+        "LLM: no server set and no embedded model downloaded. Download one with /catalog, set Model › Server, or add one in Saved servers.";
 
     private readonly LlmEndpointProbe _probe;
     private readonly ContextLengthProbe _contextProbe;

@@ -635,7 +635,7 @@ public static class HfText
 
     /// <summary>The install started: where the model will show. Pinned.</summary>
     public static string InstallStarted(string name) =>
-        $"Installing {name}: /downloads shows it; once on disk it is in Settings › Local › Embedded models and /server.";
+        $"Installing {name}: /downloads shows it; once on disk it is in /catalog and /server.";
 
     /// <summary>⬇ install on a quant already on disk. Pinned.</summary>
     public const string InstallAlready = "already installed: Enter opens its page";

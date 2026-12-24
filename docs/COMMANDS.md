@@ -100,6 +100,7 @@ Elsewhere:
 | `/server [<url>\|embedded\|claude-code\|docker\|docker:<container>]` | Picks a server (your saved ones, the Anthropic, OpenAI, Gemini and OpenRouter APIs, Claude Code, embedded models, Docker containers) or sets one by URL, then the model and reasoning. A URL with no port is looked for on the usual ports. *⚙️ Manage servers…* ends the Endpoints list (add a server there), *📦 Manage catalog…* the Embedded list, *🐳 Manage LLM containers…* the Docker list (*Docker server containers*). A word picks that kind; Docker servers are Windows only. |
 | `/server kv` | Opens `/settings` › Local › Embedded on the *Embedded KV cache* row. |
 | `/model [<id>]` | Picks a model from the server's list, or sets one by id; on the embedded model, the installed ones. On Gemini and OpenRouter, the highlighted model's price and context window show under the list; on OpenRouter, buttons narrow it by maker, price, context, reasoning and pictures. |
+| `/catalog` | Opens the embedded models: install, use or remove one. |
 | `/hf` | Opens the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this PC. Browse and search only. |
 | `/hf <search>` | Opens it searched; see [Hugging Face search](#hugging-face-search). |
 | `/reasoning [none\|low\|medium\|high\|xhigh]` | Picks or sets the reasoning effort (*Model › Reasoning*). |
@@ -274,7 +275,7 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/youtube save [<id>\|<link>\|playlist]` | Saves the video playing, or the one named, to this profile's saved videos; a playlist's id or link saves the playlist, `playlist` the one playing. |
 | `/youtube list`, `/youtube list --clear` | The saved videos and playlists in a pane, in step with the Web UI's Video tab; `--clear` removes them all after a yes. |
 | `/youtube unsave <n>\|<id>\|<link>` | Removes one saved video or playlist. |
-| `/webui` | Shows the [Web UI](INTERFACE.md#web-ui), over a reply too: on or off, port, reach, buttons, and a tab per address with its sign-in link and, where a phone reaches it, a QR code. |
+| `/webui` | Shows the [Web UI](INTERFACE.md#web-ui), over a reply too: on or off, port, reach, buttons, and a tab per address with its sign-in link and, where a phone reaches it, a QR code. Its last tab sets up [HTTPS through Tailscale](INTERFACE.md#https-through-tailscale-serve). |
 | `/webui on\|off` | Turns the Web UI on or off for this profile, at once. |
 | `/webui copy` | Copies the first sign-in link (the HTTPS one, else Tailscale's, if any). It holds the token: paste it only where you trust. |
 | `/webui reset` | Makes a new sign-in token after a yes, signing out every browser. |

@@ -1,3 +1,5 @@
+using NeonSidekick.Settings;
+using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 using NeonSidekick.WebUi;
 
@@ -105,7 +107,8 @@ public partial class ChatScreenTests
         Assert.Contains(Once(1), output);
         Assert.Contains(Once(2), output);   // the third opening, after the first was used
         Assert.DoesNotContain(Once(4), output);
-        Assert.Contains(WebUiText.OnceLinkNote, output);
+        Assert.Contains(WebUiText.OnceLinkPaneNote, output);   // the pane's own words since 2026-12-23
+        Assert.DoesNotContain(WebUiText.OnceLinkNote, output);
         Assert.Equal(Once(3), Assert.Single(_copied));
         Assert.Contains(WebUiText.OnceCopiedNotice, output);
     }
@@ -167,7 +170,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync(input);
 
-        Assert.Contains(WebUiText.ServeNoRuleHint(AppSettingsDataDefaults.WebUiPort, 443), output);
+        Assert.Contains(WebUiText.ServeNoRuleHint(AppSettingsData.DefaultWebUiPort, 443), output);
         Assert.Contains("Tailscale Serve has no rule for port 8765: tailscale serve --bg 8765 adds one.", output);
         Assert.DoesNotContain(WebUiText.HttpsTabTitle + " · ", output);
     }
@@ -209,6 +212,155 @@ public partial class ChatScreenTests
 
         Assert.Contains("Reach: local — localhost only", output);
         Assert.DoesNotContain(WebUiText.LocalPlusHttps, output);   // not serving: no HTTPS address, typed or found
+    }
+
+    // ── The Set up HTTPS tab (2026-12-23, the user's ask) ──
+
+    /// <summary>How far Tailscale is, for the setup tab; null (the default) = can't tell, as off Windows.</summary>
+    private Func<TailscaleServeResult?, CancellationToken, Task<TailscaleSetup>>? _tailscaleSetup;
+
+    private Func<int> SetupAnswers(Func<TailscaleSetup> state)
+    {
+        int calls = 0;
+        _tailscaleSetup = (_, _) => { calls++; return Task.FromResult(state()); };
+        return () => calls;
+    }
+
+    /// <summary>The tab is after the addresses, never the one opened on; its steps follow the state, and Alt+C on it copies the command alone.</summary>
+    [Theory]
+    [InlineData(TailscaleSetup.NotInstalled)]
+    [InlineData(TailscaleSetup.NotConnected)]
+    [InlineData(TailscaleSetup.HttpsOff)]
+    [InlineData(TailscaleSetup.HttpsOn)]
+    public async Task TheSetupTab_ShowsTheStatesSteps_AndCopiesTheCommand(TailscaleSetup far)
+    {
+        HttpsReady();
+        ServeAnswers(_ => far is TailscaleSetup.HttpsOff or TailscaleSetup.HttpsOn ? new TailscaleServeResult(null, false, [], FreeServePort: 8443) : null);
+        SetupAnswers(() => far);
+        var input = WhenIdle(
+            i =>
+            {
+                PushLine(i, "/webui");
+                i.Push(Keys.Alt(WebUiText.CopyKey), Keys.Right, Keys.Alt(WebUiText.CopyKey), Keys.Escape);
+            },
+            i => PushLine(i, "/exit"));
+
+        string output = await RunAsync(input);
+
+        int? servePort = far is TailscaleSetup.HttpsOff or TailscaleSetup.HttpsOn ? 8443 : 443;
+        string command = WebUiText.ServeCommand(servePort.Value, AppSettingsData.DefaultWebUiPort);
+        Assert.Contains("localhost · " + WebUiText.SetupTabTitle + " │", output);
+        Assert.Contains("⧉  copy │ " + WebUiText.CheckButton, output);
+        Assert.Contains(WebUiText.LocalPaneNote + WebUiText.LocalSetupPointer, output);
+        foreach (string line in WebUiText.SetupTabText(far, servePort, AppSettingsData.DefaultWebUiPort, OperatingSystem.IsMacOS()).Split('\n').Where(l => l.Length > 0))
+        {
+            Assert.Contains(line.Trim(), output);
+        }
+
+        Assert.Equal(2, _copied.Count);
+        Assert.StartsWith("http://localhost:", _copied[0], StringComparison.Ordinal);   // opened on the address, not on the steps
+        Assert.Equal(command, _copied[1]);
+        Assert.Contains(WebUiText.SetupCopiedNotice, output);
+    }
+
+    /// <summary>Alt+K asks Tailscale again: once Serve has the rule, the tab is gone and the pane opens on the HTTPS one.</summary>
+    [Fact]
+    public async Task TheSetupTabsCheck_FindsTheAddress_AndOpensOnTheHttpsTab()
+    {
+        HttpsReady();
+        bool served = false;
+        ServeAnswers(_ => served ? new TailscaleServeResult(ServeAddress, false, []) : new TailscaleServeResult(null, false, [], FreeServePort: 443));
+        SetupAnswers(() => { served = true; return TailscaleSetup.HttpsOn; });   // the command is run while the tab is read
+        var input = WhenIdle(
+            i =>
+            {
+                PushLine(i, "/webui");
+                i.Push(Keys.Right, Keys.Alt(WebUiText.CheckKey), Keys.Alt(WebUiText.CopyKey), Keys.Escape);
+            },
+            i => PushLine(i, "/exit"));
+
+        string output = await RunAsync(input);
+
+        Assert.StartsWith(ServeAddress + "/signin?t=", Assert.Single(_copied), StringComparison.Ordinal);
+        string after = output[output.IndexOf(WebUiText.HttpsDetectedNote, StringComparison.Ordinal)..];
+        Assert.DoesNotContain(WebUiText.SetupTabTitle, after);
+        Assert.DoesNotContain(WebUiText.CheckButton, after);
+    }
+
+    /// <summary>No setup tab with HTTPS address off, typed or found, nor with the Web UI off; and /webui copy never asks how far Tailscale is.</summary>
+    [Fact]
+    public async Task TheSetupTab_IsThereOnlyWhileDetectingFoundNothing()
+    {
+        HttpsReady(WebUiHttpsSetting.Off);
+        bool served = false;
+        ServeAnswers(_ => served ? new TailscaleServeResult(ServeAddress, false, []) : null);
+        var calls = SetupAnswers(() => TailscaleSetup.NotInstalled);
+        void Look(ScriptedInput i)
+        {
+            PushLine(i, "/webui");
+            i.Push(Keys.Escape);
+        }
+
+        var input = WhenIdle(
+            Look,
+            i =>
+            {
+                _settings.Update(d => d.WebUiHttpsAddress = "https://proxy.example:8443");
+                Look(i);
+            },
+            i =>
+            {
+                served = true;
+                _settings.Update(d => d.WebUiHttpsAddress = WebUiHttpsSetting.Auto);
+                Look(i);
+            },
+            i =>
+            {
+                served = false;
+                PushLine(i, "/webui copy");
+            },
+            i =>
+            {
+                PushLine(i, "/webui off");
+                Look(i);
+            },
+            i => PushLine(i, "/exit"));
+
+        string output = await RunAsync(input);
+
+        Assert.Equal(0, calls());
+        Assert.DoesNotContain(WebUiText.SetupTabTitle, output);
+        Assert.Contains(WebUiText.LocalPaneNote, output);   // off: how a phone gets in, with no tab to point at
+        Assert.Contains("Web UI: off (Alt+E turns it on)", output);
+    }
+
+    /// <summary>
+    /// A double-click on step 1's line opens Tailscale's download page and nothing else: the address tabs' double-click opens the Web UI with the
+    /// sign-in token on the link, which must never go to another site.
+    /// </summary>
+    [Fact]
+    public async Task TheSetupTabsDownloadLine_OpensTheDownloadPageAlone()
+    {
+        HttpsReady();
+        const int top = 100;
+        _console.Profile.Height = 60;
+        _geometry = new ScreenGeometry(() => null, () => top);
+        ServeAnswers(_ => null);
+        SetupAnswers(() => TailscaleSetup.NotInstalled);
+        int line = Array.FindIndex(WebUiText.SetupTabText(TailscaleSetup.NotInstalled, 443, AppSettingsData.DefaultWebUiPort, OperatingSystem.IsMacOS()).Split('\n'),
+            l => l.Contains(WebUiText.TailscaleDownloadUrl, StringComparison.Ordinal));
+        Assert.True(line >= 0);
+        int opened = -1;
+        StepsWhenIdle(
+            i => { PushLine(i, "/webui"); i.Push(Keys.Right); },
+            i => { i.PushClick(8, top + 2 + line + 1); i.PushClick(8, top + 2 + line + 1); },   // the step under it: nothing
+            i => { opened = _openedUrls.Count; i.PushClick(8, top + 2 + line); i.PushClick(8, top + 2 + line); },
+            i => { i.Push(Keys.Escape); PushLine(i, "/exit"); });
+
+        await RunAsync();
+
+        Assert.Equal(0, opened);
+        Assert.Equal("https://tailscale.com/download", Assert.Single(_openedUrls));
     }
 
     /// <summary>

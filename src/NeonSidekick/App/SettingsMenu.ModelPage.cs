@@ -8,7 +8,7 @@ namespace NeonSidekick.App;
 /// <summary>Which view opened <see cref="SettingsMenu.ModelPageAsync"/>: its link row and <c>/hf</c>'s copy follow from it.</summary>
 internal enum ModelPageView
 {
-    /// <summary>Settings › Local › Embedded models (also opened from <c>/server</c>'s <c>📦 Manage catalog…</c> row and Alt+C).</summary>
+    /// <summary>Settings › Local › Catalog (also opened with <c>/catalog</c>, and from <c>/server</c>'s <c>📦 Manage catalog…</c> row and Alt+C).</summary>
     Catalog,
 
     /// <summary><c>/hf</c>'s Files tab, a quant row.</summary>

@@ -153,6 +153,7 @@ They need no server unless the row says so.
 | `/webui …` | An error: the [Web UI](INTERFACE.md#web-ui) runs only with the full-screen app. |
 | `/midi …` | An error: MIDI buttons are heard only by the full-screen app. |
 | `/tangent …` | An error: headless keeps one conversation. |
+| `/catalog` | An error: the list needs the screen; install the embedded model in the full-screen app. |
 | `/hf …` | An error: the pane needs the screen; the [Hugging Face tools](TOOLS.md#hugging-face) work headless. |
 | `/update …` | An error: [updates](COMMANDS.md#updating) run only in the full-screen app. |
 | `/code init …`, `/vault init` | An error: they ask before they write, so they run only in the full-screen app. |

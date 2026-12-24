@@ -55,32 +55,47 @@ internal sealed partial class ChatScreen
         var spec = new WebAskSpec("command", proposal.Title,
             [new WebChoice("keep", LearnAskRows[0]), new WebChoice("discard", LearnAskRows[2])],
             Body: proposal.Caption, Detail: detail, DetailLabel: LearnAskRows[1]);
-        var outcome = await AskBothAsync(spec, token => KeepViewDiscardAsync(proposal.Title, proposal.Caption, detail, token), a => a.Choice == "keep",
+        var outcome = await AskBothAsync(spec, async token => await KeepViewDiscardAsync(proposal.Title, proposal.Caption, detail, token).ConfigureAwait(false) == KeepAnswer.Keep, a => a.Choice == "keep",
             "The command editor's ask failed: ", turnToken).ConfigureAwait(false);
         return outcome.Value;
+    }
+
+    /// <summary>What <see cref="KeepViewDiscardAsync"/> came back with (2026-12-23: a bool until the reflection's Always row).</summary>
+    private enum KeepAnswer
+    {
+        /// <summary>Discard, or Esc.</summary>
+        Discard,
+
+        /// <summary>Keep this one.</summary>
+        Keep,
+
+        /// <summary>Keep this one, and stop asking for its kind: only where the caller gave the row.</summary>
+        Always,
     }
 
     /// <summary>
     /// The one Keep · View · Discard pane (2026-12-13, factored from reflection's <see cref="AnswerLearnAsksAsync"/>): the title, the caption,
     /// three rows; View opens <paramref name="detail"/> on the info pane and comes back; Esc is Discard. The pane is closed on the way out.
+    /// <paramref name="always"/> (2026-12-23, the user's ask, the reflection's alone) is a fourth row's markup under Keep.
     /// </summary>
-    private async Task<bool> KeepViewDiscardAsync(string title, string? caption, string detail, CancellationToken cancellationToken)
+    private async Task<KeepAnswer> KeepViewDiscardAsync(string title, string? caption, string detail, CancellationToken cancellationToken, string? always = null)
     {
         try
         {
+            IReadOnlyList<string> rows = always is null ? LearnAskRows : [LearnAskRows[0], always, LearnAskRows[1], LearnAskRows[2]];
             while (true)
             {
-                var page = new MenuPage(title, LearnAskRows, LearnAskKeys) { Caption = caption };
+                var page = new MenuPage(title, rows, LearnAskKeys) { Caption = caption };
                 // One visit for the whole ask (2026-10-14, the user's ask): the pane stays open between the question and View, so the details
                 // open over it and give it back at its own height on Esc (ScreenPane.RestoreOverlay).
                 int? picked = (await _menuPane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false))?.Row;
-                if (picked == 1)
+                if (picked == rows.Count - 2)
                 {
                     await _info.ShowAsync(title, [new InfoTab(LearnAskRows[1], () => new Spectre.Console.Text(detail))], 0, cancellationToken).ConfigureAwait(false);
                     continue;
                 }
 
-                return picked == 0;
+                return picked == 0 ? KeepAnswer.Keep : picked == 1 && always is not null ? KeepAnswer.Always : KeepAnswer.Discard;
             }
         }
         finally

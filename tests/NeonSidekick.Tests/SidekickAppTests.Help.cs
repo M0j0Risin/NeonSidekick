@@ -87,6 +87,12 @@ public partial class SidekickAppTests
         Assert.Contains("[error] " + HuggingFace.HfText.NotHeadlessError, output);
     }
 
+    [Fact]
+    public async Task Headless_Catalog_IsTheScreensAlone()
+    {
+        Assert.Contains("[error] " + EmbeddedLlm.EmbeddedLlmText.CatalogNotHeadlessError, await Headless("/catalog\n", exitCode: 4));   // 2026-12-23
+    }
+
     [Theory]
     [InlineData("/tangent\n")]
     [InlineData("/tangent Side trip\n")]

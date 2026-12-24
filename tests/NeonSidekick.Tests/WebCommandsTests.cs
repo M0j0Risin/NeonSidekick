@@ -270,6 +270,7 @@ public sealed class WebCommandsTests
     [InlineData("/update rollback", WebCommandKind.Refused)]
     [InlineData("/update cancel", WebCommandKind.Refused)]
     [InlineData("/server", WebCommandKind.Refused)]
+    [InlineData("/catalog", WebCommandKind.Refused)]   // 2026-12-23
     [InlineData("/usage", WebCommandKind.Refused)]
     [InlineData("/sampling", WebCommandKind.Refused)]
     public void EachForm_HasItsVerdict(string line, WebCommandKind kind)

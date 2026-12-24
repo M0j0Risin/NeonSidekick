@@ -10,7 +10,7 @@ namespace NeonSidekick.Tests;
 public sealed partial class WebUiPageTests
 {
     private static WebAskView LearnAsk() => new("l1", "learn", "🧠 A reflection wants to create skill “greeting”", "Greets the user by name.", null, null,
-        [new WebChoice("keep", "Keep"), new WebChoice("discard", "Discard")], null, null, null,
+        [new WebChoice("keep", "Keep"), new WebChoice("always", "Always allow new skills"), new WebChoice("discard", "Discard")], null, null, null,
         Detail: "Description: Greets the user by name.\n\nInstructions:\n" + string.Join("\n", Enumerable.Range(1, 80).Select(i => "Step " + i + ".")), DetailLabel: "View");
 
     [WindowsFact]
@@ -45,5 +45,23 @@ public sealed partial class WebUiPageTests
 
         await page.EvalAsync("[..." + Card + ".querySelectorAll('.choices button')].find(b => b.textContent === 'Keep').click()");
         await UntilAsync(() => _backend.Answers.Any(a => a.AskId == "l1" && a.Choice == "keep"), "Keep's post");
+    }
+
+    /// <summary>The Always button (2026-12-23, the user's ask) stands between Keep and Discard, inside a phone's width, and posts its own choice.</summary>
+    [WindowsFact]
+    public async Task Chat_AReflectionsAsk_AlwaysAllow_PostsAlways()
+    {
+        _backend.Snap = new WebSnapshot([], [LearnAsk()], State(), WebUiText.Words);
+        if (await SignedInAsync("/", width: 360) is not { } page)
+        {
+            return;
+        }
+
+        const string Buttons = "[...document.querySelectorAll('#asks .ask .choices button')]";
+        await page.WaitAsync(Buttons + ".length === 3", "three buttons");
+        Assert.Equal("Keep|Always allow new skills|Discard", await page.TextAsync(Buttons + ".map(b => b.textContent).join('|')"));
+        Assert.True((await page.EvalAsync(Buttons + ".every(b => b.getBoundingClientRect().right <= window.innerWidth)")).GetBoolean());
+        await page.EvalAsync(Buttons + "[1].click()");
+        await UntilAsync(() => _backend.Answers.Any(a => a.AskId == "l1" && a.Choice == "always"), "Always's post");
     }
 }

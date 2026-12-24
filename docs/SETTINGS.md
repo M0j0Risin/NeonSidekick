@@ -110,7 +110,7 @@ A browser front end for this profile, on this computer or (with *Reach* `lan` or
 | Web UI | Serves this profile's pages; `/webui` shows the sign-in link. A profile switch follows the new profile's settings. Refused while a reply runs. The model has no tool that turns it on or changes it; it only plays YouTube on the Video tab when *YouTube › Open links in* is `webui-window`. | off |
 | Port | The TCP port (1024–65535); one in use or reserved keeps it off with a notice. A change signs browsers out, and [Tailscale Serve](INTERFACE.md#https-through-tailscale-serve) needs its command again. | 8765 |
 | Reach | `local` (this computer, and what a proxy on it forwards, such as Tailscale Serve) or `lan` (your home network and Tailscale tailnet). Either way, a browser signs in with `/webui`'s link. | `local` |
-| HTTPS address | `auto` (or empty) offers Tailscale Serve's address (Windows only; on a Mac, type it), `off` none, or your proxy's `https://host[:port]`. Its link holds the token: type only an address that reaches this computer. | `auto` |
+| HTTPS address | `auto` (or empty) offers Tailscale Serve's address (Windows only; on a Mac, type it), `off` none (and no **Set up HTTPS** tab in `/webui`), or your proxy's `https://host[:port]`. Its link holds the token: type only an address that reaches this computer. | `auto` |
 | Sign-in mode | How `/webui browser` and a double-click on `/webui`'s link or QR code sign your default browser in: `one-time-link` (good once, for a minute, so history keeps no token) or `url-with-token` (the usual link, which history may keep). See [Web UI](INTERFACE.md#web-ui). | `one-time-link` |
 | Commands | Chat tab: lets the page run the slash commands that work from a phone ([Commands from the page](INTERFACE.md#commands-from-the-page)). Off, it only sends messages. | off |
 | Connection notes | Chat tab: the page's dropdown shows the `%` and `*` connections' server and database, not just names. The chat shows what the model says either way. | off |
@@ -211,7 +211,7 @@ The catalog, one row per model; the pane lists each build with its size.
 | Setting | What it does | Default |
 |---|---|---|
 | Embedded servers enabled | Offers the embedded models; off, `/server` lists none, a running one stops and installed models stay on disk. Connect a model turns it on, and a plain `/profile reset` keeps it with an embedded URL. | off |
-| Embedded models | The catalog. Enter opens a model's page: *Use now* and *Remove* when installed, *Install and use* or *Install only* when not; `/hf` opens the same page. | — |
+| Embedded catalog | The embedded models; `/catalog` opens them directly. Enter opens a model's page: *Use now* and *Remove* when installed, *Install and use* or *Install only* when not; `/hf` opens the same page. | — |
 | Embedded download mode | `parallel` fetches each file over 8 connections (about twice as fast); `single` uses one. | `parallel` |
 | Embedded warm-up | After each load, reads the next message's system prompt and tools ahead (🫖 on the lower rule; a double-click cancels it), so the first reply starts sooner. A message sent meanwhile waits for it; [not in headless runs](HEADLESS.md#flags-in-headless-runs). | on |
 | Embedded idle unload | Unloads the embedded model, and any extra server a bot or an advisor started, after this many idle minutes (0–1440; 0 is off); the next use reloads it. One parked behind another server waits for `/server`; [not in headless runs](HEADLESS.md#flags-in-headless-runs). | `off` |
@@ -487,7 +487,7 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 | Reasoning | Its reasoning effort: `none`, `low`, `medium`, `high`, `xhigh`, or `profile` (the profile's level, or *Profile*'s when set). | `profile` |
 | Max requests | Model requests one reflection may spend (1–20). | 4 |
 | Writes | `create-update`: a new skill or an improvement. `update-only`: improvements only; with none to improve, no reflection runs and `/learn` says so. | `create-update` |
-| Confirm mode | When a reflection asks before writing: `none`, `all`, `new` (a new skill) or `edit`, as **Keep**, **View** or **Discard** at the idle line or a Web UI page. With no bottom pane, `all` runs no reflection. | `all` |
+| Confirm mode | When a reflection asks before writing: `none`, `all`, `new` (a new skill) or `edit`, as **Keep**, **Always allow**, **View** or **Discard** at the idle line or a Web UI page. **Always allow** changes this setting for that kind of write. With no bottom pane, `all` runs no reflection. | `all` |
 | Edit supporting files | Lets a reflection change a skill's supporting files, not just its `SKILL.md`. | off |
 
 ### Options

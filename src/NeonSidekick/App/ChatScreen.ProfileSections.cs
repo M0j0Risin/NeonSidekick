@@ -542,7 +542,7 @@ internal sealed partial class ChatScreen
     /// (<c>HomeAssistant</c>/<c>HomeBar</c>, <c>Toolbar</c>, <c>PerformanceBar</c>, <c>StatusBar</c> and <c>HintsBar</c>, <c>BarOrder</c>)
     /// names exactly these properties, which a test holds, so a new one can't be missed. <c>servers</c> (2026-10-07, the user's list, and the
     /// three groups they added: the Claude Code server, the embedded tuning, the Docker server timings) spans several prefixes in part, so its
-    /// test pins its names instead: <c>Embedded models</c> stores nothing per profile (the models are shared under the home, the one in use is
+    /// test pins its names instead: <c>Embedded catalog</c> stores nothing per profile (the models are shared under the home, the one in use is
     /// in <c>Model › Server</c> and <c>Model › Model ID</c>), and the keys are <c>keys</c>'. 2026-10-10 (the user's list): how the model answers — LLM
     /// reasoning, its estimate, the sampling overrides (every model's, a deep copy) and the cards' switch (the Hugging Face switch until 2026-12-11) — and the Anthropic and OpenAI
     /// APIs' own rows beyond their switches; later that day (the user's pick) <c>/claude</c>'s four rows. Each name is its settings row's too

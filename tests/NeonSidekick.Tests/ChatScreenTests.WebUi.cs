@@ -393,12 +393,12 @@ public partial class ChatScreenTests
 
         Assert.Equal("lan", _settings.Current.WebUiReach);
         Assert.Equal(WebUiAudience.LocalAreaNetwork, made[^1].Started!.Audience);
-        string before = WebUiText.PaneTitle + " │ ● enabled │ ⌂ local │ ↺ reset ";   // one address (localhost): a pane of one tab shows no title
+        string before = WebUiText.PaneTitle + " │ localhost · " + WebUiText.SetupTabTitle + " │ ● enabled │ ⌂ local │ ↺ reset ";   // two tabs since 2026-12-23: Set up HTTPS after the one address
         string after = " │ ● enabled │ ⇄ lan │ ↺ reset ";   // after the address tabs when the LAN lists more than one (2026-12-06: the tabs first)
         Assert.Contains(before, output);
         Assert.Contains(after, output);
         Assert.True(output.IndexOf(before, StringComparison.Ordinal) < output.IndexOf(after, StringComparison.Ordinal), output);
-        Assert.Contains(InfoPane.ButtonsHint([('e', "on/off"), ('l', "lan/local"), ('r', "new token"), ('c', "copy link")], tabs: false), output);   // copy later on 2026-10-15
+        Assert.Contains(InfoPane.ButtonsHint([('e', "on/off"), ('l', "lan/local"), ('r', "new token"), ('c', "copy")]), output);   // copy later on 2026-10-15; no check without a Tailscale to ask
         Assert.Equal("⇄ lan", WebUiText.ReachButton(WebUiAudience.LocalAreaNetwork));
         Assert.Equal("⌂ local", WebUiText.ReachButton(WebUiAudience.Local));
     }
@@ -495,7 +495,7 @@ public partial class ChatScreenTests
         Assert.Equal(WebUiAudience.Local, host.Started!.Audience);
         Assert.True(host.Stopped);
         string off = WebUiText.PaneTitle + " │ ○ disabled │ ⌂ local │ ↺ reset ";
-        string on = WebUiText.PaneTitle + " │ ● enabled │ ⌂ local │ ↺ reset ";
+        string on = WebUiText.PaneTitle + " │ localhost · " + WebUiText.SetupTabTitle + " │ ● enabled │ ⌂ local │ ↺ reset ";
         Assert.Contains(off, output);
         Assert.Contains(on, output);
         Assert.True(output.IndexOf(off, StringComparison.Ordinal) < output.IndexOf(on, StringComparison.Ordinal), output);

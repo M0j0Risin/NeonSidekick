@@ -14,9 +14,11 @@ public sealed record WebUiHttps(string Address, bool Detected, bool Public);
 /// <summary>
 /// What <c>/webui</c> shows of HTTPS on one pass (2026-11-01, the review's P5-7): <paramref name="Https"/> the address offered first, if any, and
 /// <paramref name="ServeHint"/> the one line saying why there is none or what is off (a Serve rule for another port or at a sub-path, a failed ask,
-/// a broken saved value), else null. Lines are split on <c>\n</c>.
+/// a broken saved value), else null. Lines are split on <c>\n</c>. <paramref name="Setup"/> (2026-12-23, the user's ask) is how far Tailscale is
+/// while the setting detects and found nothing, the pane's alone: the Set up HTTPS tab is there with it; <paramref name="ServePort"/> the serve
+/// port its command takes, null when none of the suggested ones is free.
 /// </summary>
-public sealed record WebUiHttpsState(WebUiHttps? Https, string? ServeHint)
+public sealed record WebUiHttpsState(WebUiHttps? Https, string? ServeHint, TailscaleSetup? Setup = null, int? ServePort = null)
 {
     /// <summary>No HTTPS address and nothing to say.</summary>
     public static WebUiHttpsState None { get; } = new(null, null);

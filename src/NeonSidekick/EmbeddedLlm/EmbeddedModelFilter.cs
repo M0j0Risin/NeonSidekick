@@ -4,7 +4,7 @@ namespace NeonSidekick.EmbeddedLlm;
 
 /// <summary>
 /// The embedded model lists' filters (later on 2026-09-29, the user's ask): the buttons on the title row of Settings ›
-/// Embedded models, <c>/server</c>'s LLM server pane and the startup picker — <c>8GB</c> and <c>16GB</c> as radio
+/// Catalog, <c>/server</c>'s LLM server pane and the startup picker — <c>8GB</c> and <c>16GB</c> as radio
 /// buttons (<c>32GB</c> too until 2026-10-05, when the user took it out: every model in the catalog is under 32 GB, so it
 /// thinned nothing) (one at a time; the lit one pressed again goes dark), <c>uncensored</c> on its own. A size keeps the models
 /// at most that big by the size their row shows (<see cref="Bytes"/>; the weights alone were a choice, the setting
@@ -45,7 +45,7 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
     public static EmbeddedModelFilter For(EmbeddedModel? inUse) => inUse is { Uncensored: true } ? None with { Uncensored = true } : None;
 
     /// <summary>
-    /// The catalog's first filter (2026-12-02, the user's ask: Settings › Local › Embedded models opens on <c>size: fits</c>): <see cref="For"/>
+    /// The catalog's first filter (2026-12-02, the user's ask: Settings › Local › Catalog opens on <c>size: fits</c>): <see cref="For"/>
     /// with <see cref="Fits"/> lit where a mark can be given (<paramref name="fit"/> not null), unless <paramref name="inUse"/> isn't marked ✅ or
     /// ⚠️, whose row then wouldn't show (the user's call: <c>any</c> then). <c>/server</c>'s list and the startup picker keep <see cref="For"/>. Pure.
     /// </summary>

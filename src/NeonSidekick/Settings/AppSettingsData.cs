@@ -1758,7 +1758,7 @@ public sealed class AppSettingsData
     /// Which of a reflection's writes wait for the user (<c>Skills.ReflectionConfirmMode</c>, 2026-10-12, the user's ask and words):
     /// <c>none</c> (it never asks), <c>all</c> (a new skill and an edit; the default since 2026-11-28, the user's call), <c>new</c> (a new
     /// skill only; the default from 2026-10-18, <c>none</c> until then; a profile keeps the word it saved), <c>edit</c> (an update or a supporting file only). An ask is a Keep / View / Discard pane at the idle line while the
-    /// reflection waits; without the pane the write is declined. Read when a reflection is decided, no reconnect; the Reflection tab of
+    /// reflection waits, with a row that allows its kind from then on by changing this (2026-12-23); without the pane the write is declined. Read when a reflection is decided, no reconnect; the Reflection tab of
     /// <c>/skills</c>, the second row of What it may change, labeled <c>Reflection › Confirm mode</c>. No variable.
     /// </summary>
     public string ReflectionConfirmMode { get; set; } = Skills.ReflectionConfirmMode.Default;
@@ -3693,7 +3693,7 @@ public sealed class AppSettingsData
     /// Whether the embedded model is offered at all (2026-09-29, the user's ask): off takes its models out of
     /// <c>/server</c> (and <c>/server embedded</c>), a saved embedded URL then reads as none, and a running
     /// <c>llama-server</c> stops at the reconnect the change brings — its memory is free again. Installed models stay on
-    /// disk; the <c>Embedded models</c> row still removes them, but installs and uses only with this on. The Embedded tab's first row. <c>EmbeddedLlmEnabled</c>
+    /// disk; the <c>Embedded catalog</c> row still removes them, but installs and uses only with this on. The Embedded tab's first row. <c>EmbeddedLlmEnabled</c>
     /// / <c>Embedded LLM enabled</c> until later that day, when the user named it <c>Embedded LLM server enabled</c>; the key
     /// follows the label without the <c>Enabled</c> suffix, so a saved off went back to on once. <c>Embedded servers enabled</c>
     /// since 2026-10-02 (the user's ask), the label alone: the key stayed. No variable.

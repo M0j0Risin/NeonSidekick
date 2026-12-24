@@ -21,7 +21,10 @@ public static class EmbeddedLlmText
     /// list (2026-09-29: <c>/server</c> lists the installed models alone since then, the user's ask; "pick one in /server to
     /// download it" until then).
     /// </summary>
-    public const string NoneInstalled = "no embedded model is installed; install one in /settings › Local › Embedded › Embedded models";
+    public const string NoneInstalled = "no embedded model is installed; install one with /catalog";
+
+    /// <summary>Headless <c>/catalog</c> (2026-12-23): the list needs the screen. Pinned.</summary>
+    public const string CatalogNotHeadlessError = "/catalog's list runs only in the full-screen app: install the embedded model there.";
 
     /// <summary>The note after a cancelled download: what is on disk stays.</summary>
     public const string PausedNotice = "download paused; pick the model again or resume it in /downloads";
@@ -577,7 +580,7 @@ public static class EmbeddedLlmText
     public static string Source(EmbeddedServerInfo info) =>
         string.Create(CultureInfo.InvariantCulture, $"embedded llama.cpp {LlamaRelease.Tag} {LlamaRelease.Name(info.Backend)} on 127.0.0.1:{info.Port}");
 
-    /// <summary>The <c>Embedded models</c> row's value: <c>2 of 4 installed (9.4 GB)</c>.</summary>
+    /// <summary>The <c>Embedded catalog</c> row's value: <c>2 of 4 installed (9.4 GB)</c>.</summary>
     public static string ModelsRowValue(int installed, int offered, long bytes) =>
         installed == 0
             ? string.Create(CultureInfo.InvariantCulture, $"none of {offered} installed")
@@ -591,7 +594,7 @@ public static class EmbeddedLlmText
     public static string LeftBehind(int serverPid, int ownerPid) =>
         string.Create(CultureInfo.InvariantCulture, $"Killing llama-server {serverPid}, left running by NeonSidekick {ownerPid}, which is gone.");
 
-    public static string NotInstalled(EmbeddedModel model) => $"{model.Display} is not installed; install it in /settings › Local › Embedded › Embedded models";
+    public static string NotInstalled(EmbeddedModel model) => $"{model.Display} is not installed; install it with /catalog";
 
     /// <summary>
     /// The refusal for a copy the catalog has since replaced (2026-12-11, plan Item #5): headless, or the question unanswered. <see cref="NotInstalled"/>'s twin. Pinned.
@@ -646,8 +649,8 @@ public static class EmbeddedLlmText
     /// <summary>The catalog's link to the model's repo on <c>/hf</c>. Pinned.</summary>
     public const string ShowOnHfRow = "Show on Hugging Face (/hf)";
 
-    /// <summary><c>/hf</c>'s link to the model's row in Settings › Local › Embedded models. Pinned.</summary>
-    public const string ShowInCatalogRow = "Show in Embedded models";
+    /// <summary><c>/hf</c>'s link to the model's row in Settings › Local › Catalog. Pinned.</summary>
+    public const string ShowInCatalogRow = "Show in the catalog";
 
     /// <summary><c>/hf</c>'s copy of the quant's tag (its Enter until Item #19). Pinned.</summary>
     public const string CopyFileNameRow = "Copy file name";

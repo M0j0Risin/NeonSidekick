@@ -30,7 +30,7 @@ public partial class SettingsMenuTests
         var (menu, pane, embedded) = PagePane(new FakeEmbeddedLlm().Installed("gemma-4-e2b"));
 
         Push(Keys.Enter);
-        Assert.Equal(ModelPageEnd.Closed, await menu.ModelPageAsync(embedded, E2b, ModelPageView.Catalog, "Embedded models › Gemma 4 E2B", CancellationToken.None));
+        Assert.Equal(ModelPageEnd.Closed, await menu.ModelPageAsync(embedded, E2b, ModelPageView.Catalog, "Catalog › Gemma 4 E2B", CancellationToken.None));
 
         Assert.Equal("gemma-4-e2b", menu.TakePendingEmbeddedModel()!.Id);
         Assert.Contains(SettingsMenu.UseNowRow, Output);

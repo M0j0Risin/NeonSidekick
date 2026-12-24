@@ -191,7 +191,8 @@ public class ConsistencyPassTests
     ];
 
     private static readonly (char Key, string Word)[] WebUiButtons =
-        [(WebUiText.EnabledKey, WebUiText.EnabledWord), (WebUiText.ReachKey, WebUiText.ReachWord), (WebUiText.ResetKey, WebUiText.ResetWord), (WebUiText.CopyKey, WebUiText.CopyWord)];
+        [(WebUiText.EnabledKey, WebUiText.EnabledWord), (WebUiText.ReachKey, WebUiText.ReachWord), (WebUiText.ResetKey, WebUiText.ResetWord), (WebUiText.CopyKey, WebUiText.CopyWord),
+         (WebUiText.CheckKey, WebUiText.CheckWord)];   // check with the Set up HTTPS tab (2026-12-23)
 
     private static (char Key, string Word)[] Buttons(params InfoAction[] actions) => [.. actions.Select(a => (a.Key, a.Word))];
 

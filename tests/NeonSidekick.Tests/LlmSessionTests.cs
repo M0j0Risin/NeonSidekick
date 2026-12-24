@@ -83,7 +83,7 @@ public class LlmSessionTests
         Assert.Null(session.Assistant);
         // One line each since 2026-12-11 (no connect scans, so no scope): the screen's names /settings and LLM servers, headless's --url and the variable.
         Assert.Equal("LLM: no server set. Set Model › Server in /settings (or /server <url>), or add or scan for one in Saved servers.", LlmSession.NoServerLine);
-        Assert.Equal("LLM: no server set and no embedded model downloaded. Download one in /settings › Local › Embedded, set Model › Server, or add one in Saved servers.", LlmSession.NoEmbeddedLine);
+        Assert.Equal("LLM: no server set and no embedded model downloaded. Download one with /catalog, set Model › Server, or add one in Saved servers.", LlmSession.NoEmbeddedLine);
         Assert.Equal("LLM: no server picked; /server lists the installed embedded models again, or set Model › Server in /settings or add one in Saved servers.", LlmSession.NoServerPickedLine);
         Assert.Equal("LLM: no server set. Pass --url or set NEONSIDEKICK_LLM_URL.", LlmSession.HeadlessNoServerLine);
     }

@@ -528,13 +528,166 @@ public sealed class TailscaleServeTests
     [Fact]
     public void TheStatusLines_UnderLocalAlone_SayHowAPhoneGetsIn()
     {
-        Assert.Equal("A phone needs Web UI › Reach lan, or Tailscale Serve and Web UI › HTTPS address (/settings › Client › Web UI).", WebUiText.LocalOnlyNote);
+        Assert.Equal("A phone needs Web UI › Reach lan, or Tailscale Serve (see Web UI › HTTPS address), both in /settings › Client › Web UI.", WebUiText.LocalOnlyNote);
         Assert.Equal(WebUiText.LocalOnlyNote, WebUiText.StatusLines(true, true, 8765, WebUiAudience.Local)[3]);
         Assert.DoesNotContain(WebUiText.LocalOnlyNote, WebUiText.StatusLines(false, false, 8765, WebUiAudience.Local));
         Assert.DoesNotContain(WebUiText.LocalOnlyNote, WebUiText.StatusLines(true, true, 8765, WebUiAudience.LocalAreaNetwork));
         Assert.DoesNotContain(WebUiText.LocalOnlyNote, WebUiText.StatusLines(true, true, 8765, WebUiAudience.Local, new WebUiHttps("https://h.ts.net", true, false)));
         // Serve's own hint speaks when its ask failed or it has no rule (review P3-1).
         Assert.DoesNotContain(WebUiText.LocalOnlyNote, WebUiText.StatusLines(true, true, 8765, WebUiAudience.Local, null, WebUiText.ServeNoRuleHint(8765, 443)));
+    }
+
+    /// <summary>
+    /// On the pane (2026-12-23, the user: some hints were outright wrong) the lines name its keys and the Set up HTTPS tab, never a command that
+    /// can't be typed while it is open; Serve's own hint stands above the pointer.
+    /// </summary>
+    [Fact]
+    public void TheStatusLines_OnThePane_NameItsKeys_AndTheSetupTab()
+    {
+        IReadOnlyList<string> Pane(WebUiAudience audience, bool on = true, WebUiHttps? https = null, string? hint = null, bool setup = true, bool tailnet = false) =>
+            WebUiText.StatusLines(on, on, 8765, audience, https, hint, pane: true, setup: setup, tailnet: tailnet);
+
+        Assert.Equal("Web UI: off (Alt+E turns it on)", Pane(WebUiAudience.Local, on: false, setup: false)[0]);
+        Assert.Equal(3, Pane(WebUiAudience.Local, on: false, setup: false).Count);
+        Assert.Equal("On a phone: Alt+L opens it to your home network. The Set up HTTPS tab does more: away from home, and the microphone.", Pane(WebUiAudience.Local)[3]);
+        Assert.Equal("On a phone: Alt+L opens it to your home network.", Pane(WebUiAudience.Local, setup: false)[3]);
+        Assert.Equal("For the microphone, or to use it away from home, see the Set up HTTPS tab.", Pane(WebUiAudience.LocalAreaNetwork)[3]);
+        Assert.Equal("For the microphone, see the Set up HTTPS tab.", Pane(WebUiAudience.LocalAreaNetwork, tailnet: true)[3]);
+        Assert.Equal(3, Pane(WebUiAudience.LocalAreaNetwork, setup: false).Count);
+        var https = new WebUiHttps("https://h.ts.net", true, false);
+        Assert.Equal(3, Pane(WebUiAudience.Local, https: https, setup: false).Count);
+        Assert.Equal([WebUiText.ServeNoRuleHint(8765, 443), WebUiText.LanSetupPointer], Pane(WebUiAudience.LocalAreaNetwork, hint: WebUiText.ServeNoRuleHint(8765, 443)).Skip(3));
+        Assert.All(new[] { Pane(WebUiAudience.Local), Pane(WebUiAudience.LocalAreaNetwork), Pane(WebUiAudience.Local, on: false) }.SelectMany(l => l), l => Assert.DoesNotContain("/webui", l, StringComparison.Ordinal));
+        Assert.Equal("Open to the internet, so this link signs in once, within a minute. Alt+C copies a fresh one.", WebUiText.OnceLinkPaneNote);
+    }
+
+    // ── The Set up HTTPS tab (2026-12-23) ───────────────────────────────────
+
+    private const string SetupNotConnected = """
+        HTTPS through Tailscale: use the page at home or away, with the microphone.
+        Only devices on your own Tailscale network can reach it.
+
+        ✓ 1. Install Tailscale on this PC.
+        → 2. Open Tailscale on this PC, and sign in or connect.
+          3. Install Tailscale on your phone, and sign in with the same account.
+          4. Run this in a terminal on this PC (Alt+C copies it):
+
+                 tailscale serve --bg 8765
+
+             If it prints a link, open it and allow HTTPS.
+          5. Press Alt+K. An HTTPS tab with its own QR code appears.
+
+        Use serve, not funnel: funnel opens the page to the whole internet.
+        Allowing HTTPS puts this PC's name in a public certificate log.
+        """;
+
+    /// <summary>The agreed wording, whole for one state; the others by the marks and lines that change (the plan's table).</summary>
+    [Fact]
+    public void TheSetupTab_SaysTheAgreedSteps_ByState()
+    {
+        string text = SetupNotConnected.ReplaceLineEndings("\n");
+        Assert.Equal(text, WebUiText.SetupTabText(TailscaleSetup.NotConnected, 443, 8765, mac: false));
+        Assert.Equal(text.Replace("✓ 1. Install Tailscale on this PC.", "→ 1. Install Tailscale on this PC: https://tailscale.com/download", StringComparison.Ordinal).Replace("→ 2.", "  2.", StringComparison.Ordinal),
+            WebUiText.SetupTabText(TailscaleSetup.NotInstalled, 443, 8765, mac: false));
+
+        string connected = text.Replace("→ 2.", "✓ 2.", StringComparison.Ordinal).Replace("  4. Run", "→ 4. Run", StringComparison.Ordinal);
+        Assert.Equal(connected, WebUiText.SetupTabText(TailscaleSetup.Connected, 443, 8765, mac: false));
+        Assert.Equal(connected.Replace("If it prints a link, open it", "It prints a link: open it", StringComparison.Ordinal), WebUiText.SetupTabText(TailscaleSetup.HttpsOff, 443, 8765, mac: false));
+        Assert.Equal(connected.Replace("     If it prints a link, open it and allow HTTPS.\n", "", StringComparison.Ordinal).Replace("\nAllowing HTTPS puts this PC's name in a public certificate log.", "", StringComparison.Ordinal),
+            WebUiText.SetupTabText(TailscaleSetup.HttpsOn, 443, 8765, mac: false));
+        Assert.Contains("\n         tailscale serve --bg --https=8443 8766\n", WebUiText.SetupTabText(TailscaleSetup.HttpsOn, 8443, 8766, mac: false), StringComparison.Ordinal);
+        Assert.Contains("\n         tailscale serve --bg --https=<port> 8765\n\n     Pick a free port for <port>.\n", WebUiText.SetupTabText(TailscaleSetup.HttpsOn, null, 8765, mac: false), StringComparison.Ordinal);
+    }
+
+    /// <summary>A Mac isn't asked: no marks, its own words, where the app keeps its command, and the address typed by hand.</summary>
+    [Fact]
+    public void TheSetupTab_OnAMac_HasNoMarks_AndEndsInTheSetting()
+    {
+        string text = WebUiText.SetupTabText(TailscaleSetup.Unknown, 443, 8765, mac: true);
+        Assert.DoesNotContain("this PC", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("✓", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("→", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Alt+K", text, StringComparison.Ordinal);
+        string[] lines = text.Split('\n');
+        Assert.Contains("  1. Install Tailscale on this Mac: https://tailscale.com/download", lines);
+        Assert.Contains("     If tailscale isn't found, use /Applications/Tailscale.app/Contents/MacOS/Tailscale instead.", lines);
+        Assert.Contains("  5. Run tailscale serve status, and type its https address into HTTPS address in /settings › Client › Web UI.", lines);
+        Assert.Contains("Allowing HTTPS puts this Mac's name in a public certificate log.", lines);
+        Assert.All(lines, l => Assert.True(UI.TextCells.Width(l) <= 118, l));
+    }
+
+    [Theory]
+    [InlineData("""{"CertDomains":["h.ts.net"],"Self":{}}""", true)]
+    [InlineData("""{"CertDomains":[]}""", false)]
+    [InlineData("""{"CertDomains":null}""", false)]
+    [InlineData("""{"BackendState":"Running"}""", null)]
+    [InlineData("""{"CertDomains":"h"}""", null)]
+    [InlineData("[]", null)]
+    [InlineData("nope", null)]
+    public void TheStatus_IsReadForItsCertificateNamesAlone(string json, bool? on) => Assert.Equal(on, TailscaleServe.HttpsOn(json));
+
+    [Fact]
+    public async Task TheSetupCheck_LooksAtTheFile_ThenTheRules_ThenTheStatus()
+    {
+        bool installed = false;
+        bool? https = false;
+        int asked = 0;
+        var check = new TailscaleSetupCheck(() => installed, _ => { asked++; return Task.FromResult(https); });
+        var rules = new TailscaleServeResult(null, false, []);
+
+        Assert.Equal(TailscaleSetup.NotInstalled, await check.LookAsync(null, CancellationToken.None));
+        installed = true;
+        Assert.Equal(TailscaleSetup.NotConnected, await check.LookAsync(null, CancellationToken.None));
+        Assert.Equal(TailscaleSetup.Connected, await check.LookAsync(rules with { Failure = "HTTP 401" }, CancellationToken.None));
+        Assert.Equal(0, asked);   // no adapter, or a pipe that failed a moment ago: not asked
+
+        Assert.Equal(TailscaleSetup.HttpsOff, await check.LookAsync(rules, CancellationToken.None));
+        https = true;
+        Assert.Equal(TailscaleSetup.HttpsOn, await check.LookAsync(rules, CancellationToken.None));
+        https = null;
+        Assert.Equal(TailscaleSetup.Connected, await check.LookAsync(rules, CancellationToken.None));
+    }
+
+    [WindowsFact]
+    [SupportedOSPlatform("windows")]
+    public async Task TheClient_ReadsTheStatus_AndAFailureIsNoAnswer()
+    {
+        string name = "neon-test-" + Guid.NewGuid().ToString("N");
+        string head = "";
+        var serving = ServeOnceAsync(name, "200 OK", """{"CertDomains":["h.ts.net"]}""", h => head = h);
+        using (var client = new TailscaleServeClient(name))
+        {
+            Assert.True(await client.HttpsOnAsync(CancellationToken.None));
+            await serving;
+        }
+
+        Assert.StartsWith("GET /localapi/v0/status?peers=false HTTP/1.1", head, StringComparison.Ordinal);
+        Assert.Contains("Sec-Tailscale: localapi", head, StringComparison.Ordinal);
+
+        serving = ServeOnceAsync(name, "401 Unauthorized", """{"CertDomains":["h.ts.net"]}""", _ => { });
+        using (var client = new TailscaleServeClient(name))
+        {
+            Assert.Null(await client.HttpsOnAsync(CancellationToken.None));
+            await serving;
+        }
+
+        using var none = new TailscaleServeClient("neon-test-" + Guid.NewGuid().ToString("N"));
+        Assert.Null(await none.HttpsOnAsync(CancellationToken.None));
+    }
+
+    /// <summary>An answer with no address isn't kept (2026-12-23): a check right after the serve command asks again.</summary>
+    [Fact]
+    public async Task TheDetector_KeepsNoAnswerWithoutAnAddress()
+    {
+        int asked = 0;
+        var answer = new TailscaleServeResult(null, false, []);
+        var detector = new TailscaleServeDetector(() => [Adapter("Tailscale", "100.78.20.125")], (_, _) => { asked++; return Task.FromResult(answer); }, new ManualTimeProvider());
+
+        Assert.Null((await detector.FindAsync(8765, CancellationToken.None))!.Address);
+        answer = new TailscaleServeResult("https://h.ts.net", false, []);
+        Assert.Equal("https://h.ts.net", (await detector.FindAsync(8765, CancellationToken.None))!.Address);
+        Assert.Equal("https://h.ts.net", (await detector.FindAsync(8765, CancellationToken.None))!.Address);
+        Assert.Equal(2, asked);
     }
 
     [Fact]

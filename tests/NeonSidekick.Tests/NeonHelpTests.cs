@@ -545,11 +545,12 @@ public class NeonHelpTests
         Assert.Equal(field, NeonHelp.FindSettings(oldName)[0].Field);
     }
 
-    /// <summary>The other three renames of 2026-12-18: the old name still finds the row.</summary>
+    /// <summary>The other renames: the old name still finds the row.</summary>
     [Theory]
     [InlineData("connection details", SettingsField.WebUiConnectionDetails)]
     [InlineData("sign in mode", SettingsField.WebUiSignInMode)]
     [InlineData("browser botcheck window", SettingsField.WebBrowserBotcheckWindow)]
+    [InlineData("embedded models", SettingsField.EmbeddedModels)]   // Embedded catalog since 2026-12-23
     public void ARenamedRow_AnswersToItsOldName(string query, SettingsField field)
     {
         Assert.StartsWith("Setting " + SettingsMenu.FieldName(field) + "\n", Invoke(query), StringComparison.Ordinal);

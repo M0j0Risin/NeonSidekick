@@ -54,7 +54,7 @@ public partial class SettingsMenuTests
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.EmbeddedIdleUnloadMinutes));
         Assert.True(SettingsMenu.IsToggle(SettingsField.EmbeddedVision) && SettingsMenu.IsToggle(SettingsField.EmbeddedLlmServer) && SettingsMenu.IsToggle(SettingsField.EmbeddedDrafter) && SettingsMenu.IsToggle(SettingsField.EmbeddedVramOnly));
         Assert.False(SettingsMenu.IsToggle(SettingsField.EmbeddedBackend));
-        Assert.Equal(["Embedded servers enabled", "Embedded models", "Embedded download mode", "Embedded warm-up", "Embedded idle unload", "Embedded context length", "Embedded KV cache", "Embedded backend", "Embedded VRAM only", "Embedded VRAM budget", "Embedded GPU layers", "Embedded CPU layers", "Embedded vision", "Embedded drafter"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));
+        Assert.Equal(["Embedded servers enabled", "Embedded catalog", "Embedded download mode", "Embedded warm-up", "Embedded idle unload", "Embedded context length", "Embedded KV cache", "Embedded backend", "Embedded VRAM only", "Embedded VRAM budget", "Embedded GPU layers", "Embedded CPU layers", "Embedded vision", "Embedded drafter"], SettingsMenu.TabFields[tab].Select(SettingsMenu.FieldName));
         var data = new AppSettingsData();
         Assert.True(!data.EmbeddedLlmServer && data.EmbeddedDrafter);   // the switch off by default since 2026-10-21 (the user's call), the drafter on
         Assert.Equal(("off", "on"), (SettingsMenu.FieldValue(SettingsField.EmbeddedLlmServer, data, "C:\\p"), SettingsMenu.FieldValue(SettingsField.EmbeddedDrafter, data, "C:\\p")));
@@ -255,7 +255,7 @@ public partial class SettingsMenuTests
         string output = Output;
         int more = output.LastIndexOf("▲ ", StringComparison.Ordinal);   // the last catalog frame, scrolled to its end
         Assert.True(more > 0, output);
-        int top = output.LastIndexOf("Embedded models", more, StringComparison.Ordinal);
+        int top = output.LastIndexOf(SettingsMenu.EmbeddedCatalogCrumb, more, StringComparison.Ordinal);
         string frame = output[top..more];
         Assert.Contains(EmbeddedLlmText.KvButton(_settings.Current.EmbeddedKvCache, _settings.Current.EmbeddedFitContext), frame);
         Assert.Contains(EmbeddedLlmText.VramBudgetButton(_settings.Current.EmbeddedVramBudget), frame);
@@ -266,7 +266,7 @@ public partial class SettingsMenuTests
     {
         var (menu, pane, embedded) = EmbeddedPane(new FakeEmbeddedLlm().Installed("gemma-4-e2b"));
         GoTo(SettingsTab.Embedded);
-        Push(Keys.Down, Keys.Enter);            // Embedded models (under the switch since 2026-09-29): the catalog, on Gemma 4 12B
+        Push(Keys.Down, Keys.Enter);            // Catalog (under the switch since 2026-09-29): the catalog, on Gemma 4 12B
         Down(NormalRow("gemma-4-e2b"));
         Push(Keys.Enter);                       // Gemma 4 E2B: its page
         Push(Keys.Enter);                       // Use now
@@ -864,7 +864,7 @@ public partial class SettingsMenuTests
     public async Task Open_EmbeddedModels_Escape_LandsOnItsRow_OnTheEmbeddedTab()
     {
         var (menu, pane, _) = EmbeddedPane();
-        Push(Keys.Escape);                      // out of the catalog: the settings list, on Embedded models
+        Push(Keys.Escape);                      // out of the catalog: the settings list, on Catalog
         Push(Keys.Down, Keys.Enter);            // Embedded download mode, the row under it (the filter type's until 2026-10-02)
         Push(Keys.Up, Keys.Enter);              // single
         Push(Keys.Escape);

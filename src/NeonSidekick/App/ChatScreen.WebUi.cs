@@ -87,9 +87,11 @@ internal sealed partial class ChatScreen
     /// while serving (P1-5: a typed address too): <i>Web UI › HTTPS address</i> <c>off</c> none; a typed address as typed, never checked (the
     /// setting is the PC's, and its row says to type only one that reaches this computer); <c>auto</c>, Tailscale Serve's rule for the port asked
     /// through <see cref="_tailscaleServe"/>, with a hint for a rule elsewhere, a failed ask, or a saved value that is no word and no address (P4-3).
-    /// No adapter up (Tailscale not in use): no hint. A cancel of <paramref name="cancellationToken"/> throws.
+    /// No adapter up (Tailscale not in use): no hint. A cancel of <paramref name="cancellationToken"/> throws. With <paramref name="setup"/>
+    /// (2026-12-23, the pane's passes alone, never <c>/webui copy</c> or a drive's refresh) a detect that found nothing also says how far
+    /// Tailscale is (<see cref="_tailscaleSetup"/>), for the Set up HTTPS tab.
     /// </summary>
-    private async Task<WebUiHttpsState> WebUiHttpsAsync(AppSettingsData effective, CancellationToken cancellationToken)
+    private async Task<WebUiHttpsState> WebUiHttpsAsync(AppSettingsData effective, CancellationToken cancellationToken, bool setup = false)
     {
         string? saved = effective.WebUiHttpsAddress;
         if (WebUiHttpsSetting.IsOff(saved) || !_webUiController.Serving)
@@ -104,21 +106,44 @@ internal sealed partial class ChatScreen
 
         string? broken = WebUiHttpsSetting.IsAuto(saved) ? null : WebUiText.HttpsSettingBrokenHint;
         int port = _webUiController.Port;
-        if (_tailscaleServe is not { } ask || await ask(port, cancellationToken).ConfigureAwait(false) is not { } found)
-        {
-            return new WebUiHttpsState(null, broken);
-        }
-
-        if (found.Address is { } address)
+        var found = _tailscaleServe is { } ask ? await ask(port, cancellationToken).ConfigureAwait(false) : null;
+        if (found?.Address is { } address)
         {
             return new WebUiHttpsState(new WebUiHttps(address, Detected: true, found.Public), broken);
         }
 
-        string? hint = found.Failure is { } failure ? WebUiText.ServeAskFailedHint(failure)
+        string? hint = found is null ? null
+            : found.Failure is { } failure ? WebUiText.ServeAskFailedHint(failure)
             : found.SubPath is { } path ? WebUiText.ServeSubPathHint(path, port, found.FreeServePort)
             : found.InUse ? WebUiText.ServeNoRuleHint(port, found.FreeServePort)
             : null;
-        return new WebUiHttpsState(null, broken is null ? hint : hint is null ? broken : broken + "\n" + hint);
+        var state = new WebUiHttpsState(null, broken is null ? hint : hint is null ? broken : broken + "\n" + hint);
+        return !setup ? state : state with
+        {
+            Setup = _tailscaleSetup is { } look ? await look(found, cancellationToken).ConfigureAwait(false) : TailscaleSetup.Unknown,
+            ServePort = found is null or { Failure: not null } ? TailscaleServe.SuggestedServePorts[0] : found.FreeServePort,   // no rules read: 443, the short command
+        };
+    }
+
+    /// <summary>How far Tailscale is, from the rules' answer (2026-12-23, <see cref="TailscaleSetupCheck"/>): the app's on Windows, a fake in tests, null elsewhere.</summary>
+    private readonly Func<TailscaleServeResult?, CancellationToken, Task<TailscaleSetup>>? _tailscaleSetup;
+
+    /// <summary>
+    /// A double-click on the Set up HTTPS tab's line with Tailscale's download page opens that page and nothing else (2026-12-23): never through
+    /// <see cref="OpenLinkLine"/>, whose link carries the sign-in token.
+    /// </summary>
+    private void OpenTailscaleDownload(string line, INoticeSink sink)
+    {
+        if (!line.Contains(WebUiText.TailscaleDownloadUrl, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        string answer = OpenInDefaultBrowser(new Uri(WebUiText.TailscaleDownloadUrl));
+        if (answer.StartsWith(ErrorLead, StringComparison.Ordinal))
+        {
+            sink.Error(answer[ErrorLead.Length..]);
+        }
     }
 
     /// <summary>Builds the session and the controller, and wires the feed (from the constructor, before the first draw).</summary>
@@ -1506,14 +1531,18 @@ internal sealed partial class ChatScreen
             bool askedServing = _webUiController.Serving;
             int askedPort = _webUiController.Port;
             // A pane coming back keeps the HTTPS address it had (2026-12-18), sparing Tailscale's ask at every message, while what it rests on stands.
-            var state = stay is not null && stay.Holds(effective, _webUiController) ? stay.Https : await WebUiHttpsAsync(effective, cancellationToken).ConfigureAwait(false);
+            var state = stay is not null && stay.Holds(effective, _webUiController) ? stay.Https : await WebUiHttpsAsync(effective, cancellationToken, setup: _pane.Enabled).ConfigureAwait(false);
             stay = null;
-            var (https, serveHint) = state;
+            var (https, serveHint) = (state.Https, state.ServeHint);
             bool once = WebUiText.OnceOnly(https, audience);
             var links = WebUiLinksNow(https, audience, fresh: false);
             bool serving = _webUiController.Serving;
+            // The Set up HTTPS tab (2026-12-23), after the addresses it is about: none listed, no tab.
+            var setup = links.Count > 0 ? state.Setup : null;
+            int port = serving ? _webUiController.Port : effective.WebUiPort;
             // One set of status lines a pass (2026-11-01, the review's P8-4), for the plain lines and every tab.
-            var statusLines = WebUiText.StatusLines(effective.WebUi, serving, serving ? _webUiController.Port : effective.WebUiPort, audience, https, serveHint, _webUiController.Problem);
+            var statusLines = WebUiText.StatusLines(effective.WebUi, serving, port, audience, https, serveHint, _webUiController.Problem,
+                _pane.Enabled, setup is not null, links.Any(l => l.Kind == WebUiLinkKind.Tailscale));
             var lines = WebUiText.PaneLines(statusLines, serving, audience, links, https);
             if (!_pane.Enabled)
             {
@@ -1533,6 +1562,8 @@ internal sealed partial class ChatScreen
                 new(WebUiText.ReachButton(audience), WebUiText.ReachKey, WebUiText.ReachWord),
                 new(WebUiText.ResetButton, WebUiText.ResetKey, WebUiText.ResetWord),
                 .. (links.Count == 0 ? Array.Empty<InfoAction>() : new[] { new InfoAction(WebUiText.CopyButton, WebUiText.CopyKey, WebUiText.CopyWord) }),
+                // Tailscale asked again (2026-12-23), while the setup tab stands and there is something to ask.
+                .. (setup is null || _tailscaleServe is null ? Array.Empty<InfoAction>() : new[] { new InfoAction(WebUiText.CheckButton, WebUiText.CheckKey, WebUiText.CheckWord) }),
             ];
             IReadOnlyList<InfoTab> tabs;
             if (links.Count == 0)
@@ -1552,7 +1583,7 @@ internal sealed partial class ChatScreen
                 {
                     bool qr = !WebUiText.IsLocalhostTab(link);
                     var text = new Spectre.Console.Text(WebUiText.LinkTabText(status, link.Kind, https, audience));
-                    string warning = once && link.Kind == WebUiLinkKind.Https ? WebUiText.OnceLinkNote : qr ? WebUiText.TokenWarning : WebUiText.LinkTokenWarning;
+                    string warning = once && link.Kind == WebUiLinkKind.Https ? WebUiText.OnceLinkPaneNote : qr ? WebUiText.TokenWarning : WebUiText.LinkTokenWarning;
                     // The text's last line break is the blank row before the link where no code stands between (review P3-2).
                     var rest = new Spectre.Console.Text((qr ? "\n" : "") + link.Url + "\n\n" + warning + "\n" + (qr ? WebUiText.LinkOpenHint : WebUiText.LinkOnlyOpenHint));
                     return qr ? new Spectre.Console.Rows(text, QrOrNote(link.Url), rest) : new Spectre.Console.Rows(text, rest);
@@ -1560,6 +1591,11 @@ internal sealed partial class ChatScreen
                 {
                     LineDoubleClicked = text => OpenLinkLine(link.Url, text, sink),
                 })];
+                if (setup is { } far)
+                {
+                    string steps = WebUiText.SetupTabText(far, state.ServePort, port, OperatingSystem.IsMacOS());
+                    tabs = [.. tabs, new InfoTab(WebUiText.SetupTabTitle, () => new Spectre.Console.Text(steps)) { LineDoubleClicked = text => OpenTailscaleDownload(text, sink) }];
+                }
             }
 
             int shownTab = 0;
@@ -1619,7 +1655,15 @@ internal sealed partial class ChatScreen
                         string? url = copyOnce ? WebUiHttpsLink(https, audience, fresh: true) : links[shownTab].Url;
                         sink.Notice(url is not null && _copy(url) ? copyOnce ? WebUiText.OnceCopiedNotice : WebUiText.CopiedNoticeFor(links[shownTab]) : WebUiText.CopyFailedError);
                     }
+                    else if (setup is not null)
+                    {
+                        // The setup tab, the one after the links: its command (2026-12-23). Shown and copied, never run by the app.
+                        sink.Notice(_copy(WebUiText.SetupCommand(state.ServePort, port)) ? WebUiText.SetupCopiedNotice : WebUiText.CopyFailedError);
+                    }
 
+                    continue;
+                case WebUiText.CheckKey:
+                    // Asked again by the pass itself; an address found drops this tab, so the pane opens on the first, the HTTPS one.
                     continue;
                 case WebUiText.EnabledKey:
                     bool on = !effective.WebUi;

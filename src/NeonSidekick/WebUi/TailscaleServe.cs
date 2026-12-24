@@ -25,6 +25,64 @@ public sealed record TailscaleServeResult(string? Address, bool Public, IReadOnl
 }
 
 /// <summary>
+/// How far this computer is with HTTPS through Tailscale (2026-12-23, the user's ask: <c>/webui</c>'s Set up HTTPS tab), as
+/// <see cref="TailscaleSetupCheck"/> works it out: what the tab ticks and points at.
+/// </summary>
+public enum TailscaleSetup
+{
+    /// <summary>The app can't tell (off Windows, where Tailscale isn't asked): the steps without marks.</summary>
+    Unknown,
+
+    /// <summary>No Tailscale adapter up, and no <c>tailscale.exe</c>.</summary>
+    NotInstalled,
+
+    /// <summary>Installed, no Tailscale adapter up: stopped, signed out or disconnected.</summary>
+    NotConnected,
+
+    /// <summary>Connected, and whether HTTPS is on for the tailnet couldn't be read.</summary>
+    Connected,
+
+    /// <summary>Connected, HTTPS certificates off for the tailnet: the serve command prints a link that turns them on.</summary>
+    HttpsOff,
+
+    /// <summary>Connected, HTTPS certificates on: only the serve command is missing.</summary>
+    HttpsOn,
+}
+
+/// <summary>
+/// The Set up HTTPS tab's state (2026-12-23), worked out from the rules' answer the pane already has: a null answer means no Tailscale adapter
+/// is up, so only <paramref name="installed"/> is looked at (never the pipe, whose absence costs its whole timeout and reads like a stopped
+/// service); a failed one leaves the rest unasked; else <paramref name="httpsOn"/> says whether the tailnet has HTTPS certificates.
+/// </summary>
+public sealed class TailscaleSetupCheck(Func<bool> installed, Func<CancellationToken, Task<bool?>> httpsOn)
+{
+    /// <summary>Whether Tailscale's own <c>tailscale.exe</c> is where its installer puts it on Windows.</summary>
+    public static bool Installed() =>
+        File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Tailscale", "tailscale.exe"));
+
+    /// <summary>The state behind <paramref name="rules"/>, the detector's answer (<see cref="TailscaleServeDetector.FindAsync"/>).</summary>
+    public async Task<TailscaleSetup> LookAsync(TailscaleServeResult? rules, CancellationToken cancellationToken)
+    {
+        if (rules is null)
+        {
+            return installed() ? TailscaleSetup.NotConnected : TailscaleSetup.NotInstalled;
+        }
+
+        if (rules.Failure is not null)
+        {
+            return TailscaleSetup.Connected;
+        }
+
+        return await httpsOn(cancellationToken).ConfigureAwait(false) switch
+        {
+            true => TailscaleSetup.HttpsOn,
+            false => TailscaleSetup.HttpsOff,
+            null => TailscaleSetup.Connected,
+        };
+    }
+}
+
+/// <summary>
 /// Reading Tailscale Serve's rules (2026-10-31, plan in-the-past-we-ve-iterative-seahorse). <see cref="Match"/> reads the JSON of
 /// <c>GET /localapi/v0/serve-config</c> (Tailscale's <c>ipn.ServeConfig</c>, <c>ipn/serve.go</c>): <c>TCP</c> keyed by port, with <c>HTTPS</c> true
 /// for an https rule; <c>Web</c> keyed <c>host:port</c> (never an implied 443), each with <c>Handlers</c> keyed by path; <c>AllowFunnel</c> keyed
@@ -92,6 +150,30 @@ public static class TailscaleServe
             var best = found.OrderBy(f => f.ServePort == 443 ? 0 : 1).ThenBy(f => f.ServePort).First();
             string address = "https://" + best.Host + (best.ServePort == 443 ? "" : ":" + best.ServePort.ToString(CultureInfo.InvariantCulture));
             return new TailscaleServeResult(address, found.Any(f => f.Public), [], FreeServePort: free);
+        }
+    }
+
+    /// <summary>
+    /// Whether the tailnet hands out HTTPS certificates, from the JSON of <c>GET /localapi/v0/status</c> (2026-12-23, Tailscale's
+    /// <c>ipnstate.Status</c>): <c>CertDomains</c>, the names a certificate can be had for, is empty or null while HTTPS is off. Null when the
+    /// body isn't that. Nothing else of the status is read. Pure.
+    /// </summary>
+    public static bool? HttpsOn(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json ?? "");
+            return document.RootElement.ValueKind != JsonValueKind.Object || !document.RootElement.TryGetProperty("CertDomains", out var domains) ? null
+                : domains.ValueKind switch
+                {
+                    JsonValueKind.Null => false,
+                    JsonValueKind.Array => domains.GetArrayLength() > 0,
+                    _ => null,
+                };
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 
@@ -282,6 +364,29 @@ public sealed class TailscaleServeClient : IDisposable
         }
     }
 
+    /// <summary>
+    /// Whether HTTPS certificates are on for the tailnet (2026-12-23, the Set up HTTPS tab): <see cref="TailscaleServe.HttpsOn"/> over
+    /// <c>GET /localapi/v0/status?peers=false</c>, null for any failure. The status names the user's devices, so nothing of it is logged or kept.
+    /// </summary>
+    public async Task<bool?> HttpsOnAsync(CancellationToken cancellationToken)
+    {
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(RequestTimeout);
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/localapi/v0/status?peers=false");
+            request.Headers.Add("Sec-Tailscale", "localapi");
+            using var response = await _http.SendAsync(request, budget.Token).ConfigureAwait(false);
+            return response.StatusCode == HttpStatusCode.OK
+                ? TailscaleServe.HttpsOn(await response.Content.ReadAsStringAsync(budget.Token).ConfigureAwait(false))
+                : null;
+        }
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested && e is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
     private static TailscaleServeResult Failed(string kind) => new(null, false, [], Failure: kind);
 
     public void Dispose() => _http.Dispose();
@@ -293,7 +398,8 @@ public sealed class TailscaleServeClient : IDisposable
 /// and writes why there is or isn't an HTTPS address to the log, once per change of answer: the address alone, never a link or the token.
 /// Since 2026-11-01 (the review's P1-16, P2-5, P2-9, P4-4, P5-2, P9-3) it alone keeps the answer and the log: one slot (one Web UI › Port is
 /// served at a time; another port's ask replaces it), an answer reused <see cref="KeepFor"/> by the clock's timestamps (never backward), a
-/// failure never kept, one ask in flight shared by every caller — run under no caller's token, so one caller's cancel leaves the others'
+/// failure never kept (nor, since 2026-12-23, an answer with no address, so the Set up HTTPS tab's check right after the command isn't told
+/// "no rule" again), one ask in flight shared by every caller — run under no caller's token, so one caller's cancel leaves the others'
 /// answer — and only a fresh answer logged.
 /// </summary>
 public sealed class TailscaleServeDetector
@@ -332,7 +438,7 @@ public sealed class TailscaleServeDetector
         {
             if (_slot is { } slot && slot.Port == port
                 && (!slot.Answer.IsCompleted
-                    || (slot.Answer.IsCompletedSuccessfully && slot.Answer.Result.Failure is null && _time.GetElapsedTime(slot.Started) < KeepFor)))
+                    || (slot.Answer.IsCompletedSuccessfully && slot.Answer.Result.Address is not null && _time.GetElapsedTime(slot.Started) < KeepFor)))
             {
                 answer = slot.Answer;
             }

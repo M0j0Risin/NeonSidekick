@@ -1517,6 +1517,7 @@ internal sealed partial class ChatScreen
         bool monitorsQuick = false,
         Files.ICheckpointStore? checkpoints = null,
         Func<int, CancellationToken, Task<WebUi.TailscaleServeResult?>>? tailscaleServe = null,
+        Func<WebUi.TailscaleServeResult?, CancellationToken, Task<WebUi.TailscaleSetup>>? tailscaleSetup = null,
         Updates.IUpdater? updater = null,
         Midi.IMidiSystem? midiSystem = null,
         Shell.ShellContainer? shellContainer = null,
@@ -1534,6 +1535,7 @@ internal sealed partial class ChatScreen
         _checkpoints = checkpoints;
         // Tailscale Serve's rules for the Web UI's port (2026-10-31): /webui's HTTPS tab under Web UI › HTTPS address auto.
         _tailscaleServe = tailscaleServe;
+        _tailscaleSetup = tailscaleSetup;   // and how far Tailscale is, for the Set up HTTPS tab (2026-12-23)
         // The Browser window (2026-10-13): a web tool's bot check shown to the user, and /browser; none in headless or off Windows.
         _browserWindow = browserWindow;
         _openProcessWindow = openProcessWindow;
@@ -5479,7 +5481,7 @@ internal sealed partial class ChatScreen
         bool create = pending.Mode == ReflectionWriteMode.CreateUpdate;
         var guard = new ReflectionWriteGuard(SkillLearner.Live(pending.Roots, globalOn), pending.External, create);
         // Its ask (2026-10-12, Reflection › Confirm mode): null under confirm-none, so a reflection writes as it always has.
-        var confirm = LearnConfirm(pending.Confirm);
+        var confirm = LearnConfirm(pending.Confirm, pending.Roots.Profile);
         var project = ProjectSourceFor(_effective());
         var billing = new ReflectionBilling();
         var job = _session.StartLearning((a, token) => RunReflectionAsync(a, pending, billing, (assistant, id, t) => SkillLearner.RunAsync(assistant, pending.Material, pending.Roots, pending.External, pending.Effort, t, pending.MaxRequests, pending.Sessions, pending.Files, _skillRecords, guard, confirm, globalOn, create, project, id), token), pending.Token);
@@ -17464,9 +17466,9 @@ internal sealed partial class ChatScreen
     /// The settings menu (<c>/settings</c>, or a double-click on the hint row, 2026-09-18) and what its changes ask for afterwards: a profile switch reconnects everything,
     /// an LLM / TTS / STT change its own session quietly, the tools switch forgets the conversation.
     /// </summary>
-    /// <param name="open">A row whose edit runs as the pane opens (2026-09-30: the app's start opens Embedded models with it).</param>
+    /// <param name="open">A row whose edit runs as the pane opens (2026-09-30: the app's start opens the embedded catalog with it).</param>
     /// <param name="words">What followed <c>/settings</c> (2026-10-04): the settings search's words, or <c>changed</c>.</param>
-    /// <param name="only"><paramref name="open"/>'s row alone (2026-11-23, <c>/advisor list</c>): the menu closes when its edit ends.</param>
+    /// <param name="only"><paramref name="open"/>'s row alone (2026-11-23, <c>/advisor list</c>; <c>/catalog</c> since 2026-12-23): the menu closes when its edit ends.</param>
     private async Task OpenSettingsAsync(CancellationToken cancellationToken, SettingsField? open = null, string? words = null, bool only = false)
     {
         var changes = await _menu.ShowAsync(cancellationToken, midTurn: false, open, words, only).ConfigureAwait(false);
@@ -18098,6 +18100,11 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.EventLog:
                 await HandleEventLogAsync(args, _transcript, cancellationToken).ConfigureAwait(false);
+                return false;
+
+            // The embedded catalog alone (2026-12-23), as /hf's jump opens it.
+            case SlashCommand.Catalog:
+                await OpenSettingsAsync(cancellationToken, open: SettingsField.EmbeddedModels, only: true).ConfigureAwait(false);
                 return false;
 
             case SlashCommand.HuggingFace:

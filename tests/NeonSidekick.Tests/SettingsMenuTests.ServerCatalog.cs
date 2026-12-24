@@ -33,6 +33,8 @@ public partial class SettingsMenuTests
         Assert.DoesNotContain("📦 catalog", Output);   // off the filter row (2026-12-10)
         string catalogHint = MenuFilter.HintBeforeEsc(SettingsMenu.EmbeddedModelsKeys, "");
         Assert.Contains(catalogHint, Output);   // the catalog's hint: it opened
+        Assert.Equal("⚙️ Settings › Local › Catalog", SettingsMenu.EmbeddedCatalogCrumb);
+        Assert.Contains(SettingsMenu.EmbeddedCatalogCrumb, Output);   // its title from /server too (2026-12-23)
         Assert.Contains("c catalog", Output);
         Assert.Equal(1, reads);
         // Back from the catalog (2026-12-10, the user's screenshot): the Manage rows keep their labels, no sentinel URL shows.

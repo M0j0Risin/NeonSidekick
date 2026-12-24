@@ -46,7 +46,10 @@
 
 * { box-sizing: border-box; }
 
-html, body { margin: 0; height: 100%; }
+/* height on html alone (2026-12-23, the user's ask): on body it held the page at one screen, and the sticky header, which can't leave its
+   parent, went off with the rest of a long transcript. */
+html, body { margin: 0; }
+html { height: 100%; }
 
 /* The gradient (2026-10-20, the user's screenshot of Chrome on a Mac): a tile Chrome finds a single color is filled as one, unconverted, and a
    tile with text in it is drawn and converted to the display's profile, so an empty stretch of transcript showed as a darker band (#04050a
@@ -982,7 +985,7 @@ main.home { display: flex; flex-direction: column; gap: 12px; }
 main.youtube { display: flex; flex-direction: column; gap: 12px; }
 .yt-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; }
 .yt-hint { margin: 0; flex: 1; min-width: 12em; color: var(--dim); font-size: 14px; }
-.yt-frame { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; overflow: hidden; }
+.yt-frame { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; overflow: hidden; scroll-margin-top: 64px; }   /* below the pinned header (2026-12-23) */
 .yt-frame iframe, .yt-frame #player, .yt-frame video { width: 100%; height: 100%; border: 0; display: block; }
 /* A video file from the PC (2026-11-12, the video-files plan): its own <video> in the frame, letterboxed when it isn't 16:9; its name (the
    saved list's two-line title rule) and a "file on the PC" tag above the player. */
