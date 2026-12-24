@@ -291,7 +291,7 @@ public class LiveLineTests : IDisposable
     {
         Assert.Equal("/help", new SubmittedLine(" /help ", "/help", [], "/help").CommandText);
         Assert.Null(new SubmittedLine("a\nb", "a\nb", [], "a b").CommandText);
-        Assert.Null(new SubmittedLine("/help \uE000", "/help block", [], "/help [Pasted text #1 +40 lines]").CommandText);
+        Assert.Null(new SubmittedLine("/help \uE000", "/help block", [], "/help [📋 #1 +40 lines]").CommandText);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

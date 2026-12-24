@@ -485,6 +485,38 @@ public partial class ChatScreenTests
         Assert.Equal("User: hi bots", _chat.Requests[1][^1].Text.Split("\n\n")[^1]);
     }
 
+    /// <summary>A long paste queued under the reply reaches the bots whole (2026-12-23), where its row shows the label alone.</summary>
+    [Fact]
+    public async Task BotChat_ALongPasteQueuedUnderTheReply_ReachesTheBotsWhole()
+    {
+        BotChatFixture();
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        _chat.EnqueueText("Hello ", "from Neon.");
+        _chat.EnqueueText("Hello, user.");
+        _chat.BeforeUpdate = async (i, _) =>
+        {
+            if (_chat.Requests.Count == 1 && i == 1)
+            {
+                Scripted().PushPaste("row 1\nrow 2\nrow 3\nrow 4\nrow 5").Push(Keys.Enter);
+                for (int wait = 0; wait < 1000 && !Output.Contains(ChatScreen.QueuedRulePart(1), StringComparison.Ordinal); wait++)
+                {
+                    await Task.Delay(10, CancellationToken.None);
+                }
+            }
+            else if (_chat.Requests.Count == 2 && i == 0)
+            {
+                PushLine(Scripted(), "/exit");
+            }
+        };
+        PushLine(Scripted(), "/botchat");
+
+        string output = await RunAsync();
+
+        Assert.Contains("› [📋 #1 +5 lines]", output);
+        Assert.EndsWith("User: row 1\nrow 2\nrow 3\nrow 4\nrow 5", _chat.Requests[1][^1].Text, StringComparison.Ordinal);
+    }
+
     /// <summary>ESC during the pause (2026-09-26) finds no voice to stop and nothing replying: the chat ends, no second request.</summary>
     [Fact]
     public async Task BotChat_TtsOff_EscDuringThePause_EndsTheChat()

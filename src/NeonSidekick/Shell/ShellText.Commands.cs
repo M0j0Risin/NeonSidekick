@@ -387,8 +387,9 @@ public static partial class ShellText
     /// <summary>The Mac's one status row. No glyph: it wasn't in the user's list (2026-12-04).</summary>
     public const string SeatbeltLabel = "Seatbelt";
 
-    /// <summary>The doctor's first row, whether isolation is on and its network (2026-12-04, out of the heading: <see cref="DoctorIsolation"/>; 🌎 the same day, 🛡️ later that day, the user's asks: the lower rule's setup glyph, <see cref="IsolationRuleGlyph"/>).</summary>
-    public const string IsolationLabel = "🛡️ Isolation";
+    /// <summary>The doctor's first row, whether isolation is on and its network (2026-12-04, out of the heading: <see cref="DoctorIsolation"/>). It wears
+    /// the state, 🫧 on or 🦋 off, two cells either way, and the value is words (2026-12-23, the user's ask: 🫧 is isolation's only glyph; a shield until then).</summary>
+    public static string IsolationLabel(bool on) => (on ? UI.ScreenPane.IsolationGlyph : IsolationOffGlyph) + " Isolation";
 
     /// <summary>The doctor's row under Isolation: the police's mode and what it checks (2026-12-04, the user's ask: <see cref="DoctorPolice"/>).</summary>
     public const string PoliceLabel = "🚔 Police";
@@ -481,8 +482,8 @@ public static partial class ShellText
     public const string ReportGlyph = "🐚";
 
     /// <summary>
-    /// The doctor's <see cref="IsolationLabel"/> row: <c>🫧 isolated · 🧱</c>, <c>🫧 isolated · 🌉</c> or <c>🦋 unisolated</c> (on and off until later on
-    /// 2026-12-04, <see cref="IsolationState"/>), the toolbar's glyphs and then the network's
+    /// The doctor's <see cref="IsolationLabel"/> row: <c>isolated · 🧱</c>, <c>isolated · 🌉</c> or <c>unisolated</c> (on and off until later on
+    /// 2026-12-04, <see cref="IsolationState"/>; the toolbar's 🫧 or 🦋 on its label since 2026-12-23), then the network's glyph
     /// alone, as the Police row lists its jurisdiction's (<see cref="IsolationNetworks.Glyph"/>; 2026-12-04, the user's layout, after a day of
     /// <c>network: none</c>, then <c>🧱 no network</c> and <c>🌍🏡 internet &amp; lan</c>); both's one glyph 🌉 since 2026-12-09 (Item #12; its two pictures spaced until then). Pinned. Since
     /// 2026-12-04 (the user's ask: a long working folder pushed it out of the heading) a row at the top of the body; the network joins the row
@@ -490,8 +491,8 @@ public static partial class ShellText
     /// <c>🫧 isolation on · network: internet</c> or <c>🦋 isolation off</c>.
     /// </summary>
     public static string DoctorIsolation(bool isolation, IsolationNetwork network) =>
-        !isolation ? IsolationOffGlyph + " " + UnisolatedWord
-            : UI.ScreenPane.IsolationGlyph + " " + IsolatedWord + Separator + IsolationNetworks.Glyph(IsolationNetworks.Name(network));
+        !isolation ? UnisolatedWord
+            : IsolatedWord + Separator + IsolationNetworks.Glyph(IsolationNetworks.Name(network));
 
     /// <summary>
     /// The doctor's Police row (2026-12-04, the user's pick of three: one row, glyphs): the mode as the toolbar wears it (👮 patrol, 🕵️ detective),

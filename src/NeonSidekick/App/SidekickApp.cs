@@ -2433,7 +2433,14 @@ public sealed partial class SidekickApp
                     && sessionsArgs.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries) is [var sessionsVerb, ..]
                     && sessionsVerb.Equals(ChatScreen.SessionExportWord, StringComparison.OrdinalIgnoreCase))
                 {
-                    await HeadlessLineAsync("[error] " + Sessions.SessionText.ExportScreenOnlyError).ConfigureAwait(false);
+                    await HeadlessLineAsync("[error] " + Sessions.SessionText.ExportScreenOnlyError("/sessions " + ChatScreen.SessionExportWord)).ConfigureAwait(false);
+                    continue;
+                }
+
+                // /export (2026-12-23): the same export under a shorter word.
+                if (LineParse(text) is (SlashCommand.Export, _))
+                {
+                    await HeadlessLineAsync("[error] " + Sessions.SessionText.ExportScreenOnlyError(SlashCommands.ExportWord)).ConfigureAwait(false);
                     continue;
                 }
 

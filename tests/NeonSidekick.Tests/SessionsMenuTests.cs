@@ -17,11 +17,28 @@ public partial class SessionsMenuTests : IDisposable
     private string? _exportError;
     private long? _current;
 
+    /// <summary>An export still running until this ends (2026-12-23), and whether its token ended it.</summary>
+    private TaskCompletionSource? _exportRuns;
+    private bool _exportCanceled;
+
     /// <summary>The screen's exporter, faked: the call kept, its notice (or <see cref="_exportError"/>) handed back.</summary>
-    private Task<(string? Notice, string? Error)> Export(long id, SessionExportFormat format, CancellationToken cancellationToken)
+    private async Task<(string? Notice, string? Error)> Export(long id, SessionExportFormat format, CancellationToken cancellationToken)
     {
         _exported.Add((id, format));
-        return Task.FromResult(_exportError is { } error ? ((string?)null, (string?)error) : (SessionText.ExportedNotice(id, "x.html"), (string?)null));
+        if (_exportRuns is { } runs)
+        {
+            try
+            {
+                await runs.Task.WaitAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                _exportCanceled = true;
+                return (null, null);
+            }
+        }
+
+        return _exportError is { } error ? (null, error) : (SessionText.ExportedNotice(id, "x.html"), null);
     }
 
     public SessionsMenuTests()
@@ -73,11 +90,11 @@ public partial class SessionsMenuTests : IDisposable
     }
 
     /// <summary>The menu over a pane with geometry: the row page a level of the pane.</summary>
-    private (SessionsMenu Menu, ScreenPane Pane) PaneMenu()
+    private (SessionsMenu Menu, ScreenPane Pane) PaneMenu(Spectre.Console.IAnsiConsoleInput? input = null)
     {
         _console.Profile.Height = 40;
         var pane = new ScreenPane(_console, new ScreenGeometry(() => null), _time) { Hint = () => "idle" };
-        var keys = new KeySource(_console.Input, TimeSpan.FromMilliseconds(1));
+        var keys = new KeySource(input ?? _console.Input, TimeSpan.FromMilliseconds(1));
         var menu = new SessionsMenu(_store, new TranscriptRenderer(pane), new MenuPane(pane, keys), new InputLine(pane, keys), _purged.Add, Export);
         pane.Show();
         return (menu, pane);
@@ -99,7 +116,7 @@ public partial class SessionsMenuTests : IDisposable
 
         Assert.Equal(SessionsMenu.RowOutcome.Restore, await menu.RowPageAsync(_store.Summary(a)!, current: false, lines, CancellationToken.None));
 
-        HeldRows.AssertContains("\n" + Titled(SessionsMenu.RowTitle(_store.Load(a)!.Summary)) + "\n \n▸ restore  load it into the transcript and go on from there\n  rename   give it a new title\n  export   write it to a Markdown or HTML file in the working folder\n  purge    remove it and its turns for good\n", Rule(100) + "\n" + SessionsMenu.RowKeys + "\n", MenuLayout.Rows(_console.Output));
+        HeldRows.AssertContains("\n" + Titled(SessionsMenu.RowTitle(_store.Load(a)!.Summary)) + "\n \n▸ restore  load it into the transcript and go on from there\n  rename   give it a new title\n  export   write it to a file in the working folder: Markdown, HTML, PDF or Word\n  purge    remove it and its turns for good\n", Rule(100) + "\n" + SessionsMenu.RowKeys + "\n", MenuLayout.Rows(_console.Output));
         Assert.False(pane.OverlayOpen);
         Assert.Equal(b, _store.List(0)[0].Id);   // nothing changed in the store
         Assert.Empty(lines.Notices);
@@ -137,7 +154,7 @@ public partial class SessionsMenuTests : IDisposable
         Assert.Equal(SessionsMenu.RowOutcome.Changed, await menu.RowPageAsync(_store.Summary(a)!, current: false, lines, CancellationToken.None));
 
         // The slot under the row page with the edit keys (the pre-filled title is typed into it in place, not part of the draw).
-        HeldRows.AssertContains("\n▸ rename   give it a new title\n  export   write it to a Markdown or HTML file in the working folder\n  purge    remove it and its turns for good\n", "› \n" + Rule(100) + "\n" + SettingsMenu.EditKeys, MenuLayout.Rows(_console.Output));
+        HeldRows.AssertContains("\n▸ rename   give it a new title\n  export   write it to a file in the working folder: Markdown, HTML, PDF or Word\n  purge    remove it and its turns for good\n", "› \n" + Rule(100) + "\n" + SettingsMenu.EditKeys, MenuLayout.Rows(_console.Output));
         Assert.Equal([SessionsMenu.RenamedNotice("Vosk notes")], lines.Notices);
         var summary = _store.Load(a)!.Summary;
         Assert.Equal(("Vosk notes", TitleSource.User), (summary.Title, summary.TitleSource));
@@ -269,6 +286,45 @@ public partial class SessionsMenuTests : IDisposable
         pane.Dispose();
     }
 
+    /// <summary>
+    /// A PDF takes seconds (2026-12-23): the pane says it is exporting until it is done, with no key pressed, and an Esc there cancels it.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RowPage_ASlowExport_ShowsItsPage_AndEscCancelsIt(bool escape)
+    {
+        long a = Seed("first");
+        var input = new Fakes.ScriptedInput();   // waits for a key, where the test console's ends the read as an Esc does
+        var (menu, pane) = PaneMenu(input);
+        var lines = new Lines();
+        _exportRuns = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        input.Push(Keys.Down, Keys.Down, Keys.Enter);   // export
+        input.Push(Keys.Down, Keys.Down, Keys.Enter);   // PDF
+        var page = menu.RowPageAsync(_store.Summary(a)!, current: false, lines, CancellationToken.None);
+        for (int i = 0; i < 1000 && !_console.Output.Contains(SessionText.ExportingRow, StringComparison.Ordinal); i++)
+        {
+            await Task.Delay(5);
+        }
+
+        Assert.Contains(SessionText.ExportingRow, _console.Output);
+        Assert.False(page.IsCompleted);
+        if (escape)
+        {
+            input.Push(Keys.Escape);
+        }
+        else
+        {
+            _exportRuns.SetResult();
+        }
+
+        Assert.Equal(SessionsMenu.RowOutcome.Nothing, await page.WaitAsync(TimeSpan.FromSeconds(20)));
+        Assert.Equal([(a, SessionExportFormat.Pdf)], _exported);
+        Assert.Equal(escape, _exportCanceled);
+        Assert.Equal(escape ? 0 : 1, lines.Notices.Count);
+        pane.Dispose();
+    }
+
     [Fact]
     public async Task RowPage_ExportEsc_WritesNothing_AndAnErrorIsSaid()
     {
@@ -298,7 +354,7 @@ public partial class SessionsMenuTests : IDisposable
         Assert.Equal("(💬 no sessions)", SessionsMenu.EmptyNotice);
         Assert.Equal("(💬 that is this conversation)", SessionsMenu.CurrentNotice);
         Assert.Equal(new[] { "restore", "rename", "export", "purge" }, SessionsMenu.RowWords);
-        Assert.Equal(new[] { "Markdown", "HTML" }, SessionsMenu.FormatWords);
+        Assert.Equal(new[] { "Markdown", "HTML", "PDF", "DOCX" }, SessionsMenu.FormatWords);
         Assert.Equal(SessionsMenu.Title + " › #12 x [y]", SessionsMenu.RowTitle(summary));
         Assert.Equal("[#9A8BB8]#12  2026-09-11 14:05  12 turns[/]  x [[y]]", SessionsMenu.RowMarkup(summary, false, ManualTimeProvider.DefaultZone));
         Assert.Equal("[#9A8BB8]#12  2026-09-11 14:05  12 turns[/]  x [[y]]  [#9A8BB8]this conversation[/]", SessionsMenu.RowMarkup(summary, true, ManualTimeProvider.DefaultZone));
@@ -310,9 +366,10 @@ public partial class SessionsMenuTests : IDisposable
         Assert.Equal("[#9A8BB8]#12  2026-09-11 14:05  12 turns[/]  x [[y]]", SessionsMenu.RowMarkup(summary, false, ManualTimeProvider.DefaultZone, 3, 8));
         Assert.Equal("restore  [#9A8BB8]load it into the transcript and go on from there[/]", SessionsMenu.RowPageRow("restore"));
         Assert.Equal("rename   [#9A8BB8]give it a new title[/]", SessionsMenu.RowPageRow("rename"));
-        Assert.Equal("export   [#9A8BB8]write it to a Markdown or HTML file in the working folder[/]", SessionsMenu.RowPageRow("export"));
+        Assert.Equal("export   [#9A8BB8]write it to a file in the working folder: Markdown, HTML, PDF or Word[/]", SessionsMenu.RowPageRow("export"));
         Assert.Equal("Markdown [#9A8BB8]" + SessionText.ExportMarkdownNote + "[/]", SessionsMenu.FormatRow("Markdown"));
         Assert.Equal("HTML     [#9A8BB8]" + SessionText.ExportHtmlNote + "[/]", SessionsMenu.FormatRow("HTML"));
+        Assert.Equal("DOCX     [#9A8BB8]" + SessionText.ExportDocxNote + "[/]", SessionsMenu.FormatRow("DOCX"));
         Assert.Equal("purge    [#9A8BB8]remove it and its turns for good[/]", SessionsMenu.RowPageRow("purge"));
         Assert.Equal("💬 Purge session #12 \"x [y]\" (12 turns)?", SessionsMenu.PurgePrompt(summary));
         Assert.Equal("(🗑️ purged session #12)", SessionsMenu.PurgedNotice(12));

@@ -31,9 +31,10 @@ internal sealed partial class ChatScreen
     /// setting, with <c>webui-window</c> falling back to the video window while the Web UI isn't serving (or there is no web player) or, since
     /// 2026-10-16, while <i>Web UI › Video</i> is off (there is no tab), and
     /// <c>browser-window</c> to the default browser where the Browser window can't take it (none here, as on a Mac; no runtime; a bot check
-    /// waiting in it). The note leads a play's answer when a fallback was taken.
+    /// waiting in it). The note leads a play's answer when a fallback was taken. A play of the model's (<paramref name="forUser"/> false) leaves a
+    /// Browser window the user took over in this reply alone too (2026-12-23, the drive plan's Item #5); the user's own go on as before.
     /// </summary>
-    private (YouTubeOpenLinksInKind Kind, string? Note) PlayTarget()
+    private (YouTubeOpenLinksInKind Kind, string? Note) PlayTarget(bool forUser = true)
     {
         var effective = _effective();
         var setting = YouTubeOpenLinksIn.Resolve(effective);
@@ -53,7 +54,7 @@ internal sealed partial class ChatScreen
                     return (YouTubeOpenLinksInKind.DefaultBrowser, YouTubeText.BrowserFellBack(YouTubeText.NoBrowserWindowHere));
                 }
 
-                return _browserWindow.Unavailable() is { } reason
+                return (_browserWindow.Unavailable() ?? (!forUser && _browserControl?.Stopped == true ? Web.BrowserControlText.TakenOverReason : null)) is { } reason
                     ? (YouTubeOpenLinksInKind.DefaultBrowser, YouTubeText.BrowserFellBack(reason))
                     : (setting, null);
             default:
@@ -68,7 +69,7 @@ internal sealed partial class ChatScreen
     private VideoRouted RouteVideo(VideoRequest request, bool forUser)
     {
         var router = _routedVideo ?? throw new InvalidOperationException(YouTubeText.NoWindowHere);
-        var (target, note) = PlayTarget();
+        var (target, note) = PlayTarget(forUser);
         string setting = YouTubeOpenLinksIn.Name(YouTubeOpenLinksIn.Resolve(_effective()));
         string url = YouTubeIds.UrlFor(request);
         DiagnosticLog.Info(YouTubeCategory, $"YouTube › Open links in {setting}: {url} to {YouTubeOpenLinksIn.Name(target)}" + (note is null ? "." : " (" + note.Trim() + ")"));
@@ -112,7 +113,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>A play tool with the routing the model's has: for <c>/youtube</c>'s own use (<paramref name="forUser"/>, its answers said to the user), or <c>open_url</c>'s.</summary>
     private YouTubePlayTool PlayToolFor(IVideoPlayer player, bool forUser) =>
-        new(player, _effective, _time, YouTubeLibraryNow, _routedVideo is null ? null : request => RouteVideo(request, forUser), () => PlayTarget().Kind);
+        new(player, _effective, _time, YouTubeLibraryNow, _routedVideo is null ? null : request => RouteVideo(request, forUser), () => PlayTarget(forUser).Kind);
 
     /// <summary>
     /// A link the video window opens (2026-10-16, <see cref="YouTubeLinkRoute"/>), called on the window's own thread (WebView2's, or the
@@ -175,7 +176,7 @@ internal sealed partial class ChatScreen
     /// line, by <see cref="YouTubeOpenUrl"/> (its rules: what passes on, the loop guard, the notes).
     /// </summary>
     private Task<YouTubeLinkOutcome> OpenYouTubeForToolAsync(Uri url, CancellationToken cancellationToken) =>
-        YouTubeOpenUrl.OpenAsync(url, _effective().YouTubeTools, _videoPlayer, () => PlayToolFor(_videoPlayer!, forUser: false), PlayTarget().Kind, cancellationToken);
+        YouTubeOpenUrl.OpenAsync(url, _effective().YouTubeTools, _videoPlayer, () => PlayToolFor(_videoPlayer!, forUser: false), PlayTarget(forUser: false).Kind, cancellationToken);
 
     /// <summary>A control tool for <c>/youtube</c>'s own use, with the hand-off the model's reads.</summary>
     private YouTubeControlTool ControlToolFor(IVideoPlayer player) =>

@@ -206,13 +206,13 @@ public class QueueMenuTests : IDisposable
     [Fact]
     public async Task OnThePane_APastedLine_ShowsItsLabel()
     {
-        Seed("summarize [Pasted text +8 lines]");
+        Seed("summarize [📋 +8 lines]");
         var (menu, pane) = PaneMenu();
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n▸ " + Row(0, "summarize [Pasted text +8 lines]") + "\n", MenuLayout.Rows(_console.Output));
+        Assert.Contains("\n▸ " + Row(0, "summarize [📋 +8 lines]") + "\n", MenuLayout.Rows(_console.Output));
         pane.Dispose();
     }
 

@@ -440,8 +440,14 @@ public enum SlashCommand
     /// <summary><c>/queue</c>: the messages queued while a reply runs, on a pane where Enter removes one and a button drops them all (2026-09-18, behind <c>Queue mode</c>; its send under <c>manual</c>, 2026-10-09); <c>/queue clear</c> (2026-09-21) drops them all without the pane; <c>/queue mode …</c> and <c>/queue cancel …</c> (2026-10-13, the user's ask) set Queue mode and Queue cancel mode.</summary>
     Queue,
 
-    /// <summary><c>/sessions</c>: this profile's stored sessions on a pane (restore, rename, export, purge), or <c>/sessions &lt;id&gt; | purge &lt;id&gt; | purge older &lt;age&gt; | purge all | title &lt;text&gt; | export [&lt;id&gt;] [md|html]</c> typed (2026-09-18; <c>/session</c> until later on 2026-09-21, the user's call — the singular reads as an unknown command now).</summary>
+    /// <summary><c>/sessions</c>: this profile's stored sessions on a pane (restore, rename, export, purge), or <c>/sessions &lt;id&gt; | purge &lt;id&gt; | purge older &lt;age&gt; | purge all | title &lt;text&gt; | export [&lt;id&gt;] [md|html|pdf|docx]</c> typed (2026-09-18; <c>/session</c> until later on 2026-09-21, the user's call — the singular reads as an unknown command now).</summary>
     Session,
+
+    /// <summary>
+    /// <c>/export [md|html|pdf|docx]</c> (2026-12-23, the user's ask): the conversation on screen written to a file, <c>/sessions export</c> without
+    /// an id under a shorter word. Left out of the command list while there is nothing to export.
+    /// </summary>
+    Export,
 
     /// <summary>
     /// <c>/tangent [&lt;name&gt;]</c> (2026-12-20, the user's ask and picks): the session on screen kept as it is, the conversation going on in a stored
@@ -605,6 +611,7 @@ public static class SlashCommands
             new(Midi.MidiCommand.Word, "run commands from a MIDI pedal or pad"),
             new("/exit", "exit the app"),
             new("/expand", "unfold every item in the transcript"),
+            new(ExportWord, "write this conversation to a file"),   // 2026-12-23
             new("/find", "find words in the transcript"),
             new("/explore", "open a folder in your file browser"),
             new("/gituser", "set the repository's git user"),
@@ -672,12 +679,12 @@ public static class SlashCommands
     /// The commands on <c>/help</c>'s <see cref="BasicTabTitle"/> tab (2026-09-27, the user's list): the everyday ones, so the
     /// first tab is a short list (it fit without scrolling until 2026-10-03, when <c>/about</c>, <c>/explore</c>, <c>/perfbar</c>,
     /// <c>/stt</c>, <c>/toolbar</c>, <c>/tts</c> and <c>/wake</c> came over from the advanced tab, the user's pick; <c>/wake</c> folded into <c>/stt</c> on 2026-10-09; <c>/msgclear</c> came over on 2026-10-10 and <c>/avatar</c> on 2026-10-11, the user's picks; <c>/prompts</c> on 2026-10-13, offered in its review and kept; <c>/mark</c> and <c>/theme</c> on 2026-10-25, the user's pick; <c>/undo</c> beside <c>/rewind</c> on 2026-10-28, the user's pick; <c>/commands</c> on 2026-10-30, the custom commands plan; <c>/usage</c> on 2026-11-07, the user's pick, once it showed what the model is sent; <c>/remember</c> left on 2026-11-20, folded into <c>/memory</c>; <c>/ask</c> on 2026-11-29, the user's pick; <c>/msgclear</c> left on 2026-12-14, <c>/clear history</c> since). Every other command (<c>/log</c> among them) is on
-    /// <see cref="AdvancedTabTitle"/>. <c>/hf</c> came over on 2026-12-20 and <c>/catalog</c> on 2026-12-23 (the user's picks). Only the pane is split: <see cref="HelpText"/>, <see cref="Completions"/> and
+    /// <see cref="AdvancedTabTitle"/>. <c>/hf</c> came over on 2026-12-20 and <c>/catalog</c> on 2026-12-23 (the user's picks); <c>/export</c> joined that day. Only the pane is split: <see cref="HelpText"/>, <see cref="Completions"/> and
     /// <see cref="LabelWidth"/> stay the one A-to-Z list. Pinned.
     /// </summary>
     public static readonly IReadOnlySet<string> BasicCommands = new HashSet<string>(StringComparer.Ordinal)
     {
-        "/about", "/ask", "/avatar", "/catalog", "/clear", "/compact", "/copy", "/cwd", "/draft", "/exit", "/code", "/explore", "/help", "/hf", "/mark", "/memory", "/model", "/new", "/perfbar", "/profile",
+        "/about", "/ask", "/avatar", "/catalog", "/clear", "/compact", "/copy", "/cwd", "/draft", "/exit", "/code", "/explore", "/export", "/help", "/hf", "/mark", "/memory", "/model", "/new", "/perfbar", "/profile",
         "/prompts", "/private", "/commands", "/queue", "/reasoning", "/rename", "/rewind", "/server", "/sessions", "/settings", "/shell", "/skills", "/stt", "/terminal", "/theme", "/toolbar",
         "/tools", "/tree", "/tts", "/undo", "/usage",
     };
@@ -761,10 +768,13 @@ public static class SlashCommands
     }
 
     /// <summary>Every command word, for help and completion.</summary>
-    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/tangent", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/shell", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/ask", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/browser", "/open", "/delete", "/downloads", "/terminal", "/code", "/shortcut", "/log", "/process", "/view", "/video", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitors", "/midi", "/camera", "/screen", "/youtube", "/hf", "/catalog", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
+    public static readonly string[] Words = { "/help", "/clear", "/new", "/splash", "/rewind", "/undo", "/theme", "/mark", "/avatar", "/queue", "/sessions", "/private", "/rename", "/tangent", "/compact", "/server", "/model", "/reasoning", "/sampling", "/settings", "//", "/tools", "/mcp", "/tts", "/stt", "/read", "/memory", "/keycheck", "/cmd", "/shell", "/usage", "/perfbar", "/homebar", "/toolbar", "/header", "/ask", "/profile", "/prompts", "/favorites", "/commands", "/timer", "/cwd", "/tree", "/vault", "/explore", "/export", "/browser", "/open", "/delete", "/downloads", "/terminal", "/code", "/shortcut", "/log", "/process", "/view", "/video", "/comfy", "/pasted", "/render", "/ha", "/docker", "/eventlog", "/net", "/services", "/tasks", "/ad", "/monitors", "/midi", "/camera", "/screen", "/youtube", "/hf", "/catalog", "/shopping", "/print", "/pdf", "/docx", "/echo", "/gituser", "/copy", "/draft", "/loop", "/plan", "/botchat", "/claude", "/advisor", "/bench", "/expand", "/collapse", "/find", "/window", "/skills", "/learn", "/about", "/webui", "/update", "/exit" };
 
     /// <summary>The <c>/queue</c> word: what a double-click on the hint row's queued part sends through the mid-turn line hook, so the pane opens exactly as the typed command's does (2026-09-18). Pinned.</summary>
     public const string QueueWord = "/queue";
+
+    /// <summary><c>/export</c>, left out of the command list while there is nothing to export (2026-12-23). Pinned.</summary>
+    public const string ExportWord = "/export";
 
     /// <summary>The <c>/usage</c> word: what a double-click on the busy row's spinner and label sends through the mid-turn line hook (2026-09-21), the Usage pane under the reply as the typed command's. Pinned.</summary>
     public const string UsageWord = "/usage";
@@ -876,6 +886,7 @@ public static class SlashCommands
             "/queue" => SlashCommand.Queue,
             "/sessions" => SlashCommand.Session,
             "/rename" => SlashCommand.Rename,
+            ExportWord => SlashCommand.Export,   // 2026-12-23
             "/tangent" => SlashCommand.Tangent,   // 2026-12-20
             "/copy" => SlashCommand.Copy,
             "/draft" => SlashCommand.Draft,
@@ -1037,6 +1048,7 @@ public static class SlashCommands
         or SlashCommand.Log or SlashCommand.Process or SlashCommand.Downloads or SlashCommand.Tools or SlashCommand.Settings or SlashCommand.Find or SlashCommand.WebUi
         or SlashCommand.Window   // 2026-12-20: size|reset
         or SlashCommand.Tangent   // 2026-12-20: [<name>]
+        or SlashCommand.Export   // 2026-12-23: [md|html|pdf|docx]
         or SlashCommand.Splash or SlashCommand.Pasted   // 2026-10-18: view|thumbs|purge
         or SlashCommand.Render   // 2026-11-27: view|thumbs|purge
         or SlashCommand.Usage   // 2026-11-01: /usage context opens the pane on its Context tab

@@ -2297,13 +2297,45 @@ public class InputLineTests : IDisposable
     public async Task ADoubleClickOnAPastesLabel_SelectsItsToken_OnEitherHalf()
     {
         // Later on 2026-09-30 (the review's catch): the right half of a label snapped the caret past the token, and the word
-        // taken was the blank after it. The label reads "see [Pasted text #1 +5 lines] now": display 4 is its [, 28 its ].
+        // taken was the blank after it. The label reads "see [📋 #1 +5 lines] now": cell 4 is its [, 19 its ].
         var (line, keys, _) = WordClickLine();
         keys.Push(Chars("see ")).PushPaste(Block(5)).Push(Chars(" now"));
-        keys.PushClick(Col(6), 100).PushClick(Col(24), 100);   // the left half, then the right: one word, paired
+        keys.PushClick(Col(6), 100).PushClick(Col(17), 100);   // the left half, then the right: one word, paired
         keys.Push(Chars("X")).Push(Keys.Enter);
 
         Assert.Equal("see X now", Assert.IsType<InputResult.Submitted>(await line.ReadAsync(multiline: true)).Text);
+    }
+
+    /// <summary>
+    /// A picture's label is drawn as a glyph of three characters in two cells (2026-12-23): a click on either half lands beside it, one after it
+    /// where it shows, and what is copied is the words. "a [🖼️ #1] b": the label takes cells 2 to 8, the b cell 10.
+    /// </summary>
+    [Theory]
+    [InlineData(3, "a X[Image #1] b")]
+    [InlineData(7, "a [Image #1]X b")]
+    [InlineData(10, "a [Image #1] Xb")]
+    [InlineData(11, "a [Image #1] bX")]
+    public async Task AClickAroundAPicturesLabel_LandsWhereItShows(int cell, string sent)
+    {
+        var (line, keys, _) = WordClickLine();
+        keys.Push(Chars("a ")).PushPaste(Bmp("p.bmp")).Push(Chars(" b"));
+        keys.PushClick(Col(cell), 100).Push(Chars("X")).Push(Keys.Enter);
+
+        Assert.Equal(sent, Assert.IsType<InputResult.Submitted>(await line.ReadAsync(multiline: true)).Text);
+    }
+
+    [Fact]
+    public async Task ACopiedPictureLabel_IsItsWords()
+    {
+        var copied = new List<string>();
+        var (line, keys, _) = WordClickLine(text => { copied.Add(text); return true; });
+        keys.Push(Chars("see ")).PushPaste(Bmp("p.bmp"));
+        keys.Push(Keys.Ctrl(ConsoleKey.A)).Push(Keys.Ctrl(ConsoleKey.C)).Push(Keys.Enter);
+
+        await line.ReadAsync(multiline: true);
+
+        Assert.Equal(["see [Image #1]"], copied);
+        Assert.Contains("see [🖼️ #1]", _console.Output);
     }
 
     /// <summary>A pasted or typed Nerd Font glyph reaches the sent text (2026-10-04, the user's report: the paste dropped every one).</summary>
@@ -2604,7 +2636,7 @@ public class InputLineTests : IDisposable
 
         string expected = "sum " + block.Replace("\r\n", "\n");
         Assert.Equal(expected, Assert.IsType<InputResult.Submitted>(result).Text);
-        Assert.Contains("sum [Pasted text #1 +9 lines]", _console.Output);
+        Assert.Contains("sum [📋 #1 +9 lines]", _console.Output);
         Assert.Equal(1, line.Pastes.Count);
         Assert.Equal(expected, line.Pastes.Expand(line.History[0]));
         Assert.True(keys.IsAvailable);                  // the console's keys still wait
@@ -2622,7 +2654,7 @@ public class InputLineTests : IDisposable
 
         string expected = "Summarize: " + block.Replace("\r\n", "\n") + " please";
         Assert.Equal(expected, Assert.IsType<InputResult.Submitted>(result).Text);
-        Assert.Contains("Summarize: [Pasted text #1 +5 lines]", _console.Output);   // the 40-column transcript wraps " please" onto the next row
+        Assert.Contains("Summarize: [📋 #1 +5 lines]", _console.Output);   // the 40-column transcript wraps " please" onto the next row
         Assert.DoesNotContain("line 3", _console.Output);
         Assert.Equal(1, line.Pastes.Count);
         // The history keeps the token: Up recalls the same line and Enter sends the block again.
@@ -2636,8 +2668,8 @@ public class InputLineTests : IDisposable
     {
         // One block: its preview alone, right under its label; two or more: each headed by its label.
         Assert.Equal("", InputLine.PreviewText([]));
-        Assert.Equal("a\nb", InputLine.PreviewText([("[Pasted text #1 +2 lines]", "a\nb")]));
-        Assert.Equal("[Pasted text #1 +2 lines]\na\nb\n[Pasted text #2 +1 line]\nc", InputLine.PreviewText([("[Pasted text #1 +2 lines]", "a\nb"), ("[Pasted text #2 +1 line]", "c")]));
+        Assert.Equal("a\nb", InputLine.PreviewText([("[📋 #1 +2 lines]", "a\nb")]));
+        Assert.Equal("[📋 #1 +2 lines]\na\nb\n[📋 #2 +1 line]\nc", InputLine.PreviewText([("[📋 #1 +2 lines]", "a\nb"), ("[📋 #2 +1 line]", "c")]));
         // Every line under the glyph, dim, escaped.
         Assert.Equal("[#9A8BB8]  a [[x]]\n  b[/]", InputLine.PreviewMarkup("a [x]\nb"));
         Assert.Throws<ArgumentNullException>(() => InputLine.PreviewText(null!));
@@ -2654,7 +2686,7 @@ public class InputLineTests : IDisposable
 
         // The model gets the whole block; the transcript the label, then three dim lines and the closing label.
         Assert.Equal("q " + Block(5).Replace("\r\n", "\n"), Assert.IsType<InputResult.Submitted>(result).Text);
-        Assert.Contains("q [Pasted text #1 +5 lines]\n  line 1\n  line 2\n  line 3\n  [… +2 more lines]\n", _console.Output);
+        Assert.Contains("q [📋 #1 +5 lines]\n  line 1\n  line 2\n  line 3\n  [… +2 more lines]\n", _console.Output);
         Assert.DoesNotContain("line 4", _console.Output);
     }
 
@@ -2668,8 +2700,8 @@ public class InputLineTests : IDisposable
 
         // (The 40-column transcript wraps the sent line itself; the preview under it is read alone.)
         Assert.Contains(
-            "  [Pasted text #1 +4 lines]\n  line 1\n  line 2\n  line 3\n  line 4\n"
-            + "  [Pasted text #2 +6 lines]\n  line 1\n  line 2\n  line 3\n  line 4\n  line 5\n  [… +1 more line]\n",
+            "  [📋 #1 +4 lines]\n  line 1\n  line 2\n  line 3\n  line 4\n"
+            + "  [📋 #2 +6 lines]\n  line 1\n  line 2\n  line 3\n  line 4\n  line 5\n  [… +1 more line]\n",
             _console.Output);
     }
 
@@ -2683,9 +2715,9 @@ public class InputLineTests : IDisposable
 
         Assert.Equal(Block(4).Replace("\r\n", "\n") + " vs x", Assert.IsType<InputResult.Submitted>(result).Text);
         // On the pane the labels are unbreakable words (the 40-column row would otherwise split one); the transcript's line has plain spaces.
-        Assert.Contains(PasteBlocks.Unbreakable("[Pasted text #2 +6 lines]"), _console.Output);
-        Assert.DoesNotContain("[Pasted text #2 +6 lines]", _console.Output);
-        Assert.Contains("[Pasted text #1 +4 lines] vs x\n", _console.Output);
+        Assert.Contains(PasteBlocks.Unbreakable("[📋 #2 +6 lines]"), _console.Output);
+        Assert.DoesNotContain("[📋 #2 +6 lines]", _console.Output);
+        Assert.Contains("[📋 #1 +4 lines] vs x\n", _console.Output);
     }
 
     [Fact]
@@ -2712,7 +2744,7 @@ public class InputLineTests : IDisposable
         keys.Push(Chars("q ")).PushClick(Col(0), 100, MouseButton.Right).Push(Keys.Enter);
 
         Assert.Equal("q " + Block(5).Replace("\r\n", "\n"), Assert.IsType<InputResult.Submitted>(await line.ReadAsync(multiline: true)).Text);
-        Assert.Contains("q [Pasted text #1 +5 lines]\n", _console.Output);
+        Assert.Contains("q [📋 #1 +5 lines]\n", _console.Output);
     }
 
     [Fact]
@@ -2795,8 +2827,8 @@ public class InputLineTests : IDisposable
         var image = Assert.Single(submitted.Images);
         Assert.Equal(path, image.Path);
         Assert.Equal(ImageFile.Png, image.MediaType);
-        Assert.Contains(PasteBlocks.Unbreakable("[Image #1]"), _console.Output);   // the row
-        Assert.Contains("what is [Image #1]?\n", _console.Output);                  // the transcript
+        Assert.Contains(PasteBlocks.Unbreakable("[🖼️ #1]"), _console.Output);   // the row
+        Assert.Contains("what is [🖼️ #1]?\n", _console.Output);                  // the transcript
         Assert.Contains(InputLine.ReadingImage, _console.Output);                   // the hint row while it read
         Assert.DoesNotContain(path, _console.Output);
         Assert.Equal(1, line.Pastes.ImageCount);
@@ -2821,8 +2853,8 @@ public class InputLineTests : IDisposable
         var submitted = Assert.IsType<InputResult.Submitted>(result);
         Assert.Equal("compare [Image #1] [Image #2]", submitted.Text);
         Assert.Equal([a, b], submitted.Images.Select(i => i.Path));
-        Assert.Contains(PasteBlocks.Unbreakable("[Image #1]"), _console.Output);
-        Assert.Contains(PasteBlocks.Unbreakable("[Image #2]"), _console.Output);
+        Assert.Contains(PasteBlocks.Unbreakable("[🖼️ #1]"), _console.Output);
+        Assert.Contains(PasteBlocks.Unbreakable("[🖼️ #2]"), _console.Output);
         Assert.Contains(InputLine.ReadingImages(2), _console.Output);
         Assert.DoesNotContain(a, _console.Output);
         Assert.Equal(2, line.Pastes.ImageCount);
@@ -2860,7 +2892,7 @@ public class InputLineTests : IDisposable
         Assert.Equal(Block(4).Replace("\r\n", "\n") + " [Image #1] x", submitted.Text);
         Assert.EndsWith("a.bmp", Assert.Single(submitted.Images).Path);
         Assert.Equal(2, line.Pastes.ImageCount);   // b.bmp was read and let go of
-        Assert.Contains("[Pasted text #1 +4 lines] [Image #1] x\n", _console.Output);
+        Assert.Contains("[📋 #1 +4 lines] [🖼️ #1] x\n", _console.Output);
     }
 
     [Fact]
@@ -2962,7 +2994,7 @@ public class InputLineTests : IDisposable
         Assert.Equal(ImageFile.Png, image.MediaType);
         Assert.Equal((4, 3), (image.Width, image.Height));
         Assert.Contains(InputLine.ReadingImage, _console.Output);
-        Assert.Contains("see [Image #1]!\n", _console.Output);
+        Assert.Contains("see [🖼️ #1]!\n", _console.Output);
         Assert.Equal(1, line.Pastes.ImageCount);
     }
 

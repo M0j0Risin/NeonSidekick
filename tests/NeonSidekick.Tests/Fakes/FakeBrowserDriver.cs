@@ -221,6 +221,60 @@ public sealed class FakeBrowserDriver : IBrowserDriver
         Ends++;
         Driving = false;
     }
+
+    /// <summary>The marks shown, in order (2026-12-23); each steps a screen test's clock as an input does, since the ring is waited on.</summary>
+    public List<BrowserMark> Marks { get; } = new();
+
+    public void Mark(BrowserMark mark)
+    {
+        Marks.Add(mark);
+        Log.Add("mark " + mark.Kind);
+        if (mark is { Kind: BrowserMarkKind.Hold, Box: not null })
+        {
+            Sent?.Invoke();
+        }
+    }
+
+    public event Action<BrowserDriveStop>? Stopped;
+
+    /// <summary>The user in the window: <i>Take over</i> (the page theirs, and kept) or its close.</summary>
+    public void Stop(BrowserDriveStop how)
+    {
+        if (how == BrowserDriveStop.TakenOver)
+        {
+            OpenedByModel = false;
+            KeptPage = Url;
+        }
+        else
+        {
+            Closed = true;
+        }
+
+        Driving = false;
+        Stopped?.Invoke(how);
+    }
+
+    public string? KeptPage { get; set; }
+
+    public void ReleaseKept() => KeptPage = null;
+
+    /// <summary>What the page logged and asked for; null: it doesn't answer.</summary>
+    public BrowserRecordView? Record { get; set; } = new([], [], false);
+
+    /// <summary>Whether each look at the record asked for the uncaught errors.</summary>
+    public List<bool> UncaughtAsked { get; } = new();
+
+    public Func<int, BrowserBody?> Body { get; set; } = _ => BrowserBody.None(BrowserBodyMiss.Unknown);
+
+    public Task<BrowserRecordView?> RecordAsync(bool uncaught, CancellationToken cancellationToken)
+    {
+        UncaughtAsked.Add(uncaught);
+        return Task.FromResult(Record);
+    }
+
+    public bool Bodies { get; set; } = true;
+
+    public Task<BrowserBody?> BodyAsync(int request, CancellationToken cancellationToken) => Task.FromResult(Body(request));
 }
 
 [System.Text.Json.Serialization.JsonSerializable(typeof(string))]

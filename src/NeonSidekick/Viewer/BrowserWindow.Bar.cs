@@ -65,6 +65,8 @@ internal sealed unsafe partial class BrowserWindowThread
             {
                 AddTool(_tooltip, _hwnd, ToolId(item), ToRect(layout[item]), _barState.Name(item));
             }
+
+            AddTool(_tooltip, _hwnd, ToolId(BrowserToolItem.TakeOver), ToRect(layout.TakeOver), _barState.Name(BrowserToolItem.TakeOver));
         }
     }
 
@@ -129,7 +131,7 @@ internal sealed unsafe partial class BrowserWindowThread
 
         Rect client;
         GetClientRect(_hwnd, &client);
-        var layout = BrowserToolbar.Layout(client.Right, _dpi);
+        var layout = BrowserToolbar.Layout(client.Right, _dpi, _barState.Driven ? TakeOverWidth() : 0);
         _layout = layout;
         if (_edit != IntPtr.Zero)
         {
@@ -149,6 +151,8 @@ internal sealed unsafe partial class BrowserWindowThread
             {
                 MoveTool(_tooltip, _hwnd, ToolId(item), ToRect(layout[item]));
             }
+
+            MoveTool(_tooltip, _hwnd, ToolId(BrowserToolItem.TakeOver), ToRect(layout.TakeOver));
         }
 
         if (_host is { } host)
@@ -158,6 +162,25 @@ internal sealed unsafe partial class BrowserWindowThread
         }
 
         InvalidateRect(_hwnd, null, false);
+        StepGlow();   // over the page's area as it is now
+    }
+
+    // Take over's words measured in the address's font, with their padding.
+    private int TakeOverWidth()
+    {
+        IntPtr dc = GetDC(_hwnd);
+        IntPtr old = SelectObject(dc, _textFont);
+        try
+        {
+            Rect words = default;
+            DrawTextW(dc, BrowserText.TakeOverWords, -1, &words, DtCalcRect | DtSingleLine | DtNoPrefix);
+            return Math.Max(1, words.Right - words.Left) + 2 * BrowserToolbar.Scale(BrowserToolbar.WordsPadding, _dpi);
+        }
+        finally
+        {
+            SelectObject(dc, old);
+            ReleaseDC(_hwnd, dc);
+        }
     }
 
     // The strip's height, none while the page's own full screen has put it aside.
@@ -278,6 +301,18 @@ internal sealed unsafe partial class BrowserWindowThread
                 var slot = ToRect(layout.Padlock);
                 SetTextColor(mem, _barState.Lock == BrowserLock.Secure ? style.CaptionText : style.Text);
                 DrawTextW(mem, padlock, -1, &slot, DtCenter | DtVCenter | DtSingleLine | DtNoPrefix);
+            }
+
+            if (_barState.Driven && layout.TakeOver.Width > 0)
+            {
+                // Last, over Go and Open in a narrow window; its frame and words in the glow's color (2026-12-23).
+                var words = ToRect(layout.TakeOver);
+                int lit = _bar.Hot == BrowserToolItem.TakeOver ? _bar.Pressed == BrowserToolItem.TakeOver ? PressPercent : HoverPercent : 0;
+                Fill(mem, words, _glowColor);
+                Fill(mem, words with { Left = words.Left + 1, Top = words.Top + 1, Right = words.Right - 1, Bottom = words.Bottom - 1 }, BrowserToolbar.Blend(style.Background, _glowColor, lit));
+                SelectObject(mem, _textFont);
+                SetTextColor(mem, style.CaptionText);
+                DrawTextW(mem, BrowserText.TakeOverWords, -1, &words, DtCenter | DtVCenter | DtSingleLine | DtNoPrefix);
             }
 
             BitBlt(hdc, 0, 0, width, height, mem, 0, 0, SrcCopy);
@@ -445,6 +480,9 @@ internal sealed unsafe partial class BrowserWindowThread
                 break;
             case BrowserToolItem.Open:
                 OpenOutside();
+                break;
+            case BrowserToolItem.TakeOver:
+                TakeOver();
                 break;
         }
     }

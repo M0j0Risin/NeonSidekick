@@ -149,14 +149,14 @@ public abstract record InputResult
 /// <c>'\n'</c> in the draft, never Enter. On the chat line (<c>multiline</c>) the block keeps its
 /// line breaks (<see cref="PasteText.Normalize"/>) and, past <see cref="PasteBlocks.InlineMaxLines"/>
 /// lines or <see cref="PasteBlocks.InlineMaxChars"/> characters, is held in <see cref="Pastes"/>
-/// behind one token drawn as <c>[Pasted text #1 +49 lines]</c>; Enter expands the tokens into the
+/// behind one token drawn as <c>[📋 #1 +49 lines]</c>; Enter expands the tokens into the
 /// text that is sent and the transcript keeps the labels. A settings field flattens a paste to one
 /// paragraph (<see cref="PasteText.Flatten"/>).</para>
 ///
 /// <para>Images: a file dropped on the window is a paste of its path, and on the chat line a paste
 /// that is nothing but image file paths, one or several (<see cref="ImageFile.TryPastedPaths"/>), is
 /// read there and then (<see cref="ImageFile.Load"/> each, the hint row busy meanwhile) and held in
-/// <see cref="Pastes"/> behind a token per file drawn as <c>[Image #1]</c>, a space between; Enter hands the pictures over
+/// <see cref="Pastes"/> behind a token per file drawn as <c>[🖼️ #1]</c>, a space between; Enter hands the pictures over
 /// in <see cref="InputResult.Submitted.Images"/> beside the text, in which the label stands. A
 /// file that cannot be attached is one notice (the sentence from <see cref="ImageFile"/>) and its
 /// path lands as text. A picture on the clipboard comes the same way through the line's own paste —

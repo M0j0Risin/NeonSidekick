@@ -100,7 +100,7 @@ public static class HelpCommands
         ]),
         new("/camera",
         [
-            new("/camera", "Open the camera pane to take a photo: Space takes it, `r` takes it again, Enter puts it on the input line as `[Image #N]`, Esc drops it. Under *Camera › Preview* `live` a camera window of its own shows the shot as you frame it. The photo is saved in the profile's `camera` picture folder under the profile's `images` folder. Without the pane, it takes one at once."),
+            new("/camera", "Open the camera pane to take a photo: Space takes it, `r` takes it again, Enter puts it on the input line as `[🖼️ #N]`, Esc drops it. Under *Camera › Preview* `live` a camera window of its own shows the shot as you frame it. The photo is saved in the profile's `camera` picture folder under the profile's `images` folder. Without the pane, it takes one at once."),
             new("/camera snap", "Take a photo at once and put it on the input line."),
             new("/camera list", "List the cameras in a pane, numbered, the chosen one marked."),
             new("/camera use <n>|<name>", "Choose the camera by its number in the list, its name, or the start of its name (*Camera › Device*)."),
@@ -230,6 +230,10 @@ public static class HelpCommands
         new("/explore",
         [
             new("/explore [<folder>]", "Open the working directory, or a folder in it, in your file browser. Ctrl+E runs it too."),
+        ]),
+        new("/export",
+        [
+            new("/export [md|html|pdf|docx]", "Write the conversation on screen to a file in the working folder, as `/sessions export` does without an id: Markdown unless you say otherwise. It is offered once there is something saved to export. `/sessions export <id>` writes a stored one."),
         ]),
         new("/favorites",
         [
@@ -526,7 +530,7 @@ public static class HelpCommands
         ]),
         new("/screen",
         [
-            new("/screen", "Capture the monitor the app is on and put the screenshot on the input line as `[Image #N]`. It is saved in the profile's `screen` picture folder, and opens in the picture viewer under *Screen › Preview*. As your own command, it skips *Screen tools* and *Screen › Policy*."),
+            new("/screen", "Capture the monitor the app is on and put the screenshot on the input line as `[🖼️ #N]`. It is saved in the profile's `screen` picture folder, and opens in the picture viewer under *Screen › Preview*. As your own command, it skips *Screen tools* and *Screen › Policy*."),
             new("/screen all|desktop", "Capture every monitor as one picture."),
             new("/screen monitor:<n>", "Capture monitor n (`/screen list` numbers them; `monitor <n>` works too)."),
             new("/screen window:<id>|<title-words>", "Capture one window, even when another covers it: by its id from `/screen list`, or words of its title (or its process name)."),
@@ -553,7 +557,7 @@ public static class HelpCommands
             new("/sessions purge <id>|all", "Delete one stored session, or every one."),
             new("/sessions purge older <age>", "Delete the sessions older than an age: a number of days (`30`) or a duration (`12h`, `90m`, `2 hours`, `1d 6h`)."),
             new("/sessions title [<text>]", "Rename the current session; alone, it opens a box with the current name (as a double-click on the name above the input row does). Works while a reply runs."),
-            new("/sessions export [<id>] [md|html]", "Write a session (this one without an id) to Markdown with Obsidian properties and its pictures in a folder beside it, or to one HTML page in your theme. It goes into the working folder and never replaces a file; a session's `export` on its page in the Sessions tab does the same."),
+            new("/sessions export [<id>] [md|html|pdf|docx]", "Write a session (this one without an id) to Markdown with Obsidian properties and its pictures in a folder beside it, to one HTML page in your theme, to a PDF for paper (it needs Edge, Chrome or Brave), or to a Word document. It goes into the working folder and never replaces a file; a session's `export` on its page in the Sessions tab does the same."),
         ]),
         new("/settings",
         [

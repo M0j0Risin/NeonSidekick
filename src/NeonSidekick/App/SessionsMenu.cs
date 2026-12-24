@@ -45,9 +45,7 @@ internal sealed class SessionsMenu
     public const string PurgeWord = "purge";
 
     // The export's format page (2026-10-30). Pinned.
-    public const string MarkdownWord = SessionText.ExportMarkdownWord;
-    public const string HtmlWord = SessionText.ExportHtmlWord;
-    public static readonly IReadOnlyList<string> FormatWords = [MarkdownWord, HtmlWord];
+    public static readonly IReadOnlyList<string> FormatWords = [.. SessionExport.Kinds.Select(kind => kind.Row)];
 
     /// <summary>What a declined confirmation says on the status line: the transcript's word.</summary>
     public const string KeptNotice = ChatScreen.KeptNotice;
@@ -147,7 +145,7 @@ internal sealed class SessionsMenu
     });
 
     /// <summary>The export's format page rows (2026-10-30): the word padded to nine, the file it makes dim after it.</summary>
-    public static string FormatRow(string word) => Markup.Escape(word.PadRight(9)) + Theme.DimMarkup(word == HtmlWord ? SessionText.ExportHtmlNote : SessionText.ExportMarkdownNote);
+    public static string FormatRow(string word) => Markup.Escape(word.PadRight(9)) + Theme.DimMarkup(SessionExport.Kinds.First(kind => kind.Row == word).Note);
 
     /// <summary>The no-pane fallback: <c>1. #12 · 2026-09-18 14:05 · 12 turns · Title</c> per session.</summary>
     public static IReadOnlyList<string> ListLines(IReadOnlyList<SessionSummary> sessions, long? current, TimeZoneInfo zone)
@@ -311,7 +309,7 @@ internal sealed class SessionsMenu
     }
 
     /// <summary>
-    /// The row page's <c>export</c> (2026-10-30): Markdown or HTML on a page under the row's, then the screen's writer awaited and the path or
+    /// The row page's <c>export</c> (2026-10-30): the formats on a page under the row's, then the screen's writer awaited and the path or
     /// the error said (to <paramref name="notices"/> since 2026-12-04). Esc on the format page writes nothing. The "Exporting…" status line went
     /// with the list (2026-12-04): the pane draws its status only at its next show, which was the list's after the export, so it never showed
     /// while the export ran.
@@ -325,8 +323,10 @@ internal sealed class SessionsMenu
             return;
         }
 
-        var format = FormatWords[Math.Clamp(row, 0, FormatWords.Count - 1)] == HtmlWord ? SessionExportFormat.Html : SessionExportFormat.Markdown;
-        var (notice, error) = await _export(session.Id, format, cancellationToken).ConfigureAwait(false);
+        var kind = SessionExport.Kinds[Math.Clamp(row, 0, SessionExport.Kinds.Count - 1)];
+        var (notice, error) = kind.Slow
+            ? await ExportSlowlyAsync(session, kind, cancellationToken).ConfigureAwait(false)
+            : await _export(session.Id, kind.Format, cancellationToken).ConfigureAwait(false);
         if (error is not null)
         {
             notices.Error(error);
@@ -334,6 +334,50 @@ internal sealed class SessionsMenu
         else if (notice is not null)
         {
             notices.Notice(notice);
+        }
+    }
+
+    /// <summary>
+    /// A PDF's or a Word document's export (2026-12-23): it takes seconds, and the pane showed nothing meanwhile, so an "Exporting…" page stands
+    /// until it is done. Esc on it cancels the export, which then leaves no file; Enter does nothing.
+    /// </summary>
+    private async Task<(string? Notice, string? Error)> ExportSlowlyAsync(SessionSummary session, SessionExportKind kind, CancellationToken cancellationToken)
+    {
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var landed = new CancellationTokenSource();
+        var work = ExportThenAsync();
+        var page = new MenuPage(RowTitle(session) + " › " + ExportWord + " › " + kind.Row, [Theme.DimMarkup(SessionText.ExportingRow)], SessionText.ExportingKeys);
+        try
+        {
+            while (!work.IsCompleted)
+            {
+                if (await _pane.PickAsync(page, 0, cancellationToken, stale: landed.Token).ConfigureAwait(false) is null)
+                {
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            // Still running here: the Esc, or the pane's end.
+            if (!work.IsCompleted)
+            {
+                await cancel.CancelAsync().ConfigureAwait(false);
+            }
+        }
+
+        return await work.ConfigureAwait(false);
+
+        async Task<(string? Notice, string? Error)> ExportThenAsync()
+        {
+            try
+            {
+                return await _export(session.Id, kind.Format, cancel.Token).ConfigureAwait(false);
+            }
+            finally
+            {
+                await landed.CancelAsync().ConfigureAwait(false);
+            }
         }
     }
 

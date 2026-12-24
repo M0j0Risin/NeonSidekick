@@ -135,6 +135,8 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains("· " + RewindText.RewoundNotice(1, "look at [Image #1]"), output);
+        Assert.Contains("› look at [🖼️ #1]", output);         // drawn again as it was live (2026-12-23)
+        Assert.DoesNotContain("› look at [Image #1]", output);
         var request = Assert.Single(_chat.Requests);
         var sent = request.Last(ConversationHistory.IsTurnStart);
         Assert.Equal("look at " + PasteBlocks.ImageLabel(1), sent.Text);

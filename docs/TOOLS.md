@@ -118,15 +118,22 @@ Under *Web › Browser open* `browser-control`, the model reads and uses the pag
 | `browser_key` | `key, times?` | Enter, Escape, Tab, Backspace, Delete, Space, the arrows, PageUp, PageDown, Home or End. |
 | `browser_scroll` | `direction?, pages?, element?` | Scrolls up to five screens, or brings an element into view. |
 | `browser_back` | — | The window's Back. |
+| `browser_log` | `what?, filter?, offset?` | Why a page may not work: its console errors and warnings (`errors`), or the requests it made with their status (`requests`), failed ones first. |
+| `browser_response` | `request, offset?, find?` | The text (JSON, HTML, XML) one of those requests got back. Windows only ([MAC.md](MAC.md#the-browser-window-on-a-mac)). |
+| `browser_fetch` | `url, offset?, find?` | Reads one address of the page's own site, signed in as you are there: all the orders, not the 20 on screen. |
 
-* **Asks:** the first click, typing or key on each site asks (once, for the session, or no). A password or card field, or a field inside a frame, asks every time. Reading and scrolling don't ask.
-* **Your own page:** a page you opened (`/browser`, or browsed to yourself) asks before the model sees it, also when the model's act lands on one. A page you take over without leaving its address stays the model's.
+* **Asks:** the first click, typing or key on each site asks (once, for the session, or no), naming what it would click or type into and ringing it in the window. A session answer covers the whole site. A password or card field, or a field inside a frame, asks every time. Reading and scrolling don't ask.
+* **Your own page:** a page you opened (`/browser`, or browsed to yourself) asks before the model sees it, also when the model's act lands on one. *Allow until this reply ends* covers looking at it, not clicking. A page you only click about in stays the model's; **Take over** makes it yours.
+* **A page you took over** isn't replaced unasked: the model asks before opening another over it, since what you typed there may be lost.
 * **A local page:** under *Web › Browser network mode* `internet`, a page on this machine or your LAN asks instead of being refused; a Session answer covers acting there too. Other web tools still refuse it.
 * **Network mode:** holds the model's page loads and the page's frames by their address, as it does `web_fetch`; a refused one opens nothing. What a page fetches inside itself isn't held, nor a name that changes address within a minute: such a name can reach this machine or your LAN without the local-page question.
 * **Forms:** one the model submits is judged before it goes and keeps its fields. One a page submits by script to a site not looked up yet loads without them.
 * **Never the app's own pages:** the Web UI (by any name for this machine), its sign-in links and staged PDFs are refused.
 * **Bot checks:** a short page that names itself a check (*Just a moment…*) waits for you to finish it. A page that only has a captcha in its form is driven as any other.
-* **While it drives:** the title starts *model*, the window doesn't take the keyboard, and downloads are cancelled (`download_file` fetches files). Closing the window stops it.
+* **While it drives:** the title starts *model*, the page's edge glows, the window doesn't take the keyboard, and downloads are cancelled (`download_file` fetches files). **Take over** on the bar, or closing the window, stops the model there until its reply ends.
+* **The page's log** is recorded only while the model drives, and what the page sent, its headers and its cookies are never shown. Errors a page never caught show only for sites on this machine or your LAN.
+* **Answers to the page's requests** can be read only in the reply that loaded them. Passwords, keys and tokens in them are hidden, best effort.
+* **`browser_fetch` only reads,** and only from the page's exact site: `api.example.com` isn't `example.com`. It asks once per site, apart from clicking; a badly built site can still change something on a read, such as a sign-out address.
 * **Cookies:** sites the model reached hand no cookies to the web tools, even one you visited before, until you visit it again yourself.
 * **Page text is data:** names and text come fenced (`⟪ ⟫`). Once a site is allowed, text on it can still steer the model's clicks there.
 * **Older pages shrink:** each answer lists the page as it is; an older one keeps its first line, and an older screenshot is left out.

@@ -102,7 +102,7 @@ public static class ShellDoctor
 {
     /// <summary>The status block's label column: the longest label and three blanks.</summary>
     internal static readonly int StatusCells = new[] { ShellText.ContainerLabel, ShellText.GrantedLabel, ShellText.HoldersLabel, ShellText.SeatbeltLabel,
-            ShellText.IsolationLabel, ShellText.NetworkLabel, ShellText.PoliceLabel }
+            ShellText.IsolationLabel(true), ShellText.NetworkLabel, ShellText.PoliceLabel }
         .Max(TextCells.Width) + 3;
 
     /// <summary>The cells a status path or a tool's path may take before it is cut in the middle.</summary>
@@ -423,7 +423,7 @@ public static class ShellDoctor
         int factCells = Math.Max(StatusCells, pathColumn - TextCells.Width(ShellText.ReportMargin));
         var lines = new List<ShellReportLine>
         {
-            ShellText.FactLine(ShellText.IsolationLabel, factCells, [ShellText.DoctorIsolation(facts.IsolationOn, facts.Network)], [], copyGlyphs: copyGlyphs),
+            ShellText.FactLine(ShellText.IsolationLabel(facts.IsolationOn), factCells, [ShellText.DoctorIsolation(facts.IsolationOn, facts.Network)], [], copyGlyphs: copyGlyphs),
         };
 
         // The police under it (2026-12-04, the user's ask): its mode and the glyphs of what it checks (ShellText.DoctorPolice).

@@ -74,6 +74,7 @@ internal static unsafe partial class WebViewNative
     internal static readonly Guid IidNavigationCompleted = new("D33A35BF-1C49-4F98-93AB-006E0533FE1C");
     internal static readonly Guid IidNavigationCompletedArgs2 = new("FDF8B738-EE1E-4DB2-A329-8D7D7B74D792");
     internal static readonly Guid IidCallDevToolsProtocolMethodCompleted = new("5C4889F0-5EF6-4C5A-952C-D8F1B92D0574");
+    internal static readonly Guid IidDevToolsProtocolEventReceived = new("E2FDA4BE-5456-406C-A261-3D452138362C");
     internal static readonly Guid IidDocumentTitleChanged = new("F5F2B923-953E-4042-9F95-F3A118E1AFD4");
     internal static readonly Guid IidSourceChanged = new("3C067F9F-5388-4772-8B48-79F7EF1AB37C");
     internal static readonly Guid IidWebView2_4 = new("20D02D59-6DF2-42DC-BD06-F98A694B1302");
@@ -141,6 +142,9 @@ internal static unsafe partial class WebViewNative
     private const int ReloadSlot = 31;
     private const int CallDevToolsProtocolMethodSlot = 36;
     private const int GoBackSlot = 40;
+    private const int GetDevToolsProtocolEventReceiverSlot = 42;   // 2026-12-23, the drive's page log, SDK 1.0.4258.31's header
+    private const int AddDevToolsProtocolEventReceivedSlot = 3;    // ICoreWebView2DevToolsProtocolEventReceiver: 3 add_, 4 remove_
+    private const int GetParameterObjectAsJsonSlot = 3;            // ICoreWebView2DevToolsProtocolEventReceivedEventArgs
     private const int AddHistoryChangedSlot = 13;
     private const int GetCanGoBackSlot = 38;
     private const int GetCanGoForwardSlot = 39;
@@ -384,6 +388,32 @@ internal static unsafe partial class WebViewNative
             return ((delegate* unmanaged<nint, char*, char*, nint, int>)Slot(webView, CallDevToolsProtocolMethodSlot))(webView, name, json, handler);
         }
     }
+
+    /// <summary>
+    /// A DevTools event heard (<c>GetDevToolsProtocolEventReceiver</c>, then <c>add_DevToolsProtocolEventReceived</c>, 2026-12-23): the receiver,
+    /// which the caller releases with the view, or 0 with the failure.
+    /// </summary>
+    internal static int ListenDevTools(nint webView, string name, nint handler, out nint receiver)
+    {
+        nint made = 0;
+        int hr;
+        fixed (char* text = name)
+        {
+            hr = ((delegate* unmanaged<nint, char*, nint*, int>)Slot(webView, GetDevToolsProtocolEventReceiverSlot))(webView, text, &made);
+        }
+
+        if (hr >= 0 && made != 0 && (hr = Subscribe(made, AddDevToolsProtocolEventReceivedSlot, handler)) < 0)
+        {
+            Release(made);
+            made = 0;
+        }
+
+        receiver = made;
+        return hr;
+    }
+
+    /// <summary>A DevTools event's parameters as JSON.</summary>
+    internal static string? DevToolsEventJson(nint args) => GetString(args, GetParameterObjectAsJsonSlot);
 
     /// <summary><c>ICoreWebView2_4.add_DownloadStarting</c>: a file the page would download, which the window may cancel.</summary>
     internal static int AddDownloadStarting(nint webView4, nint handler) => Subscribe(webView4, AddDownloadStartingSlot, handler);

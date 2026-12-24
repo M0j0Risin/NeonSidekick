@@ -359,13 +359,38 @@ internal sealed unsafe partial class WebViewHost
                         return;
                     }
 
-                    Remote();
+                    HearConsole();
                 });
             });
             if (!sent)
             {
                 Finish(false, "CallDevToolsProtocolMethod was refused");
             }
+        }
+
+        // The driven page's log (2026-12-23): a DevTools event comes through the receiver and its handler, here the page's own console line.
+        private void HearConsole()
+        {
+            const string Line = "neon probe";
+            _step = "the DevTools event";
+            bool heard = false;
+            bool listening = Host!.ListenDevTools("Console.messageAdded", json =>
+            {
+                if (heard || Done || !json.Contains(Line, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                heard = true;
+                Host.CallDevTools("Console.disable", "{}", (_, _) => Remote());
+            });
+            if (!listening)
+            {
+                Finish(false, "GetDevToolsProtocolEventReceiver was refused");
+                return;
+            }
+
+            Host.CallDevTools("Console.enable", "{}", (_, _) => Host.RunScript("console.error('" + Line + "'); 'said'", (_, _) => { }));
         }
 
         // The Web UI's live view of a bot check (2026-10-17): the visible part read, a JPEG of it, and a mouse move sent, all over DevTools.

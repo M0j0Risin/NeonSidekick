@@ -5154,16 +5154,16 @@ public partial class ScreenPaneTests : IDisposable
         pane.Show();
 
         int mark = Output.Length;
-        pane.ShowInput("ab[Pasted text #1 +5 lines]c", 1, -1, new[] { (2, "[Pasted text #1 +5 lines]".Length) });
+        pane.ShowInput("ab[📋 #1 +5 lines]c", 1, -1, new[] { (2, "[📋 #1 +5 lines]".Length) });
         string written = Output[mark..];
-        Assert.Equal("ab[Pasted text #1 +5 lines]c", Strip(written).TrimEnd());
-        Assert.Matches(@"ab(\e\[[0-9;]*m)+\[Pasted text #1 \+5 lines\](\e\[[0-9;]*m)+c", written);
+        Assert.Equal("ab[📋 #1 +5 lines]c", Strip(written).TrimEnd());
+        Assert.Matches(@"ab(\e\[[0-9;]*m)+\[📋 #1 \+5 lines\](\e\[[0-9;]*m)+c", written);
 
         mark = Output.Length;
-        pane.ShowInput("ab[Pasted text #1 +5 lines]c", 28, 0, new[] { (2, "[Pasted text #1 +5 lines]".Length) });
+        pane.ShowInput("ab[📋 #1 +5 lines]c", "ab[📋 #1 +5 lines]c".Length, 0, new[] { (2, "[📋 #1 +5 lines]".Length) });
         written = Output[mark..];
         // Everything selected: one run, no label style in it.
-        Assert.Contains("ab[Pasted text #1 +5 lines]c", written);
+        Assert.Contains("ab[📋 #1 +5 lines]c", written);
     }
 
     [Fact]
@@ -5443,6 +5443,7 @@ public partial class ScreenPaneTests : IDisposable
         }
 
         Assert.DoesNotContain("/exit", pool);
+        Assert.DoesNotContain("/export", pool);   // 2026-12-23: the row shows most often with nothing to export yet
 
         Assert.All(pool, command => Assert.Contains(command, NeonSidekick.App.SlashCommands.BasicCommands));
     }

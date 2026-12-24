@@ -8,7 +8,7 @@ using NeonSidekick.Web;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// The model driving the Browser window, on the screen (2026-12-09, the twinkling-stream plan's Items #1-#3): the seven tools offered only
+/// The model driving the Browser window, on the screen (2026-12-09, the twinkling-stream plan's Items #1-#3): the tools offered only
 /// under <i>Web › Browser open</i> <c>browser-control</c> with a driver and the pane; the per-site act ask (once, for the session, deny),
 /// forgotten on <c>/new</c>; a local page's ask under <c>internet</c>, whose Session answer also covers acting there; <c>open_url</c> opening
 /// without taking the keyboard while the user's own opens still do.
@@ -16,6 +16,11 @@ namespace NeonSidekick.Tests;
 public partial class ChatScreenTests
 {
     private const string PublicPage = "https://example.com/";
+
+    /// <summary>How the question over a page the user took over begins (2026-12-23).</summary>
+    private const string OverKeptAsk = "Open ⟪";
+
+    private static readonly ConsoleKeyInfo[] SayYes = [Keys.Char('y'), Keys.Enter];
 
     /// <summary>
     /// A driven window on <paramref name="openLinksIn"/>, the pane on, the model's <paramref name="calls"/> then <paramref name="reply"/>, the
@@ -63,7 +68,7 @@ public partial class ChatScreenTests
         StepsWhenIdle([.. lines.Select(Line), Line("/exit")]);
         var idle = input.OnWait!;
         var pending = new Queue<ConsoleKeyInfo[]>(answers);
-        string[] titles = [BrowserControlText.ActTitle, BrowserControlText.LocalTitle, BrowserControlText.TakeTitle];
+        string[] titles = [BrowserControlText.ActTitle, BrowserControlText.LocalTitle, BrowserControlText.TakeTitle, OverKeptAsk, BrowserRecordText.FetchTitle];
         int asked = 0;
         input.OnWait = () =>
         {
@@ -127,7 +132,7 @@ public partial class ChatScreenTests
         [.. _chat.Requests.SelectMany(r => r).SelectMany(m => m.Contents.OfType<FunctionResultContent>()).Select(r => r.Result?.ToString() ?? "").Distinct()];
 
     [Fact]
-    public async Task BrowserControl_TheSevenTools_AreOfferedOnlyUnderBrowserControl()
+    public async Task BrowserControl_TheTools_AreOfferedOnlyUnderBrowserControl()
     {
         BrowserControlFixture(OpenLinksIn.BrowserWindow, [], ["hi"], "Hello.");
         await RunAsync();
@@ -136,7 +141,7 @@ public partial class ChatScreenTests
     }
 
     [Fact]
-    public async Task BrowserControl_UnderBrowserControl_TheSevenAreOffered_BeforeDownloadFile()
+    public async Task BrowserControl_UnderBrowserControl_TheyAreOffered_BeforeDownloadFile()
     {
         BrowserControlFixture(OpenLinksIn.BrowserControl, [], ["hi"], "Hello.");
         await RunAsync();
@@ -162,8 +167,12 @@ public partial class ChatScreenTests
         _chat.Enqueue(FakeChatClient.Call("d0", "browser_click", new Dictionary<string, object?> { ["element"] = 1 }));
         _chat.EnqueueText("Again.");
 
-        var (_, audit) = await RunBrowserAsync();
+        var (output, audit) = await RunBrowserAsync();
 
+        Assert.Contains("the button ⟪Go⟫", output, StringComparison.Ordinal);   // the question names its target (2026-12-23)
+        Assert.Contains(BrowserControlText.ActSessionRow, output, StringComparison.Ordinal);
+        Assert.DoesNotContain(NeonSidekick.Camera.CameraText.AllowSessionRow, output, StringComparison.Ordinal);
+        Assert.DoesNotContain(audit, line => line.Contains("⟪", StringComparison.Ordinal));   // the log never does
         Assert.Equal(2, AskedLines(audit, "Allowed acting on"));   // the first click, then after /new; never the second
         Assert.Equal(3, driver.Inputs.Count(i => i.Kind == Viewer.BrowserInputKind.Tap));
     }
@@ -218,6 +227,130 @@ public partial class ChatScreenTests
         Assert.Empty(window.Activations);
         Assert.Empty(_openedUrls);
         Assert.Contains(ToolResults(), r => r.Contains(BrowserControlText.Denied, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Take over (2026-12-23, the drive plan's Item #5): the rest of the reply's browser calls are refused without a question, the transcript says so
+    /// in one line, and the next message may drive again through the user's-page question.
+    /// </summary>
+    [Fact]
+    public async Task BrowserControl_TakenOver_HoldsForTheReply_AndTheNextMessageAsksAboutTheUsersPage()
+    {
+        var (_, driver) = BrowserControlFixture(OpenLinksIn.BrowserControl, [ForSession, Deny], ["click it", "look again"], "Stopped.",
+            ReadList(), Click(1), Click(1), OpenUrl("https://example.org/"));
+        _chat.Enqueue(FakeChatClient.Call("d0", "browser_read", new Dictionary<string, object?>()));
+        _chat.EnqueueText("Not then.");
+        var step = driver.Sent!;
+        driver.Sent = () =>
+        {
+            step();
+            if (driver.Inputs.Count == 1 && !_browserTaken)
+            {
+                _browserTaken = true;
+                driver.Stop(Viewer.BrowserDriveStop.TakenOver);
+            }
+        };
+
+        var (output, audit) = await RunBrowserAsync();
+
+        Assert.Equal(1, CountOf(output, "You took over the Browser window"));
+        Assert.Single(driver.Inputs);
+        Assert.Equal(PublicPage, driver.Url);
+        Assert.Contains(ToolResults(), r => r == BrowserControlText.TakenOver);
+        Assert.Contains(audit, l => l.StartsWith("Denied the user's page on", StringComparison.Ordinal));
+        Assert.DoesNotContain(audit, l => l.Contains("example.org", StringComparison.Ordinal));
+    }
+
+    /// <summary>A video the model plays keeps out of a window taken over in the same reply (Item #5): the default browser has it, with why; the user's own play goes on.</summary>
+    [Fact]
+    public async Task BrowserControl_TakenOver_AModelsVideoGoesToTheDefaultBrowser()
+    {
+        YouTubeFixture(key: false);
+        (string, Dictionary<string, object?>) play = (YouTubePlayTool.ToolName, new() { [YouTubePlayTool.VideoArgument] = BunnyId });
+        var (window, driver) = BrowserControlFixture(OpenLinksIn.BrowserControl, [Once], ["play it", "/youtube play " + BunnyId], "Played.", ReadList(), Click(1), play);
+        _settings.Update(d => { d.YouTubeTools = true; d.YouTubeOpenLinksIn = NeonSidekick.YouTube.YouTubeOpenLinksIn.BrowserWindow; });
+        var step = driver.Sent!;
+        driver.Sent = () => { step(); driver.Stop(Viewer.BrowserDriveStop.TakenOver); };
+
+        await RunAsync();
+
+        Assert.Equal(NeonSidekick.YouTube.YouTubeIds.WatchUrl(BunnyId), Assert.Single(_openedUrls));
+        Assert.Contains(ToolResults(), r => r.Contains(BrowserControlText.TakenOverReason, StringComparison.Ordinal));
+        Assert.Single(window.Browses);   // the user's own, in the next turn
+    }
+
+    /// <summary>Reading a site's data has its own question and its own session answer (Item #11): neither covers a click, nor a click it.</summary>
+    [Fact]
+    public async Task BrowserControl_FetchAsksApartFromActing()
+    {
+        (string, Dictionary<string, object?>) fetch = ("browser_fetch", new() { ["url"] = "/api/orders?page=1" });
+        var (_, driver) = BrowserControlFixture(OpenLinksIn.BrowserControl, [ForSession, ForSession, Once], ["read the data", "/new", "again"], "Read.", ReadList(), fetch, fetch, Click(1), fetch);
+        driver.Answer = s =>
+        {
+            if (!s.Contains("__neonFetch", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            driver.Sent!();   // the waits between looks, and between two reads
+            return """{"s":200,"t":"application/json","u":"https://example.com/api/orders?page=1","b":"{\"total\":500}"}""";
+        };
+        _chat.Enqueue(FakeChatClient.Call("d0", "browser_fetch", new Dictionary<string, object?> { ["url"] = "/api/orders?page=1" }));
+        _chat.EnqueueText("Again.");
+
+        var (output, audit) = await RunBrowserAsync();
+
+        Assert.Contains("First: ⟪/api/orders?page=1⟫", output, StringComparison.Ordinal);
+        Assert.Equal(2, AskedLines(audit, "Allowed reading data from"));   // for the session, then after /new
+        Assert.Equal(1, AskedLines(audit, "Allowed acting on"));
+        Assert.Equal(4, audit.Count(l => l == BrowserRecordText.AuditFetched("example.com")));
+        Assert.DoesNotContain(audit, l => l.Contains("orders", StringComparison.Ordinal));
+        Assert.Contains(ToolResults(), r => r.Contains("\"total\":500", StringComparison.Ordinal));
+    }
+
+    private bool _browserTaken;
+
+    /// <summary>
+    /// "Once" on the user's own page lasts until the reply ends (Item #6): several calls ask nothing more, the first click still asks about the site,
+    /// and the next message asks about the page again.
+    /// </summary>
+    [Fact]
+    public async Task BrowserControl_TheUsersPageOnce_LastsTheReply_AndNeverStandsInForTheActsQuestion()
+    {
+        var (_, driver) = BrowserControlFixture(OpenLinksIn.BrowserControl, [Once, Once, Once], ["use my page", "again"], "Done.", ReadList(), ReadList(), Click(1), ReadList());
+        driver.OpenedByModel = false;
+        driver.KeptPage = PublicPage;
+        _chat.Enqueue(FakeChatClient.Call("d0", "browser_read", new Dictionary<string, object?>()));
+        _chat.EnqueueText("Again.");
+
+        var (output, audit) = await RunBrowserAsync();
+
+        Assert.Contains(BrowserControlText.TakeOnceRow, output, StringComparison.Ordinal);
+        Assert.Equal(2, AskedLines(audit, "Allowed the user's page on"));
+        Assert.Equal(1, AskedLines(audit, "Allowed acting on"));
+        Assert.Single(driver.Inputs);
+        Assert.Null(driver.KeptPage);   // letting the model use it gives it up
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BrowserControl_OpeningOverATakenPage_Asks(bool yes)
+    {
+        var (window, driver) = BrowserControlFixture(OpenLinksIn.BrowserControl, [yes ? SayYes : [Keys.Escape]], ["open it"], "Done.", OpenUrl("https://example.org/"));
+        driver.OpenedByModel = false;
+        driver.KeptPage = PublicPage;
+
+        var (output, _) = await RunBrowserAsync();
+
+        Assert.Contains("over the page you took over", output, StringComparison.Ordinal);
+        Assert.Equal(yes ? 1 : 0, window.Activations.Count);
+        Assert.Empty(_openedUrls);
+        Assert.Equal(yes ? null : PublicPage, driver.KeptPage);
+        if (!yes)
+        {
+            Assert.Contains(ToolResults(), r => r.Contains(BrowserControlText.KeepingPage, StringComparison.Ordinal));
+        }
     }
 
     private string FilesFolder => Path.Combine(_dir, "profiles", "neon", "files");

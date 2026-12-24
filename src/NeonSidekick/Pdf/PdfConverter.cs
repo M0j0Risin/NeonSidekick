@@ -197,16 +197,9 @@ public sealed class PdfConverter
                     }
                 }
 
-                await using (var made = new FileStream(madePath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true))
+                if (await CopyMadeAsync(madePath, source.Display, pending.Stream, cancellationToken).ConfigureAwait(false) is { } tooLarge)
                 {
-                    // No bigger than MaxMadeBytes into the working directory (2026-10-22, review T4: a page's own tiny @page made a PDF of
-                    // countless pages, copied in whole).
-                    if (made.Length > MaxMadeBytes)
-                    {
-                        return PdfText.MadeTooLarge(source.Display, MaxMadeBytes);
-                    }
-
-                    await made.CopyToAsync(pending.Stream, cancellationToken).ConfigureAwait(false);
+                    return tooLarge;
                 }
 
                 string result = PdfText.Made(pending.Commit(), source.Display, madeWith, fallbackReason);
@@ -229,6 +222,64 @@ public sealed class PdfConverter
 
     /// <summary>The largest PDF a conversion brings into the working directory (review T4, the fix plan's Limits).</summary>
     public const long MaxMadeBytes = 100L * 1024 * 1024;
+
+    /// <summary>
+    /// The PDF an engine made at <paramref name="madePath"/> copied into <paramref name="into"/>: null, or the refusal of one bigger than
+    /// <see cref="MaxMadeBytes"/> (2026-10-22, review T4: a page's own tiny @page made a PDF of countless pages, copied in whole).
+    /// </summary>
+    private static async Task<string?> CopyMadeAsync(string madePath, string display, Stream into, CancellationToken cancellationToken)
+    {
+        await using var made = new FileStream(madePath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true);
+        if (made.Length > MaxMadeBytes)
+        {
+            return PdfText.MadeTooLarge(display, MaxMadeBytes);
+        }
+
+        await made.CopyToAsync(into, cancellationToken).ConfigureAwait(false);
+        return null;
+    }
+
+    /// <summary>The browser that prints (<i>Web › Browser path</i>, else the one found), whatever <i>PDF engine</i> says; null for none.</summary>
+    public string? FindBrowser() => _browser.Locate(_effective().WebBrowserPath ?? "");
+
+    /// <summary>
+    /// A whole page of the app's own printed into <paramref name="into"/> (2026-12-23, a session's export as a PDF): <paramref name="page"/> writes
+    /// it to a temp file, the browser prints that with no network (<see cref="PrintReach.Nothing"/>), and both temp files go whatever happens,
+    /// since they hold the conversation. Null, or the error sentence; a cancel throws.
+    /// </summary>
+    public async Task<string?> PrintOwnAsync(string display, Action<TextWriter> page, Stream into, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(into);
+        if (FindBrowser() is not { } executable)
+        {
+            return PdfText.NoBrowser;
+        }
+
+        string id = Guid.NewGuid().ToString("N");
+        string htmlPath = System.IO.Path.Combine(_tempFolder, id + ".html");
+        string pdfPath = System.IO.Path.Combine(_tempFolder, id + ".pdf");
+        try
+        {
+            Directory.CreateDirectory(_tempFolder);
+            await using (var html = new StreamWriter(htmlPath, append: false, new UTF8Encoding(false), 64 * 1024))
+            {
+                page(html);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var made = await _browser.PrintToPdfAsync(executable, new Uri(htmlPath), pdfPath, PrintReach.Nothing, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            return made.Ok
+                ? await CopyMadeAsync(pdfPath, display, into, cancellationToken).ConfigureAwait(false)
+                : PdfText.BrowserFailed(PdfText.BrowserName(executable), made.Detail);
+        }
+        finally
+        {
+            WorkingDirectory.DeleteQuietly(htmlPath);
+            WorkingDirectory.DeleteQuietly(pdfPath);
+        }
+    }
 
     /// <summary>Whether choosing needs to know about the printer: not when the browser is there and wanted.</summary>
     private static bool NeedsPrinterCheck(string engine, string? executable) =>

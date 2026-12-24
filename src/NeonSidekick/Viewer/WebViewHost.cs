@@ -94,6 +94,7 @@ internal sealed unsafe partial class WebViewHost
     private nint _webView7;
     private nint _webView13;
     private nint _profile2;
+    private readonly List<nint> _receivers = [];
     private bool _closed;
 
     public WebViewHost(nint parent) => _parent = parent;
@@ -408,6 +409,41 @@ internal sealed unsafe partial class WebViewHost
         }
     }
 
+    /// <summary>
+    /// The DevTools event <paramref name="name"/> to <paramref name="heard"/>, its parameters as JSON, for as long as the view lives (2026-12-23, the
+    /// drive's page log); nothing comes until its domain is turned on. False before the view is made, or when it can't be had.
+    /// </summary>
+    public bool ListenDevTools(string name, Action<string> heard)
+    {
+        OnThread();
+        if (_webView == 0)
+        {
+            return false;
+        }
+
+        nint handler = WebViewHandler.Event(IidDevToolsProtocolEventReceived, (_, args) =>
+        {
+            if (!_closed && DevToolsEventJson(args) is { } json)
+            {
+                heard(json);
+            }
+        });
+        try
+        {
+            if (WebViewNative.ListenDevTools(_webView, name, handler, out nint receiver) < 0 || receiver == 0)
+            {
+                return false;
+            }
+
+            _receivers.Add(receiver);
+            return true;
+        }
+        finally
+        {
+            WebViewHandler.Release(handler);
+        }
+    }
+
     /// <summary>The page printed to a PDF at <paramref name="path"/> with the default print settings; <paramref name="done"/> gets the HRESULT and whether it was written. False when it could not start.</summary>
     public bool PrintToPdf(string path, Action<int, bool> done)
     {
@@ -483,6 +519,12 @@ internal sealed unsafe partial class WebViewHost
             ControllerClose(_controller);
         }
 
+        foreach (nint receiver in _receivers)
+        {
+            WebViewNative.Release(receiver);
+        }
+
+        _receivers.Clear();
         WebViewNative.Release(_profile2);
         WebViewNative.Release(_webView13);
         WebViewNative.Release(_webView7);

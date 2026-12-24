@@ -125,7 +125,7 @@ public static class DraftFile
     /// <summary>
     /// What sends the draft: the text as one paste, then Enter — replayed through the input line
     /// (<c>InputLine.ReadAsync</c>'s <c>replay</c>, the queue's path), so a long draft gets its
-    /// <c>[Pasted text #n +L lines]</c> token, its preview under the sent line, its history entry
+    /// <c>[📋 #n +L lines]</c> token, its preview under the sent line, its history entry
     /// and its expansion for the model exactly as a pasted block does, and a short one lands inline.
     /// </summary>
     public static IReadOnlyList<InputEvent> Events(string text)

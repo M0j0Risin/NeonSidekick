@@ -37,7 +37,7 @@ public static partial class HelpSettings
         SettingsField.ClearButton => "Shows a ✕ at the right end of the input line while you have a draft. Clicking it clears the draft, as Esc does; ↑ brings it back.",
         SettingsField.MidiInput => "Listens to the MIDI devices your bindings name, so a learned pedal or pad button runs its command. /midi learns them.",
         SettingsField.UserLineStyle => "The look of your sent lines in the transcript and the Web UI: quiet (only the › in your color), slab (the line on a faint fill) or bold (all of it bold).",
-        SettingsField.PastePreviewLines => "Lines of a long paste shown dimmed under its [Pasted text #n] placeholder (0–200; 0 = the placeholder alone).",
+        SettingsField.PastePreviewLines => "Lines of a long paste shown dimmed under its [📋 #n] placeholder (0–200; 0 = the placeholder alone).",
         SettingsField.TranscriptMarkdown => "Renders replies as Markdown, with syntax-highlighted code blocks. Off shows replies as plain text.",
         SettingsField.TranscriptCommandOutput => "Streams a running command's last lines, folded when it ends; /process shows them too.",
         SettingsField.LlmShowThinking => "Streams a reasoning model's thinking as a dim block that folds away when the answer starts. Needs Show markdown.",

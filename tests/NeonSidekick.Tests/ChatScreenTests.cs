@@ -1420,7 +1420,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(2, _chat.Requests.Count);
         Assert.Equal("summarize " + block.Replace("\r\n", "\n"), UserText(_chat.Requests[1]));
         // The label was committed twice: the first send and the re-send of the restored draft.
-        Assert.True(output.Split("› summarize [Pasted text #1 +8 lines]\n").Length >= 3, output);
+        Assert.True(output.Split("› summarize [📋 #1 +8 lines]\n").Length >= 3, output);
         Assert.DoesNotContain("● first", output);
         Assert.Contains("● second", output);
     }
@@ -13921,7 +13921,7 @@ public partial class ChatScreenTests : IDisposable
         string[] advanced = CommandsTabLines(advanced: true);
         var basicEntries = SlashCommands.HelpEntries.Where(SlashCommands.IsBasic).ToArray();
         var advancedEntries = SlashCommands.HelpEntries.Where(e => !SlashCommands.IsBasic(e)).ToArray();
-        Assert.Equal(41, basicEntries.Length);   // /catalog 2026-12-23 (the user's pick); /hf 2026-12-20 (the user's pick); /msgclear left 2026-12-14 (/clear history); /code 2026-12-13; /sys gone 2026-12-12; /shell 2026-12-01; /ask 2026-11-29 (the user's pick); /private 2026-11-25; /remember left 2026-11-20 (into /memory); /usage 2026-11-07; /commands 2026-10-30; /undo 2026-10-28; /mark and /theme 2026-10-25; /prompts 2026-10-13; /avatar 2026-10-11; /clear history 2026-10-10; /wake gone 2026-10-09 (into /stt); /rename 2026-10-05; seven more from the advanced tab on 2026-10-03, the user's pick; /terminal later that day
+        Assert.Equal(42, basicEntries.Length);   // /export and /catalog 2026-12-23 (the user's pick); /hf 2026-12-20 (the user's pick); /msgclear left 2026-12-14 (/clear history); /code 2026-12-13; /sys gone 2026-12-12; /shell 2026-12-01; /ask 2026-11-29 (the user's pick); /private 2026-11-25; /remember left 2026-11-20 (into /memory); /usage 2026-11-07; /commands 2026-10-30; /undo 2026-10-28; /mark and /theme 2026-10-25; /prompts 2026-10-13; /avatar 2026-10-11; /clear history 2026-10-10; /wake gone 2026-10-09 (into /stt); /rename 2026-10-05; seven more from the advanced tab on 2026-10-03, the user's pick; /terminal later that day
         Assert.Equal(SlashCommands.HelpEntries.Count, basicEntries.Length + advancedEntries.Length);
         // Three columns since 2026-10-05 (the user's ask): label, description, forms — each further form on a line of its own.
         Assert.Equal(basicEntries.SelectMany(HelpRows), basic.Select(l => l.TrimEnd()));
@@ -13929,7 +13929,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Equal(
         [
-            "/about", "/ask", "/avatar", "/catalog", "/clear", "/code", "/commands", "/compact", "/copy", "/cwd", "/draft", "/exit", "/explore", "/help", "/hf", "/mark", "/memory", "/model", "/new", "/perfbar", "/private",
+            "/about", "/ask", "/avatar", "/catalog", "/clear", "/code", "/commands", "/compact", "/copy", "/cwd", "/draft", "/exit", "/explore", "/export", "/help", "/hf", "/mark", "/memory", "/model", "/new", "/perfbar", "/private",
             "/profile", "/prompts", "/queue", "/reasoning", "/rename", "/rewind", "/server", "/sessions", "/settings", "/shell", "/skills", "/stt", "/terminal", "/theme",
             "/toolbar", "/tools", "/tree", "/tts", "/undo", "/usage",
         ], basicEntries.Select(e => e.Command));   // /shell since 2026-12-01   // /usage since 2026-11-07 (the user's pick: where what the model is sent shows)
@@ -17532,7 +17532,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.DoesNotContain(ScreenPane.StopHint + ScreenPane.HintSeparator + ChatScreen.QueuedRulePart(1), output);   // the count off the busy row (2026-11-26)
         Assert.Contains("\n" + ScreenPane.RuleGlyph + " " + ChatScreen.QueuedRulePart(1) + " ", output);   // on the lower rule's left end
         int firstReplyEnd = output.IndexOf("three.", StringComparison.Ordinal);
-        int sentRow = output.LastIndexOf("› summarize [Pasted text #1 +8 lines]\n  row 1\n  row 2\n", StringComparison.Ordinal);
+        int sentRow = output.LastIndexOf("› summarize [📋 #1 +8 lines]\n  row 1\n  row 2\n", StringComparison.Ordinal);
         Assert.True(firstReplyEnd >= 0 && sentRow > firstReplyEnd, "the pasted line's row, with its preview, is written when it is sent");
         Assert.Contains("Second.", output);
         Assert.DoesNotContain(ChatScreen.CancelledNotice, output);
@@ -22890,7 +22890,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(2, _chat.Requests.Count);
         Assert.Equal("summarize " + block.Replace("\r\n", "\n"), _chat.Requests[1].Last(m => m.Role == ChatRole.User).Text);
         // The transcript: the label, then the block's start under it (Paste preview lines, 25 by default: the eight rows whole).
-        Assert.Contains("› summarize [Pasted text #1 +8 lines]\n  row 1\n  row 2\n", output);
+        Assert.Contains("› summarize [📋 #1 +8 lines]\n  row 1\n  row 2\n", output);
         Assert.Contains("  row 8\n", output);
         Assert.DoesNotContain("more line", output);
         Assert.Contains("● second", output);
@@ -22899,7 +22899,7 @@ public partial class ChatScreenTests : IDisposable
     /// <summary>The preview is cut at the setting and closed by the count it left out; at 0 the transcript keeps the label alone.</summary>
     [Theory]
     [InlineData(3, "  row 1\n  row 2\n  row 3\n  [… +5 more lines]\n", "row 4")]
-    [InlineData(0, "› summarize [Pasted text #1 +8 lines]\n", "row 1")]
+    [InlineData(0, "› summarize [📋 #1 +8 lines]\n", "row 1")]
     public async Task ALongPaste_ShowsPastePreviewLines_UnderTheLabel(int lines, string shown, string hidden)
     {
         _settings.Update(d => { d.TtsOutput = false; d.PastePreviewLines = lines; });
@@ -22918,7 +22918,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync(input);
 
         Assert.Equal("summarize " + block.Replace("\r\n", "\n"), UserText(_chat.Requests[0]));
-        Assert.Contains("› summarize [Pasted text #1 +8 lines]\n", output);
+        Assert.Contains("› summarize [📋 #1 +8 lines]\n", output);
         Assert.Contains(shown, output);
         Assert.DoesNotContain(hidden, output);
     }
@@ -22964,7 +22964,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Single(_chat.Requests[1].First(ConversationHistory.IsTurnStart).Contents.OfType<DataContent>());
         Assert.Empty(_chat.Requests[1].Last(m => m.Role == ChatRole.User).Contents.OfType<DataContent>());
         // The thumbnail under the line: the 4 × 4 bitmap is four cells across and two half-block rows down.
-        Assert.Contains("› what is [Image #1]?\n  ▀▀▀▀\n  ▀▀▀▀\n", output);
+        Assert.Contains("› what is [🖼️ #1]?\n  ▀▀▀▀\n  ▀▀▀▀\n", output);
         Assert.DoesNotContain(path, output);
         Assert.StartsWith(ClipboardLines("> what is [Image #1]?\r\n\r\nA pink square."), Assert.Single(_copied));
     }
@@ -22996,7 +22996,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("what is " + PasteBlocks.SavedLabel(1, saved) + "?", first.Text);
         var part = Assert.Single(first.Contents.OfType<DataContent>());
         Assert.Equal(ImageFile.Png, part.MediaType);
-        Assert.Contains("› what is [Image #1]?\n  ▀▀▀▀\n  ▀▀▀▀\n", output);
+        Assert.Contains("› what is [🖼️ #1]?\n  ▀▀▀▀\n  ▀▀▀▀\n", output);
         Assert.DoesNotContain("clipboard-1.png", output);
         Assert.False(Directory.Exists(Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName, AppSettingsData.PastedFolderName)));
         Assert.StartsWith(ClipboardLines("> what is [Image #1]?\r\n\r\nA pink square."), Assert.Single(_copied));
@@ -23066,7 +23066,7 @@ public partial class ChatScreenTests : IDisposable
         var sent = _chat.Requests[0].Last(m => m.Role == ChatRole.User);
         Assert.Equal("[Image #1]", sent.Text);
         Assert.Single(sent.Contents.OfType<DataContent>());
-        Assert.Contains("[Image #1] was not saved (", output);
+        Assert.Contains("[🖼️ #1] was not saved (", output);
     }
 
     /// <summary>Two pictures on one line are tiled side by side under it, a gap between.</summary>
@@ -23085,7 +23085,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Equal("[Image #1] [Image #2]", PasteBlocks.WithoutSavedPaths(_chat.Requests[0].Single(ConversationHistory.IsTurnStart).Text));   // 2026-11-23: a picture from a file names its file to the model ([Image #N, from <path>])
         Assert.Contains(", from ", _chat.Requests[0].Single(ConversationHistory.IsTurnStart).Text);
-        Assert.Contains("› [Image #1] [Image #2]\n  ▀▀▀▀  ▀▀▀▀\n  ▀▀▀▀  ▀▀▀▀\n", output);
+        Assert.Contains("› [🖼️ #1] [🖼️ #2]\n  ▀▀▀▀  ▀▀▀▀\n  ▀▀▀▀  ▀▀▀▀\n", output);
     }
 
     /// <summary>Several files dropped at once — one paste, a path per line — are a token each, sent as one part each, tiled under the line.</summary>
@@ -23106,7 +23106,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("[Image #1] [Image #2]", PasteBlocks.WithoutSavedPaths(user.Text));   // 2026-11-23: a picture from a file names its file to the model ([Image #N, from <path>])
         Assert.Contains(", from ", user.Text);
         Assert.Equal(2, user.Contents.OfType<DataContent>().Count());
-        Assert.Contains("› [Image #1] [Image #2]\n  ▀▀▀▀  ▀▀▀▀\n  ▀▀▀▀  ▀▀▀▀\n", output);
+        Assert.Contains("› [🖼️ #1] [🖼️ #2]\n  ▀▀▀▀  ▀▀▀▀\n  ▀▀▀▀  ▀▀▀▀\n", output);
     }
     /// <summary>With the General toggle off the picture is sent and labelled as ever, and nothing is drawn under the line.</summary>
     [Fact]
@@ -23125,7 +23125,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("[Image #1]", PasteBlocks.WithoutSavedPaths(user.Text));   // 2026-11-23: a picture from a file names its file to the model ([Image #N, from <path>])
         Assert.Contains(", from ", user.Text);
         Assert.Single(user.Contents.OfType<DataContent>());
-        Assert.Contains("› [Image #1]\n", output);
+        Assert.Contains("› [🖼️ #1]\n", output);
         Assert.DoesNotContain("▀", output);
         Assert.Contains("● A pink square.", output);
     }
@@ -23147,7 +23147,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync(input);
 
-        Assert.Contains("› [Image #1]\n  " + new string('▀', columns) + "\n", output);   // two cells in, under the [ (2026-10-03)
+        Assert.Contains("› [🖼️ #1]\n  " + new string('▀', columns) + "\n", output);   // two cells in, under the [ (2026-10-03)
         Assert.DoesNotContain(new string('▀', columns + 1), output);
         Assert.Contains("● A pink strip.", output);
     }
@@ -23171,7 +23171,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync(input);
 
         string row = new string('▀', 236);
-        Assert.Contains("› [Image #1] [Image #2]\n  " + row + "\n", output);
+        Assert.Contains("› [🖼️ #1] [🖼️ #2]\n  " + row + "\n", output);
         Assert.Equal(2, Count(output, row));
         Assert.DoesNotContain(new string('▀', 237), output);
         Assert.DoesNotContain(row + new string(' ', ImageStrip.Gap) + "▀", output);
@@ -23191,7 +23191,7 @@ public partial class ChatScreenTests : IDisposable
 
         string output = await RunAsync(input);
 
-        Assert.Contains("› [Image #1]\n  " + new string('▀', 48) + "\n", output);
+        Assert.Contains("› [🖼️ #1]\n  " + new string('▀', 48) + "\n", output);
         Assert.Contains("TranscriptThumbnails='huge' is not one of off, tiny, small, medium, large, xlarge, fullsize. Using small.", output);
     }
 
@@ -23287,7 +23287,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Single(_chat.Requests);
         Assert.Equal(block.Replace("\r\n", "\n"), UserText(_chat.Requests[0]));
-        Assert.Contains("› [Pasted text #1 +6 lines]\n  row 1\n  row 2\n", output);
+        Assert.Contains("› [📋 #1 +6 lines]\n  row 1\n  row 2\n", output);
         Assert.Contains("  row 6\n", output);
         Assert.Contains("● Six rows.", output);
     }
@@ -26658,6 +26658,26 @@ public partial class ChatScreenTests : IDisposable
 
     // ── /queue out of the list under Queue mode disabled (later on 2026-09-18, Queue messages off until 2026-10-09) ──
 
+    /// <summary><c>/export</c> is listed only once something is saved to export (2026-12-23, the user's ask), and again gone in a new conversation.</summary>
+    [Fact]
+    public async Task Line_ASlashWord_ListsExport_OnlyWithASavedConversation()
+    {
+        Assert.Equal(SlashCommands.Completions.Where(i => i.Text != "/export"), ChatScreen.CommandItems(hideExport: true));
+        _settings.Update(d => d.TtsOutput = false);
+        _geometry = new ScreenGeometry(() => null);
+        string row = "/export" + new string(' ', MentionCompleter.NoteGap) + Entry("/export").Summary;
+        _chat.EnqueueText("Hello.");
+        int before = 0;
+        int saved = 0;
+        StepsWhenIdle([.. Typed("/expo"), Key(Keys.Escape), Key(Keys.Escape), input => { before = CountOf(_console.Output, row); PushLine(input, "hi"); },
+            .. Typed("/expo"), Key(Keys.Escape), Key(Keys.Escape), input => { saved = CountOf(_console.Output, row); PushLine(input, "/new"); },
+            .. Typed("/expo"), Key(Keys.Escape), Key(Keys.Escape), Line("/exit")]);
+        string output = await RunAsync();
+        Assert.Equal(0, before);
+        Assert.True(saved > 0);
+        Assert.Equal(saved, CountOf(output, row));
+    }
+
     [Fact]
     public void CommandItems_LeavesQueueOut_WhenHidden()
     {
@@ -27398,7 +27418,7 @@ public partial class ChatScreenTests : IDisposable
     [InlineData("export html", SessionActionKind.Export, 0, true)]
     [InlineData("export #3 md", SessionActionKind.Export, 3, false)]
     [InlineData("export MD", SessionActionKind.Export, 0, false)]
-    [InlineData("export pdf", SessionActionKind.Invalid, 0, false)]
+    [InlineData("export txt", SessionActionKind.Invalid, 0, false)]   // pdf until 2026-12-23
     [InlineData("export html 12", SessionActionKind.Invalid, 0, false)]
     [InlineData("export 12 html now", SessionActionKind.Invalid, 0, false)]
     [InlineData("export 0", SessionActionKind.Invalid, 0, false)]
@@ -27408,16 +27428,31 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(expected, ChatScreen.ParseSessionArgs(args));
     }
 
+    /// <summary>PDF and Word (2026-12-23): the format words in one table, whatever their case, and <c>/export</c>'s own list.</summary>
+    [Fact]
+    public void ExportFormats_ReadOneTable()
+    {
+        Assert.Equal(new SessionAction(SessionActionKind.Export, 12, Format: SessionExportFormat.Pdf), ChatScreen.ParseSessionArgs("export #12 PDF"));
+        Assert.Equal(new SessionAction(SessionActionKind.Export, 0, Format: SessionExportFormat.Docx), ChatScreen.ParseSessionArgs("export docx"));
+        Assert.Equal(SessionText.ExportFormats, string.Join('|', SessionExport.Kinds.Select(k => k.Word)));
+        Assert.Equal(Enum.GetValues<SessionExportFormat>(), SessionExport.Kinds.Select(k => k.Format));
+        Assert.Equal(["md", "html", "pdf", "docx"], Texts(ChatScreen.ArgumentItems("/export", "", Sources())));
+        Assert.Equal(["pdf"], Texts(ChatScreen.ArgumentItems("/export", "p", Sources())));
+        Assert.Empty(ChatScreen.ArgumentItems("/export", "md ", Sources()));
+        Assert.Equal(MidTurnClass.Deferred, ChatScreen.MidTurnPolicy(SlashCommand.Export, "pdf"));
+        Assert.Equal(MidTurnClass.Deferred, ChatScreen.MidTurnPolicy(SlashCommand.Export, ""));
+    }
+
     [Fact]
     public void ArgumentItems_SessionExport_TheFormatsThenTheIds_AndAfterAnIdItsFormats()
     {
         var sources = Sources() with { Sessions = () => [new("#12", "Vosk wiring"), new("#7", "Dinner")] };
 
         Assert.Equal(
-            [new CompletionItem("export md", SessionText.ExportMarkdownNote), new CompletionItem("export html", SessionText.ExportHtmlNote), new CompletionItem("export #12", "Vosk wiring"), new CompletionItem("export #7", "Dinner")],
+            [new CompletionItem("export md", SessionText.ExportMarkdownNote), new CompletionItem("export html", SessionText.ExportHtmlNote), new CompletionItem("export pdf", SessionText.ExportPdfNote), new CompletionItem("export docx", SessionText.ExportDocxNote), new CompletionItem("export #12", "Vosk wiring"), new CompletionItem("export #7", "Dinner")],
             ChatScreen.ArgumentItems("/sessions", "export ", sources));
         Assert.Equal(["export html"], Texts(ChatScreen.ArgumentItems("/sessions", "export h", sources)));
-        Assert.Equal(["export #12 md", "export #12 html"], Texts(ChatScreen.ArgumentItems("/sessions", "export #12 ", sources)));
+        Assert.Equal(["export #12 md", "export #12 html", "export #12 pdf", "export #12 docx"], Texts(ChatScreen.ArgumentItems("/sessions", "export #12 ", sources)));
         Assert.Equal(["export 7 html"], Texts(ChatScreen.ArgumentItems("/sessions", "export 7 h", sources)));
         Assert.Empty(ChatScreen.ArgumentItems("/sessions", "export #12 html", sources));   // typed in full: Enter sends
     }
@@ -27444,7 +27479,7 @@ public partial class ChatScreenTests : IDisposable
     public void SessionSentences_ArePinned()
     {
         var summary = new SessionSummary(12, ManualTimeProvider.DefaultUtcNow, ManualTimeProvider.DefaultUtcNow, "Vosk wiring", TitleSource.FirstLine, "llama", 12);
-        Assert.Equal("/sessions lists the sessions, or /sessions <id> | purge <id> | purge older <age> | purge all | title <text> | export [<id>] [md|html] | here", ChatScreen.SessionUsageError);
+        Assert.Equal("/sessions lists the sessions, or /sessions <id> | purge <id> | purge older <age> | purge all | title <text> | export [<id>] [md|html|pdf|docx] | here", ChatScreen.SessionUsageError);
         Assert.Equal("No session #12; /sessions lists them.", ChatScreen.SessionMissingError(12));
         Assert.Equal("Could not restore session #12: bad json", ChatScreen.SessionRestoreFailedError(12, "bad json"));
         Assert.Equal("(💬 restored session #12 \"Vosk wiring\" · 12 turns · 2026-09-11 14:05)", ChatScreen.SessionRestoredNotice(summary, ManualTimeProvider.DefaultZone));
@@ -27461,7 +27496,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("older", ChatScreen.SessionOlderWord);
         Assert.Equal("all", ChatScreen.SessionAllWord);
         Assert.Equal("title", ChatScreen.SessionTitleWord);
-        Assert.Equal(("export", "md", "html"), (ChatScreen.SessionExportWord, ChatScreen.SessionMarkdownWord, ChatScreen.SessionHtmlWord));
+        Assert.Equal("export", ChatScreen.SessionExportWord);
         Assert.Equal("(💬 exported session #12 to Notes-2026-10-30-0912.md)", SessionText.ExportedNotice(12, "Notes-2026-10-30-0912.md"));
         Assert.True(ChatScreen.TryParseSessionId("#5", out long id) && id == 5);
         Assert.False(ChatScreen.TryParseSessionId("#", out _));

@@ -33,9 +33,9 @@ public sealed class AttachPdfTests
         char pdf = pastes.AddDocument(Document());
         char second = pastes.AddImage(picture with { Path = "b.png" });
 
-        Assert.Equal("[Image #1]", pastes.LabelOf(first));
-        Assert.Equal("[PDF #1 report.pdf]", pastes.LabelOf(pdf));
-        Assert.Equal("[Image #2]", pastes.LabelOf(second));
+        Assert.Equal("[🖼️ #1]", pastes.LabelOf(first));
+        Assert.Equal("[📄 #1 report.pdf]", pastes.LabelOf(pdf));
+        Assert.Equal("[🖼️ #2]", pastes.LabelOf(second));
         Assert.Equal(2, pastes.ImageCount);
         Assert.Equal(1, pastes.DocumentCount);
         Assert.Equal(3, pastes.ImagesIn(new string([first, pdf, second])).Count);

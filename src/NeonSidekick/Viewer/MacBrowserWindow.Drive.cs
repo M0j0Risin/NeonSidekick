@@ -63,6 +63,7 @@ internal sealed partial class MacBrowserWindow
 
                 run = new MacDrive(gate);
                 _drive = run;
+                RecordErrors();
             }
 
             _jobs.Driven = true;
@@ -91,6 +92,60 @@ internal sealed partial class MacBrowserWindow
         _jobs.Driven = false;
         ShowTitle();
     });
+
+    // The page the user took over and still has, and the drive's end told (2026-12-23, Items #5 and #6), as BrowserWindowThread's on Windows.
+    private volatile string? _keptPage;
+    private bool _lingered;
+
+    /// <summary>Told on the main thread when the user ends a drive (<see cref="IBrowserDriver.Stopped"/>).</summary>
+    public Action<BrowserDriveStop>? DriveStopped { get; set; }
+
+    /// <summary>See <see cref="IBrowserDriver.KeptPage"/>.</summary>
+    public string? KeptPage => _keptPage;
+
+    /// <summary>See <see cref="IBrowserDriver.ReleaseKept"/>.</summary>
+    public void ReleaseKept() => Post(() => _keptPage = null);
+
+    // The bar's Take over: the drive ends here, the page stays as it is and is the user's.
+    private void TakeOver()
+    {
+        if (_drive is null)
+        {
+            return;
+        }
+
+        DiagnosticLog.Info(Web.BrowserControlText.Category, Web.BrowserControlText.AuditTakenOver);
+        _modelDepth = 0;
+        _keptPage = Source ?? "";
+        _stoppedAt = Source;
+        _drive = null;
+        _jobs.Driven = false;
+        ShowTitle();
+        DriveStopped?.Invoke(BrowserDriveStop.TakenOver);
+        FocusPage();
+    }
+
+    // The window closing while driven: told as Take over is, unless it closes on its own after a bot check.
+    private void DriveClosed()
+    {
+        _keptPage = null;
+        if (_drive is not null && !_lingered)
+        {
+            DriveStopped?.Invoke(BrowserDriveStop.Closed);
+        }
+
+        _drive = null;   // the drive goes with the window (2026-12-09)
+    }
+
+    // WebKit tells an app nothing of a page's errors or requests (2026-12-23, Item #10): the errors come by a listener in the app's world, put
+    // there again with each document, and the requests by the page's own timings when asked for.
+    private void RecordErrors()
+    {
+        if (_drive is not null && _web != 0)
+        {
+            MacBrowserKit.Run(_web, BrowserScripts.RecordErrors());
+        }
+    }
 
     public void EndDriveAct() => Post(() =>
     {
@@ -178,6 +233,8 @@ internal sealed partial class MacBrowserWindow
         {
             _modelDepth++;
         }
+
+        _keptPage = null;   // the model's own act left the page the user had kept
     }
 
     /// <summary>The gate on a frame's load while driven (2026-12-10, review #5), as <c>BrowserWindowThread.OnDriveFrame</c> on Windows.</summary>
@@ -472,6 +529,7 @@ internal sealed class MacBrowserDriver : IBrowserDriver
 
         _window = window;
         _gate = gate;
+        window.DriveStopped = how => Stopped?.Invoke(how);
         bool begun;
         try
         {
@@ -574,6 +632,28 @@ internal sealed class MacBrowserDriver : IBrowserDriver
         _window?.EndDrive();
         _window = null;
     }
+
+    public void Mark(BrowserMark mark)
+    {
+        ArgumentNullException.ThrowIfNull(mark);
+        Live()?.DriveMark(mark);
+    }
+
+    public bool Bodies => false;
+
+    public async Task<BrowserRecordView?> RecordAsync(bool uncaught, CancellationToken cancellationToken) =>
+        Web.BrowserElements.ParseRecord(await EvaluateAsync(BrowserScripts.Record(), cancellationToken).ConfigureAwait(false));
+
+    public Task<BrowserBody?> BodyAsync(int request, CancellationToken cancellationToken) => Task.FromResult<BrowserBody?>(BrowserBody.None(BrowserBodyMiss.Nothing));
+
+    /// <summary>The window driven now (the live test).</summary>
+    internal IBrowserGlowProbe? WindowForTests => Live();
+
+    public event Action<BrowserDriveStop>? Stopped;
+
+    public string? KeptPage => MacBrowserWindows.OpenNow()?.KeptPage;
+
+    public void ReleaseKept() => MacBrowserWindows.OpenNow()?.ReleaseKept();
 
     private MacBrowserWindow? Live() => _window is { Live: true } window && ReferenceEquals(MacBrowserWindows.OpenNow(), window) ? window : null;
 

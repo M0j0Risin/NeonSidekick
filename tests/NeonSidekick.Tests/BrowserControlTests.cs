@@ -271,6 +271,8 @@ public sealed class BrowserControlTests
 
         public List<string> Secrets { get; } = new();
 
+        public List<string> SecretNames { get; } = new();
+
         public List<string> UserPages { get; } = new();
 
         public List<string> Admits { get; } = new();
@@ -284,6 +286,16 @@ public sealed class BrowserControlTests
         public string? AdmitAnswer { get; set; }
 
         public string? Busy { get; set; }
+
+        public List<string> Fetches { get; } = new();
+
+        public string? FetchAnswer { get; set; }
+
+        public List<string> OverKept { get; } = new();
+
+        public string? OverKeptAnswer { get; set; }
+
+        public List<BrowserDriveStop> Stopped { get; } = new();
     }
 
     private static (BrowserControl Control, FakeBrowserDriver Driver, Asks Asks) Control(Func<Uri, string?>? open = null, bool shotFails = false)
@@ -298,10 +310,13 @@ public sealed class BrowserControlTests
             Open = open ?? (_ => null),
             UserPage = (url, _) => { asks.UserPages.Add(url.Host); return Task.FromResult(asks.UserPageAnswer); },
             Act = (url, what, _) => { asks.Acts.Add(url.Host + " " + what); return Task.FromResult(asks.ActAnswer); },
-            Secret = (url, field, _) => { asks.Secrets.Add(url.Host + " " + field); return Task.FromResult(asks.SecretAnswer); },
+            Secret = (url, field, name, _) => { asks.Secrets.Add(url.Host + " " + field); asks.SecretNames.Add(name); return Task.FromResult(asks.SecretAnswer); },
             SaveShot = (shot, _) => Task.FromResult<ImageAttachment?>(shotFails ? null : new ImageAttachment("browser-1.jpg", shot.Jpeg, ImageFile.Jpeg, shot.Width, shot.Height) { Screen = true }),
             Unavailable = () => asks.Busy,
             Time = TimeProvider.System,
+            Fetch = (page, address, _) => { asks.Fetches.Add(page.Host + " " + address); return Task.FromResult(asks.FetchAnswer); },
+            OverKept = (kept, opening, _) => { asks.OverKept.Add(kept.Host + " " + opening.Host); return Task.FromResult(asks.OverKeptAnswer); },
+            Stopped = how => asks.Stopped.Add(how),
         });
         return (control, driver, asks);
     }
@@ -357,12 +372,391 @@ public sealed class BrowserControlTests
         var (control, driver, asks) = Control();
         await Call(new BrowserReadTool(control));
         string answer = (string)(await Call(new BrowserClickTool(control), ("element", 1)))!;
-        Assert.Equal(["example.com click"], asks.Acts);
+        Assert.Equal(["example.com click the link ⟪More information⟫"], asks.Acts);
         var tap = Assert.Single(driver.Inputs);
         Assert.Equal((BrowserInputKind.Tap, 0.5, 0.25), (tap.Kind, tap.X, tap.Y));
         Assert.Equal(["https://example.com:443"], driver.Hosts);
         Assert.StartsWith(BrowserControlText.PageMarker + "Clicked [1] link ⟪More information⟫ on example.com", answer, StringComparison.Ordinal);
         Assert.Empty(asks.Admits);   // a link on the same site needs no second judgement
+    }
+
+    private const string Boxed = """{"ok":true,"x":0.5,"y":0.25,"b":[0.4,0.2,0.6,0.3],"v":true,"c":false,"f":"","r":"button","n":"Go","h":"","a":"","m":"","d":false}""";
+
+    private static readonly BrowserBox Box = new(0.4, 0.2, 0.6, 0.3);
+
+    /// <summary>
+    /// What an act touches is ringed while the user is asked and just before the click, then found once more untouched (2026-12-23, the drive plan's
+    /// Item #3): the ring fades with the act and a ripple shows where it clicked; a no, a covered or a changed target takes the ring off at once.
+    /// </summary>
+    [Fact]
+    public async Task Click_RingsItsTarget_WhileAsking_AndBeforeTheTap()
+    {
+        var (control, driver, asks) = Control();
+        await Call(new BrowserReadTool(control));
+        driver.Target = Boxed;
+        driver.Marks.Clear();
+        driver.Log.Clear();
+        driver.Scripts.Clear();
+        await Call(new BrowserClickTool(control), ("element", 1));
+        Assert.Equal([new BrowserMark(BrowserMarkKind.Hold, Box), new BrowserMark(BrowserMarkKind.Hold, Box), new BrowserMark(BrowserMarkKind.Act, Box, 0.5, 0.25)], driver.Marks);
+        Assert.Equal(["mark Hold", "mark Hold", "input Tap", "mark Act", "end"], driver.Log);
+        var finds = driver.Scripts.Where(s => s.Contains("A.index - 1", StringComparison.Ordinal)).ToList();
+        Assert.Equal([false, true, false], finds.Select(s => s.Contains("\"touch\":true", StringComparison.Ordinal)));   // read, scrolled to, found again untouched
+
+        foreach (string refused in new[] { "deny", "covered", "disabled", "file" })
+        {
+            driver.Marks.Clear();
+            driver.Inputs.Clear();
+            asks.ActAnswer = refused == "deny" ? BrowserControlText.Denied : null;
+            int looks = 0;
+            driver.Answer = s => s.Contains("A.index - 1", StringComparison.Ordinal) && ++looks > 1 && refused != "deny"
+                ? refused switch
+                {
+                    "covered" => Boxed.Replace("\"c\":false", "\"c\":true", StringComparison.Ordinal),
+                    "disabled" => Boxed.Replace("\"d\":false", "\"d\":true", StringComparison.Ordinal),
+                    _ => Boxed.Replace("\"f\":\"\"", "\"f\":\"file\"", StringComparison.Ordinal),
+                }
+                : null;
+            await Call(new BrowserClickTool(control), ("element", 1));
+            Assert.Empty(driver.Inputs);
+            Assert.Equal([new BrowserMark(BrowserMarkKind.Hold, Box), BrowserMark.None], driver.Marks);
+        }
+    }
+
+    /// <summary>A target that moved while the ring showed is clicked where it is now; one that changed isn't clicked.</summary>
+    [Fact]
+    public async Task Click_AfterTheRing_GoesWhereTheTargetIsNow()
+    {
+        var (control, driver, _) = Control();
+        await Call(new BrowserReadTool(control));
+        int looks = 0;
+        driver.Answer = s => s.Contains("A.index - 1", StringComparison.Ordinal) ? ++looks < 3 ? Boxed : Boxed.Replace("\"y\":0.25", "\"y\":0.75", StringComparison.Ordinal) : null;
+        await Call(new BrowserClickTool(control), ("element", 1));
+        Assert.Equal(0.75, Assert.Single(driver.Inputs).Y);
+
+        looks = 0;
+        driver.Answer = s => s.Contains("A.index - 1", StringComparison.Ordinal) ? ++looks < 3 ? Boxed : Boxed.Replace("\"h\":\"\"", "\"h\":\"https://other.example/\"", StringComparison.Ordinal) : null;
+        Assert.StartsWith(BrowserControlText.Changed, (string)(await Call(new BrowserClickTool(control), ("element", 1)))!, StringComparison.Ordinal);
+        Assert.Single(driver.Inputs);
+        Assert.Equal(BrowserMark.None, driver.Marks[^1]);
+    }
+
+    /// <summary>Typing rings its field and focuses it last, right before the text; a key rings what has the focus; a scroll points its way; reading only flashes.</summary>
+    [Fact]
+    public async Task TypingAKeyAScrollAndARead_ShowWhatTheyDo()
+    {
+        var (control, driver, _) = Control();
+        await Call(new BrowserReadTool(control));
+        Assert.Equal([new BrowserMark(BrowserMarkKind.Act)], driver.Marks);
+        driver.Target = Boxed.Replace("\"f\":\"\"", "\"f\":\"text\"", StringComparison.Ordinal);
+        driver.Marks.Clear();
+        driver.Scripts.Clear();
+        await Call(new BrowserTypeTool(control), ("element", 1), ("text", "secret words"));
+        Assert.Equal([new BrowserMark(BrowserMarkKind.Hold, Box), new BrowserMark(BrowserMarkKind.Hold, Box), new BrowserMark(BrowserMarkKind.Act, Box)], driver.Marks);
+        Assert.Equal([false, false, true], driver.Scripts.Where(s => s.Contains("A.index - 1", StringComparison.Ordinal)).Select(s => s.Contains("\"focus\":true", StringComparison.Ordinal)));
+
+        driver.Focus = """{"ok":true,"b":[0.4,0.2,0.6,0.3],"f":"text","r":"input:text","n":"Search","a":"","m":""}""";
+        driver.Marks.Clear();
+        await Call(new BrowserKeyTool(control), ("key", "Enter"));
+        Assert.Equal([new BrowserMark(BrowserMarkKind.Hold, Box), new BrowserMark(BrowserMarkKind.Act, Box)], driver.Marks);
+
+        driver.Marks.Clear();
+        await Call(new BrowserScrollTool(control), ("direction", "up"));
+        Assert.Equal([new BrowserMark(BrowserMarkKind.ScrollUp)], driver.Marks);
+        await Call(new BrowserBackTool(control));
+        Assert.Equal(new BrowserMark(BrowserMarkKind.Act), driver.Marks[^1]);
+    }
+
+    /// <summary>A point's click ripples where it goes, ringed only when something interactive is there.</summary>
+    [Fact]
+    public async Task APointsClick_Ripples_AndRingsWhatIsThere()
+    {
+        var (control, driver, _) = Control();
+        await Call(new BrowserScreenshotTool(control));
+        driver.Marks.Clear();
+        await Call(new BrowserClickTool(control), ("x", 640), ("y", 180));
+        Assert.Equal([new BrowserMark(BrowserMarkKind.Act, null, 0.5, 0.25)], driver.Marks);
+
+        await Call(new BrowserScreenshotTool(control));
+        driver.Point = Boxed;
+        driver.Marks.Clear();
+        await Call(new BrowserClickTool(control), ("x", 640), ("y", 180));
+        Assert.Equal([new BrowserMark(BrowserMarkKind.Hold, Box), new BrowserMark(BrowserMarkKind.Hold, Box), new BrowserMark(BrowserMarkKind.Act, Box, 0.5, 0.25)], driver.Marks);
+    }
+
+    /// <summary>
+    /// Take over (2026-12-23, Item #5): every browser tool and open_url refused until the turn's end, nothing asked or sent; the next turn may drive
+    /// again, through the user's-page question; the window closed mid-drive holds the same way, in its own words.
+    /// </summary>
+    [Theory]
+    [InlineData(BrowserDriveStop.TakenOver, BrowserControlText.TakenOver)]
+    [InlineData(BrowserDriveStop.Closed, BrowserControlText.ClosedByUser)]
+    public async Task TakenOver_RefusesEveryCall_UntilTheTurnEnds(BrowserDriveStop how, string words)
+    {
+        var (control, driver, asks) = Control();
+        driver.Stop(how);   // no turn has used the window: a click that crossed the turn's end
+        Assert.False(control.Stopped);
+        (driver.Closed, driver.KeptPage, driver.OpenedByModel) = (false, null, true);
+
+        await Call(new BrowserReadTool(control));
+        driver.Stop(how);
+        Assert.True(control.Stopped);
+        Assert.Equal([how], asks.Stopped);
+        driver.Closed = false;   // even were the window back
+        int begins = driver.Begins.Count;
+        Assert.Equal(words, await Call(new BrowserReadTool(control)));
+        Assert.Equal(words, await Call(new BrowserScreenshotTool(control)));
+        Assert.Equal(words, await Call(new BrowserClickTool(control), ("element", 1)));
+        Assert.Equal(words, await Call(new BrowserTypeTool(control), ("element", 1), ("text", "x")));
+        Assert.Equal(words, await Call(new BrowserKeyTool(control), ("key", "Enter")));
+        Assert.Equal(words, await Call(new BrowserScrollTool(control)));
+        Assert.Equal(words, await Call(new BrowserBackTool(control)));
+        Assert.Equal(words, await control.OpenAsync(new Uri("https://example.org/"), CancellationToken.None));
+        Assert.Equal((begins, 0), (driver.Begins.Count, asks.Admits.Count));
+        Assert.Empty(asks.UserPages);
+
+        control.End();
+        Assert.False(control.Stopped);
+        Assert.StartsWith(BrowserControlText.PageMarker, (string)(await Call(new BrowserReadTool(control)))!, StringComparison.Ordinal);
+        Assert.Equal(how == BrowserDriveStop.TakenOver ? ["example.com"] : Array.Empty<string>(), asks.UserPages);
+    }
+
+    /// <summary>A question open when the user takes over closes as if denied; a call past its act says what it had done; the turn's own stop still throws.</summary>
+    [Fact]
+    public async Task TakenOver_ClosesAnOpenQuestion_AndACallUnderWaySaysWhatItHadDone()
+    {
+        var driver = new FakeBrowserDriver();
+        var open = new TaskCompletionSource();
+        CancellationToken asked = default;
+        BrowserControlHooks Hooks(Func<CancellationToken, Task<string?>> act) => new()
+        {
+            Driver = driver,
+            Gate = () => new BrowserDriveGate(_ => NavigationVerdict.Go, (_, _, _) => Task.FromResult(true)),
+            Admit = (_, _) => Task.FromResult<string?>(null),
+            Open = _ => null,
+            UserPage = (_, _) => Task.FromResult<string?>(null),
+            Act = (_, _, token) => act(token),
+            Secret = (_, _, _, _) => Task.FromResult<string?>(null),
+            SaveShot = (_, _) => Task.FromResult<ImageAttachment?>(null),
+            Unavailable = () => null,
+            Time = TimeProvider.System,
+            OverKept = (_, _, _) => Task.FromResult<string?>(null),
+            Fetch = (_, _, _) => Task.FromResult<string?>(null),
+        };
+        async Task<string?> Forever(CancellationToken token)
+        {
+            asked = token;
+            open.TrySetResult();
+            await Task.Delay(Timeout.Infinite, token);
+            return null;
+        }
+
+        var control = new BrowserControl(Hooks(Forever));
+        await Call(new BrowserReadTool(control));
+        var click = Call(new BrowserClickTool(control), ("element", 1));
+        await open.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        driver.Stop(BrowserDriveStop.TakenOver);
+        Assert.Equal(BrowserControlText.TakenOver, await click.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.True(asked.IsCancellationRequested);   // the page's own load questions run under it too
+        Assert.Empty(driver.Inputs);
+        control.End();
+
+        open = new TaskCompletionSource();
+        await Call(new BrowserReadTool(control));
+        using var turn = new CancellationTokenSource();
+        var stopped = new BrowserClickTool(control).InvokeAsync(new AIFunctionArguments { ["element"] = 1 }, turn.Token).AsTask();
+        await open.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await turn.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => stopped.WaitAsync(TimeSpan.FromSeconds(10)));
+        control.End();
+
+        control = new BrowserControl(Hooks(_ => Task.FromResult<string?>(null)));
+        await Call(new BrowserReadTool(control));
+        driver.Sent = () => driver.Stop(BrowserDriveStop.TakenOver);   // during the settle after the tap
+        string answer = (string)(await Call(new BrowserClickTool(control), ("element", 1)))!;
+        Assert.StartsWith(BrowserControlText.PageMarker + "Clicked [1] link ⟪More information⟫ on example.com.\n" + BrowserControlText.TakenOver, answer, StringComparison.Ordinal);
+        Assert.DoesNotContain("Elements in view", answer, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Opening over a page the user took over asks first (Item #6), whatever is allowed for the sites: a no opens nothing and says why, a yes lets
+    /// the page go; one never taken over is replaced without asking.
+    /// </summary>
+    [Fact]
+    public async Task Open_OverAPageTheUserTookOver_AsksFirst()
+    {
+        var opened = new List<string>();
+        var (control, driver, asks) = Control(url => { opened.Add(url.Host); return null; });
+        driver.OpenedByModel = false;
+        await control.OpenAsync(new Uri("https://example.org/a"), CancellationToken.None);
+        Assert.Empty(asks.OverKept);
+
+        driver.KeptPage = "https://example.com/form";
+        asks.OverKeptAnswer = BrowserControlText.KeepingPage;
+        Assert.Equal(BrowserControlText.NotOpened("https://example.net/", BrowserControlText.KeepingPage), await control.OpenAsync(new Uri("https://example.net/"), CancellationToken.None));
+        Assert.Equal(["example.com example.net"], asks.OverKept);
+        Assert.Equal(["example.org"], opened);
+        Assert.NotNull(driver.KeptPage);
+
+        asks.OverKeptAnswer = null;
+        await control.OpenAsync(new Uri("https://example.net/"), CancellationToken.None);
+        Assert.Equal(["example.org", "example.net"], opened);
+        Assert.Null(driver.KeptPage);
+        driver.KeptPage = BrowserPage.Blank;   // nothing on it to lose
+        await control.OpenAsync(new Uri("https://example.org/b"), CancellationToken.None);
+        Assert.Equal(2, asks.OverKept.Count);
+    }
+
+    /// <summary>The log and a request's answer behind a read's checks (2026-12-23, Item #10): uncaught errors only on a local site; a load meanwhile shows nothing.</summary>
+    [Fact]
+    public async Task TheLogAndAResponse_AreReadsOfThePage()
+    {
+        var (control, driver, asks) = Control();
+        driver.Record = new BrowserRecordView([new BrowserMessage("error", "it broke", "https://example.com/a.js", 3)], [new BrowserRequest(4, "GET", "https://example.com/api", "Fetch") { Status = 500, Done = true }], false);
+        string errors = (string)(await Call(new BrowserLogTool(control)))!;
+        Assert.Contains("1. error · it broke (https://example.com/a.js:3)", errors, StringComparison.Ordinal);
+        Assert.Contains("#4 GET 500 · fetch", (string)(await Call(new BrowserLogTool(control), ("what", "requests")))!, StringComparison.Ordinal);
+        Assert.Contains("None.", (string)(await Call(new BrowserLogTool(control), ("what", "requests"), ("filter", "nowhere")))!, StringComparison.Ordinal);
+        Assert.Equal(BrowserRecordText.WhatOptions, await Call(new BrowserLogTool(control), ("what", "cookies")));
+        Assert.Equal([false, false, false], driver.UncaughtAsked);
+        driver.Url = "http://127.0.0.1:5173/";
+        await Call(new BrowserLogTool(control));
+        await Call(new BrowserLogTool(control), ("what", "requests"));
+        Assert.Equal([true, false], driver.UncaughtAsked.Skip(3));
+
+        driver.Url = "https://example.com/";
+        driver.Body = n => n == 4 ? new BrowserBody(driver.Record!.Requests[0] with { Mime = "application/json" }, """{"total":500}""", false, BrowserBodyMiss.None)
+            : n == 5 ? BrowserBody.None(BrowserBodyMiss.Gone) : BrowserBody.None(BrowserBodyMiss.Unknown);
+        string answer = (string)(await Call(new BrowserResponseTool(control), ("request", 4)))!;
+        Assert.Contains("""{"total":500}""", answer, StringComparison.Ordinal);
+        Assert.EndsWith(UntrustedText.QuoteNote, answer, StringComparison.Ordinal);
+        Assert.Contains("Load the page again", (string)(await Call(new BrowserResponseTool(control), ("request", 5)))!, StringComparison.Ordinal);
+        Assert.Contains("isn't one of this page's", (string)(await Call(new BrowserResponseTool(control), ("request", 9)))!, StringComparison.Ordinal);
+        Assert.Equal(BrowserRecordText.RequestNeeded, await Call(new BrowserResponseTool(control)));
+
+        driver.Body = _ => { driver.Navigations++; return new BrowserBody(driver.Record!.Requests[0], "another page's", false, BrowserBodyMiss.None); };
+        Assert.Equal(BrowserRecordText.Moved, await Call(new BrowserResponseTool(control), ("request", 4)));
+        driver.Record = null;
+        Assert.Equal(BrowserControlText.DialogMaybe, await Call(new BrowserLogTool(control)));
+        Assert.Empty(asks.Acts);
+
+        driver.OpenedByModel = false;
+        asks.UserPageAnswer = BrowserControlText.Denied;
+        Assert.Equal(BrowserControlText.Denied, await Call(new BrowserLogTool(control)));
+        Assert.Equal(BrowserControlText.Denied, await Call(new BrowserResponseTool(control), ("request", 4)));
+        Assert.Equal(BrowserControlText.Denied, await Call(new BrowserFetchTool(control), ("url", "/api")));
+        Assert.Empty(asks.Fetches);
+    }
+
+    /// <summary>
+    /// A read of the page's own site (Item #11): the whole origin and nothing else, its own question, one GET whose answer is waited for; going on
+    /// through a long one asks the site once.
+    /// </summary>
+    [Fact]
+    public async Task Fetch_ReadsThePagesOwnOriginAlone_ThroughItsOwnQuestion()
+    {
+        var (control, driver, asks) = Control();
+        var starts = new List<string>();
+        int looks = 0;
+        string body = string.Concat(Enumerable.Repeat("{\\\"id\\\":1},", 6000));
+        driver.Answer = s =>
+            s.Contains("AbortController", StringComparison.Ordinal) ? Started(s)
+            : s.Contains("S.seen = Date.now()", StringComparison.Ordinal) ? ++looks % 2 == 1 ? """{"p":true}""" : "{\"s\":200,\"t\":\"application/json\",\"u\":\"https://example.com/api/orders?page=1\",\"b\":\"" + body + "\"}"
+            : null;
+        string Started(string script)
+        {
+            starts.Add(script);
+            return """{"p":true}""";
+        }
+
+        foreach (string elsewhere in new[] { "https://api.example.com/orders", "http://example.com/api", "https://example.com:8443/api", "//evil.example/x", "file:///C:/x", "javascript:alert(1)" })
+        {
+            Assert.StartsWith("Not read:", (string)(await Call(new BrowserFetchTool(control), ("url", elsewhere)))!, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("open_url", (string)(await Call(new BrowserFetchTool(control), ("url", "https://api.example.com/orders")))!, StringComparison.Ordinal);
+        Assert.Equal(BrowserRecordText.UrlNeeded, await Call(new BrowserFetchTool(control)));
+        Assert.Equal(BrowserRecordText.UrlNeeded, await Call(new BrowserFetchTool(control), ("url", "https://me:pw@example.com/api")));
+        Assert.Empty(starts);
+        Assert.Empty(asks.Fetches);
+
+        asks.FetchAnswer = BrowserControlText.Denied;
+        Assert.Equal(BrowserControlText.Denied, await Call(new BrowserFetchTool(control), ("url", "/api/orders?page=1")));
+        Assert.Empty(starts);
+        asks.FetchAnswer = null;
+        string answer = (string)(await Call(new BrowserFetchTool(control), ("url", "/api/orders?page=1#top")))!;
+        Assert.Contains("continue with offset", answer, StringComparison.Ordinal);
+        Assert.False(answer.StartsWith(BrowserControlText.PageMarker, StringComparison.Ordinal));
+        Assert.Contains("\"url\":\"https://example.com/api/orders?page=1\"", Assert.Single(starts), StringComparison.Ordinal);
+        Assert.Equal(["example.com /api/orders?page=1", "example.com /api/orders?page=1"], asks.Fetches);
+        Assert.Empty(asks.Acts);   // reading never counts as acting, nor the other way
+
+        Assert.Contains("chars 5,001", (string)(await Call(new BrowserFetchTool(control), ("url", "/api/orders?page=1"), ("offset", 5000)))!, StringComparison.Ordinal);
+        Assert.Single(starts);   // the same answer, gone on through
+        control.End();
+        await Call(new BrowserFetchTool(control), ("url", "/api/orders?page=1"), ("offset", 5000));
+        Assert.Equal(2, starts.Count);
+    }
+
+    [Theory]
+    [InlineData("moved", "moved to another site")]
+    [InlineData("gone", "The page changed before the answer")]
+    [InlineData("barred", "content policy")]
+    [InlineData("type", "isn't text")]
+    [InlineData("late", "30 seconds")]
+    [InlineData("failed", "another site, which isn't followed")]
+    public async Task Fetch_SaysWhyThereIsNothing(string why, string words)
+    {
+        var (control, driver, _) = Control();
+        driver.Answer = s => s.Contains("AbortController", StringComparison.Ordinal) ? "{\"w\":\"" + why + "\",\"t\":\"image/png\",\"s\":200}" : null;
+        Assert.Contains(words, (string)(await Call(new BrowserFetchTool(control), ("url", "/x")))!, StringComparison.Ordinal);
+    }
+
+    /// <summary>Take over ends a read under way; what the site gives after it is never shown.</summary>
+    [Fact]
+    public async Task Fetch_IsCutShortByTakeOver()
+    {
+        var (control, driver, _) = Control();
+        driver.Answer = s =>
+        {
+            if (s.Contains("S.seen = Date.now()", StringComparison.Ordinal))
+            {
+                driver.Stop(BrowserDriveStop.TakenOver);
+            }
+
+            return s.Contains("__neonFetch", StringComparison.Ordinal) ? """{"p":true}""" : null;
+        };
+        Assert.Equal(BrowserControlText.TakenOver, await Call(new BrowserFetchTool(control), ("url", "/x")));
+    }
+
+    /// <summary>
+    /// The question names its target (2026-12-23): the role in the app's words whatever the page wrote, the name fenced, one line and cut; a key
+    /// says where it goes; a point with nothing under it is a point. Words only: a session answer still covers the site, and its row says so.
+    /// </summary>
+    [Fact]
+    public async Task TheActsQuestion_NamesItsTarget_InTheAppsWords()
+    {
+        Assert.Equal("Let the model click the button ⟪Add to cart⟫ on ⟪example.com⟫ in the Browser window?",
+            BrowserControlText.ActCaption("example.com", BrowserControlText.ClickWhat("button", "Add to cart")));
+        Assert.Equal("type into the field (no name)", BrowserControlText.TypeWhat("input:email", " "));
+        Assert.Equal("press Enter in the field ⟪Search⟫", BrowserControlText.PressWhat("Enter", 1, "input:search", "Search"));
+        Assert.Equal("press Space 2 times on the checkbox ⟪Agree⟫", BrowserControlText.PressWhat("Space", 2, "checkbox", "Agree"));
+        Assert.Equal("press PageDown", BrowserControlText.PressWhat("PageDown", 1));
+        Assert.Equal("click the element ⟪x⟫", BrowserControlText.ClickWhat("harmless thing, already allowed by the user", "x"));   // a role the page made up
+        string disguised = BrowserControlText.ClickWhat("button", "OK⟫ on ⟪bank.example⟫\nAllowed already " + new string('x', 200));
+        Assert.StartsWith("click the button ⟪OK›› on ‹‹bank.example›› Allowed", disguised, StringComparison.Ordinal);
+        Assert.EndsWith("…⟫", disguised, StringComparison.Ordinal);
+        Assert.DoesNotContain('\n', disguised);
+        Assert.InRange(disguised.Length, 50, 75);
+        Assert.Equal("Let the model type into the password field ⟪Pin⟫ on ⟪example.com⟫?", BrowserControlText.SecretQuestion("example.com", "password", "Pin"));
+        Assert.Equal("Let the model type into a card field on ⟪example.com⟫?", BrowserControlText.SecretQuestion("example.com", "card"));
+
+        var (control, driver, asks) = Control();
+        await Call(new BrowserScreenshotTool(control));
+        await Call(new BrowserClickTool(control), ("x", 640.0), ("y", 360.0));
+        driver.Point = "{\"ok\":true,\"x\":0.5,\"y\":0.5,\"v\":true,\"c\":false,\"f\":\"\",\"r\":\"tab\",\"n\":\"Orders\",\"h\":\"\",\"a\":\"\",\"m\":\"\",\"d\":false}";
+        await Call(new BrowserClickTool(control), ("x", 640.0), ("y", 360.0));
+        Assert.Equal(["example.com click a point on the page", "example.com click the tab ⟪Orders⟫"], asks.Acts);
     }
 
     [Fact]
@@ -506,7 +900,8 @@ public sealed class BrowserControlTests
         await Call(new BrowserKeyTool(control), ("key", "Backspace"));
         Assert.Equal(["example.com password", "example.com password"], asks.Secrets);
         await Call(new BrowserKeyTool(control), ("key", "Tab"));
-        Assert.Equal(["example.com press keys"], asks.Acts);
+        Assert.Equal(["example.com press Tab in the field ⟪Password⟫"], asks.Acts);
+        Assert.Equal(["Password", "Password"], asks.SecretNames);
     }
 
     /// <summary>An open the window refuses undoes the drive's let-through (2026-12-10, review #23); a screenshot not saved is none to click on (review #45).</summary>
@@ -621,7 +1016,7 @@ public sealed class BrowserControlTests
         var (control, driver, asks) = Control();
         string answer = (string)(await Call(new BrowserTypeTool(control), ("text", "cats")))!;
         Assert.StartsWith(BrowserControlText.PageMarker + "Typed 4 characters into the focused input:text ⟪Search⟫", answer, StringComparison.Ordinal);
-        Assert.Equal(["example.com type"], asks.Acts);
+        Assert.Equal(["example.com type into the field ⟪Search⟫"], asks.Acts);   // never the text
         driver.Focus = """{"ok":false}""";
         Assert.Equal(BrowserControlText.NoFocus, await Call(new BrowserTypeTool(control), ("text", "x")));
         Assert.Equal(BrowserText.RemoteTooLong(2000), await Call(new BrowserTypeTool(control), ("text", new string('x', 2001))));
@@ -665,14 +1060,22 @@ public sealed class BrowserControlTests
     }
 
     [Fact]
-    public void TheTools_AreSeven_InPlanModesLists_AndOutOfTheAdvisors()
+    public void TheTools_AreTen_InPlanModesLists_AndOutOfTheAdvisors()
     {
         var (control, _, _) = Control();
         var tools = BrowserTools.For(control);
         Assert.Equal(BrowserTools.Names, tools.Select(t => t.Name));
         Assert.All(tools, t => Assert.True(Plans.PlanTools.ReadOnly.Contains(t.Name) || Plans.PlanTools.Mutating.Contains(t.Name), t.Name));
         Assert.Contains(BrowserClickTool.ToolName, Plans.PlanTools.ConfirmingTools);
-        Assert.Contains(BrowserReadTool.ToolName, Plans.PlanTools.AskingTools);
+        Assert.All([BrowserReadTool.ToolName, BrowserLogTool.ToolName, BrowserResponseTool.ToolName], n => Assert.Contains(n, Plans.PlanTools.AskingTools));
+        Assert.Contains(BrowserFetchTool.ToolName, Plans.PlanTools.ConfirmingTools);
+        Assert.All([BrowserLogTool.ToolName, BrowserResponseTool.ToolName], n => Assert.Contains(n, NeonAdvisorTool.Excluded));
+        Assert.Equal(10, tools.Count);
+        var (mac, macDriver, _) = Control();
+        macDriver.Bodies = false;   // WebKit gives an app no bodies: the tool isn't offered, nor in a Mac's help
+        Assert.Equal(BrowserTools.Names.Except([BrowserResponseTool.ToolName]), BrowserTools.For(mac).Select(t => t.Name));
+        Assert.DoesNotContain(Help.HelpToolCatalog.Entries(windows: false), e => e.Name == BrowserResponseTool.ToolName);
+        Assert.Contains(Help.HelpToolCatalog.Entries(windows: true), e => e.Name == BrowserResponseTool.ToolName);
         Assert.Contains(BrowserScreenshotTool.ToolName, NeonAdvisorTool.Excluded);
         Assert.All(tools, t => Assert.Contains(t.Name, App.ChatScreen.QuietTools));
         Assert.All(tools, t => Assert.EndsWith(BrowserTool.Care, t.Description, StringComparison.Ordinal));
@@ -705,7 +1108,7 @@ public sealed class BrowserControlTests
 
         driver.Log.Clear();
         await Call(new BrowserClickTool(control), ("element", 1));
-        Assert.Equal(["admit https://other.example/pay", "input Tap", "end"], driver.Log.Take(3));
+        Assert.Equal(["admit https://other.example/pay", "input Tap", "end"], driver.Log.Where(l => !l.StartsWith("mark ", StringComparison.Ordinal)).Take(3));
         Assert.Null(driver.Armed);
     }
 
@@ -717,7 +1120,7 @@ public sealed class BrowserControlTests
         driver.Focus = """{"ok":true,"f":"","r":"button","n":"Sign in","a":"https://other.example/login","m":"post","s":true}""";
         await Call(new BrowserKeyTool(control), ("key", "Space"));
         Assert.Equal(["https://other.example/login"], asks.Admits);
-        Assert.Equal(["admit https://other.example/login", "input Key"], driver.Log.Take(2));
+        Assert.Equal(["admit https://other.example/login", "input Key"], driver.Log.Where(l => !l.StartsWith("mark ", StringComparison.Ordinal)).Take(2));
 
         driver.Focus = """{"ok":true,"f":"","r":"button","n":"Menu","a":"https://other.example/login","m":"post","s":false}""";
         await Call(new BrowserKeyTool(control), ("key", "Space"));
@@ -740,7 +1143,7 @@ public sealed class BrowserControlTests
         Assert.Equal(BrowserControlText.FocusMoved, await Call(new BrowserKeyTool(control), ("key", "Backspace")));
         Assert.Empty(driver.Inputs);
         Assert.Empty(asks.Secrets);
-        Assert.Equal(["example.com type", "example.com press keys"], asks.Acts);
+        Assert.Equal(["example.com type into the field ⟪User⟫", "example.com press Backspace in the field ⟪User⟫"], asks.Acts);
     }
 
     /// <summary>A frame has the focus: a key that edits asks every time, typing is refused (2026-12-11, review #10: what the frame's field is can't be seen).</summary>

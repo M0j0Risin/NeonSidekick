@@ -91,6 +91,44 @@ public static partial class ToolRedaction
         return result;
     }
 
+    /// <summary>Whether a variable, label, field or flag name sounds like it holds a secret (2026-12-23: moved from <see cref="Docker.DockerRedaction"/>, since a web page's data asks too).</summary>
+    public static bool IsSecretName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return SecretWords().IsMatch(name);
+    }
+
+    /// <summary>
+    /// A web page's data (2026-12-23, <c>browser_response</c> and <c>browser_fetch</c>): <see cref="Prose"/>, and every JSON field of a secret's name
+    /// (<see cref="IsSecretName"/>, but for the words that only look like one: an author, a keyboard) whose value is text or a number. Best-effort.
+    /// </summary>
+    public static string Data(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return JsonField().Replace(Prose(text), m => SoundsSecret(m.Groups["name"].Value) ? m.Groups["head"].Value + "\"" + Placeholder + "\"" : m.Value);
+    }
+
+    /// <summary>A web address as it may be shown: its password hidden, and the value of every query field of a secret's name.</summary>
+    public static string Address(string url)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        return QueryField().Replace(Url(url), m => SoundsSecret(m.Groups["name"].Value) || m.Groups["name"].Value is "sig" or "code" ? m.Groups["head"].Value + Placeholder : m.Value);
+    }
+
+    private static bool SoundsSecret(string name) => IsSecretName(HarmlessWords().Replace(name, ""));
+
+    [GeneratedRegex(@"pass|pwd|secret|token|key|credential|auth|cert|private", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SecretWords();
+
+    [GeneratedRegex(@"authors?(?![a-z])|keyboards?|keywords?|passengers?|passages?|compass|certain|monkeys?|passed", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex HarmlessWords();
+
+    [GeneratedRegex(@"(?<head>""(?<name>[^""\\]{1,100})""\s*:\s*)(?:""(?:[^""\\]|\\.)*""|-?[0-9][0-9.eE+\-]*)", RegexOptions.CultureInvariant)]
+    private static partial Regex JsonField();
+
+    [GeneratedRegex(@"(?<head>[?&#;](?<name>[^=&#?;]{1,100})=)[^&#;]*", RegexOptions.CultureInvariant)]
+    private static partial Regex QueryField();
+
     // The user part may be empty (2026-11-20, the mcp-ask review's #21): redis://:pw@host carries a password with no user name.
     /// <summary>The longest an audit line's text runs before its <c>…</c> (<see cref="AuditText"/>).</summary>
     public const int AuditChars = 2000;

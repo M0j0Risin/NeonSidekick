@@ -26,8 +26,8 @@ public class PasteBlocksTests
         Assert.Equal(1, PasteBlocks.Lines("a"));
         Assert.Equal(2, PasteBlocks.Lines("a\nb"));
         Assert.Equal(3, PasteBlocks.Lines("a\n\n"));
-        Assert.Equal("[Pasted text #1 +49 lines]", PasteBlocks.Label(1, Lines(49)));
-        Assert.Equal("[Pasted text #12 · 900 chars]", PasteBlocks.Label(12, new string('x', 900)));
+        Assert.Equal("[📋 #1 +49 lines]", PasteBlocks.Label(1, Lines(49)));
+        Assert.Equal("[📋 #12 · 900 chars]", PasteBlocks.Label(12, new string('x', 900)));
     }
 
     /// <summary>
@@ -69,7 +69,7 @@ public class PasteBlocksTests
         Assert.False(PasteBlocks.IsToken('\uDFFF'));
         Assert.Equal(2, blocks.Count);
         Assert.Equal(Lines(5), blocks.BlockOf(first));
-        Assert.Equal("[Pasted text #2 +7 lines]", blocks.LabelOf(second));
+        Assert.Equal("[📋 #2 +7 lines]", blocks.LabelOf(second));
         // A private-use character that is not one of this store's tokens is just a character.
         Assert.Null(blocks.BlockOf('\uE005'));
         Assert.Null(blocks.LabelOf('\uE005'));
@@ -95,10 +95,10 @@ public class PasteBlocksTests
 
         string draft = blocks.Literals("git \uE0A0 main") + " " + paste;
         Assert.Equal("git \uE0A0 main " + Lines(5), blocks.Expand(draft));
-        Assert.Equal("git \uE0A0 main [Pasted text #1 +5 lines]", blocks.Display(draft));
+        Assert.Equal("git \uE0A0 main [📋 #1 +5 lines]", blocks.Display(draft));
         Assert.Single(blocks.LabelRanges(draft));                     // the paste's label alone; a glyph is text
         Assert.Empty(blocks.Previews(blocks.Literals("\uE0A0"), 5));
-        Assert.Equal("[Pasted text #2 +4 lines]", blocks.LabelOf(blocks.Add(Lines(4))));   // the glyphs took no number
+        Assert.Equal("[📋 #2 +4 lines]", blocks.LabelOf(blocks.Add(Lines(4))));   // the glyphs took no number
         Assert.Equal("plain", blocks.Literals("plain"));
     }
 
@@ -110,14 +110,14 @@ public class PasteBlocksTests
         char b = blocks.Add(Lines(6));
         string draft = $"compare {a} with {b}!";
 
-        Assert.Equal("compare [Pasted text #1 +4 lines] with [Pasted text #2 +6 lines]!", blocks.Display(draft));
+        Assert.Equal("compare [📋 #1 +4 lines] with [📋 #2 +6 lines]!", blocks.Display(draft));
         Assert.Equal($"compare {Lines(4)} with {Lines(6)}!", blocks.Expand(draft));
-        Assert.Equal("compare " + PasteBlocks.Unbreakable("[Pasted text #1 +4 lines]") + " with " + PasteBlocks.Unbreakable("[Pasted text #2 +6 lines]") + "!", blocks.Display(draft, unbreakable: true));
-        Assert.Equal("[Pasted\u00A0text\u00A0#1\u00A0+4\u00A0lines]", PasteBlocks.Unbreakable("[Pasted text #1 +4 lines]"));
+        Assert.Equal("compare " + PasteBlocks.Unbreakable("[📋 #1 +4 lines]") + " with " + PasteBlocks.Unbreakable("[📋 #2 +6 lines]") + "!", blocks.Display(draft, unbreakable: true));
+        Assert.Equal("[📋\u00A0#1\u00A0+4\u00A0lines]", PasteBlocks.Unbreakable("[📋 #1 +4 lines]"));
         // Nothing to replace: the same string.
         Assert.Same("plain", blocks.Display("plain"));
         Assert.Same("plain", blocks.Expand("plain"));
-        Assert.Equal(new[] { (8, "[Pasted text #1 +4 lines]".Length), (8 + "[Pasted text #1 +4 lines]".Length + 6, "[Pasted text #2 +6 lines]".Length) }, blocks.LabelRanges(draft));
+        Assert.Equal(new[] { (8, "[📋 #1 +4 lines]".Length), (8 + "[📋 #1 +4 lines]".Length + 6, "[📋 #2 +6 lines]".Length) }, blocks.LabelRanges(draft));
         Assert.Empty(blocks.LabelRanges("plain"));
     }
 
@@ -127,7 +127,7 @@ public class PasteBlocksTests
         var blocks = new PasteBlocks();
         char t = blocks.Add(Lines(5));
         string draft = $"ab{t}cd";
-        int label = "[Pasted text #1 +5 lines]".Length;
+        int label = "[📋 #1 +5 lines]".Length;
 
         Assert.Equal(0, blocks.ToDisplayIndex(draft, 0));
         Assert.Equal(2, blocks.ToDisplayIndex(draft, 2));            // before the token = the label's start
@@ -173,10 +173,10 @@ public class PasteBlocksTests
         Assert.Equal(new[] { '\uE000', '\uE001', '\uE002', '\uE003' }, new[] { text1, image1, text2, image2 });
         Assert.Equal(4, blocks.Count);
         Assert.Equal(2, blocks.ImageCount);
-        Assert.Equal("[Pasted text #1 +5 lines]", blocks.LabelOf(text1));
-        Assert.Equal("[Image #1]", blocks.LabelOf(image1));
-        Assert.Equal("[Pasted text #2 +6 lines]", blocks.LabelOf(text2));
-        Assert.Equal("[Image #2]", blocks.LabelOf(image2));
+        Assert.Equal("[📋 #1 +5 lines]", blocks.LabelOf(text1));
+        Assert.Equal("[🖼️ #1]", blocks.LabelOf(image1));
+        Assert.Equal("[📋 #2 +6 lines]", blocks.LabelOf(text2));
+        Assert.Equal("[🖼️ #2]", blocks.LabelOf(image2));
         Assert.Null(blocks.ImageOf(text1));
         Assert.Equal(@"C:\pics\b.png", blocks.ImageOf(image2)!.Path);
         Assert.Null(blocks.ImageOf('\uE004'));
@@ -213,9 +213,9 @@ public class PasteBlocksTests
         string draft = $"compare {text2} with {text1} and {image}";
 
         Assert.Equal(
-            new[] { ("[Pasted text #2 +40 lines]", Lines(3) + "\n[… +37 more lines]"), ("[Pasted text #1 +5 lines]", Lines(3) + "\n[… +2 more lines]") },
+            new[] { ("[📋 #2 +40 lines]", Lines(3) + "\n[… +37 more lines]"), ("[📋 #1 +5 lines]", Lines(3) + "\n[… +2 more lines]") },
             blocks.Previews(draft, 3));
-        Assert.Equal(new[] { ("[Pasted text #1 +5 lines]", Lines(5)) }, blocks.Previews($"{text1} only", 25));
+        Assert.Equal(new[] { ("[📋 #1 +5 lines]", Lines(5)) }, blocks.Previews($"{text1} only", 25));
         Assert.Empty(blocks.Previews(draft, 0));
         Assert.Empty(blocks.Previews("no tokens", 25));
         Assert.Empty(blocks.Previews($"{image}", 25));
@@ -223,7 +223,7 @@ public class PasteBlocksTests
     }
 
     [Fact]
-    public void AnImageToken_ExpandsToItsLabel_AndDisplaysTheSame()
+    public void AnImageToken_ExpandsToItsWords_AndDisplaysItsGlyph()
     {
         var blocks = new PasteBlocks();
         char image = blocks.AddImage(Image("a.png"));
@@ -231,9 +231,20 @@ public class PasteBlocksTests
         string draft = $"see {image} and {text}!";
 
         Assert.Equal("see [Image #1] and " + Lines(4) + "!", blocks.Expand(draft));
-        Assert.Equal("see [Image #1] and [Pasted text #1 +4 lines]!", blocks.Display(draft));
+        Assert.Equal("see [🖼️ #1] and [📋 #1 +4 lines]!", blocks.Display(draft));
         Assert.Equal("[Image #1]", blocks.BlockOf(image));
-        Assert.Equal(new[] { (4, "[Image #1]".Length), (19, "[Pasted text #1 +4 lines]".Length) }, blocks.LabelRanges(draft));
+        Assert.Equal(new[] { (4, "[🖼️ #1]".Length), (17, "[📋 #1 +4 lines]".Length) }, blocks.LabelRanges(draft));
+    }
+
+    /// <summary>A stored message drawn again wears the glyphs its line wore (2026-12-23), its files' paths gone; anything else is left as it is.</summary>
+    [Fact]
+    public void Drawn_TurnsTheStoredWords_IntoTheGlyphs()
+    {
+        Assert.Equal("see [🖼️ #2], [🖼️ #3] and [📄 #1 report [v2].pdf]",
+            PasteBlocks.Drawn("see [Image #2], " + PasteBlocks.SavedLabel(3, @"C:\p\x.png") + " and [PDF #1, from docs/report [v2].pdf]"));
+        Assert.Equal("[📄 #2 a.pdf]", PasteBlocks.Drawn("[PDF #2 a.pdf]"));
+        Assert.Equal("[Image] #1 [PDF #1]\nplain", PasteBlocks.Drawn("[Image] #1 [PDF #1]\nplain"));
+        Assert.Equal("[📄 #2]", PasteBlocks.DrawnDocumentLabel(2));
     }
 
     [WindowsFact]

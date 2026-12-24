@@ -182,6 +182,19 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] `/Applications/Tailscale.app/Contents/MacOS/Tailscale serve status` prints the https address once Serve runs; typed into *HTTPS address*, `/webui` opens on the HTTPS tab and the setup tab is gone.
 - [ ] Safari, on the Mac and on an iPhone: a long chat scrolls under the page's header, which stays at the top.
 
+## The driven Browser window: glow, rings, Take over, its log and its site's data; glyphs on the draft line (2026-12-24, browser-drive-ui)
+
+- [ ] Passes on the Mac: `DriveGlowTests`, `BrowserToolbarTests`, `BrowserControlTests`, `BrowserRecordTests`, `PasteBlocksTests`, `ChatScreenTests`' `BrowserControl_*`.
+- [ ] `LiveBrowserDriveTests` (`NEONSIDEKICK_TEST_BROWSER_WINDOW=1`): both tests, the second with no bodies read (`browser_response` isn't there on a Mac).
+- [ ] *Web › Browser open* on `browser-control`, a page driven by the model: the page's edge glows in the theme's color while the title says *model*, below the bar, and goes when the reply ends; clicks and the wheel pass through it.
+- [ ] A click is ringed, then ripples where it lands; a scroll shows a chevron at the edge; with the page zoomed (⌘+) the ring still fits the button.
+- [ ] While the site's question is open the target stays ringed; its words name it ("click the button ⟪…⟫").
+- [ ] **Take over** shows at the right end of the bar while driven, and is gone after. Clicked mid-reply: the page stays, the glow goes, one line in the transcript says so, and the model is refused the window until the reply ends. Clicked while a question is open: the question closes.
+- [ ] After Take over, a request to open another page asks before replacing it.
+- [ ] `browser_log` on a page with an uncaught error and a failed request: the error shows (console lines don't, and it says so), and the requests show address and status. `/tools` and `/help` don't name `browser_response`.
+- [ ] `browser_fetch` of an address of a signed-in site gives the signed-in data; a site whose `Content-Security-Policy` has `connect-src 'none'` is answered as not allowed.
+- [ ] Terminal.app and iTerm2: a pasted picture shows as `[🖼️ #1]`, a long paste as `[📋 #2 +31 lines]`, a dropped PDF as `[📄 #3 name.pdf]`; the cursor, Backspace and a click after each land right (🖼️ may stand tight against the `#`: accepted).
+
 ## Later, out of this pass (2026-12-18, the user's call)
 
 Design work, not checks: plain bullets, counted by no tally.

@@ -25,6 +25,15 @@ internal sealed partial class ChatScreen
     /// <summary>Hosts of the user's own pages the model may see and use for the session (Item #3).</summary>
     private readonly HashSet<string> _browserUserPages = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Hosts of the user's own pages allowed once (2026-12-23, the drive plan's Item #6): until the reply ends, since one look at a time asked again
+    /// at the next read. Seeing and using the page alone: the first act on the site still asks.
+    /// </summary>
+    private readonly HashSet<string> _browserTurnPages = new(StringComparer.Ordinal);
+
+    /// <summary>Sites the model may read data from for the session (<c>browser_fetch</c>, 2026-12-23): apart from acting on them, both ways.</summary>
+    private readonly HashSet<string> _browserFetchSites = new(StringComparer.Ordinal);
+
     /// <summary>The token the drive's own asks run under (the window's gate asks off a tool call): the latest browser tool call's.</summary>
     private CancellationToken _browserAskToken;
 
@@ -54,10 +63,13 @@ internal sealed partial class ChatScreen
             UserPage = AllowUserPageAsync,
             Act = AllowBrowserActAsync,
             Secret = AllowBrowserSecretAsync,
+            Fetch = AllowBrowserFetchAsync,
             SaveShot = SaveBrowserShotAsync,
             Unavailable = () => _browserWindow?.Unavailable(),
             Time = _time,
             RefreshOwnPages = RefreshOwnPagesAsync,
+            OverKept = OpenOverKeptAsync,
+            Stopped = OnBrowserDriveStopped,
         })
         {
             OwnPage = IsOwnPage,
@@ -82,7 +94,49 @@ internal sealed partial class ChatScreen
         : SystemPromptSummary.NoPaneSuffix;
 
     /// <summary>The turn's end: the drive over, the window the user's (Item #1).</summary>
-    private void EndBrowserDrive() => _browserControl?.End();
+    private void EndBrowserDrive()
+    {
+        _browserControl?.End();
+        ForgetTurnPages();
+    }
+
+    // The user stopped the drive in the window (2026-12-23, Item #5), told on the window's thread: the line is queued for the screen's own, as the
+    // shell's are. A close needs none: the window's going is what the user did.
+    private void OnBrowserDriveStopped(Viewer.BrowserDriveStop how)
+    {
+        ForgetTurnPages();
+        if (how == Viewer.BrowserDriveStop.TakenOver)
+        {
+            QueueShellNotice(BrowserControlText.TakenOverNotice);
+        }
+    }
+
+    private void ForgetTurnPages()
+    {
+        lock (_browserTurnPages)
+        {
+            _browserTurnPages.Clear();
+        }
+    }
+
+    /// <summary>
+    /// The model's open over a page the user took over (Item #6): a yes or no, whatever the session allows for either site, since it is about losing
+    /// the page. A no, or nobody to ask: the user is keeping it.
+    /// </summary>
+    private async Task<string?> OpenOverKeptAsync(Uri kept, Uri opening, CancellationToken cancellationToken)
+    {
+        _browserAskToken = cancellationToken;
+        if (BarredAsk() is not null)
+        {
+            return BrowserControlText.KeepingPage;
+        }
+
+        bool? yes = await ConfirmBothAsync(BrowserControlText.OverKeptQuestion(opening.Authority, kept.Authority), "The browser ask failed: ", cancellationToken).ConfigureAwait(false);
+        DiagnosticLog.Info(BrowserControlText.Category, yes == true
+            ? BrowserControlText.AuditAllowed("opening over the user's page on", kept.Host, "once", "asked")
+            : BrowserControlText.AuditDenied("opening over the user's page on", kept.Host));
+        return yes == true ? null : BrowserControlText.KeepingPage;
+    }
 
     /// <summary>
     /// Whether <paramref name="url"/> is one of the app's own pages: the Web UI (its port here), its sign-in link, a staged PDF, and since 2026-12-10
@@ -187,7 +241,7 @@ internal sealed partial class ChatScreen
     private async Task<string?> AllowUserPageAsync(Uri page, CancellationToken cancellationToken)
     {
         _browserAskToken = cancellationToken;
-        if (Held(_browserUserPages, page))
+        if (Held(_browserUserPages, page) || Held(_browserTurnPages, page))
         {
             return null;   // review #49, as an act's allow is read first
         }
@@ -198,7 +252,19 @@ internal sealed partial class ChatScreen
         }
 
         var allow = await AllowWithSessionAsync(_browserUserPages, BrowserControl.SiteKey(page), BrowserControlText.TakeTitle,
-            BrowserControlText.TakeCaption(page.Authority), null, cancellationToken).ConfigureAwait(false);
+            BrowserControlText.TakeCaption(page.Authority), null, cancellationToken, new AllowRows(Once: BrowserControlText.TakeOnceRow)).ConfigureAwait(false);
+        if (allow is AllowSession.Once or AllowSession.Session)
+        {
+            _browserControl?.Driver.ReleaseKept();   // the user gave the page to the model: an open over it asks no more (2026-12-23)
+            if (allow == AllowSession.Once)
+            {
+                lock (_browserTurnPages)
+                {
+                    _browserTurnPages.Add(BrowserControl.SiteKey(page));
+                }
+            }
+        }
+
         return Answered(allow, "the user's page on", page, alsoActs: true);
     }
 
@@ -216,11 +282,29 @@ internal sealed partial class ChatScreen
         }
 
         var allow = await AllowWithSessionAsync(_browserSites, BrowserControl.SiteKey(page), BrowserControlText.ActTitle,
-            BrowserControlText.ActCaption(page.Authority, what), null, cancellationToken).ConfigureAwait(false);
+            BrowserControlText.ActCaption(page.Authority, what), null, cancellationToken, new AllowRows(Session: BrowserControlText.ActSessionRow)).ConfigureAwait(false);
         return Answered(allow, "acting on", page, alsoActs: false);
     }
 
-    private async Task<string?> AllowBrowserSecretAsync(Uri page, string field, CancellationToken cancellationToken)
+    private async Task<string?> AllowBrowserFetchAsync(Uri page, string address, CancellationToken cancellationToken)
+    {
+        _browserAskToken = cancellationToken;
+        if (Held(_browserFetchSites, page))
+        {
+            return null;
+        }
+
+        if (BarredAsk() is { } barred)
+        {
+            return barred;
+        }
+
+        var allow = await AllowWithSessionAsync(_browserFetchSites, BrowserControl.SiteKey(page), BrowserRecordText.FetchTitle,
+            BrowserRecordText.FetchCaption(page.Authority, address), null, cancellationToken).ConfigureAwait(false);
+        return Answered(allow, "reading data from", page, alsoActs: false);
+    }
+
+    private async Task<string?> AllowBrowserSecretAsync(Uri page, string field, string name, CancellationToken cancellationToken)
     {
         _browserAskToken = cancellationToken;
         if (BarredAsk() is { } barred)
@@ -228,7 +312,9 @@ internal sealed partial class ChatScreen
             return barred;
         }
 
-        bool? yes = await ConfirmBothAsync(BrowserControlText.SecretQuestion(page.Authority, field), "The browser ask failed: ", cancellationToken).ConfigureAwait(false);
+        // The question names the field (2026-12-23); the log of an answer from the page doesn't.
+        bool? yes = await ConfirmBothAsync(BrowserControlText.SecretQuestion(page.Authority, field, name), "The browser ask failed: ", cancellationToken,
+            logTitle: BrowserControlText.SecretQuestion(page.Authority, field)).ConfigureAwait(false);
         if (yes is null)
         {
             return BrowserControlText.NotAsked;
@@ -333,7 +419,7 @@ internal sealed partial class ChatScreen
     /// <summary>The browser allows let go (<see cref="ForgetAllows"/>).</summary>
     private void ForgetBrowserAllows()
     {
-        foreach (var set in new[] { _browserSites, _browserLocalSites, _browserUserPages })
+        foreach (var set in new[] { _browserSites, _browserLocalSites, _browserUserPages, _browserTurnPages, _browserFetchSites })
         {
             lock (set)
             {

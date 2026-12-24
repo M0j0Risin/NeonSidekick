@@ -112,7 +112,7 @@ internal sealed partial class ChatScreen
         WebNudge();
     }
 
-    /// <summary>Isolation's line for the transcript (2026-12-11, the user's ask): <see cref="QueueShellNotice"/> under the shield,
+    /// <summary>Isolation's line for the transcript (2026-12-11, the user's ask): <see cref="QueueShellNotice"/> under its 🫧,
     /// <see cref="NoticeGlyphs.Isolation"/>. The container's own notices come here too; the admin drop's stays bare.</summary>
     internal void QueueIsolationNotice(string text) => QueueShellNotice(NoticeGlyphs.Isolation + text);
 
@@ -183,12 +183,12 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>The lower rule's isolation item while a start sets up its container: a spinner and the shield, the count past one.</summary>
+    /// <summary>The lower rule's isolation item while a start sets up its container: a spinner and 🫧, the count past one.</summary>
     private string ShellPreparingRuleText()
     {
         int count = _shellPreparing.Count;
         return count == 0
             ? ""
-            : BackgroundJobs.SpinnerNow(_time) + " " + ShellText.IsolationRuleGlyph + (count > 1 ? " " + count.ToString(System.Globalization.CultureInfo.InvariantCulture) : "");
+            : BackgroundJobs.SpinnerNow(_time) + " " + ScreenPane.IsolationGlyph + (count > 1 ? " " + count.ToString(System.Globalization.CultureInfo.InvariantCulture) : "");
     }
 }

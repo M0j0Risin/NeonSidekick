@@ -409,16 +409,35 @@ public static class SessionText
     /// <summary>An export's stem when its title leaves nothing to name the file by (2026-10-30, review F51): <c>session-2026-10-30-0912.md</c>.</summary>
     public const string ExportStem = "session";
 
-    /// <summary>The two formats' words on the Sessions pane's format page.</summary>
+    /// <summary>The formats' words on the Sessions pane's format page (PDF and DOCX since 2026-12-23).</summary>
     public const string ExportMarkdownWord = "Markdown";
     public const string ExportHtmlWord = "HTML";
+    public const string ExportPdfWord = "PDF";
+    public const string ExportDocxWord = "DOCX";
 
-    /// <summary>What each format makes: the format page's rows and the <c>/sessions export</c> completions.</summary>
+    /// <summary>What each format makes: the format page's rows and the completions of <c>/sessions export</c> and <c>/export</c>.</summary>
     public const string ExportMarkdownNote = "a Markdown note, its pictures in a folder beside it";
     public const string ExportHtmlNote = "one HTML page in your theme, its pictures inside";
+    public const string ExportPdfNote = "a PDF for paper, its pictures inside";
+    public const string ExportDocxNote = "a Word document, its pictures inside";
+
+    /// <summary>The formats as every usage line lists them.</summary>
+    public const string ExportFormats = "md|html|pdf|docx";
+
+    /// <summary>The Sessions pane's page while a PDF or a Word document is made (2026-12-23), and its keys.</summary>
+    public const string ExportingRow = "Exporting…";
+    public const string ExportingKeys = "Esc = cancel the export";
+
+    /// <summary>A PDF export with no browser to print it (2026-12-23): the other formats need none.</summary>
+    public static string ExportNoBrowserError => "Exporting a PDF needs Edge, Chrome" + (OperatingSystem.IsMacOS() ? ", Brave or Chromium" : " or Brave")
+        + ", and none was found: set Web › Browser path, or export docx, html or md, which need none.";
+
+    /// <summary>A PDF or Word export whose pictures are too much for one document (2026-12-23).</summary>
+    public static string ExportPicturesTooLargeError(int mb) =>
+        $"The session's pictures come to over {mb.ToString(CultureInfo.InvariantCulture)} MB, too much for one PDF or Word document; export it as md or html instead.";
 
     /// <summary>The Sessions pane's row page: what <c>export</c> does.</summary>
-    public const string ExportRowNote = "write it to a Markdown or HTML file in the working folder";
+    public const string ExportRowNote = "write it to a file in the working folder: Markdown, HTML, PDF or Word";
 
     /// <summary>A bare <c>/sessions export</c> while <c>Session logging</c> is off and nothing was saved (2026-10-30).</summary>
     public const string NotSavedNotice = "(" + App.NoticeGlyphs.Session + "this conversation isn't saved: Session logging is off; /sessions export <id> exports a stored one)";
@@ -429,8 +448,8 @@ public static class SessionText
     /// <summary>An export that failed for a reason no file names (2026-10-30, review F10): the error sentence, the detail in the log.</summary>
     public static string ExportFailedError(long id) => $"Couldn't export session {Id(id)}; the log has the details.";
 
-    /// <summary>Headless <c>/sessions export</c> (2026-10-30, review F60): the export is the screen's, so headless says so and never sends it to the model.</summary>
-    public const string ExportScreenOnlyError = "/sessions export works on the screen only.";
+    /// <summary>Headless <c>/sessions export</c> (2026-10-30, review F60) and <c>/export</c> (2026-12-23): the export is the screen's, so headless says so and never sends it to the model.</summary>
+    public static string ExportScreenOnlyError(string word) => word + " works on the screen only.";
 
     /// <summary>The replay's tool line under a restored user row: <c>1 tool call</c> / <c>3 tool calls</c>.</summary>
     public static string ToolCallsNote(int calls) => calls.ToString(CultureInfo.InvariantCulture) + (calls == 1 ? " tool call" : " tool calls");

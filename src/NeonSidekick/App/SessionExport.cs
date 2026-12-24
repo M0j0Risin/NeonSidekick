@@ -16,11 +16,26 @@ using Spectre.Console;
 
 namespace NeonSidekick.App;
 
-/// <summary>What <c>/sessions export</c> writes (2026-10-29): a Markdown note with Obsidian properties, or one HTML page in the theme.</summary>
+/// <summary>
+/// What <c>/sessions export</c> writes (2026-10-29): a Markdown note with Obsidian properties, or one HTML page in the theme; since 2026-12-23 (the
+/// user's asks) a PDF of that page dressed for paper, or a Word document.
+/// </summary>
 public enum SessionExportFormat
 {
     Markdown,
     Html,
+    Pdf,
+    Docx,
+}
+
+/// <summary>
+/// One export format (2026-12-23: with four of them, the parser, the completions, the format page and the file's name read one table): the word a
+/// command takes, the word on the Sessions pane's format page, the file's extension, and what it makes.
+/// </summary>
+public sealed record SessionExportKind(SessionExportFormat Format, string Word, string Row, string Extension, string Note)
+{
+    /// <summary>Whether making it takes seconds, not a moment: the browser's print, or every picture made fit for Word. It can be canceled.</summary>
+    public bool Slow => Format is SessionExportFormat.Pdf or SessionExportFormat.Docx;
 }
 
 /// <summary>One picture a Markdown export writes beside it: its file name in the pictures folder, and its bytes.</summary>
@@ -42,6 +57,8 @@ public sealed record SessionExportDocument(string Text, IReadOnlyList<ExportPict
 /// pictures in a <c>&lt;stem&gt;-pictures</c> folder beside the note, linked in angle brackets.</item>
 /// <item>HTML: one self-contained page under the app's content policy, no script, the pictures as <c>data:</c> URIs, the replies rendered as the Web
 /// UI renders them (links vetted), in the theme in force — the default one when the theme's ink doesn't read on its own grounds.</item>
+/// <item>PDF (2026-12-23): that page in a paper look, printed by the headless browser. Word (2026-12-23): built from the rows
+/// (<c>SessionExport.Docx.cs</c>), with no browser and no Word.</item>
 /// </list>
 /// Into the working folder, named after the title and the session's start, never over a file (<see cref="Write"/>).
 /// </summary>
@@ -60,8 +77,24 @@ public static partial class SessionExport
     /// </summary>
     private const string NameUnsafe = "#^[]|%<>";
 
+    /// <summary>The formats, in the order every list shows them; the first is what an export with no format word writes.</summary>
+    public static readonly IReadOnlyList<SessionExportKind> Kinds =
+    [
+        new(SessionExportFormat.Markdown, "md", SessionText.ExportMarkdownWord, ".md", SessionText.ExportMarkdownNote),
+        new(SessionExportFormat.Html, "html", SessionText.ExportHtmlWord, ".html", SessionText.ExportHtmlNote),
+        new(SessionExportFormat.Pdf, "pdf", SessionText.ExportPdfWord, ".pdf", SessionText.ExportPdfNote),
+        new(SessionExportFormat.Docx, "docx", SessionText.ExportDocxWord, ".docx", SessionText.ExportDocxNote),
+    ];
+
+    /// <summary><paramref name="format"/>'s row of <see cref="Kinds"/>.</summary>
+    public static SessionExportKind Kind(SessionExportFormat format) => Kinds.First(kind => kind.Format == format);
+
+    /// <summary>The format a command's <paramref name="word"/> names, whatever its case; null for none.</summary>
+    public static SessionExportFormat? FromWord(string word) =>
+        Kinds.FirstOrDefault(kind => kind.Word.Equals(word, StringComparison.OrdinalIgnoreCase))?.Format;
+
     /// <summary>The file extension of <paramref name="format"/>.</summary>
-    public static string Extension(SessionExportFormat format) => format == SessionExportFormat.Html ? ".html" : ".md";
+    public static string Extension(SessionExportFormat format) => Kind(format).Extension;
 
     /// <summary>
     /// The export's stem: the shown title, its <see cref="NameUnsafe"/> characters turned into spaces before <see cref="OutputNames.Stamped"/> makes it
@@ -142,7 +175,13 @@ public static partial class SessionExport
                 + " but loaded " + record.Turns.Count.ToString(CultureInfo.InvariantCulture) + " rows; the export says the rows");
         }
 
-        return format == SessionExportFormat.Html ? Html(record, summary, zone, palette, byRow, output) : Markdown(record, summary, zone, byRow, pictureFolder, output, picture);
+        return format switch
+        {
+            SessionExportFormat.Markdown => Markdown(record, summary, zone, byRow, pictureFolder, output, picture),
+            SessionExportFormat.Html => Html(record, summary, zone, ThemeSheet(palette) + Stylesheet, byRow, output),
+            SessionExportFormat.Pdf => Html(record, summary, zone, PaperSheet(SessionText.DisplayTitle(summary).ReplaceLineEndings(" ")), byRow, output),
+            _ => throw new ArgumentOutOfRangeException(nameof(format), format, "a Word document isn't text"),
+        };
     }
 
     /// <summary>The stored history's pictures by row; none when the history is empty or won't parse.</summary>
@@ -445,7 +484,30 @@ public static partial class SessionExport
         }
     }
 
-    private static string? Html(SessionRecord record, SessionSummary summary, TimeZoneInfo zone, ThemePalette palette, Dictionary<int, TurnPictures> byRow, TextWriter html)
+    /// <summary>
+    /// The export's own rules over <see cref="PdfHtml.Stylesheet"/> on paper (2026-12-23): a turn's heading small and kept with its text, the user's
+    /// message on a light ground that may break across pages, long words and wide tables wrapped, since paper doesn't scroll.
+    /// </summary>
+    public const string PaperStylesheet = """
+        header h1 { margin-top: 0; overflow-wrap: anywhere; }
+        .facts, .tools, .note, .sources { color: #555; font-size: 9pt; }
+        .turn { border-top: 1px solid #ccc; margin-top: 1.2em; padding-top: 0.8em; }
+        .turn > h2 { border: none; color: #555; font-size: 10.5pt; margin: 0 0 0.6em; padding: 0; break-after: avoid; }
+        .user { background: #f1f3f5; border-left: 3px solid #8a94a0; margin: 0 0 0.8em; overflow-wrap: anywhere; padding: 0.5em 0.8em; white-space: pre-wrap; }
+        .note { font-style: italic; }
+        .sources ul { margin-bottom: 0.4em; }
+        .reply, .sources { overflow-wrap: anywhere; }
+        .reply h1 { font-size: 15pt; }
+        .reply h2 { font-size: 13pt; }
+        .reply h3 { font-size: 11.5pt; }
+        .reply h4, .reply h5, .reply h6 { font-size: 10.5pt; }
+        img { display: block; height: auto; margin: 0 0 0.8em; max-height: 90vh; object-fit: contain; }
+        """;
+
+    /// <summary>The page's look on paper: <c>/pdf</c>'s own (white, US Letter, the title and page numbers in the margins), never the theme's.</summary>
+    public static string PaperSheet(string title) => PdfHtml.PageRule(PdfPaper.Default, landscape: false, title) + PdfHtml.Stylesheet + PaperStylesheet;
+
+    private static string? Html(SessionRecord record, SessionSummary summary, TimeZoneInfo zone, string sheet, Dictionary<int, TurnPictures> byRow, TextWriter html)
     {
         string title = SessionText.DisplayTitle(summary).ReplaceLineEndings(" ");
         // Opened as PdfHtml.Document opens its page: the charset first (the file is UTF-8 with no BOM, so a page read from disk never guesses).
@@ -453,7 +515,7 @@ public static partial class SessionExport
         html.Write(PdfHtml.PolicyMeta + "\n");
         html.Write("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
         html.Write("<title>" + WebUtility.HtmlEncode(title) + "</title>\n");
-        html.Write("<style>\n" + ThemeSheet(palette) + Stylesheet + "\n</style>\n</head>\n<body>\n");
+        html.Write("<style>\n" + sheet + "\n</style>\n</head>\n<body>\n");
         html.Write("<header>\n<h1>" + WebUtility.HtmlEncode(title) + "</h1>\n<p class=\"facts\">" + WebUtility.HtmlEncode(Facts(summary, zone, pinned: SessionHistory.PinnedSetOf(record.HistoryJson))) + "</p>\n</header>\n");
         for (int i = 0; i < record.Turns.Count; i++)
         {
@@ -524,6 +586,102 @@ public static partial class SessionExport
     }
 
     // ── The writer ───────────────────────────────────────────────────────────
+
+    /// <summary>The bytes of every picture <paramref name="record"/>'s rows would show: what the PDF's and the Word document's budget is held to.</summary>
+    private static long PictureBytes(SessionRecord record)
+    {
+        var byRow = Pictures(record);
+        long bytes = 0;
+        foreach (var turn in record.Turns)
+        {
+            if (byRow.GetValueOrDefault(turn.Ordinal) is { } shown)
+            {
+                foreach (var picture in shown.Imagined.Concat(shown.Own).Concat(shown.Tools))
+                {
+                    try
+                    {
+                        bytes += picture.Data.Length;
+                    }
+                    catch (Exception ex) when (ex is FormatException or InvalidOperationException or ArgumentException)
+                    {
+                        // One that won't read is left out of the document too (TurnPictureNames).
+                    }
+                }
+            }
+        }
+
+        return bytes;
+    }
+
+    /// <summary>
+    /// <see cref="Write(WorkingDirectory, SessionRecord, SessionExportFormat, TimeZoneInfo, ThemePalette)"/> for every format (2026-12-23). Markdown
+    /// and HTML are that writer's: once writing starts they finish. A PDF and a Word document take seconds, so <paramref name="cancellationToken"/>
+    /// holds to the end and a cancel leaves nothing, in the folder or in temp. Both hold <c>/pdf</c>'s picture budget
+    /// (<see cref="PdfConverter.MaxInlineBytes"/>), judged before any work, as is a missing browser.
+    /// </summary>
+    public static async Task<(string? Path, string? Error)> WriteAsync(WorkingDirectory files, SessionRecord record, SessionExportFormat format, TimeZoneInfo zone, ThemePalette palette,
+        PdfConverter pdf, TimeProvider time, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(record);
+        ArgumentNullException.ThrowIfNull(pdf);
+        if (!Kind(format).Slow)
+        {
+            return Write(files, record, format, zone, palette);
+        }
+
+        if (format == SessionExportFormat.Pdf && pdf.FindBrowser() is null)
+        {
+            return (null, SessionText.ExportNoBrowserError);
+        }
+
+        if (PictureBytes(record) > PdfConverter.MaxInlineBytes)
+        {
+            return (null, SessionText.ExportPicturesTooLargeError((int)(PdfConverter.MaxInlineBytes / 1_000_000)));
+        }
+
+        string extension = Extension(format);
+        var (stem, refused) = FreeStem(files, Stem(record.Summary, zone), extension, withPictures: false);
+        if (stem is null)
+        {
+            return (null, FileText.Error(refused, Stem(record.Summary, zone) + extension, "write", ""));
+        }
+
+        string document = stem + extension;
+        PendingWrite? pending = null;
+        var begun = WriteGuard.AsApp(() => files.BeginWrite(document, overwrite: false, out pending));
+        if (begun.Outcome != FileOutcome.Ok || pending is null)
+        {
+            return (null, FileText.Error(begun.Outcome, document, "write", begun.Detail));
+        }
+
+        using (pending)
+        {
+            if (format == SessionExportFormat.Pdf)
+            {
+                string? error = await pdf.PrintOwnAsync(SessionText.Id(record.Summary.Id), page => Emit(record, format, zone, palette, "", page, static (_, _) => null), pending.Stream, cancellationToken).ConfigureAwait(false);
+                if (error is not null)
+                {
+                    return (null, error);
+                }
+            }
+            else
+            {
+                Docx(record, zone, pending.Stream, time, cancellationToken);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var saved = pending.Commit();
+            if (saved.Outcome != FileOutcome.Ok)
+            {
+                return (null, FileText.Error(saved.Outcome, document, "write", saved.Detail));
+            }
+
+            DiagnosticLog.Info(ChatScreen.AppCategory, "session export: " + SessionText.Id(record.Summary.Id) + " " + Kind(format).Word + " → " + document
+                + ", " + ((saved.Bytes + 1023) / 1024).ToString(CultureInfo.InvariantCulture) + " KB");
+            return (document, null);
+        }
+    }
 
     /// <summary>
     /// <paramref name="record"/> exported into <paramref name="files"/>' working folder: the written file's path relative to it, else the error
@@ -609,7 +767,7 @@ public static partial class SessionExport
                 return (null, FileText.Error(saved.Outcome, document, "write", saved.Detail));
             }
 
-            DiagnosticLog.Info(ChatScreen.AppCategory, "session export: " + SessionText.Id(record.Summary.Id) + " " + (format == SessionExportFormat.Html ? "html" : "md") + " → " + document
+            DiagnosticLog.Info(ChatScreen.AppCategory, "session export: " + SessionText.Id(record.Summary.Id) + " " + Kind(format).Word + " → " + document
                 + ", " + written.Count.ToString(CultureInfo.InvariantCulture) + (written.Count == 1 ? " picture, " : " pictures, ")
                 + ((saved.Bytes + pictureBytes + 1023) / 1024).ToString(CultureInfo.InvariantCulture) + " KB");
             return (document, null);

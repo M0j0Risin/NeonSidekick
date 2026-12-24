@@ -476,10 +476,11 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The ghost's rotating tail after <see cref="InputPlaceholder"/> (2026-12-12, the user's ask, in place of a hint system: more commands in the
     /// empty row's room, others each time it shows, <see cref="ScreenPane.PlaceholderTail"/>): <c>/help</c>'s Basic list
-    /// (<see cref="SlashCommands.BasicCommands"/>, the user's curated everyday commands) less the lead's five and <c>/exit</c>, A to Z. Pinned.
+    /// (<see cref="SlashCommands.BasicCommands"/>, the user's curated everyday commands) less the lead's five, <c>/exit</c> and <c>/export</c>
+    /// (2026-12-23: the row shows most often with nothing to export yet), A to Z. Pinned.
     /// </summary>
     public static readonly IReadOnlyList<string> PlaceholderPool =
-        [.. SlashCommands.BasicCommands.Except(["/help", "/settings", "/tools", "/usage", "/about", "/exit"], StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        [.. SlashCommands.BasicCommands.Except(["/help", "/settings", "/tools", "/usage", "/about", "/exit", SlashCommands.ExportWord], StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
     public const string ConnectingLabel = ConnectText.Connecting;
     public const string ServerSearchLabel = "looking for LLM servers";
@@ -1760,7 +1761,7 @@ internal sealed partial class ChatScreen
         _videoPlayer = _routedVideo;
         _youTubeSearch = new YouTube.YouTubeSearchRouter(youTubeApi, youTubePage, _time);   // the page without a key (2026-12-07)
         _youTubeTools = YouTubeTools(_youTubeSearch, _videoPlayer, _effective, _time, YouTubeLibraryNow,
-            _routedVideo is null ? null : request => RouteVideo(request, forUser: false), YouTubeHandoff, () => PlayTarget().Kind, VideoPointer, _youTubeChapters);
+            _routedVideo is null ? null : request => RouteVideo(request, forUser: false), YouTubeHandoff, () => PlayTarget(forUser: false).Kind, VideoPointer, _youTubeChapters);
         // Hugging Face (2026-12-05): one hub over the same client, shared by /hf and the hf_* tools; the key read at each request.
         _hfHub = new HuggingFace.HfHub(_web.Http, () => HuggingFace.HfHub.Key(_effective()));
         _huggingFaceTools = HuggingFaceTools(_hfHub, HfFitNow);
@@ -6070,48 +6071,54 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The input line's command list (2026-09-17): the base commands — less <c>/exit</c> under
     /// <c>Hide /exit autocomplete</c> (2026-09-18) and less <c>/queue</c> while <c>Queue mode</c>
-    /// is <c>disabled</c> (later that day, as <c>Queue messages</c> off; a pane there would list nothing). Every switch is read at each call
+    /// is <c>disabled</c> (later that day, as <c>Queue messages</c> off; a pane there would list nothing), and less <c>/export</c> while the
+    /// conversation isn't saved, so there is nothing to export (2026-12-23, the user's ask). Every switch is read at each call
     /// (every keystroke). The loaded skills sat in it as <c>/name</c> under <c>Skill slash commands</c>
     /// until later on 2026-09-18, when the switch went (the user's call: the <c>#</c>-mention covers it).
     /// </summary>
     private IReadOnlyList<CompletionItem> CommandChoices()
     {
         var effective = _effective();
-        return CommandItems(effective.HideExitAutocomplete, hideQueue: QueueModeNow() == Queueing.Disabled, custom: _customCommands.Recent().Commands);
+        return CommandItems(effective.HideExitAutocomplete, hideQueue: QueueModeNow() == Queueing.Disabled, hideExport: _sessionId is null, custom: _customCommands.Recent().Commands);
     }
 
     /// <summary>
     /// <see cref="SlashCommands.Completions"/> (or <see cref="SlashCommands.CompletionsWithoutExit"/>
     /// under <paramref name="hideExit"/>; less <see cref="SlashCommands.QueueWord"/> under
-    /// <paramref name="hideQueue"/>). With no flag the base list itself comes back. Since 2026-10-30 (the custom commands plan) the
+    /// <paramref name="hideQueue"/>; less <see cref="SlashCommands.ExportWord"/> under <paramref name="hideExport"/>). With no flag the base list itself comes back. Since 2026-10-30 (the custom commands plan) the
     /// <paramref name="custom"/> commands join it, one list sorted as <see cref="SlashCommands.Completions"/> is (ordinal by word), so
     /// <c>/review</c> sits between <c>/rename</c> and <c>/rewind</c>; the note's <c>· profile</c> or <c>· global</c> tells one apart
     /// (<see cref="CustomCommandText.CompletionNote"/>). Pure; pinned.
     /// </summary>
-    public static IReadOnlyList<CompletionItem> CommandItems(bool hideExit = false, bool hideQueue = false, IReadOnlyList<CustomCommand>? custom = null)
+    public static IReadOnlyList<CompletionItem> CommandItems(bool hideExit = false, bool hideQueue = false, IReadOnlyList<CustomCommand>? custom = null, bool hideExport = false)
     {
         // One scan's list is one instance (Recent's), so the merged, sorted list is kept against it (2026-10-31, review P1-10: built on every
         // keystroke); one entry swapped whole, read once, so a Web UI thread never sees it torn.
-        if (Volatile.Read(ref s_commandItems) is { } cached && ReferenceEquals(cached.Custom, custom) && cached.HideExit == hideExit && cached.HideQueue == hideQueue)
+        if (Volatile.Read(ref s_commandItems) is { } cached && ReferenceEquals(cached.Custom, custom) && cached.HideExit == hideExit && cached.HideQueue == hideQueue && cached.HideExport == hideExport)
         {
             return cached.Items;
         }
 
-        var items = BuildCommandItems(hideExit, hideQueue, custom);
-        Volatile.Write(ref s_commandItems, new CommandItemsEntry(custom, hideExit, hideQueue, items));
+        var items = BuildCommandItems(hideExit, hideQueue, hideExport, custom);
+        Volatile.Write(ref s_commandItems, new CommandItemsEntry(custom, hideExit, hideQueue, hideExport, items));
         return items;
     }
 
-    private sealed record CommandItemsEntry(IReadOnlyList<CustomCommand>? Custom, bool HideExit, bool HideQueue, IReadOnlyList<CompletionItem> Items);
+    private sealed record CommandItemsEntry(IReadOnlyList<CustomCommand>? Custom, bool HideExit, bool HideQueue, bool HideExport, IReadOnlyList<CompletionItem> Items);
 
     private static CommandItemsEntry? s_commandItems;
 
-    private static IReadOnlyList<CompletionItem> BuildCommandItems(bool hideExit, bool hideQueue, IReadOnlyList<CustomCommand>? custom)
+    private static IReadOnlyList<CompletionItem> BuildCommandItems(bool hideExit, bool hideQueue, bool hideExport, IReadOnlyList<CustomCommand>? custom)
     {
         var baseList = hideExit ? SlashCommands.CompletionsWithoutExit : SlashCommands.Completions;
         if (hideQueue)
         {
             baseList = baseList.Where(item => item.Text != SlashCommands.QueueWord).ToArray();
+        }
+
+        if (hideExport)
+        {
+            baseList = baseList.Where(item => item.Text != SlashCommands.ExportWord).ToArray();
         }
 
         if (custom is { Count: > 0 })
@@ -6485,8 +6492,6 @@ internal sealed partial class ChatScreen
     public const string SessionAllWord = "all";
     public const string SessionTitleWord = "title";
     public const string SessionExportWord = "export";
-    public const string SessionMarkdownWord = "md";
-    public const string SessionHtmlWord = "html";
     public const string SessionPurgeAllNote = "purge every session: /sessions purge all";
     public const string SessionPurgeOlderNote = "purge the sessions older than an age: /sessions purge older <age> (30 = days, 12h, 90m, 1d 6h)";
 
@@ -6495,7 +6500,7 @@ internal sealed partial class ChatScreen
     [
         new(SessionPurgeWord, "purge a session: /sessions purge <id> | older <days> | all"),
         new(SessionTitleWord, "rename this session: /sessions title [<text>] (alone: a box with the title in it)"),
-        new(SessionExportWord, "write a session to a file: /sessions export [<id>] [md|html] (this one without an id)"),
+        new(SessionExportWord, "write a session to a file: /sessions export [<id>] [" + SessionText.ExportFormats + "] (this one without an id)"),
         new(SessionText.HereWord, SessionText.HereNote),   // 2026-11-21, feature idea #4
     ];
 
@@ -6847,6 +6852,9 @@ internal sealed partial class ChatScreen
             case SlashCommand.Ask:
                 return MentionCompleter.Matches(AskToggle.Words.Select(word => new CompletionItem(word, AskToggle.DescribeWord(word))).ToList(), argText);
 
+            case SlashCommand.Export:
+                return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches(SessionExport.Kinds.Select(kind => new CompletionItem(kind.Word, kind.Note)).ToList(), argText);
+
             case SlashCommand.Mark:
                 // The colors and default (2026-10-18), one word.
                 return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches(MarkChoices(), argText);
@@ -6956,11 +6964,11 @@ internal sealed partial class ChatScreen
 
                 if (argText.StartsWith(SessionExportWord + " ", StringComparison.OrdinalIgnoreCase))
                 {
-                    // The second level (2026-10-30): the two formats (this session), then an id; after an id, its two formats.
+                    // The second level (2026-10-30): the formats (this session), then an id; after an id, its formats.
                     string rest = argText[(SessionExportWord.Length + 1)..];
                     int gap = rest.IndexOf(' ');
                     string head = SessionExportWord + " " + (gap > 0 && TryParseSessionId(rest[..gap], out _) ? rest[..(gap + 1)] : "");
-                    var exports = new List<CompletionItem> { new(head + SessionMarkdownWord, SessionText.ExportMarkdownNote), new(head + SessionHtmlWord, SessionText.ExportHtmlNote) };
+                    var exports = SessionExport.Kinds.Select(kind => new CompletionItem(head + kind.Word, kind.Note)).ToList();
                     if (head.Length == SessionExportWord.Length + 1)
                     {
                         exports.AddRange(sessions.Select(item => new CompletionItem(SessionExportWord + " " + item.Text, item.Note)));
@@ -9516,6 +9524,9 @@ internal sealed partial class ChatScreen
         BrowserKeyTool.ToolName,
         BrowserScrollTool.ToolName,
         BrowserBackTool.ToolName,
+        BrowserLogTool.ToolName,   // 2026-12-23: a page's data is the model's reading, never a flood
+        BrowserResponseTool.ToolName,
+        BrowserFetchTool.ToolName,
         WebSaveLinkTool.ToolName,
         DownloadFileTool.ToolName,
         ConvertToPdfTool.ToolName,
@@ -10386,7 +10397,7 @@ internal sealed partial class ChatScreen
 
     // ── /sessions (2026-09-18) ──────────────────────────────────────────────
 
-    public const string SessionUsageError = "/sessions lists the sessions, or /sessions <id> | purge <id> | purge older <age> | purge all | title <text> | export [<id>] [md|html] | here";
+    public const string SessionUsageError = "/sessions lists the sessions, or /sessions <id> | purge <id> | purge older <age> | purge all | title <text> | export [<id>] [" + SessionText.ExportFormats + "] | here";
 
     public static string SessionMissingError(long id) => $"No session {SessionText.Id(id)}; /sessions lists them.";
 
@@ -10472,7 +10483,7 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary><c>export</c>, <c>export 12</c>, <c>export html</c>, <c>export #12 html</c> (2026-10-30): the id first when there is one, the format last; anything else the usage error.</summary>
+    /// <summary><c>export</c>, <c>export 12</c>, <c>export html</c>, <c>export #12 pdf</c> (2026-10-30): the id first when there is one, the format last; anything else the usage error.</summary>
     private static SessionAction ParseExportArgs(string[] tokens)
     {
         long id = 0;
@@ -10486,19 +10497,38 @@ internal sealed partial class ChatScreen
         var format = SessionExportFormat.Markdown;
         if (next < tokens.Length)
         {
-            if (tokens[next].Equals(SessionHtmlWord, StringComparison.OrdinalIgnoreCase))
-            {
-                format = SessionExportFormat.Html;
-            }
-            else if (!tokens[next].Equals(SessionMarkdownWord, StringComparison.OrdinalIgnoreCase))
+            if (SessionExport.FromWord(tokens[next]) is not { } named)
             {
                 return new(SessionActionKind.Invalid);
             }
 
+            format = named;
             next++;
         }
 
         return next == tokens.Length ? new(SessionActionKind.Export, id, Format: format) : new(SessionActionKind.Invalid);
+    }
+
+    /// <summary><c>/export</c> with anything but a format word (2026-12-23): an id is <c>/sessions export</c>'s.</summary>
+    public const string ExportUsageError = "Usage: " + SlashCommands.ExportWord + " [" + SessionText.ExportFormats + "]; /sessions export <id> writes a stored session.";
+
+    /// <summary>
+    /// <c>/export [md|html|pdf|docx]</c> (2026-12-23, the user's ask): the conversation on screen, as <c>/sessions export</c> writes it; alone, Markdown.
+    /// With nothing to export it says so as that does.
+    /// </summary>
+    private async Task HandleExportAsync(string args, CancellationToken cancellationToken)
+    {
+        string word = args.Trim();
+        if ((word.Length == 0 ? SessionExport.Kinds[0].Format : SessionExport.FromWord(word)) is { } format)
+        {
+            await ExportSessionAsync(0, format, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            _transcript.Error(ExportUsageError);
+        }
+
+        DrainDiagnostics();
     }
 
     /// <summary><c>12</c> or <c>#12</c>, a positive whole number.</summary>
@@ -10587,7 +10617,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The export without a spinner, which the Sessions pane's <c>export</c> row awaits too: the theme, the zone and the working folder read here
-    /// on the screen's thread, the load, build and write on the pool. A cancel before the write leaves nothing; once writing starts it finishes.
+    /// on the screen's thread, the load, build and write on the pool. A cancel before the write leaves nothing; once writing starts it finishes, but a PDF or a Word document can be canceled to its end.
     /// Both callers share its guard (2026-10-30, review F10/F11: the pane awaited it bare, so a throw ended the pane): a cancel answers nothing at
     /// all, any other failure the error sentence, logged. The folder is pinned (review F8: a <c>/cwd</c> meanwhile moved the note's folder, its
     /// pictures' and the notice's apart).
@@ -10600,7 +10630,7 @@ internal sealed partial class ChatScreen
         var load = SessionLoadForTests ?? _sessions.Load;
         try
         {
-            return await Task.Run<(string? Notice, string? Error)>(() =>
+            return await Task.Run<(string? Notice, string? Error)>(async () =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (load(id) is not { } record)
@@ -10609,7 +10639,7 @@ internal sealed partial class ChatScreen
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
-                var (path, error) = SessionExport.Write(files, record, format, zone, palette);
+                var (path, error) = await SessionExport.WriteAsync(files, record, format, zone, palette, _pdf, _time, cancellationToken).ConfigureAwait(false);
                 return path is not null ? (SessionText.ExportedNotice(id, path), null) : (null, error);
             }, cancellationToken).ConfigureAwait(false);
         }
@@ -17911,6 +17941,9 @@ internal sealed partial class ChatScreen
                 // /rename (2026-10-05): /sessions title's two forms under a shorter word.
                 await HandleSessionAsync(RenameAsSessionArgs(args), cancellationToken).ConfigureAwait(false);
                 return false;
+            case SlashCommand.Export:
+                await HandleExportAsync(args, cancellationToken).ConfigureAwait(false);
+                return false;
             case SlashCommand.Tangent:
                 // /tangent [<name>] (2026-12-20): the session kept, the conversation going on in a copy; under a reply it waits (the default class).
                 StartTangent(args);
@@ -21066,7 +21099,8 @@ internal sealed partial class ChatScreen
             }
 
             _transcript.User(queued.Label);
-            lines.Add(new BotChatLine(BotChat.UserName, queued.Label, IsUser: true));
+            // The text, not the row's label (2026-12-23): the label is drawn with glyphs, and a long paste reached the bots as its placeholder alone.
+            lines.Add(new BotChatLine(BotChat.UserName, queued.Line.Text, IsUser: true));
             joined = true;
         }
 

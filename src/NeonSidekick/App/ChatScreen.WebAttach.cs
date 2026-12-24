@@ -24,7 +24,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <paramref name="line"/> (a page's line from its text alone) with its uploads saved and attached: <see cref="SubmittedLine.Text"/> the saved
     /// labels then the typed text, <see cref="SubmittedLine.Draft"/> the typed text alone, <see cref="SubmittedLine.Label"/> and
-    /// <see cref="SubmittedLine.Shown"/> the bare labels then the typed text; null when nothing is left to send (every PDF left off, nothing typed).
+    /// <see cref="SubmittedLine.Shown"/> the labels as they are drawn (2026-12-23) then the typed text; null when nothing is left to send (every PDF left off, nothing typed).
     /// On the screen's task.
     /// </summary>
     private SubmittedLine? PhoneLine(SubmittedLine line, IReadOnlyList<WebHeldAttachment> attachments, string? page)
@@ -52,7 +52,7 @@ internal sealed partial class ChatScreen
                 images.Add(held.Saved is { } path ? picture with { Path = path } : picture);
                 // A favorite from the sheet is sent as where it is (2026-11-29, L1), not as an upload this send saved.
                 sent.Add(held.Saved is { } savedAs ? (held.Favorite ? PasteBlocks.FileLabel(number, savedAs) : PasteBlocks.SavedLabel(number, savedAs)) : PasteBlocks.ImageLabel(number));
-                bare.Add(PasteBlocks.ImageLabel(number));
+                bare.Add(PasteBlocks.DrawnImageLabel(number));
                 continue;
             }
 
@@ -74,7 +74,7 @@ internal sealed partial class ChatScreen
             string where = _files.Contains(full) && _files.Resolve(full, forWrite: false, out string inside) == FileOutcome.Ok ? _files.Relative(inside) : full;
             images.Add(document);
             sent.Add(PdfText.DocumentSentLabel(number, where));
-            bare.Add(PdfText.DocumentLabel(number, Path.GetFileName(full)));
+            bare.Add(PasteBlocks.DrawnDocumentLabel(number, Path.GetFileName(full)));
         }
 
         string typed = line.Text;
@@ -131,8 +131,7 @@ internal sealed partial class ChatScreen
         bool pdf = attachment.Kind == WebAttachKind.Pdf;
         if (why is not null)
         {
-            string label = pdf ? WebUiText.PhonePdfLabel(number) : PasteBlocks.ImageLabel(number);
-            DiagnosticLog.Warn(WebUiCategory, WebUiText.PhoneNotSavedLogLine(label, why));
+            DiagnosticLog.Warn(WebUiCategory, WebUiText.PhoneNotSavedLogLine(number, pdf, why));
             _transcript.WarningAtPc(pdf ? WebUiText.PhonePdfNotSavedWarning(number, why) : PastedNotSavedWarning(number, why));
             SayToPage(page, WebUiText.PhoneNotSaved(number, pdf));
             return attachment;

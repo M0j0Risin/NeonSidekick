@@ -4,6 +4,19 @@ namespace NeonSidekick.Tests;
 
 public class InputLayoutTests
 {
+    /// <summary>A pasted item's label (2026-12-23) goes whole to the next row; a terminal narrower than it breaks it by cells, never inside its glyph.</summary>
+    [Fact]
+    public void Wrap_ALabel_NeverPartsAtItsSpaces()
+    {
+        string label = PasteBlocks.Unbreakable("[🖼️ #1]");
+        string draft = "see " + label + " now";
+        Assert.Equal(["see", label, "now"], InputLayout.Wrap(draft, 0, 9).Rows);
+        var after = InputLayout.Wrap(draft, "see ".Length + label.Length, 9);
+        Assert.Equal((1, 7), (after.CursorRow, after.CursorCol));   // the glyph is two cells
+        Assert.Equal(["see", "[🖼️\u00A0#", "1]", "now"], InputLayout.Wrap(draft, 0, 5).Rows);
+        Assert.Equal(["[", "🖼️", "\u00A0#", "1]"], InputLayout.Wrap(label, 0, 2).Rows);
+    }
+
     [Theory]
     [InlineData("hello", 5, 10, "hello", 0, 5)]                                  // fits whole, cursor at the end
     [InlineData("hello", 2, 10, "hello", 0, 2)]                                  // fits whole, cursor inside

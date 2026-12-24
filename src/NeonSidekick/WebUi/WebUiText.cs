@@ -1195,19 +1195,20 @@ public static class WebUiText
     /// </summary>
     public static string PhoneNotSaved(int number, bool pdf) => pdf
         ? PhonePdfLabel(number) + " couldn't be sent."
-        : UI.PasteBlocks.ImageLabel(number) + " wasn't saved on the PC; it was sent without a file.";
+        : UI.PasteBlocks.DrawnImageLabel(number) + " wasn't saved on the PC; it was sent without a file.";
 
     /// <summary>The PC's warning for a phone PDF whose save failed (the reason names the file): left off, the rest going.</summary>
     public static string PhonePdfNotSavedWarning(int number, string why) => PhonePdfLabel(number) + " from the phone was not saved (" + why + "); it is left off.";
 
-    /// <summary>A phone PDF's bare label before it has a file (2026-11-16, the review's #43: one spelling): <c>[PDF #2]</c>.</summary>
-    public static string PhonePdfLabel(int number) => "[PDF #" + number.ToString(CultureInfo.InvariantCulture) + "]";
+    /// <summary>A phone PDF's bare label before it has a file (2026-11-16, the review's #43: one spelling): <c>[📄 #2]</c>, as the line draws it.</summary>
+    public static string PhonePdfLabel(int number) => UI.PasteBlocks.DrawnDocumentLabel(number);
 
     /// <summary>The log's line for a phone PDF left off, with the reason.</summary>
     public static string PhonePdfLeftOffLogLine(string why) => "A phone PDF was left off: " + why;
 
-    /// <summary>The log's line for a phone attachment whose save failed.</summary>
-    public static string PhoneNotSavedLogLine(string label, string why) => label + " from the phone not saved: " + why;
+    /// <summary>The log's line for a phone attachment whose save failed, named in words as the paste lines are.</summary>
+    public static string PhoneNotSavedLogLine(int number, bool pdf, string why) =>
+        (pdf ? "[PDF #" + number.ToString(CultureInfo.InvariantCulture) + "]" : UI.PasteBlocks.ImageLabel(number)) + " from the phone not saved: " + why;
 
     /// <summary>The log's line for a phone attachment saved, with its path under the images folder.</summary>
     public static string PhoneSavedLogLine(bool pdf, string relative) => "A phone " + (pdf ? "PDF" : "picture") + " saved as " + relative;

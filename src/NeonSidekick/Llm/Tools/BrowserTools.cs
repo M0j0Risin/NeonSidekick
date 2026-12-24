@@ -6,7 +6,7 @@ using NeonSidekick.Web;
 namespace NeonSidekick.Llm.Tools;
 
 /// <summary>
-/// The seven tools that drive the Browser window (2026-12-09, the twinkling-stream plan's Item #1), one class each over <see cref="BrowserControl"/>:
+/// The ten tools that drive the Browser window (2026-12-09, the twinkling-stream plan's Item #1; its log and its site's data 2026-12-23), one class each over <see cref="BrowserControl"/>:
 /// offered only under <c>Web › Browser open</c> <c>browser-control</c> with <c>Web tools</c> on, a window that can be driven and the pane to ask on
 /// (<c>ChatScreen.BrowserControlOffered</c>). <c>open_url</c> opens the page; these read and use it.
 /// </summary>
@@ -282,7 +282,113 @@ public sealed class BrowserBackTool(BrowserControl control) : BrowserTool(contro
         await Control.BackAsync(cancellationToken).ConfigureAwait(false);
 }
 
-/// <summary>The seven, in the order they're offered.</summary>
+public sealed class BrowserLogTool(BrowserControl control) : BrowserTool(control)
+{
+    public const string ToolName = "browser_log";
+
+    private static readonly JsonElement Schema = ToolSchema.Parse(
+        """
+        {
+          "type": "object",
+          "properties": {
+            "what": { "type": "string", "enum": ["errors", "requests"], "description": "errors (default): the page's console errors and warnings; requests: what it asked for, the failed ones first." },
+            "filter": { "type": "string", "description": "Only the entries holding this text (an address, a status, a type)." },
+            "offset": { "type": "integer", "description": "How many entries to pass over, to go on with a long list." }
+          }
+        }
+        """);
+
+    public override string Name => ToolName;
+
+    public override string Description =>
+        "Shows why the page in the app's Browser window may not work: its console errors, or the requests it made with their status, recorded while you drive it." + Care;
+
+    public override JsonElement JsonSchema => Schema;
+
+    protected override async ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        string what = ToolArguments.ReadString(arguments, "what").Trim().ToLowerInvariant();
+        if (what is not ("" or "errors" or "requests"))
+        {
+            return BrowserRecordText.WhatOptions;
+        }
+
+        var (offset, error) = Number(arguments, "offset", 0, int.MaxValue, 0);
+        return error ?? await Control.LogAsync(what == "requests", ToolArguments.ReadString(arguments, "filter").Trim(), offset ?? 0, cancellationToken).ConfigureAwait(false);
+    }
+}
+
+public sealed class BrowserResponseTool(BrowserControl control) : BrowserTool(control)
+{
+    public const string ToolName = "browser_response";
+
+    private static readonly JsonElement Schema = ToolSchema.Parse(
+        """
+        {
+          "type": "object",
+          "properties": {
+            "request": { "type": "integer", "description": "The request's number from browser_log's requests." },
+            "offset": { "type": "integer", "description": "Where to continue a long answer, in characters, as its header names." },
+            "find": { "type": "string", "description": "Words to look for: the passages holding every word, instead of the text." }
+          },
+          "required": ["request"]
+        }
+        """);
+
+    public override string Name => ToolName;
+
+    public override string Description =>
+        "Reads the text (JSON, HTML, XML) a request of the page in the app's Browser window got back, by its number from browser_log; only in the reply that loaded it." + Care;
+
+    public override JsonElement JsonSchema => Schema;
+
+    protected override async ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        var (request, requestError) = Number(arguments, "request", 1, int.MaxValue, null);
+        var (offset, offsetError) = Number(arguments, "offset", 0, int.MaxValue, 0);
+        return requestError ?? offsetError ?? (request is null ? BrowserRecordText.RequestNeeded
+            : await Control.ResponseAsync(request.Value, offset ?? 0, ToolArguments.ReadString(arguments, "find"), cancellationToken).ConfigureAwait(false));
+    }
+}
+
+public sealed class BrowserFetchTool(BrowserControl control) : BrowserTool(control)
+{
+    public const string ToolName = "browser_fetch";
+
+    private static readonly JsonElement Schema = ToolSchema.Parse(
+        """
+        {
+          "type": "object",
+          "properties": {
+            "url": { "type": "string", "description": "An address of the page's own site, whole or from its root (/api/orders?page=2)." },
+            "offset": { "type": "integer", "description": "Where to continue a long answer, in characters, as its header names." },
+            "find": { "type": "string", "description": "Words to look for: the passages holding every word, instead of the text." }
+          },
+          "required": ["url"]
+        }
+        """);
+
+    public override string Name => ToolName;
+
+    public override string Description =>
+        "Reads data (a GET, nothing sent) from the site of the page in the app's Browser window, as the user is signed in there: for what the page shows only part of. "
+        + "Use addresses you have seen, in browser_log or on the page; never guess one, since a read can sign the user out or unsubscribe them." + Care;
+
+    public override JsonElement JsonSchema => Schema;
+
+    protected override async ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        string url = ToolArguments.ReadString(arguments, "url").Trim();
+        var (offset, error) = Number(arguments, "offset", 0, int.MaxValue, 0);
+        return error ?? (url.Length == 0 ? BrowserRecordText.UrlNeeded
+            : await Control.FetchAsync(url, offset ?? 0, ToolArguments.ReadString(arguments, "find"), cancellationToken).ConfigureAwait(false));
+    }
+}
+
+/// <summary>The ten, in the order they're offered; without <c>browser_response</c> where the browser gives no bodies (a Mac).</summary>
 public static class BrowserTools
 {
     public static IReadOnlyList<AIFunction> For(BrowserControl control) =>
@@ -294,6 +400,9 @@ public static class BrowserTools
         new BrowserKeyTool(control),
         new BrowserScrollTool(control),
         new BrowserBackTool(control),
+        new BrowserLogTool(control),
+        .. (ReadOnlySpan<AIFunction>)(control.Driver.Bodies ? [new BrowserResponseTool(control)] : []),
+        new BrowserFetchTool(control),
     ];
 
     /// <summary>Every tool name, for the quiet list, plan mode's classes and the advisors' exclusions.</summary>
@@ -301,5 +410,6 @@ public static class BrowserTools
     [
         BrowserReadTool.ToolName, BrowserScreenshotTool.ToolName, BrowserClickTool.ToolName, BrowserTypeTool.ToolName,
         BrowserKeyTool.ToolName, BrowserScrollTool.ToolName, BrowserBackTool.ToolName,
+        BrowserLogTool.ToolName, BrowserResponseTool.ToolName, BrowserFetchTool.ToolName,
     ];
 }

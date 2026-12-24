@@ -58,6 +58,10 @@ public static class BrowserText
 
     /// <summary>The open button's name on a PDF the app opened from disk (2026-10-14, the PDF plan's gap 76). Pinned.</summary>
     public const string OpenFileName = "Open in its own program";
+
+    /// <summary>The bar's button that stops the model and keeps the page (2026-12-23), and its tooltip.</summary>
+    public const string TakeOverWords = "Take over";
+    public const string TakeOverTip = "Stop the model and keep this page";
     public const string SecureName = "Secure";
     public const string NotSecureName = "Not secure";
 

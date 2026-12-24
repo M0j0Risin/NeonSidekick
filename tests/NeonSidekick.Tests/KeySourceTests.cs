@@ -645,16 +645,16 @@ public partial class KeySourceTests
 
         // A long one is the label without its number, and Backspace takes it back whole.
         string block = string.Join('\n', Enumerable.Range(1, 5).Select(i => $"line {i}"));
-        Assert.Equal("[Pasted text +5 lines]", KeySource.PastePreview(block));
+        Assert.Equal("[📋 +5 lines]", KeySource.PastePreview(block));
         var events = new InputEvent[] { new InputEvent.Key(Keys.Char('x')), new InputEvent.Paste(block), new InputEvent.Key(Keys.Char('y')) };
-        Assert.Equal("x" + PasteBlocks.Unbreakable("[Pasted text +5 lines]") + "y", KeySource.PreviewText(events, out labels));
-        Assert.Equal(new[] { (1, "[Pasted text +5 lines]".Length) }, labels);
+        Assert.Equal("x" + PasteBlocks.Unbreakable("[📋 +5 lines]") + "y", KeySource.PreviewText(events, out labels));
+        Assert.Equal(new[] { (1, "[📋 +5 lines]".Length) }, labels);
         Assert.Equal("x", KeySource.PreviewText(events.Take(2).Append(new InputEvent.Key(Keys.Backspace)), out labels));
         Assert.Empty(labels);
 
         // An empty paste (only control characters) is nothing.
         Assert.Equal("", KeySource.PreviewText(new InputEvent[] { new InputEvent.Paste("\r\n") }, out _));
-        Assert.Equal("[Pasted text +1 line]", KeySource.PastePreview(new string('x', 500)));
+        Assert.Equal("[📋 +1 line]", KeySource.PastePreview(new string('x', 500)));
     }
 
     [Fact]
@@ -987,7 +987,7 @@ public partial class KeySourceTests
         await watch;
 
         Assert.Null(offered[0].Text);
-        Assert.Equal("s[Pasted text +5 lines]", offered[0].Label);
+        Assert.Equal("s[📋 +5 lines]", offered[0].Label);
         Assert.Equal(3, offered[0].Events.Count);
         Assert.Null(offered[1].Text);
         Assert.Equal("a b", offered[1].Label);          // an inline paste is its text, the break folded
@@ -1004,7 +1004,7 @@ public partial class KeySourceTests
         Assert.Equal("", KeySource.LineLabel([enter]));
         Assert.Equal("hi", KeySource.LineLabel([K('h'), K('i'), enter]));
         Assert.Equal("h", KeySource.LineLabel([K('h'), K('i'), backspace, enter]));
-        Assert.Equal("sum [Pasted text +8 lines]", KeySource.LineLabel([K('s'), K('u'), K('m'), K(' '), new InputEvent.Paste("1\n2\n3\n4\n5\n6\n7\n8"), enter]).Replace('\u00A0', ' '));
+        Assert.Equal("sum [📋 +8 lines]", KeySource.LineLabel([K('s'), K('u'), K('m'), K(' '), new InputEvent.Paste("1\n2\n3\n4\n5\n6\n7\n8"), enter]).Replace('\u00A0', ' '));
         Assert.Equal("sum ", KeySource.LineLabel([K('s'), K('u'), K('m'), K(' '), new InputEvent.Paste("1\n2\n3\n4\n5\n6\n7\n8"), backspace, enter]));   // Backspace takes the whole paste
         Assert.Equal("a b c", KeySource.LineLabel([new InputEvent.Paste("a\r\nb\nc"), enter]));
         Assert.Equal("x", KeySource.LineLabel([K('x'), new InputEvent.Paste(""), enter]));   // an empty paste is nothing

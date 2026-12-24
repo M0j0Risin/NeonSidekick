@@ -80,7 +80,8 @@ Elsewhere:
 | `/sessions purge <id>\|all`, `/sessions purge older <age>` | Deletes one stored session, all, or those older than an age (`30` days, `12h`, `1d 6h`), with their file checkpoints: those turns can't be undone. |
 | `/sessions title [<text>]`, `/rename [<name>]` | Renames the current session; alone, opens a box with its name. |
 | `/private [on\|off]` | Turns [private](INTERFACE.md#private-conversations) on or off for this conversation; alone, it toggles. Going private deletes a saved one's session after a yes; ending asks first. |
-| `/sessions export [<id>] [md\|html]` | Writes a session (this one without an id) into the working folder, never over a file: Markdown with Obsidian properties and a pictures folder, or one HTML page in your theme, with each turn's sources. |
+| `/sessions export [<id>] [md\|html\|pdf\|docx]` | Writes a session (this one without an id) into the working folder, never over a file: Markdown with Obsidian properties and a pictures folder, an HTML page in your theme, a PDF for paper (needs a browser), or a Word document. |
+| `/export [md\|html\|pdf\|docx]` | The same for the conversation on screen, in fewer words. It's offered once something is saved to export. |
 | `/memory` | Lists the memories, to edit, disable (kept, never offered to the model), keep to this folder or widen, forget or add one. The tabs show all, the profile's or this folder's. `+ remember` asks which of the two a new one is for. |
 | `/memory read-write\|read-only\|off` | Sets *Memory mode*. |
 | `/memory remember [--here] <text>` | Adds a memory, whatever *Memory mode* says. `--here`, before the text, offers it only while working in this folder; on a memory that's turned off it brings it back for this folder only, and one kept everywhere stays everywhere. |
@@ -228,7 +229,7 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/favorites list [<category>]` | Prints the favorites, numbered, with their categories and notes. |
 | `/favorites categories` | The pane's Categories page: make, rename, order, merge, clear or delete categories, and give each a note. |
 | `/favorites add [<path>\|last] [<category>]` | Marks the strip's highlighted picture, the transcript's newest saved one (`last`) or a path. Quote a name with spaces. |
-| `/favorites attach [<category>]`, `/favorites random [<category>]` | Puts the set (or one of it at random) on the input line as `[Image #N]`, the notes as text. No category: every favorite. |
+| `/favorites attach [<category>]`, `/favorites random [<category>]` | Puts the set (or one of it at random) on the input line as `[🖼️ #N]`, the notes as text. No category: every favorite. |
 | `/favorites view\|thumbs\|show [<category>]` | Opens the set in the picture viewer or thumbnail browser, in its order; `show` starts the viewer's slide show. |
 | `/favorites collage [<category>]` | Draws the set as one captioned picture in the `images\render` folder and attaches it. Needs a browser. |
 | `/favorites pin all\|<category>`, `/favorites unpin` | Sends the set with every request of this conversation (📌 on the lower rule), or stops. `unpin` drops a folder's pictures pinned in the picture pane too. |
@@ -711,7 +712,7 @@ A favorite points at a picture's file, never copies it. Favorites and categories
 
 A USB or built-in webcam, nothing to install (macOS 14 or later on a Mac). The model's camera tool: [TOOLS.md](TOOLS.md#camera).
 
-* **The pane** takes, retakes, attaches (`[Image #N]`) or drops a photo ([keys](INTERFACE.md#pane-keys)). Under *Camera › Preview* `live`, a window shows the shot as you frame it.
+* **The pane** takes, retakes, attaches (`[🖼️ #N]`) or drops a photo ([keys](INTERFACE.md#pane-keys)). Under *Camera › Preview* `live`, a window shows the shot as you frame it.
 * **One stream:** the pane, live view, botchat and watch mode share the camera, which closes a few seconds after the last lets go; 📷 shows on the lower rule while it's on.
 * **Photos** are JPEGs in the profile's `images\camera` folder; a retaken or dropped one is deleted, and botchat and watch pictures aren't saved. Stored sessions keep a line instead of the picture unless *Camera › Keep in sessions* is on.
 * **Watching** compares each picture, on your machine, with the last one the model saw, and sends it only when enough changed.

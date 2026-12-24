@@ -116,6 +116,7 @@ internal sealed partial class MacBrowserWindow : IBrowserCheckPage
         _lingering = false;
         if (_jobs.LingerCloses())
         {
+            _lingered = true;
             CloseQuietly();
         }
     }

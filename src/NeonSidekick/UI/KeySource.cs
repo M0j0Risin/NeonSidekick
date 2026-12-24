@@ -403,7 +403,7 @@ public sealed class KeySource : IAnsiConsoleInput
     /// What a run of typed-ahead events reads as: printable characters in order, Backspace taking
     /// the last one back, and only the text after the last Enter (the lines before it are sent
     /// first, one per read); a Ctrl+Enter or Shift+Enter is a <c>'\n'</c> in the line, never its end (2026-09-22, 2026-12-06). A paste is its normalised text when the line will show it as text,
-    /// else <see cref="PastePreview"/>-shaped (<c>[Pasted text +49 lines]</c>: the line numbers it
+    /// else <see cref="PastePreview"/>-shaped (<c>[📋 +49 lines]</c>: the line numbers it
     /// when it lands), unbreakable as on the line (<paramref name="labels"/> says where those
     /// stand); Backspace takes a whole paste back. Pinned.
     /// </summary>
@@ -474,7 +474,7 @@ public sealed class KeySource : IAnsiConsoleInput
     {
         ArgumentNullException.ThrowIfNull(block);
         int lines = PasteBlocks.Lines(block);
-        return $"[Pasted text +{lines} {(lines == 1 ? "line" : "lines")}]";
+        return $"[{PasteBlocks.TextGlyph} +{lines} {(lines == 1 ? "line" : "lines")}]";
     }
 
     /// <summary>
@@ -507,7 +507,7 @@ public sealed class KeySource : IAnsiConsoleInput
     /// <summary>
     /// What a line's events read as on one row: <see cref="PreviewText"/> over them without the
     /// Enter that ends the run — printable characters, Backspace taking a character or a whole
-    /// paste back, a collapsing paste as <c>[Pasted text +N lines]</c>, an inline paste as its
+    /// paste back, a collapsing paste as <c>[📋 +N lines]</c>, an inline paste as its
     /// text — with every line break folded to one space and the label's unbreakable blanks plain again, so a queue row stays one row. Pinned.
     /// </summary>
     public static string LineLabel(IReadOnlyList<InputEvent> line)

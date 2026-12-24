@@ -517,6 +517,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
         _storeId = storeId;
         _poll = new MainTimer(Tick);
         _linger = new MainTimer(LingerOut);
+        _glowFrame = new MainTimer(StepGlow);
         _historySave = new MainTimer(SaveHistory);
         _release = new MainTimer(() => ReleaseHeld(_jobs.Check));
         _downloadTimer = new MainTimer(DownloadTick);
@@ -613,6 +614,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
         SendVoidULong(_web, Sel("setAutoresizingMask:"), 0);   // laid out by hand with the bar (LayOut)
         SendVoid(View, Sel("addSubview:"), _web);
         MakeBar();
+        MakeGlow();
         LayOut();
         ApplyStyle();
         ShowTitle();
@@ -924,6 +926,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
 
     public void Started()
     {
+        ClearMarks();   // what they pointed at is going
         DriveStarted();   // the driven count, one per main-frame load (2026-12-10, review #43)
         RefreshBar();
     }
@@ -943,6 +946,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
         _loads++;
         _titleBefore = _pageTitle;
         _pageTitle = MacBrowserRules.CommittedTitle(MacBrowserKit.Title(_web), _titleBefore);
+        RecordErrors();
         ShowTitle();
     }
 
@@ -1219,7 +1223,11 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
         MacBrowserKit.Run(_web, "document.fullscreenElement && document.exitFullscreen && document.exitFullscreen();");
     }
 
-    internal override void Resized() => LayOut();
+    internal override void Resized()
+    {
+        ClearMarks();   // the page lays itself out again
+        LayOut();
+    }
 
     internal override void BecameKey() => ApplyStyle();   // a /theme change reaches the window the next time it is focused (pass 20)
 
@@ -1254,7 +1262,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
         KeepHistoryAtClose();
         CancelDownloads();
         EndRemote();
-        _drive = null;   // the drive goes with the window (2026-12-09)
+        DriveClosed();
         EndPages();
         EndClears(BrowserText.Closed);
         foreach (var handler in _held.ToArray())
@@ -1267,6 +1275,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
         nint web = _web, webDelegate = _delegate;
         _web = 0;
         _delegate = 0;
+        FreeGlow();
         FreeBar();
         MacBrowserKit.Release(web, webDelegate);
 
@@ -1300,6 +1309,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
 
     private void ShowTitle()
     {
+        SyncGlow();   // ahead of the title's own early way out: the glow and Take over agree with it always
         string title = BrowserText.Title(_pageTitle, _jobs.Check is not null, _drive is not null);
         if (title != _shownTitle && Alive)
         {
@@ -1312,7 +1322,9 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
     {
         var style = ViewerStyle.For(NeonSidekick.UI.Theme.Current, PictureWindow.Themed());
         ApplyChrome(style);
+        _glowColor = DriveGlow.Accent(style);
         ApplyBarStyle(style);
+        StepGlow();
     }
 
     /// <summary>An NSProcessInfo activity held while a check runs or a download does (pass 28): the process is not napped meanwhile.</summary>

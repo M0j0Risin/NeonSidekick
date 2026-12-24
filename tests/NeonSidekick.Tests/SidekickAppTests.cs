@@ -459,9 +459,10 @@ public partial class SidekickAppTests : IDisposable
     [Fact]
     public async Task Headless_SessionsExport_IsAnErrorLine()
     {
-        string output = await Headless("/sessions export\n/sessions EXPORT 3 html\n", exitCode: 4);
+        string output = await Headless("/sessions export\n/sessions EXPORT 3 html\n/export\n/export pdf\n", exitCode: 4);
 
-        Assert.Equal(2, output.Split("[error] " + NeonSidekick.Sessions.SessionText.ExportScreenOnlyError).Length - 1);
+        Assert.Equal(2, output.Split("[error] " + NeonSidekick.Sessions.SessionText.ExportScreenOnlyError("/sessions export")).Length - 1);
+        Assert.Equal(2, output.Split("[error] " + NeonSidekick.Sessions.SessionText.ExportScreenOnlyError("/export")).Length - 1);
         Assert.DoesNotContain(SidekickApp.HeadlessNoAssistantReply, output);
     }
 

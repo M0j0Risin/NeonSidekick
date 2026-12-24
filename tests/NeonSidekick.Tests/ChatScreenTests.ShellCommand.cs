@@ -314,7 +314,7 @@ public partial class ChatScreenTests
                 int notice = output.IndexOf(ShellText.IsolationGrantsNotice, StringComparison.Ordinal);
                 Assert.True(notice > 0, output);
                 Assert.Equal(notice, output.LastIndexOf(ShellText.IsolationGrantsNotice, StringComparison.Ordinal));
-                Assert.Contains("  · " + NoticeGlyphs.Isolation + "Isolation adds", output, StringComparison.Ordinal);   // the shield (2026-12-11)
+                Assert.Contains("  · " + NoticeGlyphs.Isolation + "Isolation adds", output, StringComparison.Ordinal);   // under its 🫧
             }
             else
             {
@@ -332,11 +332,11 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// Isolation's notices wear its shield (2026-12-11, the user's ask): a container's notice, queued from another thread, prints as
-    /// <c>· 🛡️ …</c>; the admin drop, through the same queue, stays bare.
+    /// Isolation's notices wear its 🫧 (2026-12-11, the user's ask; a shield until 2026-12-23): a container's notice, queued from another thread, prints as
+    /// <c>· 🫧 …</c>; the admin drop, through the same queue, stays bare.
     /// </summary>
     [Fact]
-    public async Task IsolationsNotices_WearTheShield_TheAdminDropStaysBare()
+    public async Task IsolationsNotices_WearItsGlyph_TheAdminDropStaysBare()
     {
         _console.Profile.Width = 400;
         _settings.Update(d => d.TtsOutput = false);
@@ -506,6 +506,7 @@ public partial class ChatScreenTests
         string? heading = ShellHeadingRow(output, ShellText.DoctorTitle);
         Assert.NotNull(heading);
         Assert.DoesNotContain(ShellText.IsolationOffGlyph, heading, StringComparison.Ordinal);   // out of the heading since 2026-12-04
+        Assert.Contains(ShellText.IsolationLabel(false), output, StringComparison.Ordinal);
         Assert.Contains(ShellText.DoctorIsolation(false, IsolationNetwork.None), output, StringComparison.Ordinal);   // the body's Isolation row
         Assert.Contains(ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation) ? ShellText.DoctorProbesPolicyOff : ShellText.DoctorProbesNoBackend, output);
         Assert.False(_settings.Current.ShellIsolation);

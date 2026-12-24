@@ -90,6 +90,7 @@ public static class WebCommands
         SlashCommand.HuggingFace,   // 2026-12-05: a pane only, the PC's; the page asks the model (hf_search) instead
         SlashCommand.Catalog,   // 2026-12-23: a pane of the PC's own models, as /server and /hf
         SlashCommand.Downloads,   // 2026-12-07: a pane of the PC's downloads; no Web UI list (the user's pick)
+        SlashCommand.Export,   // 2026-12-23: a file into the PC's working folder, as /sessions export
     };
 
     /// <summary>The commands some form of which may run from the page: the dropdown offers these alone.</summary>

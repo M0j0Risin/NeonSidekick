@@ -53,7 +53,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Queue mode | `automatic`: a message sent during a reply waits in `/queue` and goes when it ends. `manual`: each waits for `➤ send` (`s`) or `/queue send`. `off`: no list. | `automatic` |
 | Queue cancel mode | A canceled reply's queue: `hold` keeps it until your next message (a Web UI message too; the page's **Resume** sends it), `drain` sends the next at once, `empty` drops it (a message already sent with ➤ send still goes). | `hold` |
 | User line style | Your sent line, here and on the Web UI's Chat tab: `quiet` (plain), `slab` (on a faint fill) or `bold` (in the user color). | `bold` |
-| Paste preview lines | Lines of a long paste shown dim under its `[Pasted text #n]` placeholder (0–200). | 25 |
+| Paste preview lines | Lines of a long paste shown dim under its `[📋 #n]` placeholder (0–200). | 25 |
 | Show markdown | Renders replies as Markdown, with code highlighted. A single line break starts a new line, here, on the Web UI and in `/print`, `/pdf` and `/docx reply`. | on |
 | Show thinking | Streams thinking as a dim block, folded to one line when the answer starts (click it, Ctrl+O or `/expand`). Thinking is never spoken or logged. | off |
 | Show command output | Streams a running command's last lines, or a background one's while the model waits on it, folded to `▸ ⌸ N lines of output` when it ends. [`/process`](COMMANDS.md) shows output live either way. | off |

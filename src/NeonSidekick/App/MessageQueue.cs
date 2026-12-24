@@ -7,7 +7,7 @@ namespace NeonSidekick.App;
 /// <summary>
 /// One message waiting in the <see cref="MessageQueue"/> (2026-09-18): the line the live row handed back
 /// (<see cref="SubmittedLine"/> — its token form, its expansion and pictures) and the label a pane row shows
-/// (a paste as <c>[Pasted text #1 +N lines]</c>). Until 2026-09-25 it held the watcher's buffered key events and was
+/// (a paste as <c>[📋 #1 +N lines]</c>). Until 2026-09-25 it held the watcher's buffered key events and was
 /// replayed through the input line; the row has been the idle line's editor under a reply since, so the line is
 /// whole when it is queued and <see cref="InputLine.Send"/> commits it when its turn comes.
 /// </summary>

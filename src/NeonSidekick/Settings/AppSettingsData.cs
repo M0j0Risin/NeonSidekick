@@ -396,7 +396,7 @@ public sealed class AppSettingsData
     /// <summary>
     /// How many lines of a collapsed paste the transcript shows under the sent line (2026-09-16),
     /// dim, closed by <c>[… +K more lines]</c> when the block is longer: 0 to
-    /// <see cref="UI.PasteBlocks.MaxPreviewLines"/>, 0 = the <c>[Pasted text #n +L lines]</c>
+    /// <see cref="UI.PasteBlocks.MaxPreviewLines"/>, 0 = the <c>[📋 #n +L lines]</c>
     /// label alone. Read at each idle read, no reconnect; the model and <c>/copy</c> get the whole
     /// block whatever this says. No variable.
     /// </summary>

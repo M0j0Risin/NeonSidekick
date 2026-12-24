@@ -124,6 +124,10 @@ public static class BrowserScripts
           }
           return { x: cx / vw, y: cy / vh, inView, covered };
         };
+        const boxOf = el => {
+          const r = el.getBoundingClientRect();
+          return [(r.left - ox) / vw, (r.top - oy) / vh, (r.right - ox) / vw, (r.bottom - oy) / vh];
+        };
         const targetOf = el => {
           const abs = v => { try { return v ? new URL(v, document.baseURI).href : ''; } catch (e) { return ''; } };
           const link = el.closest ? el.closest('a') : null;
@@ -200,7 +204,7 @@ public static class BrowserScripts
         }
         const p = placeOf(el), to = targetOf(el);
         return JSON.stringify({
-          ok: true, x: p.x, y: p.y, v: p.inView, c: p.covered, f, r: role, n: name, h: to.h, a: to.a, m: to.m, s: to.s,
+          ok: true, x: p.x, y: p.y, b: boxOf(el), v: p.inView, c: p.covered, f, r: role, n: name, h: to.h, a: to.a, m: to.m, s: to.s,
           d: !!(el.disabled || el.getAttribute('aria-disabled') === 'true')
         });
         """;
@@ -215,7 +219,7 @@ public static class BrowserScripts
           else if (el.isContentEditable) { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
         }
         const to = targetOf(el);
-        return JSON.stringify({ ok: true, f: fieldOf(el), r: roleOf(el), n: nameOf(el), a: to.a, m: to.m, s: to.s });
+        return JSON.stringify({ ok: true, b: boxOf(el), f: fieldOf(el), r: roleOf(el), n: nameOf(el), a: to.a, m: to.m, s: to.s });
         """;
 
     private const string AtPointBody = """
@@ -224,7 +228,7 @@ public static class BrowserScripts
         if (!el) return JSON.stringify({ ok: false, why: 'none' });
         const role = roleOf(el), name = nameOf(el), to = targetOf(el);
         return JSON.stringify({
-          ok: true, x: A.px, y: A.py, v: true, c: false, f: fieldVia(el), r: role, n: name, h: to.h, a: to.a, m: to.m, s: to.s,
+          ok: true, x: A.px, y: A.py, b: boxOf(el), v: true, c: false, f: fieldVia(el), r: role, n: name, h: to.h, a: to.a, m: to.m, s: to.s,
           d: !!(el.disabled || el.getAttribute('aria-disabled') === 'true')
         });
         """;
@@ -253,7 +257,8 @@ public static class BrowserScripts
     /// Element <paramref name="index"/> found again (its fingerprint <paramref name="key"/> checked when given), and its place, field kind, link and
     /// form's address and method (the submitter's own <c>formaction</c>/<c>formmethod</c> first, read past a clobbering field). With
     /// <paramref name="touch"/> it is scrolled into view and focused with <paramref name="focus"/> (its contents selected with <paramref name="clear"/>);
-    /// without, the page is left as it is (2026-12-10, review #22, #35: the act's ask comes between the two reads).
+    /// without, the page is left as it is (2026-12-10, review #22, #35: the act's ask comes between the two reads). Its whole rectangle comes too since
+    /// 2026-12-23 (<see cref="BrowserBox"/>, the ring's), as <see cref="Focused"/>'s and <see cref="AtPoint"/>'s do.
     /// </summary>
     public static string Resolve(int index, string? key, bool focus = false, bool clear = false, bool touch = true) => Build(ResolveBody, w =>
     {
@@ -292,6 +297,101 @@ public static class BrowserScripts
 
     /// <summary>The page's DOM as HTML, with its address and title.</summary>
     public static string Html() => Build(HtmlBody, _ => { });
+
+    /// <summary>On a Mac: the page's uncaught errors kept from here on, in the app's own world (2026-12-23, Item #10). Run again, it changes nothing.</summary>
+    public static string RecordErrors() => """
+        (() => {
+          if (globalThis.__neonErrors) return 'on';
+          const kept = globalThis.__neonErrors = [];
+          const keep = (t, u, l) => { kept.push({ t: String(t || '').slice(0, 2000), u: String(u || '').slice(0, 2000), l: l || 0 }); if (kept.length > 200) kept.shift(); };
+          window.addEventListener('error', e => { if (e instanceof ErrorEvent) keep(e.message, e.filename, e.lineno); }, true);
+          window.addEventListener('unhandledrejection', e => { const r = e.reason; keep('Unhandled rejection: ' + (r && r.message ? r.message : r), '', 0); });
+          return 'on';
+        })()
+        """;
+
+    /// <summary>On a Mac: those errors, and the requests the page's timings know (address, status, size, kind).</summary>
+    public static string Record() => """
+        (() => {
+          const row = e => ({ u: String(e.name).slice(0, 2000), s: e.responseStatus || 0, z: e.transferSize || 0, k: e.initiatorType || '' });
+          const nav = performance.getEntriesByType('navigation'), all = performance.getEntriesByType('resource');
+          return JSON.stringify({ e: globalThis.__neonErrors || [], r: [...nav, ...all].filter(e => !String(e.name).startsWith('data:')).slice(-200).map(row), d: all.length > 199 });
+        })()
+        """;
+
+    /// <summary>The longest a read of <see cref="FetchStart"/> waits for the site.</summary>
+    public const int FetchMilliseconds = 30_000;
+
+    /// <summary>The most bytes one read takes.</summary>
+    public const int FetchBytes = 2_000_000;
+
+    /// <summary>
+    /// <c>browser_fetch</c>'s read begun (2026-12-23, Item #11): one GET of <paramref name="url"/> from the app's world, as the page's own site, its
+    /// answer kept there for <see cref="FetchTake"/>. The page's origin is checked in the same step, so a page that moved on sends nothing;
+    /// <c>same-origin</c> stops a redirect off the site; an <paramref name="id"/> already begun isn't sent again. Left alone for three seconds (a
+    /// stop, <i>Take over</i>) it ends itself.
+    /// </summary>
+    public static string FetchStart(int id, string url, string origin)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        ArgumentNullException.ThrowIfNull(origin);
+        string args = BrowserRemote.Json(w =>
+        {
+            w.WriteNumber("id", id);
+            w.WriteString("url", url);
+            w.WriteString("origin", origin);
+            w.WriteNumber("ms", FetchMilliseconds);
+            w.WriteNumber("max", FetchBytes);
+        });
+        return """
+            (() => {
+              const A = __ARGS__;
+              if (location.origin !== A.origin) return JSON.stringify({ w: 'moved' });
+              const F = globalThis.__neonFetch;
+              if (F && F.id === A.id) return JSON.stringify({ p: true });
+              const stop = new AbortController(), S = globalThis.__neonFetch = { id: A.id, seen: Date.now(), out: null };
+              let late = false, barred = false;
+              const csp = e => { if ((e.effectiveDirective || '') === 'connect-src') barred = true; };
+              document.addEventListener('securitypolicyviolation', csp);
+              const watch = setInterval(() => { if (Date.now() - S.seen > 3000) stop.abort(); }, 500);
+              const clock = setTimeout(() => { late = true; stop.abort(); }, A.ms);
+              const text = t => /^\s*(text\/|application\/([\w.-]+\+)?(json|xml|javascript|x-javascript|ecmascript|x-ndjson|ndjson|jsonl|graphql|yaml|x-yaml|x-www-form-urlencoded)\s*(;|$))/i.test(t);
+              (async () => {
+                const r = await fetch(A.url, { method: 'GET', mode: 'same-origin', credentials: 'same-origin', redirect: 'follow', signal: stop.signal });
+                const o = { s: r.status, t: r.headers.get('content-type') || '', u: r.url };
+                if (r.status === 204 || r.status === 205 || !r.body) return { ...o, b: '' };
+                if (!text(o.t)) { stop.abort(); return { ...o, w: 'type' }; }
+                const parts = [], reader = r.body.getReader();
+                let size = 0, cut = false;
+                for (;;) {
+                  const { done, value } = await reader.read();
+                  if (done) break;
+                  const room = A.max - size;
+                  parts.push(value.length > room ? value.subarray(0, room) : value);
+                  size += Math.min(value.length, room);
+                  if (value.length > room) { cut = true; reader.cancel().catch(() => {}); break; }
+                }
+                const all = new Uint8Array(size);
+                let at = 0;
+                for (const p of parts) { all.set(p, at); at += p.length; }
+                const named = /charset\s*=\s*"?([\w-]+)/i.exec(o.t);
+                let read;
+                try { read = new TextDecoder(named ? named[1] : 'utf-8'); } catch { read = new TextDecoder(); }
+                return { ...o, b: read.decode(all), c: cut };
+              })().catch(() => ({ w: late ? 'late' : barred ? 'barred' : 'failed' })).then(async o => {
+                if (o.w === 'failed') { await new Promise(go => setTimeout(go, 50)); if (barred) o.w = 'barred'; }
+                clearInterval(watch); clearTimeout(clock); document.removeEventListener('securitypolicyviolation', csp);
+                S.out = JSON.stringify(o);
+              });
+              return JSON.stringify({ p: true });
+            })()
+            """.Replace("__ARGS__", args, StringComparison.Ordinal);
+    }
+
+    /// <summary>The answer of read <paramref name="id"/> once it is in, taken: pending until then, gone with the page.</summary>
+    public static string FetchTake(int id) =>
+        "(() => { const S = globalThis.__neonFetch; if (!S || S.id !== " + id.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        + ") return JSON.stringify({ w: 'gone' }); S.seen = Date.now(); if (S.out === null) return JSON.stringify({ p: true }); const o = S.out; S.out = JSON.stringify({ w: 'gone' }); return o; })()";
 
     private static string Build(string body, Action<Utf8JsonWriter> args)
     {

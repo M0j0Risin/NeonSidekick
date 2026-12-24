@@ -39,9 +39,10 @@ internal sealed partial class ChatScreen
     /// before they count (<see cref="WebAskHandle.TryClaim"/>): a web answer claims, then cancels the pane — which answers Deny, No or Refine
     /// when cancelled, an answer that must never count — and the pane's own answer counts only when its claim wins. A pane closed with no
     /// answer (the turn's end, the pane-close signal) is the pane's answer as before; no watcher is never asked, the web ask withdrawn.
-    /// Under a web answer the transcript says so and the log names the address. <paramref name="failure"/> is the pane's own failure line.
+    /// Under a web answer the transcript says so and the log names the address. <paramref name="failure"/> is the pane's own failure line;
+    /// <paramref name="logTitle"/> stands for the spec's title in the log.
     /// </summary>
-    private async Task<AskOutcome<T>> AskBothAsync<T>(WebAskSpec spec, Func<CancellationToken, Task<T>> pane, Func<WebAnswerRequest, T> fromWeb, string failure, CancellationToken turnToken, bool noticeAnswer = true)
+    private async Task<AskOutcome<T>> AskBothAsync<T>(WebAskSpec spec, Func<CancellationToken, Task<T>> pane, Func<WebAnswerRequest, T> fromWeb, string failure, CancellationToken turnToken, bool noticeAnswer = true, string? logTitle = null)
     {
         using var asking = Llm.ToolSpan.Current?.Asking();   // the wait comes off the running tool's time (2026-11-02, the review)
         var handle = _webUi.Asks.Open(spec);
@@ -108,7 +109,7 @@ internal sealed partial class ChatScreen
             var answer = await handle.Answered.ConfigureAwait(false);
             VoiceSession.SafeCancel(paneCts);
             string said = handle.Describe(answer);
-            DiagnosticLog.Info(WebUiCategory, WebUiText.AnsweredLogLine(spec.Title, said, handle.Remote));
+            DiagnosticLog.Info(WebUiCategory, WebUiText.AnsweredLogLine(logTitle ?? spec.Title, said, handle.Remote));
             if (noticeAnswer)
             {
                 _transcript.Notice(WebUiText.AnsweredNotice(said));
@@ -125,9 +126,9 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// A yes/no question (a Docker change, a Home Assistant call, a print, the shopping list's clear, an advisor's confirm) on the PC's pane
     /// (<see cref="SettingsMenu.ConfirmAsync"/>: the cursor on No, ESC a no) and the page at once. Null (never asked) without the pane or a
-    /// watcher to run it; no answer is a no.
+    /// watcher to run it; no answer is a no. <paramref name="logTitle"/> (2026-12-23) stands for the question in the log when it holds words that stay out of it.
     /// </summary>
-    private async Task<bool?> ConfirmBothAsync(string question, string failure, CancellationToken turnToken)
+    private async Task<bool?> ConfirmBothAsync(string question, string failure, CancellationToken turnToken, string? logTitle = null)
     {
         if (!_pane.Enabled)
         {
@@ -135,7 +136,7 @@ internal sealed partial class ChatScreen
         }
 
         var spec = ConfirmSpec(question);
-        var outcome = await AskBothAsync<bool?>(spec, async token => await _menu.ConfirmAsync(question, token).ConfigureAwait(false), a => a.Choice == "yes", failure, turnToken).ConfigureAwait(false);
+        var outcome = await AskBothAsync<bool?>(spec, async token => await _menu.ConfirmAsync(question, token).ConfigureAwait(false), a => a.Choice == "yes", failure, turnToken, logTitle: logTitle).ConfigureAwait(false);
         return outcome.NeverAsked ? null : outcome.Value ?? false;
     }
 
@@ -154,10 +155,10 @@ internal sealed partial class ChatScreen
     /// <see cref="AllowBothAsync"/> before its fold (2026-11-20, the mcp-ask review's #48): <see cref="AskOutcome{T}.NeverAsked"/> apart from a
     /// pane shown with no answer, which <see cref="AllowWithSessionAsync"/> counts as a Deny. The camera and the screen keep the fold's null.
     /// </summary>
-    private Task<AskOutcome<CameraAllow?>> AllowBothOutcomeAsync(string title, string prompt, IReadOnlyList<string>? whole, Func<CancellationToken, Task<CameraAllow?>> pane, CancellationToken turnToken)
+    private Task<AskOutcome<CameraAllow?>> AllowBothOutcomeAsync(string title, string prompt, IReadOnlyList<string>? whole, Func<CancellationToken, Task<CameraAllow?>> pane, CancellationToken turnToken, AllowRows? rows = null)
     {
         var spec = new WebAskSpec("allow", title,
-            [new WebChoice("deny", CameraText.DenyRow), new WebChoice("once", CameraText.AllowOnceRow), new WebChoice("session", CameraText.AllowSessionRow)],
+            [new WebChoice("deny", CameraText.DenyRow), new WebChoice("once", rows?.Once ?? CameraText.AllowOnceRow), new WebChoice("session", rows?.Session ?? CameraText.AllowSessionRow)],
             Body: prompt, Lines: whole);
         return AskBothAsync(spec, pane, a => a.Choice switch
         {
@@ -173,8 +174,9 @@ internal sealed partial class ChatScreen
     /// <see cref="AllowSession.HeldEarlier"/>; else the allow pane at the PC and on the page, <paramref name="whole"/> behind the PC's View
     /// and whole on the page; "Allow for this session" adds the key. Without a pane, <see cref="AllowSession.NeverAsked"/>. The turn's stop
     /// throws through, as before; only the MCP gate makes it a Deny (#23). <paramref name="allowed"/> is its own lock.
+    /// <paramref name="rows"/> (2026-12-23) words the two allows for this question alone.
     /// </summary>
-    private async Task<AllowSession> AllowWithSessionAsync(HashSet<string> allowed, string key, string title, string caption, IReadOnlyList<string>? whole, CancellationToken turnToken)
+    private async Task<AllowSession> AllowWithSessionAsync(HashSet<string> allowed, string key, string title, string caption, IReadOnlyList<string>? whole, CancellationToken turnToken, AllowRows? rows = null)
     {
         if (!_pane.Enabled)
         {
@@ -189,7 +191,7 @@ internal sealed partial class ChatScreen
             }
         }
 
-        var outcome = await AllowBothOutcomeAsync(title, caption, whole, token => _cameraMenu.AllowAsync(caption, token, title, whole is null ? null : title, whole), turnToken).ConfigureAwait(false);
+        var outcome = await AllowBothOutcomeAsync(title, caption, whole, token => _cameraMenu.AllowAsync(caption, token, title, whole is null ? null : title, whole, rows), turnToken, rows).ConfigureAwait(false);
         if (outcome.NeverAsked)
         {
             return AllowSession.NeverAsked;

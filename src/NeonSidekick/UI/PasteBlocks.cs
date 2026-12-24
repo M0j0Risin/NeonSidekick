@@ -9,12 +9,13 @@ namespace NeonSidekick.UI;
 /// short enough (<see cref="Collapses"/>: at most <see cref="InlineMaxLines"/> lines and
 /// <see cref="InlineMaxChars"/> characters) lands on the line as text; a longer one is kept here
 /// and the draft holds one <em>token</em> for it — a private-use character, <c>U+E000</c> + the
-/// block's index — that the line shows as its <see cref="Label"/> (<c>[Pasted text #1 +49 lines]</c>,
-/// the Claude Code wording), moves over as one element, deletes as one, and expands into the block
+/// block's index — that the line shows as its <see cref="Label"/> (<c>[📋 #1 +49 lines]</c>,
+/// Claude Code's <c>[Pasted text #1 +49 lines]</c> until 2026-12-23), moves over as one element, deletes as one, and expands into the block
 /// when the line is sent. An image (a dropped file's path, <see cref="ImageFile.TryPastedPath"/>)
-/// is a token of the same kind drawn as <see cref="ImageLabel"/> (<c>[Image #1]</c>, numbered on its
-/// own); it expands into that label — the text the model reads names the picture — while the
-/// picture itself goes beside the text (<see cref="ImagesIn"/>). Tokens survive in the session
+/// is a token of the same kind drawn as <see cref="DrawnImageLabel"/> (<c>[🖼️ #1]</c>, numbered on its
+/// own); it expands into <see cref="ImageLabel"/> (<c>[Image #1]</c>) — the text the model reads names the picture — while the
+/// picture itself goes beside the text (<see cref="ImagesIn"/>). <b>Drawn and sent differ</b> since 2026-12-23 (the user's ask: a glyph is
+/// shorter, and tells the kinds apart at a glance): what the model is sent, sessions store and commands read keeps the words. Tokens survive in the session
 /// history (Up recalls one; its block is still here), so the store lives as long as the
 /// <see cref="InputLine"/>. A private-use character that is pasted or typed is never read as
 /// a token: the line keeps it as a <em>literal</em> token of its own (<see cref="Literal"/>, 2026-10-04, the user's report:
@@ -38,6 +39,11 @@ public sealed partial class PasteBlocks
 
     /// <summary>The most lines of a block the transcript shows under the sent line; 0 = the label alone.</summary>
     public const int MaxPreviewLines = 200;
+
+    /// <summary>What a pasted picture, an attached PDF and a pasted text wear in their drawn labels (2026-12-23, the user's pick).</summary>
+    public const string PictureGlyph = "🖼️";
+    public const string DocumentGlyph = "📄";
+    public const string TextGlyph = "📋";
 
     private const char FirstToken = '';
     private const char LastToken = '';
@@ -124,12 +130,29 @@ public sealed partial class PasteBlocks
         int lines = Lines(block);
         // One long line (2026-10-04, the UI review): "+1 line" said nothing of its size; its characters do.
         return lines == 1
-            ? $"[Pasted text #{number} · {block.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)} chars]"
-            : $"[Pasted text #{number} +{lines} lines]";
+            ? $"[{TextGlyph} #{number} · {block.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)} chars]"
+            : $"[{TextGlyph} #{number} +{lines} lines]";
     }
 
-    /// <summary>The label an image token is drawn as, and what it expands to. Pinned.</summary>
+    /// <summary>What an image token expands to: the words the model, a session and a command read. Drawn as <see cref="DrawnImageLabel"/>. Pinned.</summary>
     public static string ImageLabel(int number) => $"[Image #{N(number)}]";
+
+    /// <summary>The label an image token is drawn as (2026-12-23): on the draft line, the sent line and the queue. Pinned.</summary>
+    public static string DrawnImageLabel(int number) => $"[{PictureGlyph} #{N(number)}]";
+
+    /// <summary>The label an attached PDF is drawn as (2026-12-23); <see cref="Pdf.PdfText.DocumentLabel"/> is its words. No name: a phone's PDF before it has a file. Pinned.</summary>
+    public static string DrawnDocumentLabel(int number, string name = "") => $"[{DocumentGlyph} #{N(number)}{(name.Length == 0 ? "" : " " + name)}]";
+
+    /// <summary>
+    /// A sent message's text as its line was drawn (2026-12-23): its files' paths gone (<see cref="WithoutSavedPaths"/>) and each picture's and
+    /// PDF's words as the glyph form, for a redraw (a theme change, <c>/rewind</c>, a restored session), which has only the stored words. Pure.
+    /// </summary>
+    public static string Drawn(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return AttachmentLabelPattern().Replace(WithoutSavedPaths(text), m =>
+            m.Groups["image"] is { Success: true } image ? $"[{PictureGlyph} #{image.Value}]" : $"[{DocumentGlyph} #{m.Groups["pdf"].Value}]");
+    }
 
     private static string N(int number) => number.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
@@ -256,7 +279,7 @@ public sealed partial class PasteBlocks
 
     /// <summary>
     /// Keeps an attached PDF (2026-10-14, the PDF plan's phase 3: <paramref name="document"/>, an attachment of <see cref="PdfFile.MediaType"/>
-    /// with its read under way) and returns its token: drawn as <see cref="Pdf.PdfText.DocumentLabel"/> (<c>[PDF #1 report.pdf]</c>), numbered
+    /// with its read under way) and returns its token: drawn as <see cref="DrawnDocumentLabel"/> (<c>[📄 #1 report.pdf]</c>), sent as <see cref="Pdf.PdfText.DocumentLabel"/>, numbered
     /// on its own so the pictures' <c>[Image #N]</c> keep theirs.
     /// </summary>
     public char AddDocument(ImageAttachment document)
@@ -367,14 +390,14 @@ public sealed partial class PasteBlocks
 
     /// <summary>
     /// The label a saved clipboard picture carries in the sent text (2026-10-09, the user's pick): <c>[Image #1, saved as C:\…\pasted-…png]</c>,
-    /// so the model can hand the file to its picture tools. The transcript's line keeps <see cref="ImageLabel"/>. Pinned.
+    /// so the model can hand the file to its picture tools. The transcript's line keeps <see cref="DrawnImageLabel"/>. Pinned.
     /// </summary>
     public static string SavedLabel(int number, string path) => $"[Image #{N(number)}, saved as {path}]";
 
     /// <summary>
     /// The label a picture attached from a file carries in the sent text (2026-11-23, the user's ask, from a failed set_splash_image):
     /// <c>[Image #1, from C:\…\cat.png]</c>, worded as an attached PDF's, so the model can hand the file to its tools. The transcript keeps
-    /// <see cref="ImageLabel"/>. Pinned.
+    /// <see cref="DrawnImageLabel"/>. Pinned.
     /// </summary>
     public static string FileLabel(int number, string path) => $"[Image #{N(number)}, from {path}]";
 
@@ -444,7 +467,7 @@ public sealed partial class PasteBlocks
     }
 
     // A draft PDF label runs to its first ".pdf]", as SentDocumentPattern does.
-    [GeneratedRegex(@"\[Image #\d+\]|\[PDF #\d+ [^\r\n]*?\.pdf\]", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\[Image #(?<image>\d+)\]|\[PDF #(?<pdf>\d+ [^\r\n]*?\.pdf)\]", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex AttachmentLabelPattern();
 
     // The same with the one space or tab before it, which goes with the label ("a [Image #1] b" is "a b").
@@ -473,16 +496,20 @@ public sealed partial class PasteBlocks
     /// <summary>The text a token stands for (an image token's is its label, a PDF's its label too); null for a character that is not one of this store's tokens.</summary>
     public string? BlockOf(char c) => TryIndex(c, out int i) ? _blocks[i].Glyph is { } glyph ? glyph.ToString() : _blocks[i].Text ?? AttachmentLabel(_blocks[i]) : null;
 
-    /// <summary>An attachment's label: a picture's <see cref="ImageLabel"/>, a PDF's <see cref="Pdf.PdfText.DocumentLabel"/>.</summary>
+    /// <summary>An attachment's words: a picture's <see cref="ImageLabel"/>, a PDF's <see cref="Pdf.PdfText.DocumentLabel"/>.</summary>
     private static string AttachmentLabel(Block block) =>
         block.Image is { IsDocument: true } document ? Pdf.PdfText.DocumentLabel(block.Number, Path.GetFileName(document.Path)) : ImageLabel(block.Number);
+
+    /// <summary>An attachment as it is drawn (2026-12-23): <see cref="DrawnImageLabel"/> or <see cref="DrawnDocumentLabel"/>.</summary>
+    private static string DrawnAttachmentLabel(Block block) =>
+        block.Image is { IsDocument: true } document ? DrawnDocumentLabel(block.Number, Path.GetFileName(document.Path)) : DrawnImageLabel(block.Number);
 
     /// <summary>The image a token stands for; null for a text token or a character that is not one of this store's tokens.</summary>
     public ImageAttachment? ImageOf(char c) => TryIndex(c, out int i) ? _blocks[i].Image : null;
 
     /// <summary>The label a token is drawn as; null for a character that is not one of this store's tokens.</summary>
     public string? LabelOf(char c) =>
-        TryIndex(c, out int i) ? _blocks[i].Glyph is { } glyph ? glyph.ToString() : _blocks[i].Text is { } text ? Label(_blocks[i].Number, text) : AttachmentLabel(_blocks[i]) : null;
+        TryIndex(c, out int i) ? _blocks[i].Glyph is { } glyph ? glyph.ToString() : _blocks[i].Text is { } text ? Label(_blocks[i].Number, text) : DrawnAttachmentLabel(_blocks[i]) : null;
 
     /// <summary>
     /// The draft with every token replaced by its label: the transcript's line. <paramref name="unbreakable"/>
@@ -499,7 +526,7 @@ public sealed partial class PasteBlocks
         return label.Replace(' ', ' ');
     }
 
-    /// <summary>The draft with every token replaced by its block (an image token by its label): the text that is sent.</summary>
+    /// <summary>The draft with every token replaced by its block (an image token by its words, <see cref="ImageLabel"/>): the text that is sent.</summary>
     public string Expand(string draft) => Replace(draft, BlockOf);
 
     /// <summary>The images the draft's tokens stand for, in the order they appear: what goes beside the text.</summary>

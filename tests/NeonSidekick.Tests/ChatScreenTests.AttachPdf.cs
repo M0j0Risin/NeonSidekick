@@ -94,7 +94,7 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains("  ✗ " + PdfText.NoTextForThisServer("scan.pdf"), output);
-        Assert.Contains(PdfText.DocumentLabel(1, "scan.pdf"), output);   // the draft back, its token drawn
+        Assert.Contains(PasteBlocks.DrawnDocumentLabel(1, "scan.pdf"), output);   // the draft back, its token drawn
         Assert.Empty(_chat.Requests);
     }
 
@@ -127,7 +127,7 @@ public partial class ChatScreenTests
         string output = await RunAsync(input);
 
         Assert.Contains(file, output);
-        Assert.DoesNotContain("[PDF #", output);
+        Assert.DoesNotContain("[" + PasteBlocks.DocumentGlyph, output);
         Assert.Empty(_browser.PdfReads);
     }
 

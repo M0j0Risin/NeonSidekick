@@ -57,6 +57,39 @@ public sealed class BrowserToolbarTests
         Assert.True(layout.Open.Right > 200);   // Go and Open run off rather than the box shrinking to nothing
     }
 
+    /// <summary>
+    /// Take over (2026-12-23): at the right end while the model drives, the address box giving up the room; in a window too narrow for all of it the
+    /// button stays whole and wins the click, since it is what stops the model.
+    /// </summary>
+    [Fact]
+    public void Layout_WithTakeOver_GivesItTheRightEnd_AndNeverLosesIt()
+    {
+        var plain = BrowserToolbar.Layout(800, 96);
+        Assert.Equal(default, plain.TakeOver);
+        Assert.Null(plain.HitTest(0, 0));
+
+        var driven = BrowserToolbar.Layout(800, 96, 90);
+        Assert.Equal(new BarRect(706, 6, 796, 34), driven.TakeOver);
+        Assert.Equal(696, driven.Open.Right);
+        Assert.Equal(plain.Field.Width - 100, driven.Field.Width);
+        Assert.Equal(plain.Links, driven.Links);
+        Assert.Equal(BrowserToolItem.TakeOver, driven.HitTest(750, 20));
+        Assert.Equal(BrowserToolItem.Open, driven.HitTest(driven.Open.Left, 20));
+
+        foreach (int width in new[] { 200, 300, 400 })
+        {
+            var narrow = BrowserToolbar.Layout(width, 96, 90);
+            Assert.Equal((width - 94, width - 4), (narrow.TakeOver.Left, narrow.TakeOver.Right));
+            Assert.Equal(BrowserToolItem.TakeOver, narrow.HitTest(narrow.TakeOver.Left + 1, 20));
+            Assert.True(narrow.EditFor(16).Width >= 0);
+        }
+
+        Assert.Equal((4, 46), (BrowserToolbar.Layout(50, 96, 90).TakeOver.Left, BrowserToolbar.Layout(50, 96, 90).TakeOver.Right));
+        Assert.False(BrowserBarState.Initial.Enabled(BrowserToolItem.TakeOver));
+        Assert.True((BrowserBarState.Initial with { Driven = true }).Enabled(BrowserToolItem.TakeOver));
+        Assert.Equal(BrowserText.TakeOverTip, OnHttps.Name(BrowserToolItem.TakeOver));
+    }
+
     [Fact]
     public void HitTest_FindsEachButton_AndNothingInAGapTheFieldOrBelow()
     {

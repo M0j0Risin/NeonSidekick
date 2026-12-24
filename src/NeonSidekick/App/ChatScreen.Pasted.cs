@@ -23,7 +23,7 @@ internal sealed partial class ChatScreen
 {
     /// <summary>The warning when a pasted picture could not be saved: it is sent all the same, with no path. Pinned.</summary>
     public static string PastedNotSavedWarning(int number, string why) =>
-        $"{PasteBlocks.ImageLabel(number)} was not saved ({why}); it is sent without a file.";
+        $"{PasteBlocks.DrawnImageLabel(number)} was not saved ({why}); it is sent without a file.";
 
     /// <summary>
     /// <paramref name="text"/> and <paramref name="images"/> with each clipboard picture among them saved (<see cref="SavePasted"/>): the

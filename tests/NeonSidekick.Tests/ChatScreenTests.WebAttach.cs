@@ -56,8 +56,8 @@ public partial class ChatScreenTests
         Assert.Equal(PasteBlocks.SavedLabel(1, saved) + " what's this?", sent.Text);
         var part = Assert.Single(sent.Contents.OfType<DataContent>());
         Assert.False(ImageFixtures.HasGps(part.Data.ToArray()));
-        Assert.Contains("[Image #1] what's this?", output);
-        Assert.Contains(Web.Feed.Snapshot(m => m), e => e.Kind == "user" && e.Text == "[Image #1] what's this?");
+        Assert.Contains("[🖼️ #1] what's this?", output);
+        Assert.Contains(Web.Feed.Snapshot(m => m), e => e.Kind == "user" && e.Text == "[🖼️ #1] what's this?");
         Assert.DoesNotContain(Web.Feed.Snapshot(m => m), e => e.Text.Contains(saved, StringComparison.OrdinalIgnoreCase));
         Assert.Empty(Web.ChipsOf(AttachingPage));
     }
@@ -95,7 +95,7 @@ public partial class ChatScreenTests
         var sent = _chat.Requests[0].Last(m => m.Role == ChatRole.User);
         Assert.Equal(PdfText.DocumentSentLabel(1, saved) + " read it", sent.Text);
         Assert.Contains("The warranty lasts two years.", ConversationHistory.DocumentText(Assert.Single(sent.Contents.OfType<DataContent>()))!, StringComparison.Ordinal);
-        Assert.Contains(PdfText.DocumentLabel(1, Path.GetFileName(saved)) + " read it", output);
+        Assert.Contains(PasteBlocks.DrawnDocumentLabel(1, Path.GetFileName(saved)) + " read it", output);
     }
 
     /// <summary>A save the folder refuses: the picture goes unnamed, the PDF is left off; the PC's warnings name why, the page's words no PC path.</summary>
@@ -120,8 +120,8 @@ public partial class ChatScreenTests
         var sent = _chat.Requests[0].Last(m => m.Role == ChatRole.User);
         Assert.Equal("[Image #1] both", sent.Text);
         Assert.Single(sent.Contents.OfType<DataContent>());
-        Assert.Contains("[Image #1] was not saved (", output);
-        Assert.Contains("[PDF #2] from the phone was not saved (", output);
+        Assert.Contains("[🖼️ #1] was not saved (", output);
+        Assert.Contains("[📄 #2] from the phone was not saved (", output);
         var said = new List<string>();
         while (page!.Reader.TryRead(out var item))
         {

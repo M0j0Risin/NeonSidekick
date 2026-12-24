@@ -52,7 +52,7 @@ public partial class ChatScreenTests
     public async Task Session_Export_OfAMissingId_OrABadWord_WritesNothing()
     {
         _settings.Update(d => d.TtsOutput = false);
-        StepsWhenIdle(Line("/sessions export 99"), Line("/sessions export 99 pdf"), Line("/exit"));
+        StepsWhenIdle(Line("/sessions export 99"), Line("/sessions export 99 txt"), Line("/exit"));
 
         string output = await RunAsync();
 
@@ -70,6 +70,45 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains(ChatScreen.SessionNoneYetNotice, output);
+    }
+
+    /// <summary><c>/export</c> (2026-12-23) is <c>/sessions export</c> of the conversation on screen: Markdown alone, a format by its word, no id.</summary>
+    [Fact]
+    public async Task Export_WritesTheConversationOnScreen_AndTakesNoId()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _chat.EnqueueText("Hello.");
+        StepsWhenIdle(Line("/export"), Line("hi"), Line("/export"), Line("/export HTML"), Line("/export docx"), Line("/export 1"), Line("/export md now"), Line("/exit"));
+
+        string output = await RunAsync();
+
+        string stem = ExportStem(1);
+        Assert.Contains(ChatScreen.SessionNoneYetNotice, output);
+        Assert.Contains(SessionText.ExportedNotice(1, stem + ".md"), output);
+        Assert.Contains(SessionText.ExportedNotice(1, stem + ".html"), output);
+        Assert.Contains(SessionText.ExportedNotice(1, stem + ".docx"), output);
+        Assert.Equal(2, CountOf(output, ChatScreen.ExportUsageError));
+        Assert.Equal([stem + ".docx", stem + ".html", stem + ".md"], Directory.EnumerateFileSystemEntries(ExportsFolder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>A PDF (2026-12-23) with no browser says which formats need none; with one it is the browser's print, from a page that is gone after.</summary>
+    [Fact]
+    public async Task Export_Pdf_NeedsABrowser()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _chat.EnqueueText("Hello.");
+        StepsWhenIdle(Line("hi"), Line("/export pdf"),
+            input => { _browser.Executable = OperatingSystem.IsWindows() ? @"C:\Edge\msedge.exe" : "/Applications/Edge"; PushLine(input, "/export pdf"); },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        string stem = ExportStem(1);
+        Assert.Contains("Exporting a PDF needs Edge, Chrome", output);
+        Assert.Contains(SessionText.ExportedNotice(1, stem + ".pdf"), output);
+        Assert.Equal(_browser.PdfBytes, File.ReadAllBytes(Path.Combine(ExportsFolder, stem + ".pdf")));
+        Assert.Contains("<p>Hello.</p>", Assert.Single(_browser.PdfPages));
+        Assert.False(File.Exists(_browser.PdfRuns[0].Page.LocalPath));
     }
 
     /// <summary>With <c>Session logging</c> off nothing on screen is saved, so a bare export says so; a stored one by its id still exports.</summary>

@@ -123,6 +123,7 @@ The [Browser window](INTERFACE.md#the-browser-window) does what it does on Windo
 * **Downloads** go to ~/Downloads under a free name (a bar button shows them), quarantined as Safari's are. The first download or upload may make macOS ask whether your terminal may use Downloads, Documents or Desktop.
 * **What it lacks:** saved passwords, form autofill, passkeys and security keys (password or code sign-ins work), location, web notifications and developer tools.
 * **Tracking prevention:** as in Safari, third-party cookies are blocked, so a sign-in that needs them fails.
+* **Driven by the model:** `browser_log` shows only uncaught errors and each request's address, status and size, and there is no `browser_response`.
 * **A covered or minimized window** still draws, and a bot check driven from the Web UI still passes; its page's timers run slowly, as in Safari.
 
 ## Shell isolation
@@ -192,7 +193,7 @@ kgetcred MSSQLSvc/sqlhost.test.example.edu:1451@TEST.EXAMPLE.EDU             # a
 Not yet tried on a Mac:
 * **`/update` from a real release:** the install, a second copy waiting, and whether the Web UI's firewall question comes back.
 * **A bot check with the screen locked** (covered or minimized works, [above](#the-browser-window-on-a-mac)).
-* **The model driving the Browser window** (*Web › Browser open* `browser-control`): its reads, clicks, typing and keys, whether typing reaches a window that isn't in front, and the network mode's hold on a page's frames.
+* **The model driving the Browser window** (*Web › Browser open* `browser-control`): its reads, clicks, typing and keys, whether typing reaches a window that isn't in front, and the network mode's hold on a page's frames. Also the glow and rings, **Take over**, `browser_log` and `browser_fetch`.
 * **Event logs under a standard account, or from a terminal without Full Disk Access.**
 * **A private conversation's copies** skipped by a clipboard manager (they're marked concealed and transient).
 * **Whether the unified log would follow links inside a `.logarchive`** (the app refuses one), and skipping install.log's lines from a reset clock on a real log.

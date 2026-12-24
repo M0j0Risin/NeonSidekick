@@ -619,7 +619,7 @@ public partial class ChatScreenTests
         bool attached = false;
         bool back = false;
 
-        await RunAsync(PaneScript(() => back |= attached && WebPaneUp && Output.Contains("[Image #1]", StringComparison.Ordinal),
+        await RunAsync(PaneScript(() => back |= attached && WebPaneUp && Output.Contains("[🖼️ #1]", StringComparison.Ordinal),
             OpenThePane,
             new(PaneAfter(0), _ => { attached = true; _running!.AttachPicture(picture); }),
             new(() => AtTheLine, i => PushLine(i, "what is it?")),   // the line shows the picture as one token; its label comes with the sent message

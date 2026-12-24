@@ -527,7 +527,7 @@ public sealed class ShellCommandsTests : IDisposable
 
     /// <summary>
     /// Isolation and its network open the body (2026-12-04, the user's ask: a long working folder pushed them out of the heading): an
-    /// <c>Isolation</c> row wearing the toolbar's glyph, 🫧 on, 🦋 off, then a <c>Network</c> row while it is on, both at the status block's label
+    /// <c>Isolation</c> row whose label wears the toolbar's glyph, 🫧 on, 🦋 off, then a <c>Network</c> row while it is on, both at the status block's label
     /// column and before the container.
     /// </summary>
     [Fact]
@@ -539,16 +539,16 @@ public sealed class ShellCommandsTests : IDisposable
             Status(), "1 MB", null, null, [new ShellDoctorTool("powershell", null)], null, null)).Lines;
 
         // One row (2026-12-04, the user's ask): the network joins it.
-        Assert.Equal(indent + NeonSidekick.UI.TextCells.Cell(ShellText.IsolationLabel, cells) + ShellText.DoctorIsolation(true, IsolationNetwork.Both), on[0].Plain);
+        Assert.Equal(indent + NeonSidekick.UI.TextCells.Cell(ShellText.IsolationLabel(true), cells) + ShellText.DoctorIsolation(true, IsolationNetwork.Both), on[0].Plain);
         Assert.EndsWith(ShellText.Separator + "🌉", on[0].Plain, StringComparison.Ordinal);
         Assert.StartsWith(indent + ShellText.ContainerLabel, on[1].Plain, StringComparison.Ordinal);
         Assert.DoesNotContain(on, line => line.Plain.TrimStart().StartsWith(ShellText.NetworkLabel, StringComparison.Ordinal));
 
         // The network's glyphs alone (2026-12-04, the user's layout), as the Police row lists its jurisdiction's; both's one 🌉 (2026-12-09).
-        Assert.Equal("🫧 isolated · 🧱", ShellText.DoctorIsolation(true, IsolationNetwork.None));
-        Assert.Equal("🫧 isolated · 🌍", ShellText.DoctorIsolation(true, IsolationNetwork.Internet));
-        Assert.Equal("🫧 isolated · 🏡", ShellText.DoctorIsolation(true, IsolationNetwork.Lan));
-        Assert.Equal("🫧 isolated · 🌉", ShellText.DoctorIsolation(true, IsolationNetwork.Both));
+        Assert.Equal("isolated · 🧱", ShellText.DoctorIsolation(true, IsolationNetwork.None));
+        Assert.Equal("isolated · 🌍", ShellText.DoctorIsolation(true, IsolationNetwork.Internet));
+        Assert.Equal("isolated · 🏡", ShellText.DoctorIsolation(true, IsolationNetwork.Lan));
+        Assert.Equal("isolated · 🌉", ShellText.DoctorIsolation(true, IsolationNetwork.Both));
         // both wears one glyph, 🌉 (2026-12-09, Item #12), two cells as the others, so the picker's column is two cells.
         Assert.Equal("🌉 both", IsolationNetworks.Shown(IsolationNetwork.Both));
         Assert.Equal(2, NeonSidekick.UI.TextCells.Width("🌉"));
@@ -561,11 +561,15 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(indent + NeonSidekick.UI.TextCells.Cell(ShellText.PoliceLabel, cells) + "👮 patrol · 🚧", policed[1].Plain);
         Assert.StartsWith(indent + ShellText.ContainerLabel, policed[2].Plain, StringComparison.Ordinal);
         Assert.DoesNotContain(on, line => line.Plain.Contains(ShellText.PoliceLabel, StringComparison.Ordinal));
-        Assert.Equal("🦋 unisolated", ShellText.DoctorIsolation(false, IsolationNetwork.Both));
+        Assert.Equal("unisolated", ShellText.DoctorIsolation(false, IsolationNetwork.Both));
 
         var off = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, false, IsolationNetwork.Both,
             Status(), "1 MB", null, null, [new ShellDoctorTool("powershell", null)], null, ShellText.DoctorProbesSkipped)).Lines;
-        Assert.EndsWith("🦋 unisolated", off[0].Plain, StringComparison.Ordinal);
+        Assert.Equal(indent + NeonSidekick.UI.TextCells.Cell(ShellText.IsolationLabel(false), cells) + "unisolated", off[0].Plain);
+
+        // The label wears the state (2026-12-23, the user's ask: 🫧 is isolation's only glyph), the same width either way.
+        Assert.Equal(("🫧 Isolation", "🦋 Isolation"), (ShellText.IsolationLabel(true), ShellText.IsolationLabel(false)));
+        Assert.Equal(NeonSidekick.UI.TextCells.Width(ShellText.IsolationLabel(true)), NeonSidekick.UI.TextCells.Width(ShellText.IsolationLabel(false)));
         Assert.StartsWith(indent + ShellText.ContainerLabel, off[1].Plain, StringComparison.Ordinal);
         Assert.DoesNotContain(off, line => line.Plain.Contains(ShellText.NetworkLabel, StringComparison.Ordinal));
 
@@ -747,7 +751,7 @@ public sealed class ShellCommandsTests : IDisposable
         }
 
         // A row that copies nothing starts in the ⧉ column (2026-12-04, the user's pick: "all flush"; under the paths' text until then): npm's
-        // "not found", the probe's detail, the Isolation row's glyph and a holder's pid.
+        // "not found", the probe's detail, the Isolation row's words and a holder's pid.
         int glyphColumn = GlyphColumn(Drawn(pathRows[0], width));
         int pathColumn = glyphColumn + 2;
         int StartOf(string drawn, string text) => NeonSidekick.UI.TextCells.Width(drawn[..drawn.IndexOf(text, StringComparison.Ordinal)]);
@@ -755,7 +759,7 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(glyphColumn, StartOf(npm, ShellText.DoctorNotFound));
         string probe = Drawn(report.Lines.Single(line => line.Plain.Contains("refused", StringComparison.Ordinal)), width);
         Assert.Equal(glyphColumn, StartOf(probe, "refused"));
-        Assert.Equal(glyphColumn, StartOf(Drawn(report.Lines[0], width), NeonSidekick.UI.ScreenPane.IsolationGlyph));
+        Assert.Equal(glyphColumn, StartOf(Drawn(report.Lines[0], width), ShellText.IsolatedWord));
         string holder = Drawn(report.Lines.Single(line => line.Plain.Contains(ShellText.HolderPid(7), StringComparison.Ordinal)), width);
         Assert.Equal(glyphColumn, StartOf(holder, ShellText.HolderPid(7)));
 

@@ -40,7 +40,7 @@ public sealed class NeonAdvisorTool : AIFunction
     public static IReadOnlySet<string> Excluded => s_excluded ??= new HashSet<string>(
         [ToolName, AskUserTool.ToolName, CameraCaptureTool.ToolName, ScreenCaptureTool.ToolName, ScreenListTool.ToolName,
          // The driven Browser window's reads (2026-12-09, the twinkling-stream plan's Item #1): the page, often signed in, would go to the advisor's provider.
-         BrowserReadTool.ToolName, BrowserScreenshotTool.ToolName, BrowserScrollTool.ToolName,
+         BrowserReadTool.ToolName, BrowserScreenshotTool.ToolName, BrowserScrollTool.ToolName, BrowserLogTool.ToolName, BrowserResponseTool.ToolName,
          // Every database tool (2026-10-24, the database review's J1, decision DB4): its rows would go to the advisor's provider.
          .. App.ChatScreen.DatabaseToolNames,
          // A home camera's picture (2026-10-27, ha_camera): it would go to the advisor's provider too, DB4's reasoning.

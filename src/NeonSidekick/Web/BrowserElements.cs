@@ -14,10 +14,20 @@ public sealed record BrowserElementList(
 
 /// <summary>An element found again for an act (<see cref="Viewer.BrowserScripts.Resolve"/>), or why not (<see cref="Why"/>: gone, changed).</summary>
 public sealed record BrowserTarget(bool Ok, string? Why, double X, double Y, bool InView, bool Covered, string Field, string Role, string Name, string Href, string Action, string Method, bool Disabled,
-    bool Submits = false);
+    bool Submits = false)
+{
+    /// <summary>The element's rectangle as fractions of the page's visible part (2026-12-23, the ring's); null when unread, as for a frame.</summary>
+    public Viewer.BrowserBox? Box { get; init; }
+}
 
 /// <summary>The driven page's state (<see cref="Viewer.BrowserScripts.State"/>), its DOM mark (<see cref="Dom"/>) for the settle.</summary>
 public sealed record BrowserPageState(string Url, string Title, string ReadyState, bool Gate, bool Ours, string Dom);
+
+/// <summary>
+/// What a read of the page's own site gave (2026-12-23, <see cref="Viewer.BrowserScripts.FetchStart"/>): still <paramref name="Pending"/>, or why
+/// there is none (<c>moved</c>, <c>gone</c>, <c>barred</c> by the site's policy, <c>type</c>, <c>late</c>, <c>failed</c>), or its text.
+/// </summary>
+public sealed record BrowserFetched(bool Pending, string? Why, int Status, string Type, string Url, string Body, bool Cut);
 
 /// <summary>The driven page's DOM (<see cref="Viewer.BrowserScripts.Html"/>).</summary>
 public sealed record BrowserPageHtml(string Url, string Title, string Html, bool Gate, bool Ours);
@@ -50,11 +60,39 @@ public static class BrowserElements
 
     public static BrowserTarget? ParseTarget(string? json) => Read(json, root => new BrowserTarget(
         Bool(root, "ok"), root.TryGetProperty("why", out var why) ? why.GetString() : null, Num(root, "x"), Num(root, "y"), Bool(root, "v"), Bool(root, "c"),
-        Str(root, "f"), Str(root, "r"), Str(root, "n"), Str(root, "h"), Str(root, "a"), Str(root, "m"), Bool(root, "d"), Bool(root, "s")));
+        Str(root, "f"), Str(root, "r"), Str(root, "n"), Str(root, "h"), Str(root, "a"), Str(root, "m"), Bool(root, "d"), Bool(root, "s")) { Box = Box(root) });
+
+    /// <summary>A Mac's record of the page (<see cref="Viewer.BrowserScripts.Record"/>): uncaught errors alone, and requests without a method or a body.</summary>
+    public static Viewer.BrowserRecordView? ParseRecord(string? json) => Read(json, root =>
+    {
+        var errors = new List<Viewer.BrowserMessage>();
+        if (root.TryGetProperty("e", out var e) && e.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in e.EnumerateArray())
+            {
+                errors.Add(new Viewer.BrowserMessage("uncaught", Str(item, "t"), Str(item, "u"), Int(item, "l")));
+            }
+        }
+
+        var requests = new List<Viewer.BrowserRequest>();
+        if (root.TryGetProperty("r", out var r) && r.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in r.EnumerateArray())
+            {
+                requests.Add(new Viewer.BrowserRequest(requests.Count + 1, "", Str(item, "u"), Str(item, "k")) { Status = Int(item, "s"), Size = Int(item, "z"), Done = true });
+            }
+        }
+
+        return new Viewer.BrowserRecordView(errors, requests, Bool(root, "d"), Console: false);
+    });
+
+    /// <summary>A read's answer (<see cref="Viewer.BrowserScripts.FetchTake"/>).</summary>
+    public static BrowserFetched? ParseFetched(string? json) => Read(json, root => new BrowserFetched(
+        Bool(root, "p"), root.TryGetProperty("w", out var why) ? why.GetString() : null, Int(root, "s"), Str(root, "t"), Str(root, "u"), Str(root, "b"), Bool(root, "c")));
 
     /// <summary>The focused element (<see cref="Viewer.BrowserScripts.Focused"/>) as a target with no place: Ok false when nothing has the focus.</summary>
     public static BrowserTarget? ParseFocus(string? json) => Read(json, root => new BrowserTarget(
-        Bool(root, "ok"), null, 0, 0, true, false, Str(root, "f"), Str(root, "r"), Str(root, "n"), "", Str(root, "a"), Str(root, "m"), false, Bool(root, "s")));
+        Bool(root, "ok"), null, 0, 0, true, false, Str(root, "f"), Str(root, "r"), Str(root, "n"), "", Str(root, "a"), Str(root, "m"), false, Bool(root, "s")) { Box = Box(root) });
 
     public static BrowserPageState? ParseState(string? json) => Read(json, root =>
         new BrowserPageState(Str(root, "u"), Str(root, "t"), Str(root, "r"), Bool(root, "g"), Bool(root, "o"), Str(root, "m")));
@@ -158,6 +196,25 @@ public static class BrowserElements
     }
 
     private static string Str(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+
+    private static Viewer.BrowserBox? Box(JsonElement e)
+    {
+        if (!e.TryGetProperty("b", out var b) || b.ValueKind != JsonValueKind.Array || b.GetArrayLength() != 4)
+        {
+            return null;
+        }
+
+        Span<double> sides = stackalloc double[4];
+        for (int i = 0; i < 4; i++)
+        {
+            if (b[i].ValueKind != JsonValueKind.Number || !b[i].TryGetDouble(out sides[i]) || !double.IsFinite(sides[i]))
+            {
+                return null;
+            }
+        }
+
+        return new Viewer.BrowserBox(sides[0], sides[1], sides[2], sides[3]);
+    }
 
     private static bool Bool(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 

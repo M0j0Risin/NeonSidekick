@@ -47,6 +47,24 @@ public sealed record BrowserDriveEvents(IReadOnlyList<string> Refused, int Downl
     public static BrowserDriveEvents None { get; } = new([], 0);
 }
 
+/// <summary>What the live test asks a driven window (2026-12-23): whether the glow and the ring show, and <i>Take over</i> as a click runs it.</summary>
+internal interface IBrowserGlowProbe
+{
+    Task<(bool Edge, bool Ring)> GlowShownAsync();
+
+    void TakeOverForTests();
+}
+
+/// <summary>How the user ended a drive (<see cref="IBrowserDriver.Stopped"/>, 2026-12-23).</summary>
+public enum BrowserDriveStop
+{
+    /// <summary>The bar's <i>Take over</i>: the page stays, the user's now.</summary>
+    TakenOver,
+
+    /// <summary>The window closed while the model drove it.</summary>
+    Closed,
+}
+
 /// <summary>
 /// The Browser window driven by the model's <c>browser_*</c> tools (2026-12-09, the twinkling-stream plan's Item #1): reads and screenshots of the
 /// page it shows, and trusted input into it. <see cref="Begin"/> marks the window driven — its title says so, the page's own loads go through the
@@ -108,4 +126,37 @@ public interface IBrowserDriver
 
     /// <summary>The drive over (the turn's end, the user's close): the window stays, the user's again.</summary>
     void End();
+
+    /// <summary>
+    /// What the model acts on, shown over the page (2026-12-23, the drive plan's Item #3): nothing is waited for, a failure is the log's alone, and a
+    /// page load clears it.
+    /// </summary>
+    void Mark(BrowserMark mark);
+
+    /// <summary>
+    /// The user ended the drive in the window: <i>Take over</i>, or its close (2026-12-23, Item #5). Raised on the window's thread, before any call
+    /// can see the drive gone, so a handler takes note and returns at once.
+    /// </summary>
+    event Action<BrowserDriveStop>? Stopped;
+
+    /// <summary>
+    /// The address the window shows while that is a page the user took over, or browsed on to from one (2026-12-23, Item #6): what they typed there may
+    /// be lost by an open over it. Null with none; read with no drive on.
+    /// </summary>
+    string? KeptPage { get; }
+
+    /// <summary>The page taken over is no longer kept: the user let the model use it, or open over it.</summary>
+    void ReleaseKept();
+
+    /// <summary>
+    /// The page's messages and requests recorded while driven (2026-12-23, Item #10), and with <paramref name="uncaught"/> the errors it never caught,
+    /// whose reading a page can notice; null when it didn't answer or the window has gone.
+    /// </summary>
+    Task<BrowserRecordView?> RecordAsync(bool uncaught, CancellationToken cancellationToken);
+
+    /// <summary>Whether <see cref="BodyAsync"/> can answer here: WebKit gives an app no bodies.</summary>
+    bool Bodies { get; }
+
+    /// <summary>The body of request <paramref name="request"/> of the record, or why there is none; null as <see cref="RecordAsync"/>.</summary>
+    Task<BrowserBody?> BodyAsync(int request, CancellationToken cancellationToken);
 }

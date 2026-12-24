@@ -25,6 +25,7 @@ internal static unsafe partial class ViewerNative
     public const uint WmCreate = 0x0001;
     public const uint WmDestroy = 0x0002;
     public const uint WmMove = 0x0003;
+    public const uint WmShowWindow = 0x0018;
     public const uint WmKillFocus = 0x0008;
     public const uint WmMouseActivate = 0x0021;
     public const uint WmContextMenu = 0x007B;
@@ -63,6 +64,8 @@ internal static unsafe partial class ViewerNative
     public const uint WsExTopmost = 0x00000008;
     public const uint WsExToolWindow = 0x00000080;
     public const uint WsExNoActivate = 0x08000000;
+    public const uint WsExLayered = 0x00080000;
+    public const uint WsExTransparent = 0x00000020;
 
     /// <summary>MA_NOACTIVATE: WM_MOUSEACTIVATE's answer that a click on a popup leaves the active window as it is.</summary>
     public const int MaNoActivate = 3;
@@ -80,6 +83,7 @@ internal static unsafe partial class ViewerNative
     public const int SwHide = 0;
     public const int SwShow = 5;
     public const int SwShowNoActivate = 4;
+    public const int SwShowNa = 8;
     public const int SwRestore = 9;
 
     public const uint SwpNoSize = 0x0001;
@@ -644,6 +648,16 @@ internal static unsafe partial class ViewerNative
     [LibraryImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GdiAlphaBlend(IntPtr hdcDest, int xDest, int yDest, int wDest, int hDest, IntPtr hdcSrc, int xSrc, int ySrc, int wSrc, int hSrc, uint blend);
+
+    /// <summary>
+    /// A layered window's pixels, place and constant alpha (<see cref="UlwAlpha"/>; <paramref name="pblend"/> a <see cref="SourceOverAlpha"/>).
+    /// With the DCs, points and size null only the alpha changes. A size has a POINT's layout.
+    /// </summary>
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool UpdateLayeredWindow(IntPtr hWnd, IntPtr hdcDst, Point* pptDst, Point* psize, IntPtr hdcSrc, Point* pptSrc, uint crKey, uint* pblend, uint dwFlags);
+
+    public const uint UlwAlpha = 2;
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

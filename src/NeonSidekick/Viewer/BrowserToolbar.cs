@@ -23,6 +23,9 @@ public enum BrowserToolItem
     Address,
     Go,
     Open,
+
+    /// <summary>Stops the model and keeps the page (2026-12-23): in words at the right end, there only while the model drives (<see cref="BrowserBarState.Driven"/>).</summary>
+    TakeOver,
 }
 
 /// <summary>What the padlock shows (<see cref="BrowserBarState.Lock"/>).</summary>
@@ -54,7 +57,10 @@ public readonly record struct BarRect(int Left, int Top, int Right, int Bottom)
 /// </summary>
 public sealed record BrowserBarLayout(int Height, BarRect Back, BarRect Forward, BarRect Reload, BarRect Home, BarRect History, BarRect Links, BarRect Field, BarRect Padlock, BarRect Address, BarRect Go, BarRect Open)
 {
-    /// <summary>The buttons left to right: what a click can land on.</summary>
+    /// <summary><i>Take over</i>'s place (2026-12-23), empty while the model doesn't drive.</summary>
+    public BarRect TakeOver { get; init; }
+
+    /// <summary>The buttons left to right that are always there: what a click can land on, <see cref="TakeOver"/> besides.</summary>
     public static readonly IReadOnlyList<BrowserToolItem> Buttons = [BrowserToolItem.Back, BrowserToolItem.Forward, BrowserToolItem.Reload, BrowserToolItem.Home, BrowserToolItem.History, BrowserToolItem.Links, BrowserToolItem.Go, BrowserToolItem.Open];
 
     public BarRect this[BrowserToolItem item] => item switch
@@ -68,12 +74,18 @@ public sealed record BrowserBarLayout(int Height, BarRect Back, BarRect Forward,
         BrowserToolItem.Padlock => Padlock,
         BrowserToolItem.Address => Address,
         BrowserToolItem.Go => Go,
+        BrowserToolItem.TakeOver => TakeOver,
         _ => Open,
     };
 
     /// <summary>The button under a client point, else null (a gap, the field, below the bar).</summary>
     public BrowserToolItem? HitTest(int x, int y)
     {
+        if (TakeOver.Contains(x, y))
+        {
+            return BrowserToolItem.TakeOver;   // first: in a narrow window it lies over Go and Open
+        }
+
         foreach (var item in Buttons)
         {
             if (this[item].Contains(x, y))
@@ -103,6 +115,9 @@ public sealed record BrowserBarState(bool CanBack, bool CanForward, bool Loading
     /// <summary>Whether the page is one of the saved links (later on 2026-10-13): the links button draws a filled star.</summary>
     public bool Saved { get; init; }
 
+    /// <summary>Whether the model drives the window (2026-12-23), by the title's own rule: <i>Take over</i> is there.</summary>
+    public bool Driven { get; init; }
+
     public static BrowserBarState Initial { get; } = new(false, false, false, null, false);
 
     public BrowserLock Lock =>
@@ -117,6 +132,7 @@ public sealed record BrowserBarState(bool CanBack, bool CanForward, bool Loading
         BrowserToolItem.Go => Typed,
         BrowserToolItem.Open => VideoPage.IsWebLink(Source),
         BrowserToolItem.Padlock => Lock != BrowserLock.None,
+        BrowserToolItem.TakeOver => Driven,
         _ => true,
     };
 
@@ -153,6 +169,7 @@ public sealed record BrowserBarState(bool CanBack, bool CanForward, bool Loading
         BrowserToolItem.Go => BrowserText.GoName,
         // A staged PDF (2026-10-14, the PDF plan's gap 76): the button opens the file in its own program.
         BrowserToolItem.Open => PdfView.IsOurs(Source) ? BrowserText.OpenFileName : BrowserText.OpenName,
+        BrowserToolItem.TakeOver => BrowserText.TakeOverTip,
         _ => "",
     };
 }
@@ -194,6 +211,9 @@ public sealed class BrowserToolbar
     public const int PadlockWidth = 28;
     public const int MinAddressWidth = 120;
 
+    /// <summary>The room at each side of <i>Take over</i>'s words at 96 DPI.</summary>
+    public const int WordsPadding = 10;
+
     /// <summary>The item under the pointer, drawn lit while it is enabled.</summary>
     public BrowserToolItem? Hot { get; private set; }
 
@@ -206,8 +226,10 @@ public sealed class BrowserToolbar
     /// <summary>
     /// The bar for a client <paramref name="clientWidth"/> wide at <paramref name="dpi"/>: the four buttons from the left, Open at the
     /// right and Go beside the field, which takes what is left, at least <see cref="MinAddressWidth"/> (past that, Go and Open run off).
+    /// With <paramref name="takeOverWidth"/> (2026-12-23, its words and padding measured by the window) <i>Take over</i> has the right end and the
+    /// field gives up the room, all of it in a narrow window: the button that stops the model never runs off, Go and Open go under it first.
     /// </summary>
-    public static BrowserBarLayout Layout(int clientWidth, uint dpi)
+    public static BrowserBarLayout Layout(int clientWidth, uint dpi, int takeOverWidth = 0)
     {
         int height = Scale(BarHeight, dpi), size = Scale(ButtonSize, dpi), margin = Scale(Margin, dpi), gap = Scale(ButtonGap, dpi), group = Scale(GroupGap, dpi);
         int top = (height - size) / 2;
@@ -221,7 +243,10 @@ public sealed class BrowserToolbar
         var links = Square(history.Right + gap);
         int fieldLeft = links.Right + group;
         int padlockWidth = Scale(PadlockWidth, dpi), inset = Scale(4, dpi);
-        int fieldRight = Math.Max(fieldLeft + 1 + padlockWidth + Scale(MinAddressWidth, dpi) + inset + 1, clientWidth - margin - size - group - size - gap);
+        bool driven = takeOverWidth > 0;
+        int taken = driven ? takeOverWidth + group : 0;
+        int least = driven ? 0 : Scale(MinAddressWidth, dpi);
+        int fieldRight = Math.Max(fieldLeft + 1 + padlockWidth + least + inset + 1, clientWidth - margin - taken - size - group - size - gap);
         int fieldHeight = Scale(FieldHeight, dpi);
         int fieldTop = (height - fieldHeight) / 2;
         var field = new BarRect(fieldLeft, fieldTop, fieldRight, fieldTop + fieldHeight);
@@ -229,7 +254,11 @@ public sealed class BrowserToolbar
         var address = new BarRect(padlock.Right, field.Top + 1, field.Right - 1 - inset, field.Bottom - 1);
         var go = Square(field.Right + gap);
         var open = Square(go.Right + group);
-        return new BrowserBarLayout(height, back, forward, reload, home, history, links, field, padlock, address, go, open);
+        int right = clientWidth - margin, left = Math.Max(margin, right - takeOverWidth);
+        return new BrowserBarLayout(height, back, forward, reload, home, history, links, field, padlock, address, go, open)
+        {
+            TakeOver = driven && right > left ? new BarRect(left, fieldTop, right, fieldTop + fieldHeight) : default,
+        };
     }
 
     /// <summary>The pointer moved onto <paramref name="item"/> (null: off every button); true when the bar must be drawn again.</summary>

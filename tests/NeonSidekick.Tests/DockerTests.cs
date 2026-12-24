@@ -376,6 +376,7 @@ public sealed partial class DockerTests : IDisposable
         Assert.Equal("mysqladmin ping --password=<redacted>", DockerRedaction.Line("mysqladmin ping --password=pw"));
         Assert.All(["password", "PWD", "client_secret", "auth_token", "privateKey", "cert_file", "credentials"], n => Assert.True(DockerRedaction.IsSecretName(n), n));
         Assert.All(["port", "name", "image"], n => Assert.False(DockerRedaction.IsSecretName(n), n));
+        Assert.True(Llm.Tools.ToolRedaction.IsSecretName("client_secret"));   // the one rule, since 2026-12-23
     }
 
     [Fact]

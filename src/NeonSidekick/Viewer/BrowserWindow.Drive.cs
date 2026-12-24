@@ -96,6 +96,7 @@ internal sealed unsafe partial class BrowserWindowThread
 
                 run = new DriveRun(gate);
                 _drive = run;
+                StartRecord();
             }
 
             if (opening is not null)
@@ -128,7 +129,61 @@ internal sealed unsafe partial class BrowserWindowThread
 
         _stoppedAt = _barState.Source;
         _drive = null;
+        StopRecord();
         ShowTitle();
+    }
+
+    // The page the user took over and still has (2026-12-23, Item #6), read off the thread; null with none.
+    private volatile string? _keptPage;
+    private bool _lingered;
+    private bool _stopTold;
+
+    /// <summary>Told on this thread when the user ends a drive (<see cref="IBrowserDriver.Stopped"/>).</summary>
+    public Action<BrowserDriveStop>? DriveStopped { get; set; }
+
+    /// <summary>See <see cref="IBrowserDriver.KeptPage"/>.</summary>
+    public string? KeptPage => _keptPage;
+
+    /// <summary>See <see cref="IBrowserDriver.ReleaseKept"/>.</summary>
+    public void ReleaseKept() => Post(() => _keptPage = null);
+
+    // The bar's Take over (2026-12-23, the user's ask: closing the window was the only stop, and lost the page): the drive ends here, the page
+    // stays as it is and is the user's, so the model asks before it sees it again.
+    private void TakeOver()
+    {
+        if (_drive is null)
+        {
+            return;
+        }
+
+        DiagnosticLog.Info(Web.BrowserControlText.Category, Web.BrowserControlText.AuditTakenOver);
+        _modelDepth = 0;
+        _keptPage = _barState.Source ?? "";
+        StopDrive();
+        _record.Clear();   // the page is the user's
+        DriveStopped?.Invoke(BrowserDriveStop.TakenOver);
+        _host?.Focus();
+    }
+
+    // The window closing while driven: told as Take over is, unless it closes on its own after a bot check, or failed. The drive itself goes with the
+    // thread (EndAll): until then the hosts reached still count as the model's.
+    private void DriveClosed()
+    {
+        _keptPage = null;
+        if (_drive is not null && !_lingered && _failure is null && !_stopTold)
+        {
+            _stopTold = true;
+            DriveStopped?.Invoke(BrowserDriveStop.Closed);
+        }
+    }
+
+    // The user browsing on from the page they took over: the next one is kept as that was.
+    private void KeepTaken(string source)
+    {
+        if (_keptPage is not null)
+        {
+            _keptPage = source;
+        }
     }
 
     /// <summary>The act's window closed (<see cref="IBrowserDriver.EndAct"/>).</summary>
@@ -557,10 +612,12 @@ internal sealed unsafe partial class BrowserWindowThread
         {
             run.BackPending = false;
             _modelDepth = Math.Max(0, _modelDepth - 1);
+            _keptPage = null;
         }
         else
         {
             _modelDepth++;
+            _keptPage = null;   // the model's own act left the page the user had kept
         }
     }
 
@@ -746,6 +803,7 @@ internal sealed class WindowsBrowserDriver(Func<BrowserWindowThread?> openNow) :
 
         _window = window;
         _gate = gate;
+        window.DriveStopped = how => Stopped?.Invoke(how);
         bool begun;
         try
         {
@@ -850,6 +908,29 @@ internal sealed class WindowsBrowserDriver(Func<BrowserWindowThread?> openNow) :
         _window?.EndDrive();
         _window = null;
     }
+
+    public void Mark(BrowserMark mark)
+    {
+        ArgumentNullException.ThrowIfNull(mark);
+        Live()?.DriveMark(mark);
+    }
+
+    public bool Bodies => true;
+
+    public async Task<BrowserRecordView?> RecordAsync(bool uncaught, CancellationToken cancellationToken) =>
+        Live() is { } window ? await Waited(window.DriveRecordAsync(uncaught), cancellationToken).ConfigureAwait(false) : null;
+
+    public async Task<BrowserBody?> BodyAsync(int request, CancellationToken cancellationToken) =>
+        Live() is { } window ? await Waited(window.DriveBodyAsync(request), cancellationToken).ConfigureAwait(false) : null;
+
+    /// <summary>The window driven now (the live test).</summary>
+    internal IBrowserGlowProbe? WindowForTests => Live();
+
+    public event Action<BrowserDriveStop>? Stopped;
+
+    public string? KeptPage => openNow()?.KeptPage;
+
+    public void ReleaseKept() => openNow()?.ReleaseKept();
 
     // The window the drive began on, while it is still the open one.
     private BrowserWindowThread? Live() => _window is { Alive: true } window && ReferenceEquals(openNow(), window) ? window : null;

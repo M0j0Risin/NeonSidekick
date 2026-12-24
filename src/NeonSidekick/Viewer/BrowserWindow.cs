@@ -809,6 +809,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
             _alive = false;
             _menu?.Close();
             _host?.Close();
+            FreeGlow();
             if (!_started && _hwnd != IntPtr.Zero)
             {
                 DestroyWindow(_hwnd);
@@ -872,6 +873,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
         EndClears(_failure ?? BrowserText.Closed);
         EndPages();
         EndRemote();
+        DriveClosed();
         _drive = null;   // the drive goes with the window (2026-12-09): its tools answer that it closed
 
         var ended = _failure is { } why ? BrowserVisit.Empty with { Failure = why } : BrowserVisit.Empty;
@@ -922,18 +924,36 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
                 if (_job is null && _visited is null)
                 {
                     _closing = true;   // from now: a check that reaches it before the close is handled goes to a new window
+                    _lingered = true;
                     PostMessageW(hwnd, WmClose, IntPtr.Zero, IntPtr.Zero);
                 }
 
                 return IntPtr.Zero;
+            case WmTimer when wParam == GlowTimer:
+                StepGlow();
+                return IntPtr.Zero;
+            case WmShowWindow:
+                _windowShown = wParam != IntPtr.Zero;   // before it happens: the glow hides with the window, and shows once it has
+                if (_windowShown)
+                {
+                    PostMessageW(hwnd, WmTimer, GlowTimer, IntPtr.Zero);
+                }
+                else
+                {
+                    HideGlow();
+                }
+
+                break;
             case WmSize:
                 _menu?.Close();
+                ClearMarks();   // the page lays itself out again
                 LayOutBar();
                 _host?.Resize();
                 return IntPtr.Zero;
             case WmMove:
                 _menu?.Close();
                 _host?.ParentMoved();
+                StepGlow();
                 break;
             case WmActivate:
                 if (((long)wParam & 0xFFFF) == 0)
@@ -946,6 +966,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
             case WmClose:
                 _closing = true;
                 _menu?.Close();
+                DriveClosed();
                 if (StartHarvest())
                 {
                     return IntPtr.Zero;   // the cookies first; the close comes again once they are read
@@ -965,6 +986,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
                 RememberPlace();
                 KeepHistoryAtClose();
                 _host?.Close();
+                FreeGlow();
                 DestroyWindow(hwnd);
                 return IntPtr.Zero;
             case WmDestroy:
@@ -996,6 +1018,11 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
     private void OnCreated()
     {
         _created = true;
+        if (_drive is not null)
+        {
+            StartRecord();   // the drive began before the view was there: ahead of its first page
+        }
+
         if (!StartOpenClear())
         {
             BecomeUsable();
@@ -1258,11 +1285,16 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
     }
 
     // A navigation let through: the bar shows it loading.
-    private void OnNavigationBegan(string uri) => SetBarState(_barState with { Loading = true });
+    private void OnNavigationBegan(string uri)
+    {
+        ClearMarks();   // what they pointed at is going
+        SetBarState(_barState with { Loading = true });
+    }
 
     private void OnSourceChanged(string source)
     {
         SetBarState(_barState with { Source = source });
+        KeepTaken(source);
         RefreshSaved();
         ShowAddress(source);
         // A staged PDF's host is no site (2026-10-14, the PDF plan's gap 59): no cookies to hand over for it.
@@ -1393,6 +1425,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
 
     private void ShowTitle()
     {
+        SyncGlow();   // ahead of the title's own early way out: the glow and Take over agree with it always
         string title = BrowserText.Title(_pageTitle, _job is not null, _drive is not null);
         if (title != _shownTitle && _hwnd != IntPtr.Zero)
         {
@@ -1407,7 +1440,9 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
         {
             var style = ViewerStyle.For(NeonSidekick.UI.Theme.Current, _chrome.Themed());
             _chrome.ApplyCaption(style);
+            _glowColor = DriveGlow.Accent(style);
             ApplyBarStyle(style);
+            StepGlow();
         }
     }
 }

@@ -425,7 +425,8 @@ internal sealed partial class ChatScreen
         // Every turn's pictures: drawn with a box, offered to the Web UI's page alone without (later on 2026-10-14).
         var drawn = pictures is { Any: true } turn ? turn : null;
         ReplayThumbnails(drawn?.Imagined, box, sandbox: true, log);
-        _transcript.User(userText);
+        // As the line was drawn live (2026-12-23): the stored text has the attachments' words, which the /copy log below keeps.
+        _transcript.User(UI.PasteBlocks.Drawn(userText));
         // A dropped picture's path is full; a pasted one's has none, as live (its bytes are kept for a double-click).
         ReplayThumbnails(drawn?.Own, box, sandbox: false, log);
         if (toolCalls > 0)

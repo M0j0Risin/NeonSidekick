@@ -25,6 +25,9 @@ public enum CameraAllow
     Session,
 }
 
+/// <summary>An allow question's own words for its two allow rows (2026-12-23); null keeps the shared ones (<see cref="CameraText.AllowOnceRow"/>, <see cref="CameraText.AllowSessionRow"/>).</summary>
+public sealed record AllowRows(string? Once = null, string? Session = null);
+
 /// <summary>What the shutter pane shows: its title, the prompt (the caption), the status line (or a failure in its place), whether a photo is taken and what sending it is called.</summary>
 public sealed record CameraPaneView(string Title, string Prompt, string Status, bool HasShot, string SendRow, string? Error = null);
 
@@ -122,9 +125,12 @@ public sealed class CameraMenu
 
     public static readonly IReadOnlyList<CameraAllow> AllowChoices = [CameraAllow.Deny, CameraAllow.Once, CameraAllow.Session];
 
-    /// <summary>The allow page: <paramref name="title"/> (the camera's when null; the screen's since 2026-10-04), the three rows, the prompt as its caption.</summary>
-    public static MenuPage AllowPage(string prompt, string? title = null) =>
-        new(title ?? CameraText.AllowTitle, [Markup.Escape(CameraText.DenyRow), Markup.Escape(CameraText.AllowOnceRow), Markup.Escape(CameraText.AllowSessionRow)], CameraText.AllowHint)
+    /// <summary>
+    /// The allow page: <paramref name="title"/> (the camera's when null; the screen's since 2026-10-04), the three rows, the prompt as its caption.
+    /// <paramref name="rows"/> (2026-12-23, the driven Browser window's questions) words the two allows its own way.
+    /// </summary>
+    public static MenuPage AllowPage(string prompt, string? title = null, AllowRows? rows = null) =>
+        new(title ?? CameraText.AllowTitle, [Markup.Escape(CameraText.DenyRow), Markup.Escape(rows?.Once ?? CameraText.AllowOnceRow), Markup.Escape(rows?.Session ?? CameraText.AllowSessionRow)], CameraText.AllowHint)
         {
             Caption = prompt,
             Hotkeys = AllowHotkeys,
@@ -136,7 +142,7 @@ public sealed class CameraMenu
     /// <see cref="Shell.ShellText.ViewButton"/> (<c>v</c>), which shows those lines under <paramref name="wholeLabel"/> in a scrolling view
     /// and comes back to the question with the cursor where it was.
     /// </summary>
-    public async Task<CameraAllow?> AllowAsync(string prompt, CancellationToken cancellationToken, string? title = null, string? wholeLabel = null, IReadOnlyList<string>? whole = null)
+    public async Task<CameraAllow?> AllowAsync(string prompt, CancellationToken cancellationToken, string? title = null, string? wholeLabel = null, IReadOnlyList<string>? whole = null, AllowRows? rows = null)
     {
         ArgumentNullException.ThrowIfNull(prompt);
         if (!_pane.Enabled)
@@ -146,7 +152,7 @@ public sealed class CameraMenu
 
         try
         {
-            var page = AllowPage(prompt, title);
+            var page = AllowPage(prompt, title, rows);
             if (whole is not null && _view is not null)
             {
                 page = page with { Hint = AllowHintWithView, Buttons = CommandApprovalMenu.Buttons };

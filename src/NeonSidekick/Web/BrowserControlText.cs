@@ -99,6 +99,21 @@ public static class BrowserControlText
 
     public const string Denied = "The user denied it: don't retry unless the user asks.";
 
+    /// <summary>The user pressed <i>Take over</i> (2026-12-23): every browser tool and open_url until the reply ends.</summary>
+    public const string TakenOver = "The user took the Browser window over: leave it alone and go on without it.";
+
+    /// <summary>The user closed the window while the model drove it (2026-12-23): held as <see cref="TakenOver"/> is.</summary>
+    public const string ClosedByUser = "The user closed the Browser window while you were using it: leave it closed and go on without it.";
+
+    /// <summary>The transcript's line for <see cref="TakenOver"/>.</summary>
+    public const string TakenOverNotice = "🌐 You took over the Browser window; the model leaves it alone for the rest of this reply.";
+
+    /// <summary>Why a video the model plays goes to the default browser meanwhile (<see cref="YouTube.YouTubeText.BrowserFellBack"/>'s reason).</summary>
+    public const string TakenOverReason = "the user has the Browser window for the rest of this reply";
+
+    /// <summary>An open over a page the user took over, refused or with nobody to ask (Item #6).</summary>
+    public const string KeepingPage = "the user is keeping the page they took over in the Browser window";
+
     public const string NotAsked = "Nobody could be asked to allow it here, so nothing was done.";
 
     public static string Refused(string what, string why) => $"Not loaded: {what} ({why}).";
@@ -170,6 +185,13 @@ public static class BrowserControlText
 
     public static string TakeCaption(string host) => $"Let the model see and use the page you have open ({UntrustedText.Fenced(host)})?";
 
+    /// <summary>The once row of <see cref="TakeTitle"/>'s question (2026-12-23): it holds for the page until the reply ends, not for one look.</summary>
+    public const string TakeOnceRow = "Allow until this reply ends";
+
+    /// <summary>An open over a page the user took over (2026-12-23, Item #6).</summary>
+    public static string OverKeptQuestion(string opening, string kept) =>
+        $"Open {UntrustedText.Fenced(opening)} over the page you took over ({UntrustedText.Fenced(kept)})? What you typed there may be lost.";
+
     public const string LocalTitle = "🌐 Open a local page?";
 
     public static string LocalCaption(string host) =>
@@ -177,13 +199,68 @@ public static class BrowserControlText
 
     public const string ActTitle = "🌐 Let the model act on this site?";
 
+    /// <summary>The act's question; <paramref name="what"/> names its target since 2026-12-23 (<see cref="ClickWhat"/> and the like).</summary>
     public static string ActCaption(string host, string what) => $"Let the model {what} on {UntrustedText.Fenced(host)} in the Browser window?";
 
-    public static string SecretQuestion(string host, string field) => field == "frame"
+    /// <summary>
+    /// The act's session row (2026-12-23): the allow covers the whole site, as it always has, and under a question naming one button the shared
+    /// "Allow for this session" would read as that button alone.
+    /// </summary>
+    public const string ActSessionRow = "Allow anything on this site for this session";
+
+    /// <summary>The most characters of an element's name a question shows.</summary>
+    public const int AskNameChars = 40;
+
+    /// <summary>
+    /// An element as a question names it (2026-12-23, the drive plan's Item #4): its role in the app's own words (<see cref="RoleWord"/>, never
+    /// what the page wrote), its name the page's, so one line, cut and fenced.
+    /// </summary>
+    public static string Target(string role, string name) =>
+        "the " + RoleWord(role) + " " + UntrustedText.QuoteOr(UntrustedText.Cut(UntrustedText.OneLine(name ?? ""), AskNameChars), "(no name)");
+
+    /// <summary>
+    /// A role in fixed words: the page's scripts answer <c>input:text</c> and the like, or whatever the page wrote in a <c>role</c> attribute, and
+    /// neither belongs in a question as the app's own words. Anything else is "element".
+    /// </summary>
+    public static string RoleWord(string? role) => (role ?? "").ToLowerInvariant() switch
+    {
+        "button" or "summary" => "button",
+        "link" => "link",
+        "checkbox" or "menuitemcheckbox" => "checkbox",
+        "radio" or "menuitemradio" => "radio button",
+        "switch" => "switch",
+        "tab" => "tab",
+        "menuitem" => "menu item",
+        "option" => "option",
+        "select" or "combobox" or "listbox" => "list",
+        "slider" or "input:range" => "slider",
+        "textarea" or "textbox" or "searchbox" or "spinbutton" or "editable" => "field",
+        var r when r.StartsWith("input:", StringComparison.Ordinal) => "field",
+        _ => "element",
+    };
+
+    public static string ClickWhat(string role, string name) => "click " + Target(role, name);
+
+    /// <summary>A click on a point with nothing interactive under it.</summary>
+    public const string ClickPoint = "click a point on the page";
+
+    /// <summary>Typing: the field, never the text.</summary>
+    public static string TypeWhat(string role, string name) => "type into " + Target(role, name);
+
+    public static string PressWhat(string key, int times) =>
+        "press " + key + (times > 1 ? " " + times.ToString(CultureInfo.InvariantCulture) + " times" : "");
+
+    /// <summary>A key with something focused: in a field, on anything else.</summary>
+    public static string PressWhat(string key, int times, string role, string name) =>
+        PressWhat(key, times) + (RoleWord(role) == "field" ? " in " : " on ") + Target(role, name);
+
+    public static string SecretQuestion(string host, string field, string name = "") => field == "frame"
         ? $"Let the model press keys in a field inside a frame on {UntrustedText.Fenced(host)}? What the field is can't be seen."
-        : $"Let the model type into a {field} field on {UntrustedText.Fenced(host)}?";
+        : $"Let the model type into {(name.Length == 0 ? $"a {field} field" : $"the {field} field {UntrustedText.QuoteOr(UntrustedText.Cut(UntrustedText.OneLine(name), AskNameChars), "(no name)")}")} on {UntrustedText.Fenced(host)}?";
 
     // ── The audit (DiagnosticLog "Browser"; never a typed text or an element's name) ──
+
+    public const string AuditTakenOver = "The user took the Browser window over from the model.";
 
     public static string AuditOpened(string url) => "The model opened " + url + " in the Browser window.";
 

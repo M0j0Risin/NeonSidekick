@@ -112,9 +112,6 @@ public static partial class ShellText
     /// </summary>
     public const string IsolatedLimitsSentence = " cmd's dir, vol and tree, ping, WMI cmdlets such as Test-NetConnection and Get-CimInstance, and bash (Git Bash) fail there; list folders with PowerShell's Get-ChildItem and test a connection with curl.exe. PowerShell may name the working directory Work:\\; give other programs relative paths, or the real path from Convert-Path . Remove-Item, Move-Item and Rename-Item need that real path there: -LiteralPath (Convert-Path x).";
 
-    /// <summary>The lower rule's glyph while an isolated start sets up its container. Pinned.</summary>
-    public const string IsolationRuleGlyph = "🛡️";
-
     /// <summary>The isolated sentence and its network clause as a shell tool's description gains them (a leading space). Pure, per system.</summary>
     public static string IsolatedDescription(bool windows, IsolationNetwork mode) =>
         " " + (windows ? IsolatedSentence : IsolatedSentenceMac) + IsolatedNetworkClause(mode, windows) + (windows ? IsolatedLimitsSentence : "");

@@ -14,11 +14,7 @@ namespace NeonSidekick.Docker;
 public static partial class DockerRedaction
 {
     /// <summary>Whether a variable, label or flag name sounds like it holds a secret.</summary>
-    public static bool IsSecretName(string name)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-        return SecretWords().IsMatch(name);
-    }
+    public static bool IsSecretName(string name) => Llm.Tools.ToolRedaction.IsSecretName(name);
 
     /// <summary>An environment entry with its value hidden: <c>KEY=&lt;redacted&gt;</c>; an entry with no <c>=</c> as it is.</summary>
     public static string Env(string entry)
@@ -83,7 +79,4 @@ public static partial class DockerRedaction
 
     /// <summary>Every <c>scheme://user:password@</c> in <paramref name="text"/> with the password hidden (<see cref="Llm.Tools.ToolRedaction.Url"/> since 2026-10-15).</summary>
     public static string Url(string text) => Llm.Tools.ToolRedaction.Url(text);
-
-    [GeneratedRegex(@"pass|pwd|secret|token|key|credential|auth|cert|private", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex SecretWords();
 }

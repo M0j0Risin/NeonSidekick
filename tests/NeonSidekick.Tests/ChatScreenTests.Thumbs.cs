@@ -318,7 +318,7 @@ public partial class ChatScreenTests
         var user = _chat.Requests[0].Last(m => m.Role == ChatRole.User);
         Assert.StartsWith(PasteBlocks.FileLabel(1, picture) + " what is this?", user.Text);   // its file named by its full path (2026-11-24, review #26)
         Assert.Single(user.Contents.OfType<DataContent>());
-        Assert.Contains("[Image #1] what is this?", output);   // the transcript keeps the bare label
+        Assert.Contains("[🖼️ #1] what is this?", output);   // the transcript keeps the bare label
         Assert.DoesNotContain(PasteBlocks.FileLabel(1, picture), output);
     }
 

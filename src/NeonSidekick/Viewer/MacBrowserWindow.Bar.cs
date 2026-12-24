@@ -32,6 +32,8 @@ internal sealed partial class MacBrowserWindow
     private nint _padlock;
     private nint _findField;
     private nint _downloadButton;
+    private nint _takeOver;
+    private double _takeOverWidth;
     private nint _progress;
     private nint _status;
     private ViewerStyle _barStyle;
@@ -52,6 +54,17 @@ internal sealed partial class MacBrowserWindow
         SendVoid(_downloadButton, Sel("setToolTip:"), NSString(BrowserText.DownloadsName));
         SendVoidBool(_downloadButton, Sel("setHidden:"), 1);
         SendVoid(View, Sel("addSubview:"), _downloadButton);
+
+        // Take over (2026-12-23), in words at the right end while the model drives; its width is AppKit's own for them.
+        _takeOver = NewButton((long)BrowserToolItem.TakeOver);
+        SendVoidLong(_takeOver, Sel("setImagePosition:"), 0);   // NSNoImage
+        SendVoidBool(_takeOver, Sel("setBordered:"), 1);
+        SendVoidLong(_takeOver, Sel("setBezelStyle:"), 1);   // NSBezelStyleRounded
+        SendVoid(_takeOver, Sel("setTitle:"), NSString(BrowserText.TakeOverWords));
+        SendVoid(_takeOver, Sel("setToolTip:"), NSString(BrowserText.TakeOverTip));
+        SendVoid(_takeOver, Sel("sizeToFit"));
+        _takeOverWidth = Math.Max(60, SendRect(_takeOver, Sel("frame")).Width);
+        SendVoidBool(_takeOver, Sel("setHidden:"), 1);
 
         _padlock = SendInitRect(Send(Class("NSImageView"), Sel("alloc")), Sel("initWithFrame:"), default);
         SendVoid(View, Sel("addSubview:"), _padlock);
@@ -117,7 +130,7 @@ internal sealed partial class MacBrowserWindow
         }
 
         _buttons.Clear();
-        foreach (nint control in (nint[])[_downloadButton, _address, _findField])
+        foreach (nint control in (nint[])[_downloadButton, _takeOver, _address, _findField])
         {
             if (control != 0)
             {
@@ -133,7 +146,7 @@ internal sealed partial class MacBrowserWindow
             }
         }
 
-        foreach (nint owned in (nint[])[_downloadButton, _padlock, _address, _findField, _progress, _status])
+        foreach (nint owned in (nint[])[_downloadButton, _takeOver, _padlock, _address, _findField, _progress, _status])
         {
             if (owned != 0)
             {
@@ -141,7 +154,7 @@ internal sealed partial class MacBrowserWindow
             }
         }
 
-        _downloadButton = _padlock = _address = _findField = _progress = _status = 0;
+        _downloadButton = _takeOver = _padlock = _address = _findField = _progress = _status = 0;
         if (_barTarget != 0)
         {
             s_bars.Remove(_barTarget);
@@ -161,7 +174,7 @@ internal sealed partial class MacBrowserWindow
         var (width, height) = ClientSize;
         bool downloads = _downloads.Count > 0;
         double extra = downloads ? BrowserToolbar.ButtonSize + BrowserToolbar.ButtonGap : 0;
-        var layout = BrowserToolbar.Layout((int)Math.Max(0, width - extra), 96);
+        var layout = BrowserToolbar.Layout((int)Math.Max(0, width - extra), 96, _barState.Driven ? (int)Math.Ceiling(_takeOverWidth) : 0);
         _layout = layout;
         WithoutAnimation(() =>
         {
@@ -170,10 +183,12 @@ internal sealed partial class MacBrowserWindow
                 SendVoidRect(button, Sel("setFrame:"), Rect(layout[item]));
             }
 
+            SendVoidBool(_takeOver, Sel("setHidden:"), (byte)(layout.TakeOver.Width > 0 ? 0 : 1));
+            SendVoidRect(_takeOver, Sel("setFrame:"), Rect(layout.TakeOver));
             SendVoidBool(_downloadButton, Sel("setHidden:"), (byte)(downloads ? 0 : 1));
             if (downloads)
             {
-                SendVoidRect(_downloadButton, Sel("setFrame:"), new CGRect(layout.Open.Right + BrowserToolbar.ButtonGap, layout.Open.Top, BrowserToolbar.ButtonSize, BrowserToolbar.ButtonSize));
+                SendVoidRect(_downloadButton, Sel("setFrame:"), new CGRect(DownloadLeft(layout), layout.Open.Top, BrowserToolbar.ButtonSize, BrowserToolbar.ButtonSize));
             }
 
             var padlock = layout.Padlock;
@@ -187,7 +202,11 @@ internal sealed partial class MacBrowserWindow
             PlaceProgress();
             PlaceStatus();
         });
+        StepGlow();   // over the page's area as it is now
     }
+
+    // The download button's place: after Open, or after Take over, which has the right end while the model drives.
+    private static double DownloadLeft(BrowserBarLayout layout) => Math.Max(layout.Open.Right, layout.TakeOver.Right) + BrowserToolbar.ButtonGap;
 
     private static CGRect Rect(BarRect r) => new(r.Left, r.Top, r.Width, r.Height);
 
@@ -255,6 +274,11 @@ internal sealed partial class MacBrowserWindow
         SendVoid(_padlock, Sel("setToolTip:"), padlockName.Length == 0 ? 0 : NSString(padlockName));
         if (sourceChanged)
         {
+            if (_keptPage is not null)
+            {
+                _keptPage = source ?? "";   // the user browsing on from the page they took over
+            }
+
             ShowAddress(source);
         }
 
@@ -292,6 +316,11 @@ internal sealed partial class MacBrowserWindow
         if (_padlock != 0)
         {
             SendVoid(_padlock, Sel("setContentTintColor:"), NSColor(style.CaptionText));
+        }
+
+        if (_takeOver != 0)
+        {
+            SendVoid(_takeOver, Sel("setBezelColor:"), NSColor(_glowColor));
         }
 
         if (_status != 0)
@@ -417,6 +446,9 @@ internal sealed partial class MacBrowserWindow
             case BrowserToolItem.Open:
                 OpenOutside();
                 break;
+            case BrowserToolItem.TakeOver:
+                TakeOver();
+                break;
         }
     }
 
@@ -526,7 +558,8 @@ internal sealed partial class MacBrowserWindow
         }
 
         var rows = DownloadRows();
-        var at = new BarRect(_layout.Open.Right + BrowserToolbar.ButtonGap, _layout.Open.Top, _layout.Open.Right + BrowserToolbar.ButtonGap + BrowserToolbar.ButtonSize, _layout.Open.Bottom);
+        int left = (int)DownloadLeft(_layout);
+        var at = new BarRect(left, _layout.Open.Top, left + BrowserToolbar.ButtonSize, _layout.Open.Bottom);
         if (PopUnder(at, MacBrowserRules.DownloadMenu(rows)) is { } command && Alive && MacBrowserRules.DownloadCommand(command) is { } chosen)
         {
             RunDownloadCommand(chosen.Id, chosen.Action);

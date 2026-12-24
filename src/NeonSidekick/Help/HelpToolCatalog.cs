@@ -316,6 +316,9 @@ internal static class HelpToolCatalog
         T(BrowserKeyTool.ToolName, WebGroup, SettingsField.WebTools, "Presses a key (Enter, Escape, Tab, the arrows…) in the page in the Browser window.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
         T(BrowserScrollTool.ToolName, WebGroup, SettingsField.WebTools, "Scrolls the page in the Browser window, or brings an element into view.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
         T(BrowserBackTool.ToolName, WebGroup, SettingsField.WebTools, "Goes back one page in the Browser window.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
+        T(BrowserLogTool.ToolName, WebGroup, SettingsField.WebTools, "Shows the errors of the page in the Browser window, or the requests it made.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
+        T(BrowserResponseTool.ToolName, WebGroup, SettingsField.WebTools, "Reads the text one of the page's requests got back (Windows only).", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
+        T(BrowserFetchTool.ToolName, WebGroup, SettingsField.WebTools, "Reads one address of the page's own site, signed in as the user is there; the first on a site asks.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
         T(WebLinksTool.ToolName, WebGroup, SettingsField.WebTools, "Lists the user's saved web links."),
         T(WebSaveLinkTool.ToolName, WebGroup, SettingsField.WebTools, "Saves, removes or renames one of the user's saved web links."),
         T(DownloadFileTool.ToolName, WebGroup, SettingsField.WebTools, "Downloads a file from the web into the working directory, unread and unopened, checked against a SHA-256 or SHA-512 when one is given. Shows in /downloads, where ✕ cancels it.", needs: [SettingsField.FileTools]),
@@ -370,7 +373,7 @@ internal static class HelpToolCatalog
         new(name, group, @switch, does, headless, pane, needs ?? None, setup);
 
     private static readonly Lazy<IReadOnlyList<ToolHelp>> s_windows = new(() => All.Where(e => ToolsText.MenuHere(e.Group, windows: true)).ToList());
-    private static readonly Lazy<IReadOnlyList<ToolHelp>> s_elsewhere = new(() => All.Where(e => ToolsText.MenuHere(e.Group, windows: false)).ToList());
+    private static readonly Lazy<IReadOnlyList<ToolHelp>> s_elsewhere = new(() => All.Where(e => ToolsText.MenuHere(e.Group, windows: false) && e.Name != BrowserResponseTool.ToolName).ToList());
 
     /// <summary>The entries a system knows: every one on Windows, all but the Windows-only groups' elsewhere (2026-10-25, G102). Built once each.</summary>
     public static IReadOnlyList<ToolHelp> Entries(bool windows) => windows ? s_windows.Value : s_elsewhere.Value;

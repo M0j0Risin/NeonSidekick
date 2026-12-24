@@ -351,13 +351,13 @@ public class PlanCleanPassesTests : IDisposable
     }
 
     [Fact]
-    public void Tools_WithoutAsking_AddsTheSixAndKeepsTheSetsOwn()
+    public void Tools_WithoutAsking_AddsTheEightAndKeepsTheSetsOwn()
     {
         var union = PlanTools.WithoutAsking(new HashSet<string>(StringComparer.Ordinal) { "web_fetch" });
 
         // The browser's reads since 2026-12-09: each may ask before the model sees a page the user opened.
-        Assert.Equal(new[] { AskUserTool.ToolName, CameraCaptureTool.ToolName, ScreenCaptureTool.ToolName, "browser_read", "browser_screenshot", "browser_scroll", "web_fetch" }.Order(StringComparer.Ordinal), union.Order(StringComparer.Ordinal));
-        Assert.Equal(6, PlanTools.WithoutAsking(new HashSet<string>()).Count);
+        Assert.Equal(new[] { AskUserTool.ToolName, CameraCaptureTool.ToolName, ScreenCaptureTool.ToolName, "browser_read", "browser_screenshot", "browser_scroll", "browser_log", "browser_response", "web_fetch" }.Order(StringComparer.Ordinal), union.Order(StringComparer.Ordinal));
+        Assert.Equal(8, PlanTools.WithoutAsking(new HashSet<string>()).Count);
         Assert.DoesNotContain(ScreenListTool.ToolName, PlanTools.AskingTools);
         Assert.All(PlanTools.AskingTools, t => Assert.True(PlanTools.Allowed(t)));   // each is a plan-mode read: only a review may drop it
     }

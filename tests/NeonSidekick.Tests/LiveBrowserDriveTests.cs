@@ -105,12 +105,39 @@ public sealed class LiveBrowserDriveTests
                     Assert.EndsWith("/refused", frame.Refused[0], StringComparison.Ordinal);
                     driver.EndAct();
 
+                    // The glow, the ring and Take over (2026-12-23): on while driven, in windows of their own, so the page's size never changes.
+                    var live = Probe(driver);
+                    Assert.NotNull(framedLink.Box);
+                    Assert.InRange(framedLink.X, framedLink.Box.Value.Left, framedLink.Box.Value.Right);
+                    Assert.InRange(framedLink.Y, framedLink.Box.Value.Top, framedLink.Box.Value.Bottom);
+                    Assert.True((await live.GlowShownAsync()).Edge);
+                    string? size = await driver.EvaluateAsync("JSON.stringify([innerWidth, innerHeight])", CancellationToken.None);
+                    driver.Mark(new BrowserMark(BrowserMarkKind.Hold, new BrowserBox(0.2, 0.2, 0.6, 0.4)));
+                    await Until(async () => (await live.GlowShownAsync()).Ring ? "on" : null, "the ring");
+
                     var shot = await driver.ScreenshotAsync(800, CancellationToken.None);
                     Assert.NotNull(shot);
                     Assert.InRange(shot.Width, 100, 800);
 
+                    var stops = new List<BrowserDriveStop>();
+                    driver.Stopped += stops.Add;
                     driver.End();
                     Assert.False(driver.Driving);
+                    await Until(async () => (await live.GlowShownAsync()) is (false, false) ? "off" : null, "the glow gone");
+                    Assert.Null(driver.KeptPage);
+
+                    // Driven again on the page as it stands, then taken over: the drive is off, the page stays and is the user's.
+                    Assert.True(await driver.BeginAsync(gate, null));
+                    Assert.Equal(size, await driver.EvaluateAsync("JSON.stringify([innerWidth, innerHeight])", CancellationToken.None));
+                    live.TakeOverForTests();
+                    await Until(() => Task.FromResult(driver.KeptPage), "the page kept");
+                    Assert.EndsWith("/framed", driver.KeptPage, StringComparison.Ordinal);
+                    Assert.Equal([BrowserDriveStop.TakenOver], stops);
+                    Assert.NotEqual(false, (await driver.StateAsync(CancellationToken.None))?.Closed);   // no drive to answer for
+                    driver.End();
+                    Assert.True(await driver.BeginAsync(gate, null));
+                    Assert.False((await driver.StateAsync(CancellationToken.None))!.OpenedByModel);
+                    driver.End();
                 }
                 finally
                 {
@@ -136,6 +163,113 @@ public sealed class LiveBrowserDriveTests
             }
         }
     }
+
+    /// <summary>
+    /// The page log and a read of the site on the real runtime (2026-12-23, the drive plan's Items #10 and #11), through the tools: an uncaught error,
+    /// one said to the console, a 500, a JSON call and its answer; a signed-in read with the page's HttpOnly cookie, a redirect off the site not
+    /// followed, a page whose policy bars it; and a later turn, whose lists stay and whose bodies are gone.
+    /// </summary>
+    [BrowserWindowFact]
+    public async Task ThePagesLog_AndItsSitesData_AreRead()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var stop = new CancellationTokenSource();
+        var serving = Task.Run(() => ServeAsync(listener, [], stop.Token));
+        string profile = Path.Combine(Path.GetTempPath(), "NeonSidekick-drive-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(profile);
+        var window = LiveBrowserWindow.Window;
+        var driver = Assert.IsAssignableFrom<IBrowserDriver>(window.Driver);
+        var control = new Llm.Tools.BrowserControl(new Llm.Tools.BrowserControlHooks
+        {
+            Driver = driver,
+            Gate = () => new BrowserDriveGate(_ => NavigationVerdict.Go, (_, _, _) => Task.FromResult(true)),
+            Admit = (_, _) => Task.FromResult<string?>(null),
+            Open = url => { _ = window.BrowseAsync(url, activate: false); return null; },
+            UserPage = (_, _) => Task.FromResult<string?>(null),
+            Act = (_, _, _) => Task.FromResult<string?>(null),
+            Secret = (_, _, _, _) => Task.FromResult<string?>(null),
+            Fetch = (_, _, _) => Task.FromResult<string?>(null),
+            OverKept = (_, _, _) => Task.FromResult<string?>(null),
+            SaveShot = (_, _) => Task.FromResult<Files.ImageAttachment?>(null),
+            Unavailable = () => null,
+            Time = TimeProvider.System,
+        });
+        CancellationToken none = CancellationToken.None;
+        try
+        {
+            using (LiveBrowserWindow.UseProfile(profile))
+            {
+                try
+                {
+                    string root = $"http://127.0.0.1:{port.ToString(CultureInfo.InvariantCulture)}";
+                    await control.OpenAsync(new Uri(root + "/broken"), none);
+                    string requests = await Until(async () => await control.LogAsync(requests: true, "", 0, none) is var r && r.Contains(" 500 ", StringComparison.Ordinal)
+                        && (!driver.Bodies || System.Text.RegularExpressions.Regex.IsMatch(r, "GET 200[^\n]* bytes · [^\n]*/data")) ? r : null, "the page's calls");
+                    Assert.Contains(root + "/broken", requests, StringComparison.Ordinal);
+                    Assert.Contains("POST 500", requests, StringComparison.Ordinal);
+                    Assert.Contains("(sent a body)", requests, StringComparison.Ordinal);
+                    Assert.DoesNotContain("hunter2", requests, StringComparison.Ordinal);
+                    string errors = await control.LogAsync(requests: false, "", 0, none);
+                    if (driver.Bodies)
+                    {
+                        Assert.Contains("uncaught · Error: boom", errors, StringComparison.Ordinal);
+                        Assert.Contains("error · said it", errors, StringComparison.Ordinal);
+                        Assert.Contains("500", errors, StringComparison.Ordinal);
+                        int number = int.Parse(System.Text.RegularExpressions.Regex.Match(requests, "#([0-9]+) GET 200[^\n]*/data").Groups[1].Value, CultureInfo.InvariantCulture);
+                        Assert.Contains("\"orders\":3", await control.ResponseAsync(number, 0, "", none), StringComparison.Ordinal);
+                    }
+
+                    Assert.Contains("signed in", await control.FetchAsync("/me", 0, "", none), StringComparison.Ordinal);   // the HttpOnly cookie /broken set
+                    Assert.Contains("isn't followed", await control.FetchAsync("/away", 0, "", none), StringComparison.Ordinal);
+                    Assert.Contains("isn't the page's own site", await control.FetchAsync($"http://localhost:{port.ToString(CultureInfo.InvariantCulture)}/me", 0, "", none), StringComparison.Ordinal);
+
+                    control.End();   // the next message, on the same page
+                    string later = await control.LogAsync(requests: true, "/data", 0, none);
+                    Assert.Contains("/data", later, StringComparison.Ordinal);
+                    if (driver.Bodies)
+                    {
+                        int number = int.Parse(System.Text.RegularExpressions.Regex.Match(later, "#([0-9]+) GET 200[^\n]*/data").Groups[1].Value, CultureInfo.InvariantCulture);
+                        Assert.Contains("Load the page again", await control.ResponseAsync(number, 0, "", none), StringComparison.Ordinal);
+                    }
+
+                    await control.OpenAsync(new Uri(root + "/strict"), none);
+                    Assert.Contains("content policy", await control.FetchAsync("/me", 0, "", none), StringComparison.Ordinal);
+                    Assert.DoesNotContain("/data", await control.LogAsync(requests: true, "", 0, none), StringComparison.Ordinal);   // the page before is let go
+                }
+                finally
+                {
+                    control.End();
+                    window.Close();
+                }
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            listener.Stop();
+            await serving;
+            try
+            {
+                Directory.Delete(profile, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // WebView2 may still hold a file for a moment after the close; the folder is under temp.
+            }
+        }
+    }
+
+    private const string BrokenPage =
+        "<!doctype html><html><head><title>Broken</title></head><body>broken<script>"
+        + "console.error('said it'); fetch('/data').then(r => r.json()); fetch('/fails', { method: 'POST', body: 'password=hunter2' }); setTimeout(() => { throw new Error('boom'); }, 10);"
+        + "</script></body></html>";
+
+    private static IBrowserGlowProbe Probe(IBrowserDriver driver) =>
+        OperatingSystem.IsWindows() ? ((WindowsBrowserDriver)driver).WindowForTests!
+        : OperatingSystem.IsMacOS() ? ((MacBrowserDriver)driver).WindowForTests!
+        : throw new PlatformNotSupportedException();
 
     private static async Task<T> Until<T>(Func<Task<T?>> look, string what) where T : class
     {
@@ -205,12 +339,25 @@ public sealed class LiveBrowserDriveTests
                 "/" => FormPage,
                 "/sent" => "<!doctype html><html><head><title>Sent</title></head><body>sent</body></html>",
                 "/asked" => "<!doctype html><html><head><title>Asked</title></head><body>asked</body></html>",
+                "/broken" => BrokenPage,
+                "/strict" => "<!doctype html><html><head><title>Strict</title></head><body>strict</body></html>",
+                "/data" => "{\"orders\":3}",
+                "/me" => head.Contains("sid=yes", StringComparison.Ordinal) ? "signed in" : "a stranger",
+                "/fails" or "/away" => "no",
                 "/framed" => "<!doctype html><html><head><title>Framed</title></head><body><iframe src='/refused'></iframe></body></html>",
                 _ => "",
             };
             byte[] bytes = Encoding.UTF8.GetBytes(body);
-            string status = body.Length > 0 ? "200 OK" : "404 Not Found";
-            await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: {bytes.Length.ToString(CultureInfo.InvariantCulture)}\r\nConnection: close\r\n\r\n"), stop);
+            string status = path == "/fails" ? "500 Broken" : path == "/away" ? "302 Found" : body.Length > 0 ? "200 OK" : "404 Not Found";
+            string type = path == "/data" ? "application/json" : path == "/me" ? "text/plain" : "text/html; charset=utf-8";
+            string more = path switch
+            {
+                "/broken" => "Set-Cookie: sid=yes; HttpOnly\r\n",
+                "/strict" => "Content-Security-Policy: connect-src 'none'\r\n",
+                "/away" => "Location: http://localhost:1/\r\n",
+                _ => "",
+            };
+            await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {status}\r\nContent-Type: {type}\r\n{more}Cache-Control: no-store\r\nContent-Length: {bytes.Length.ToString(CultureInfo.InvariantCulture)}\r\nConnection: close\r\n\r\n"), stop);
             await stream.WriteAsync(bytes, stop);
         }
         catch (Exception ex) when (ex is OperationCanceledException or IOException or SocketException or ObjectDisposedException)

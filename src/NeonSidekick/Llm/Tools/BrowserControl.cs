@@ -27,11 +27,20 @@ public sealed class BrowserControlHooks
     /// <summary>The user's own page (Item #3): may the model see and use it? The host.</summary>
     public required Func<Uri, CancellationToken, Task<string?>> UserPage { get; init; }
 
-    /// <summary>The first act on a host for the session (a click, a key, typing): the page, and what the act is.</summary>
+    /// <summary>
+    /// The first act on a host for the session (a click, a key, typing): the page, and the act in the question's words with its target
+    /// (<see cref="BrowserControlText.ClickWhat"/>, 2026-12-23): the user's question alone, never the log.
+    /// </summary>
     public required Func<Uri, string, CancellationToken, Task<string?>> Act { get; init; }
 
-    /// <summary>Typing into a password or card field, asked every time: the page, and the field's kind.</summary>
-    public required Func<Uri, string, CancellationToken, Task<string?>> Secret { get; init; }
+    /// <summary>Typing into a password or card field, asked every time: the page, the field's kind, and its name (the question's alone, never the log's).</summary>
+    public required Func<Uri, string, string, CancellationToken, Task<string?>> Secret { get; init; }
+
+    /// <summary>
+    /// <c>browser_fetch</c>'s first read of a site (2026-12-23, Item #11): the page, and the address in the question's words. Apart from
+    /// <see cref="Act"/>: neither covers the other.
+    /// </summary>
+    public required Func<Uri, string, CancellationToken, Task<string?>> Fetch { get; init; }
 
     /// <summary>A screenshot saved as the screen's are (in a private conversation, a temp file, Item #4): the attachment, or null with why in the log.</summary>
     public required Func<BrowserShot, CancellationToken, Task<ImageAttachment?>> SaveShot { get; init; }
@@ -46,6 +55,15 @@ public sealed class BrowserControlHooks
     /// by asking, which <see cref="BrowserControl.OwnPage"/> can't do). Null: nothing to refresh.
     /// </summary>
     public Func<CancellationToken, Task>? RefreshOwnPages { get; init; }
+
+    /// <summary>
+    /// An open over a page the user took over (2026-12-23, the drive plan's Item #6): that page, then the one to open. What they typed there may be
+    /// lost, so it asks whatever the session allows for the site.
+    /// </summary>
+    public required Func<Uri, Uri, CancellationToken, Task<string?>> OverKept { get; init; }
+
+    /// <summary>The user ended the drive in the window (<see cref="IBrowserDriver.Stopped"/>), once this has noted it: on the window's thread, so it returns at once.</summary>
+    public Action<BrowserDriveStop>? Stopped { get; init; }
 }
 
 /// <summary>
@@ -62,11 +80,28 @@ public sealed class BrowserControlHooks
 /// closes when its settle ends (review #7); the settled page is checked as a call's first page is before it is shown (review #1); a key or typing
 /// that went partly says so (review #61).
 /// </para>
+/// <para>
+/// Since 2026-12-23 (the drive plan): what an act is about to touch is ringed while the user is asked and for a moment before it
+/// (<see cref="IBrowserDriver.Mark"/>), and found once more after that moment, so the pause can't land it on something that moved. <i>Take over</i>,
+/// or the window closed mid-drive, holds until the turn's end (<see cref="End"/>): every call is refused, an open question closes, and a call under
+/// way answers what it had done and that the user took the window (<see cref="RunAsync"/>).
+/// </para>
 /// </summary>
 public sealed class BrowserControl
 {
     /// <summary>The widest screenshot sent.</summary>
     public const int ShotWidth = 1280;
+
+    /// <summary>How long the ring shows before a click or typing.</summary>
+    public static readonly TimeSpan RingPause = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>How often a ring held through a question is put back where its element is: the user may scroll the page meanwhile.</summary>
+    public static readonly TimeSpan RingFollow = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>The least time between two reads of a site (<c>browser_fetch</c>).</summary>
+    public static readonly TimeSpan FetchPause = TimeSpan.FromSeconds(1);
+
+    private static readonly TimeSpan s_fetchLook = TimeSpan.FromMilliseconds(150);
 
     private readonly BrowserControlHooks _hooks;
     private readonly Lock _gate = new();
@@ -76,23 +111,212 @@ public sealed class BrowserControl
     private string _keysUrl = "";
     private Dictionary<int, string> _keys = [];
 
+    // The turn (2026-12-23): on from its first call to End, what the user stopped it with, and the tokens its questions run under, let go at its end
+    // alone since the window's own page-load questions go on holding the last call's.
+    private bool _turn;
+    private string? _stopped;
+    private CancellationTokenSource _hold = new();
+    private readonly List<CancellationTokenSource> _links = [];
+    private bool _ringed;
+
+    // The reads: their number, when the last went, and what it gave, so going on through a long one asks the site once.
+    private int _fetches;
+    private long _fetchedAt;
+    private (string Url, BrowserFetched Read)? _fetched;
+
     public BrowserControl(BrowserControlHooks hooks)
     {
         _hooks = hooks ?? throw new ArgumentNullException(nameof(hooks));
+        _hooks.Driver.Stopped += OnStopped;
     }
 
     public IBrowserDriver Driver => _hooks.Driver;
 
-    /// <summary>The turn's end: the drive over, the window the user's.</summary>
-    public void End() => _hooks.Driver.End();
+    /// <summary>Whether the user took the window over, or closed it, in this turn: the model leaves it alone until the turn's end.</summary>
+    public bool Stopped
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _stopped is not null;
+            }
+        }
+    }
+
+    /// <summary>The turn's end: the drive over, the window the user's, and a take-over's hold lifted.</summary>
+    public void End()
+    {
+        List<CancellationTokenSource> over;
+        lock (_gate)
+        {
+            _turn = false;
+            _stopped = null;
+            _fetched = null;
+            over = [.. _links, _hold];
+            _links.Clear();
+            _hold = new CancellationTokenSource();
+        }
+
+        _hooks.Driver.End();
+        foreach (var source in over)
+        {
+            source.Dispose();
+        }
+    }
+
+    // On the window's thread: noted before any call can see the drive gone; the questions' cancel runs on the pool's.
+    private void OnStopped(BrowserDriveStop how)
+    {
+        CancellationTokenSource hold;
+        lock (_gate)
+        {
+            if (!_turn)
+            {
+                return;   // a click that crossed the turn's end
+            }
+
+            _stopped ??= how == BrowserDriveStop.TakenOver ? BrowserControlText.TakenOver : BrowserControlText.ClosedByUser;
+            hold = _hold;
+        }
+
+        _ = hold.CancelAsync();
+        _hooks.Stopped?.Invoke(how);
+    }
+
+    /// <summary>What a call under way has done to the page so far, for an answer the user's take-over cuts short.</summary>
+    private sealed class DriveCall
+    {
+        public string? Did { get; set; }
+    }
+
+    /// <summary>
+    /// One call (2026-12-23, Item #5): refused while the user has the window; else run under a token their take-over cancels too, so a question open
+    /// then closes as if denied; and once they have taken it, whatever the call was going to say gives way to what it had done and that. The turn's
+    /// own stop throws on as before.
+    /// </summary>
+    private async Task<T> RunAsync<T>(Func<DriveCall, CancellationToken, Task<T>> act, CancellationToken cancellationToken) where T : class
+    {
+        CancellationToken token;
+        lock (_gate)
+        {
+            _turn = true;
+            if (_stopped is { } held)
+            {
+                return (T)(object)held;
+            }
+
+            var link = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _hold.Token);
+            _links.Add(link);
+            token = link.Token;
+        }
+
+        var call = new DriveCall();
+        T? answer = null;
+        try
+        {
+            answer = await act(call, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && Stopped)
+        {
+        }
+        finally
+        {
+            Unring();
+        }
+
+        string? stopped;
+        lock (_gate)
+        {
+            stopped = _stopped;
+        }
+
+        return stopped is null ? answer! : (T)(object)(call.Did is { } did ? UntrustedText.WithNote(did.TrimEnd(' ', ';', '.') + ".\n" + stopped) : stopped);
+    }
+
+    // ── The marks (2026-12-23, Item #3) ─────────────────────────────────────
+
+    private void Ring(BrowserTarget? target)
+    {
+        _ringed = true;
+        _hooks.Driver.Mark(new BrowserMark(BrowserMarkKind.Hold, target is { Ok: true } ? target.Box : null));
+    }
+
+    // The act went: the ring fades on its own.
+    private void Acted(BrowserMarkKind kind = BrowserMarkKind.Act, BrowserTarget? target = null, double? x = null, double? y = null)
+    {
+        _ringed = false;
+        _hooks.Driver.Mark(new BrowserMark(kind, target is { Ok: true } ? target.Box : null, x, y));
+    }
+
+    private void Unring()
+    {
+        if (_ringed)
+        {
+            _ringed = false;
+            _hooks.Driver.Mark(BrowserMark.None);
+        }
+    }
+
+    /// <summary>The ring on what the act is about to touch, for a moment; false with nothing to ring (then nothing is waited for).</summary>
+    private async Task<bool> RingFirstAsync(BrowserTarget target, CancellationToken cancellationToken)
+    {
+        Ring(target);
+        if (target.Box is not { Shows: true })
+        {
+            return false;
+        }
+
+        await Task.Delay(RingPause, _hooks.Time, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>
+    /// A question with its target ringed: while it is open the element is looked for again by <paramref name="look"/> now and then, since the page
+    /// may move under the ring. The page is left untouched: a target out of view isn't ringed.
+    /// </summary>
+    private async Task<string?> AskRingedAsync(Task<string?> asking, BrowserTarget? target, string look, CancellationToken cancellationToken)
+    {
+        var box = target?.Box;
+        while (!asking.IsCompleted)
+        {
+            using var asked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            if (await Task.WhenAny(asking, Task.Delay(RingFollow, _hooks.Time, asked.Token)).ConfigureAwait(false) == asking || cancellationToken.IsCancellationRequested)
+            {
+                await asked.CancelAsync().ConfigureAwait(false);
+                break;
+            }
+
+            try
+            {
+                var now = BrowserElements.ParseTarget(await _hooks.Driver.EvaluateAsync(look, cancellationToken).ConfigureAwait(false));
+                if (now is not null && now.Box != box)
+                {
+                    box = now.Box;
+                    Ring(now);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                break;   // the question itself says how it ended
+            }
+        }
+
+        return await asking.ConfigureAwait(false);
+    }
 
     /// <summary>
     /// <c>open_url</c> under <c>browser-control</c> (Item #3): the page judged before anything opens (a refusal or a no opens nothing anywhere),
     /// the drive begun on the model's own open, the page opened without taking the keyboard, then its element list once it settles.
     /// </summary>
-    public async Task<string> OpenAsync(Uri url, CancellationToken cancellationToken)
+    public Task<string> OpenAsync(Uri url, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(url);
+        return RunAsync((call, token) => OpenAsync(url, call, token), cancellationToken);
+    }
+
+    private async Task<string> OpenAsync(Uri url, DriveCall call, CancellationToken cancellationToken)
+    {
         if (_hooks.Unavailable() is { } busy)
         {
             return busy == BrowserText.BotCheckWaiting ? BrowserControlText.CheckWaiting : busy;
@@ -102,6 +326,17 @@ public sealed class BrowserControl
         if (await _hooks.Admit(url, cancellationToken).ConfigureAwait(false) is { } refused)
         {
             return BrowserControlText.NotOpened(url.AbsoluteUri, refused);
+        }
+
+        // Over a page the user took over (2026-12-23, Item #6): theirs to lose, so they are asked first.
+        if (Uri.TryCreate(_hooks.Driver.KeptPage, UriKind.Absolute, out var kept) && kept.Scheme is "http" or "https")
+        {
+            if (await _hooks.OverKept(kept!, url, cancellationToken).ConfigureAwait(false) is { } keeping)
+            {
+                return BrowserControlText.NotOpened(url.AbsoluteUri, keeping);
+            }
+
+            _hooks.Driver.ReleaseKept();
         }
 
         if (_hooks.Unavailable() is { } busyNow)
@@ -122,13 +357,17 @@ public sealed class BrowserControl
             return BrowserControlText.NotOpened(url.AbsoluteUri, why);
         }
 
+        call.Did = BrowserControlText.Opened(url.AbsoluteUri);
         DiagnosticLog.Info(BrowserControlText.Category, BrowserControlText.AuditOpened(WebUi.WebUiAuth.Redacted(url.AbsoluteUri)));
         var end = await SettleAsync(before?.Navigations ?? 0, cancellationToken).ConfigureAwait(false);
         return await FinishActAsync(_ => BrowserControlText.Opened(url.AbsoluteUri), end, url, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary><c>browser_read</c>: the elements in view (or every one with <paramref name="all"/>, from <paramref name="offset"/>), or the page's text.</summary>
-    public async Task<string> ReadAsync(bool text, bool all, int offset, CancellationToken cancellationToken)
+    public Task<string> ReadAsync(bool text, bool all, int offset, CancellationToken cancellationToken) =>
+        RunAsync((_, token) => ReadCoreAsync(text, all, offset, token), cancellationToken);
+
+    private async Task<string> ReadCoreAsync(bool text, bool all, int offset, CancellationToken cancellationToken)
     {
         var (state, refusal) = await ReadyAsync(cancellationToken).ConfigureAwait(false);
         if (refusal is not null)
@@ -136,6 +375,7 @@ public sealed class BrowserControl
             return refusal;
         }
 
+        Acted();
         if (!text)
         {
             return await ListAnswerAsync(BrowserControlText.Read(UntrustedText.Fenced(state!.Url)), all, offset, cancellationToken).ConfigureAwait(false);
@@ -165,7 +405,10 @@ public sealed class BrowserControl
     }
 
     /// <summary><c>browser_screenshot</c>: a picture of what the window shows, saved as a screenshot is; its size, since x and y are its pixels.</summary>
-    public async Task<object> ScreenshotAsync(CancellationToken cancellationToken)
+    public Task<object> ScreenshotAsync(CancellationToken cancellationToken) =>
+        RunAsync((_, token) => ScreenshotCoreAsync(token), cancellationToken);
+
+    private async Task<object> ScreenshotCoreAsync(CancellationToken cancellationToken)
     {
         var (state, refusal) = await ReadyAsync(cancellationToken).ConfigureAwait(false);
         if (refusal is not null)
@@ -173,6 +416,7 @@ public sealed class BrowserControl
             return refusal;
         }
 
+        Acted();
         if (await _hooks.Driver.ScreenshotAsync(ShotWidth, cancellationToken).ConfigureAwait(false) is not { } shot)
         {
             return BrowserControlText.DialogMaybe;
@@ -199,8 +443,185 @@ public sealed class BrowserControl
         return new ToolImageResult(UntrustedText.WithNote(text), [picture]);
     }
 
+    /// <summary><c>browser_log</c> (2026-12-23, Item #10): the page's errors and warnings, or its requests, as recorded while driven.</summary>
+    public Task<string> LogAsync(bool requests, string filter, int offset, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        return RunAsync((_, token) => LogCoreAsync(requests, filter, offset, token), cancellationToken);
+    }
+
+    private async Task<string> LogCoreAsync(bool requests, string filter, int offset, CancellationToken cancellationToken)
+    {
+        var (state, refusal) = await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        Acted();
+        // What a page never caught is told only by a switch some sites watch for (the spike, 2026-12-23), so it is read where a developer tests their
+        // own: this machine and the LAN, by the address alone.
+        bool uncaught = !requests && LanPolicy.SpelledLan(new Uri(state!.Url).Host);
+        if (await _hooks.Driver.RecordAsync(uncaught, cancellationToken).ConfigureAwait(false) is not { } view)
+        {
+            return BrowserControlText.DialogMaybe;
+        }
+
+        return await SamePageAsync(state!, cancellationToken).ConfigureAwait(false) ? requests
+                ? BrowserRecordText.Requests(view, state!.Url, filter, offset)
+                : BrowserRecordText.Errors(view, state!.Url, filter, offset, uncaught)
+            : BrowserRecordText.Moved;
+    }
+
+    // Still the page the checks were about: a load during the read makes what it gave another page's.
+    private async Task<bool> SamePageAsync(BrowserDriveState state, CancellationToken cancellationToken) =>
+        await _hooks.Driver.StateAsync(cancellationToken).ConfigureAwait(false) is { Closed: false } after
+        && string.Equals(after.Url, state.Url, StringComparison.Ordinal) && after.Navigations == state.Navigations;
+
+    /// <summary><c>browser_response</c> (Item #10): the text request <paramref name="request"/> got back.</summary>
+    public Task<string> ResponseAsync(int request, int offset, string find, CancellationToken cancellationToken) =>
+        RunAsync((_, token) => ResponseCoreAsync(request, offset, find, token), cancellationToken);
+
+    private async Task<string> ResponseCoreAsync(int request, int offset, string find, CancellationToken cancellationToken)
+    {
+        var (state, refusal) = await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        Acted();
+        if (await _hooks.Driver.BodyAsync(request, cancellationToken).ConfigureAwait(false) is not { } body)
+        {
+            return BrowserControlText.DialogMaybe;
+        }
+
+        if (!await SamePageAsync(state!, cancellationToken).ConfigureAwait(false))
+        {
+            return BrowserRecordText.Moved;
+        }
+
+        return body is { Text: { } text, Request: { } asked }
+            ? BrowserRecordText.Body(BrowserRecordText.ResponseLead(asked), asked.Url, asked.Mime, text, body.Cut, offset, find)
+            : UntrustedText.WithNote(BrowserRecordText.NoBody(request, body));
+    }
+
+    /// <summary>
+    /// <c>browser_fetch</c> (Item #11): a GET of one address of the page's own origin (<see cref="SiteKey"/>, so <c>api.example.com</c> is another site)
+    /// from inside the page, asked about once a site in a question of its own. The page's site is checked again as it is sent.
+    /// </summary>
+    public Task<string> FetchAsync(string url, int offset, string find, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        return RunAsync((_, token) => FetchCoreAsync(url, offset, find, token), cancellationToken);
+    }
+
+    private async Task<string> FetchCoreAsync(string url, int offset, string find, CancellationToken cancellationToken)
+    {
+        var (state, refusal) = await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        var page = new Uri(state!.Url);
+        if (!Uri.TryCreate(page, url, out var target) || target.Scheme is not ("http" or "https") || !SameSite(target, page))
+        {
+            string site = target is null ? url : target.Host.Length > 0 ? target.GetLeftPart(UriPartial.Authority) : target.Scheme + ":";
+            return UntrustedText.WithNote(BrowserRecordText.OtherSite(site, page.GetLeftPart(UriPartial.Authority), _hooks.Driver.Bodies));
+        }
+
+        if (target.UserInfo.Length > 0)
+        {
+            return BrowserRecordText.UrlNeeded;   // a password in the address: the browser refuses it, and the question would show it
+        }
+
+        if (OwnPage?.Invoke(target) == true)
+        {
+            return BrowserControlText.Refused(UntrustedText.Fenced(target.Host), BrowserControlText.OwnPage);
+        }
+
+        string address = target.GetComponents(UriComponents.AbsoluteUri & ~UriComponents.Fragment, UriFormat.UriEscaped);
+        BrowserFetched? read = null;
+        lock (_gate)
+        {
+            if (offset > 0 && _fetched is { } held && held.Url == address)
+            {
+                read = held.Read;
+            }
+        }
+
+        if (read is null)
+        {
+            if (await _hooks.Fetch(page, target.PathAndQuery, cancellationToken).ConfigureAwait(false) is { } denied)
+            {
+                return denied;
+            }
+
+            Acted();
+            read = await ReadSiteAsync(address, page.GetLeftPart(UriPartial.Authority), cancellationToken).ConfigureAwait(false);
+            if (read is null)
+            {
+                return BrowserControlText.DialogMaybe;
+            }
+
+            DiagnosticLog.Info(BrowserControlText.Category, BrowserRecordText.AuditFetched(page.Host));
+            if (read.Why is not null)
+            {
+                return UntrustedText.WithNote(BrowserRecordText.NotFetched(read));
+            }
+
+            lock (_gate)
+            {
+                _fetched = (address, read);
+            }
+        }
+
+        return BrowserRecordText.Body(BrowserRecordText.FetchLead(read.Status, read.Type), read.Url, read.Type, read.Body, read.Cut, offset, find);
+    }
+
+    // One read, begun and then asked for until it is in. A stop leaves it: nobody asking, it ends itself in the page.
+    private async Task<BrowserFetched?> ReadSiteAsync(string address, string origin, CancellationToken cancellationToken)
+    {
+        int id;
+        TimeSpan wait;
+        lock (_gate)
+        {
+            id = ++_fetches;
+            wait = _fetchedAt == 0 ? TimeSpan.Zero : FetchPause - _hooks.Time.GetElapsedTime(_fetchedAt);
+        }
+
+        if (wait > TimeSpan.Zero)
+        {
+            await Task.Delay(wait, _hooks.Time, cancellationToken).ConfigureAwait(false);
+        }
+
+        lock (_gate)
+        {
+            _fetchedAt = _hooks.Time.GetTimestamp();
+        }
+
+        var read = BrowserElements.ParseFetched(await _hooks.Driver.EvaluateAsync(BrowserScripts.FetchStart(id, address, origin), cancellationToken).ConfigureAwait(false));
+        long begun = _hooks.Time.GetTimestamp();
+        while (read is { Pending: true })
+        {
+            if (_hooks.Time.GetElapsedTime(begun) > TimeSpan.FromMilliseconds(BrowserScripts.FetchMilliseconds + 5000))
+            {
+                return read with { Pending = false, Why = "late" };
+            }
+
+            await Task.Delay(s_fetchLook, _hooks.Time, cancellationToken).ConfigureAwait(false);
+            read = BrowserElements.ParseFetched(await _hooks.Driver.EvaluateAsync(BrowserScripts.FetchTake(id), cancellationToken).ConfigureAwait(false));
+        }
+
+        return read;
+    }
+
     /// <summary><c>browser_click</c>: element <paramref name="index"/>, or the point (<paramref name="x"/>, <paramref name="y"/>) of the last screenshot.</summary>
-    public async Task<string> ClickAsync(int? index, double? x, double? y, CancellationToken cancellationToken)
+    public Task<string> ClickAsync(int? index, double? x, double? y, CancellationToken cancellationToken) =>
+        RunAsync((call, token) => ClickAsync(index, x, y, call, token), cancellationToken);
+
+    private async Task<string> ClickAsync(int? index, double? x, double? y, DriveCall call, CancellationToken cancellationToken)
     {
         var (state, refusal) = await ReadyAsync(cancellationToken).ConfigureAwait(false);
         if (refusal is not null)
@@ -213,6 +634,7 @@ public sealed class BrowserControl
         double fx;
         double fy;
         string what;
+        BrowserTarget? clicked = null;
         List<Uri> leads = [];
         if (index is { } n)
         {
@@ -233,6 +655,8 @@ public sealed class BrowserControl
                 return BrowserControlText.Disabled(n);
             }
 
+            Ring(t);
+
             // Where it goes, judged before the click and let through once (a form's POST would otherwise be judged as the GET the gate re-sends).
             (string? no, leads) = await AdmitTargetsAsync(page, [(t.Href, "get"), (t.Submits ? t.Action : "", t.Method)], cancellationToken).ConfigureAwait(false);
             if (no is not null)
@@ -241,41 +665,52 @@ public sealed class BrowserControl
             }
 
             what = BrowserElements.Describe(n, t);
-            if (await _hooks.Act(page, "click", cancellationToken).ConfigureAwait(false) is { } denied)
+            if (await AskRingedAsync(_hooks.Act(page, BrowserControlText.ClickWhat(t.Role, t.Name), cancellationToken), t, BrowserScripts.Resolve(n, Key(n), touch: false), cancellationToken).ConfigureAwait(false) is { } denied)
             {
                 return denied;
             }
 
-            // Found again now the question is answered, scrolled into view, and its place read then (review #35).
-            var again = await ResolveAsync(n, Key(n), focus: false, clear: false, touch: true, cancellationToken).ConfigureAwait(false);
-            if (again.Refusal is not null)
+            // Found again now the question is answered, scrolled into view, and its place read then (review #35); ringed for a moment there, and
+            // found once more after it, the page untouched, since it may have moved meanwhile (2026-12-23).
+            BrowserTarget now;
+            for (bool touch = true; ; touch = false)
             {
-                return again.Refusal;
+                var again = await ResolveAsync(n, Key(n), focus: false, clear: false, touch, cancellationToken).ConfigureAwait(false);
+                if (again.Refusal is not null)
+                {
+                    return again.Refusal;
+                }
+
+                now = again.Target!;
+                if (now.Disabled)
+                {
+                    return BrowserControlText.Disabled(n);
+                }
+
+                // The same target the question was about (2026-12-13, review #33): a file field now never opens its chooser, and another link or
+                // form than the one admitted is listed again, never clicked.
+                if (now.Field == "file")
+                {
+                    return BrowserControlText.FileField;
+                }
+
+                if (!SameTarget(t, now))
+                {
+                    return UntrustedText.WithNote(BrowserControlText.Changed + "\n" + await ListTextAsync(all: false, 0, cancellationToken).ConfigureAwait(false));
+                }
+
+                if (now.Covered)
+                {
+                    return BrowserControlText.Covered(n);
+                }
+
+                if (!touch || !await RingFirstAsync(now, cancellationToken).ConfigureAwait(false))
+                {
+                    break;
+                }
             }
 
-            var now = again.Target!;
-            if (now.Disabled)
-            {
-                return BrowserControlText.Disabled(n);
-            }
-
-            // The same target the question was about (2026-12-13, review #33): a file field now never opens its chooser, and another link or
-            // form than the one admitted is listed again, never clicked.
-            if (now.Field == "file")
-            {
-                return BrowserControlText.FileField;
-            }
-
-            if (!SameTarget(t, now))
-            {
-                return UntrustedText.WithNote(BrowserControlText.Changed + "\n" + await ListTextAsync(all: false, 0, cancellationToken).ConfigureAwait(false));
-            }
-
-            if (now.Covered)
-            {
-                return BrowserControlText.Covered(n);
-            }
-
+            clicked = now;
             (fx, fy) = (now.X, now.Y);
         }
         else if (x is { } px && y is { } py)
@@ -313,6 +748,7 @@ public sealed class BrowserControl
                     return BrowserControlText.FileField;
                 }
 
+                Ring(there);
                 (string? no, leads) = await AdmitTargetsAsync(page, [(there.Href, "get"), (there.Submits ? there.Action : "", there.Method)], cancellationToken).ConfigureAwait(false);
                 if (no is not null)
                 {
@@ -320,9 +756,15 @@ public sealed class BrowserControl
                 }
             }
 
-            if (await _hooks.Act(page, "click", cancellationToken).ConfigureAwait(false) is { } denied)
+            string look = BrowserScripts.AtPoint(fx, fy);
+            if (await AskRingedAsync(_hooks.Act(page, there.Ok ? BrowserControlText.ClickWhat(there.Role, there.Name) : BrowserControlText.ClickPoint, cancellationToken), there, look, cancellationToken).ConfigureAwait(false) is { } denied)
             {
                 return denied;
+            }
+
+            if (there.Ok)
+            {
+                await RingFirstAsync(there, cancellationToken).ConfigureAwait(false);
             }
 
             // Read again now the question is answered (2026-12-13, review #33): what is at the point then is what gets clicked.
@@ -340,6 +782,8 @@ public sealed class BrowserControl
             {
                 return BrowserControlText.PointChanged;
             }
+
+            clicked = after;
         }
         else
         {
@@ -352,15 +796,22 @@ public sealed class BrowserControl
             return await NotSentAsync(failed, cancellationToken).ConfigureAwait(false);
         }
 
+        Acted(target: clicked, x: fx, y: fy);
+        call.Did = BrowserControlText.Clicked(what, page.Host, "");
         DiagnosticLog.Info(BrowserControlText.Category, BrowserControlText.AuditAct("clicked", page.Host));
         var end = await SettleAsync(navigations, cancellationToken).ConfigureAwait(false);
         return await FinishActAsync(where => BrowserControlText.Clicked(what, page.Host, where), end, page, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary><c>browser_type</c>: <paramref name="text"/> into element <paramref name="index"/> or the focused field; its contents replaced with <paramref name="clear"/>; Enter after with <paramref name="submit"/>.</summary>
-    public async Task<string> TypeAsync(string text, int? index, bool clear, bool submit, CancellationToken cancellationToken)
+    public Task<string> TypeAsync(string text, int? index, bool clear, bool submit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(text);
+        return RunAsync((call, token) => TypeAsync(text, index, clear, submit, call, token), cancellationToken);
+    }
+
+    private async Task<string> TypeAsync(string text, int? index, bool clear, bool submit, DriveCall call, CancellationToken cancellationToken)
+    {
         var (state, refusal) = await ReadyAsync(cancellationToken).ConfigureAwait(false);
         if (refusal is not null)
         {
@@ -412,7 +863,9 @@ public sealed class BrowserControl
                 return BrowserControlText.NotAField;   // a frame's field can't be seen from here (2026-12-11, review #10)
         }
 
-        if (await AskForFieldAsync(page, field.Field, "type", cancellationToken).ConfigureAwait(false) is { } no)
+        Ring(field);
+        if (await AskRingedAsync(AskForFieldAsync(page, field.Field, field.Name, BrowserControlText.TypeWhat(field.Role, field.Name), cancellationToken), field,
+            index is { } at ? BrowserScripts.Resolve(at, Key(at), touch: false) : BrowserScripts.Focused(false), cancellationToken).ConfigureAwait(false) is { } no)
         {
             return no;
         }
@@ -427,22 +880,36 @@ public sealed class BrowserControl
             }
         }
 
-        // Now the field is focused and its contents selected, after the question (review #22).
+        // Scrolled to and ringed for a moment first (2026-12-23); then the field is focused and its contents selected, after the question (review
+        // #22), as the last thing before the text goes, so nothing the page does meanwhile can take the focus from it.
         if (index is { } m)
         {
-            var again = await ResolveAsync(m, Key(m), focus: true, clear, touch: true, cancellationToken).ConfigureAwait(false);
-            if (again.Refusal is not null)
+            for (bool ring = true; ; ring = false)
             {
-                return again.Refusal;
-            }
+                var again = await ResolveAsync(m, Key(m), focus: !ring, clear: clear && !ring, touch: true, cancellationToken).ConfigureAwait(false);
+                if (again.Refusal is not null)
+                {
+                    return again.Refusal;
+                }
 
-            if (again.Target!.Disabled)
-            {
-                return BrowserControlText.Disabled(m);
+                field = again.Target!;
+                if (field.Disabled)
+                {
+                    return BrowserControlText.Disabled(m);
+                }
+
+                if (!ring)
+                {
+                    break;
+                }
+
+                await RingFirstAsync(field, cancellationToken).ConfigureAwait(false);
             }
         }
         else
         {
+            await RingFirstAsync(field, cancellationToken).ConfigureAwait(false);
+
             // The focus read again now the questions are answered (2026-12-11, review #3: a focus that moved to a password field while the act's
             // question was open went unasked), its contents selected with clear: another field, or another form, is no field to type into.
             var reread = BrowserElements.ParseFocus(await _hooks.Driver.EvaluateAsync(BrowserScripts.Focused(clear), cancellationToken).ConfigureAwait(false));
@@ -457,6 +924,8 @@ public sealed class BrowserControl
             return await NotSentAsync(failed, cancellationToken).ConfigureAwait(false);
         }
 
+        Acted(target: field);
+        call.Did = BrowserControlText.Typed(text.Length, what, submitted: false);
         if (submit)
         {
             Arm(leads);
@@ -472,7 +941,10 @@ public sealed class BrowserControl
     }
 
     /// <summary><c>browser_key</c>: one of <see cref="BrowserRemote.ModelKeys"/>, <paramref name="times"/> times.</summary>
-    public async Task<string> KeyAsync(string name, int times, CancellationToken cancellationToken)
+    public Task<string> KeyAsync(string name, int times, CancellationToken cancellationToken) =>
+        RunAsync((call, token) => KeyAsync(name, times, call, token), cancellationToken);
+
+    private async Task<string> KeyAsync(string name, int times, DriveCall call, CancellationToken cancellationToken)
     {
         if (BrowserRemote.ModelKey(name) is not { } key)
         {
@@ -498,7 +970,10 @@ public sealed class BrowserControl
             return BrowserControlText.FileField;
         }
 
-        if (await AskForFieldAsync(page, edits ? field : "", "press keys", cancellationToken).ConfigureAwait(false) is { } denied)
+        Ring(focused);
+        if (await AskRingedAsync(AskForFieldAsync(page, edits ? field : "", focused?.Name ?? "",
+            focused is { Ok: true } on ? BrowserControlText.PressWhat(key, times, on.Role, on.Name) : BrowserControlText.PressWhat(key, times), cancellationToken),
+            focused, BrowserScripts.Focused(false), cancellationToken).ConfigureAwait(false) is { } denied)
         {
             return denied;
         }
@@ -532,6 +1007,11 @@ public sealed class BrowserControl
             }
 
             sent++;
+            call.Did = BrowserControlText.Pressed(key, sent, "");
+            if (sent == 1)
+            {
+                Acted(target: focused);
+            }
         }
 
         if (sent == 0 && failed is not null)
@@ -546,7 +1026,10 @@ public sealed class BrowserControl
     }
 
     /// <summary><c>browser_scroll</c>: <paramref name="pages"/> screens up or down, or element <paramref name="index"/> brought into view.</summary>
-    public async Task<string> ScrollAsync(bool up, int pages, int? index, CancellationToken cancellationToken)
+    public Task<string> ScrollAsync(bool up, int pages, int? index, CancellationToken cancellationToken) =>
+        RunAsync((call, token) => ScrollAsync(up, pages, index, call, token), cancellationToken);
+
+    private async Task<string> ScrollAsync(bool up, int pages, int? index, DriveCall call, CancellationToken cancellationToken)
     {
         var (state, refusal) = await ReadyAsync(cancellationToken).ConfigureAwait(false);
         if (refusal is not null)
@@ -567,18 +1050,27 @@ public sealed class BrowserControl
             {
                 return target.Refusal;
             }
+
+            Acted(target: target.Target);
         }
         else if (BrowserElements.ParseScroll(await _hooks.Driver.EvaluateAsync(BrowserScripts.Scroll((up ? -1 : 1) * pages * 0.85), cancellationToken).ConfigureAwait(false)) is null)
         {
             return BrowserControlText.DialogMaybe;
         }
+        else
+        {
+            Acted(up ? BrowserMarkKind.ScrollUp : BrowserMarkKind.ScrollDown);
+        }
 
+        call.Did = BrowserControlText.Scrolled("");
         var end = await SettleAsync((await _hooks.Driver.StateAsync(cancellationToken).ConfigureAwait(false))?.Navigations ?? 0, cancellationToken).ConfigureAwait(false);
         return await FinishActAsync(BrowserControlText.Scrolled, end, new Uri(state!.Url), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary><c>browser_back</c>: the window's Back; the page it reaches judged by the drive's gate, and checked before it is shown.</summary>
-    public async Task<string> BackAsync(CancellationToken cancellationToken)
+    public Task<string> BackAsync(CancellationToken cancellationToken) => RunAsync(BackAsync, cancellationToken);
+
+    private async Task<string> BackAsync(DriveCall call, CancellationToken cancellationToken)
     {
         var (state, refusal) = await ReadyAsync(cancellationToken).ConfigureAwait(false);
         if (refusal is not null)
@@ -594,6 +1086,8 @@ public sealed class BrowserControl
             return failed;
         }
 
+        Acted();
+        call.Did = BrowserControlText.WentBack("");
         var end = await SettleAsync(before?.Navigations ?? 0, cancellationToken).ConfigureAwait(false);
         return await FinishActAsync(BrowserControlText.WentBack, end, new Uri(state!.Url), cancellationToken).ConfigureAwait(false);
     }
@@ -736,8 +1230,8 @@ public sealed class BrowserControl
     /// A field's question: a password or card field's every time, any other act's once a site (one rule for typing and keys, review #56); a field
     /// inside a frame is asked about every time too, since what it is can't be seen (2026-12-11, review #10).
     /// </summary>
-    private Task<string?> AskForFieldAsync(Uri page, string field, string what, CancellationToken cancellationToken) =>
-        field is "password" or "card" or "frame" ? _hooks.Secret(page, field, cancellationToken) : _hooks.Act(page, what, cancellationToken);
+    private Task<string?> AskForFieldAsync(Uri page, string field, string name, string what, CancellationToken cancellationToken) =>
+        field is "password" or "card" or "frame" ? _hooks.Secret(page, field, name, cancellationToken) : _hooks.Act(page, what, cancellationToken);
 
     /// <summary>
     /// Where an act leads, judged before it (2026-12-10, review #3, #4, #33, #38): another site's link or form, and a form that posts on this one,
