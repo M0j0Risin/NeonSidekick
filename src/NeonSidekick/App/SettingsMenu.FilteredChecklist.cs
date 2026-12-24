@@ -23,8 +23,18 @@ internal sealed partial class SettingsMenu
     /// </summary>
     private readonly record struct FilteredPick(int Row, int Button, bool Toggle, bool Remove, int Move, int Side, IReadOnlyList<int> Shown);
 
-    /// <summary>Each row's own text as a filter reads it (its markup taken off): what a typed word is found in on most lists.</summary>
-    private static IReadOnlyList<string?> PlainRows(IEnumerable<string> rows) => [.. rows.Select(r => (string?)Spectre.Console.Markup.Remove(r))];
+    /// <summary>Each row's own text as a filter reads it (<see cref="RowText"/>): what a typed word is found in on most lists.</summary>
+    private static IReadOnlyList<string?> PlainRows(IEnumerable<string> rows) => [.. rows.Select(r => (string?)RowText(r))];
+
+    /// <summary>
+    /// A row's text as a filter reads it (2026-12-23, the review series' #12): its markup taken off, then its tick (<c>[x] </c> or <c>[ ] </c>).
+    /// With the tick in, a typed <c>x</c> kept every ticked row, and Space on one unticked it and hid it under the cursor. Pure.
+    /// </summary>
+    internal static string RowText(string row)
+    {
+        string text = Spectre.Console.Markup.Remove(row);
+        return text.StartsWith("[x] ", StringComparison.Ordinal) || text.StartsWith("[ ] ", StringComparison.Ordinal) ? text[4..] : text;
+    }
 
     /// <summary>
     /// The ticks after <paramref name="pick"/> on a list whose rows are <paramref name="names"/> one for one (2026-12-23): all ticks the rows the
@@ -142,7 +152,8 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// A checklist's pick with the filter (2026-12-23): <paramref name="page"/> with every row, <paramref name="matches"/> each row's text
     /// (<see cref="FilterRows"/>), <paramref name="cursor"/> a row of the page as given, <paramref name="filter"/> kept by the caller across its
-    /// passes. Typing and Backspace are handled here, the cursor kept on its row while the filter shows it, else on the first match. With
+    /// passes. Typing and Backspace are handled here, the cursor kept on its row while the filter shows it, else on the first match; a row that always
+    /// shows (Continue) never keeps it across an edit (the review series' #5: a typo left it there, and Enter went on past the match). With
     /// <paramref name="moves"/> (and <paramref name="sides"/>) the page moves its rows while nothing is typed; while a filter shows rows Delete
     /// still comes back (<see cref="MenuPage.Removes"/>, which a moving page's Delete is otherwise part of). Without the pane, the plain pick, no
     /// filter, no buttons. Null on Esc.
@@ -182,7 +193,8 @@ internal sealed partial class SettingsMenu
             if (pick.Filter is { } edited)
             {
                 filter.Text = edited;
-                cursor = row >= 0 ? row : cursor;
+                bool Always(int i) => i >= matches.Count || i >= 0 && matches[i] is null;
+                cursor = row >= 0 && !Always(row) ? row : Always(cursor) ? -1 : cursor;
                 continue;
             }
 

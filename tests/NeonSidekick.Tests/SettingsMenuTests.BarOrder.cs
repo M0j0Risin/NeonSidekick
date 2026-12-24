@@ -532,6 +532,28 @@ public partial class SettingsMenuTests
         pane.Dispose();
     }
 
+    /// <summary>The review series' #2: + divider under a filter adds nothing (it would be out of sight) and says why; with the filter cleared it adds one.</summary>
+    [Fact]
+    public async Task OnThePane_ToolBar_ADividerWaitsForTheFilterToClear()
+    {
+        var (menu, pane) = PaneMenu();
+        GoTo(SettingsTab.Layout);
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Layout].ToList().IndexOf(SettingsField.ToolbarItems));
+        Push(Keys.Enter);
+        Push(Keys.Char('m'), Keys.Char('o'), Keys.Char('d'), Keys.Char('e'), Keys.Char('l'));
+        Push(Keys.Alt('v'), Keys.Alt('v'));    // nothing, twice
+        Push(Keys.Escape);                     // the filter
+        Push(Keys.Alt('v'));                   // one divider
+        Push(Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(SettingsMenu.DividerWaitsNotice, Output);
+        Assert.Single(_settings.Current.ToolbarOrder!, id => id == "divider:8");
+        Assert.DoesNotContain("divider:9", _settings.Current.ToolbarOrder!);
+        pane.Dispose();
+    }
+
     /// <summary>The screen's toolbar groups (2026-10-13): each side's checked items in its order, the lock where the policy draws it, an off switch on the slab.</summary>
     [Fact]
     public void ToolbarPartsFor_PutsEachCheckedItemOnItsSide()

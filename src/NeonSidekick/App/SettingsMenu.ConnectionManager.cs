@@ -395,11 +395,13 @@ internal sealed partial class SettingsMenu
             changed |= ConnectionPrune(spec, state);
             var on = spec.On(spec.Saved(_settings.Current), state.Listed);
             var items = state.Items;
+            bool followed = false;   // the cursor went to a named entry, which the filter mustn't hide
             if (follow is not null)
             {
                 int at = items.FindIndex(i => i.Entry is { } e && Same(e.Name, follow) && (followGlobal is null || i.Global == followGlobal));
                 at = at >= 0 ? at : items.FindIndex(i => i.Entry is { } e && Same(e.Name, follow));
                 cursor = at >= 0 ? at : cursor;
+                followed = at >= 0;
                 follow = null;
                 followGlobal = null;
             }
@@ -410,7 +412,15 @@ internal sealed partial class SettingsMenu
             // a filter never moves them; the filter keeps the add row and the items whose row holds it (the name, the scope, the note or reason).
             List<string> itemRows = [Markup.Escape(ConnectionWizardNewRow(spec.Noun)), .. rows.Entries, .. rows.Skipped];
             string typed = _pane.Enabled ? filter.Text : "";
-            var shownItems = Enumerable.Range(0, items.Count).Where(i => i == 0 || MenuFilter.Matches(typed, Markup.Remove(itemRows[i]), null)).ToList();
+            List<int> ShownUnder(string text) => Enumerable.Range(0, items.Count).Where(i => i == 0 || MenuFilter.Matches(text, RowText(itemRows[i]), null)).ToList();
+            var shownItems = ShownUnder(typed);
+            if (followed && !shownItems.Contains(cursor))
+            {
+                // A filter that would hide the entry just made, renamed or copied gives way (the review series' #9), as /memory's does.
+                typed = filter.Text = "";
+                shownItems = ShownUnder(typed);
+            }
+
             List<IReadOnlyList<string>> groups =
             [
                 [itemRows[0]],
@@ -461,7 +471,8 @@ internal sealed partial class SettingsMenu
             if (picked.Filter is { } edited)
             {
                 filter.Text = edited;
-                cursor = ItemAt(picked.Row) is var stood and >= 0 && stood < items.Count ? stood : cursor;
+                // Never on + New, which always shows (the review series' #5): a typo left the cursor there, and Enter then opened the wizard.
+                cursor = ItemAt(picked.Row) is var stood and > 0 && stood < items.Count ? stood : Math.Max(cursor, 1);
                 continue;
             }
 

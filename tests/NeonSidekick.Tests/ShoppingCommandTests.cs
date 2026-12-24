@@ -123,6 +123,13 @@ public sealed class ShoppingCommandTests : IDisposable
         // rename <item> then to (2026-12-23, #32), the longest item named, as store rename's.
         Assert.Equal(["rename Soy milk to"], ShoppingCommand.Complete("rename Soy milk ", stores, ["Soy", "Soy milk"]).Select(c => c.Text));
         Assert.Empty(ShoppingCommand.Complete("rename Soy milk to ", stores, ["Soy milk"]));
+        // A longer name goes on completing past a shorter one it starts with (the review series' #4), the step first.
+        Assert.Equal(["rename milk chocolate"], ShoppingCommand.Complete("rename milk ch", stores, ["milk", "milk chocolate"]).Select(c => c.Text));
+        Assert.Equal(["rename milk to", "rename milk chocolate"], ShoppingCommand.Complete("rename milk ", stores, ["milk", "milk chocolate"]).Select(c => c.Text));
+        Assert.Equal(["store rename H-E-B Plus"], ShoppingCommand.Complete("store rename H-E-B P", stores, []).Select(c => c.Text));
+        Assert.Equal(["store rename H-E-B to", "store rename H-E-B Plus"], ShoppingCommand.Complete("store rename H-E-B ", stores, []).Select(c => c.Text));
+        Assert.Equal(["export H-E-B Plus"], ShoppingCommand.Complete("export H-E-B P", stores, []).Select(c => c.Text));
+        Assert.Equal(["print H-E-B verbose", "print H-E-B Plus"], ShoppingCommand.Complete("print H-E-B ", stores, []).Select(c => c.Text));
     }
 
     [Fact]
@@ -353,6 +360,25 @@ public sealed class ShoppingCommandTests : IDisposable
         Assert.Equal([("Milk", 2), ("Bread", 1), ("eggs", 3)], _list.Store.Items().Select(i => (i.Name, i.Quantity)));
         Assert.Empty(_list.Bought());                            // Milk is on the list again, so not offered
         Assert.Contains("Milk ×2 · once · last Sep 11", TabStrips.Unbadged(_console.Output));
+        pane.Dispose();
+    }
+
+    /// <summary>The review series' #11: a typo then Backspace is on the bought line it brings back, so Enter adds it; the cursor stayed on the new-item row.</summary>
+    [Fact]
+    public async Task ThePane_AddPage_ATypoThenBackspace_LandsOnTheBoughtLine()
+    {
+        await Run("add 2 Milk");
+        await Run("check milk");
+        await Run("clear");
+        var (menu, pane, input) = PaneWithInput();
+        input.Push(Keys.Char('i'));                              // the add page
+        input.Push(Keys.Char('m'), Keys.Char('i'), Keys.Char('q'), Keys.Down, Keys.Backspace);   // the ↓ ends the first edit
+        input.Push(Keys.Enter);                                  // Milk again, at ×2
+        input.Push(Keys.Escape, Keys.Escape, Keys.Escape);       // the filter, the page, the pane
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal([("Milk", 2)], _list.Store.Items().Select(i => (i.Name, i.Quantity)));
         pane.Dispose();
     }
 

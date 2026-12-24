@@ -391,13 +391,14 @@ public partial class ChatScreenTests
 
     /// <summary>
     /// The Prompt tab's edit buttons (2026-12-12, the user's ask: /sys folded into /usage): the persona's on its strip, the hint naming
-    /// its key; Alt+P opens persona.md in the editor (its created line through the visit's sink) and the pane comes back on System › Prompt.
+    /// its key; Alt+P asks (2026-12-23), and a Yes opens persona.md in the editor (its created line through the visit's sink), the pane back on
+    /// System › Prompt.
     /// </summary>
     [Fact]
     public async Task PromptTab_EditButtons_OpenTheFile_AndThePaneComesBack()
     {
         BenchPane();
-        StepsWhenIdle(Line("/usage prompt"), Key(Keys.Alt(UsageText.PromptPersonaKey)), Key(Keys.Escape), Line("/exit"));
+        StepsWhenIdle(Line("/usage prompt"), Key(Keys.Alt(UsageText.PromptPersonaKey)), input => input.Push(Keys.Down, Keys.Enter), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
 
@@ -412,6 +413,44 @@ public partial class ChatScreenTests
         Assert.Empty(_chat.Requests);
     }
 
+    /// <summary>The persona button's question (2026-12-23, the user's ask), the cursor on No: No and Esc each write and open nothing, say nothing, and the tab comes back.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PromptTab_Persona_AsksFirst_AndNoOrEscMakesNoFile(bool esc)
+    {
+        BenchPane();
+        StepsWhenIdle(Line("/usage prompt"), Key(Keys.Alt(UsageText.PromptPersonaKey)), Key(esc ? Keys.Escape : Keys.Enter), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        string question = ChatScreen.PersonaExportPrompt(NeonSidekick.Llm.PersonaFile.FileName);
+        Assert.Equal("🪪 Export persona.md for customization?", question);
+        int asked = output.IndexOf(question, StringComparison.Ordinal);
+        Assert.True(asked > 0);
+        Assert.Contains(UsageText.PromptEditKeys, output[asked..], StringComparison.Ordinal);   // back on System › Prompt
+        Assert.False(File.Exists(Path.Combine(_settings.ProfileDirectory, NeonSidekick.Llm.PersonaFile.FileName)));
+        Assert.Empty(_openedFiles);
+        Assert.DoesNotContain(ChatScreen.KeptNotice, output, StringComparison.Ordinal);
+    }
+
+    /// <summary>A profile that has its <c>persona.md</c> opens it at once: there is nothing to export.</summary>
+    [Fact]
+    public async Task PromptTab_Persona_WithTheFileThere_OpensItUnasked()
+    {
+        BenchPane();
+        string file = Path.Combine(_settings.ProfileDirectory, NeonSidekick.Llm.PersonaFile.FileName);
+        Directory.CreateDirectory(_settings.ProfileDirectory);
+        File.WriteAllText(file, "You are a pirate.");
+        StepsWhenIdle(Line("/usage prompt"), Key(Keys.Alt(UsageText.PromptPersonaKey)), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Equal([file], _openedFiles);
+        Assert.DoesNotContain(ChatScreen.PersonaExportPrompt(NeonSidekick.Llm.PersonaFile.FileName), output, StringComparison.Ordinal);
+        Assert.Equal("You are a pirate.", File.ReadAllText(file));
+    }
+
     /// <summary>
     /// The Prompt tab's reset (2026-12-19, the user's ask): no <c>persona.md</c>, no button, its key does nothing and the hint doesn't name it; the
     /// persona button makes the file and the pane comes back with the reset.
@@ -420,7 +459,7 @@ public partial class ChatScreenTests
     public async Task PromptTab_Reset_IsThereOnlyWithAPersonaFile()
     {
         BenchPane();
-        StepsWhenIdle(Line("/usage prompt"), Key(Keys.Alt(UsageText.PromptResetKey)), Key(Keys.Alt(UsageText.PromptPersonaKey)), Key(Keys.Escape), Line("/exit"));
+        StepsWhenIdle(Line("/usage prompt"), Key(Keys.Alt(UsageText.PromptResetKey)), Key(Keys.Alt(UsageText.PromptPersonaKey)), input => input.Push(Keys.Down, Keys.Enter), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
 

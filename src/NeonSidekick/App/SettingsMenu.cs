@@ -12485,7 +12485,7 @@ internal sealed partial class SettingsMenu
                 // The blank row before a heading (2026-12-23): no stop, and gone with its group under a filter.
                 Notes = Enumerable.Range(0, rows.Count).Where(i => rows[i].Tool is null && !rows[i].Heading).ToHashSet(),
             };
-            var matches = rows.Select(r => r.Tool is null ? "" : (string?)Markup.Remove(r.Markup)).ToList();
+            var matches = rows.Select(r => r.Tool is null ? "" : (string?)RowText(r.Markup)).ToList();
             var picked = await PickFilteredChecklistAsync(page, matches, Math.Min(cursor, rows.Count - 1), filter, cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {

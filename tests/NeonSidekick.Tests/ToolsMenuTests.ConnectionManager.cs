@@ -461,4 +461,44 @@ public partial class ToolsMenuTests
             WindowsCredentials.DeleteGeneric(target);
         }
     }
+
+    /// <summary>The review series' #5: a typo leaves + New alone; the Backspace that brings an entry back puts the cursor on it, so Enter opens its actions, not the wizard.</summary>
+    [Fact]
+    public async Task OnThePane_TheSqlList_ATypoThenBackspace_LandsOnTheMatch_NotOnNew()
+    {
+        string profile = SqlProfileFile($$"""{ "connections": { "aw": {{WindowsEntry}}, "bw": {{WindowsEntry}} } }""");
+        var (menu, _, _) = PaneMenu();
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Char('b'), Keys.Char('w'), Keys.Char('q'), Keys.Down, Keys.Backspace);
+        Push(Keys.Enter);                                              // bw's actions
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter); // Duplicate, bw-copy suggested
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal(["aw", "bw", "bw-copy"], SqlConfigFile.Load(profile).Connections.Select(c => c.Name).Order());
+    }
+
+    /// <summary>#9: an entry renamed or copied under a name the filter doesn't hold clears the filter, so the next key acts on it.</summary>
+    [Theory]
+    [InlineData(4, "aw")]        // Rename
+    [InlineData(3, "aw-copy")]   // Duplicate
+    public async Task OnThePane_TheSqlList_ANameTheFilterWouldHide_ClearsIt(int action, string suggested)
+    {
+        SqlProfileFile($$"""{ "connections": { "aw": {{WindowsEntry}}, "awb": {{WindowsEntry}} } }""");
+        _settings.Update(d => d.SqlConnectionsOffered = []);
+        var (menu, _, _) = PaneMenu();
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Char('a'), Keys.Char('w'));
+        Push(Keys.Enter);
+        Push([.. Enumerable.Repeat(Keys.Down, action), Keys.Enter]);
+        Push([.. Enumerable.Repeat(Keys.Backspace, suggested.Length)]);
+        Type("zed");
+        Push(Keys.Char(' '));                                          // zed offered
+        Push(Keys.Escape, Keys.Escape);                                // the list and the pane: no filter left to clear
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal(["zed"], _settings.Current.SqlConnectionsOffered);
+    }
 }

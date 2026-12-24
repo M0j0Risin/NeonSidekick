@@ -242,7 +242,7 @@ internal sealed partial class SettingsMenu
                 + (state.Missing.Contains(n) ? Theme.DimMarkup(WizardSchemaMissing) : state.Refused.ContainsKey(n) ? Theme.DimMarkup(WizardSchemaNotAllowed) : "")).ToList();
             rows.Add(Markup.Escape(WizardSchemaContinueRow));
             var page = new MenuPage(title, rows, WizardSchemaKeys) { SpaceToggles = true, Caption = caption };
-            List<string?> matches = [.. rows.Take(state.Order.Count).Select(r => (string?)Markup.Remove(r)), null];
+            List<string?> matches = [.. PlainRows(rows.Take(state.Order.Count)), null];
             if (await PickFilteredChecklistAsync(page, matches, Math.Min(state.Cursor, rows.Count - 1), filter, cancellationToken, ChecklistButtons, moves: true).ConfigureAwait(false) is not { } pick)
             {
                 return null;

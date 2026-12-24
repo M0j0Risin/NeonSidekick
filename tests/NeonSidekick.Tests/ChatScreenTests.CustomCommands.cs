@@ -407,6 +407,32 @@ public sealed partial class ChatScreenTests
         Assert.StartsWith("Review x with care", UserText(Assert.Single(_chat.Requests)), StringComparison.Ordinal);
     }
 
+    /// <summary>The review series' #10: a typed word then Enter opens the command it finds, on this scope's tab and on the next; the cursor sat on + New command….</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CustomCommand_ThePane_ATypedWordThenEnter_OpensTheMatch(bool nextScope)
+    {
+        QuietCommandsPane();
+        _console.Profile.Height = 40;
+        _console.Profile.Width = 160;
+        _geometry = new ScreenGeometry(() => null);
+        WriteCustomCommand("review", ReviewFile);
+        WriteCustomCommand("triage", "Triage it.");
+        var steps = new List<Action<ScriptedInput>> { Line("/commands"), Key(Keys.Char('t')), Key(Keys.Char('r')), Key(Keys.Char('i')) };
+        if (nextScope)
+        {
+            steps.Add(Key(Keys.Right));   // the profile's tab
+        }
+
+        steps.AddRange([Key(Keys.Enter), Key(Keys.Escape), Key(Keys.Escape), Key(Keys.Escape), Line("/exit")]);   // its page, the list, the filter, the pane
+        StepsWhenIdle([.. steps]);
+
+        string output = await RunAsync();
+
+        Assert.Contains(CustomCommandText.PageTitle("/triage"), output);
+    }
+
     [Fact]
     public async Task CustomCommand_ThePane_ListsCommandsAndTheNewRow()
     {

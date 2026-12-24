@@ -139,4 +139,49 @@ public partial class ToolsMenuTests
         Assert.Null(_settings.Current.WebMetasearchEngines);
         pane.Dispose();
     }
+
+    /// <summary>The review series' #12: what the filter reads of a row is its text, never its markup or its tick.</summary>
+    [Theory]
+    [InlineData("[[x]] sales  [grey]gone[/]", "sales  gone")]
+    [InlineData("[[ ]] sales", "sales")]
+    [InlineData("[grey][[x]] sales[/]", "sales")]
+    [InlineData("+ New", "+ New")]
+    [InlineData("[[x]]y", "[x]y")]
+    [InlineData("    [grey]hidden[/]", "    hidden")]
+    public void RowText_DropsTheMarkupAndTheTick(string row, string expected) => Assert.Equal(expected, SettingsMenu.RowText(row));
+
+    /// <summary>#12: every engine is ticked, so a typed <c>x</c> once kept them all; it keeps the names that hold one.</summary>
+    [Fact]
+    public async Task OnThePane_TheEngines_AnX_KeepsNoRowForItsTick()
+    {
+        var names = NeonSidekick.Web.BuiltInMetaSearch.EngineNames;
+        int holding = names.Count(n => n.Contains('x', StringComparison.OrdinalIgnoreCase));
+        Assert.True(holding < names.Count);
+        var (menu, pane, _) = PaneMenu();
+        OpenWebRow(MetasearchEnginesRow);
+        Push(Keys.Char('x'));
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(MenuFilter.Caption("x", holding, names.Count), Output);
+        pane.Dispose();
+    }
+
+    /// <summary>#12 on the connection list, whose rows are filtered on their own.</summary>
+    [Fact]
+    public async Task OnThePane_TheSqlList_AnX_KeepsNoRowForItsTick()
+    {
+        const string Entry = """{ "server": "srv", "database": "db", "auth": "windows" }""";
+        SqlProfileFile($$"""{ "connections": { "aw": {{Entry}}, "box": {{Entry}} } }""");
+        _settings.Update(d => d.SqlConnectionsOffered = ["aw", "box"]);
+        var (menu, _, _) = PaneMenu();
+        OpenMenuRow(ToolsText.SqlTabTitle, SettingsField.SqlConnectionsOffered);
+        Push(Keys.Char('x'));
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(MenuFilter.Caption("x", 1, 2), Output);
+    }
 }

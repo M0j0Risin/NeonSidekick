@@ -350,7 +350,8 @@ internal sealed class ShoppingMenu
         {
             var shop = _list.StoreFor(null, out _);
             var bought = _list.Bought();
-            var shown = Enumerable.Range(0, bought.Count).Where(i => filter.Length == 0 || bought[i].Name.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList();
+            List<int> Holding(string text) => Enumerable.Range(0, bought.Count).Where(i => text.Length == 0 || bought[i].Name.Contains(text, StringComparison.OrdinalIgnoreCase)).ToList();
+            var shown = Holding(filter);
             List<string> lines = [.. shown.Select(i => Markup.Escape(ShoppingText.BoughtRow(bought[i], _zone)))];
             if (shown.Count == 0 && filter.Length > 0)
             {
@@ -376,7 +377,7 @@ internal sealed class ShoppingMenu
             if (pick.Filter is { } typed)
             {
                 filter = typed;
-                cursor = shown.Count > 0 || typed.Length == 0 ? 1 : 0;
+                cursor = Holding(typed).Count > 0 ? 1 : 0;   // by the text just typed (2026-12-23, the review series' #11), not the rows before it
                 continue;
             }
 

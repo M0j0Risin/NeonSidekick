@@ -1668,7 +1668,7 @@ internal sealed partial class ChatScreen
         // The git tools (2026-09-20) sit on the same sandbox: the repository is looked for from a sandbox path, never above the root.
         _git = new GitAccess(_files, time);
         _auditCommits = new AuditCommitList(() => _git.ResolveCommit("", GitAccess.Head).Sha, count => _git.Log("", GitAccess.Head, count));
-        _auditBranches = new AuditBranchList(() => _git.ResolveCommit("", GitAccess.Head).Sha, () => _git.Refs(""));   // 2026-12-23, #29
+        _auditBranches = new AuditBranchList(() => _git.BranchesMark(""), () => _git.Refs(""));   // 2026-12-23, #29
         _gitTools = GitTools(_git, _effective);
         // The vault tools (2026-09-22): their own root, the setting Obsidian › Vault read at every call.
         // The system's bin for a vault whose trashOption is system (2026-10-22, review U6): the screen's, null in a test without one.
@@ -7189,16 +7189,14 @@ internal sealed partial class ChatScreen
                         return MentionCompleter.Matches(plans().Select(p => new CompletionItem(argText[..chatHead.Length] + p.Text, p.Note)).ToList(), argText);
                     }
 
-                    // The switch itself among the plans, and after a plan's name (2026-10-27, the completion survey: TakeSwitch takes it anywhere).
+                    // The switch itself among the plans, and after a plan's name (2026-10-27, the completion survey: TakeSwitch takes it anywhere),
+                    // the plans that still match after it (2026-12-23, the review series' #4: "my plan" hid "my plan two").
                     string named = argText[openHead.Length..];
-                    var list = plans();
-                    if (list.Where(p => named.StartsWith(p.Text + " ", StringComparison.OrdinalIgnoreCase)).MaxBy(p => p.Text.Length) is { } plan)
-                    {
-                        return MentionCompleter.Matches([new(argText[..(openHead.Length + plan.Text.Length + 1)] + PlanText.ChatSwitch, PlanOpenChatNote)], argText);
-                    }
-
                     string head = argText[..openHead.Length];
-                    return MentionCompleter.Matches([new(head + PlanText.ChatSwitch, PlanOpenChatNote), .. list.Select(p => new CompletionItem(head + p.Text, p.Note))], argText);
+                    var list = plans();
+                    string switchHead = list.Where(p => named.StartsWith(p.Text + " ", StringComparison.OrdinalIgnoreCase)).MaxBy(p => p.Text.Length) is { } plan
+                        ? argText[..(openHead.Length + plan.Text.Length + 1)] : head;
+                    return MentionCompleter.Matches([new(switchHead + PlanText.ChatSwitch, PlanOpenChatNote), .. list.Select(p => new CompletionItem(head + p.Text, p.Note))], argText);
                 }
 
                 // /plan ralph <name> (later on 2026-10-18): the plans once the word is typed, outside plan mode.
@@ -7375,7 +7373,8 @@ internal sealed partial class ChatScreen
     /// <c>docker</c> and one <c>docker:&lt;name&gt;</c> per chosen container while Docker servers are offered
     /// (<paramref name="dockerContainers"/>, null when not) — what <c>/server</c>'s own words pick. One word: a space ends it,
     /// and a URL is free text. Pure. Since 2026-12-23 (the completion review): <c>kv</c> always (#18: it runs with no model installed), and
-    /// <paramref name="urls"/>, the saved servers' and the offered hosted providers' addresses, each named in its note (#33).
+    /// <paramref name="urls"/>, the saved servers' and the offered hosted providers' addresses, each named in its note (#33), offered until something follows the <c>://</c>
+    /// (the review series' #8: Enter takes an open list's pick, so <c>http://192.168.1.1</c> sent the saved <c>http://192.168.1.10:8000/v1</c>).
     /// </summary>
     public static IReadOnlyList<CompletionItem> ServerItems(string argText, bool embedded, bool claudeCli, IReadOnlyList<string>? dockerContainers, IReadOnlyList<CompletionItem>? urls = null)
     {
@@ -7404,7 +7403,12 @@ internal sealed partial class ChatScreen
             items.AddRange(dockerContainers.Select(name => new CompletionItem(DockerEndpoint.AliasPrefix + name, ServerDockerContainerNote)));
         }
 
-        items.AddRange((urls ?? []).DistinctBy(u => u.Text, StringComparer.OrdinalIgnoreCase));
+        int scheme = argText.IndexOf("://", StringComparison.Ordinal);
+        if (scheme < 0 || scheme + "://".Length == argText.Length)
+        {
+            items.AddRange((urls ?? []).DistinctBy(u => u.Text, StringComparer.OrdinalIgnoreCase));
+        }
+
         return MentionCompleter.Matches(items, argText);
     }
 
@@ -10108,6 +10112,12 @@ internal sealed partial class ChatScreen
 
     /// <summary>The question before a <c>/profile persona reset</c> (the yes/no pane's title; <see cref="TypedConfirm"/> where menus cannot open); <c>y</c> or <c>yes</c> removes, anything else keeps. <paramref name="inUse"/> here and in the notices around it is <see cref="PromptFile.DefaultInUse"/> (<c>the default persona</c>, <c>no voice directive</c> since 2026-10-03). Pinned.</summary>
     public static string PromptFileResetPrompt(string fileName, string inUse) => $"{NoticeGlyphs.PromptFile(fileName)}Remove {fileName} and go back to {inUse}?";
+
+    /// <summary>
+    /// The question before <c>/usage</c> › System › Prompt's 🎭 persona button writes a profile's first <c>persona.md</c> (2026-12-23, the user's ask
+    /// and words): a stray Alt+P left the profile on a frozen copy of the default. Pinned.
+    /// </summary>
+    public static string PersonaExportPrompt(string fileName) => $"{NoticeGlyphs.PromptFile(fileName)}Export {fileName} for customization?";
 
     /// <summary>The notice after the file went; <paramref name="spoken"/> for the voice directive, which only a spoken reply carries. Pinned.</summary>
     public static string PromptFileResetNotice(string fileName, string inUse, bool spoken) => $"({NoticeGlyphs.PromptFile(fileName)}removed {fileName}; the next {(spoken ? "spoken " : "")}reply uses {inUse})";

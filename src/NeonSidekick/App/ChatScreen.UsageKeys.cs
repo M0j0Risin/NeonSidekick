@@ -270,7 +270,14 @@ internal sealed partial class ChatScreen
                 if (_usagePromptEdit is { } edit)
                 {
                     _usagePromptEdit = null;
-                    await HandlePromptFilesAsync(edit, cancellationToken).ConfigureAwait(false);
+                    // The persona button asks before it makes the file (2026-12-23, the user's ask); one that is there opens at once. No is no
+                    // notice: the tab comes back as it was. The typed /profile persona never asks.
+                    if (edit != SysPersonaWord || File.Exists(_persona.FilePath)
+                        || await ConfirmAsync(PersonaExportPrompt(_persona.CurrentFileName), cancellationToken).ConfigureAwait(false))
+                    {
+                        await HandlePromptFilesAsync(edit, cancellationToken).ConfigureAwait(false);
+                    }
+
                     tab = UsageText.PromptTabIndex;
                     continue;
                 }

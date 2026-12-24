@@ -174,7 +174,7 @@ internal sealed partial class SettingsMenu
             var on = (saved ?? []).Select(n => n.Trim()).ToHashSet(StringComparer.Ordinal);
             var rows = containers.Select(c => DockerServerRow(c, on.Contains(c.Name), width)).ToList();
             var page = new MenuPage(title ?? Crumb(QualifiedName(SettingsField.DockerServerContainers)), rows, ToggleKeys) { SpaceToggles = true };
-            var picked = await PickFilteredChecklistAsync(page, [.. rows.Select(r => (string?)Markup.Remove(r))], Math.Min(cursor, containers.Count - 1), filter, cancellationToken).ConfigureAwait(false);
+            var picked = await PickFilteredChecklistAsync(page, PlainRows(rows), Math.Min(cursor, containers.Count - 1), filter, cancellationToken).ConfigureAwait(false);
             if (picked is not { } pick)
             {
                 return changed;

@@ -400,7 +400,8 @@ public static class HaCommand
         }
 
         string lead = head + rest[..start];
-        var named = start == 0 ? [] : HaSnapshot.SplitTargets(rest[..cut]).Select(HaSnapshot.Normalize).ToHashSet(StringComparer.Ordinal);
+        // No separator, nothing named (the review series' #1): the blanks alone moved start past 0, and a slice to -1 threw on the line's own key.
+        var named = cut < 0 ? [] : HaSnapshot.SplitTargets(rest[..cut]).Select(HaSnapshot.Normalize).ToHashSet(StringComparer.Ordinal);
         var switchable = snapshot.Entities.Where(e => SwitchableDomains.Contains(e.Domain, StringComparer.Ordinal)).ToList();
         var shared = switchable.GroupBy(e => HaSnapshot.Normalize(e.Name), StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
         var entityNames = switchable.Select(e => HaSnapshot.Normalize(e.Name)).ToHashSet(StringComparer.Ordinal);
@@ -408,7 +409,7 @@ public static class HaCommand
         bool Named(string target) => named.Contains(HaSnapshot.Normalize(target));
 
         var items = new List<CompletionItem>();
-        if (start == 0)
+        if (cut < 0)
         {
             items.Add(new(lead + HaText.AllWord, HaText.AllTargetsNote));
             items.Add(new(lead + HaText.EverythingWord, HaText.AllTargetsNote));

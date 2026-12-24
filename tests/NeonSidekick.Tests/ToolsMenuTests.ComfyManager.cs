@@ -961,4 +961,47 @@ public partial class ToolsMenuTests
         Assert.Contains(ComfyText.LoraOffSwitchedOff, Output);
         Assert.Equal(md, File.ReadAllText(Path.Combine(_settings.ProfileComfyDirectory, "portrait.md")));
     }
+
+    /// <summary>The review series' #5: a typo then Backspace lands on the match, so Enter opens its actions, not the new workflow's pages.</summary>
+    [Fact]
+    public async Task OnThePane_TheComfyList_ATypoThenBackspace_LandsOnTheMatch_NotOnNew()
+    {
+        ComfyBuilt(_settings.ProfileComfyDirectory, "landscape");
+        ComfyBuilt(_settings.ProfileComfyDirectory, "portrait");
+        var (menu, _, _) = PaneMenu();
+        OpenComfyList();
+        Push(Keys.Char('p'), Keys.Char('o'), Keys.Char('r'), Keys.Char('q'), Keys.Down, Keys.Backspace);
+        Push(Keys.Enter);                                                 // portrait's actions
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // Duplicate
+        Push(Keys.Enter);                                                 // portrait-2, suggested
+        Push(Keys.Escape, Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.True(File.Exists(Path.Combine(_settings.ProfileComfyDirectory, "portrait-2.json")));
+    }
+
+    /// <summary>#9: a workflow renamed or copied under a name the filter doesn't hold clears the filter, so the next key acts on it.</summary>
+    [Theory]
+    [InlineData(5, "portrait")]     // Rename
+    [InlineData(4, "portrait-2")]   // Duplicate
+    public async Task OnThePane_TheComfyList_ANameTheFilterWouldHide_ClearsIt(int action, string suggested)
+    {
+        ComfyBuilt(_settings.ProfileComfyDirectory, "portrait");
+        ComfyBuilt(_settings.ProfileComfyDirectory, "portrait-wide");
+        _settings.Update(d => d.ComfyWorkflowsOffered = []);
+        var (menu, _, _) = PaneMenu();
+        OpenComfyList();
+        Push(Keys.Char('p'), Keys.Char('o'), Keys.Char('r'), Keys.Char('t'));
+        Push(Keys.Enter);
+        Push([.. Enumerable.Repeat(Keys.Down, action), Keys.Enter]);
+        Push([.. Enumerable.Repeat(Keys.Backspace, suggested.Length)]);
+        Type("zed");
+        Push(Keys.Char(' '));             // zed offered
+        Push(Keys.Escape, Keys.Escape);   // the list and the pane: no filter left to clear
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal(["zed"], _settings.Current.ComfyWorkflowsOffered);
+    }
 }

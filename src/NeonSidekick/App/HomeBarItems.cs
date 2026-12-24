@@ -511,13 +511,16 @@ public static class HomeBarItems
         string after = equals < 0 ? "" : argText[(equals + 1)..].TrimStart();
 
         // name|emoji <item> then = (2026-12-23, the completion review's #31): the step was never offered, so default came only by typing "= d".
-        // Picked with no blank after it (MentionCompleter.TakesSpace), and default still waits for a letter.
+        // Picked with no blank after it (MentionCompleter.TakesSpace), and default still waits for a letter. The items that still match follow it
+        // (the review series' #4): with Kitchen and Kitchen Lights both there, the step alone hid the longer name.
         if (equals < 0 && verb is HomeBarText.NameWord or HomeBarText.EmojiWord
             && named.Where(i => argText[head.Length..].StartsWith(i.Text + " ", StringComparison.OrdinalIgnoreCase)).MaxBy(i => i.Text.Length) is { } item)
         {
             string itemHead = argText[..(head.Length + item.Text.Length + 1)];
-            return MentionCompleter.Matches([new(itemHead + "=", verb == HomeBarText.NameWord ? HomeBarText.EqualsNameNote : HomeBarText.EqualsEmojiNote)], argText);
+            return MentionCompleter.Matches([new(itemHead + "=", verb == HomeBarText.NameWord ? HomeBarText.EqualsNameNote : HomeBarText.EqualsEmojiNote),
+                .. named.Where(i => verb == HomeBarText.EmojiWord || !IsNameless(i.Text)).Select(i => i with { Text = head + i.Text })], argText);
         }
+
         IEnumerable<CompletionItem> items = verb switch
         {
             HomeBarText.TapWord or HomeBarText.ShowWord => drawn,

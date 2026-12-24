@@ -935,6 +935,11 @@ internal sealed unsafe class ThumbsWindowThread
                     _pendingActivate = true;
                 }
 
+                if (folder is null && set is null)
+                {
+                    return IntPtr.Zero;   // an earlier message took the newest request (the review series' #7); its flags are gone, and the defaults took the keyboard
+                }
+
                 if (set is not null)
                 {
                     ShowSet(set.Category, set.Select);   // a favorites set (2026-11-29), listed again even when it is the one shown
@@ -956,7 +961,7 @@ internal sealed unsafe class ThumbsWindowThread
                 }
                 else
                 {
-                    ShowWindow(_hwnd, SwShowNoActivate);
+                    _chrome.UnminimizeQuietly();
                     _chrome.RaiseQuietly();
                 }
 

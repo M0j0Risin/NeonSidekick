@@ -243,6 +243,10 @@ public partial class ChatScreenTests
         Assert.Equal(["kv"], ChatScreen.ArgumentItems("/server", "", Sources()).Select(i => i.Text));                 // no source: kv alone
         // The saved servers' and the offered providers' addresses, named in the note (2026-12-23, #33).
         Assert.Equal([new CompletionItem("http://box:8080/v1", "Box")], ChatScreen.ServerItems("http", false, false, null, [new("http://box:8080/v1", "Box")]));
+        // Until something follows the :// (the review series' #8): from there the address is the user's, and Enter sends it as typed.
+        CompletionItem[] urls = [new("http://192.168.1.10:8000/v1", "vLLM")];
+        Assert.Equal(["http://192.168.1.10:8000/v1"], ChatScreen.ServerItems("http://", false, false, null, urls).Select(i => i.Text));
+        Assert.Empty(ChatScreen.ServerItems("http://192.168.1.1", false, false, null, urls));
         Assert.Equal(["claude-code"], ChatScreen.ArgumentItems("/server", "c", Sources() with { Server = text => ChatScreen.ServerItems(text, false, true, null) }).Select(i => i.Text));
     }
 

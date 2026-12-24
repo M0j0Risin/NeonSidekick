@@ -208,15 +208,16 @@ public static class ShoppingCommand
             return MentionCompleter.Matches(storeItems, argText);
         }
 
-        // rename <item> then to (2026-12-23, the completion review's #32), as store rename has it.
+        // rename <item> then to (2026-12-23, the completion review's #32), as store rename has it. The names that still match follow the step
+        // (the review series' #4), here and below: with milk and milk chocolate both there, the step alone hid the longer one.
         if (word == "rename" && StoreNamed(rest, items) is { } item)
         {
-            return MentionCompleter.Matches([new(head + rest[..(item.Length + 1)] + "to", ShoppingText.RenameToNote)], argText);
+            return MentionCompleter.Matches([new(head + rest[..(item.Length + 1)] + "to", ShoppingText.RenameToNote), .. items.Select(i => new CompletionItem(head + i, ""))], argText);
         }
 
         if (word is "export" or "print" && StoreNamed(rest, stores) is { } named)
         {
-            return MentionCompleter.Matches([new(head + rest[..(named.Length + 1)] + VerboseWord, ShoppingText.RoomyNote)], argText);
+            return MentionCompleter.Matches([new(head + rest[..(named.Length + 1)] + VerboseWord, ShoppingText.RoomyNote), .. stores.Select(s => new CompletionItem(head + s, ShoppingText.AisleOrderNote(s)))], argText);
         }
 
         return word switch
@@ -246,11 +247,12 @@ public static class ShoppingCommand
         string verb = rest[..gap].ToLowerInvariant();
         string verbHead = head + rest[..(gap + 1)];
         string named = rest[(gap + 1)..];
+        var renames = stores.Select(s => new CompletionItem(verbHead + s, ShoppingText.RenameStoreNote(s)));
         return verb switch
         {
             "remove" => stores.Select(s => new CompletionItem(verbHead + s, ShoppingText.StoreRemoveNote)).ToList(),
-            "rename" when StoreNamed(named, stores) is { } store => [new(verbHead + named[..(store.Length + 1)] + "to", ShoppingText.RenameToNote)],
-            "rename" => stores.Select(s => new CompletionItem(verbHead + s, ShoppingText.RenameStoreNote(s))).ToList(),
+            "rename" when StoreNamed(named, stores) is { } store => [new(verbHead + named[..(store.Length + 1)] + "to", ShoppingText.RenameToNote), .. renames],
+            "rename" => renames.ToList(),
             "add" => [],
             _ => null,
         };

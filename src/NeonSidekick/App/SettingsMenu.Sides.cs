@@ -32,6 +32,9 @@ internal sealed partial class SettingsMenu
     /// <summary>The note on the center's heading while nothing is pinned there (later on 2026-10-13). Pinned.</summary>
     public const string EmptyCenterNote = "none: Shift+← or Shift+→ moves the item under the cursor here";
 
+    /// <summary>The notice when + divider is pressed while a filter is typed (2026-12-23, the review series' #2). Pinned.</summary>
+    public const string DividerWaitsNotice = "Clear the filter first (Esc), then add the divider.";
+
     /// <summary>
     /// The rows of a checklist in groups: <see cref="PinnedLeftHeading"/>'s rule, a <paramref name="label"/> row per left item, then
     /// <see cref="PinnedCenterHeading"/>'s and the center's where there is one (later on 2026-10-13), then <see cref="PinnedRightHeading"/>'s
@@ -273,7 +276,7 @@ internal sealed partial class SettingsMenu
             var blanks = Enumerable.Range(0, rows.Count).Where(i => !headings.Contains(i) && SidedItemAt(sides, i) < 0).ToHashSet();
             var page = new MenuPage(Crumb(QualifiedName(list.Field)), rows, OwnKeys(list.Hint)) { SpaceToggles = true, Headings = headings, Notes = blanks.Count == 0 ? null : blanks };
             // A divider has nothing to match: shown only while nothing is typed (empty, never null, which would show it always).
-            var matches = Enumerable.Range(0, rows.Count).Select(i => SidedItemAt(sides, i) is var item and >= 0 && !ItemOrder.IsDivider(all[item]) ? (string?)Markup.Remove(rows[i]) : "").ToList();
+            var matches = Enumerable.Range(0, rows.Count).Select(i => SidedItemAt(sides, i) is var item and >= 0 && !ItemOrder.IsDivider(all[item]) ? (string?)RowText(rows[i]) : "").ToList();
             IReadOnlyList<MenuButton> buttons = list.Dividers ? DividerChecklistButtons
                 : list.Look ? [.. DefaultChecklistButtons, new(PerfBarMode.LookButton(PerfBarMode.Parse(saved.PerformanceBarLook)), PerfBarMode.LookKey)]
                 : DefaultChecklistButtons;
@@ -335,6 +338,14 @@ internal sealed partial class SettingsMenu
 
             if (pick.Button == DividerIndex && list.Dividers)
             {
+                if (filter.Text.Length > 0)
+                {
+                    // A divider has nothing to match, so the new one would be out of sight (the review series' #2), and a silent key gets pressed again.
+                    index = at < 0 ? index : at;
+                    Sink.Notice(DividerWaitsNotice);
+                    continue;
+                }
+
                 // + divider (2026-10-13, the user's ask): a new one right after the cursor's item, on its side, the cursor on it.
                 var (added, landed) = ItemOrder.AddDivider(sides, at < 0 ? index : at);
                 Apply(list.Field, d => list.SaveSides(d, Back(added)));

@@ -863,6 +863,15 @@ public sealed class GitAccess
         return found == GitOutcome.Ok ? new GitCommitIdReport(GitOutcome.Ok, "", commit!.Sha) : GitCommitIdReport.Refused(found, detail);
     });
 
+    /// <summary>
+    /// One string that changes whenever the local branches or the one checked out do (2026-12-23, the review series' #3, for
+    /// <see cref="Audits.AuditBranchList"/>): HEAD's reference (its sha when detached), then each branch's name and target. Null for no repository, an
+    /// unborn HEAD or a git error. It reads references alone, and only <c>refs/heads/</c>, so thousands of tags or remote branches cost a key nothing.
+    /// </summary>
+    public string? BranchesMark(string relative) => Run<string?>(relative, (_, _) => null, (repo, location, full) =>
+        repo.Info.IsHeadUnborn ? null : string.Join('\n', repo.Refs.FromGlob("refs/heads/*").Select(r => r.CanonicalName + " " + r.TargetIdentifier)
+            .Order(StringComparer.Ordinal).Prepend(repo.Refs.Head.TargetIdentifier)));
+
     // ---- writes ----
 
     /// <summary>A branch <paramref name="name"/> at <paramref name="startPoint"/> (blank = HEAD), checked out when <paramref name="switchTo"/>.</summary>

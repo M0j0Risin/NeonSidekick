@@ -59,6 +59,23 @@ public class CustomCommandsMenuTests
         Assert.Equal(MenuFilter.CaptionOrNull("tri", 1, 2), page.Tabs![0].SubTabs![0].Caption);   // + New command… is never counted
     }
 
+    /// <summary>The review series' #10: a typed filter puts the cursor on the first command, shadowed or skipped row, on every scope's tab; the new row when nothing matches.</summary>
+    [Fact]
+    public void FirstMatchRow_IsTheFirstCommandShadowedOrSkippedRow_ElseTheNewRow()
+    {
+        var hidden = Command("clear", CustomCommandScope.Global);
+        var scan = new CustomCommandScan([Command("review", CustomCommandScope.Profile), Command("triage", CustomCommandScope.Global)], [new(hidden, "/clear", null)], []) with { Roots = Roots };
+
+        var kept = CustomCommandsMenu.Rows(scan, "tri", null, modelWrites: true);   // two new rows over it
+        Assert.Equal("triage", kept[CustomCommandsMenu.FirstMatchRow(kept)].Command!.Name);
+        Assert.Equal(0, CustomCommandsMenu.FirstMatchRow(CustomCommandsMenu.Rows(scan, "zzz", null)));
+        var shadowed = CustomCommandsMenu.Rows(scan, "clear", null);
+        Assert.Equal(CommandsRowKind.Shadow, shadowed[CustomCommandsMenu.FirstMatchRow(shadowed)].Kind);
+
+        Assert.Equal(kept.Count - 1, CustomCommandsMenu.Page(scan, "tri", 0, modelWrites: true).Page.Tabs![0].SubTabs![2].StartRow);   // global's tab
+        Assert.Null(CustomCommandsMenu.Page(scan, "", 0).Page.Tabs![0].SubTabs![2].StartRow);   // the pane still opens on + New command…
+    }
+
     [Fact]
     public void Rows_AScopedSubTab_ShowsItsScopeAlone()
     {

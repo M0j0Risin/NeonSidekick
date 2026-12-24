@@ -186,6 +186,24 @@ internal sealed partial class CustomCommandsMenu
         return rows;
     }
 
+    /// <summary>
+    /// The row a filter's edit puts the cursor on (2026-12-23, the review series' #10, <see cref="SkillsMenu.FirstSkillRow"/>'s shape): the first
+    /// command, shadowed or skipped row, else 0 (the new command… row). Pure.
+    /// </summary>
+    public static int FirstMatchRow(IReadOnlyList<CommandsRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].Kind is CommandsRowKind.Command or CommandsRowKind.Shadow or CommandsRowKind.Problem)
+            {
+                return i;
+            }
+        }
+
+        return 0;
+    }
+
     /// <summary>The widest the list pads its argument hints to (2026-12-20); a longer one prints whole. Pinned.</summary>
     internal const int HintCap = 24;
 
@@ -281,6 +299,7 @@ internal sealed partial class CustomCommandsMenu
                 Filter = filter,
                 Caption = MenuFilter.CaptionOrNull(filter, rows.Count(r => r.Kind == CommandsRowKind.Command), total),
                 Footer = r => r >= 0 && r < rows.Count ? Footer(rows[r], scan.Note) : null,
+                StartRow = filter.Length > 0 ? FirstMatchRow(rows) : null,   // ←/→ under a filter lands on the match too, not on + New command…
             };
         }).ToList();
         // One scope (Global commands off) is the tab itself, no second strip with one title on it (2026-12-20), as /mcp's Tools under two servers.
@@ -359,8 +378,9 @@ internal sealed partial class CustomCommandsMenu
 
                 if (pick.Filter is { } typed)
                 {
+                    // On the first match (the review series' #10): row 0 is + New command…, so a typed word then Enter opened that.
                     filter = typed;
-                    cursor = 0;
+                    cursor = typed.Length == 0 ? 0 : FirstMatchRow(Rows(scan, typed, ScopeOf(sub, scan.Roots.GlobalOn), _modelWrites?.Invoke() == true));
                     continue;
                 }
 

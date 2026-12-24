@@ -250,4 +250,57 @@ public partial class ToolsMenuTests
     [InlineData("\"a\"\"b,c\", d", new[] { "\"a\"\"b,c\"", "d" })]
     public void TheTypedSchemas_SplitOnCommasOutsideQuotes(string text, string[] names) =>
         Assert.Equal(names, SettingsMenu.WizardSchemaNames(text));   // #121
+
+    /// <summary>A PostgreSQL entry <c>old</c> with <paramref name="saved"/> ticked, its wizard open on the Schemas page over <paramref name="listed"/>; the file's path.</summary>
+    private string OpenPostgresSchemas(SettingsMenu settings, string saved, params string[] listed)
+    {
+        string path = NeonSidekick.Postgres.PostgresConfigFile.ProfilePath(_settings.ProfileDirectory);
+        Directory.CreateDirectory(NeonSidekick.Settings.Profiles.ConfigsDirectory(_settings.ProfileDirectory));
+        File.WriteAllText(path, "{ \"connections\": { \"old\": { \"host\": \"localhost\", \"database\": \"shop\", \"user\": \"neon\", \"password\": \"pw\", \"schemas\": [\"" + saved + "\"] } } }");
+        settings.ListPostgresSchemas = (c, _, _) => Task.FromResult(new SqlRun(SqlOutcome.Ok, "", c.Name, "shop", [new SqlGrid(["nspname"], [.. listed.Select(l => new[] { l })], false)], TimeSpan.Zero));
+        OpenMenuRow(ToolsText.PostgresTabTitle, SettingsField.PostgresConnectionsOffered);
+        Push(Keys.Enter, Keys.Enter);                                 // the entry, then Edit
+        Push([.. Enumerable.Repeat(Keys.Down, 13), Keys.Enter]);      // from Save hidden to the Schemas row
+        return path;
+    }
+
+    /// <summary>
+    /// The review series' #5: a word nothing holds leaves Continue alone, and a Backspace that brings a name back puts the cursor on it, so Space
+    /// ticks it; it stayed on Continue, and Space went on without it. The ↓ ends the first edit (waiting keys fold into one).
+    /// </summary>
+    [Fact]
+    public async Task OnThePane_TheSchemas_ATypoThenBackspace_LandsOnTheMatch_NotOnContinue()
+    {
+        var (menu, _, settings) = PaneMenu();
+        string path = OpenPostgresSchemas(settings, "sales", "public", "sales");
+        Push(Keys.Char('p'), Keys.Char('u'), Keys.Char('z'), Keys.Down, Keys.Backspace);
+        Push(Keys.Char(' '));                                         // public on
+        Push(Keys.Down, Keys.Enter);                                  // Continue
+        Push(Keys.Home, Keys.Down, Keys.Enter);                       // Save, hidden
+        Push(Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal(["sales", "public"], Assert.Single(NeonSidekick.Postgres.PostgresConfigFile.Load(path).Connections).Config.Schemas);
+    }
+
+    /// <summary>#5: typing while on Continue goes to the name the cursor was last on when it matches (sandbox), else to the first match (public).</summary>
+    [Fact]
+    public async Task OnThePane_TheSchemas_TypingOnContinue_GoesToTheNameLastOn_ElseTheFirstMatch()
+    {
+        var (menu, _, settings) = PaneMenu();
+        string path = OpenPostgresSchemas(settings, "sales", "public", "sales", "sandbox");   // sales ✓, public, sandbox, Continue
+        Push(Keys.Down, Keys.Down, Keys.Char(' '));                   // sandbox on
+        Push(Keys.Down, Keys.Char('s'), Keys.Char('a'));              // typed on Continue: sales and sandbox hold it
+        Push(Keys.Char(' '));                                         // sandbox off again
+        Push(Keys.Down, Keys.Escape);                                 // on Continue, the filter cleared
+        Push(Keys.Char('p'), Keys.Char('u'), Keys.Char(' '));         // public on
+        Push(Keys.Down, Keys.Enter);                                  // Continue
+        Push(Keys.Home, Keys.Down, Keys.Enter);                       // Save, hidden
+        Push(Keys.Escape, Keys.Escape, Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Equal(["sales", "public"], Assert.Single(NeonSidekick.Postgres.PostgresConfigFile.Load(path).Connections).Config.Schemas);
+    }
 }

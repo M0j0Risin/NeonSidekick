@@ -172,6 +172,18 @@ internal sealed unsafe class WindowChrome(string owner)
     }
 
     /// <summary>
+    /// A minimized window back without the keyboard; any other is left as it is (2026-12-23, the review series' #6): <c>SW_SHOWNOACTIVATE</c> alone
+    /// also took a maximized or snapped window back to its restored size.
+    /// </summary>
+    public void UnminimizeQuietly()
+    {
+        if (IsIconic(Window))
+        {
+            ShowWindow(Window, SwShowNoActivate);
+        }
+    }
+
+    /// <summary>
     /// In front of the terminal. Windows lets only the foreground thread take the foreground, and that is the terminal's,
     /// not ours (the click reached it, not us): the input is shared with it for the call, and a moment on top covers the
     /// case where even that is refused.

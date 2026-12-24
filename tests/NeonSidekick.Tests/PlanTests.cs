@@ -470,6 +470,12 @@ public class PlanTests : IDisposable
         Assert.Equal(["open other --chat"], Items("open other ", planning: false, nothing).Select(i => i.Text));   // and after a plan's name
         Assert.Equal(["open --chat other"], Items("open --chat ", planning: false, nothing).Select(i => i.Text));
         Assert.Empty(Items("open other --chat", planning: false, nothing));
+        // A longer name goes on completing past a shorter one it starts with (2026-12-23, the review series' #4), the switch first.
+        IEnumerable<string> Open(string argText) => ChatScreen.ArgumentItems("/plan", argText, new ChatScreen.ArgumentSources(
+            () => [], "default", [], _ => [], _ => new MentionResult(FileOutcome.Ok, [], false), _ => new MentionResult(FileOutcome.Ok, [], false),
+            Plans: () => [new CompletionItem("my plan", ""), new CompletionItem("my plan two", "")])).Select(i => i.Text);
+        Assert.Equal(["open my plan --chat", "open my plan two"], Open("open my plan "));
+        Assert.Equal(["open my plan two"], Open("open my plan t"));
         Assert.Empty(Items("edit ", planning: false, nothing with { Web = true }));
     }
 

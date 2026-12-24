@@ -1308,16 +1308,6 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
                 string? folder;
                 string? select;
                 FavoriteSetOpen? set;
-                lock (_gate)
-                {
-                    folder = _pendingFolder;
-                    select = _pendingSelect;
-                    set = _pendingSet;
-                    _pendingFolder = null;
-                    _pendingSelect = null;
-                    _pendingSet = null;
-                }
-
                 bool activate;
                 bool raise;
                 bool whole;
@@ -1325,6 +1315,13 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
                 bool stopSlides;
                 lock (_gate)
                 {
+                    // One lock for the target and its flags (the review series' #7): a request between two lost its flags to the one before.
+                    folder = _pendingFolder;
+                    select = _pendingSelect;
+                    set = _pendingSet;
+                    _pendingFolder = null;
+                    _pendingSelect = null;
+                    _pendingSet = null;
                     activate = _pendingActivate;
                     raise = _pendingRaise;
                     whole = _pendingWhole;
@@ -1335,6 +1332,11 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
                     _pendingWhole = false;
                     _pendingSlides = false;
                     _pendingStopSlides = false;
+                }
+
+                if (folder is null && set is null)
+                {
+                    return IntPtr.Zero;   // an earlier message took the newest request; the flags' defaults would take the keyboard
                 }
 
                 if (set is null && stopSlides && !slides && _state.Slides(ViewerAction.StopSlideShow))
@@ -1380,7 +1382,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
                 }
                 else
                 {
-                    ShowWindow(_hwnd, SwShowNoActivate);
+                    _chrome.UnminimizeQuietly();
                     if (raise)
                     {
                         _chrome.RaiseQuietly();
@@ -1544,7 +1546,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
         _unreadable = null;
         SetWindowTextW(_hwnd, view.Title);
         InvalidateRect(_hwnd, null, false);
-        ShowWindow(_hwnd, SwShowNoActivate);
+        _chrome.UnminimizeQuietly();
         _chrome.RaiseQuietly();
     }
 

@@ -147,10 +147,12 @@ internal sealed partial class SettingsMenu
                 var items = new List<ComfyItem> { new(null, null) };
                 items.AddRange(installed.Select(w => new ComfyItem(w, null)));
                 items.AddRange(problems.Select(p => new ComfyItem(null, p)));
+                bool followed = false;   // the cursor went to a named workflow, which the filter mustn't hide
                 if (follow is not null)
                 {
                     int at = items.FindIndex(i => i.Workflow is { } w && string.Equals(w.Name, follow, StringComparison.OrdinalIgnoreCase));
                     cursor = at >= 0 ? at : cursor;
+                    followed = at >= 0;
                     follow = null;
                 }
 
@@ -160,7 +162,15 @@ internal sealed partial class SettingsMenu
                 // description (the band's text) holds it: the name, family, shape and scope are on the row.
                 List<string> itemRows = [Markup.Escape(ComfyNewWorkflowRow), .. rows.Workflows, .. rows.Skipped];
                 string typed = _pane.Enabled ? filter.Text : "";
-                var shownItems = Enumerable.Range(0, items.Count).Where(i => i == 0 || MenuFilter.Matches(typed, Markup.Remove(itemRows[i]), items[i].Workflow?.Description)).ToList();
+                List<int> ShownUnder(string text) => Enumerable.Range(0, items.Count).Where(i => i == 0 || MenuFilter.Matches(text, RowText(itemRows[i]), items[i].Workflow?.Description)).ToList();
+                var shownItems = ShownUnder(typed);
+                if (followed && !shownItems.Contains(cursor))
+                {
+                    // A filter that would hide the workflow just added, renamed or copied gives way (the review series' #9), as /memory's does.
+                    typed = filter.Text = "";
+                    shownItems = ShownUnder(typed);
+                }
+
                 var ruled = RuledRows.Of(
                     [[itemRows[0]], [.. shownItems.Where(i => items[i].Workflow is not null).Select(i => itemRows[i])], [.. shownItems.Where(i => items[i].Problem is not null).Select(i => itemRows[i])]],
                     [null, null, ComfySkippedHeading]);
@@ -194,7 +204,8 @@ internal sealed partial class SettingsMenu
                 if (picked.Filter is { } edited)
                 {
                     filter.Text = edited;
-                    cursor = ItemAt(picked.Row) is var stood and >= 0 ? stood : cursor;
+                    // Never on the new row, which always shows (the review series' #5): a typo left the cursor there, and Enter then added one.
+                    cursor = ItemAt(picked.Row) is var stood and > 0 ? stood : Math.Max(cursor, 1);
                     continue;
                 }
 

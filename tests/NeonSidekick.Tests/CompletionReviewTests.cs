@@ -224,6 +224,10 @@ public sealed class CompletionReviewTests
         Assert.Contains("off Kitchen and Den", next);
         Assert.DoesNotContain("off Kitchen and Kitchen", next);
         Assert.DoesNotContain("off Kitchen and all", next);
+        // A second blank with no target named (the review series' #1) threw on the line's own key; the blanks stay in the pick, all still first.
+        Assert.Equal("on  all", Texts(HaCommand.Complete(snapshot, "on  ")).First());
+        Assert.Contains("off   Den", Texts(HaCommand.Complete(snapshot, "off   ")));
+        Assert.Equal(["on  Kitchen"], Texts(HaCommand.Complete(snapshot, "on  k")));
     }
 
     [Fact]
@@ -232,6 +236,11 @@ public sealed class CompletionReviewTests
         CompletionItem[] named = [new("Kitchen", "💡 light.kitchen")];
         Assert.Equal(["name Kitchen ="], Texts(HomeBarItems.Complete("name Kitchen ", named, named)));
         Assert.Empty(HomeBarItems.Complete("name Kitchen =", named, named));   // default still waits for a letter
+        // A longer name goes on completing past a shorter one it starts with (the review series' #4), the step first.
+        CompletionItem[] both = [.. named, new("Kitchen Lights", "💡 light.kitchen_lights")];
+        Assert.Equal(["name Kitchen =", "name Kitchen Lights"], Texts(HomeBarItems.Complete("name Kitchen ", both, both)));
+        Assert.Equal(["name Kitchen Lights"], Texts(HomeBarItems.Complete("name Kitchen L", both, both)));
+        Assert.Equal(["emoji Kitchen Lights"], Texts(HomeBarItems.Complete("emoji Kitchen L", both, both)));
     }
 
     [Fact]
