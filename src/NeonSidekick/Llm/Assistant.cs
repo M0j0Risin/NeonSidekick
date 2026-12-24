@@ -3580,6 +3580,13 @@ public sealed class Assistant
         public string? AfterWritten { get; init; }
     }
 
+    /// <summary>The tokens the connected server's tokenizer makes of <paramref name="text"/> (2026-12-24, <c>/bench</c>), null where there is none to ask
+    /// (<see cref="OpenAICompatibleChatClient.CountTokensAsync"/>) or the client is another kind.</summary>
+    internal Task<long?> CountTokensAsync(string text, CancellationToken cancellationToken) =>
+        _client.GetService(typeof(OpenAICompatibleChatClient)) is OpenAICompatibleChatClient client
+            ? client.CountTokensAsync(text, cancellationToken)
+            : Task.FromResult<long?>(null);
+
     /// <summary>
     /// The primitive behind a side loop that runs beside a turn (<see cref="Skills.SkillLearner"/>):
     /// one streamed request, the history untouched, nothing of this instance read but the client,

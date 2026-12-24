@@ -1243,7 +1243,9 @@ public sealed class MenuPane : INoticeSink
                     linkFrom = rows.Count;
                 }
 
-                rows.AddRange(CaptionRows(lines[i], width, left).Select(row => (row, false)));
+                // A line's own indent is kept, its wrapped rows under it (2026-12-24, the isolation hosts' "Press c" under its ⚠ line).
+                string indent = new(' ', Math.Min(lines[i].Length - lines[i].TrimStart(' ').Length, Math.Max(0, width - 1)));
+                rows.AddRange(CaptionRows(lines[i], width - indent.Length, left).Select(row => (indent + row, false)));
             }
 
             if (!spaced)

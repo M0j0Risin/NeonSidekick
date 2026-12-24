@@ -352,7 +352,7 @@ public partial class ChatScreenTests : IDisposable
     private async Task<string> RunAsync(IAnsiConsoleInput input, CancellationToken cancellationToken = default)
     {
         _keys = new KeySource(input, TimeSpan.FromMilliseconds(1));
-        var screen = new ChatScreen(_console, _settings, _effectiveSettings ?? (() => _settings.Current), _overriddenBy, _session, _speech, _keys, _voice, _openFile ?? _openedFiles.Add, RenderScreen, _time, _geometry, environment: TestPath.Read, mouse: _mouse, copyToClipboard: CopyToClipboard, random: _random, clipboardImage: _clipboardImage, web: _web, setTitle: _titles.Add, externalSkills: Path.Combine(_dir, "agents-skills"), holdWheel: _holdWheel, splash: _splash, editDraft: _editDraft, mcp: _mcp, logFile: _logFile, comfyClient: _comfyClient, openImage: _openImage, claude: _claudeCli, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, printSpooler: _printSpooler, perfSource: () => _perfSource, haClient: _haClient, haWire: _haWire, dockerClient: _dockerClient, camera: _cameraSystem, showShot: _shotsShown.Add, liveView: _liveView, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: _openTerminal ?? _openedTerminals.Add, openCode: _openCode ?? ((path, command) => _openedCode.Add((path, command))), screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, moveViewer: _moveViewer, closeThumbs: _closeThumbs, closeWindows: _closeWindows, waitLiveClosed: _waitLiveClosed, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, macLogPlaces: _macLogPlaces, recycleBin: _recycleBin, checkpoints: _checkpoints, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: () => null, tonePlayback: _ => _tonePlayback, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, monitorsQuick: true, tailscaleServe: _tailscaleServe, tailscaleSetup: _tailscaleSetup, updater: _updater, midiSystem: _midiSystem, ghostStart: _ => 0);
+        var screen = new ChatScreen(_console, _settings, _effectiveSettings ?? (() => _settings.Current), _overriddenBy, _session, _speech, _keys, _voice, _openFile ?? _openedFiles.Add, RenderScreen, _time, _geometry, environment: TestPath.Read, mouse: _mouse, copyToClipboard: CopyToClipboard, random: _random, clipboardImage: _clipboardImage, web: _web, setTitle: _titles.Add, externalSkills: Path.Combine(_dir, "agents-skills"), holdWheel: _holdWheel, splash: _splash, editDraft: _editDraft, mcp: _mcp, logFile: _logFile, comfyClient: _comfyClient, openImage: _openImage, claude: _claudeCli, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, printSpooler: _printSpooler, perfSource: () => _perfSource, haClient: _haClient, haWire: _haWire, dockerClient: _dockerClient, camera: _cameraSystem, showShot: _shotsShown.Add, liveView: _liveView, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: _openTerminal ?? _openedTerminals.Add, openCode: _openCode ?? ((path, command) => _openedCode.Add((path, command))), screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, moveViewer: _moveViewer, closeThumbs: _closeThumbs, closeWindows: _closeWindows, waitLiveClosed: _waitLiveClosed, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, macLogPlaces: _macLogPlaces, recycleBin: _recycleBin, checkpoints: _checkpoints, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: () => null, tonePlayback: _ => _tonePlayback, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, monitorsQuick: true, shellContainer: _shellContainer, tailscaleServe: _tailscaleServe, tailscaleSetup: _tailscaleSetup, updater: _updater, midiSystem: _midiSystem, ghostStart: _ => 0);
         screen.UserProfileFolder = _userProfile;
         screen.ToolbarItemHere = _toolbarHere;
         screen.SessionLoadForTests = _sessionLoad;
@@ -466,6 +466,9 @@ public partial class ChatScreenTests : IDisposable
     private int Refreshes(string output) => ScreenDraws(output) - 1;
 
     /// <summary>Where the last screen redraw starts (the start's banner is the first).</summary>
+    /// <summary>Isolation's container, over a fake system (2026-12-24); null in most tests, where an isolated start is refused.</summary>
+    private Shell.ShellContainer? _shellContainer;
+
     private int LastScreen(string output) => NthScreen(output, ScreenDraws(output) - 1);
 
     /// <summary>Where the <paramref name="n"/>th screen draw starts, 0 the start's banner.</summary>
@@ -5271,7 +5274,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileDeletesToRecycleBin).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
         Assert.Contains("\n▸ Image tools            off\n  Edit quality           90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
         Assert.Contains("\n▸ GitLib tools           on\n  Diff max lines         500 lines\n  Log max commits        20 commits\n  \n" + HeadingRow("── Git identity · /gituser, isolated git") + "\n  User email             (not set)\n  User name              (not set)\n", output);
-        Assert.Contains("\n▸ Shell policy                🔒 ask\n  Allowed commands            (none)\n  \n" + HeadingRow("── Police") + "\n  Police                      👮 patrol\n  Police jurisdiction         all 5\n  Police forbidden            (none)\n  \n" + HeadingRow("── Isolation") + "\n  Isolation                   🦋 unisolated\n  Isolation network           🧱 none\n  Isolation read folders      (none)\n  \n" + HeadingRow("── Commands") + "\n  Prefer native tools         on\n  Default shell               powershell\n  Default timeout             180 seconds\n  Max timeout                 600 seconds\n  Output max chars            30,000 chars\n  \n" + HeadingRow("── Scripts") + "\n  Code languages              powershell, python, node\n  Code default timeout        300 seconds\n", output);
+        Assert.Contains("\n▸ Shell policy                🔒 ask\n  Allowed commands            (none)\n  \n" + HeadingRow("── Police") + "\n  Police                      👮 patrol\n  Police jurisdiction         all 5\n  Police forbidden            (none)\n  \n" + HeadingRow("── Isolation") + "\n  Isolation                   🦋 unisolated\n  Isolation network           🧱 none\n  Isolation hosts             (none)\n  Isolation read folders      (none)\n  \n" + HeadingRow("── Commands") + "\n  Prefer native tools         on\n  Default shell               powershell\n  Default timeout             180 seconds\n  Max timeout                 600 seconds\n  Output max chars            30,000 chars\n  \n" + HeadingRow("── Scripts") + "\n  Code languages              powershell, python, node\n  Code default timeout        300 seconds\n", output);
         Assert.Contains("\n▸ Web tools                   on\n", output);   // a column wider since the metasearch Brave API key's row (2026-11-07)
         Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.SqlTools) + " ", output);   // a menu on Database since 2026-10-09 (its own tab from 2026-09-23), a sub-tab since 2026-10-10
         Assert.Contains("\n" + SettingsMenu.TabKeys, output);
@@ -14458,10 +14461,10 @@ public partial class ChatScreenTests : IDisposable
         Assert.Matches(Regex.Escape(strip) + "\n  \\S+ · endpoint\n  ~", output);
         int table = output.LastIndexOf("\n" + HeadingRow("── " + UsageText.TokensHeading) + "\n", StringComparison.Ordinal);
         string[] rows = output[table..].Split('\n');
-        // One reply: the three columns under their own headings, dots where a column repeats the next (2026-11-30, Item #3).
+        // One reply: the two columns under their own headings (no This run without a restore, 2026-12-24), dots where a column repeats the next (2026-11-30, Item #3).
         Assert.EndsWith(UsageText.ThisSessionColumn, rows[2].TrimEnd(), StringComparison.Ordinal);
-        Assert.Matches("^  Total +· +· +25$", rows[3]);
-        Assert.Matches("^  Speed +· +· +3\\.0 tok/s$", rows.First(r => r.StartsWith("  Speed", StringComparison.Ordinal)));
+        Assert.Matches("^  Total +· +25$", rows[3]);
+        Assert.Matches("^  Speed +· +3\\.0 tok/s$", rows.First(r => r.StartsWith("  Speed", StringComparison.Ordinal)));
         Assert.Contains(rule + "\n" + FilesHint + "\n", output);   // on the Hints bar (2026-10-14), the cursor's keys while a row shows (2026-11-27)
         // Nothing went to the transcript: the pane held it all.
         Assert.DoesNotContain("  · Tokens —", output);
@@ -15253,8 +15256,8 @@ public partial class ChatScreenTests : IDisposable
         // The scopes as one table since the merge (2026-11-27): the last reply, the conversation, the launch.
         int table = output.LastIndexOf("\n" + HeadingRow("── " + UsageText.TokensHeading) + "\n", StringComparison.Ordinal);
         Assert.True(table > 0);
-        // This run repeats This session here, so its cells are dots (2026-11-30, Item #3; one merged column 2026-11-28 to 2026-11-30).
-        Assert.Matches("^  Total +24 +· +98$", output[table..].Split('\n')[3]);
+        // No This run without a restore (2026-12-24): it repeated This session, in dots.
+        Assert.Matches("^  Total +24 +98$", output[table..].Split('\n')[3]);
     }
 
     // ── Commands during a reply ─────────────────────────────────────────────

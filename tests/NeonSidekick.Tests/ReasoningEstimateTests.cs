@@ -227,6 +227,36 @@ public class ReasoningEstimateTests
         Assert.DoesNotContain(_http.Requests, r => r.Uri.Host == EmbeddedLlm.EmbeddedEndpoint.Host);
     }
 
+    // ── CountTokensAsync (2026-12-24, /bench saturation) ─────────────────────
+
+    /// <summary>Every tokenizer's answer is its <c>tokens</c> array; LM Studio's 200 with an error, and a missing route, are none. Off and undetected alike.</summary>
+    [Theory]
+    [InlineData(HttpStatusCode.OK, "{\"tokens\":[1,2,3]}", 3)]   // llama.cpp
+    [InlineData(HttpStatusCode.OK, "{\"count\":3,\"max_model_len\":32768,\"tokens\":[1,2,3],\"token_strs\":null}", 3)]   // vLLM
+    [InlineData(HttpStatusCode.OK, "{\"tokens\":[1,2,3],\"count\":3,\"max_model_len\":32768}", 3)]   // SGLang
+    [InlineData(HttpStatusCode.OK, "{\"error\":\"Unexpected endpoint or method. (POST /tokenize)\"}", null)]   // LM Studio
+    [InlineData(HttpStatusCode.NotFound, "404 page not found", null)]   // Ollama
+    public async Task CountTokens_ReadsEachServersAnswer(HttpStatusCode status, string body, int? expected)
+    {
+        _http.Map(TokenizeUrl, status, body);
+        using var client = Client(ReasoningEstimate.Off, llamaCpp: false);
+
+        Assert.Equal(expected, await client.CountTokensAsync("a b", CancellationToken.None));
+
+        var asked = Assert.Single(_http.Requests);
+        Assert.Equal("Bearer k", asked.Authorization);
+        Assert.Equal("{\"model\":\"my-model\",\"content\":\"a b\",\"prompt\":\"a b\",\"add_special\":false,\"add_special_tokens\":false}", asked.Body);
+    }
+
+    [Fact]
+    public async Task CountTokens_IsNeverSentToAHostedApi()
+    {
+        using var client = Client(ReasoningEstimate.Tokenize, new LlmEndpoint(new Uri("https://openrouter.ai/api/v1"), "x/y", "k", "test"));
+        Assert.Null(await client.CountTokensAsync("a b", CancellationToken.None));
+        Assert.Empty(_http.Requests);
+        Assert.Same(client, client.GetService(typeof(OpenAICompatibleChatClient)));
+    }
+
     [Fact]
     public void TheTokenizeHelpers_ArePinned()
     {

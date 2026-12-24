@@ -202,7 +202,7 @@ public static partial class BenchText
 
             if (saturation)
             {
-                parts.Add("saturation ~" + Thousands(ContextBudget.SaturationPromptEstimate(context.SaturationUnits)));
+                parts.Add("saturation ~" + Thousands(ContextBudget.SaturationPromptEstimate(context.SaturationUnits, context.TokensPerUnit)));
             }
         }
         else

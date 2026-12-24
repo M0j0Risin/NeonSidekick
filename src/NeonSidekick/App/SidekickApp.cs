@@ -3703,15 +3703,17 @@ public sealed partial class SidekickApp
             case Shell.ShellVerb.ReadFoldersLand or Shell.ShellVerb.ReadFolderAdd when !inputs.Host.Windows:
                 return ["[notice] " + Shell.ShellText.ReadFoldersMacNotice];
             case Shell.ShellVerb.IsolationLand or Shell.ShellVerb.IsolationSet or Shell.ShellVerb.IsolationNetworkLand or Shell.ShellVerb.IsolationNetworkSet
-                or Shell.ShellVerb.ReadFoldersLand or Shell.ShellVerb.ReadFolderAdd
+                or Shell.ShellVerb.IsolationHostsLand or Shell.ShellVerb.ReadFoldersLand or Shell.ShellVerb.ReadFolderAdd
                 when !inputs.Host.Backends.HasFlag(Shell.ShellBackends.Isolation):
                 return ["[notice] " + Shell.ShellText.IsolationNoBackendNotice];
+            case Shell.ShellVerb.IsolationNetworkSet or Shell.ShellVerb.IsolationHostsLand when parsed.NeedsCustom && !inputs.Host.Windows:
+                return ["[error] " + Shell.ShellText.IsolationCustomNotHere];   // 2026-12-24
             case Shell.ShellVerb.Purge when !inputs.Host.Backends.HasFlag(Shell.ShellBackends.Isolation):
                 return ["[notice] " + Shell.ShellText.PurgeNoBackendNotice];
             case Shell.ShellVerb.Purge when !inputs.Host.Windows:
                 return ["[notice] " + Shell.ShellText.PurgeMacNotice];
             case Shell.ShellVerb.Tab or Shell.ShellVerb.IsolationLand or Shell.ShellVerb.IsolationNetworkLand or Shell.ShellVerb.PolicyLand or Shell.ShellVerb.PoliceLand
-                or Shell.ShellVerb.ReadFoldersLand:
+                or Shell.ShellVerb.IsolationHostsLand or Shell.ShellVerb.ReadFoldersLand:
                 return ["[error] " + Shell.ShellText.HeadlessPaneError];
             case Shell.ShellVerb.ReadFolderAdd:
                 return ["[error] " + Shell.ShellText.HeadlessReadFolderError];   // headless never loosens a guard, and read folders have no variable
@@ -3801,6 +3803,7 @@ public sealed partial class SidekickApp
         // A run starts from a clean slate, as the screen's does (2026-09-30): the conversation forgotten first.
         await forgetConversation().ConfigureAwait(false);
         var context = new Bench.BenchContext(session.ContextLength?.Tokens);
+        await Bench.BenchRunner.MeasureAsync(assistant, endpoint, tests, context, cancellationToken).ConfigureAwait(false);   // before the line that says the size (2026-12-24)
         string? noResponseFormat = Bench.BenchText.NoResponseFormat(endpoint);
         if (tests.Any(t => t.SizedToWindow))
         {
@@ -3814,6 +3817,7 @@ public sealed partial class SidekickApp
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var result = await Bench.BenchRunner.RunOneAsync(assistant, test, context, noResponseFormat, _time, cancellationToken).ConfigureAwait(false);
+                context.After(result);
                 run.Results.Add(result);
                 await HeadlessNoticeLineAsync("[notice] " + Bench.BenchText.ResultLine(result)).ConfigureAwait(false);
                 if (Bench.BenchText.AnswerLine(result) is { } answer)

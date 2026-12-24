@@ -68,7 +68,7 @@ public sealed record ShellNetTarget(string Label, string? Host, int Port, string
 /// Since 2026-12-03 (the user's asks) the file the inside write tried (<paramref name="InsideFile"/>) and the outside write's row
 /// (<paramref name="Outside"/>, null when it didn't run: isolation off, the probes skipped). Since 2026-12-04 (the user's ask) whether
 /// <i>Shell policy</i> lets commands run (<paramref name="CommandsRun"/>), which the no-container line's <see cref="ShellText.ContainerTryHint"/>
-/// follows.
+/// follows. <paramref name="Hosts"/> (2026-12-24) is <c>custom</c>'s row: its hosts and the firewall's state.
 /// </summary>
 public sealed record ShellDoctorFacts(
     string Shell,
@@ -89,7 +89,8 @@ public sealed record ShellDoctorFacts(
     ShellProbeLine? Outside = null,
     bool CommandsRun = true,
     string? Police = null,
-    bool? InsideDeleted = null);
+    bool? InsideDeleted = null,
+    string? Hosts = null);
 
 /// <summary>
 /// <c>/shell doctor</c> (2026-12-01, the user's ask after the hand runs found each isolated tool's trouble one failure at a time): the isolation
@@ -100,9 +101,10 @@ public sealed record ShellDoctorFacts(
 /// </summary>
 public static class ShellDoctor
 {
-    /// <summary>The status block's label column: the longest label and three blanks.</summary>
+    /// <summary>The status block's label column: the longest label of a copying row and three blanks. The doctor's <c>🦋 Unisolated</c> is a cell longer and
+    /// has two after it (2026-12-24), so no column moves with isolation.</summary>
     internal static readonly int StatusCells = new[] { ShellText.ContainerLabel, ShellText.GrantedLabel, ShellText.HoldersLabel, ShellText.SeatbeltLabel,
-            ShellText.IsolationLabel(true), ShellText.NetworkLabel, ShellText.PoliceLabel }
+            ShellText.IsolationLabel(true), ShellText.NetworkLabel }
         .Max(TextCells.Width) + 3;
 
     /// <summary>The cells a status path or a tool's path may take before it is cut in the middle.</summary>
@@ -196,6 +198,20 @@ public static class ShellDoctor
             return lines;
         }
 
+        // The container of the modes not in use, a line of its own (2026-12-24: custom has its own), its name copied as the first's is.
+        void AddOther()
+        {
+            if (status.Other?.ContainerName is { } other)
+            {
+                lines.Add(ShellText.FactLine(ShellText.OtherContainerLabel, cells, [ShellText.ShortPath(other, PathCells)], []) with
+                {
+                    MarkupAt = ShellText.DoctorPathMarkup(ShellText.ReportMargin + Markup.Escape(TextCells.Cell(ShellText.OtherContainerLabel, cells)), other, dimPath: false, copies: true,
+                        columns?.CellsAt ?? (width => Math.Max(1, width - TextCells.Width(ShellText.ReportMargin) - cells - ShellText.CopyLeadCells(copyGlyphs))), copyGlyphs),
+                    Copy = other,
+                });
+            }
+        }
+
         if (status.ContainerName is not { } name)
         {
             lines.Add(ShellText.FactLine(ShellText.ContainerLabel, cells, [isolationOn ? ShellText.NoContainerYet : ShellText.NoContainer], [], dimLast: true,
@@ -203,6 +219,12 @@ public static class ShellDoctor
             if (isolationOn && commandsRun)
             {
                 lines.Add(ShellText.DimFactLine(cells, Bench.BenchText.TreeLast + ShellText.ContainerTryHint, copyGlyphs, ShellText.ContainerTryCommand));
+            }
+
+            AddOther();
+            if (status.Other is not null && !isolationOn && !status.HeldElsewhere)
+            {
+                lines.Add(ShellText.PurgeLine(cells, copyGlyphs));
             }
 
             return lines;
@@ -242,7 +264,8 @@ public static class ShellDoctor
         }
 
         // The other copies right under the container's folder (2026-12-04, the user's ask; after the grants until then), in its group: no blank.
-        var others = status.Holders.Where(holder => !holder.Self).ToList();
+        AddOther();
+        var others = status.Holders.Concat(status.Other?.Holders ?? []).Where(holder => !holder.Self).DistinctBy(holder => holder.Pid).ToList();
         for (int i = 0; i < others.Count; i++)
         {
             lines.Add(ShellText.FactLine(i == 0 ? ShellText.HoldersLabel : "", cells, [ShellText.HolderPid(others[i].Pid)], [], copyGlyphs: copyGlyphs));
@@ -419,17 +442,17 @@ public static class ShellDoctor
         int plainCells = PlainPathCells(values);
 
         // Isolation first (2026-12-04, the user's ask: a long working folder pushed it out of the heading's right edge), a fact row at the status
-        // block's label column; its network joined to it while on (later that day, the user's ask; a Network row of its own until then).
+        // block's label column; its network joined to it while on (later that day, the user's ask; a Network row of its own until then), and the police
+        // after it (2026-12-24, the user's ask; a row of its own until then): the glyphs of ShellText.DoctorIsolation, or the label alone with nothing to say.
         int factCells = Math.Max(StatusCells, pathColumn - TextCells.Width(ShellText.ReportMargin));
+        string first = ShellText.DoctorIsolation(facts.IsolationOn, facts.Network, facts.Police);
         var lines = new List<ShellReportLine>
         {
-            ShellText.FactLine(ShellText.IsolationLabel(facts.IsolationOn), factCells, [ShellText.DoctorIsolation(facts.IsolationOn, facts.Network)], [], copyGlyphs: copyGlyphs),
+            ShellText.FactLine(ShellText.IsolationLabel(facts.IsolationOn), factCells, first.Length > 0 ? [first] : [], [], copyGlyphs: copyGlyphs),
         };
-
-        // The police under it (2026-12-04, the user's ask): its mode and the glyphs of what it checks (ShellText.DoctorPolice).
-        if (facts.Police is { } police)
+        if (facts.Hosts is { } hosts)
         {
-            lines.Add(ShellText.FactLine(ShellText.PoliceLabel, factCells, [police], [], copyGlyphs: copyGlyphs));
+            lines.Add(ShellText.FactLine(ShellText.HostsLabel, factCells, [hosts], [], copyGlyphs: copyGlyphs));   // custom's (2026-12-24)
         }
 
         lines.AddRange(StatusLines(status, facts.Size, facts.IsolationOn, copyGlyphs, pathColumn - TextCells.Width(ShellText.ReportMargin),
@@ -593,8 +616,8 @@ public static class ShellDoctor
 
     /// <summary>The status block's values: the container, its folder and each grant's folder; none without a container (or on a Mac).</summary>
     private static IReadOnlyList<string> StatusValues(ShellIsolationStatus? status) =>
-        status?.ContainerName is not { } name ? []
-            : [name, .. status.ContainerFolder is { } folder ? new[] { folder } : [], .. status.Grants.Select(grant => grant.Folder)];
+        status?.ContainerName is not { } name ? status?.Other?.ContainerName is { } alone ? [alone] : []
+            : [name, .. status.Other?.ContainerName is { } other ? new[] { other } : [], .. status.ContainerFolder is { } folder ? new[] { folder } : [], .. status.Grants.Select(grant => grant.Folder)];
 
     /// <summary>The status block's widest right part: the size, or a grant's access and state; 0 without a container.</summary>
     private static int StatusRightCells(ShellIsolationStatus? status, string? size, int accessCells) =>
@@ -833,12 +856,12 @@ public static class ShellDoctor
     /// <summary>
     /// The network probes' targets for <paramref name="mode"/>, each checked from the app first (the control): the internet's
     /// <see cref="InternetProbeHost"/>, and the router's first port of <see cref="RouterPorts"/> that answers. A target the app can't reach is a skip
-    /// with why. The connects run at once, each up to <see cref="ControlTimeout"/>.
+    /// with why. The connects run at once, each up to <see cref="ControlTimeout"/>. Under <c>custom</c> (2026-12-24, <paramref name="hosts"/>) the internet
+    /// must be blocked and the router's port is one the list doesn't open, which must be blocked too: the proof that the firewall applies the rules.
     /// </summary>
-    public static async Task<IReadOnlyList<ShellNetTarget>> NetTargetsAsync(IsolationNetwork mode, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<ShellNetTarget>> NetTargetsAsync(IsolationNetwork mode, CancellationToken cancellationToken, IReadOnlyList<IsolationHost>? hosts = null)
     {
         bool internet = mode is IsolationNetwork.Internet or IsolationNetwork.Both;
-        bool lan = mode is IsolationNetwork.Lan or IsolationNetwork.Both;
         var internetAnswers = AnswersAsync(InternetProbeHost, InternetProbePort, cancellationToken);
         string? router = PickGateway(Gateways());
         var routerAnswers = router is null ? [] : RouterPorts.Select(port => AnswersAsync(router, port, cancellationToken)).ToList();
@@ -847,16 +870,38 @@ public static class ShellDoctor
         cancellationToken.ThrowIfCancellationRequested();
         bool web = all[0];
         bool[] ports = all[1..];
-        int at = Array.IndexOf(ports, true);
         string webTarget = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{InternetProbeHost}:{InternetProbePort}");   // the row's value (2026-12-03, item #4)
         return
         [
             web ? new ShellNetTarget(ShellText.InternetLabel, InternetProbeHost, InternetProbePort, webTarget, internet)
                 : new ShellNetTarget(ShellText.InternetLabel, null, 0, webTarget, internet, ShellText.ProbeNetAppNoAnswer),
-            router is null ? new ShellNetTarget(ShellText.LanLabel, null, 0, "", lan, ShellText.ProbeNetNoRouter)
-                : at < 0 ? new ShellNetTarget(ShellText.LanLabel, null, 0, ShellText.RouterAddress(router), lan, ShellText.ProbeNetRouterSilent)
-                : new ShellNetTarget(ShellText.LanLabel, router, RouterPorts[at], ShellText.RouterTarget(router, RouterPorts[at]), lan),
+            RouterNetTarget(mode, router, ports, hosts),
         ];
+    }
+
+    /// <summary>
+    /// The router's target given which of <see cref="RouterPorts"/> answered the app: the first that did, or under <c>custom</c> the first that did and
+    /// isn't in <paramref name="hosts"/>, a skip when they all are. Pure.
+    /// </summary>
+    internal static ShellNetTarget RouterNetTarget(IsolationNetwork mode, string? router, IReadOnlyList<bool> answers, IReadOnlyList<IsolationHost>? hosts)
+    {
+        bool lan = mode is IsolationNetwork.Lan or IsolationNetwork.Both;
+        if (router is null)
+        {
+            return new ShellNetTarget(ShellText.LanLabel, null, 0, "", lan, ShellText.ProbeNetNoRouter);
+        }
+
+        var answering = RouterPorts.Where((_, i) => answers[i]).ToList();
+        if (answering.Count == 0)
+        {
+            return new ShellNetTarget(ShellText.LanLabel, null, 0, ShellText.RouterAddress(router), lan, ShellText.ProbeNetRouterSilent);
+        }
+
+        uint address = System.Net.IPAddress.TryParse(router, out var parsed) && parsed.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? IsolationHosts.Number(parsed) : 0;
+        var closed = mode == IsolationNetwork.Custom ? answering.Where(port => !(hosts ?? []).Any(host => host.Opens(address, port))).ToList() : answering;
+        return closed.Count == 0
+            ? new ShellNetTarget(ShellText.LanLabel, null, 0, ShellText.RouterAddress(router), lan, ShellText.ProbeNetAllListed)
+            : new ShellNetTarget(ShellText.LanLabel, router, closed[0], ShellText.RouterTarget(router, closed[0]), lan);
     }
 
     /// <summary>

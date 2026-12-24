@@ -1072,7 +1072,7 @@ public sealed class ShellTests
         var ps = ShellCommandLine.For(ShellKind.PowerShell, "git status", @"C:\pwsh.exe", @"D:\files");
         Assert.Equal(@"C:\pwsh.exe", ps.Executable);
         Assert.Null(ps.Arguments);
-        Assert.Equal(["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", ShellCommandLine.Encode(ShellCommandLine.PowerShellScript("git status"))], ps.ArgumentList);
+        Assert.Equal(["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ShellCommandLine.PowerShellScript("git status")], ps.ArgumentList);   // readable, not base64 (2026-12-24: Defender)
         string script = ShellCommandLine.PowerShellScript("git status");
         Assert.StartsWith("$ProgressPreference = 'SilentlyContinue'\n[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding\n" + ShellCommandLine.LocationLine + "$__ok = $true\ntry {\n& {\ngit status\n} *>&1 | ForEach-Object {\n", script);
         Assert.Equal(
@@ -1082,7 +1082,6 @@ public sealed class ShellTests
         Assert.Contains("elseif ($_ -is [System.Management.Automation.ErrorRecord]) { $script:__ok = $false; [Console]::Error.WriteLine(($_ | Out-String).TrimEnd()) }\n", script);
         Assert.Contains("| Out-String -Stream -Width 200 | ForEach-Object { [Console]::Out.WriteLine($_) }\n} catch { [Console]::Error.WriteLine(($_ | Out-String).TrimEnd()); exit 1 }\n", script);
         Assert.EndsWith("if ($null -ne $LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\nif (-not $__ok) { exit 1 }\nexit 0", script);
-        Assert.Equal(Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes("x")), ShellCommandLine.Encode("x"));
         Assert.Equal(@"D:\files", ps.WorkingDirectory);
         Assert.Equal("git status", ps.Label);
         Assert.Equal("powershell", ps.Kind);
@@ -1097,6 +1096,24 @@ public sealed class ShellTests
         Assert.Equal(["-lc", "ls -la | head"], bash.ArgumentList);
         Assert.Equal("bash", bash.Kind);
         Assert.Equal(8000, ShellCommandLine.MaxCommandChars);
+    }
+
+    /// <summary>
+    /// What no command line can carry (2026-12-24): a NUL under any shell, since the line ends there and less would run than was judged; too long for
+    /// PowerShell alone. The longest one, every character of it a quote, still fits Windows' limit as the isolated start writes it.
+    /// </summary>
+    [Fact]
+    public void ShellCommandLine_Refusal_ANulAnywhere_AndPowerShellsLength()
+    {
+        Assert.All(Enum.GetValues<ShellKind>(), kind => Assert.Equal(ShellText.CommandHasNul, ShellCommandLine.Refusal(kind, "echo a\0; echo b")));
+        Assert.All(Enum.GetValues<ShellKind>(), kind => Assert.Null(ShellCommandLine.Refusal(kind, "echo a\n\t\"b\"")));
+        string longest = new('"', ShellCommandLine.MaxCommandChars);
+        Assert.Null(ShellCommandLine.Refusal(ShellKind.PowerShell, longest));
+        Assert.Equal(ShellText.CommandTooLong(ShellCommandLine.MaxCommandChars), ShellCommandLine.Refusal(ShellKind.PowerShell, longest + "x"));
+        Assert.Null(ShellCommandLine.Refusal(ShellKind.Bash, longest + "x"));
+
+        var launch = ShellCommandLine.For(ShellKind.PowerShell, longest, @"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", @"D:\files");
+        Assert.InRange(NeonSidekick.EmbeddedLlm.ChildJob.CommandLine(launch.Executable, launch.ArgumentList!).Length, 16_000, 20_000);
     }
 
     /// <summary>A launch's PYTHONPATH goes ahead of an inherited one, never in its place (2026-11-22, execute_code's imports).</summary>

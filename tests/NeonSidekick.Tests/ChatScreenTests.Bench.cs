@@ -141,6 +141,7 @@ public partial class ChatScreenTests
     public async Task Bench_Saturation_SaysWhatItWasSizedTo()
     {
         _settings.Update(d => { d.TtsOutput = false; d.LlmContextLength = 32768; });
+        _chat.EnqueueText("OK");   // the short request that measures first (2026-12-24)
         _chat.EnqueueText("OK");
         PushLine("/bench saturation");
         PushLine("/exit");

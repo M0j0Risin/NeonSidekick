@@ -16,17 +16,18 @@ public class SmokeChecksTests
         Assert.True(check.Passed, check.Detail);
     }
 
-    /// <summary>The shell sandboxing plan's four probes (2026-11-30): each reports under its name on every system, the other system's a passing skip.</summary>
+    /// <summary>The shell sandboxing plan's probes (2026-11-30, the firewall's 2026-12-24): each reports under its name on every system, the other system's a passing skip.</summary>
     [Fact]
     public void TheShellProbes_ReportUnderTheirNames_AndTheOtherSystemsSkip()
     {
         var limits = SmokeChecks.ProbeShellJobLimits();
         var watch = SmokeChecks.ProbeShellWatch();
         var container = SmokeChecks.ProbeShellAppContainer();
+        var firewall = SmokeChecks.ProbeShellFirewall();
         var seatbelt = SmokeChecks.ProbeShellSeatbelt();
 
-        Assert.Equal(["shell:job-limits", "shell:watch", "shell:appcontainer", "shell:seatbelt"], new[] { limits.Name, watch.Name, container.Name, seatbelt.Name });
-        foreach (var check in new[] { limits, watch, container, seatbelt })
+        Assert.Equal(["shell:job-limits", "shell:watch", "shell:appcontainer", "shell:firewall", "shell:seatbelt"], new[] { limits.Name, watch.Name, container.Name, firewall.Name, seatbelt.Name });
+        foreach (var check in new[] { limits, watch, container, firewall, seatbelt })
         {
             Assert.True(check.Passed, check.Name + ": " + check.Detail);
         }
@@ -42,6 +43,7 @@ public class SmokeChecksTests
             Assert.Equal("skipped: not Windows", limits.Detail);
             Assert.Equal("skipped: not Windows", watch.Detail);
             Assert.Equal("skipped: not Windows", container.Detail);
+            Assert.Equal("skipped: not Windows", firewall.Detail);
         }
     }
 

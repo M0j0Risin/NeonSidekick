@@ -1,17 +1,16 @@
-using System.Text;
-
 namespace NeonSidekick.Shell;
 
 /// <summary>
 /// How one command line becomes a child's arguments, per shell (2026-09-21), pure and pinned by
 /// <c>ShellCommandLineTests</c>:
 /// <list type="bullet">
-/// <item><b>powershell</b>: <c>-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand …</c> — the
-/// command wrapped by <see cref="PowerShellScript"/> and sent as base64 UTF-16LE, which sidesteps
-/// every quoting problem <c>-Command</c> has with embedded quotes and <c>$</c>; the wrapper makes 5.1
-/// write UTF-8 and plain text (never CLIXML) and turns the outcome into the exit code. A line over
-/// <see cref="MaxCommandChars"/> is refused ahead of the 32 K command-line limit (base64 of UTF-16 is
-/// 2⅔ chars per char).</item>
+/// <item><b>powershell</b>: <c>-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command …</c> — the
+/// command wrapped by <see cref="PowerShellScript"/> as one readable argument, which .NET (and <c>ChildJob.CommandLine</c>)
+/// quotes the way PowerShell splits it back, embedded quotes, trailing backslashes and line breaks included; the wrapper makes 5.1
+/// write UTF-8 and plain text (never CLIXML) and turns the outcome into the exit code. It went as base64
+/// (<c>-EncodedCommand</c>) until 2026-12-24: malware hides its commands that way, and Microsoft Defender ended the app on an isolated
+/// one. Readable, a scanner, the task list and the user all see what runs. A line over <see cref="MaxCommandChars"/> is refused
+/// ahead of the 32 K command-line limit.</item>
 /// <item><b>cmd</b>: the raw string <c>/d /s /c "chcp 65001&gt;nul &amp; cmd /d /s /c "…""</c> — <c>/s</c>
 /// strips exactly the outer quotes (the <c>DraftFile.CommandLine</c> precedent), at both levels. The
 /// inner <c>cmd</c> is not decoration: <c>cmd.exe</c> reads the console's code page once, at its start,
@@ -26,11 +25,24 @@ namespace NeonSidekick.Shell;
 /// </summary>
 public static class ShellCommandLine
 {
-    /// <summary>The longest command line PowerShell takes here: base64 UTF-16 of the wrapper and this stays under the 32 767-char process limit with room to spare.</summary>
+    /// <summary>The longest command line PowerShell takes here: with the wrapper it stays under the 32 767-char process limit even when every character needs quoting (about 17 500).</summary>
     public const int MaxCommandChars = 8000;
 
-    /// <summary>The PowerShell switches ahead of the encoded command. Pinned.</summary>
+    /// <summary>The PowerShell switches ahead of the command (<c>Bypass</c>: a script the command calls runs too). Pinned.</summary>
     public static readonly IReadOnlyList<string> PowerShellSwitches = ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass"];
+
+    /// <summary>
+    /// Why <paramref name="command"/> can't be passed to <paramref name="kind"/> whole, or null when it can: too long for PowerShell
+    /// (<see cref="MaxCommandChars"/>), or a NUL character in it, under any shell (2026-12-24). A command line ends at a NUL, so only the part before it
+    /// would run, which isn't what the police judged and the user was shown.
+    /// </summary>
+    public static string? Refusal(ShellKind kind, string command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return command.Contains('\0', StringComparison.Ordinal) ? ShellText.CommandHasNul
+            : kind == ShellKind.PowerShell && command.Length > MaxCommandChars ? ShellText.CommandTooLong(MaxCommandChars)
+            : null;
+    }
 
     /// <summary>
     /// What wraps the command in PowerShell (pinned; every line is load-bearing, 2026-09-21):
@@ -104,10 +116,7 @@ public static class ShellCommandLine
         {
             ShellKind.Cmd => new ProcessLaunch(executable, null, CmdArguments(command), workingDirectory, command, name),
             ShellKind.Bash or ShellKind.Zsh => new ProcessLaunch(executable, ["-lc", command], null, workingDirectory, command, name),
-            _ => new ProcessLaunch(executable, [.. PowerShellSwitches, "-EncodedCommand", Encode(PowerShellScript(command))], null, workingDirectory, command, name),
+            _ => new ProcessLaunch(executable, [.. PowerShellSwitches, "-Command", PowerShellScript(command)], null, workingDirectory, command, name),
         };
     }
-
-    /// <summary>The base64 of the UTF-16LE bytes, what <c>-EncodedCommand</c> reads.</summary>
-    public static string Encode(string script) => Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
 }

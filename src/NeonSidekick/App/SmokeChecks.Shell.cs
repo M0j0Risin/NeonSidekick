@@ -93,6 +93,34 @@ public static partial class SmokeChecks
     }
 
     /// <summary>
+    /// <c>shell:firewall</c> (2026-12-24): the two reads <i>Isolation network</i>'s <c>custom</c> makes before every command, the rules in the registry
+    /// and who is in charge over COM, which the tests can't prove under AOT. Nothing is changed. A firewall that is off or taken over still passes:
+    /// it was read.
+    /// </summary>
+    public static SmokeCheck ProbeShellFirewall()
+    {
+        const string name = "shell:firewall";
+        if (!OperatingSystem.IsWindows())
+        {
+            return new SmokeCheck(name, true, "skipped: not Windows");
+        }
+
+        try
+        {
+            var system = new WindowsFirewallSystem(new Services.WindowsServiceSystem());
+            int? rules = system.Rules()?.Count;
+            var state = system.InCharge();
+            return new SmokeCheck(name, rules is not null && state != FirewallState.Unreadable,
+                (rules is { } count ? ShellText.Count(count) + " rules read" : "the rules couldn't be read") + "; "
+                + (state == FirewallState.Match ? "Windows Firewall is in charge" : ShellText.FirewallReason(state)));
+        }
+        catch (Exception ex)
+        {
+            return new SmokeCheck(name, false, $"{ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    /// <summary>
     /// <c>shell:appcontainer</c>: a throwaway container granted a temp folder starts <c>cmd</c> in it; a write inside works and one to your user
     /// folder is refused. The grant is taken out and the container deleted after.
     /// </summary>

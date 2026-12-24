@@ -503,11 +503,14 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
+        var now = _settings.Current;
+        string police = ShellText.DoctorPolice(now.ShellPolice, now.ShellPoliceWatch, ShellHost.Here.Backends.HasFlag(ShellBackends.Watch),
+            [.. Enum.GetValues<PoliceJurisdiction>().Where(which => ShellPoliceChecks.Covers(now, which))]);
         string? heading = ShellHeadingRow(output, ShellText.DoctorTitle);
         Assert.NotNull(heading);
         Assert.DoesNotContain(ShellText.IsolationOffGlyph, heading, StringComparison.Ordinal);   // out of the heading since 2026-12-04
         Assert.Contains(ShellText.IsolationLabel(false), output, StringComparison.Ordinal);
-        Assert.Contains(ShellText.DoctorIsolation(false, IsolationNetwork.None), output, StringComparison.Ordinal);   // the body's Isolation row
+        Assert.Contains("🦋 Unisolated  " + police, output, StringComparison.Ordinal);   // the body's first row
         Assert.Contains(ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation) ? ShellText.DoctorProbesPolicyOff : ShellText.DoctorProbesNoBackend, output);
         Assert.False(_settings.Current.ShellIsolation);
         Assert.Empty(_chat.Requests);
@@ -709,6 +712,8 @@ public partial class ChatScreenTests
     [InlineData("isolation on", MidTurnClass.Deferred)]
     [InlineData("isolation network both", MidTurnClass.Deferred)]   // 2026-12-09 (Item #1): running isolated commands keep their grants
     [InlineData("isolation network", MidTurnClass.Pane)]
+    [InlineData("isolation network custom", MidTurnClass.Deferred)]   // 2026-12-24
+    [InlineData("isolation hosts", MidTurnClass.Pane)]
     [InlineData("isolation off", MidTurnClass.Deferred)]
     [InlineData("isolation purge", MidTurnClass.Deferred)]
     [InlineData("isolation readfolders", MidTurnClass.Pane)]      // 2026-12-03, item #2: the landing as isolation's (under it since 2026-12-20)
@@ -730,7 +735,7 @@ public partial class ChatScreenTests
         Assert.DoesNotContain(ShellText.ReadFoldersWord, words.Select(i => i.Text));   // after isolation since 2026-12-20, never at the top
         Assert.Empty(ChatScreen.ShellChoices("rea", purge: false, readFolders: true));
         // isolation readfolders where read folders exist (2026-12-03; under isolation since 2026-12-20), noted as the word was; no values after it.
-        Assert.Equal(["isolation on", "isolation off", "isolation readfolders", "isolation network"],
+        Assert.Equal(["isolation on", "isolation off", "isolation readfolders", "isolation network", "isolation hosts"],   // hosts 2026-12-24, Windows' too
             ChatScreen.ShellChoices("isolation ", purge: false, readFolders: true).Select(i => i.Text));
         Assert.Equal(["isolation readfolders"], ChatScreen.ShellChoices("isolation rea", purge: false, readFolders: true).Select(i => i.Text));
         Assert.Equal(ShellText.DescribeValue(ShellText.IsolationWord, ShellText.ReadFoldersWord),
@@ -744,7 +749,7 @@ public partial class ChatScreenTests
         Assert.Equal(["isolation on", "isolation off", "isolation network"], ChatScreen.ShellChoices("isolation ", purge: false, readFolders: false).Select(i => i.Text));
         Assert.Equal(["isolation on", "isolation off", "isolation network", "isolation purge"], ChatScreen.ShellChoices("isolation ", purge: true, readFolders: false).Select(i => i.Text));
         // isolation network's four words with their glyph notes (2026-12-09, Item #1).
-        Assert.Equal(["isolation network none", "isolation network internet", "isolation network lan", "isolation network both"],
+        Assert.Equal(IsolationNetworks.NamesFor(OperatingSystem.IsWindows()).Select(name => "isolation network " + name),   // custom on Windows (2026-12-24)
             ChatScreen.ShellChoices("isolation network ", purge: false).Select(i => i.Text));
         Assert.Equal(["isolation network both"], ChatScreen.ShellChoices("isolation network b", purge: false).Select(i => i.Text));
         Assert.StartsWith("🌉 ", ChatScreen.ShellChoices("isolation network b", purge: false).Single().Note, StringComparison.Ordinal);
@@ -826,5 +831,112 @@ public partial class ChatScreenTests
         Assert.True(Path.IsPathRooted(at!.Value.Text) || at.Value.Text.StartsWith(ShellContainer.NamePrefix, StringComparison.Ordinal), at.Value.Text);
         Assert.Equal([ClipboardLines(at.Value.Text), ClipboardLines(at.Value.Text)], _copied);
         Assert.Contains(InputLine.CopiedTextFlash(at.Value.Text, room), output);
+    }
+
+    /// <summary>The last row whose click copies a folder other than the working one, a tool's: its value's last cell and what it copies, or null.</summary>
+    private (int X, int Y, string Text)? FindToolRowsLastCell()
+    {
+        var pane = _running!.PaneForTests;
+        string root = Path.TrimEndingDirectorySeparator(Path.Combine(_settings.ProfileDirectory, NeonSidekick.Files.WorkingDirectory.DefaultFolderName));
+        for (int y = 99; y >= 50; y--)
+        {
+            for (int x = _console.Profile.Width - 1; x >= 0; x--)
+            {
+                if (pane.TryHitCopyGlyph(x, y, out string text, out bool isRow) && isRow && Directory.Exists(text)
+                    && !string.Equals(Path.TrimEndingDirectorySeparator(text), root, StringComparison.OrdinalIgnoreCase))
+                {
+                    return (x, y, text);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// A click on a row's path does what its ⧉ does (2026-12-24, the user's ask), at the idle line and under a reply: a tool's row copies its folder,
+    /// ready for <i>Isolation read folders</i>, not the program it shows.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ShellDoctor_AClickOnAToolsPath_CopiesItsFolder_AsTheGlyphDoes(bool underAReply)
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ShellCommandPolicy = "off"; });
+        PaneOf40Rows();
+        (int X, int Y, string Text)? at = null;
+        if (underAReply)
+        {
+            _chat.EnqueueText("Some ", "answer.");
+            _chat.BeforeUpdate = async (i, _) =>
+            {
+                if (i == 1 && at is null && (at = FindToolRowsLastCell()) is { } cell)
+                {
+                    _scripted!.PushClick(cell.X, cell.Y);
+                    for (int tries = 0; tries < 500 && _scripted.IsAvailable; tries++)
+                    {
+                        await Task.Delay(10, CancellationToken.None);
+                    }
+                }
+            };
+            StepsWhenIdle(Line("/shell doctor"), Line("hi"), Line("/exit"));
+        }
+        else
+        {
+            StepsWhenIdle(
+                Line("/shell doctor"),
+                input =>
+                {
+                    at = FindToolRowsLastCell();
+                    input.PushClick(at!.Value.X, at.Value.Y);
+                },
+                Line("/exit"));
+        }
+
+        await RunAsync();
+
+        Assert.NotNull(at);
+        Assert.Equal([ClipboardLines(at!.Value.Text)], _copied);
+    }
+
+    // ── custom (2026-12-24) ──
+
+    /// <summary>
+    /// <c>/shell isolation network custom</c> and <c>/shell isolation hosts</c>: on Windows the first saves and the second lands on its row, which says
+    /// the hosts; a Mac says there's no such mode and saves nothing.
+    /// </summary>
+    [Fact]
+    public async Task ShellIsolationCustom_SetsAndLands_WhereThereIsOne()
+    {
+        if (!ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation))
+        {
+            return;
+        }
+
+        ShellPaneFixture();
+        _console.Profile.Width = 200;
+        _settings.Update(d => d.ShellIsolationHosts = ["192.168.1.1:443 router"]);
+        if (OperatingSystem.IsWindows())
+        {
+            StepsWhenIdle(Line("/shell isolation network custom"), Line("/shell isolation hosts"), Key(Keys.Escape), Line("/exit"));
+        }
+        else
+        {
+            StepsWhenIdle(Line("/shell isolation network custom"), Line("/shell isolation hosts"), Line("/exit"));
+        }
+
+        string output = await RunAsync();
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal("custom", _settings.Current.ShellIsolationNetwork);
+            Assert.Contains("\n▸ Isolation hosts             1 host · firewall state unreadable", output);   // no container in the fixture, so no reader
+            Assert.Equal(ToolbarItems.IsolationNetwork, ChatScreen.ToolbarItemOf("🚦"));
+        }
+        else
+        {
+            Assert.Equal(IsolationNetworks.Default, _settings.Current.ShellIsolationNetwork);
+            Assert.Equal(2, output.Split(ShellText.IsolationCustomNotHere).Length - 1);
+        }
     }
 }

@@ -62,7 +62,7 @@ internal static class HelpInterface
     public const string PoliceLine = "Its icon: 👮 while Shell › Police is on patrol, 🥷 while it is off; dark while Shell policy is off.";
     public const string PoliceDetectiveLine = "🕵️ while it is detective.";
     public const string IsolationLine = "Its icon: 🫧 while Shell › Isolation is on, 🦋 while it is off; dark while Shell policy is off.";   // 2026-12-02
-    public const string IsolationNetworkLine = "Its icon: 🧱 none, 🌍 internet, 🏡 lan, 🌉 both; dark while Shell policy or Shell › Isolation is off.";   // 2026-12-09 (Item #13)
+    public const string IsolationNetworkLine = "Its icon: 🧱 none, 🌍 internet, 🏡 lan, 🌉 both, 🚦 custom; dark while Shell policy or Shell › Isolation is off.";   // 2026-12-09 (Item #13)
 
     /// <summary>The settings row that shows or hides each bar (<see cref="PaneBars.RowOf"/>).</summary>
     private static SettingsField RowOf(string id) => PaneBars.RowOf(id);
@@ -233,6 +233,11 @@ internal static class HelpInterface
         Add(Shell.IsolationNetworks.InternetGlyph, ToolbarItems.IsolationNetwork);   // 2026-12-09 (Item #13): each value's; 🧱, the default's, above
         Add(Shell.IsolationNetworks.LanGlyph, ToolbarItems.IsolationNetwork);
         Add(Shell.IsolationNetworks.BothGlyph, ToolbarItems.IsolationNetwork);
+        if (windows)
+        {
+            Add(Shell.IsolationNetworks.CustomGlyph, ToolbarItems.IsolationNetwork);   // 2026-12-24
+        }
+
         if (windows)
         {
             Add(ChatScreen.WatchToolGlyph, ToolbarItems.Police);

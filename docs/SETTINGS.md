@@ -571,7 +571,8 @@ The tools most profiles use, and the pane's own options.
 | Police jurisdiction | What the police checks: outside and [trusted paths](TOOLS.md#shell), required for police; forbidden strings, the project file, database commands and admin commands each on or off. Project file off lets the model manage `NEON.md`/`AGENTS.md`/`CLAUDE.md`: the shell may name it and the file tools write it unasked. `/shell police project\|strings\|databases\|admin on\|off` sets one. | `all 5` |
 | Police forbidden | Strings the police refuses outright, ignoring case and spacing; an entry starting with a letter matches only at the start of a word. Checked only while *Police jurisdiction* has them on. A new profile starts with a list of harmful actions; `r` restores it, `/profile push policestrings` copies it. | the starter list |
 | Isolation | Runs the app's shell tools isolated, so a command can write only in the working directory and reach no local server or Docker. See [Shell isolation](#shell-isolation). | 🦋 unisolated |
-| Isolation network | What an isolated command may reach: 🧱 `none`, 🌍 `internet`, 🏡 `lan` or 🌉 `both`; `/shell isolation network <word>` sets it. Loopback and Docker stay closed, and Windows Firewall blocks incoming connections without asking. | `none` |
+| Isolation network | What an isolated command may reach: 🧱 `none`, 🌍 `internet`, 🏡 `lan`, 🌉 `both` or 🚦 `custom` (only *Isolation hosts*; Windows only); `/shell isolation network <word>` sets it. Loopback and Docker stay closed, and Windows Firewall blocks incoming connections without asking. | `none` |
+| Isolation hosts | Windows only. The local machines and ports 🚦 `custom` opens: `192.168.1.20`, `192.168.1.20:5432` or `192.168.1.0/24:631`, then an optional note. After a change an administrator updates the firewall; see [Only the machines you list](#only-the-machines-you-list). A plain reset keeps the list. | none |
 | Isolation read folders | Windows only. Folders an isolated command may read and run programs from, such as a toolchain in your user folder. Add one by pasting its path, `b` to browse, or `/shell isolation readfolders <folder>`. Credential folders are refused, and so is one only an administrator can change, until it is opened as [Tools](TOOLS.md) says. One that isn't there is skipped with a notice. | none |
 | Prefer native tools | Sends back a lone shell command one of the app's own tools covers, once a turn. | on |
 | Default shell | The shell when a call names none: `powershell` (pwsh if installed, else 5.1), `cmd` or `bash` (Git Bash). On a Mac: `zsh`, `bash` or `powershell`. | `powershell` (`zsh` on a Mac) |
@@ -623,6 +624,20 @@ The tools most profiles use, and the pane's own options.
 * **The working directory:** must be local, and not a drive's root, your user folder or the app's own files. Nothing above it is reachable, so make it the project's root.
 * **Drives without permissions** (FAT32 or exFAT sticks and cards) are open to isolated commands, as to every program.
 * **Remote git and local servers** need isolation off; for an uncontained shell use `/terminal`. `NEONSIDEKICK_SHELL_ISOLATION` sets it for one launch. On a Mac it works differently: see [MAC.md](MAC.md#shell-isolation).
+
+##### Only the machines you list
+
+*Isolation network* 🚦 `custom` opens single machines on your local network and nothing else (Windows only).
+
+1. Add them to *Isolation hosts*. A port means TCP; without one, everything on that address is open.
+2. Press `c` to copy the admin command and paste it into a PowerShell started as administrator. It sets Windows Firewall rules for the isolated shell alone.
+3. Set *Isolation network* to `custom`.
+
+* **Checked before every command:** if the rules don't match the list, or Windows Firewall isn't in charge, the command isn't run. It never falls back to `lan`.
+* **After a change to the list,** copy and paste the command again. An empty list opens nothing and needs no rules.
+* **Local IPv4 addresses only:** no names, no internet sites, and never this PC or its Docker ports. Name lookups still work, so a command can still send a little out through one.
+* **A listed machine can still receive your files:** list only ones you trust.
+* **Its own package caches:** `custom` keeps them apart from the other modes'. A purge clears both and leaves the firewall rules, which still fit afterwards.
 
 #### Web
 

@@ -146,5 +146,6 @@ public sealed class RalphVerifierTests : IDisposable
         string command = "Write-Output '" + new string('a', ShellCommandLine.MaxCommandChars) + "'";
 
         Assert.Equal(ShellText.CommandTooLong(ShellCommandLine.MaxCommandChars), RalphVerifier.Refusal(command, ShellKind.PowerShell, _dir, files, settings, _ => "pwsh", out _));
+        Assert.Equal(ShellText.CommandHasNul, RalphVerifier.Refusal("echo a\0b", ShellKind.Bash, _dir, files, settings, _ => "bash", out _));   // 2026-12-24
     }
 }

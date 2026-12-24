@@ -27,7 +27,10 @@ public enum ShellVerb
     /// <summary>Bare <c>/shell isolation network</c>: lands on <i>Shell › Isolation network</i>'s row (2026-12-09, Item #1, the user's ask).</summary>
     IsolationNetworkLand,
 
-    /// <summary><c>/shell isolation network none|internet|lan|both</c> (2026-12-09, Item #1): the word, lower case, in <see cref="ShellCommandArgs.Value"/>.</summary>
+    /// <summary><c>/shell isolation hosts</c>: lands on <i>Shell › Isolation hosts</i>' row (2026-12-24). Windows only.</summary>
+    IsolationHostsLand,
+
+    /// <summary><c>/shell isolation network none|internet|lan|both|custom</c> (2026-12-09, Item #1): the word, lower case, in <see cref="ShellCommandArgs.Value"/>.</summary>
     IsolationNetworkSet,
 
     /// <summary>Bare <c>/shell policy</c>: lands on <i>Shell policy</i>'s row.</summary>
@@ -79,6 +82,7 @@ public sealed record ShellCommandArgs(ShellVerb Verb, string Value = "", bool Tr
         ShellVerb.PoliceJurisdictionSet => App.SettingsField.ShellPoliceJurisdiction,
         ShellVerb.IsolationLand or ShellVerb.IsolationSet or ShellVerb.Purge => App.SettingsField.ShellIsolation,
         ShellVerb.IsolationNetworkLand or ShellVerb.IsolationNetworkSet => App.SettingsField.ShellIsolationNetwork,
+        ShellVerb.IsolationHostsLand => App.SettingsField.ShellIsolationHosts,
         ShellVerb.ReadFoldersLand or ShellVerb.ReadFolderAdd => App.SettingsField.ShellIsolationReadFolders,
         _ => null,
     };
@@ -88,6 +92,12 @@ public sealed record ShellCommandArgs(ShellVerb Verb, string Value = "", bool Tr
     /// first (2026-12-04), so it doesn't.
     /// </summary>
     public bool Reads => (Verb is ShellVerb.Doctor && !Try) || Verb is ShellVerb.Check or ShellVerb.Env;
+
+    /// <summary>
+    /// Whether the form is about <c>custom</c>, its word or its hosts (2026-12-24): only Windows has it, so elsewhere the callers say
+    /// <see cref="ShellText.IsolationCustomNotHere"/> and nothing is saved.
+    /// </summary>
+    public bool NeedsCustom => Verb == ShellVerb.IsolationHostsLand || (Verb == ShellVerb.IsolationNetworkSet && Value == IsolationNetworks.CustomWord);
 
     /// <summary>Whether the form asks a yes/no first (yolo, police off, purge, a read folder's add), so it needs a pane or a typed answer.</summary>
     public bool Asks => (Verb == ShellVerb.PolicySet && Value == "yolo") || (Verb == ShellVerb.PoliceSet && Value == "off") || Verb is ShellVerb.Purge or ShellVerb.ReadFolderAdd;
@@ -133,6 +143,7 @@ public static class ShellCommand
                     "" => new ShellCommandArgs(ShellVerb.IsolationLand),
                     "on" or "off" => new ShellCommandArgs(ShellVerb.IsolationSet, value),
                     ShellText.PurgeWord => new ShellCommandArgs(ShellVerb.Purge),
+                    ShellText.HostsWord => new ShellCommandArgs(ShellVerb.IsolationHostsLand),
                     _ => IsolationNetworkForm(value),
                 };
             case ShellText.PolicyWord:
@@ -173,8 +184,8 @@ public static class ShellCommand
     }
 
     /// <summary>
-    /// <c>isolation network [none|internet|lan|both]</c> (2026-12-09, Item #1, the user's ask): bare, the row's landing; a word
-    /// <see cref="IsolationNetworks.TryParse"/> knows, the set; anything else its usage line. A value that isn't <c>network …</c> is the isolation
+    /// <c>isolation network [none|internet|lan|both|custom]</c> (2026-12-09, Item #1, the user's ask): bare, the row's landing; a word
+    /// <see cref="IsolationNetworks.TryParse"/> knows on Windows, the set (<see cref="ShellCommandArgs.NeedsCustom"/> tells a Mac's); anything else its usage line. A value that isn't <c>network …</c> is the isolation
     /// usage. <paramref name="value"/> is lower case.
     /// </summary>
     private static ShellCommandArgs IsolationNetworkForm(string value)
@@ -188,7 +199,7 @@ public static class ShellCommand
         }
 
         return rest.Length == 0 ? new ShellCommandArgs(ShellVerb.IsolationNetworkLand)
-            : IsolationNetworks.TryParse(rest, out var mode) ? new ShellCommandArgs(ShellVerb.IsolationNetworkSet, IsolationNetworks.Name(mode))
+            : IsolationNetworks.TryParse(rest, out var mode, windows: true) ? new ShellCommandArgs(ShellVerb.IsolationNetworkSet, IsolationNetworks.Name(mode))
             : Usage(ShellText.IsolationNetworkUsage);
     }
 

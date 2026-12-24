@@ -293,6 +293,47 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
     }
 
     /// <summary>
+    /// The tokens this server's own tokenizer makes of <paramref name="text"/> (2026-12-24, <c>/bench saturation</c> sizing its prompt before it is
+    /// sent), or null when it has none to ask. <c>POST /tokenize</c> on the root as <see cref="EstimateReasoningAsync"/> asks it, in one body with both
+    /// spellings (<see cref="CountBody"/>): llama.cpp's, and vLLM's and SGLang's; all three answer a <c>tokens</c> array. The array decides, never the
+    /// status: LM Studio answers a route it lacks with a 200 and an <c>error</c>. Never sent to a hosted API. Unlike the thinking estimate it is not held
+    /// to llama.cpp (2026-12-08): the only text is the caller's own filler, which the server is about to get whole anyway.
+    /// </summary>
+    internal async Task<long?> CountTokensAsync(string text, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (ApiKeys.IsHostedApi(Endpoint.BaseUrl))
+        {
+            return null;
+        }
+
+        var url = ContextLengthProbe.Under(LlmEndpoint.RootUrl(Endpoint.WireUrl), "tokenize");
+        var reply = await NativeRequest.ReadAsync(_http, url, Endpoint.ApiKey, TokenizeTimeout, "Llm", cancellationToken, CountBody(Endpoint.ModelId, text)).ConfigureAwait(false);
+        return TokenCount(reply.Text) is > 0 and { } counted ? counted : null;
+    }
+
+    /// <summary>
+    /// <see cref="CountTokensAsync"/>'s body: <c>content</c> and <c>add_special</c> for llama.cpp, <c>model</c>, <c>prompt</c> and
+    /// <c>add_special_tokens</c> for vLLM and SGLang; each ignores the names it doesn't know. The text alone, no BOS.
+    /// </summary>
+    internal static string CountBody(string model, string text)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("model"u8, model);
+            writer.WriteString("content"u8, text);
+            writer.WriteString("prompt"u8, text);
+            writer.WriteBoolean("add_special"u8, false);
+            writer.WriteBoolean("add_special_tokens"u8, false);
+            writer.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    /// <summary>
     /// Whether the server is llama.cpp (2026-12-08, review fix #7): set by the session once <c>/props</c> answered as llama.cpp's
     /// (<see cref="App.LlmSession"/>), so a reasoning estimate may ask its <c>/tokenize</c>. False until then; the embedded server needs none.
     /// </summary>
@@ -875,7 +916,8 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
     /// <inheritdoc/>
     public object? GetService(Type serviceType, object? serviceKey = null)
     {
-        if (serviceKey is null && serviceType == typeof(IChatClient))
+        // Its own type too (2026-12-24): a caller holding a wrapper (UseTracker) reaches CountTokensAsync through it.
+        if (serviceKey is null && (serviceType == typeof(IChatClient) || serviceType == typeof(OpenAICompatibleChatClient)))
         {
             return this;
         }

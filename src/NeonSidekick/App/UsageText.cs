@@ -709,7 +709,7 @@ public static partial class UsageText
     public const string LegendNewPrompt = "new prompt";
     public const string LegendCompletion = "completion";
 
-    /// <summary>The cache meter's headline after <c>This run</c>: <c>73% cached</c>, the prompt's share read from the cache. Pinned.</summary>
+    /// <summary>The cache meter's headline after its scope: <c>73% cached</c>, the prompt's share read from the cache. Pinned.</summary>
     public static string CachedShare(int percent) => PercentText(percent) + " cached";
 
     /// <summary>
@@ -735,12 +735,13 @@ public static partial class UsageText
         ];
     }
 
-    /// <summary>The cache meter's headline: <c>This run · 73% cached</c>, the share rounded as the Context headline's. Pure.</summary>
-    public static string CacheHeadline(TokenUsage run)
+    /// <summary>The cache meter's headline: <c>This session · 73% cached</c>, or <c>This run</c> once a session was restored (<paramref name="scope"/>, since
+    /// 2026-12-24), the share rounded as the Context headline's. Pure.</summary>
+    public static string CacheHeadline(TokenUsage run, string scope)
     {
         long read = Math.Min(Math.Max(0, run.CacheRead ?? 0), Math.Max(0, run.Input));
         int percent = run.Input > 0 ? (int)Math.Round(read * 100.0 / run.Input) : 0;
-        return ThisRunColumn + Sep + CachedShare(percent);
+        return scope + Sep + CachedShare(percent);
     }
 
     /// <summary>The cache meter's legend: each piece's word and figure, a zero completion or thinking left out.</summary>

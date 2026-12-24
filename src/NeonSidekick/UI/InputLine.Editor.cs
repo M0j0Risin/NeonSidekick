@@ -1590,7 +1590,7 @@ public sealed partial class InputLine
             else if (_line.CopyCode is { } copyCode && pane.TryHitCopyGlyph(click.X, click.Y, out string code, out bool codeRow))
             {
                 // A code block's ⧉ (2026-11-01, copy a code block), ahead of the fold toggle: the block copied, the draft untouched; a
-                // /shell doctor row's ⧉ the same way (2026-12-01).
+                // /shell doctor row's ⧉ the same way (2026-12-01), and the value after it (2026-12-24, the user's ask).
                 _anchor = -1;
                 hintClicks.Reset();
                 copyCode(code, codeRow);

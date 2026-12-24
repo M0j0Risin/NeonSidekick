@@ -55,6 +55,7 @@ public static partial class ShellText
     public const string PurgeWord = "purge";
     public const string NetworkWord = "network";   // /shell isolation network (2026-12-09, Item #1)
     public const string ReadFoldersWord = "readfolders";
+    public const string HostsWord = "hosts";   // /shell isolation hosts (2026-12-24), custom's list
 
     /// <summary>
     /// The words after <c>/shell</c>, in completion's order. Pinned. <see cref="ReadFoldersWord"/> left them on 2026-12-20 for
@@ -64,9 +65,9 @@ public static partial class ShellText
 
     /// <summary>
     /// <c>/shell isolation</c>'s words after it, in completion's order (the help's): <see cref="ReadFoldersWord"/> since 2026-12-20, offered only where
-    /// read folders exist (Windows with the isolation backend), and <see cref="PurgeWord"/> only where a container can.
+    /// read folders exist (Windows with the isolation backend), <see cref="HostsWord"/> (2026-12-24) there too, and <see cref="PurgeWord"/> only where a container can.
     /// </summary>
-    public static readonly string[] IsolationWords = ["on", "off", ReadFoldersWord, NetworkWord, PurgeWord];
+    public static readonly string[] IsolationWords = ["on", "off", ReadFoldersWord, NetworkWord, HostsWord, PurgeWord];
 
     /// <summary><c>/shell police</c>'s words after it: <c>off</c>, <c>patrol</c>, <c>detective</c> (2026-12-02, the user's names: the police row's three values).</summary>
     public static readonly string[] PoliceWords = [PoliceOff, PolicePatrol, PoliceDetective];
@@ -126,7 +127,8 @@ public static partial class ShellText
     {
         (IsolationWord, PurgeWord) => "remove the profile's container and its caches",
         (IsolationWord, ReadFoldersWord) => "Shell isolation read folders: add one",   // a word of its own until 2026-12-20
-        (IsolationWord, NetworkWord) => "Shell isolation network: none, internet, lan or both",
+        (IsolationWord, NetworkWord) => "Shell isolation network: " + string.Join(", ", IsolationNetworks.Names.SkipLast(1)) + " or " + IsolationNetworks.Names[^1],
+        (IsolationWord, HostsWord) => "Shell isolation hosts: what custom may reach",
         (PolicyWord, "off") => "no shell commands",
         (PolicyWord, "ask") => "ask before a command not on the allowed list",
         (PolicyWord, "yolo") => "run every command unasked",
@@ -163,6 +165,9 @@ public static partial class ShellText
     /// <summary>The line the toolbar's isolation network item runs on a double-click (2026-12-09, Item #13): lands on <c>Shell › Isolation network</c>. Pinned.</summary>
     public const string IsolationNetworkLandingLine = IsolationLandingLine + " " + NetworkWord;
 
+    /// <summary>The line that lands on <c>Shell › Isolation hosts</c> (2026-12-24). Pinned.</summary>
+    public const string IsolationHostsLandingLine = IsolationLandingLine + " " + HostsWord;
+
     /// <summary>
     /// Completion's note for a word after <c>/shell isolation network</c> (2026-12-09, Item #1): its glyph and what it reaches on this system,
     /// <c>🌍 the internet, not your local network</c>. Pure.
@@ -176,14 +181,14 @@ public static partial class ShellText
     public const string WebWorks = "/shell doctor, /shell check <line> or /shell env";
 
     /// <summary>A word no form takes. Pinned.</summary>
-    public const string Usage = "/shell takes doctor [" + TryFlag + "], check <line>, env, isolation [on|off|purge|readfolders [<folder>]|network [none|internet|lan|both]], policy [off|ask|yolo], police ["
+    public const string Usage = "/shell takes doctor [" + TryFlag + "], check <line>, env, isolation [on|off|purge|readfolders [<folder>]|network [none|internet|lan|both|custom]|hosts], policy [off|ask|yolo], police ["
         + PoliceOff + "|" + PolicePatrol + "|" + PoliceDetective + "] or police " + JurisdictionForms + " on|off, or nothing for the Shell tab.";   // the police's words since 2026-12-03 (the review's #12); --try and the jurisdiction 2026-12-04
 
     /// <summary><c>/shell isolation</c> with a word it doesn't take. Pinned.</summary>
-    public const string IsolationUsage = "/shell isolation takes on, off, readfolders [<folder>], network or purge, or nothing for its row.";   // readfolders 2026-12-20
+    public const string IsolationUsage = "/shell isolation takes on, off, readfolders [<folder>], network, hosts or purge, or nothing for its row.";   // readfolders 2026-12-20
 
     /// <summary><c>/shell isolation network</c> with a word it doesn't take (2026-12-09, Item #1). Pinned.</summary>
-    public const string IsolationNetworkUsage = "/shell isolation network takes none, internet, lan or both, or nothing for its row.";
+    public const string IsolationNetworkUsage = "/shell isolation network takes none, internet, lan, both or custom, or nothing for its row.";
 
     /// <summary>Headless, for <c>/shell isolation network &lt;word&gt;</c> (2026-12-09, Item #1): no variable sets it, the jurisdiction's shape. Pinned.</summary>
     public const string HeadlessNetworkError = "headless doesn't change Shell isolation network: set it in /tools › Core › Shell";
@@ -384,15 +389,23 @@ public static partial class ShellText
     /// </summary>
     public const string NetworkLabel = "🌎 Network";
 
+    /// <summary>The doctor's row for <c>custom</c>'s hosts, right under the first (2026-12-24): how many, and whether the firewall holds the shell to them.</summary>
+    public const string HostsLabel = IsolationNetworks.CustomGlyph + " Hosts";
+
+    /// <summary>The row of the container the mode in use isn't using (2026-12-24: <c>custom</c> has its own); a purge takes it too.</summary>
+    public const string OtherContainerLabel = "🪣 Other";
+
+    /// <summary><c>(none)</c>, <c>1 host</c>, <c>3 hosts</c>, and the firewall's state when it's asked for. Pinned.</summary>
+    public static string HostsValue(int count, string? state) =>
+        (count == 0 ? App.SettingsMenu.EmptyListLabel : Count(count) + (count == 1 ? " host" : " hosts")) + (state is null || count == 0 ? "" : Separator + state);
+
     /// <summary>The Mac's one status row. No glyph: it wasn't in the user's list (2026-12-04).</summary>
     public const string SeatbeltLabel = "Seatbelt";
 
-    /// <summary>The doctor's first row, whether isolation is on and its network (2026-12-04, out of the heading: <see cref="DoctorIsolation"/>). It wears
-    /// the state, 🫧 on or 🦋 off, two cells either way, and the value is words (2026-12-23, the user's ask: 🫧 is isolation's only glyph; a shield until then).</summary>
-    public static string IsolationLabel(bool on) => (on ? UI.ScreenPane.IsolationGlyph : IsolationOffGlyph) + " Isolation";
-
-    /// <summary>The doctor's row under Isolation: the police's mode and what it checks (2026-12-04, the user's ask: <see cref="DoctorPolice"/>).</summary>
-    public const string PoliceLabel = "🚔 Police";
+    /// <summary>The doctor's first row (2026-12-04, out of the heading): <c>🫧 Isolated</c> or <c>🦋 Unisolated</c>, the state in the label since 2026-12-24
+    /// (the user's ask; "Isolation", the state a word in the value, until then), and the network and the police as glyphs after it
+    /// (<see cref="DoctorIsolation"/>).</summary>
+    public static string IsolationLabel(bool on) => on ? UI.ScreenPane.IsolationGlyph + " Isolated" : IsolationOffGlyph + " Unisolated";
 
     /// <summary>
     /// No container while isolation is on (reworded 2026-12-04, the user's wording; "none yet: one is made at the first isolated command" until
@@ -482,34 +495,29 @@ public static partial class ShellText
     public const string ReportGlyph = "🐚";
 
     /// <summary>
-    /// The doctor's <see cref="IsolationLabel"/> row: <c>isolated · 🧱</c>, <c>isolated · 🌉</c> or <c>unisolated</c> (on and off until later on
-    /// 2026-12-04, <see cref="IsolationState"/>; the toolbar's 🫧 or 🦋 on its label since 2026-12-23), then the network's glyph
-    /// alone, as the Police row lists its jurisdiction's (<see cref="IsolationNetworks.Glyph"/>; 2026-12-04, the user's layout, after a day of
-    /// <c>network: none</c>, then <c>🧱 no network</c> and <c>🌍🏡 internet &amp; lan</c>); both's one glyph 🌉 since 2026-12-09 (Item #12; its two pictures spaced until then). Pinned. Since
-    /// 2026-12-04 (the user's ask: a long working folder pushed it out of the heading) a row at the top of the body; the network joins the row
-    /// (2026-12-04, the user's ask; its own Network row since earlier that day). Until then the heading's right part,
-    /// <c>🫧 isolation on · network: internet</c> or <c>🦋 isolation off</c>.
+    /// The value of the doctor's <see cref="IsolationLabel"/> row (2026-12-24, the user's ask: one row, glyphs only): the network's glyph
+    /// (<see cref="IsolationNetworks.Glyph"/>) while isolated, as it is the container's, then <paramref name="police"/> (<see cref="DoctorPolice"/>; null
+    /// leaves it out): <c>🏡 · 🕵️ · 🚧 🤐 📜 🛢️ 🏛️</c>. Empty with neither. The police had a <c>🚔 Police</c> row of its own from 2026-12-04 until then, and
+    /// the state was a word here. Pure.
     /// </summary>
-    public static string DoctorIsolation(bool isolation, IsolationNetwork network) =>
-        !isolation ? UnisolatedWord
-            : IsolatedWord + Separator + IsolationNetworks.Glyph(IsolationNetworks.Name(network));
+    public static string DoctorIsolation(bool isolation, IsolationNetwork network, string? police = null) =>
+        string.Join(Separator, new[] { isolation ? IsolationNetworks.Glyph(IsolationNetworks.Name(network)) : null, police }.Where(part => !string.IsNullOrEmpty(part)));
 
     /// <summary>
-    /// The doctor's Police row (2026-12-04, the user's pick of three: one row, glyphs): the mode as the toolbar wears it (👮 patrol, 🕵️ detective),
-    /// then the glyph of each jurisdiction in force in the checklist's order (<see cref="PoliceJurisdictionGlyphs"/>), one switched off left out:
-    /// <c>👮 patrol · 🚧 📜 🤐 🏛️</c>. Off is <c>🥷 off</c> alone, nothing being checked. Pure.
+    /// The police's part of the doctor's first row (2026-12-04, the user's pick of three: glyphs): the mode as the toolbar wears it (👮 patrol, 🕵️
+    /// detective; its word went on 2026-12-24, the user's ask), then the glyph of each jurisdiction in force in the checklist's order
+    /// (<see cref="PoliceJurisdictionGlyphs"/>), one switched off left out: <c>👮 · 🚧 📜 🤐 🏛️</c>. Off is <c>🥷</c> alone, nothing being checked. Pure.
     /// </summary>
     public static string DoctorPolice(bool police, bool watch, bool watchHere, IReadOnlyList<PoliceJurisdiction> inForce)
     {
         ArgumentNullException.ThrowIfNull(inForce);
-        string mode = PoliceMode(police, watch, watchHere);
         if (!police)
         {
-            return App.ChatScreen.NinjaToolGlyph + " " + mode;
+            return App.ChatScreen.NinjaToolGlyph;
         }
 
-        string glyph = mode == PoliceDetective ? App.ChatScreen.WatchToolGlyph : App.ChatScreen.PoliceToolGlyph;
-        return glyph + " " + mode + Separator + string.Join(" ", inForce.Select(which => PoliceJurisdictionGlyphs[(int)which]));
+        string glyph = PoliceMode(police, watch, watchHere) == PoliceDetective ? App.ChatScreen.WatchToolGlyph : App.ChatScreen.PoliceToolGlyph;
+        return glyph + Separator + string.Join(" ", inForce.Select(which => PoliceJurisdictionGlyphs[(int)which]));
     }
 
     /// <summary>
@@ -520,7 +528,7 @@ public static partial class ShellText
 
     /// <summary>
     /// Shell isolation's state in words (2026-12-04, the user's ask: not a bare on or off): <c>isolated</c> or <c>unisolated</c>, after 🫧 or 🦋 on its
-    /// picker, its settings row and their notices, the doctor's Isolation row and the toolbar's note. <c>/shell isolation on|off</c> keeps its words. Pinned.
+    /// picker, its settings row and their notices, and the toolbar's note (the doctor's row has its own label, <see cref="IsolationLabel"/>). <c>/shell isolation on|off</c> keeps its words. Pinned.
     /// </summary>
     public static string IsolationState(bool on) => on ? IsolatedWord : UnisolatedWord;
 
@@ -672,6 +680,9 @@ public static partial class ShellText
     public const string ProbeNetNoRouter = "skipped: no router found";
 
     /// <summary>The local network probe's skip when the router answers none of the ports the app tries. Pinned.</summary>
+    public const string ProbeNetAllListed = "skipped: Shell › Isolation hosts lists every port the router answered";   // custom (2026-12-24): only an unlisted one proves the rules
+
+    /// <summary>The router answered none of the ports tried. Pinned.</summary>
     public const string ProbeNetRouterSilent = "skipped: the router answered none of ports 53, 80 and 443";
 
     /// <summary>How the local network probe's row names its target: <c>192.168.1.1:53 (router)</c> (2026-12-03, item #4: the value first). Pinned.</summary>

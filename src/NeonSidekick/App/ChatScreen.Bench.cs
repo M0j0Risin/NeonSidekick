@@ -79,6 +79,7 @@ internal sealed partial class ChatScreen
         }
 
         var context = new BenchContext(_session.ContextLength?.Tokens);
+        await BenchRunner.MeasureAsync(assistant, endpoint, tests, context, cancellationToken).ConfigureAwait(false);   // before the heading says the size (2026-12-24)
         string? noResponseFormat = BenchText.NoResponseFormat(endpoint);
         var run = BenchRunner.NewRun(assistant, endpoint, context, _time);
         WriteBenchHeading(run, tests, context);   // the window line's facts are on it since 2026-11-29 (headless keeps the line)

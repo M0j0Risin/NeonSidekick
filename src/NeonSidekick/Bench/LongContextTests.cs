@@ -104,15 +104,18 @@ public sealed class SaturationTest : BenchTest
 
     public override string Description => "Fills the model's entire context window and checks the server accepts the request; a refusal means the usable window is smaller than the rated one.";
 
-    public override BenchRequest BuildRequest(BenchContext context)
+    public override BenchRequest BuildRequest(BenchContext context) => Request(context.SaturationUnits);
+
+    /// <summary>The probe over <paramref name="units"/> paragraphs: the test's own, or the short one that measures a paragraph's cost first (2026-12-24).</summary>
+    internal static BenchRequest Request(int units)
     {
-        string haystack = Haystack.Build(context.SaturationUnits, (ProbeNeedle, 0.5));
+        string haystack = Haystack.Build(units, (ProbeNeedle, 0.5));
         return new([System(SystemPrompt), User(string.Join("\n", "Context:", haystack, "", Task))]);
     }
 
     public override BenchJudgement Judge(string answer, BenchContext context) =>
         BenchJudgement.Pass(string.Create(CultureInfo.InvariantCulture,
-            $"Accepted a prompt sized to fill the context window ({ContextBudget.SaturationEstimate(context.SaturationUnits):N0} estimated tokens)."));
+            $"Accepted a prompt sized to fill the context window ({ContextBudget.SaturationEstimate(context.SaturationUnits, context.TokensPerUnit):N0} estimated tokens)."));
 
     /// <summary>
     /// The server's own count on a pass with the window known (2026-11-27, the user's ask: the line gave the estimate while the table gave

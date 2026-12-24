@@ -11,6 +11,9 @@ public sealed class FakeChatClient : IChatClient
 {
     private readonly Queue<IReadOnlyList<ChatResponseUpdate>> _scripts = new();
 
+    /// <summary>What the scripts of <see cref="EnqueueFailure"/> throw, by the script itself.</summary>
+    private readonly Dictionary<IReadOnlyList<ChatResponseUpdate>, Exception> _failures = new(ReferenceEqualityComparer.Instance);
+
     /// <summary>The messages of every request, in call order.</summary>
     public List<IReadOnlyList<ChatMessage>> Requests { get; } = new();
 
@@ -52,6 +55,15 @@ public sealed class FakeChatClient : IChatClient
     public FakeChatClient EnqueueText(params string[] deltas)
     {
         _scripts.Enqueue(deltas.Select(Text).ToArray());
+        return this;
+    }
+
+    /// <summary>One request that fails with <paramref name="failure"/> before any update, the ones around it untouched (<see cref="ThrowAt"/> fails every one).</summary>
+    public FakeChatClient EnqueueFailure(Exception failure)
+    {
+        var script = new List<ChatResponseUpdate>();
+        _failures[script] = failure;
+        _scripts.Enqueue(script);
         return this;
     }
 
@@ -121,6 +133,11 @@ public sealed class FakeChatClient : IChatClient
         }
 
         var updates = _scripts.Dequeue();
+        if (_failures.TryGetValue(updates, out var failure))
+        {
+            throw failure;
+        }
+
         for (int i = 0; i <= updates.Count; i++)
         {
             if (i == ThrowAt)

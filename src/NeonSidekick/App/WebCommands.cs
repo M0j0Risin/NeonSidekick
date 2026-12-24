@@ -196,7 +196,8 @@ public static class WebCommands
             {
                 { Verb: Shell.ShellVerb.Doctor, Try: true } => Refused(WebUiText.ShellTryPcOnly),   // 2026-12-04: it runs /cmd first, never the page's
                 { Reads: true } or { Verb: Shell.ShellVerb.Usage } => WebCommandVerdict.Run,
-                { Verb: Shell.ShellVerb.Tab or Shell.ShellVerb.PolicyLand or Shell.ShellVerb.PoliceLand or Shell.ShellVerb.IsolationLand or Shell.ShellVerb.IsolationNetworkLand or Shell.ShellVerb.ReadFoldersLand } =>
+                { Verb: Shell.ShellVerb.Tab or Shell.ShellVerb.PolicyLand or Shell.ShellVerb.PoliceLand or Shell.ShellVerb.IsolationLand or Shell.ShellVerb.IsolationNetworkLand or Shell.ShellVerb.IsolationHostsLand
+                    or Shell.ShellVerb.ReadFoldersLand } =>
                     Pane(text.Length == 0 ? word : word + " " + FirstWord(text), Shell.ShellText.WebWorks),
                 _ => Refused(WebUiText.ShellGuardsPcOnly(word + " " + FirstWord(text))),
             },

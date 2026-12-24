@@ -423,4 +423,65 @@ public partial class ChatScreenTests
         Assert.Equal(Theme.ColorMarkup(Theme.Ink, TranscriptRenderer.ToolAnswerIndent + "a    b [x]"), TranscriptRenderer.ShellOutputMarkup("a\tb \u001b[x]\r", isError: false));
         Assert.Equal(Theme.ColorMarkup(Theme.Warn, TranscriptRenderer.ToolAnswerIndent + "oops"), TranscriptRenderer.ShellOutputMarkup("oops", isError: true));
     }
+
+    /// <summary>
+    /// A NUL in the line (2026-12-24) is refused before anything runs, as the model's is: Windows ends a command line there, so less would run than
+    /// was judged. No key types one; a script's or a pended line can hold it.
+    /// </summary>
+    [Fact]
+    public async Task Cmd_WithANul_IsRefused_NothingRuns()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.ShellCommandPolicy = "yolo"; });
+        string shell = OperatingSystem.IsWindows() ? "cmd" : "zsh";
+        string line = "/cmd --shell " + shell + " echo a\0b";
+        _console.Profile.Width = 400;
+        StepsWhenIdle(
+            i =>
+            {
+                _running!.PendForTests(new SubmittedLine(line, line, [], line));
+                PushLine(i, "/usage bogus");   // any line: the pended one is taken once this read ends
+            },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(TranscriptRenderer.ErrorGlyph + ShellText.CommandHasNul, output);
+        Assert.DoesNotContain("exit 0", output);
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary><c>/cmd</c> under <c>custom</c> without its firewall rules (2026-12-24): refused with what the user does about it, nothing run.</summary>
+    [WindowsFact]
+    public async Task Cmd_UnderCustom_WithoutItsRules_IsRefused()
+    {
+        _settings.Update(d =>
+        {
+            d.ShellCommandPolicy = "yolo";
+            d.ShellIsolation = true;
+            d.ShellIsolationNetwork = "custom";
+            d.ShellIsolationHosts = ["192.168.1.1:443"];
+        });
+        var system = new FakeShellContainerSystem(Path.Combine(_dir, "packages"));
+        using var container = new ShellContainer(system, new ShellContainerOptions { Firewall = new FakeFirewallSystem(), LiveJobs = _ => 0, TerminateJobs = _ => 0 });
+        _shellContainer = container;
+        string refusal = ShellText.IsolationFirewallRefusal(FirewallState.RulesDiffer);
+        var here = ShellHost.Here;
+        _console.Profile.Width = 400;
+        CmdFixture("/cmd --shell cmd echo hi", refusal);
+
+        string output;
+        try
+        {
+            ShellHost.Here = here with { AppHome = () => Path.Combine(_dir, "home") };   // the tests' process sets none
+            output = await RunAsync();
+        }
+        finally
+        {
+            ShellHost.Here = here;
+        }
+
+        Assert.Contains(TranscriptRenderer.ErrorGlyph + refusal, output);
+        Assert.DoesNotContain(Header("echo hi"), output);
+        Assert.Empty(system.Grants);
+    }
 }

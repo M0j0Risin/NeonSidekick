@@ -149,8 +149,8 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/tools` | Switches the model's tools on or off, each group's settings on its own tab. See [TOOLS.md](TOOLS.md). |
 | `/tools <group>` | Opens the tools on one group's switch; Enter opens its page. Groups: `ask`, `shell`, `files`, `image`, `web`, `advisors`, `docker`, `eventlog`, `network`, `services`, `tasks` and `monitors` (Windows only), `directory`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print`, `shopping`, `timers`, `sessions`, `skills`, `clock` or `help`. |
 | `/shell` | Opens the tools on the Shell tab. See [Shell commands](#shell-commands). |
-| `/shell isolation\|policy\|police`, `/shell isolation network` | Opens the tools on that row: *Shell › Isolation*, *Shell policy*, *Shell › Police* or *Shell › Isolation network*. |
-| `/shell isolation on\|off`, `/shell isolation network none\|internet\|lan\|both`, `/shell policy off\|ask\|yolo`, `/shell police off\|patrol\|detective`, `/shell police project\|strings\|databases\|admin on\|off` | Sets the setting; yolo and police off ask first, a jurisdiction asks nothing. |
+| `/shell isolation\|policy\|police`, `/shell isolation network\|hosts` | Opens the tools on that row: *Shell › Isolation*, *Shell policy*, *Shell › Police*, *Shell › Isolation network* or *Shell › Isolation hosts* (Windows only). |
+| `/shell isolation on\|off`, `/shell isolation network none\|internet\|lan\|both\|custom`, `/shell policy off\|ask\|yolo`, `/shell police off\|patrol\|detective`, `/shell police project\|strings\|databases\|admin on\|off` | Sets the setting; yolo and police off ask first, a jurisdiction asks nothing. |
 | `/shell isolation purge` | After a yes, removes the profile's isolation container and its caches. Windows only. |
 | `/shell doctor`, `/shell check <line>`, `/shell env` | Checks the shell's guards: what runs isolated, what a line would meet, what a command's environment holds. |
 | `/shell doctor --try` | Runs `/cmd echo hi`, then the doctor. |
@@ -616,13 +616,13 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 
 `/shell` gathers the shell's guards. The setting forms save as their rows do, and say so when the value is already set.
 
-* **`/shell doctor`:** isolation and the police (its mode, then the [jurisdiction](SETTINGS.md#shell)'s checks in force as their checklist glyphs), then whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. The folder and each tool are also tried, in the container or, with isolation off, as you, and say whether they'd work isolated. With no container yet, its `try:` line runs `/shell doctor --try`.
-* **The doctor's probes,** while isolation is on: a write inside, a write outside and a local connection, then the internet (`www.msftconnecttest.com`) and your router on Windows, or one `network` row on a Mac (its sandbox can't tell the two apart), each judged by *Shell › Isolation network*.
+* **`/shell doctor`:** 🫧 isolated or 🦋 unisolated, then as glyphs the isolation network while isolated, the police (👮 patrol, 🕵️ detective, 🥷 off) and the [jurisdiction](SETTINGS.md#shell)'s checks in force. Then whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. The folder and each tool are also tried, in the container or, with isolation off, as you, and say whether they'd work isolated. With no container yet, its `try:` line runs `/shell doctor --try`.
+* **The doctor's probes,** while isolation is on: a write inside, a write outside and a local connection, then the internet (`www.msftconnecttest.com`) and your router on Windows, or one `network` row on a Mac (its sandbox can't tell the two apart), each judged by *Shell › Isolation network*. Under `custom` a 🚦 row says how many hosts are listed and whether the firewall rules match, and the router is tried on a port you didn't list.
 * **`/shell isolation readfolders [<folder>]`:** alone, opens *Shell › Isolation read folders*; with a folder, asks, adds it and runs the doctor again. The doctor's `+` note runs it.
 * **`/shell check [--shell <shell>] <line>`:** a dry run of a line through the police, the policy and isolation, in that order, ending with "would run", "would ask you" or "refused". Nothing runs or is saved.
 * **`/shell env`:** the variables a command never gets (names only), the ones the app sets, and on Windows what isolation adds.
 * **`/comfy doctor`** (ComfyUI's twin): the server, GPU, queue, tools' switch, folders and output, then each offered workflow checked against the server's nodes and models. Hidden workflows fold into one row unless one has a finding.
-* **`/shell isolation purge`:** removes the profile's container, its package caches and its grants, after a yes; the next isolated command makes a fresh one. Refused while another copy of the app uses it. The doctor's 🗑️ line runs it.
+* **`/shell isolation purge`:** removes the profile's container (and `custom`'s own), its package caches and its grants, after a yes; the next isolated command makes a fresh one. Refused while another copy of the app uses it. The doctor's 🗑️ line runs it.
 * **Under a reply,** `policy` and `police` apply at once; the reports, the purge, `isolation on|off` and adding a read folder wait for it to end. The Web UI runs only the three reports.
 
 ### Loops
@@ -680,7 +680,7 @@ A run ends with a table by group, the time it took, the run's tokens and speed, 
 | `state` | State Tracking JSON (Structured Output) | four inventory steps come back as a JSON object with the right counts |
 | `needle` | Needle in a Haystack (Long Context) | a password hidden mid-way through a long context is found |
 | `multihop` | Multi-Hop Synthesis (Long Context) | two facts at 10% and 90% depth are combined into `mangoes1998` |
-| `saturation` | Context Saturation (Window Capacity) | the server accepts a prompt that fills the whole context window; skipped when the context window is unknown |
+| `saturation` | Context Saturation (Window Capacity) | the server accepts a prompt that fills the whole context window; skipped when the context window is unknown; run alone on a server with no tokenizer to ask, a short request measures first |
 
 * `/bench reasoning`, `structured` and `long` run a group (saturation is in none); `/bench all` runs everything, saturation last. Alone, `/bench` lists the tests and their last verdicts at the current reasoning level.
 * A test sends only its own messages (no system prompt, history or tools); the structured tests are skipped over the Anthropic API, and on OpenRouter for a model that takes no JSON schema. Nothing enters the conversation.

@@ -36,6 +36,35 @@ public static class BenchRunner
     }
 
     /// <summary>
+    /// Asks the server's own tokenizer what a filler paragraph costs (2026-12-24, the user's call: size the saturation prompt before it is sent, not
+    /// after a refusal), before the heading says the size. Only for a run with the saturation test and a known window; nothing is generated. With no
+    /// tokenizer to ask, <see cref="BenchContext.After"/> or a short request finds it later. Claude Code can't be measured either way.
+    /// </summary>
+    public static async Task MeasureAsync(Assistant assistant, LlmEndpoint endpoint, IReadOnlyList<BenchTest> tests, BenchContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(assistant);
+        ArgumentNullException.ThrowIfNull(endpoint);
+        ArgumentNullException.ThrowIfNull(tests);
+        ArgumentNullException.ThrowIfNull(context);
+        if (context.ContextWindowTokens is null || !tests.Any(t => t.Category == BenchCategory.WindowCapacity))
+        {
+            return;
+        }
+
+        if (Claude.ClaudeCliEndpoint.IsClaudeCli(endpoint.BaseUrl))
+        {
+            context.NotMeasurable();
+            return;
+        }
+
+        string filler = string.Concat(Enumerable.Repeat(Haystack.FillerParagraph + "\n", ContextBudget.MeasuredUnits));
+        if (await assistant.CountTokensAsync(filler, cancellationToken).ConfigureAwait(false) is { } counted)
+        {
+            context.Measured(counted / (double)ContextBudget.MeasuredUnits, "the server's tokenizer");
+        }
+    }
+
+    /// <summary>
     /// Runs <paramref name="tests"/> in order: <paramref name="onStart"/> before each (1-based index, count, test),
     /// <paramref name="onDone"/> after. <paramref name="noResponseFormat"/>, the server that takes no JSON schema
     /// (<see cref="BenchText.NoResponseFormat"/>), skips the tests that need <c>response_format</c>; null runs them.
@@ -60,6 +89,7 @@ public static class BenchRunner
             cancellationToken.ThrowIfCancellationRequested();
             onStart?.Invoke(i + 1, tests.Count, tests[i]);
             var result = await RunOneAsync(assistant, tests[i], context, noResponseFormat, time, cancellationToken).ConfigureAwait(false);
+            context.After(result);
             results.Add(result);
             onDone?.Invoke(result);
         }
@@ -67,7 +97,62 @@ public static class BenchRunner
         return results;
     }
 
-    /// <summary>One test: skipped, asked and judged, or the request's failure as an error.</summary>
+    /// <summary>
+    /// The short request that measures a paragraph's cost (2026-12-24), for a saturation test run alone on a server with no tokenizer to ask: its own
+    /// prompt at <see cref="ContextBudget.MinUnits"/> paragraphs, whose prompt count gives the cost. Not a result. Skipped where a count says nothing
+    /// (<see cref="BenchContext.Measurable"/>) and where it would take over half the window. A failure leaves the guess.
+    /// </summary>
+    private static async Task MeasureByReplyAsync(Assistant assistant, BenchContext context, int window, CancellationToken cancellationToken)
+    {
+        if (!context.Measurable || context.TokensPerUnit is not null || ContextBudget.SaturationPromptEstimate(ContextBudget.MinUnits) > window / 2)
+        {
+            return;
+        }
+
+        var request = SaturationTest.Request(ContextBudget.MinUnits);
+        try
+        {
+            var response = await assistant.RequestAsync(request.Messages, [], assistant.Reasoning, cancellationToken).ConfigureAwait(false);
+            if (response.Usage?.Input is > 0 and { } counted)
+            {
+                context.Measured(ContextBudget.CostFrom(request, ContextBudget.MinUnits, counted), "a short request's prompt count");
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            Diagnostics.DiagnosticLog.Debug(BenchText.LogCategory, "The short request that measures the filler failed: " + assistant.ExplainFailure(ex));
+        }
+    }
+
+    /// <summary>
+    /// Whether a refused saturation prompt is to be sized again from the count the refusal named (2026-12-24): the server counted more than the window
+    /// it is known to have, so the guess was wrong and not the window. Never when the count fits the window or the named limit is under it, which is what
+    /// the test looks for, nor when the new size wouldn't be smaller.
+    /// </summary>
+    private static bool Resized(Exception failure, BenchRequest request, BenchContext context, int window)
+    {
+        if (ContextOverflowMatch.From(failure) is not { Sent: { } sent } over || sent <= window || over.Limit < window)
+        {
+            return false;
+        }
+
+        int units = context.SaturationUnits;
+        double? before = context.TokensPerUnit;
+        double cost = ContextBudget.CostFrom(request, units, sent);
+        if (ContextBudget.SaturationUnits(window, cost) >= units || cost <= (before ?? 0))
+        {
+            return false;
+        }
+
+        context.Measured(cost, "the refused prompt's count");
+        return true;
+    }
+
+    /// <summary>
+    /// One test: skipped, asked and judged, or the request's failure as an error. The saturation test finds what a paragraph costs first when nothing has
+    /// (<see cref="MeasureByReplyAsync"/>) and is asked once more when the refusal's own count says it was oversized (<see cref="Resized"/>), both since
+    /// 2026-12-24; the seconds are the accepted request's alone.
+    /// </summary>
     public static async Task<BenchResult> RunOneAsync(Assistant assistant, BenchTest test, BenchContext context, string? noResponseFormat, TimeProvider time, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(assistant);
@@ -84,26 +169,42 @@ public static class BenchRunner
             return new BenchResult { Test = test.Id, Verdict = BenchVerdict.Skipped, Reason = BenchText.SaturationNoWindow };
         }
 
-        var request = test.BuildRequest(context);
-        long started = time.GetTimestamp();
+        int? saturated = test.Category == BenchCategory.WindowCapacity ? context.ContextWindowTokens : null;
+        if (saturated is { } known)
+        {
+            await MeasureByReplyAsync(assistant, context, known, cancellationToken).ConfigureAwait(false);
+        }
+
+        bool resized = false;
+        long started;
         Assistant.SideResponse response;
-        try
+        while (true)
         {
-            response = await assistant.RequestAsync(request.Messages, [], assistant.Reasoning, cancellationToken, request.Format).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            return new BenchResult
+            var request = test.BuildRequest(context);
+            started = time.GetTimestamp();
+            try
             {
-                Test = test.Id,
-                Verdict = BenchVerdict.Error,
-                Reason = assistant.ExplainFailure(ex),
-                Seconds = time.GetElapsedTime(started).TotalSeconds,
-            };
+                response = await assistant.RequestAsync(request.Messages, [], assistant.Reasoning, cancellationToken, request.Format).ConfigureAwait(false);
+                break;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex) when (!resized && saturated is { } window && Resized(ex, request, context, window))
+            {
+                resized = true;
+            }
+            catch (Exception ex)
+            {
+                return new BenchResult
+                {
+                    Test = test.Id,
+                    Verdict = BenchVerdict.Error,
+                    Reason = assistant.ExplainFailure(ex),
+                    Seconds = time.GetElapsedTime(started).TotalSeconds,
+                };
+            }
         }
 
         double seconds = time.GetElapsedTime(started).TotalSeconds;

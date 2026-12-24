@@ -83,7 +83,7 @@ public sealed partial class AdminFixesTests
     [Fact]
     public void Police_EncodedCommands_AreRead()
     {
-        string encoded = ShellCommandLine.Encode("Get-Date");
+        string encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes("Get-Date"));
         Assert.Equal("Get-Date", AdminPolice.Decode(encoded));
         Assert.Null(AdminPolice.Decode("not base64!"));
         Assert.Null(AdminPolice.Decode(new string('A', AdminPolice.MaxEncodedChars + 4)));

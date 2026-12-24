@@ -81,6 +81,14 @@ public class BenchScreenTextTests
         Assert.Equal("~66.3k each " + BenchText.WindowUnknownNote, unknown[2].Size);
         Assert.Equal(BenchText.SaturationSkippedSize, unknown[3].Size);
         Assert.Equal("Long Context: needle · multihop · ~64.6k each", BenchText.GroupLinePlain(all[2]));
+
+        // A measured cost moves the saturation size alone, and only over the guess (2026-12-24).
+        var measured = new BenchContext(260_608);
+        measured.Measured(50, "a test");
+        Assert.Equal(["~66.3k each", "~259.6k"], BenchText.GroupLines(measured, BenchCatalog.All).Skip(2).Select(l => l.Size));
+        measured.Measured(58, "a test");
+        Assert.Equal(["~66.3k each", "~252.8k"], BenchText.GroupLines(measured, BenchCatalog.All).Skip(2).Select(l => l.Size));
+        Assert.EndsWith("saturation ~252.8k", BenchText.ContextLine(measured, BenchCatalog.All));
         Assert.Equal("Reasoning: grid · rule · mind · sycophancy", BenchText.GroupLinePlain(all[0]));
     }
 

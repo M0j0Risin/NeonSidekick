@@ -1475,11 +1475,11 @@ public sealed partial class WebUiTests : IDisposable
         Assert.Equal("Web UI: on\n\n" + WebUiText.ScanHint + "\n", WebUiText.LinkTabText("Web UI: on", WebUiLinkKind.Home));
         // The localhost tab (2026-11-08) has no QR code, so its own hint in the scan hint's place (review P1-5), one blank row between (P3-2).
         Assert.Equal("Web UI: on\n\n" + WebUiText.LocalLinkHint + "\n", WebUiText.LinkTabText("Web UI: on", WebUiLinkKind.Localhost, audience: WebUiAudience.Local));
-        Assert.Equal("Open the link below in a browser on this computer. It signs the browser in and leaves the address bar at once.", WebUiText.LocalLinkHint);
-        Assert.Equal("The link holds the token: anyone who sees it can sign in. Alt+R makes a new one.", WebUiText.LinkTokenWarning);   // the pane's key: no command can be typed there
-        Assert.Equal("The code and the link hold the token: anyone who sees them can sign in. Alt+R makes a new one.", WebUiText.TokenWarning);
+        Assert.Equal("Open the link below in a browser on this computer.", WebUiText.LocalLinkHint);
+        Assert.Equal("The link holds the token: share it only with people you trust. Alt+R makes a new one.", WebUiText.LinkTokenWarning);   // the pane's key: no command can be typed there
+        Assert.Equal("The code and the link hold the token: share them only with people you trust. Alt+R makes a new one.", WebUiText.TokenWarning);
         Assert.Contains("(on the same network)", WebUiText.ScanHint);
-        Assert.DoesNotContain("same network", WebUiText.TailscaleScanHint);
+        Assert.Equal("Scan with the phone's camera, or open the link below.", WebUiText.TailscaleScanHint);   // how the link signs in went from the pane (2026-12-24)
     }
 
     [Fact]

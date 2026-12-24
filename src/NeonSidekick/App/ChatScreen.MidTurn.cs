@@ -340,7 +340,7 @@ internal sealed partial class ChatScreen
         // (2026-12-09, Item #1) waits as isolation on|off does, by the default arm; its bare form lands as the others.
         SlashCommand.Shell => ShellCommand.Parse(args) switch
         {
-            { Verb: ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.IsolationNetworkLand or ShellVerb.ReadFoldersLand } => MidTurnClass.Pane,
+            { Verb: ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.IsolationNetworkLand or ShellVerb.IsolationHostsLand or ShellVerb.ReadFoldersLand } => MidTurnClass.Pane,
             { Verb: ShellVerb.PolicySet or ShellVerb.PoliceSet, Asks: true } => MidTurnClass.Pane,
             { Verb: ShellVerb.PolicySet or ShellVerb.PoliceSet or ShellVerb.PoliceJurisdictionSet or ShellVerb.Usage } => MidTurnClass.Quick,
             // doctor --try (2026-12-04) waits too: its /cmd belongs at the idle line, where the deferred line runs with ReplyRun.Idle.

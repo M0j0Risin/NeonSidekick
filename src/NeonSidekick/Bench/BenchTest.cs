@@ -41,7 +41,52 @@ public sealed record BenchContext(int? ContextWindowTokens)
     public int HaystackUnits => ContextWindowTokens is { } window ? ContextBudget.UnitsFor(window) : ContextBudget.FallbackUnits;
 
     /// <summary>The saturation test's haystack: the whole window less the answer and the frame (<see cref="ContextBudget.SaturationUnits"/>), else the fallback.</summary>
-    public int SaturationUnits => ContextWindowTokens is { } window ? ContextBudget.SaturationUnits(window) : ContextBudget.FallbackUnits;
+    public int SaturationUnits => ContextWindowTokens is { } window ? ContextBudget.SaturationUnits(window, TokensPerUnit) : ContextBudget.FallbackUnits;
+
+    /// <summary>
+    /// A filler paragraph's cost on this server, measured (2026-12-24): by its tokenizer before the run, else from a reply's own prompt count
+    /// (<see cref="After"/>, <see cref="BenchRunner"/>'s short request); null until then, and the saturation test is sized by the guess.
+    /// </summary>
+    public double? TokensPerUnit { get; private set; }
+
+    /// <summary>
+    /// Whether a prompt count of this server's gives the cost (2026-12-24): not on Claude Code, which adds its own prompt to every request (a saved run
+    /// there reads 86 a paragraph), nor once a retrieval test's reply came with no count.
+    /// </summary>
+    public bool Measurable { get; private set; } = true;
+
+    /// <summary>No cost is to be had here: the guess stands and nothing more is asked.</summary>
+    public void NotMeasurable() => Measurable = false;
+
+    /// <summary>The cost found, <paramref name="from"/> naming where for the log. Replaces an earlier one: only a refusal's own count comes after one.</summary>
+    public void Measured(double tokensPerUnit, string from)
+    {
+        TokensPerUnit = tokensPerUnit;
+        Diagnostics.DiagnosticLog.Debug(BenchText.LogCategory, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{tokensPerUnit:0.0} tokens a filler paragraph, from {from}."));
+    }
+
+    /// <summary>
+    /// Learns the cost from a finished retrieval test's own prompt count (2026-12-24): <c>/bench all</c> runs both before the saturation test, so it
+    /// asks nothing extra. Never over a cost already found.
+    /// </summary>
+    public void After(BenchResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        if (!Measurable || TokensPerUnit is not null || result.Verdict is not (BenchVerdict.Pass or BenchVerdict.Fail)
+            || BenchCatalog.Find(result.Test) is not { Category: BenchCategory.LongContext } test)
+        {
+            return;
+        }
+
+        if (result.PromptTokens is > 0 and { } counted)
+        {
+            Measured(ContextBudget.CostFrom(test.BuildRequest(this), HaystackUnits, counted), test.Id + "'s prompt count");
+        }
+        else
+        {
+            NotMeasurable();
+        }
+    }
 }
 
 /// <summary>The one request a test sends: its messages (a system message first when it has one) and the <c>response_format</c> it asks for, if any.</summary>

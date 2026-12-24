@@ -1377,8 +1377,11 @@ public enum SettingsField
     /// <summary><see cref="Settings.AppSettingsData.ShellIsolation"/> (2026-11-30, Tier 2): the isolation section's switch, its heading's first row.</summary>
     ShellIsolation,
 
-    /// <summary><see cref="Settings.AppSettingsData.ShellIsolationNetwork"/> (2026-11-30): <c>none</c>, <c>internet</c>, <c>lan</c> or <c>both</c>, a picker.</summary>
+    /// <summary><see cref="Settings.AppSettingsData.ShellIsolationNetwork"/> (2026-11-30): <c>none</c>, <c>internet</c>, <c>lan</c>, <c>both</c> or (Windows, 2026-12-24) <c>custom</c>, a picker.</summary>
     ShellIsolationNetwork,
+
+    /// <summary><see cref="Settings.AppSettingsData.ShellIsolationHosts"/> (2026-12-24): what <c>custom</c> opens, a list. Windows only.</summary>
+    ShellIsolationHosts,
 
     /// <summary><see cref="Settings.AppSettingsData.ShellIsolationReadFolders"/> (2026-11-30): the folders an isolated command may read, a list. Windows only.</summary>
     ShellIsolationReadFolders,
@@ -2182,7 +2185,7 @@ internal sealed partial class SettingsMenu
     [
         [SettingsField.AskUser, SettingsField.AskRepeatGuard, SettingsField.AskMaxQuestions, SettingsField.AskMaxChoices],
         [SettingsField.WebTools, SettingsField.WebBrowserMode, SettingsField.WebBrowserPath, SettingsField.WebBrowserBotcheckWindow, SettingsField.WebBrowserHomePage, SettingsField.BrowserPrivacy, SettingsField.WebOpenLinksIn, SettingsField.WebBrowserNetworkMode, SettingsField.WebSearchMethod, SettingsField.WebSearchMaxResults, SettingsField.WebMetasearchEngines, SettingsField.WebMetasearchSafeSearch, SettingsField.WebMetasearchBraveApiKey, SettingsField.WebSearxngUrl, SettingsField.WebDownloadMaxMegabytes],
-        [SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceJurisdiction, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds],
+        [SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceJurisdiction, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationHosts, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds],
         [SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileBrowserMode, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults, SettingsField.DraftEditor, SettingsField.CodeEditor],
         [SettingsField.ImageTools, SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditMode, SettingsField.ImageEditOutputFolder, SettingsField.ImageEditor],
         [SettingsField.UncTools, SettingsField.UncWrites, SettingsField.UncSharesOffered, SettingsField.UncStarMention],
@@ -3075,6 +3078,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ShellPreferNative => "Prefer native tools",   // "Shell prefer native tools" until 2026-12-12 (the user's ask)
         SettingsField.ShellIsolation => "Isolation",   // "Shell isolation" until 2026-12-12 (the user's ask)
         SettingsField.ShellIsolationNetwork => "Isolation network",   // "Shell isolation network" until 2026-12-12 (the user's ask)
+        SettingsField.ShellIsolationHosts => "Isolation hosts",
         SettingsField.ShellIsolationReadFolders => "Isolation read folders",   // "Shell isolation read folders" until 2026-12-12 (the user's ask)
         SettingsField.ShellDefault => "Default shell",   // "Shell default shell" until 2026-12-12 (the user's ask)
         SettingsField.ShellTimeoutSeconds => "Default timeout",   // "Shell default timeout (s)" until 2026-12-12 (the user's ask)
@@ -3511,6 +3515,7 @@ internal sealed partial class SettingsMenu
             SettingsField.ShellPreferNative => OnOff(data.ShellPreferNative),
             SettingsField.ShellIsolation => Shell.ShellText.IsolationState(data.ShellIsolation),   // 2026-12-04: isolated or unisolated, not on or off
             SettingsField.ShellIsolationNetwork => data.ShellIsolationNetwork,
+            SettingsField.ShellIsolationHosts => Shell.ShellText.HostsValue(data.ShellIsolationHosts.Count, null),   // the rules' state is LiveLabel's
             SettingsField.ShellIsolationReadFolders => Folders(data.ShellIsolationReadFolders.Count),
             SettingsField.ShellDefault => data.ShellDefault,
             SettingsField.ShellTimeoutSeconds => SecondsValue(data.ShellTimeoutSeconds),
@@ -4590,6 +4595,62 @@ internal sealed partial class SettingsMenu
     /// <summary>The notice when the folder is in the list already. Pinned.</summary>
     public static string ReadFolderDuplicateNotice(string folder) => FieldName(SettingsField.ShellIsolationReadFolders) + ": " + folder + " is already in the list";
 
+    // ── Isolation hosts (2026-12-24) ────────────────────────────────────────
+
+    /// <summary>Under the add row (<see cref="AddHostRow"/>, the admin lists' own): what to type. Pinned.</summary>
+    public const string AddIsolationHostNote = "type an address, address:port or range:port, then a note: 192.168.1.20:5432 Postgres";
+
+    /// <summary>The title row's button that copies the admin command, and its key. Pinned.</summary>
+    public const string HostsCopyButton = "⧉ copy admin command";
+
+    /// <summary>The key that presses <see cref="HostsCopyButton"/>.</summary>
+    public const char HostsCopyKey = 'c';
+
+    /// <summary>The hosts list's buttons, while there is something to copy. Pinned.</summary>
+    public static readonly IReadOnlyList<MenuButton> HostsButtons = [new(HostsCopyButton, HostsCopyKey)];
+
+    /// <summary>The hosts list's hint where <see cref="HostsCopyButton"/> is. Pinned.</summary>
+    public const string HostsCopyKeys = "Enter = add or edit · Del = remove · c = copy admin command · Esc = back";
+
+    /// <summary>The hosts list's hint without it. Pinned.</summary>
+    public const string HostsKeys = "Enter = add or edit · Del = remove · Esc = back";
+
+    /// <summary>Without the pane there is no Del: an entry edited to nothing is removed after the question. Pinned.</summary>
+    public const string HostsPromptKeys = "Enter = add or edit, an empty line removes · Esc = back";
+
+    /// <summary>The row's state while an entry can't be read. Pinned.</summary>
+    public const string HostsUnreadableShort = "an entry can't be read";
+
+    /// <summary>The column a host's note starts in, at least. Pinned.</summary>
+    public const int HostNoteColumn = 28;
+
+    /// <summary>Under a host's row: what it opens. Pinned.</summary>
+    public static string HostNote(Shell.IsolationHost host)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        return "isolated commands may connect to " + (host.Prefix < 32 ? "these addresses" : "this address")
+            + (host.Port is null ? ", on every port" : host.Prefix < 32 ? " on this port" : " and port");
+    }
+
+    /// <summary>The yes/no before a host goes, its note beside it. Pinned.</summary>
+    public static string RemoveHostQuestion(string target, string note) =>
+        $"Remove {target}{(note.Length == 0 ? "" : " (" + note + ")")}? Isolated commands can no longer reach it.";
+
+    /// <summary>The notices after a host is added, changed or removed, refused, or listed already. Pinned.</summary>
+    public static string HostAddedNotice(string host) => FieldName(SettingsField.ShellIsolationHosts) + ": " + host + " added";
+
+    /// <inheritdoc cref="HostAddedNotice"/>
+    public static string HostChangedNotice(string host) => FieldName(SettingsField.ShellIsolationHosts) + ": " + host + " saved";
+
+    /// <inheritdoc cref="HostAddedNotice"/>
+    public static string HostRemovedNotice(string host) => FieldName(SettingsField.ShellIsolationHosts) + ": " + host + " removed";
+
+    /// <inheritdoc cref="HostAddedNotice"/>
+    public static string HostRefusedNotice(string typed, string reason) => FieldName(SettingsField.ShellIsolationHosts) + ": " + typed + " not saved: " + reason;
+
+    /// <inheritdoc cref="HostAddedNotice"/>
+    public static string HostDuplicateNotice(string target) => FieldName(SettingsField.ShellIsolationHosts) + ": " + target + " is already in the list";
+
     /// <summary>
     /// One row of the isolation network picker: its glyph (2026-12-04, <see cref="Shell.IsolationNetworks.Glyph"/>) padded to two cells (both's four until 🌉, 2026-12-09) and a
     /// space, the word padded, then what it opens (<see cref="Shell.IsolationNetworks.Describe"/>), dimmed as the other pickers' hints are
@@ -5365,7 +5426,7 @@ internal sealed partial class SettingsMenu
     /// <summary>Whether <paramref name="field"/> is refused while a reply runs: the profile, the working directory, every reconnecting row, the tools flip, the theme (a change redraws the screen, 2026-11-16) and the Web UI's rows (2026-10-14: a reply's hand-over drops the restart's flag). Pure.</summary>
     public static bool RefusedMidTurn(SettingsField field) =>
         field is SettingsField.Profile or SettingsField.WorkingDirectory or SettingsField.LlmOfferTools or SettingsField.Theme
-            or SettingsField.ShellIsolation or SettingsField.ShellIsolationNetwork or SettingsField.ShellIsolationReadFolders   // 2026-11-30: a running isolated command keeps its grants
+            or SettingsField.ShellIsolation or SettingsField.ShellIsolationNetwork or SettingsField.ShellIsolationHosts or SettingsField.ShellIsolationReadFolders   // 2026-11-30: a running isolated command keeps its grants
         || IsLlmField(field) || IsTtsField(field) || IsVoiceField(field) || IsMcpField(field) || IsWebUiField(field) || IsWebVoiceField(field);
 
     /// <summary>
@@ -5662,9 +5723,26 @@ internal sealed partial class SettingsMenu
         _ => null,
     };
 
+    /// <summary>
+    /// The firewall's state after the <c>Isolation hosts</c> row's count (2026-12-24), only while <c>custom</c> is the saved mode and hosts are listed:
+    /// the list means nothing in the other modes. Never part of <see cref="FieldValue"/>, as <see cref="LiveNote"/>.
+    /// </summary>
+    private string? HostsRowState(SettingsField field, AppSettingsData saved)
+    {
+        if (field != SettingsField.ShellIsolationHosts || saved.ShellIsolationHosts.Count == 0 || IsolationRules is not { } rules
+            || !Shell.IsolationNetworks.TryParse(saved.ShellIsolationNetwork, out var mode) || mode != Shell.IsolationNetwork.Custom)
+        {
+            return null;
+        }
+
+        var (hosts, problem) = Shell.IsolationHosts.Read(saved.ShellIsolationHosts);
+        return problem is null ? Shell.ShellText.FirewallShort(rules(hosts)) : HostsUnreadableShort;
+    }
+
     /// <summary>A row as a plain line, for a console without the pane: <c>Web › Browser mode: chromium</c> (the <see cref="SavedNotice"/> shape). The seam <see cref="ToolsMenu"/> prints its settings tabs through.</summary>
     internal string PlainRow(SettingsField field, AppSettingsData saved) =>
-        FieldName(field) + ": " + (EmbeddedValue(field, saved) is { } embedded ? Markup.Remove(embedded) : FieldValue(field, saved, _settings.ProfileDirectory, field == SettingsField.WebBrowserPath ? _locateBrowser("") : null));
+        FieldName(field) + ": " + (EmbeddedValue(field, saved) is { } embedded ? Markup.Remove(embedded) : FieldValue(field, saved, _settings.ProfileDirectory, field == SettingsField.WebBrowserPath ? _locateBrowser("") : null))
+        + (HostsRowState(field, saved) is { } state ? Shell.ShellText.Separator + state : "");
 
     /// <summary>
     /// A row as <see cref="FieldLabel(SettingsField, AppSettingsData, string, string?, int, string?)"/> draws it, except the
@@ -5676,7 +5754,8 @@ internal sealed partial class SettingsMenu
         if (EmbeddedValue(field, saved) is not { } embedded)
         {
             string label = FieldLabel(field, saved, _settings.ProfileDirectory, _overriddenBy(field), width, located, name, IsChanged(field, saved, _settings.ProfileDirectory));
-            return LiveNote(field, saved) is { } note ? label + Theme.DimMarkup("  " + note) : label;
+            return LiveNote(field, saved) is { } note ? label + Theme.DimMarkup("  " + note)
+                : HostsRowState(field, saved) is { } state ? label + Theme.DimMarkup(Shell.ShellText.Separator + state) : label;
         }
 
         string row = Markup.Escape((name ?? FieldName(field)).PadRight(width)) + Theme.ColorMarkup(Theme.Ink, embedded);
@@ -7300,6 +7379,11 @@ internal sealed partial class SettingsMenu
         if (field == SettingsField.ShellIsolationNetwork)
         {
             return await PickIsolationNetworkAsync(saved, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (field == SettingsField.ShellIsolationHosts)
+        {
+            return await EditIsolationHostsAsync(cancellationToken).ConfigureAwait(false);
         }
 
         if (field == SettingsField.ShellIsolationReadFolders)
@@ -10089,6 +10173,12 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public Func<Task<Shell.ShellIsolationView>>? OpenIsolationView { get; set; }
 
+    /// <summary>Whether the firewall's rules match a hosts list (2026-12-24, the screen's: its container's); null draws no state (tests, headless).</summary>
+    public Func<IReadOnlyList<Shell.IsolationHost>, Shell.FirewallState>? IsolationRules { get; set; }
+
+    /// <summary>The hosts page's copy (2026-12-24, the screen's): the admin command for a list to the clipboard, or printed when it can't be.</summary>
+    public Func<IReadOnlyList<Shell.IsolationHost>, CancellationToken, Task>? CopyIsolationRules { get; set; }
+
     /// <summary>
     /// The purge the isolation page's button runs (2026-12-01, the screen's, shared with <c>/shell isolation purge</c>): asks through the
     /// question it is handed, then removes the container off the screen's thread and says what happened.
@@ -11691,6 +11781,170 @@ internal sealed partial class SettingsMenu
         string name = names[index];
         Apply(SettingsField.ShellIsolationNetwork, d => d.ShellIsolationNetwork = name);
         return true;
+    }
+
+    /// <summary>
+    /// The hosts list <c>custom</c> opens (2026-12-24, the user's ask and mockup), the read folders' shape with an edit: Enter on a host opens the typed
+    /// slot on it, Del removes it after a yes. Over the list, whether the firewall holds the shell to it, read again each time the list is drawn, so
+    /// coming back to it after the admin command ran shows it done; and the button that copies that command (<see cref="CopyIsolationRules"/>). It
+    /// shows whatever mode is saved, so the list and its rules can be ready before <c>custom</c> is switched to; an empty list needs no rules and shows
+    /// neither. An entry that can't be read (a hand edit) stays in the list, its footer saying why, to edit or remove. True when anything changed.
+    /// </summary>
+    internal async Task<bool> EditIsolationHostsAsync(CancellationToken cancellationToken)
+    {
+        bool changed = false;
+        int cursor = 0;
+        string title = QualifiedName(SettingsField.ShellIsolationHosts);
+        string? printed = null;   // without the pane: the list whose state was said last
+        while (true)
+        {
+            var saved = _settings.Current.ShellIsolationHosts.ToList();
+            var parsed = saved.Select(entry => Shell.IsolationHosts.Parse(entry)).ToList();
+            var (hosts, problem) = Shell.IsolationHosts.Read(saved);
+            Shell.FirewallState? state = hosts.Count > 0 && IsolationRules is { } rules
+                ? await Task.Run(() => rules(hosts), cancellationToken).ConfigureAwait(false) : null;
+            bool copies = state is not null && CopyIsolationRules is not null && _pane.Enabled;
+            string? line = problem is not null ? Shell.ShellText.HostsUnreadableLine(problem)
+                : state is not { } known ? null
+                : known == Shell.FirewallState.Match ? Shell.ShellText.HostsRulesMatch
+                : Shell.ShellText.HostsRulesTrouble(known) + (copies && known == Shell.FirewallState.RulesDiffer ? "\n" + Shell.ShellText.HostsCopyHint : "");
+            if (!_pane.Enabled && line is not null && printed != string.Join('\n', saved))
+            {
+                printed = string.Join('\n', saved);
+                Flow.Notice(line);
+                if (state == Shell.FirewallState.RulesDiffer && CopyIsolationRules is { } print)
+                {
+                    await print(hosts, cancellationToken).ConfigureAwait(false);   // no button without the pane: the command itself
+                }
+            }
+
+            int column = Math.Max(HostNoteColumn, parsed.Select(p => p.Host is { } host ? host.Target.Length + 2 : 0).DefaultIfEmpty(0).Max());
+            var ruled = RuledRows.Of([[Markup.Escape(AddHostRow)],
+                [.. saved.Select((entry, i) => parsed[i].Host is { } host
+                    ? Markup.Escape(host.Note.Length == 0 ? host.Target : host.Target.PadRight(column)) + (host.Note.Length == 0 ? "" : Theme.DimMarkup(host.Note))
+                    : Theme.ColorMarkup(Theme.Warn, "⚠ " + entry))]]);
+            var page = new MenuPage(Crumb(title), ruled.Rows, !_pane.Enabled ? HostsPromptKeys : copies ? HostsCopyKeys : HostsKeys)
+            {
+                Caption = line,
+                CaptionKeepLines = true,
+                Headings = ruled.Headings,
+                Footer = (_, row) =>
+                {
+                    int at = ruled.ItemOf(row) - 1;
+                    return at >= 0 && at < saved.Count
+                        ? parsed[at].Host is { } host ? new MenuFooter(host.Target, HostNote(host)) : new MenuFooter(saved[at], parsed[at].Error!)
+                        : at == -1 ? new MenuFooter(AddIsolationHostNote) : null;
+                },
+            };
+            if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken, copies ? HostsButtons : null).ConfigureAwait(false) is not { } pick)
+            {
+                return changed;
+            }
+
+            int index = ruled.ItemOf(pick.Row);
+            if (pick.Button >= 0)
+            {
+                cursor = Math.Max(0, index);
+                await CopyIsolationRules!(hosts, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            cursor = Math.Max(0, index);
+            if (index < 0 || (pick.Remove && index == 0))
+            {
+                continue;
+            }
+
+            string? old = index > 0 ? saved[index - 1] : null;
+            string typed = "";
+            if (!pick.Remove)
+            {
+                InputResult result;
+                if (_pane.Enabled)
+                {
+                    result = await _pane.EditAsync(page with { Hint = EditKeys }, ruled.RowOf(index), _input, old ?? "", allowEmpty: false, cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    Flow.Notice(PromptTitle(title, EditKeys));
+                    result = await _input.ReadAsync(old ?? "", remember: false, allowEmpty: old is not null, cancellationToken: cancellationToken, escapeCancels: true).ConfigureAwait(false);
+                }
+
+                if (result is not InputResult.Submitted submitted || (submitted.Text.Trim().Length == 0 && old is null))
+                {
+                    continue;
+                }
+
+                typed = submitted.Text.Trim();
+            }
+
+            if (typed.Length == 0)
+            {
+                var going = parsed[index - 1].Host;
+                var removing = new MenuPage(RemoveHostQuestion(going?.Target ?? old!, going?.Note ?? ""), ConfirmRows, ConfirmKeys) { Hotkeys = ConfirmHotkeys };
+                if (await PickAsync(removing, 0, cancellationToken).ConfigureAwait(false) != 1)
+                {
+                    Sink.Notice(ChatScreen.KeptNotice);
+                    continue;
+                }
+
+                saved.RemoveAt(index - 1);
+                _settings.Update(d => d.ShellIsolationHosts = [.. saved]);
+                Sink.Notice(HostRemovedNotice(going?.Target ?? old!));
+                cursor = Math.Min(index, saved.Count);
+                changed = true;
+                continue;
+            }
+
+            var (added, error) = Shell.IsolationHosts.Parse(typed, OwnAddresses());
+            if (added is null)
+            {
+                Sink.Notice(HostRefusedNotice(typed, error!));
+                continue;
+            }
+
+            // The same address and port is one entry whatever its note says; the one being edited is itself, so a note can change alone.
+            if (parsed.Where((_, i) => i != index - 1).Any(p => p.Host?.Target == added.Target))
+            {
+                Sink.Notice(HostDuplicateNotice(added.Target));
+                continue;
+            }
+
+            if (added.Saved == old)
+            {
+                continue;
+            }
+
+            if (old is null)
+            {
+                saved.Add(added.Saved);
+                cursor = saved.Count;
+            }
+            else
+            {
+                saved[index - 1] = added.Saved;
+            }
+
+            _settings.Update(d => d.ShellIsolationHosts = [.. saved]);
+            Sink.Notice(old is null ? HostAddedNotice(added.Target) : HostChangedNotice(added.Target));
+            changed = true;
+        }
+    }
+
+    /// <summary>This PC's own IPv4 addresses, which the hosts list refuses (2026-12-24): Windows keeps them closed to every container. Tests swap it.</summary>
+    internal Func<IReadOnlyCollection<uint>> OwnAddresses { get; set; } = ReadOwnAddresses;
+
+    private static HashSet<uint> ReadOwnAddresses()
+    {
+        try
+        {
+            return [.. System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
+                .Where(u => u.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).Select(u => Shell.IsolationHosts.Number(u.Address))];
+        }
+        catch (System.Net.NetworkInformation.NetworkInformationException)
+        {
+            return [];   // the entry is taken; it only opens nothing
+        }
     }
 
     /// <summary>

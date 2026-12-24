@@ -34,9 +34,9 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        if (kind == ShellKind.PowerShell && command.Length > ShellCommandLine.MaxCommandChars)
+        if (ShellCommandLine.Refusal(kind, command) is { } unpassable)
         {
-            _transcript.Error(ShellText.CommandTooLong(ShellCommandLine.MaxCommandChars));
+            _transcript.Error(unpassable);
             return;
         }
 

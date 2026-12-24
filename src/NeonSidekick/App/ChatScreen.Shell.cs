@@ -51,7 +51,7 @@ internal sealed partial class ChatScreen
             SlashCommand.Tools when args.Trim().Length > 0 => ToolsText.SwitchFieldHere(args),
             SlashCommand.Comfy when args.Trim().Length == 0 => ToolsText.SwitchField(ToolbarItems.Comfy),
             SlashCommand.Comfy when IsComfyOffered(args) => SettingsField.ComfyWorkflowsOffered,   // 2026-12-12: the workflow manager's row
-            SlashCommand.Shell when ShellCommand.Parse(args) is { Verb: ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.IsolationNetworkLand or ShellVerb.ReadFoldersLand } landing => landing.Field,
+            SlashCommand.Shell when ShellCommand.Parse(args) is { Verb: ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.IsolationNetworkLand or ShellVerb.IsolationHostsLand or ShellVerb.ReadFoldersLand } landing => landing.Field,
             _ => null,
         };
         return field is { } landed && ToolsText.TabAndSubOf(landed) is not null ? landed : null;
@@ -117,11 +117,15 @@ internal sealed partial class ChatScreen
             case ShellVerb.ReadFoldersLand or ShellVerb.ReadFolderAdd when !IsolationHost.Windows:
                 sink.Notice(ShellText.ReadFoldersMacNotice);   // 2026-12-03 (plan reactive-taco item #2): Seatbelt reads any folder but the denied ones
                 return SettingsChanges.None;
-            case ShellVerb.IsolationLand or ShellVerb.IsolationSet or ShellVerb.IsolationNetworkLand or ShellVerb.IsolationNetworkSet or ShellVerb.ReadFoldersLand or ShellVerb.ReadFolderAdd
+            case ShellVerb.IsolationLand or ShellVerb.IsolationSet or ShellVerb.IsolationNetworkLand or ShellVerb.IsolationNetworkSet or ShellVerb.IsolationHostsLand
+                or ShellVerb.ReadFoldersLand or ShellVerb.ReadFolderAdd
                 when !IsolationHost.Backends.HasFlag(ShellBackends.Isolation):
                 sink.Notice(ShellText.IsolationNoBackendNotice);   // 2026-12-03 (the review's #13): a fact about the system, not an error
                 return SettingsChanges.None;
-            case ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.IsolationNetworkLand or ShellVerb.ReadFoldersLand:
+            case ShellVerb.IsolationNetworkSet or ShellVerb.IsolationHostsLand when parsed.NeedsCustom && !IsolationHost.Windows:
+                sink.Error(ShellText.IsolationCustomNotHere);   // 2026-12-24: no custom on a Mac
+                return SettingsChanges.None;
+            case ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.IsolationNetworkLand or ShellVerb.IsolationHostsLand or ShellVerb.ReadFoldersLand:
                 return await LandAsync(parsed.Field!.Value, cancellationToken, reply).ConfigureAwait(false);
             case ShellVerb.ReadFolderAdd:
                 await AddReadFolderAsync(parsed.Value, sink, cancellationToken).ConfigureAwait(false);
@@ -235,7 +239,7 @@ internal sealed partial class ChatScreen
             ShellText.IsolationWord => [.. ShellText.IsolationWords.Where(value => value switch
             {
                 ShellText.PurgeWord => purge,
-                ShellText.ReadFoldersWord => readFolders ?? (ShellHost.Here.Windows && ShellBackends.Here.HasFlag(ShellBackends.Isolation)),
+                ShellText.ReadFoldersWord or ShellText.HostsWord => readFolders ?? (ShellHost.Here.Windows && ShellBackends.Here.HasFlag(ShellBackends.Isolation)),
                 _ => true,
             })],
             ShellText.PolicyWord => ShellCommand.PolicyWords,
@@ -300,8 +304,37 @@ internal sealed partial class ChatScreen
     {
         var effective = _effective();
         var status = await IsolationStatusAsync(CancellationToken.None).ConfigureAwait(false);
-        return new ShellIsolationView(status, effective.ShellIsolation, IsolationNetworks.Resolve(effective), ShellContainer.FolderBytes,
+        return new ShellIsolationView(status, effective.ShellIsolation, IsolationNetworks.Resolve(effective, IsolationHost.Windows), ShellContainer.FolderBytes,
             commandsRun: !ShellContainment.Holds(effective));   // the try hint only while Shell policy lets commands run (2026-12-04)
+    }
+
+    /// <summary>Whether the firewall holds <c>custom</c> to its hosts (2026-12-24), for the hosts row and page (<see cref="SettingsMenu.IsolationRules"/>).</summary>
+    private FirewallState IsolationRules(IReadOnlyList<IsolationHost> hosts) =>
+        _shellContainer?.RulesState(_settings.ProfileDirectory, hosts) ?? FirewallState.Unreadable;
+
+    /// <summary>
+    /// The hosts page's copy (2026-12-24, <see cref="SettingsMenu.CopyIsolationRules"/>): the PowerShell an administrator runs, to the clipboard, or
+    /// printed on a row of its own without the pane or when the clipboard won't take it. Made off the screen's thread: it can make the container.
+    /// </summary>
+    private async Task CopyIsolationRulesAsync(IReadOnlyList<IsolationHost> hosts, CancellationToken cancellationToken)
+    {
+        string profile = _settings.ProfileDirectory;
+        var (command, error) = _shellContainer is { } container
+            ? await Task.Run(() => container.RulesCommand(profile, hosts), cancellationToken).ConfigureAwait(false)
+            : (null, ShellText.FirewallReason(FirewallState.Unreadable));
+        if (command is null)
+        {
+            _flow.Warning(ShellText.HostsCommandFailed(error!));
+        }
+        else if (_pane.Enabled && _copy(command))
+        {
+            _flow.Notice(ShellText.HostsCommandCopied);
+        }
+        else
+        {
+            _flow.Notice(ShellText.HostsCommandPrinted);
+            _flow.Notice(command);
+        }
     }
 
     /// <summary>
@@ -324,19 +357,21 @@ internal sealed partial class ChatScreen
         }
 
         var status = await IsolationStatusAsync(cancellationToken).ConfigureAwait(false) ?? ShellIsolationStatus.None;
-        if (status.ContainerName is null)
+        if (!status.AnyContainer)
         {
             sink.Notice(ShellText.NothingToPurgeNotice);
             return;
         }
 
+        // Both containers go, so the question names both (2026-12-24: custom has its own).
         string? folder = status.ContainerFolder;
-        Task<long> walk() => Task.Run(() => ShellContainer.FolderBytes(folder), cancellationToken);
+        string? otherFolder = status.Other?.ContainerFolder;
+        Task<long> walk() => Task.Run(() => ShellContainer.FolderBytes(folder) + ShellContainer.FolderBytes(otherFolder), cancellationToken);
         long bytes = spinner
             ? await _transcript.WithSpinnerAsync(ShellText.MeasuringLabel, walk).ConfigureAwait(false)
             : await walk().ConfigureAwait(false);
         string size = Files.FileText.Size(bytes);
-        if (!await confirm(ShellText.PurgeQuestion(size, status.Grants.Count), cancellationToken).ConfigureAwait(false))
+        if (!await confirm(ShellText.PurgeQuestion(size, status.Grants.Concat(status.Other?.Grants ?? []).Select(grant => grant.Folder).Distinct(StringComparer.OrdinalIgnoreCase).Count()), cancellationToken).ConfigureAwait(false))
         {
             sink.Notice(ShellText.PurgeKeptNotice);
             return;

@@ -8047,7 +8047,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// <paramref name="text"/> — a code block's source on its label, or since 2026-12-01 a <c>/shell doctor</c> row's full path or command,
     /// <paramref name="isRow"/> saying which (<see cref="Scrollback.GlyphCopyAt"/>). The glyph is found by the character drawn at the cell (a
     /// row is laid out anew on a resize, so never a stored column), the cell right after it counting too (<see cref="CopyGlyphAtLocked"/>).
-    /// A ⧉ in a model's own text, on a line with neither text, copies nothing. False anywhere else.
+    /// On a doctor's row its value counts as the ⧉ does (2026-12-24, the user's ask: a click on the path copies it, <see cref="RowCopyAtLocked"/>);
+    /// a code label's other text stays the fold's. A ⧉ in a model's own text, on a line with neither text, copies nothing. False anywhere else.
     /// </summary>
     public bool TryHitCopyGlyph(int x, int y, out string text, out bool isRow)
     {
@@ -8060,10 +8061,12 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
         lock (_gate)
         {
-            if (StoreRowAt(y) is not int row || !CopyGlyphAtLocked(row, x) || _store.GlyphCopyAt(row, out isRow) is not { } copy)
+            if (StoreRowAt(y) is not int row || _store.GlyphCopyAt(row, out bool rows) is not { } copy || !(rows ? RowCopyAtLocked(row, x) : CopyGlyphAtLocked(row, x)))
             {
                 return false;
             }
+
+            isRow = rows;
 
             text = copy;
             return true;
@@ -8138,6 +8141,65 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         }
 
         return afterGlyph && x == at;   // the blank just past a row that ends with the ⧉
+    }
+
+    /// <summary>
+    /// Whether column <paramref name="x"/> of store row <paramref name="row"/>, a row marked to copy (<see cref="Scrollback.SetLastLineRowCopy"/>), is on
+    /// its ⧉ or the value after it (2026-12-24, the user's ask): from the first ⧉ to the value's last character, the cell right after the ⧉ included as in
+    /// <see cref="CopyGlyphAtLocked"/>. The value ends before two blanks in a row or at the row's end, so a path's single blanks (<c>Program Files</c>)
+    /// are in and its padding and the columns after it are not. Found by the characters drawn: a row is laid out anew on a resize. Under the lock.
+    /// </summary>
+    private bool RowCopyAtLocked(int row, int x)
+    {
+        var rows = _store.Rows(Width);
+        if (x < 0 || row < 0 || row >= rows.Count)
+        {
+            return false;
+        }
+
+        int at = 0;
+        int start = -1;
+        int end = -1;
+        bool blank = false;
+        foreach (var segment in rows[row])
+        {
+            if (segment.IsControlCode || segment.IsLineBreak)
+            {
+                continue;
+            }
+
+            var e = System.Globalization.StringInfo.GetTextElementEnumerator(segment.Text);
+            while (e.MoveNext())
+            {
+                string element = (string)e.Current;
+                int cells = Math.Max(1, TextCells.Width(element));
+                if (start < 0)
+                {
+                    if (string.Equals(element, CodeFoldText.CopyGlyph, StringComparison.Ordinal))
+                    {
+                        start = at;
+                        end = at + cells + 1;   // the cell after it: a fallback font draws the ⧉ over both
+                    }
+                }
+                else if (element.Trim().Length > 0)
+                {
+                    end = Math.Max(end, at + cells);
+                    blank = false;
+                }
+                else if (blank)
+                {
+                    return x >= start && x < end;
+                }
+                else
+                {
+                    blank = true;
+                }
+
+                at += cells;
+            }
+        }
+
+        return start >= 0 && x >= start && x < end;
     }
 
     /// <summary>

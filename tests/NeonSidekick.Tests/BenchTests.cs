@@ -562,6 +562,7 @@ public sealed class BenchTests : IDisposable
     public async Task Runner_Saturation_SkippedWithoutAWindow_ItsCountWithOne()
     {
         var client = new FakeChatClient();
+        client.Enqueue(FakeChatClient.Text("OK"), FakeChatClient.Usage(5_100, 1));   // the short request that measures first (2026-12-24)
         client.Enqueue(FakeChatClient.Text("OK"), FakeChatClient.Usage(30000, 1));
         var assistant = AssistantOver(client);
 
@@ -573,6 +574,199 @@ public sealed class BenchTests : IDisposable
         Assert.Equal(BenchText.SaturationTook(30000, 32768), passed.Reason);
         var run = new BenchRun { Results = [skipped, new BenchResult { Test = "mind", Verdict = BenchVerdict.Pass }] };
         Assert.Equal((1, 1), (run.Passed, run.Counted));   // the skip is out of the count
+    }
+
+    // ── Sizing the saturation prompt (2026-12-24: an Inkling build spends 58 tokens a paragraph, and overshot its window) ─────────
+
+    private const int InklingWindow = 260_608;
+
+    /// <summary>A measured cost over the guess sizes the whole prompt to 97% of the window at most; at the guess or under it nothing moves.</summary>
+    [Fact]
+    public void SaturationUnits_FollowAMeasuredCost_OnlyOverTheGuess()
+    {
+        int guessed = ContextBudget.SaturationUnits(InklingWindow);
+        Assert.Equal(4_987, guessed);
+        Assert.Equal(289_246, guessed * 58);   // what overshot
+        Assert.Equal(4_354, ContextBudget.SaturationUnits(InklingWindow, 58));
+        Assert.True(4_354 * 58 + ContextBudget.FrameOverhead <= InklingWindow * 0.97);
+        Assert.All(new double?[] { null, 33, 50, 51, 52 }, cost => Assert.Equal(guessed, ContextBudget.SaturationUnits(InklingWindow, cost)));
+        Assert.Equal((8_192 - 1_024 - 256) / 58, ContextBudget.SaturationUnits(8_192, 58));   // a small window: the answer's room is the tighter
+        Assert.Equal(100, ContextBudget.SaturationUnits(500, 58));   // the floor
+
+        Assert.Equal(4_354 * 58 + 256, ContextBudget.SaturationPromptEstimate(4_354, 58));
+        Assert.Equal(guessed * 52 + 256, ContextBudget.SaturationPromptEstimate(guessed, 50));
+    }
+
+    /// <summary>The cost from a counted prompt is the paragraphs' alone: the words around them are taken off, which 100 paragraphs would show.</summary>
+    [Fact]
+    public void CostFrom_LeavesOutTheWordsAroundTheParagraphs()
+    {
+        var request = SaturationTest.Request(100);
+        long around = request.Messages.Sum(m => m.Text.Length) - 100L * (Haystack.FillerParagraph.Length + 1);
+        Assert.InRange(around, 100, 400);
+        Assert.Equal(51, ContextBudget.CostFrom(request, 100, 5_100 + around / 4), 0.01);
+    }
+
+    private static SaturationTest Saturation => new();
+
+    /// <summary>What <paramref name="request"/> asks at: its filler paragraphs.</summary>
+    private static int UnitsIn(IReadOnlyList<ChatMessage> request) => request[1].Text.Split(Haystack.FillerParagraph).Length - 1;
+
+    private static System.ClientModel.ClientResultException LlamaRefusal(long sent, long limit) =>
+        new("request (" + sent + " tokens) exceeds the available context size (" + limit + " tokens), try increasing it");
+
+    /// <summary>Alone with no tokenizer to ask: the short request goes first, its count sizes the full one, and only the full one is a result.</summary>
+    [Fact]
+    public async Task Saturation_Alone_MeasuresWithAShortRequestFirst()
+    {
+        var client = new FakeChatClient();
+        client.Enqueue(FakeChatClient.Text("OK"), FakeChatClient.Usage(5_860, 1));
+        client.Enqueue(FakeChatClient.Text("OK"), FakeChatClient.Usage(252_600, 1));
+        var context = new BenchContext(InklingWindow);
+
+        var result = Assert.Single(await BenchRunner.RunAsync(AssistantOver(client), [Saturation], context, null, TimeProvider.System, null, null, CancellationToken.None));
+
+        Assert.Equal((BenchVerdict.Pass, 252_600L), (result.Verdict, result.PromptTokens));
+        Assert.Equal(2, client.Requests.Count);
+        Assert.Equal(100, UnitsIn(client.Requests[0]));
+        Assert.InRange(context.TokensPerUnit!.Value, 57, 58.6);
+        Assert.Equal(context.SaturationUnits, UnitsIn(client.Requests[1]));
+        Assert.InRange(UnitsIn(client.Requests[1]), 4_300, 4_440);
+    }
+
+    /// <summary>No short request where a count says nothing (Claude Code), where it would take over half the window, or when it fails; the guess stands.</summary>
+    [Fact]
+    public async Task Saturation_TheShortRequest_IsSkippedOrLeavesTheGuess()
+    {
+        var cli = new BenchContext(200_000);
+        await BenchRunner.MeasureAsync(AssistantOver(new FakeChatClient()), new LlmEndpoint(NeonSidekick.Claude.ClaudeCliEndpoint.BaseUrl, "sonnet", "k", "test"), [Saturation], cli, CancellationToken.None);
+        Assert.False(cli.Measurable);
+
+        foreach (var context in new[] { cli, new BenchContext(8_192) })
+        {
+            var client = new FakeChatClient();
+            client.Enqueue(FakeChatClient.Text("OK"), FakeChatClient.Usage(7_000, 1));
+            await BenchRunner.RunOneAsync(AssistantOver(client), Saturation, context, null, TimeProvider.System, CancellationToken.None);
+            Assert.Equal(ContextBudget.SaturationUnits(context.ContextWindowTokens!.Value), UnitsIn(Assert.Single(client.Requests)));
+        }
+
+        var failing = new FakeChatClient();
+        failing.EnqueueFailure(new HttpRequestException("busy"));
+        failing.Enqueue(FakeChatClient.Text("OK"), FakeChatClient.Usage(30_000, 1));
+        var passed = await BenchRunner.RunOneAsync(AssistantOver(failing), Saturation, new BenchContext(32_768), null, TimeProvider.System, CancellationToken.None);
+        Assert.Equal(BenchVerdict.Pass, passed.Verdict);
+        Assert.Equal(605, UnitsIn(failing.Requests[1]));
+    }
+
+    /// <summary>After a retrieval test the saturation test asks nothing extra: that reply's own count gives the cost, or none does.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Saturation_AfterNeedle_TakesItsCount(bool counted)
+    {
+        var client = new FakeChatClient();
+        client.Enqueue(counted ? [FakeChatClient.Text("QUANTUM_BANANA_77"), FakeChatClient.Usage(1_500 * 58 + 50, 3)] : [FakeChatClient.Text("QUANTUM_BANANA_77")]);
+        client.Enqueue(FakeChatClient.Text("OK"), FakeChatClient.Usage(250_000, 1));
+        var context = new BenchContext(InklingWindow);
+
+        await BenchRunner.RunAsync(AssistantOver(client), [new NeedleTest(), Saturation], context, null, TimeProvider.System, null, null, CancellationToken.None);
+
+        Assert.Equal(2, client.Requests.Count);
+        Assert.Equal(counted, context.TokensPerUnit is not null);
+        int units = UnitsIn(client.Requests[1]);
+        Assert.True(counted ? units is > 4_300 and < 4_400 : units == 4_987, units.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>What a finished test teaches: the retrieval tests' counts alone, never over a cost already found, never where a count says nothing.</summary>
+    [Fact]
+    public void After_LearnsFromTheRetrievalTests_NeverOverATokenizersCount()
+    {
+        BenchResult Done(string test, long? tokens, BenchVerdict verdict = BenchVerdict.Pass) => new() { Test = test, Verdict = verdict, PromptTokens = tokens };
+
+        var context = new BenchContext(InklingWindow);
+        context.After(Done("mind", 80));
+        context.After(Done("needle", null, BenchVerdict.Error));
+        Assert.Null(context.TokensPerUnit);
+        Assert.True(context.Measurable);
+        context.After(Done("multihop", 1_500 * 58, BenchVerdict.Fail));
+        Assert.InRange(context.TokensPerUnit!.Value, 57.8, 58);
+
+        var counted = new BenchContext(InklingWindow);
+        counted.Measured(50, "the server's tokenizer");
+        counted.After(Done("needle", 1_500 * 58));
+        Assert.Equal(50, counted.TokensPerUnit);
+
+        var cli = new BenchContext(InklingWindow);
+        cli.NotMeasurable();
+        cli.After(Done("needle", 1_500 * 86));
+        Assert.Null(cli.TokensPerUnit);
+    }
+
+    private static OpenAICompatibleChatClient OverHttp(StubHttpMessageHandler http, LlmEndpoint endpoint) =>
+        new(endpoint, TimeSpan.FromSeconds(5), new HttpClient(http));
+
+    /// <summary>The tokenizer is asked once, through the use tracker the session wraps its client in; never without the saturation test or a window.</summary>
+    [Fact]
+    public async Task MeasureAsync_AsksTheTokenizer_OnlyForASaturationRunWithAWindow()
+    {
+        var endpoint = new LlmEndpoint(new Uri("http://127.0.0.1:1234"), "inkling", "k", "test");
+        var http = new StubHttpMessageHandler();
+        http.Map("http://127.0.0.1:1234/tokenize", System.Net.HttpStatusCode.OK, "{\"tokens\":[" + string.Join(",", Enumerable.Repeat("7", 1_160)) + "]}");
+        using var client = new UseTracker(OverHttp(http, endpoint), new UseCount());
+        var assistant = new Assistant(client, new ConversationHistory("sys"), new LlmTimeouts(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)));
+
+        await BenchRunner.MeasureAsync(assistant, endpoint, [new NeedleTest()], new BenchContext(InklingWindow), CancellationToken.None);
+        await BenchRunner.MeasureAsync(assistant, endpoint, [Saturation], new BenchContext(null), CancellationToken.None);
+        Assert.Empty(http.Requests);
+
+        var context = new BenchContext(InklingWindow);
+        await BenchRunner.MeasureAsync(assistant, endpoint, BenchCatalog.All, context, CancellationToken.None);
+        Assert.Single(http.Requests);
+        Assert.Equal((58d, 4_354), (context.TokensPerUnit!.Value, context.SaturationUnits));
+        Assert.Contains("(253,812 estimated tokens)", Saturation.Judge("OK", context).Reason);   // the pass line's fallback agrees
+    }
+
+    /// <summary>The net: a refusal whose own count is over the window sizes the prompt again, once, and the clock starts over.</summary>
+    [Fact]
+    public async Task Saturation_RefusedOverTheWindow_IsSizedAgain_Once()
+    {
+        var client = new FakeChatClient();
+        client.EnqueueFailure(LlamaRefusal(289_306, InklingWindow));
+        client.Enqueue(FakeChatClient.Text("OK"), FakeChatClient.Usage(252_700, 1));
+        var context = new BenchContext(InklingWindow);
+        context.NotMeasurable();   // no short request: the net alone
+
+        var passed = await BenchRunner.RunOneAsync(AssistantOver(client), Saturation, context, null, TimeProvider.System, CancellationToken.None);
+        Assert.Equal(BenchVerdict.Pass, passed.Verdict);
+        Assert.Equal([4_987, 4_353], client.Requests.Select(UnitsIn));   // 58.004 a paragraph from the refusal's count
+
+        var twice = new FakeChatClient();
+        twice.EnqueueFailure(LlamaRefusal(289_306, InklingWindow));
+        twice.EnqueueFailure(LlamaRefusal(270_000, InklingWindow));
+        twice.EnqueueText("never");
+        var again = new BenchContext(InklingWindow);
+        again.NotMeasurable();
+        Assert.Equal(BenchVerdict.Error, (await BenchRunner.RunOneAsync(AssistantOver(twice), Saturation, again, null, TimeProvider.System, CancellationToken.None)).Verdict);
+        Assert.Equal(2, twice.Requests.Count);
+    }
+
+    /// <summary>What the test looks for stays an error, asked once: a count that fits the window, a limit under it, no count at all.</summary>
+    [Theory]
+    [InlineData(250_000, 260_608)]
+    [InlineData(289_306, 131_072)]
+    [InlineData(0, 0)]
+    public async Task Saturation_RefusedForItsWindow_IsAnError_NeverAskedAgain(long sent, long limit)
+    {
+        var client = new FakeChatClient();
+        client.EnqueueFailure(sent == 0 ? new HttpRequestException("context length exceeded") : LlamaRefusal(sent, limit));
+        client.EnqueueText("never");
+        var context = new BenchContext(InklingWindow);
+        context.NotMeasurable();
+
+        var result = await BenchRunner.RunOneAsync(AssistantOver(client), Saturation, context, null, TimeProvider.System, CancellationToken.None);
+
+        Assert.Equal(BenchVerdict.Error, result.Verdict);
+        Assert.Single(client.Requests);
     }
 
     // ── Deleting saved runs (2026-11-28, Item #8 of the /usage cleanup) ─────────────────────────────────────────────────────────────

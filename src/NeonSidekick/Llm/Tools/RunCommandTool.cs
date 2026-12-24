@@ -226,9 +226,9 @@ public sealed class RunCommandTool : AIFunction
             return FileText.BadChoice(ShellArgument, shellText, string.Join(", ", ShellKinds.Names));
         }
 
-        if (kind == ShellKind.PowerShell && command.Length > ShellCommandLine.MaxCommandChars)
+        if (ShellCommandLine.Refusal(kind, command) is { } unpassable)
         {
-            return ShellText.CommandTooLong(ShellCommandLine.MaxCommandChars);
+            return unpassable;
         }
 
         if (_interpreters.Locate(kind) is not { } executable)

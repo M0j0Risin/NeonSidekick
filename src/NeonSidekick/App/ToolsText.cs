@@ -414,7 +414,7 @@ public static class ToolsText
     public static bool FieldHere(SettingsField field, bool windows, Shell.ShellBackends backends) => field switch
     {
         SettingsField.ShellIsolation or SettingsField.ShellIsolationNetwork => backends.HasFlag(Shell.ShellBackends.Isolation),
-        SettingsField.ShellIsolationReadFolders => windows && backends.HasFlag(Shell.ShellBackends.Isolation),
+        SettingsField.ShellIsolationHosts or SettingsField.ShellIsolationReadFolders => windows && backends.HasFlag(Shell.ShellBackends.Isolation),
         _ => true,
     };
 

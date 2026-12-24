@@ -815,6 +815,10 @@ public static partial class ShellText
     public static string WorkdirNotFolder(string path) => $"Error: workdir '{path}' is not a folder";
     public static string BadTimeout(int min, int max) => $"Error: timeout must be {N(min)} to {N(max)}";
     public static string CommandTooLong(int max) => $"Error: the command is longer than {Count(max)} characters; put it in a script file and run that";
+
+    /// <summary>A NUL character in a command (2026-12-24, <see cref="ShellCommandLine.Refusal"/>): a command line ends there, so the rest wouldn't run. Pinned.</summary>
+    public const string CommandHasNul = "Error: the command has a NUL character (\\0) in it, and a command line ends there; leave it out";
+
     public static string CouldNotStart(string executable, string detail) => $"Error: could not start {executable} ({detail})";
 
     /// <summary>The start's sweep killing a background command's group a dead app left running on a Mac (2026-10-12, <see cref="ShellRecords.Sweep"/>). Pinned.</summary>

@@ -2082,6 +2082,8 @@ internal sealed partial class ChatScreen
         };
         // The Shell isolation page's status and purge button (2026-12-01, the /shell item): the screen's, off its thread.
         _menu.OpenIsolationView = OpenIsolationViewAsync;
+        _menu.IsolationRules = IsolationRules;   // the hosts row's and page's firewall state, and the page's copy (2026-12-24)
+        _menu.CopyIsolationRules = CopyIsolationRulesAsync;
         _menu.PurgeIsolation = (ask, ct) => PurgeIsolationAsync(ask, _flow, spinner: false, ct);
         // The mode buttons (2026-10-13, the user's ask): after the settings menu, whose rows save them; the saved words, read without the turn's warning; set through the rows' own save.
         _queueMenu = new QueueMenu(_queue, _flow, _menuPane, () => SavedQueueMode(_settings.Current), mode => _menu.SetQueueMode(mode), () => SavedQueueCancel(_settings.Current), mode => _menu.SetQueueCancelMode(mode), DropSentQueueLines, SentQueueLines, PendRefusal);
@@ -2655,7 +2657,7 @@ internal sealed partial class ChatScreen
         CmdAskToolGlyph or CmdYoloToolGlyph or CmdOffToolGlyph => ToolbarItems.CmdList,
         PoliceToolGlyph or NinjaToolGlyph or WatchToolGlyph => ToolbarItems.Police,
         UI.ScreenPane.IsolationGlyph or Shell.ShellText.IsolationOffGlyph => ToolbarItems.Isolation,   // 2026-12-02
-        Shell.IsolationNetworks.NoneGlyph or Shell.IsolationNetworks.InternetGlyph or Shell.IsolationNetworks.LanGlyph or Shell.IsolationNetworks.BothGlyph => ToolbarItems.IsolationNetwork,   // 2026-12-09
+        Shell.IsolationNetworks.NoneGlyph or Shell.IsolationNetworks.InternetGlyph or Shell.IsolationNetworks.LanGlyph or Shell.IsolationNetworks.BothGlyph or Shell.IsolationNetworks.CustomGlyph => ToolbarItems.IsolationNetwork,   // 2026-12-09
         _ => Array.Find(ToolbarItems.Names, id => id is not (ToolbarItems.Path or ToolbarItems.Kv or ToolbarItems.Model or ToolbarItems.IsolationNetwork) && ToolbarItems.Glyph(id) == glyph),
     };
 
@@ -2681,7 +2683,7 @@ internal sealed partial class ChatScreen
             ToolbarItems.CmdList => Shell.CommandPolicy.Name(ToolbarPolicy(shown)),
             ToolbarItems.Police => !shown.ShellPolice ? Shell.ShellText.PoliceOff : ToolbarWatch(shown) ? Shell.ShellText.PoliceDetective : Shell.ShellText.PolicePatrol,   // its picker's words (2026-12-02)
             ToolbarItems.Isolation => Shell.ShellText.IsolationState(ToolbarIsolation(shown, host)),   // 2026-12-02; unavailable reads off (2026-12-03); isolated or unisolated (2026-12-04)
-            ToolbarItems.IsolationNetwork => Shell.IsolationNetworks.Shown(ResolvedNetwork(shown)),   // 2026-12-09 (Item #13): no switch, its value's glyph and word
+            ToolbarItems.IsolationNetwork => Shell.IsolationNetworks.Shown(ResolvedNetwork(shown, (host ?? Shell.ShellHost.Here).Windows)),   // 2026-12-09 (Item #13): no switch, its value's glyph and word
             ToolbarItems.Memory => MemoryMode.Name(memory),
             ToolbarItems.Queue => QueueMode.Name(SavedQueueMode(shown)),   // 2026-10-13
             ToolbarItems.WebUi => shown.WebUi ? ToolbarItems.OnWord : ToolbarItems.OffWord,   // 2026-10-14
@@ -2695,9 +2697,9 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>The saved <i>Shell › Isolation network</i>, an unknown word read as none (2026-12-09, Item #13).</summary>
-    private static Shell.IsolationNetwork ResolvedNetwork(AppSettingsData shown)
+    private static Shell.IsolationNetwork ResolvedNetwork(AppSettingsData shown, bool windows)
     {
-        Shell.IsolationNetworks.TryParse(shown.ShellIsolationNetwork, out var mode);
+        Shell.IsolationNetworks.TryParse(shown.ShellIsolationNetwork, out var mode, windows);
         return mode;
     }
 
@@ -3276,7 +3278,7 @@ internal sealed partial class ChatScreen
         CmdAskToolGlyph or CmdYoloToolGlyph or CmdOffToolGlyph => ShellText.PolicyLandingLine,   // 2026-12-01: the rows in /tools › Core › Shell
         PoliceToolGlyph or NinjaToolGlyph or WatchToolGlyph => ShellText.PoliceLandingLine,
         ScreenPane.IsolationGlyph or ShellText.IsolationOffGlyph => ShellText.IsolationLandingLine,   // 2026-12-02: its row
-        IsolationNetworks.NoneGlyph or IsolationNetworks.InternetGlyph or IsolationNetworks.LanGlyph or IsolationNetworks.BothGlyph => ShellText.IsolationNetworkLandingLine,   // 2026-12-09 (Item #13)
+        IsolationNetworks.NoneGlyph or IsolationNetworks.InternetGlyph or IsolationNetworks.LanGlyph or IsolationNetworks.BothGlyph or IsolationNetworks.CustomGlyph => ShellText.IsolationNetworkLandingLine,   // 2026-12-09 (Item #13)
         FilesToolGlyph => ToolsText.SwitchLine(ToolbarItems.Files),
         ImageToolGlyph => ToolsText.SwitchLine(ToolbarItems.Image),
         WebToolGlyph => ToolsText.SwitchLine(ToolbarItems.Web),
@@ -4313,7 +4315,8 @@ internal sealed partial class ChatScreen
 
             if (_pane.TryHitCopyGlyph(click.X, click.Y, out string code, out bool codeRow))
             {
-                // A code block's ⧉ (2026-11-01, copy a code block), ahead of the fold toggle: copied under the reply as at idle.
+                // A code block's ⧉ (2026-11-01, copy a code block), ahead of the fold toggle: copied under the reply as at idle; a doctor row's ⧉ or
+                // the value after it too (2026-12-24).
                 _queuedClicks.Reset();
                 CopyCodeBlock(code, codeRow);
                 return null;

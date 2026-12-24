@@ -101,11 +101,11 @@ public sealed class RalphVerifier : IRalphVerifier
             return ShellText.ShellNotInstalled(shell);
         }
 
-        // As run_command and /cmd refuse it (2026-10-20, a review: a model-written check past the encoded command line's room failed to start, read as
+        // As run_command and /cmd refuse it (2026-10-20, a review: a model-written check past the command line's room failed to start, read as
         // a failed check, and the baseline asked "start anyway?" instead of saying why).
-        if (shell == ShellKind.PowerShell && command.Length > ShellCommandLine.MaxCommandChars)
+        if (ShellCommandLine.Refusal(shell, command) is { } unpassable)
         {
-            return ShellText.CommandTooLong(ShellCommandLine.MaxCommandChars);
+            return unpassable;
         }
 
         var request = new CommandRequest(ShellKinds.Name(shell), command, CommandPrefix.All(command, shell));

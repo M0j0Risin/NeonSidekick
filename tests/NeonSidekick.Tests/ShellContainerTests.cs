@@ -20,6 +20,8 @@ public sealed class ShellContainerTests : IDisposable
     private readonly string _work;
     private readonly FakeShellContainerSystem _system;
     private readonly HashSet<int> _alive = [1];
+    private readonly FakeFirewallSystem _firewall = new();
+    private readonly HashSet<string> _busy = [];   // containers with a live job
     private readonly ShellContainer _container;
 
     public ShellContainerTests()
@@ -35,8 +37,9 @@ public sealed class ShellContainerTests : IDisposable
         {
             Self = () => (1, 1),
             IsAlive = (pid, _) => _alive.Contains(pid),
-            LiveJobs = _ => 0,
+            LiveJobs = id => _busy.Contains(id) ? 1 : 0,
             TerminateJobs = _ => 0,
+            Firewall = _firewall,
         });
     }
 
@@ -486,5 +489,194 @@ public sealed class ShellContainerTests : IDisposable
         {
             fresh.Dispose();
         }
+    }
+
+    // ── custom, a container of its own (2026-12-24) ──────────────────────────
+
+    private static AppSettingsData Custom(params string[] hosts) =>
+        new() { ShellIsolation = true, ShellIsolationNetwork = IsolationNetworks.CustomWord, ShellIsolationHosts = [.. hosts] };
+
+    private ShellIsolationWant WantOf(AppSettingsData settings) =>
+        ShellContainment.From(settings, null, new WorkingDirectory(() => _work, TimeProvider.System) { ProfileDirectory = () => _profile }, Host).Isolation!;
+
+    /// <summary>What an administrator does with the copied command: the rules for <paramref name="hosts"/> on custom's container.</summary>
+    private string ApplyRules(params string[] hosts)
+    {
+        var list = IsolationHosts.Read(hosts).Hosts;
+        var (command, error) = _container.RulesCommand(_profile, list);
+        Assert.Null(error);
+        string id = ShellContainer.Read(_profile, custom: true).ContainerId!;
+        Assert.Contains(IsolationHosts.Group(id), command, StringComparison.Ordinal);
+        _firewall.Apply(id, _system.SidOf(ShellContainer.NamePrefix + id), list);
+        return id;
+    }
+
+    private async Task<string> RefusedAsync(AppSettingsData settings) =>
+        (await Assert.ThrowsAsync<ShellStartException>(() => PrepareWithAsync(settings))).Message;
+
+    [Fact]
+    public async Task Custom_IsRefusedUntilItsRulesAreSet_ThenHasTheLanAlone()
+    {
+        Assert.Equal(ShellText.IsolationFirewallRefusal(FirewallState.RulesDiffer), await RefusedAsync(Custom("192.168.1.1:443")));
+        Assert.Empty(_system.Grants);
+
+        string id = ApplyRules("192.168.1.1:443");
+        var prepared = (await PrepareWithAsync(Custom("192.168.1.1:443"))).Prepared!;
+
+        Assert.Equal((id, IsolationNetwork.Custom), (prepared.ContainerId, prepared.Network));
+        Assert.Equal((true, false), (IsolationNetworks.Lan(prepared.Network), IsolationNetworks.Internet(prepared.Network)));
+        Assert.Equal(FirewallState.Match, _container.RulesState(_profile, IsolationHosts.Read(["192.168.1.1:443 a note"]).Hosts));
+    }
+
+    /// <summary>The rules are read for every launch, ahead of the prepared cache: one changed in between refuses the next command.</summary>
+    [Fact]
+    public async Task Custom_ReadsTheRulesOnEveryLaunch()
+    {
+        ApplyRules("192.168.1.1");
+        await PrepareWithAsync(Custom("192.168.1.1"));
+        await PrepareWithAsync(Custom("192.168.1.1"));
+        Assert.Equal(2, _firewall.Reads);
+
+        _firewall.Lines!.Clear();
+        Assert.Equal(ShellText.IsolationFirewallRefusal(FirewallState.RulesDiffer), await RefusedAsync(Custom("192.168.1.1")));
+        ApplyRules("192.168.1.1");
+        _firewall.Charge = FirewallState.Off;
+        Assert.Equal(ShellText.IsolationFirewallRefusal(FirewallState.Off), await RefusedAsync(Custom("192.168.1.1")));
+    }
+
+    [Fact]
+    public async Task Custom_AnEntryThatCantBeRead_RefusesTheCommand()
+    {
+        string message = await RefusedAsync(Custom("192.168.1.1", "nas:80"));
+
+        Assert.Equal(ShellText.IsolationHostsUnreadable(ShellText.HostUnreadable("nas:80", ShellText.HostNotAddress("nas"))), message);
+        Assert.Equal(0, _firewall.Reads);
+    }
+
+    /// <summary>
+    /// An empty list needs no rules and opens nothing. A launch with hosts still being prepared as the list is emptied leaves its answer in the
+    /// cache after the change cleared it: the next launch must not take it.
+    /// </summary>
+    [Fact]
+    public async Task Custom_WithNoHosts_AsksNoRules_AndHasNoNetwork()
+    {
+        Assert.Equal(IsolationNetwork.None, (await PrepareWithAsync(Custom())).Prepared!.Network);
+        Assert.Equal(0, _firewall.Reads);
+
+        ApplyRules("192.168.1.1");
+        await _container.Loaded(_profile, WantOf(Custom()));
+        await _container.Idle();
+        Assert.Equal(IsolationNetwork.Custom, (await PrepareWithAsync(Custom("192.168.1.1"))).Prepared!.Network);   // the late one's answer
+        Assert.Equal(IsolationNetwork.None, (await PrepareWithAsync(Custom())).Prepared!.Network);
+    }
+
+    /// <summary>Two containers, each with its own grants: a switch takes the left one's out, once its jobs end.</summary>
+    [Fact]
+    public async Task ASwitchToCustomAndBack_MovesTheGrants_WhenTheJobsEnd()
+    {
+        string lan = (await PrepareAsync()).Prepared!.ContainerId;
+        string custom = (await PrepareWithAsync(Custom())).Prepared!.ContainerId;
+        Assert.NotEqual(lan, custom);
+
+        _busy.Add(lan);
+        await _container.Loaded(_profile, WantOf(Custom()));
+        await _container.Idle();
+        var status = _container.Status(_profile, custom: true);
+        Assert.Equal((ShellContainer.NamePrefix + custom, ShellContainer.NamePrefix + lan), (status.ContainerName, status.Other!.ContainerName));
+        Assert.False(Assert.Single(status.Grants).Pending);
+        Assert.True(Assert.Single(status.Other.Grants).Pending);
+
+        _busy.Clear();
+        await _container.Loaded(_profile, WantOf(Custom()));
+        await _container.Idle();
+        Assert.Empty(_container.Status(_profile, custom: true).Other!.Grants);
+        Assert.Equal([_system.SidOf(ShellContainer.NamePrefix + lan)], _system.Revokes.Select(r => r.Sid));
+
+        await _container.Loaded(_profile, Want(_work));
+        await _container.Idle();
+        Assert.Equal(_system.SidOf(ShellContainer.NamePrefix + custom), _system.Revokes[^1].Sid);
+        Assert.Single(_container.Status(_profile).Grants);
+        Assert.Empty(_container.Status(_profile).Other!.Grants);
+    }
+
+    /// <summary>A purge takes both containers but keeps custom's id for its rules: the next one takes it back and needs no administrator.</summary>
+    [Fact]
+    public async Task Purge_TakesBoth_AndTheRulesStillFitTheNextCustom()
+    {
+        string lan = (await PrepareAsync()).Prepared!.ContainerName;
+        string id = ApplyRules("192.168.1.1");
+        string custom = (await PrepareWithAsync(Custom("192.168.1.1"))).Prepared!.ContainerName;
+
+        Assert.Equal(new ShellPurgeResult(null, true, null), _container.Purge(_profile));
+        Assert.Equal([lan, custom], _system.Deleted);
+        Assert.False(_container.Status(_profile).AnyContainer);
+        Assert.Equal((null, id), (ShellContainer.Read(_profile, custom: true).ContainerId, ShellContainer.Read(_profile, custom: true).RulesId));
+        Assert.Equal(FirewallState.Match, _container.RulesState(_profile, IsolationHosts.Read(["192.168.1.1"]).Hosts));
+
+        Assert.False(_container.Purge(_profile).Removed);   // nothing left to take, and the id still kept
+        Assert.Equal(id, (await PrepareWithAsync(Custom("192.168.1.1"))).Prepared!.ContainerId);
+        Assert.Null(ShellContainer.Read(_profile, custom: true).RulesId);
+    }
+
+    /// <summary>A live copy holding either container refuses the purge and the delete, with neither touched.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Purge_ACopyHoldingEither_RefusesWithNeitherTouched(bool holdsCustom)
+    {
+        await PrepareAsync();
+        await PrepareWithAsync(Custom());
+        using var other = new ShellContainer(_system, new ShellContainerOptions { Self = () => (2, 2), IsAlive = (pid, _) => _alive.Contains(pid), LiveJobs = _ => 0, TerminateJobs = _ => 0 });
+        _alive.Add(2);
+        var files = new WorkingDirectory(() => _work, TimeProvider.System) { ProfileDirectory = () => _profile };
+        await other.PrepareAsync(ShellContainment.From(holdsCustom ? Custom() : new AppSettingsData { ShellIsolation = true }, null, files, Host), null, CancellationToken.None);
+
+        Assert.Equal(ShellText.IsolationProfileInUse, _container.Purge(_profile).Refusal);
+        Assert.Equal(ShellText.IsolationProfileInUse, _container.ForgetProfile(_profile));
+        Assert.Empty(_system.Deleted);
+        Assert.Empty(_system.Revokes);
+        Assert.True(_container.Status(_profile).HeldElsewhere);
+    }
+
+    /// <summary>A profile delete takes both containers; its rules, which only an administrator can remove, are said with the line that does.</summary>
+    [Fact]
+    public async Task ForgetProfile_TakesBoth_AndSaysTheRulesAreLeft()
+    {
+        var notices = new List<string>();
+        _container.Notice += notices.Add;
+        await PrepareAsync();
+        await PrepareWithAsync(Custom());
+        string id = ApplyRules("192.168.1.1");
+
+        Assert.Null(_container.ForgetProfile(_profile));
+
+        Assert.Equal(2, _system.Deleted.Count);
+        Assert.Equal([ShellText.IsolationRulesLeftNotice(IsolationHosts.RemoveCommand(id))], notices);
+    }
+
+    [Fact]
+    public async Task ForgetProfile_WithNoRules_SaysNothing()
+    {
+        var notices = new List<string>();
+        _container.Notice += notices.Add;
+        await PrepareWithAsync(Custom());
+
+        Assert.Null(_container.ForgetProfile(_profile));
+        Assert.Empty(notices);
+    }
+
+    /// <summary>The command makes custom's container when there is none, never the other modes'.</summary>
+    [Fact]
+    public void RulesCommand_MakesCustomsContainerAlone()
+    {
+        var hosts = IsolationHosts.Read(["192.168.1.1:443"]).Hosts;
+        Assert.Equal(FirewallState.RulesDiffer, _container.RulesState(_profile, hosts));
+        Assert.Empty(_system.Created);
+
+        string id = ApplyRules("192.168.1.1:443");
+
+        Assert.Equal([ShellContainer.NamePrefix + id], _system.Created);
+        Assert.Null(_container.Status(_profile).ContainerName);
+        Assert.False(File.Exists(ShellContainer.RecordPath(_profile)));
     }
 }

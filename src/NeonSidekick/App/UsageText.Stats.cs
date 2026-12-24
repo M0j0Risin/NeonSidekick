@@ -365,7 +365,8 @@ public static partial class UsageText
     /// <summary>
     /// The Tokens table's two summed columns (2026-11-30, Item #10, the user's pick: <c>Last reply · This run · This session</c>;
     /// <c>Conversation</c> and <c>Since launch</c> until then). This run is since launch, the last <c>/clear</c>, <c>/new</c> or a restore; This
-    /// session adds a restored session's earlier launches. Records' first column is <see cref="ThisSessionColumn"/> too. Pinned.
+    /// session adds a restored session's earlier launches. Records' first column is <see cref="ThisSessionColumn"/> too. Since 2026-12-24 (the
+    /// user's pick) This run shows only with such an earlier part (<see cref="TokenTally.HasEarlier"/>): without one the two are the same. Pinned.
     /// </summary>
     public const string ThisRunColumn = "This run";
 
@@ -394,17 +395,21 @@ public static partial class UsageText
     /// under its own heading, and a column that repeats the next one (<see cref="MergedScopes"/>' rule, per column) shows a dim
     /// <see cref="RepeatsCell"/> in each cell, the figures once in the run's right-most column; a cell with no figure a dim
     /// <see cref="NoFigureCell"/>. The columns are Last reply, This run and This session (Item #10), the cache's two rows by flags over the
-    /// three (Item #12), and This session's unstored rows a dash while an earlier part is in.
+    /// three (Item #12), and This session's unstored rows a dash while an earlier part is in. Since 2026-12-24 (the user's pick, seen in a private
+    /// session: a column of dots under a meter named after it) This run is in the table only once a session was restored; else the meter and the
+    /// notes are This session's, whose figures are the same.
     /// </remarks>
     private static List<IRenderable> TokensSection(TokenTally tally)
     {
         var lines = new List<IRenderable> { new SectionRule(SectionRule.Markup(TokensHeading)) };
+        string runScope = RunScope(tally);
         // The cache meter (2026-12-05, the user's pick): This run's prompt read from the cache against the rest, over the table; only with a cache
-        // read (This session's is a dash after a restore, so it's This run's). Its pieces sum to its window, so no cell reads free.
+        // read (This session's is a dash after a restore, so it's This run's; the same figures without one). Its pieces sum to its window, so no
+        // cell reads free.
         var cache = CachePieces(tally.Conversation);
         if (cache.Count > 0)
         {
-            lines.Add(new ContextMeter(cache, cache.Sum(p => p.Tokens), CacheHeadline(tally.Conversation), SystemPromptSummary.BodyIndent));
+            lines.Add(new ContextMeter(cache, cache.Sum(p => p.Tokens), CacheHeadline(tally.Conversation, runScope), SystemPromptSummary.BodyIndent));
             lines.Add(new ContextLegend(CacheLegend(cache), SystemPromptSummary.BodyIndent));
         }
 
@@ -419,12 +424,10 @@ public static partial class UsageText
             whole = [.. whole.Select(r => NotStoredRows.Contains(r.Label) ? (r.Label, NoFigureCell) : r)];
         }
 
-        var all = new (string Head, IReadOnlyList<(string Label, string Value)> Rows)[]
-        {
-            (LastReplyColumn, Of(tally.LastReply, averaged: false)),
-            (ThisRunColumn, Of(tally.Conversation, averaged: true)),
-            (ThisSessionColumn, whole),
-        };
+        var last = (LastReplyColumn, Of(tally.LastReply, averaged: false));
+        (string Head, IReadOnlyList<(string Label, string Value)> Rows)[] all = tally.HasEarlier
+            ? [last, (ThisRunColumn, Of(tally.Conversation, averaged: true)), (ThisSessionColumn, whole)]
+            : [last, (ThisSessionColumn, whole)];
         // Which columns repeat the next: every column of a run but its last (an empty column never joins one).
         var repeats = new bool[all.Length];
         int at = 0;
@@ -494,6 +497,9 @@ public static partial class UsageText
         return lines;
     }
 
+    /// <summary>What the figures since launch are called (2026-12-24): <see cref="ThisRunColumn"/> once a session was restored, else <see cref="ThisSessionColumn"/>.</summary>
+    private static string RunScope(TokenTally tally) => tally.HasEarlier ? ThisRunColumn : ThisSessionColumn;
+
     /// <summary>The scopes' notes under the table, in the columns' order.</summary>
     /// <remarks>Since 2026-11-30 (Item #10) the Last reply note only once This run counted something: just after a restore no reply was asked for yet.</remarks>
     private static IEnumerable<string> TokenNotes(TokenTally tally)
@@ -505,7 +511,7 @@ public static partial class UsageText
 
         if (tally.UnreportedReplies > 0)
         {
-            yield return ScopeNote(ThisRunColumn, Unreported(tally.UnreportedReplies));
+            yield return ScopeNote(RunScope(tally), Unreported(tally.UnreportedReplies));
         }
     }
 

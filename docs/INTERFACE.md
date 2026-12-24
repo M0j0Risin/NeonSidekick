@@ -94,8 +94,8 @@ Over an open pane, 📥, 📤, ⚡ and 📦 close it and open their own (or only
 * **Voice:** with *STT input* on, the *STT push-to-talk key* records a message; with *STT wake* on, so does saying the wake phrase.
 * **Tool calls** show as `🛠️ read_file notes.md`, the result under them (`→ 4 lines`, ✗ on a failure). Long results fold once the run ends; Ctrl+O or `/expand` opens them. A running command's output streams under it (*Chat › Show command output*).
 * **Code blocks:** ⧉ on a block's label, or a right-click anywhere on the block, copies it.
-* **`/shell doctor`:** ⧉ on a row, or a right-click on it, copies its full path (a tool's folder, ready for *Shell › Isolation read folders*, or the outside write's folder), or an `icacls` line's command.
-* **`/comfy doctor`:** ⧉ copies a folder's path or the try's picture; a click on a dim note runs what it says (`/tools comfy`, `/comfy offered`).
+* **`/shell doctor`:** a click on a row's ⧉ or the path after it, or a right-click on the row, copies its full path (a tool's folder, ready for *Shell › Isolation read folders*, or the outside write's folder), or an `icacls` line's command.
+* **`/comfy doctor`:** a click on ⧉ or the path after it copies a folder's path or the try's picture; a click on a dim note runs what it says (`/tools comfy`, `/comfy offered`).
 * **A `+` note** in `/shell doctor`: a click adds that tool's folder to *Shell › Isolation read folders* after a yes, and runs the doctor again. With isolation off and no other copy holding the container, a click on the 🗑️ line runs `/shell isolation purge` (asks first). The `try:` line runs `/shell doctor --try`.
 * **Tables** too wide for the window show each row as a card of header and value lines, every other card shaded (with no color, a line between cards).
 * **During `/read`** (📖): Space on an empty line pauses and resumes; ←/→ step a sentence.
@@ -165,6 +165,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/usage` › Sessions | ↑/↓ the sessions · Enter opens a session's page (restore, rename, export, purge) · Del, or Backspace with no filter typed, purges it, asking · type to filter, Esc clears it · Alt+H or 📁 here this folder's sessions alone |
 | `/usage` › System › Prompt, Project | Rendered as Markdown · Alt+P (Prompt) opens `persona.md` in your editor, asking first when the profile has none · Alt+R (Prompt) resets it to the default, asking first; shown while the profile has one |
 | `/usage` › Bench | ↑/↓ the grid's rows and the recent runs · Alt+R or ▷ run picks what `/bench` runs (every test, a group or one test) and runs it · Enter or Space on a test under About the tests opens or closes what it checks · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
+| *Shell › Isolation hosts* | Enter add or edit · Del remove (asks) · c **⧉ copy admin command** · Esc back |
 | Advisor list | Enter add or change · Space on/off · Del remove (asks) · Esc back |
 | `/sampling` | Enter edits · Space switches the tab off or on · ←/→ tabs · Esc closes |
 | `/update` | `i` install · `l` later · ↑/↓, PgUp/PgDn scroll · a double-click on the release link opens it · Esc is later. Typing finds nothing here. |
@@ -453,7 +454,7 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | 🔒 / 🚀 / 🚫 | *Shell policy* `ask` / `yolo` / `off` | `/shell policy` |
 | 👮 / 🥷 / 🕵️ | *Shell › Police* `patrol` / `off` / `detective` (Windows only); dark while the policy is `off` | `/shell police` |
 | 🫧 / 🦋 | *Shell › Isolation* `on` / `off`; dark while the policy is `off` | `/shell isolation` |
-| 🧱 / 🌍 / 🏡 / 🌉 | *Shell › Isolation network* (what an isolated command may reach); dark while the policy is `off` or isolation is off | `/shell isolation network` |
+| 🧱 / 🌍 / 🏡 / 🌉 / 🚦 | *Shell › Isolation network* (what an isolated command may reach; 🚦 `custom` is Windows only); dark while the policy is `off` or isolation is off | `/shell isolation network` |
 | 📁 🖼️ 🌐 🦉 🐳 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ | dark while off | `/tools files`, `image`, `web`, `advisors`, `docker`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print` |
 | 🪵 | dark while off, or where there are no event logs to read | `/tools eventlog` |
 | 📡 | dark while off | `/tools network` |

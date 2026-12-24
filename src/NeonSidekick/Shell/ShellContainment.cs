@@ -106,7 +106,8 @@ public sealed record ShellWatchPolice(
 /// folder's root: the grant is the whole working directory), the read folders, the profile folder the record and the container's id live in,
 /// the app's home, and <see cref="Refusal"/>, the pure judgment's sentence when the folder can't be granted. <see cref="DeniedSockets"/> are a
 /// Mac's sockets its profile refuses (Docker's, the SSH agent's); <see cref="Home"/> and <see cref="XdgConfigHome"/> your <c>HOME</c> and
-/// <c>XDG_CONFIG_HOME</c> as set (2026-12-03, the review's #37: git reads its global files there), null when unset.
+/// <c>XDG_CONFIG_HOME</c> as set (2026-12-03, the review's #37: git reads its global files there), null when unset. <see cref="Hosts"/> are
+/// <c>custom</c>'s (2026-12-24; null in every other mode), <see cref="HostsProblem"/> the entry of its list that can't be read.
 /// </summary>
 public sealed record ShellIsolationWant(
     IsolationNetwork Network,
@@ -122,7 +123,9 @@ public sealed record ShellIsolationWant(
     string GitEmail = "",
     IReadOnlyDictionary<string, string>? ToolVariables = null,
     string? Home = null,
-    string? XdgConfigHome = null);
+    string? XdgConfigHome = null,
+    IReadOnlyList<IsolationHost>? Hosts = null,
+    string? HostsProblem = null);
 
 /// <summary>
 /// The containment one shell launch runs under (2026-11-30, the shell sandboxing plan): the job's caps (<see cref="Limits"/>, Windows), the
@@ -228,8 +231,10 @@ public sealed record ShellContainment
 
         var volume = host.Volume(root);
         string? refusal = JudgeFolder(root, host, volume);
+        var network = IsolationNetworks.Resolve(effective, host.Windows);
+        var (hosts, hostsProblem) = network == IsolationNetwork.Custom ? IsolationHosts.Read(effective.ShellIsolationHosts) : (null, null);
         var want = new ShellIsolationWant(
-            IsolationNetworks.Resolve(effective),
+            network,
             root,
             host.Windows ? ReadFoldersOf(effective.ShellIsolationReadFolders, host) : [],
             profile,
@@ -243,7 +248,9 @@ public sealed record ShellContainment
             // Both systems since 2026-12-03 (the review's #34): a Mac's own cache inside the working folder is kept too.
             ToolVariables: ToolVariablesOf(host),
             Home: Blank(host.Variable?.Invoke("HOME")),
-            XdgConfigHome: Blank(host.Variable?.Invoke("XDG_CONFIG_HOME")));
+            XdgConfigHome: Blank(host.Variable?.Invoke("XDG_CONFIG_HOME")),
+            Hosts: hosts,
+            HostsProblem: hostsProblem);
         return containment with { Isolation = want, Backend = host.Windows ? ShellBackend.AppContainer : ShellBackend.Seatbelt };
     }
 

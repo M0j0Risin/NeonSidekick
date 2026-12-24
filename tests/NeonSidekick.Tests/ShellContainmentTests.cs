@@ -285,6 +285,14 @@ public sealed class ShellContainmentTests : IDisposable
         Assert.Equal(" " + ShellText.IsolatedSentence + ShellText.IsolatedLimitsSentence, ShellText.IsolatedDescription(true, IsolationNetwork.Both));
         Assert.Equal(" " + ShellText.IsolatedSentenceMac + " It has no network access.", ShellText.IsolatedDescription(false, IsolationNetwork.None));
         Assert.Equal(" " + ShellText.IsolatedSentenceMac, ShellText.IsolatedDescription(false, IsolationNetwork.Internet));   // SBPL can't split the rest
+        // custom (2026-12-24): what it opens, never the notes; the first 20, then how many more; nothing listed or a list that can't be read is no network.
+        var two = IsolationHosts.Read(["192.168.1.20:5432 Postgres on the NAS", "192.168.1.0/24:631"]).Hosts;
+        Assert.Equal(" On the network it can reach only 192.168.1.20:5432, 192.168.1.0/24:631 (a port is TCP).", ShellText.IsolatedNetworkClause(IsolationNetwork.Custom, true, two));
+        var many = IsolationHosts.Read(Enumerable.Range(1, 23).Select(i => "10.0.0." + i)).Hosts;
+        Assert.EndsWith(", 10.0.0.20 and 3 more (a port is TCP).", ShellText.IsolatedNetworkClause(IsolationNetwork.Custom, true, many), StringComparison.Ordinal);
+        Assert.Equal(" It has no network access.", ShellText.IsolatedNetworkClause(IsolationNetwork.Custom, true, []));
+        Assert.Equal(" It has no network access.", ShellText.IsolatedNetworkClause(IsolationNetwork.Custom, true));
+        Assert.Equal(" It has no network access.", ShellText.IsolatedNetworkClause(IsolationNetwork.Custom, false, two));
         Assert.Contains("Get-ChildItem", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);
         Assert.Contains("Test-NetConnection", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);   // WMI is closed to a container (2026-12-01, the hand run)
         Assert.Contains("Git Bash", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);   // MSYS2 doesn't start in one (the second hand run)
@@ -389,11 +397,12 @@ public sealed class ShellContainmentTests : IDisposable
         Assert.Equal(SettingsMenu.ToolsTabFields[shell], windows);
         int forbidden = windows.ToList().IndexOf(SettingsField.ShellPoliceForbiddenStrings);
         Assert.Equal(
-            [SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative],
-            windows.Skip(forbidden + 1).Take(4));   // the watch a value of Shell police since 2026-12-02, no row of its own
+            [SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationHosts, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative],
+            windows.Skip(forbidden + 1).Take(5));   // the watch a value of Shell police since 2026-12-02, no row of its own
 
         var mac = ToolsText.ShownFields(shell, windows: false);
         Assert.DoesNotContain(SettingsField.ShellIsolationReadFolders, mac);
+        Assert.DoesNotContain(SettingsField.ShellIsolationHosts, mac);   // 2026-12-24: no custom there
         Assert.Contains(SettingsField.ShellIsolation, mac);
         Assert.Contains(SettingsField.ShellIsolationNetwork, mac);
 
@@ -440,6 +449,18 @@ public sealed class ShellContainmentTests : IDisposable
         Assert.Equal("🧱 none     [#9A8BB8]no network at all[/]", SettingsMenu.IsolationNetworkLabel("none"));
         Assert.All(IsolationNetworks.Names, name =>
             Assert.EndsWith(Theme.DimMarkup(IsolationNetworks.Describe(name, !OperatingSystem.IsMacOS())), SettingsMenu.IsolationNetworkLabel(name), StringComparison.Ordinal));
+    }
+
+    /// <summary><c>custom</c> (2026-12-24) is Windows' alone: the names per system, and a Mac's file that says it reads as none.</summary>
+    [Fact]
+    public void Custom_IsWindowsAlone()
+    {
+        Assert.Equal(["none", "internet", "lan", "both", "custom"], IsolationNetworks.NamesFor(windows: true));
+        Assert.Equal(["none", "internet", "lan", "both"], IsolationNetworks.NamesFor(windows: false));
+        var settings = new AppSettingsData { ShellIsolationNetwork = "custom", ShellIsolationHosts = ["192.168.1.1"] };
+        Assert.Equal((IsolationNetwork.Custom, IsolationNetwork.None), (IsolationNetworks.Resolve(settings, windows: true), IsolationNetworks.Resolve(settings, windows: false)));
+        Assert.Equal((true, false), (IsolationNetworks.Lan(IsolationNetwork.Custom), IsolationNetworks.Internet(IsolationNetwork.Custom)));
+        Assert.Equal("🚦", IsolationNetworks.Glyph("custom"));
     }
 
     [Fact]

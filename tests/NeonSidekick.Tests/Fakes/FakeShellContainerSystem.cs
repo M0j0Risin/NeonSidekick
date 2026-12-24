@@ -10,7 +10,7 @@ namespace NeonSidekick.Tests.Fakes;
 internal sealed class FakeShellContainerSystem(string packages) : IShellContainerSystem
 {
     private readonly Dictionary<string, string> _containers = new(StringComparer.Ordinal);
-    private int _made;
+    private readonly Dictionary<string, string> _sids = new(StringComparer.Ordinal);
 
     /// <summary>The containers that exist now, by name.</summary>
     public IReadOnlyCollection<string> Containers => _containers.Keys;
@@ -35,11 +35,21 @@ internal sealed class FakeShellContainerSystem(string packages) : IShellContaine
         Created.Add(name);
         if (!_containers.TryGetValue(name, out string? sid))
         {
-            sid = "S-1-15-2-" + (++_made).ToString(System.Globalization.CultureInfo.InvariantCulture);   // never reused, even after a delete
-            _containers[name] = sid;
+            _containers[name] = sid = SidOf(name);
         }
 
         return (sid, "");
+    }
+
+    /// <summary>A name's SID, the same whether or not its container exists, as Windows derives it (2026-12-24); another name's is another.</summary>
+    public string SidOf(string name)
+    {
+        if (!_sids.TryGetValue(name, out string? sid))
+        {
+            _sids[name] = sid = "S-1-15-2-" + (_sids.Count + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        return sid;
     }
 
     /// <summary>Every name a find (never a create) was asked for, in order.</summary>
@@ -48,9 +58,10 @@ internal sealed class FakeShellContainerSystem(string packages) : IShellContaine
     public (string? Sid, string? Folder, string Error) Find(string name)
     {
         Found.Add(name);
-        if (!_containers.TryGetValue(name, out string? sid))
+        string sid = SidOf(name);
+        if (!_containers.ContainsKey(name))
         {
-            return (null, null, "no such container");
+            return (sid, null, "no such container");
         }
 
         return (sid, FolderOverride ?? FolderOf(sid).Folder, "");

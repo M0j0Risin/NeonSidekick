@@ -1519,6 +1519,7 @@ public sealed class AppSettings : IDisposable
         ShellPoliceWatch = source.ShellPoliceWatch,
         ShellIsolation = source.ShellIsolation,
         ShellIsolationNetwork = source.ShellIsolationNetwork,
+        ShellIsolationHosts = [.. source.ShellIsolationHosts],
         ShellIsolationReadFolders = [.. source.ShellIsolationReadFolders],
         ShellPreferNative = source.ShellPreferNative,
         ShellTimeoutSeconds = source.ShellTimeoutSeconds,

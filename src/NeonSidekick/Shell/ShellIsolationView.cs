@@ -27,7 +27,7 @@ public sealed class ShellIsolationView
         _commandsRun = commandsRun;
         if (status?.ContainerFolder is { } folder && measure is not null)
         {
-            Measured = Task.Run(() => Volatile.Write(ref _size, FileText.Size(measure(folder))));
+            Measured = Task.Run(() => Volatile.Write(ref _size, FileText.Size(measure(folder))));   // the mode in use's alone; the purge's question sums both (2026-12-24)
         }
         else if (status?.ContainerName is not null)
         {
@@ -49,7 +49,7 @@ public sealed class ShellIsolationView
     /// is off, the doctor's 🗑️ line's rule; since 2026-12-04 (the user's pick: a purge another copy blocks isn't offered) only while no other copy
     /// holds it, so the button and its hint are hidden then. <c>/shell isolation purge</c> typed still works either way, or says why it can't.
     /// </summary>
-    public bool CanPurge => Status?.ContainerName is not null && !_isolationOn && Status.Holders.All(holder => holder.Self);
+    public bool CanPurge => Status is { AnyContainer: true, HeldElsewhere: false } && !_isolationOn;   // either container (2026-12-24)
 
     /// <summary>
     /// The footer's lines now: the status block, then the network mode. The doctor's 🗑️ purge line is left out (2026-12-03): the page has its own

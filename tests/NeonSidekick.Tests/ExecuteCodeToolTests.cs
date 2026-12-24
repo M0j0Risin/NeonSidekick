@@ -59,6 +59,40 @@ public sealed class ExecuteCodeToolTests : IDisposable
         GitAccessTests.DeleteTree(_dir);
     }
 
+    /// <summary>
+    /// Under <c>custom</c> (2026-12-24) without its firewall rules, or with an entry that can't be read, nothing runs and the model is told what the
+    /// user does about it.
+    /// </summary>
+    [WindowsFact]
+    public async Task UnderCustom_WithoutItsRules_NothingRuns()
+    {
+        _settings.ShellCommandPolicy = "yolo";
+        _settings.ShellIsolation = true;
+        _settings.ShellIsolationNetwork = "custom";
+        _settings.ShellIsolationHosts = ["192.168.1.1:443"];
+        string profile = Path.Combine(_dir, "profile");
+        Directory.CreateDirectory(Path.Combine(profile, "configs"));
+        var files = new Files.WorkingDirectory(() => _root, _time) { ProfileDirectory = () => profile };
+        using var container = new ShellContainer(new FakeShellContainerSystem(Path.Combine(_dir, "packages")),
+            new ShellContainerOptions { Firewall = new FakeFirewallSystem(), LiveJobs = _ => 0, TerminateJobs = _ => 0 });
+        var tool = App.ChatScreen.ShellTools(new ShellRunner(_time), _registry, files, _gate, _interpreters, () => _settings, new Random(1), Path.Combine(_dir, "runs"), container: container).OfType<ExecuteCodeTool>().Single();
+
+        var here = ShellHost.Here;
+        try
+        {
+            ShellHost.Here = here with { AppHome = () => Path.Combine(_dir, "home") };   // the tests' process sets none
+            Assert.Equal(ShellText.IsolationFirewallRefusal(FirewallState.RulesDiffer), (await tool.InvokeAsync(Args(("language", "powershell"), ("code", "Write-Output hi"))))!.ToString());
+            _settings.ShellIsolationHosts = ["nas"];
+            Assert.Equal(ShellText.IsolationHostsUnreadable(ShellText.HostUnreadable("nas", ShellText.HostNotAddress("nas"))), (await tool.InvokeAsync(Args(("language", "powershell"), ("code", "Write-Output hi"))))!.ToString());
+        }
+        finally
+        {
+            ShellHost.Here = here;
+        }
+
+        Assert.Empty(_registry.List());
+    }
+
     private static AIFunctionArguments Args(params (string Name, object? Value)[] pairs) => new(pairs.ToDictionary(p => p.Name, p => p.Value));
 
     private async Task<string> Invoke(params (string Name, object? Value)[] pairs) => (string)(await _tool.InvokeAsync(Args(pairs)))!;

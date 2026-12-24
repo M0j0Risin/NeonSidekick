@@ -176,10 +176,10 @@ public static class WebUiText
     public const string TailnetSetupPointer = "For the microphone, see the Set up HTTPS tab.";
 
     /// <summary>Above the <c>localhost</c> link, in place of the scan hint (2026-11-08, review P1-5: the tab has no QR code). Pinned.</summary>
-    public const string LocalLinkHint = "Open the link below in a browser on this computer. It signs the browser in and leaves the address bar at once.";
+    public const string LocalLinkHint = "Open the link below in a browser on this computer.";
 
     /// <summary>Under the <c>localhost</c> link, <see cref="TokenWarning"/> without the code its tab doesn't show (2026-11-08, review P2-1). Pinned.</summary>
-    public const string LinkTokenWarning = "The link holds the token: anyone who sees it can sign in. Alt+R makes a new one.";
+    public const string LinkTokenWarning = "The link holds the token: share it only with people you trust. Alt+R makes a new one.";
 
     /// <summary>
     /// Whether the HTTPS link is a one-time one (2026-11-02, review P12-5, the user's call): a public (Funnel) address under <c>local</c>, which
@@ -533,10 +533,10 @@ public static class WebUiText
     public static string ServeAskFailedLogLine(string kind) => "Tailscale Serve: the local service could not be asked: " + kind + ".";
 
     /// <summary>Above an address's QR code (2026-10-14, the user's ask: no long address typed on a phone). Pinned.</summary>
-    public const string ScanHint = "Scan with the phone's camera (on the same network), or open the link below. It signs the browser in and leaves the address bar at once.";
+    public const string ScanHint = "Scan with the phone's camera (on the same network), or open the link below.";
 
     /// <summary>Above Tailscale's QR code (later on 2026-10-14): <see cref="ScanHint"/> without "on the same network", which a tailnet is not. Pinned.</summary>
-    public const string TailscaleScanHint = "Scan with the phone's camera, or open the link below. It signs the browser in and leaves the address bar at once.";
+    public const string TailscaleScanHint = "Scan with the phone's camera, or open the link below.";
 
     /// <summary>What heads Tailscale's tab (later on 2026-10-14, the user's ask and wording). Pinned.</summary>
     public const string TailscaleNote = "Tailscale: works from any device on your tailnet, at home or away.";
@@ -569,7 +569,7 @@ public static class WebUiText
     }
 
     /// <summary>Under the link: what holding it means. Pinned.</summary>
-    public const string TokenWarning = "The code and the link hold the token: anyone who sees them can sign in. Alt+R makes a new one.";
+    public const string TokenWarning = "The code and the link hold the token: share them only with people you trust. Alt+R makes a new one.";
 
     /// <summary>The on/off button's key on <c>/webui</c>'s pane (2026-10-14, the user's ask: <c>📱 Web UI │ enabled │ lan │ …</c>).</summary>
     public const char EnabledKey = 'e';

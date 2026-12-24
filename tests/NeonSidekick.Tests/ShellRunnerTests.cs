@@ -158,6 +158,45 @@ public sealed class ShellRunnerTests : IDisposable
         Assert.Equal(0, await ExitAsync(clean));
     }
 
+    /// <summary>
+    /// A command reaches both PowerShells whole as readable text (2026-12-24, in base64's place): quotes, <c>$</c>, trailing backslashes, cmd's special
+    /// characters, line breaks, a here-string, a native program's quoted argument, other alphabets, and the longest one taken, each with its exit code.
+    /// Four at a time: a PowerShell start is most of a second.
+    /// </summary>
+    [WindowsFact]
+    public async Task PowerShell_TakesTheCommandAsText_WholeAndUnchanged_OnBothVersions()
+    {
+        string longest = new('x', ShellCommandLine.MaxCommandChars - 2);
+        (string Command, string[] Lines, int Exit)[] cases =
+        [
+            ("'a \"b\" c'", ["a \"b\" c"], 0),
+            ("$x = 5; \"v=$x `$y\"", ["v=5 $y"], 0),
+            (@"'C:\dir\'", [@"C:\dir\"], 0),
+            (@"'C:\dir\\""q""'", [@"C:\dir\\""q"""], 0),
+            ("'%PATH% & | < > ^'", ["%PATH% & | < > ^"], 0),
+            ("'one'\n'two'", ["one", "two"], 0),
+            ("@\"\nhe \"said\" $(1+1)\n\"@", ["he \"said\" 2"], 0),
+            ("'out'; exit 3", ["out"], 3),
+            ("cmd /c echo \"a b\" c", ["\"a b\" c"], 0),
+            ("'café 你'", ["café 你"], 0),
+            ("'-File x'", ["-File x"], 0),
+            ("'" + longest + "'", [longest], 0),
+        ];
+        var shells = new[] { ShellContainment.WindowsPowerShellPath(), _interpreters.Locate(ShellKind.PowerShell)! }.Distinct(StringComparer.OrdinalIgnoreCase);
+        var runs = shells.SelectMany(shell => cases.Select(c => (shell, c))).ToList();
+
+        await Parallel.ForEachAsync(runs, new ParallelOptions { MaxDegreeOfParallelism = 4 }, async (run, _) =>
+        {
+            using var session = _runner.Start(ShellCommandLine.For(ShellKind.PowerShell, run.c.Command, run.shell, _dir), "run_" + Guid.NewGuid().ToString("N")[..6]);
+            session.CloseInput();
+            Assert.Equal(run.c.Exit, await ExitAsync(session));
+            // Out-String cuts at 200 columns: the long line is checked put together.
+            var lines = session.Output.Lines();
+            Assert.DoesNotContain(lines, l => l.IsError);
+            Assert.Equal(string.Join("|", run.c.Lines), run.c.Lines[0].Length > 200 ? string.Concat(lines.Select(l => l.Text)) : string.Join("|", lines.Select(l => l.Text)));
+        });
+    }
+
     [Fact]
     public void NewId_IsThePrefixAndSixHex()
     {

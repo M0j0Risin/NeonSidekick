@@ -279,4 +279,29 @@ public partial class ScreenPaneTests
         Assert.True(pane.TryHitRightClickCopy(3, row + 2, out text, out _) && text == "long");   // its wrapped row
         Assert.Empty(pane.CopyTextsOfLastReply());
     }
+
+    /// <summary>
+    /// A click on a row's value copies as its ⧉ does (2026-12-24, the user's ask): every cell from the ⧉ to the value's last character, a path's single
+    /// blanks in, the columns after two blanks and the label before it out; a value cut with an ellipsis copies whole; an empty one leaves the ⧉ and
+    /// the cell after it.
+    /// </summary>
+    [Theory]
+    [InlineData("  ✓ git  ", @"C:\My Git\git.exe", "  exec  ran")]
+    [InlineData("  ✓ git  ", @"C:\My Git\git.exe", "")]
+    [InlineData("  ✓ python  ", @"C:\Us…\python.exe", "    exec  no")]
+    [InlineData("     ", "192.168.1.1 (router)", "")]
+    [InlineData("  a ", "", "  b")]
+    public void ARowsCopy_ItsValueCountsAsTheGlyphDoes(string label, string value, string after)
+    {
+        _cursorTop = 100;
+        using var pane = Pane();
+        pane.Show();
+        pane.Write(new WidthMarkup(_ => label + CodeFoldText.CopyGlyph + (value.Length > 0 ? " " : "") + value + after));
+        pane.MarkLastLineRowCopy("the whole");
+
+        int row = Enumerable.Range(60, 40).Single(y => Enumerable.Range(0, 40).Any(x => pane.TryHitCopyGlyph(x, y, out _, out _)));
+        var hits = Enumerable.Range(0, 40).Where(x => pane.TryHitCopyGlyph(x, row, out string text, out bool isRow) && isRow && text == "the whole").ToList();
+        int start = TextCells.Width(label);
+        Assert.Equal(Enumerable.Range(start, value.Length > 0 ? 2 + TextCells.Width(value) : 2), hits);
+    }
 }

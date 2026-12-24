@@ -23,18 +23,18 @@ public sealed class ShellCommandsTests : IDisposable
     // ── the parser ──
 
     /// <summary>
-    /// The doctor's Police row's value (2026-12-04, the user's pick): the mode's glyph and word, then each jurisdiction in force's glyph in the
-    /// checklist's order, one off left out; off alone with nothing checked; detective only where the watch runs.
+    /// The police's part of the doctor's first row (2026-12-04, the user's pick): the mode's glyph (its word until 2026-12-24), then each jurisdiction in force's glyph in the
+    /// checklist's order, one off left out; 🥷 alone with nothing checked; detective only where the watch runs.
     /// </summary>
     [Fact]
-    public void DoctorPolice_NamesTheModeAndTheGlyphsInForce()
+    public void DoctorPolice_IsTheModesGlyph_ThenTheGlyphsInForce()
     {
         PoliceJurisdiction[] all = Enum.GetValues<PoliceJurisdiction>();
-        Assert.Equal("👮 patrol · 🚧 🤐 📜 🛢️ 🏛️", ShellText.DoctorPolice(true, false, true, all));   // the checklist's order: strings second (2026-12-09)
-        Assert.Equal("👮 patrol · 🚧 🤐 📜 🏛️", ShellText.DoctorPolice(true, false, true, [.. all.Where(j => j != PoliceJurisdiction.Databases)]));
-        Assert.Equal("🕵️ detective · 🚧 🤐 📜 🛢️ 🏛️", ShellText.DoctorPolice(true, true, true, all));
-        Assert.Equal("👮 patrol · 🚧 🤐 📜 🛢️ 🏛️", ShellText.DoctorPolice(true, true, false, all));   // a Mac: no watch
-        Assert.Equal("🥷 off", ShellText.DoctorPolice(false, false, true, []));
+        Assert.Equal("👮 · 🚧 🤐 📜 🛢️ 🏛️", ShellText.DoctorPolice(true, false, true, all));   // the checklist's order: strings second (2026-12-09)
+        Assert.Equal("👮 · 🚧 🤐 📜 🏛️", ShellText.DoctorPolice(true, false, true, [.. all.Where(j => j != PoliceJurisdiction.Databases)]));
+        Assert.Equal("🕵️ · 🚧 🤐 📜 🛢️ 🏛️", ShellText.DoctorPolice(true, true, true, all));
+        Assert.Equal("👮 · 🚧 🤐 📜 🛢️ 🏛️", ShellText.DoctorPolice(true, true, false, all));   // a Mac: no watch
+        Assert.Equal("🥷", ShellText.DoctorPolice(false, false, true, []));
     }
 
     /// <summary>
@@ -84,6 +84,8 @@ public sealed class ShellCommandsTests : IDisposable
     [InlineData("policy Ask", ShellVerb.PolicySet, "ask")]
     [InlineData("police", ShellVerb.PoliceLand, "")]
     [InlineData("police off", ShellVerb.PoliceSet, "off")]
+    [InlineData("isolation hosts", ShellVerb.IsolationHostsLand, "")]   // 2026-12-24, with custom
+    [InlineData("isolation network custom", ShellVerb.IsolationNetworkSet, "custom")]   // read on every system; NeedsCustom tells a Mac's
     [InlineData("isolation readfolders", ShellVerb.ReadFoldersLand, "")]   // under isolation since 2026-12-20 (the user's ask)
     [InlineData(@"isolation readfolders C:\X", ShellVerb.ReadFolderAdd, @"C:\X")]   // the folder's case kept (2026-12-03, item #2)
     [InlineData(@"ISOLATION READFOLDERS c:\x", ShellVerb.ReadFolderAdd, @"c:\x")]
@@ -108,6 +110,7 @@ public sealed class ShellCommandsTests : IDisposable
     [InlineData("isolation readfolder", ShellText.IsolationUsage)]
     [InlineData("isolation network wifi", ShellText.IsolationNetworkUsage)]   // 2026-12-09 (Item #1)
     [InlineData("isolation networks", ShellText.IsolationUsage)]
+    [InlineData("isolation hosts 192.168.1.1", ShellText.IsolationUsage)]
     [InlineData("policy loose", ShellText.PolicyUsage)]
     [InlineData("police sometimes", ShellText.PoliceUsage)]
     [InlineData("police databases", ShellText.PoliceUsage)]   // the jurisdiction needs on or off (2026-12-04)
@@ -140,6 +143,12 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.False(ShellCommand.Parse(@"isolation readfolders C:\X").Reads);
         Assert.Equal(SettingsField.ShellIsolationReadFolders, ShellCommand.Parse("isolation readfolders").Field);
         Assert.Equal(SettingsField.ShellIsolationReadFolders, ShellCommand.Parse(@"isolation readfolders C:\X").Field);
+
+        Assert.Equal(SettingsField.ShellIsolationHosts, ShellCommand.Parse("isolation hosts").Field);
+        Assert.True(ShellCommand.Parse("isolation hosts").NeedsCustom);
+        Assert.True(ShellCommand.Parse("isolation network custom").NeedsCustom);
+        Assert.False(ShellCommand.Parse("isolation network lan").NeedsCustom);
+        Assert.False(ShellCommand.Parse("isolation network").NeedsCustom);
 
         Assert.True(ShellCommand.Parse("doctor").Reads);
         Assert.True(ShellCommand.Parse("check x").Reads);
@@ -526,55 +535,80 @@ public sealed class ShellCommandsTests : IDisposable
     }
 
     /// <summary>
-    /// Isolation and its network open the body (2026-12-04, the user's ask: a long working folder pushed them out of the heading): an
-    /// <c>Isolation</c> row whose label wears the toolbar's glyph, 🫧 on, 🦋 off, then a <c>Network</c> row while it is on, both at the status block's label
-    /// column and before the container.
+    /// One row opens the body (2026-12-04, the user's ask: a long working folder pushed it out of the heading; the police in it since 2026-12-24, the
+    /// user's ask): <c>🫧 Isolated</c> with the network's glyph, or <c>🦋 Unisolated</c> without, then the police's glyphs, at the status block's label
+    /// column, the container right under it.
     /// </summary>
     [Fact]
-    public void Doctor_Build_IsolationAndItsNetwork_OpenTheBody()
+    public void Doctor_Build_OneRowOfIsolationAndThePolice_OpensTheBody()
     {
         string indent = ShellText.ReportMargin;
-        int cells = ShellDoctor.StatusCells;   // the doctor's label column: the status block's since 2026-12-04 (its glyph labels made it the wider)
-        var on = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.Both,
-            Status(), "1 MB", null, null, [new ShellDoctorTool("powershell", null)], null, null)).Lines;
+        int cells = ShellDoctor.StatusCells;
+        Assert.Equal(15, cells);   // no column moved with the new labels
+        IReadOnlyList<ShellReportLine> Build(bool isolated, string? police) =>
+            ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, isolated, IsolationNetwork.Lan,
+                Status(), "1 MB", null, null, [new ShellDoctorTool("powershell", null)], null, null, Police: police)).Lines;
 
-        // One row (2026-12-04, the user's ask): the network joins it.
-        Assert.Equal(indent + NeonSidekick.UI.TextCells.Cell(ShellText.IsolationLabel(true), cells) + ShellText.DoctorIsolation(true, IsolationNetwork.Both), on[0].Plain);
-        Assert.EndsWith(ShellText.Separator + "🌉", on[0].Plain, StringComparison.Ordinal);
-        Assert.StartsWith(indent + ShellText.ContainerLabel, on[1].Plain, StringComparison.Ordinal);
-        Assert.DoesNotContain(on, line => line.Plain.TrimStart().StartsWith(ShellText.NetworkLabel, StringComparison.Ordinal));
+        string checks = ShellText.DoctorPolice(true, true, true, Enum.GetValues<PoliceJurisdiction>());
+        Assert.Equal(indent + "🫧 Isolated    🏡 · 🕵️ · 🚧 🤐 📜 🛢️ 🏛️", Build(true, checks)[0].Plain);
+        Assert.Equal(indent + "🦋 Unisolated  🕵️ · 🚧 🤐 📜 🛢️ 🏛️", Build(false, checks)[0].Plain);   // the network is the container's
+        Assert.Equal(indent + "🫧 Isolated    🏡 · 🥷", Build(true, ShellText.DoctorPolice(false, false, true, []))[0].Plain);
+        Assert.Equal(indent + "🦋 Unisolated  🥷", Build(false, ShellText.DoctorPolice(false, false, true, []))[0].Plain);
+        Assert.Equal(indent + "🫧 Isolated    🏡", Build(true, null)[0].Plain);
+        Assert.Equal(indent + "🦋 Unisolated", Build(false, null)[0].Plain);   // nothing to say: the label alone
 
-        // The network's glyphs alone (2026-12-04, the user's layout), as the Police row lists its jurisdiction's; both's one 🌉 (2026-12-09).
-        Assert.Equal("isolated · 🧱", ShellText.DoctorIsolation(true, IsolationNetwork.None));
-        Assert.Equal("isolated · 🌍", ShellText.DoctorIsolation(true, IsolationNetwork.Internet));
-        Assert.Equal("isolated · 🏡", ShellText.DoctorIsolation(true, IsolationNetwork.Lan));
-        Assert.Equal("isolated · 🌉", ShellText.DoctorIsolation(true, IsolationNetwork.Both));
+        // The container right under it, and no row of the network's or the police's own.
+        foreach (var lines in new[] { Build(true, checks), Build(false, checks), Build(false, null) })
+        {
+            Assert.StartsWith(indent + ShellText.ContainerLabel, lines[1].Plain, StringComparison.Ordinal);
+            Assert.DoesNotContain(lines, line => line.Plain.TrimStart().StartsWith(ShellText.NetworkLabel, StringComparison.Ordinal));
+        }
+
+        Assert.Equal(("🧱", "🌍", "🏡", "🌉"), (ShellText.DoctorIsolation(true, IsolationNetwork.None), ShellText.DoctorIsolation(true, IsolationNetwork.Internet),
+            ShellText.DoctorIsolation(true, IsolationNetwork.Lan), ShellText.DoctorIsolation(true, IsolationNetwork.Both)));
         // both wears one glyph, 🌉 (2026-12-09, Item #12), two cells as the others, so the picker's column is two cells.
         Assert.Equal("🌉 both", IsolationNetworks.Shown(IsolationNetwork.Both));
         Assert.Equal(2, NeonSidekick.UI.TextCells.Width("🌉"));
         Assert.Equal(2, IsolationNetworks.GlyphCells);
         Assert.All(IsolationNetworks.Names, name => Assert.Equal(2, NeonSidekick.UI.TextCells.Width(IsolationNetworks.Glyph(name)!)));
 
-        // The Police row right under it (2026-12-04, the user's pick: one row, glyphs), only when the facts carry it.
-        var policed = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.Both,
-            Status(), "1 MB", null, null, [new ShellDoctorTool("powershell", null)], null, null, Police: "👮 patrol · 🚧")).Lines;
-        Assert.Equal(indent + NeonSidekick.UI.TextCells.Cell(ShellText.PoliceLabel, cells) + "👮 patrol · 🚧", policed[1].Plain);
-        Assert.StartsWith(indent + ShellText.ContainerLabel, policed[2].Plain, StringComparison.Ordinal);
-        Assert.DoesNotContain(on, line => line.Plain.Contains(ShellText.PoliceLabel, StringComparison.Ordinal));
-        Assert.Equal("unisolated", ShellText.DoctorIsolation(false, IsolationNetwork.Both));
-
-        var off = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, false, IsolationNetwork.Both,
-            Status(), "1 MB", null, null, [new ShellDoctorTool("powershell", null)], null, ShellText.DoctorProbesSkipped)).Lines;
-        Assert.Equal(indent + NeonSidekick.UI.TextCells.Cell(ShellText.IsolationLabel(false), cells) + "unisolated", off[0].Plain);
-
-        // The label wears the state (2026-12-23, the user's ask: 🫧 is isolation's only glyph), the same width either way.
-        Assert.Equal(("🫧 Isolation", "🦋 Isolation"), (ShellText.IsolationLabel(true), ShellText.IsolationLabel(false)));
-        Assert.Equal(NeonSidekick.UI.TextCells.Width(ShellText.IsolationLabel(true)), NeonSidekick.UI.TextCells.Width(ShellText.IsolationLabel(false)));
-        Assert.StartsWith(indent + ShellText.ContainerLabel, off[1].Plain, StringComparison.Ordinal);
-        Assert.DoesNotContain(off, line => line.Plain.Contains(ShellText.NetworkLabel, StringComparison.Ordinal));
-
         Assert.Equal(2, NeonSidekick.UI.TextCells.Width(ShellText.IsolationOffGlyph));
         Assert.Equal(2, NeonSidekick.UI.TextCells.Width(NeonSidekick.UI.ScreenPane.IsolationGlyph));
+    }
+
+    /// <summary><c>custom</c>'s hosts have a row right under the first (2026-12-24), where the user looks to see whether the firewall holds.</summary>
+    [Fact]
+    public void Doctor_Build_CustomsHosts_AreTheSecondRow()
+    {
+        string state = ShellText.HostsValue(3, ShellText.FirewallShort(FirewallState.RulesDiffer));
+        var lines = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.Custom,
+            Status(), "1 MB", null, null, [new ShellDoctorTool("powershell", null)], null, null, Hosts: state)).Lines;
+
+        Assert.Equal("3 hosts · firewall rules out of date", state);
+        Assert.Equal(ShellText.ReportMargin + "🫧 Isolated    🚦", lines[0].Plain);
+        Assert.Equal(ShellText.ReportMargin + "🚦 Hosts       " + state, lines[1].Plain);
+        Assert.StartsWith(ShellText.ReportMargin + ShellText.ContainerLabel, lines[2].Plain, StringComparison.Ordinal);
+        Assert.Equal(("(none)", "1 host"), (ShellText.HostsValue(0, "x"), ShellText.HostsValue(1, null)));
+    }
+
+    /// <summary>The container of the modes not in use is a line of its own (2026-12-24), and either one can be purged while no other copy holds one.</summary>
+    [Fact]
+    public void StatusLines_TheOtherContainer_HasALine_AndCanBePurged()
+    {
+        var other = new ShellIsolationStatus(ShellContainer.NamePrefix + "other", null, [], []);
+        foreach (var status in new[] { Status(others: false) with { Other = other }, ShellIsolationStatus.None with { Other = other } })
+        {
+            var on = ShellDoctor.StatusLines(status, "1 MB", isolationOn: true, copyGlyphs: true);
+            var line = Assert.Single(on, l => l.Plain.Contains(ShellText.OtherContainerLabel, StringComparison.Ordinal));
+            Assert.Equal(other.ContainerName, line.Copy);
+            Assert.DoesNotContain(on, l => l.Plain.Contains(ShellText.PurgeLabel, StringComparison.Ordinal));
+            Assert.Single(ShellDoctor.StatusLines(status, "1 MB", isolationOn: false, copyGlyphs: true), l => l.Plain.Contains(ShellText.PurgeLabel, StringComparison.Ordinal));
+            Assert.True(new ShellIsolationView(status, isolationOn: false, IsolationNetwork.Custom).CanPurge);
+        }
+
+        var held = ShellIsolationStatus.None with { Other = other with { Holders = [new ShellStatusHolder(7, Self: false)] } };
+        Assert.False(new ShellIsolationView(held, isolationOn: false, IsolationNetwork.Custom).CanPurge);
+        Assert.DoesNotContain(ShellDoctor.StatusLines(held, null, isolationOn: false, copyGlyphs: true), l => l.Plain.Contains(ShellText.PurgeLabel, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -751,7 +785,7 @@ public sealed class ShellCommandsTests : IDisposable
         }
 
         // A row that copies nothing starts in the ⧉ column (2026-12-04, the user's pick: "all flush"; under the paths' text until then): npm's
-        // "not found", the probe's detail, the Isolation row's words and a holder's pid.
+        // "not found", the probe's detail, the first row's glyphs and a holder's pid.
         int glyphColumn = GlyphColumn(Drawn(pathRows[0], width));
         int pathColumn = glyphColumn + 2;
         int StartOf(string drawn, string text) => NeonSidekick.UI.TextCells.Width(drawn[..drawn.IndexOf(text, StringComparison.Ordinal)]);
@@ -759,7 +793,7 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(glyphColumn, StartOf(npm, ShellText.DoctorNotFound));
         string probe = Drawn(report.Lines.Single(line => line.Plain.Contains("refused", StringComparison.Ordinal)), width);
         Assert.Equal(glyphColumn, StartOf(probe, "refused"));
-        Assert.Equal(glyphColumn, StartOf(Drawn(report.Lines[0], width), ShellText.IsolatedWord));
+        Assert.Equal(glyphColumn, StartOf(Drawn(report.Lines[0], width), IsolationNetworks.Glyph(IsolationNetworks.Name(IsolationNetwork.None))!));
         string holder = Drawn(report.Lines.Single(line => line.Plain.Contains(ShellText.HolderPid(7), StringComparison.Ordinal)), width);
         Assert.Equal(glyphColumn, StartOf(holder, ShellText.HolderPid(7)));
 
@@ -1601,6 +1635,19 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync(@"isolation readfolders C:\X", Inputs(NoBackendHost with { Windows = true }), CancellationToken.None));   // Windows named (2026-12-15, the Mac pass): off Windows the Mac's notice comes first, backend or not
         Assert.Equal(["[notice] " + ShellText.ReadFoldersMacNotice], await SidekickApp.HeadlessShellLinesAsync("isolation readfolders", Inputs(MacHost), CancellationToken.None));
         Assert.Equal(["[notice] " + ShellText.ReadFoldersMacNotice], await SidekickApp.HeadlessShellLinesAsync("isolation readfolders /x", Inputs(MacHost), CancellationToken.None));
+    }
+
+    /// <summary><c>custom</c> and its hosts (2026-12-24): a Mac says they aren't there; Windows points at the interactive screen, as the siblings do.</summary>
+    [Fact]
+    public async Task Headless_Custom_IsNotThereOnAMac()
+    {
+        foreach (string args in new[] { "isolation network custom", "isolation hosts" })
+        {
+            Assert.Equal(["[error] " + ShellText.IsolationCustomNotHere], await SidekickApp.HeadlessShellLinesAsync(args, Inputs(MacHost), CancellationToken.None));
+        }
+
+        Assert.Equal(["[error] " + ShellText.HeadlessNetworkError], await SidekickApp.HeadlessShellLinesAsync("isolation network custom", Inputs(WindowsHost), CancellationToken.None));
+        Assert.Equal(["[error] " + ShellText.HeadlessPaneError], await SidekickApp.HeadlessShellLinesAsync("isolation hosts", Inputs(WindowsHost), CancellationToken.None));
     }
 
     /// <summary>Headless detective names the watch's variable (2026-12-03, the review's #14), and says it isn't there where the watch can't run.</summary>

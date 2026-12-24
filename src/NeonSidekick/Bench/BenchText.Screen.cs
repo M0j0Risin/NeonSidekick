@@ -84,7 +84,7 @@ public static partial class BenchText
                     + (context.ContextWindowTokens is null ? " " + WindowUnknownNote : ""),
                 BenchCategory.WindowCapacity => context.ContextWindowTokens is null
                     ? SaturationSkippedSize
-                    : "~" + Thousands(ContextBudget.SaturationPromptEstimate(context.SaturationUnits)),
+                    : "~" + Thousands(ContextBudget.SaturationPromptEstimate(context.SaturationUnits, context.TokensPerUnit)),
                 _ => null,
             };
             lines.Add(new GroupLine(GroupName(group.Key), string.Join(LevelSeparator, ids), size));

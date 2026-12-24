@@ -1265,6 +1265,7 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.SkillEditor,   // 2026-11-30, skill_editor's switch on /tools › Core › Skills
                 SettingsField.ShellIsolation,   // the opt-in isolation and its two rows
                 SettingsField.ShellIsolationNetwork,
+                SettingsField.ShellIsolationHosts,   // 2026-12-24, what custom opens
                 SettingsField.ShellIsolationReadFolders,
                 SettingsField.EmbeddedKvCache,
                 SettingsField.EmbeddedWarmup,
@@ -1652,7 +1653,7 @@ public partial class SettingsMenuTests : IDisposable
         // The shell rows (2026-09-21): the Shell tab (between Git and Web that day, between Files and Ask since later on) — the policy (the group's switch, a picker), the allowed list, the default shell (a picker), then the three typed caps,
         // the languages and their timeout (the tool bridge's toggle and its tool-call cap below them from later that day until 2026-10-23); none a reconnect. The outside-paths police (2026-09-22) sits third, under the list it guards beside.
         // Shell › Prefer native tools (2026-09-26) sits under the police, the other guard in front of the gate; the forbidden strings (2026-10-03) between them, the police's own list.
-        Assert.Equal(new[] { SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceJurisdiction, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds }, ToolsMenuTests.TabFields(ToolsText.ShellTabTitle));
+        Assert.Equal(new[] { SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceJurisdiction, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationHosts, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds }, ToolsMenuTests.TabFields(ToolsText.ShellTabTitle));
         Assert.Equal("Police", SettingsMenu.FieldName(SettingsField.ShellPolice));
         Assert.False(SettingsMenu.IsToggle(SettingsField.ShellPolice));   // a picker since 2026-12-02: off, on, strict
         Assert.False(SettingsMenu.IsLlmField(SettingsField.ShellPolice));
@@ -1679,7 +1680,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.ShellPreferNative, data, _settings.ProfileDirectory));
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.ShellPreferNative, new AppSettingsData { ShellPreferNative = false }, _settings.ProfileDirectory));
         Assert.Equal([SettingsField.ShellIsolation, SettingsField.ShellPreferNative], ToolsMenuTests.TabFields(ToolsText.ShellTabTitle).Where(SettingsMenu.IsToggle));   // the police a picker since 2026-12-02 (off, on, watch)
-        Assert.Equal([SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationReadFolders], ToolsMenuTests.TabFields(ToolsText.ShellTabTitle).Where(SettingsMenu.RefusedMidTurn));   // only the isolation rows (2026-11-30): a foreground isolated command isn't cut off under a reply
+        Assert.Equal([SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationHosts, SettingsField.ShellIsolationReadFolders], ToolsMenuTests.TabFields(ToolsText.ShellTabTitle).Where(SettingsMenu.RefusedMidTurn));   // only the isolation rows (2026-11-30): a foreground isolated command isn't cut off under a reply
         Assert.Equal("ask", SettingsMenu.FieldValue(SettingsField.ShellCommandPolicy, data, _settings.ProfileDirectory));
         Assert.Equal("(none)", SettingsMenu.FieldValue(SettingsField.ShellCommandAllowed, data, _settings.ProfileDirectory));
         Assert.Equal("1 prefix", SettingsMenu.FieldValue(SettingsField.ShellCommandAllowed, new AppSettingsData { ShellCommandAllowed = ["git push"] }, _settings.ProfileDirectory));
@@ -4220,7 +4221,7 @@ public partial class SettingsMenuTests : IDisposable
                 || SettingsMenu.IsWebUiField(field)   // the Web UI's rows (2026-10-14): a reply's hand-over would drop the restart
                 || field == SettingsField.WebUiVoice   // it loads or drops the voice models (2026-11-13, the webui-voice plan)
                 || field == SettingsField.WebUiChatControls   // so does the Chat tab's row (2026-11-14, the review's #43)
-                || field is SettingsField.ShellIsolation or SettingsField.ShellIsolationNetwork or SettingsField.ShellIsolationReadFolders;   // 2026-11-30: a running isolated command keeps its grants
+                || field is SettingsField.ShellIsolation or SettingsField.ShellIsolationNetwork or SettingsField.ShellIsolationHosts or SettingsField.ShellIsolationReadFolders;   // 2026-11-30: a running isolated command keeps its grants
             Assert.Equal(expected, SettingsMenu.RefusedMidTurn(field));
         }
 

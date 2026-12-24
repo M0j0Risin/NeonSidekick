@@ -71,7 +71,24 @@ internal static class ShellReports
         }
 
         string profile = inputs.ProfileDirectory;
-        return await Task.Run(() => container.Status(profile), cancellationToken).ConfigureAwait(false);
+        bool custom = IsolationNetworks.Resolve(inputs.Effective, inputs.Host.Windows) == IsolationNetwork.Custom;   // its own container (2026-12-24)
+        return await Task.Run(() => container.Status(profile, custom), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <c>custom</c>'s hosts and whether the firewall holds the shell to them (2026-12-24), for the doctor's row while isolated; null in every other
+    /// mode. Read off the caller's thread.
+    /// </summary>
+    private static async Task<string?> HostsAsync(ShellReportInputs inputs, CancellationToken cancellationToken)
+    {
+        if (!inputs.Effective.ShellIsolation || !inputs.Host.Windows || IsolationNetworks.Resolve(inputs.Effective, windows: true) != IsolationNetwork.Custom)
+        {
+            return null;
+        }
+
+        var (hosts, problem) = IsolationHosts.Read(inputs.Effective.ShellIsolationHosts);
+        return problem ?? ShellText.HostsValue(hosts.Count, hosts.Count == 0 ? null : ShellText.FirewallShort(
+            inputs.Container is { } container ? await Task.Run(() => container.RulesState(inputs.ProfileDirectory, hosts), cancellationToken).ConfigureAwait(false) : FirewallState.Unreadable));
     }
 
     /// <summary>
@@ -166,13 +183,14 @@ internal static class ShellReports
             }
         }
 
-        return ShellDoctor.Build(new ShellDoctorFacts(ShellKinds.Name(kind), root, host.Windows, effective.ShellIsolation, IsolationNetworks.Resolve(effective),
+        return ShellDoctor.Build(new ShellDoctorFacts(ShellKinds.Name(kind), root, host.Windows, effective.ShellIsolation, IsolationNetworks.Resolve(effective, host.Windows),
             status, size, folderReason, judged.Unavailable, checkedTools, probes?.Lines, skipped,
             probes?.InsideWrote ?? unisolatedInside?.Wrote, probes?.InsideNotRun ?? unisolatedInside?.NotRun, probes?.InsideFile ?? unisolatedInside?.File, probes?.Outside,
             CommandsRun: !ShellContainment.Holds(effective),   // the try hint's condition (2026-12-04): Shell policy isn't off
             Police: ShellText.DoctorPolice(effective.ShellPolice, effective.ShellPoliceWatch, host.Backends.HasFlag(ShellBackends.Watch),
                 [.. Enum.GetValues<PoliceJurisdiction>().Where(which => ShellPoliceChecks.Covers(effective, which))]),
-            InsideDeleted: probes?.InsideDeleted ?? unisolatedInside?.Deleted),
+            InsideDeleted: probes?.InsideDeleted ?? unisolatedInside?.Deleted,
+            Hosts: await HostsAsync(inputs, cancellationToken).ConfigureAwait(false)),
             inputs.CopyGlyphs);
     }
 
@@ -209,8 +227,8 @@ internal static class ShellReports
         return await spinner.RunAsync(ShellText.ProbingLabel, async () =>
         {
             var probes = await ShellDoctor.ProbeAsync(inputs.Runner, Launch, root, host.UserFolder, host.Windows, host.FileExists, cancellationToken,
-                host.Windows ? await ShellDoctor.NetTargetsAsync(IsolationNetworks.Resolve(isolated), cancellationToken).ConfigureAwait(false)
-                    : await ShellDoctor.MacNetTargetsAsync(IsolationNetworks.Resolve(isolated), cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
+                host.Windows ? await ShellDoctor.NetTargetsAsync(IsolationNetworks.Resolve(isolated, windows: true), cancellationToken, containment.Isolation?.Hosts).ConfigureAwait(false)
+                    : await ShellDoctor.MacNetTargetsAsync(IsolationNetworks.Resolve(isolated, windows: false), cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
             var started = await ShellDoctor.ProbeToolsAsync(inputs.Runner, Launch, tools, host.Windows, ShellDoctor.ToolProbeTimeout, cancellationToken).ConfigureAwait(false);
             return (probes, started);
         }).ConfigureAwait(false);
