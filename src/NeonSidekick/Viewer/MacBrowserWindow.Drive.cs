@@ -15,6 +15,11 @@ namespace NeonSidekick.Viewer;
 internal sealed partial class MacBrowserWindow
 {
     private MacDrive? _drive;
+
+    // When the model has driven, for what it reads of the page (2026-12-24, as BrowserRecord keeps them on Windows).
+    private readonly DriveSpans _spans = new();
+
+    private static long NowMilliseconds => TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds();
     private int _modelDepth;
 
     /// <summary>The page the last drive ended on (2026-12-10, review #57).</summary>
@@ -63,6 +68,7 @@ internal sealed partial class MacBrowserWindow
 
                 run = new MacDrive(gate);
                 _drive = run;
+                _spans.Start(NowMilliseconds);
                 RecordErrors();
             }
 
@@ -87,6 +93,7 @@ internal sealed partial class MacBrowserWindow
 
     public void EndDrive() => Post(() =>
     {
+        _spans.Stop(NowMilliseconds);
         _stoppedAt = Source;
         _drive = null;
         _jobs.Driven = false;
@@ -118,6 +125,7 @@ internal sealed partial class MacBrowserWindow
         _modelDepth = 0;
         _keptPage = Source ?? "";
         _stoppedAt = Source;
+        _spans.Clear();   // the page is the user's: what it did while the model had it goes too, as on Windows
         _drive = null;
         _jobs.Driven = false;
         ShowTitle();
@@ -134,6 +142,7 @@ internal sealed partial class MacBrowserWindow
             DriveStopped?.Invoke(BrowserDriveStop.Closed);
         }
 
+        _spans.Clear();
         _drive = null;   // the drive goes with the window (2026-12-09)
     }
 
@@ -303,6 +312,9 @@ internal sealed partial class MacBrowserWindow
 
         return done.Task;
     }
+
+    /// <summary>What the page did while the model had it (<see cref="BrowserScripts.Record"/>).</summary>
+    public Task<string?> DriveRecordAsync() => DriveEvaluateAsync(BrowserScripts.Record(_spans.All));
 
     public Task<BrowserShot?> DriveScreenshotAsync(int maxWidth)
     {
@@ -642,7 +654,7 @@ internal sealed class MacBrowserDriver : IBrowserDriver
     public bool Bodies => false;
 
     public async Task<BrowserRecordView?> RecordAsync(bool uncaught, CancellationToken cancellationToken) =>
-        Web.BrowserElements.ParseRecord(await EvaluateAsync(BrowserScripts.Record(), cancellationToken).ConfigureAwait(false));
+        Live() is { } window ? Web.BrowserElements.ParseRecord(await Waited(window.DriveRecordAsync(), cancellationToken).ConfigureAwait(false)) : null;
 
     public Task<BrowserBody?> BodyAsync(int request, CancellationToken cancellationToken) => Task.FromResult<BrowserBody?>(BrowserBody.None(BrowserBodyMiss.Nothing));
 

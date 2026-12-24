@@ -99,20 +99,42 @@ public static partial class ToolRedaction
     }
 
     /// <summary>
-    /// A web page's data (2026-12-23, <c>browser_response</c> and <c>browser_fetch</c>): <see cref="Prose"/>, and every JSON field of a secret's name
-    /// (<see cref="IsSecretName"/>, but for the words that only look like one: an author, a keyboard) whose value is text or a number. Best-effort.
+    /// A web page's data (2026-12-23, <c>browser_response</c> and <c>browser_fetch</c>): every JSON field of a secret's name (<see cref="IsSecretName"/>,
+    /// but for the words that only look like one: an author, a keyboard, a list's <c>key</c>) whose value is text, a number or a list of them, JSON held
+    /// in a string included; the query fields <see cref="Address"/> hides, in every address of the text; and <see cref="Prose"/>. The fields go first
+    /// (2026-12-24, the review's #20): <see cref="Prose"/> ends a value at its first quote, an escaped one too, so the rest of a password stayed.
+    /// Best-effort.
     /// </summary>
     public static string Data(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return JsonField().Replace(Prose(text), m => SoundsSecret(m.Groups["name"].Value) ? m.Groups["head"].Value + "\"" + Placeholder + "\"" : m.Value);
+        string result = JsonField().Replace(text, m => Field(m, "\""));
+        result = NestedField().Replace(result, m => Field(m, "\\\""));
+        result = TextUrl().Replace(result, m => TextQueryField().Replace(m.Value, Query));
+        return Prose(result);
     }
+
+    // A JSON field as it may be shown: its text and numbers hidden when its name sounds like a secret's, the quotes as the text around it writes them.
+    private static string Field(Match field, string quote)
+    {
+        string name = HarmlessFields().Replace(field.Groups["name"].Value, "");
+        if (!SoundsSecret(name))
+        {
+            return field.Value;
+        }
+
+        bool counts = !SoundsSecret(TokenCount().Replace(name, ""));   // "prompt_tokens": 1204
+        return field.Groups["head"].Value + JsonScalar().Replace(field.Groups["value"].Value, m => counts && m.Value[0] is '-' or (>= '0' and <= '9') ? m.Value : quote + Placeholder + quote);
+    }
+
+    private static string Query(Match field) =>
+        SoundsSecret(field.Groups["name"].Value) || field.Groups["name"].Value is "sig" or "code" ? field.Groups["head"].Value + Placeholder : field.Value;
 
     /// <summary>A web address as it may be shown: its password hidden, and the value of every query field of a secret's name.</summary>
     public static string Address(string url)
     {
         ArgumentNullException.ThrowIfNull(url);
-        return QueryField().Replace(Url(url), m => SoundsSecret(m.Groups["name"].Value) || m.Groups["name"].Value is "sig" or "code" ? m.Groups["head"].Value + Placeholder : m.Value);
+        return QueryField().Replace(Url(url), Query);
     }
 
     private static bool SoundsSecret(string name) => IsSecretName(HarmlessWords().Replace(name, ""));
@@ -120,11 +142,45 @@ public static partial class ToolRedaction
     [GeneratedRegex(@"pass|pwd|secret|token|key|credential|auth|cert|private", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SecretWords();
 
-    [GeneratedRegex(@"authors?(?![a-z])|keyboards?|keywords?|passengers?|passages?|compass|certain|monkeys?|passed", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // An author's name, id and dates pass (authorName, authored_at; the case told apart, 2026-12-24, the review's #4), an authorization or an authority doesn't.
+    [GeneratedRegex(@"author(?:s|ed)?(?-i:(?![a-z]|(?<=[A-Z])[A-Z]))|keyboards?|keywords?|passengers?|passages?|compass|certain|monkeys?|passed", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex HarmlessWords();
 
-    [GeneratedRegex(@"(?<head>""(?<name>[^""\\]{1,100})""\s*:\s*)(?:""(?:[^""\\]|\\.)*""|-?[0-9][0-9.eE+\-]*)", RegexOptions.CultureInvariant)]
+    // What else is no secret as a JSON field's name (2026-12-24, the review's #5), though it may be one in an address (?key=): a list item's key, a
+    // table's, a page's token.
+    [GeneratedRegex(@"^keys?$|(?:primary|sort|foreign|cache)[_\- ]?keys?$|page[_\-]?tokens?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex HarmlessFields();
+
+    [GeneratedRegex(@"tokens$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TokenCount();
+
+    // JSON's text (to the end of a body that was cut inside one) and numbers, and a list of them, one list deep in another. Atomic: a body can be
+    // two million characters.
+    private const string JsonText = @"""(?>(?:[^""\\]|\\.)*)(?:""|\\?\z)";
+    private const string JsonNumber = @"-?[0-9][0-9.eE+\-]*";
+    private const string JsonItems = @"[^\[\]{}""]|" + JsonText;
+
+    [GeneratedRegex(@"(?<head>""(?<name>[^""\\]{1,100})""\s*:\s*)(?<value>" + JsonText + "|" + JsonNumber
+        + @"|\[(?>(?:" + JsonItems + @"|\[(?>(?:" + JsonItems + @")*)(?:\]|\z))*)(?:\]|\z))", RegexOptions.CultureInvariant)]
     private static partial Regex JsonField();
+
+    // The same in JSON a string holds (\"password\":\"x\"), where a quote inside the text is \\\".
+    private const string NestedText = @"\\""(?>(?:[^""\\]|\\[^""\\]|\\\\(?:\\.|[^\\]))*)(?:\\""|\\*\z)";
+
+    [GeneratedRegex(@"(?<head>\\""(?<name>[^""\\]{1,100})\\""\s*:\s*)(?<value>" + NestedText + "|" + JsonNumber
+        + @"|\[(?>(?:[^\[\]{}""\\]|" + NestedText + @")*)(?:\]|\z))", RegexOptions.CultureInvariant)]
+    private static partial Regex NestedField();
+
+    [GeneratedRegex(NestedText + "|" + JsonText + "|" + JsonNumber, RegexOptions.CultureInvariant)]
+    private static partial Regex JsonScalar();
+
+    // An address inside a text, JSON's https:\/\/ too: to a blank, a quote or an angle bracket.
+    [GeneratedRegex(@"\bhttps?:(?://|\\/\\/)(?>(?:[^\s""'<>\\]|\\(?![""'\s]))+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TextUrl();
+
+    // QueryField where a script may have written & as \u0026.
+    [GeneratedRegex(@"(?<head>(?:[?&#;]|\\u0026)(?<name>[^=&#?;\\]{1,100})=)(?>(?:[^&#;\\]|\\(?!u0026))*)", RegexOptions.CultureInvariant)]
+    private static partial Regex TextQueryField();
 
     [GeneratedRegex(@"(?<head>[?&#;](?<name>[^=&#?;]{1,100})=)[^&#;]*", RegexOptions.CultureInvariant)]
     private static partial Regex QueryField();
@@ -185,8 +241,9 @@ public static partial class ToolRedaction
     private const string SecretKey = @"(?:password|passwd|pwd|pass|secret|client[_\-]?secret|api[_\-]?key|access[_\-]?key|account[_\-]?key|shared[_\-]?access[_\-]?key|private[_\-]?key|sig"
         + @"|token(?=[""']?\s*=)|(?:access|auth|refresh|id|bearer|session|sas|api)[_\-]?token)";   // a bare token only before = ("Elevated Token: Yes" is a Security event's own words)
 
-    // A key, perhaps in quotes (JSON's "password": "x"), then = or :, then its value (C5: the quote after the key missed the rule).
-    [GeneratedRegex(@"(?<head>(?<![\w\-$/])" + SecretKey + @"[""']?\s*[=:]\s*)" + Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // A key, perhaps in quotes (JSON's "password": "x"), then = or :, then its value (C5: the quote after the key missed the rule). One already hidden
+    // keeps its quotes, and its list's brackets (2026-12-24: Data's fields go first).
+    [GeneratedRegex(@"(?<head>(?<![\w\-$/])" + SecretKey + @"[""']?\s*[=:]\s*)(?![\[\s]*""<redacted>"")" + Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex KeyValue();
 
     // An XML element of a secret key's name: <Password>x</Password> (C5).

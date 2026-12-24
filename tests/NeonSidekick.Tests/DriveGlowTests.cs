@@ -97,6 +97,25 @@ public sealed class DriveGlowTests
     }
 
     /// <summary>A fraction of the page's visible part in pixels: the zoom and the DPI both in, a scrollbar left out, a side past the edge kept past it.</summary>
+    /// <summary>A mark with nothing to ring lights no ring that already went (2026-12-24, the review's #26); one still held is let go.</summary>
+    [Fact]
+    public void AMarkWithNoPlace_LeavesAFadedRingAsItWas()
+    {
+        var glow = new DriveGlow(_time);
+        glow.Switch(true);
+        glow.Take(new BrowserMark(BrowserMarkKind.Act, Middle));
+        _time.Advance(DriveGlow.RingOut * 2);
+        glow.Take(new BrowserMark(BrowserMarkKind.Act));
+        Assert.Equal(0, glow.RingLevel);
+
+        glow.Take(new BrowserMark(BrowserMarkKind.Hold, Middle));
+        _time.Advance(TimeSpan.FromMinutes(1));
+        glow.Take(new BrowserMark(BrowserMarkKind.Act));
+        Assert.Equal(1, glow.RingLevel, 3);
+        _time.Advance(DriveGlow.RingOut);
+        Assert.Equal(0, glow.RingLevel);
+    }
+
     [Fact]
     public void Map_TakesTheZoomTheDpiAndTheScrollbar()
     {

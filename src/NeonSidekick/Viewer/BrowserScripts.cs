@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace NeonSidekick.Viewer;
@@ -299,25 +300,44 @@ public static class BrowserScripts
     public static string Html() => Build(HtmlBody, _ => { });
 
     /// <summary>On a Mac: the page's uncaught errors kept from here on, in the app's own world (2026-12-23, Item #10). Run again, it changes nothing.</summary>
+    /// <remarks>
+    /// Each error with its time, and the page's list of request timings made longer (2026-12-24, the review's #7: a browser keeps 250 and drops the
+    /// later ones without a word), a full one noted.
+    /// </remarks>
     public static string RecordErrors() => """
         (() => {
           if (globalThis.__neonErrors) return 'on';
           const kept = globalThis.__neonErrors = [];
-          const keep = (t, u, l) => { kept.push({ t: String(t || '').slice(0, 2000), u: String(u || '').slice(0, 2000), l: l || 0 }); if (kept.length > 200) kept.shift(); };
+          const keep = (t, u, l) => { kept.push({ t: String(t || '').slice(0, 2000), u: String(u || '').slice(0, 2000), l: l || 0, w: Date.now() }); if (kept.length > 200) kept.shift(); };
           window.addEventListener('error', e => { if (e instanceof ErrorEvent) keep(e.message, e.filename, e.lineno); }, true);
           window.addEventListener('unhandledrejection', e => { const r = e.reason; keep('Unhandled rejection: ' + (r && r.message ? r.message : r), '', 0); });
+          performance.addEventListener('resourcetimingbufferfull', () => { globalThis.__neonTimingsFull = true; });
+          performance.setResourceTimingBufferSize(__TIMINGS__);
           return 'on';
         })()
-        """;
+        """.Replace("__TIMINGS__", Timings.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
 
-    /// <summary>On a Mac: those errors, and the requests the page's timings know (address, status, size, kind).</summary>
-    public static string Record() => """
-        (() => {
-          const row = e => ({ u: String(e.name).slice(0, 2000), s: e.responseStatus || 0, z: e.transferSize || 0, k: e.initiatorType || '' });
-          const nav = performance.getEntriesByType('navigation'), all = performance.getEntriesByType('resource');
-          return JSON.stringify({ e: globalThis.__neonErrors || [], r: [...nav, ...all].filter(e => !String(e.name).startsWith('data:')).slice(-200).map(row), d: all.length > 199 });
-        })()
-        """;
+    /// <summary>The request timings a driven page keeps (<see cref="RecordErrors"/>).</summary>
+    public const int Timings = 5_000;
+
+    /// <summary>
+    /// On a Mac: those errors, and the requests the page's timings know (address, status, size, kind), only those of the model's
+    /// <paramref name="spans"/> (2026-12-24, the review's #10: what the user did on the page between drives was given too).
+    /// </summary>
+    public static string Record(IReadOnlyList<(long From, long To)> spans)
+    {
+        ArgumentNullException.ThrowIfNull(spans);
+        string json = "[" + string.Join(',', spans.Select(s => string.Create(CultureInfo.InvariantCulture, $"[{s.From},{s.To}]"))) + "]";
+        return """
+            (() => {
+              const spans = __SPANS__, ours = at => spans.some(s => at >= s[0] && at <= s[1]);
+              const row = e => ({ u: String(e.name).slice(0, 2000), s: e.responseStatus || 0, z: e.transferSize || 0, k: e.initiatorType || '' });
+              const all = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]
+                .filter(e => ours(Math.round(performance.timeOrigin + e.startTime)) && !String(e.name).startsWith('data:'));
+              return JSON.stringify({ e: (globalThis.__neonErrors || []).filter(e => ours(e.w)), r: all.slice(-200).map(row), d: all.length > 200, f: !!globalThis.__neonTimingsFull });
+            })()
+            """.Replace("__SPANS__", json, StringComparison.Ordinal);
+    }
 
     /// <summary>The longest a read of <see cref="FetchStart"/> waits for the site.</summary>
     public const int FetchMilliseconds = 30_000;

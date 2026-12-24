@@ -191,6 +191,7 @@ public sealed class LiveBrowserDriveTests
             Act = (_, _, _) => Task.FromResult<string?>(null),
             Secret = (_, _, _, _) => Task.FromResult<string?>(null),
             Fetch = (_, _, _) => Task.FromResult<string?>(null),
+            Response = (_, _) => Task.FromResult<string?>(null),
             OverKept = (_, _, _) => Task.FromResult<string?>(null),
             SaveShot = (_, _) => Task.FromResult<Files.ImageAttachment?>(null),
             Unavailable = () => null,

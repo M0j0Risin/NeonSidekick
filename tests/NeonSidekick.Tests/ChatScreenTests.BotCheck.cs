@@ -98,6 +98,28 @@ public partial class ChatScreenTests
         Assert.All(WebResults(), r => Assert.EndsWith("; the Browser window got HTTP 403 too, with no check to solve)", NeonSidekick.Llm.Tools.UntrustedText.WithoutNote(r!)));
     }
 
+    /// <summary>
+    /// A check over a page the user took over asks about that page first, automatic or not (2026-12-24, the review's #22): a no ends the check, its
+    /// site asked about again at the next call; a yes lets the page go and the window opens.
+    /// </summary>
+    [Fact]
+    public async Task BotCheck_OverAPageTheUserKeeps_AsksFirst_AndANoIsNotTheSites()
+    {
+        (string, Dictionary<string, object?>) fetch = (WebFetchTool.ToolName, new() { [WebFetchTool.UrlArgument] = PublicPage });
+        var (_, driver) = BrowserControlFixture(OpenLinksIn.DefaultBrowser, [[Keys.Escape], SayYes], ["read it"], "Read.", fetch, fetch);
+        _http.Map(PublicPage, HttpStatusCode.Forbidden, Gated, "text/html");
+        _settings.Update(d => d.WebBrowserBotcheckWindow = "automatic");
+        driver.KeptPage = PublicPage;
+
+        string output = await RunAsync();
+
+        Assert.Contains("over the page you took over", output, StringComparison.Ordinal);
+        Assert.Single(_browserWindow!.Solves);
+        Assert.Null(driver.KeptPage);
+        Assert.EndsWith("; the user declined to solve it in the Browser window)", NeonSidekick.Llm.Tools.UntrustedText.WithoutNote(WebResults()[0]!));
+        Assert.Contains(", browser window)", WebResults()[1]!, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task BotCheck_Automatic_NoAsk_TheWaitingPane_AndEscGivesUp()
     {

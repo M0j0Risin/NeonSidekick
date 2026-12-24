@@ -42,6 +42,12 @@ public sealed class BrowserControlHooks
     /// </summary>
     public required Func<Uri, string, CancellationToken, Task<string?>> Fetch { get; init; }
 
+    /// <summary>
+    /// A recorded answer from another site than the page's (2026-12-24, the review's #11), before <c>browser_response</c> shows it: its address by the
+    /// network mode, one on this machine or the LAN asked about. Null to show it.
+    /// </summary>
+    public required Func<Uri, CancellationToken, Task<string?>> Response { get; init; }
+
     /// <summary>A screenshot saved as the screen's are (in a private conversation, a temp file, Item #4): the attachment, or null with why in the log.</summary>
     public required Func<BrowserShot, CancellationToken, Task<ImageAttachment?>> SaveShot { get; init; }
 
@@ -153,6 +159,7 @@ public sealed class BrowserControl
             _turn = false;
             _stopped = null;
             _fetched = null;
+            _lastShot = null;   // the page is the user's until the next reply: its points are a new screenshot's (2026-12-24, the review's #14)
             over = [.. _links, _hold];
             _links.Clear();
             _hold = new CancellationTokenSource();
@@ -168,7 +175,6 @@ public sealed class BrowserControl
     // On the window's thread: noted before any call can see the drive gone; the questions' cancel runs on the pool's.
     private void OnStopped(BrowserDriveStop how)
     {
-        CancellationTokenSource hold;
         lock (_gate)
         {
             if (!_turn)
@@ -177,10 +183,10 @@ public sealed class BrowserControl
             }
 
             _stopped ??= how == BrowserDriveStop.TakenOver ? BrowserControlText.TakenOver : BrowserControlText.ClosedByUser;
-            hold = _hold;
+            _lastShot = null;
+            _ = _hold.CancelAsync();   // begun under the gate, so End can't have let it go
         }
 
-        _ = hold.CancelAsync();
         _hooks.Stopped?.Invoke(how);
     }
 
@@ -336,7 +342,8 @@ public sealed class BrowserControl
                 return BrowserControlText.NotOpened(url.AbsoluteUri, keeping);
             }
 
-            _hooks.Driver.ReleaseKept();
+            // Theirs still until the load over it goes (2026-12-24, the review's #29: released here, a bot check or a failed open left it in the
+            // window with nothing guarding it): the window forgets it as the model's own load starts.
         }
 
         if (_hooks.Unavailable() is { } busyNow)
@@ -496,6 +503,11 @@ public sealed class BrowserControl
             return BrowserControlText.DialogMaybe;
         }
 
+        if (body is { Text: not null, Request: { } from } && await ResponseRefusalAsync(from.Url, new Uri(state!.Url), cancellationToken).ConfigureAwait(false) is { } kept)
+        {
+            return kept;
+        }
+
         if (!await SamePageAsync(state!, cancellationToken).ConfigureAwait(false))
         {
             return BrowserRecordText.Moved;
@@ -504,6 +516,30 @@ public sealed class BrowserControl
         return body is { Text: { } text, Request: { } asked }
             ? BrowserRecordText.Body(BrowserRecordText.ResponseLead(asked), asked.Url, asked.Mime, text, body.Cut, offset, find)
             : UntrustedText.WithNote(BrowserRecordText.NoBody(request, body));
+    }
+
+    /// <summary>
+    /// Why the answer from <paramref name="address"/> isn't shown (2026-12-24, the review's #11: the page was judged, the address its request went to
+    /// never was, so a page could hand the model an answer from the LAN or from the app's own pages); null to show it. The page's own site and what it
+    /// made itself (<c>blob:</c>) need no asking.
+    /// </summary>
+    private async Task<string?> ResponseRefusalAsync(string address, Uri page, CancellationToken cancellationToken)
+    {
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var url))
+        {
+            return UntrustedText.WithNote(BrowserRecordText.NotShown(ToolRedaction.Address(address), BrowserRecordText.AddressUnread));
+        }
+
+        if (url.Scheme == "blob")
+        {
+            return null;
+        }
+
+        string? why = url.Scheme is not ("http" or "https") ? BrowserControlText.NotWeb(url.Scheme)
+            : OwnPage?.Invoke(url) == true ? BrowserControlText.OwnPage
+            : SameSite(url, page) ? null
+            : await _hooks.Response(url, cancellationToken).ConfigureAwait(false);
+        return why is null ? null : UntrustedText.WithNote(BrowserRecordText.NotShown(url.Authority.Length > 0 ? url.Authority : url.Scheme + ":", why));
     }
 
     /// <summary>
@@ -673,6 +709,7 @@ public sealed class BrowserControl
             // Found again now the question is answered, scrolled into view, and its place read then (review #35); ringed for a moment there, and
             // found once more after it, the page untouched, since it may have moved meanwhile (2026-12-23).
             BrowserTarget now;
+            ForgetShot();   // it may scroll the page: the screenshot's points move (2026-12-24, the review's #24)
             for (bool touch = true; ; touch = false)
             {
                 var again = await ResolveAsync(n, Key(n), focus: false, clear: false, touch, cancellationToken).ConfigureAwait(false);
@@ -791,13 +828,13 @@ public sealed class BrowserControl
         }
 
         Arm(leads);
-        if (await _hooks.Driver.InputAsync(new BrowserInput(BrowserInputKind.Tap, fx, fy), SiteKey(page), navigations, cancellationToken).ConfigureAwait(false) is { } failed)
+        if (await SendAsync(call, BrowserControlText.MayHave(BrowserControlText.ClickedAct(what, page.Host)), BrowserControlText.Clicked(what, page.Host, ""),
+            _hooks.Driver.InputAsync(new BrowserInput(BrowserInputKind.Tap, fx, fy), SiteKey(page), navigations, cancellationToken)).ConfigureAwait(false) is { } failed)
         {
             return await NotSentAsync(failed, cancellationToken).ConfigureAwait(false);
         }
 
         Acted(target: clicked, x: fx, y: fy);
-        call.Did = BrowserControlText.Clicked(what, page.Host, "");
         DiagnosticLog.Info(BrowserControlText.Category, BrowserControlText.AuditAct("clicked", page.Host));
         var end = await SettleAsync(navigations, cancellationToken).ConfigureAwait(false);
         return await FinishActAsync(where => BrowserControlText.Clicked(what, page.Host, where), end, page, cancellationToken).ConfigureAwait(false);
@@ -880,10 +917,12 @@ public sealed class BrowserControl
             }
         }
 
+        ForgetShot();   // the page may scroll to the field (2026-12-24, the review's #24)
         // Scrolled to and ringed for a moment first (2026-12-23); then the field is focused and its contents selected, after the question (review
         // #22), as the last thing before the text goes, so nothing the page does meanwhile can take the focus from it.
         if (index is { } m)
         {
+            var asked = field;
             for (bool ring = true; ; ring = false)
             {
                 var again = await ResolveAsync(m, Key(m), focus: !ring, clear: clear && !ring, touch: true, cancellationToken).ConfigureAwait(false);
@@ -896,6 +935,13 @@ public sealed class BrowserControl
                 if (field.Disabled)
                 {
                     return BrowserControlText.Disabled(m);
+                }
+
+                // The field the question was about, as a click's target is held to (2026-12-24, the review's #3): one that became a password field, or
+                // moved into another form, meanwhile gets no text.
+                if (!SameFocus(asked, field))
+                {
+                    return UntrustedText.WithNote(BrowserControlText.Changed + "\n" + await ListTextAsync(all: false, 0, cancellationToken).ConfigureAwait(false));
                 }
 
                 if (!ring)
@@ -919,20 +965,21 @@ public sealed class BrowserControl
             }
         }
 
-        if (await _hooks.Driver.InputAsync(new BrowserInput(BrowserInputKind.Text, Text: text), SiteKey(page), navigations, cancellationToken).ConfigureAwait(false) is { } failed)
+        if (await SendAsync(call, BrowserControlText.MayHave(BrowserControlText.TypedAct(text.Length, what)), BrowserControlText.Typed(text.Length, what, submitted: false),
+            _hooks.Driver.InputAsync(new BrowserInput(BrowserInputKind.Text, Text: text), SiteKey(page), navigations, cancellationToken)).ConfigureAwait(false) is { } failed)
         {
             return await NotSentAsync(failed, cancellationToken).ConfigureAwait(false);
         }
 
         Acted(target: field);
-        call.Did = BrowserControlText.Typed(text.Length, what, submitted: false);
         if (submit)
         {
             Arm(leads);
         }
 
         string? enterFailed = submit
-            ? await _hooks.Driver.InputAsync(new BrowserInput(BrowserInputKind.Key, Key: "Enter"), SiteKey(page), navigations, cancellationToken).ConfigureAwait(false)
+            ? await SendAsync(call, BrowserControlText.TypedMaybeSubmitted(text.Length, what), BrowserControlText.Typed(text.Length, what, submitted: true),
+                _hooks.Driver.InputAsync(new BrowserInput(BrowserInputKind.Key, Key: "Enter"), SiteKey(page), navigations, cancellationToken)).ConfigureAwait(false)
             : null;
         DiagnosticLog.Info(BrowserControlText.Category, BrowserControlText.AuditTyped(text.Length, page.Host));
         var end = await SettleAsync(navigations, cancellationToken).ConfigureAwait(false);
@@ -995,19 +1042,20 @@ public sealed class BrowserControl
             return BrowserControlText.FocusMoved;
         }
 
+        ForgetShot();   // a key may scroll (2026-12-24, the review's #24)
         Arm(leads);
         int sent = 0;
         string? failed = null;
         for (int i = 0; i < times; i++)
         {
-            failed = await _hooks.Driver.InputAsync(new BrowserInput(BrowserInputKind.Key, Key: key), SiteKey(page), navigations, cancellationToken).ConfigureAwait(false);
+            failed = await SendAsync(call, BrowserControlText.MayHave(BrowserControlText.PressedAct(key, i + 1)), BrowserControlText.Pressed(key, i + 1, ""),
+                _hooks.Driver.InputAsync(new BrowserInput(BrowserInputKind.Key, Key: key), SiteKey(page), navigations, cancellationToken)).ConfigureAwait(false);
             if (failed is not null)
             {
                 break;
             }
 
             sent++;
-            call.Did = BrowserControlText.Pressed(key, sent, "");
             if (sent == 1)
             {
                 Acted(target: focused);
@@ -1080,14 +1128,13 @@ public sealed class BrowserControl
 
         ForgetShot();
         var before = await _hooks.Driver.StateAsync(cancellationToken).ConfigureAwait(false);
-        if (await _hooks.Driver.BackAsync(cancellationToken).ConfigureAwait(false) is { } failed)
+        if (await SendAsync(call, BrowserControlText.MayHave("gone back"), BrowserControlText.WentBack(""), _hooks.Driver.BackAsync(cancellationToken)).ConfigureAwait(false) is { } failed)
         {
             _hooks.Driver.EndAct();
             return failed;
         }
 
         Acted();
-        call.Did = BrowserControlText.WentBack("");
         var end = await SettleAsync(before?.Navigations ?? 0, cancellationToken).ConfigureAwait(false);
         return await FinishActAsync(BrowserControlText.WentBack, end, new Uri(state!.Url), cancellationToken).ConfigureAwait(false);
     }
@@ -1276,16 +1323,32 @@ public sealed class BrowserControl
     }
 
     /// <summary>
-    /// The same target as before the question (2026-12-13, review #33): found or not alike, and found, the same field kind, link, submit and form.
+    /// An act given to the driver, and what the call has done said all the while (2026-12-24, the review's #17 and #18: a take-over while the page's
+    /// answer was awaited said nothing had been done, though the click had gone): <paramref name="maybe"/> until the driver answers and after a timeout,
+    /// <paramref name="done"/> once it went, what was said before when it didn't.
+    /// </summary>
+    private static async Task<string?> SendAsync(DriveCall call, string maybe, string done, Task<string?> sending)
+    {
+        string? before = call.Did;
+        call.Did = maybe;
+        string? failed = await sending.ConfigureAwait(false);
+        call.Did = failed is null ? done : failed == BrowserControlText.DialogMaybe ? maybe : before;
+        return failed;
+    }
+
+    /// <summary>
+    /// The same target as before the question (2026-12-13, review #33): found or not alike, and found, the same field kind, link, submit and form,
+    /// and since 2026-12-24 (the review's #25) the role and name the question gave: a button that reads <i>Delete</i> now is not the one allowed.
     /// </summary>
     private static bool SameTarget(BrowserTarget before, BrowserTarget now) =>
         before.Ok == now.Ok
-        && (!before.Ok || (before.Field == now.Field && before.Href == now.Href && before.Submits == now.Submits && before.Action == now.Action && before.Method == now.Method));
+        && (!before.Ok || (before.Field == now.Field && before.Href == now.Href && before.Submits == now.Submits && before.Action == now.Action && before.Method == now.Method
+            && before.Role == now.Role && before.Name == now.Name));
 
-    /// <summary>The same focused field as before the questions: still focused, of the same kind and role, in the same form.</summary>
+    /// <summary>The same field as before the questions: of the same kind, role and name, in the same form.</summary>
     private static bool SameFocus(BrowserTarget? before, BrowserTarget? now) =>
         before is not null && now is not null && before.Ok == now.Ok
-        && (!before.Ok || (before.Field == now.Field && before.Role == now.Role && before.Action == now.Action && before.Method == now.Method));
+        && (!before.Ok || (before.Field == now.Field && before.Role == now.Role && before.Name == now.Name && before.Action == now.Action && before.Method == now.Method));
 
     /// <summary>An input that didn't go: the act's window closed, a page that moved meanwhile listed again (review #34); any other reason as it is.</summary>
     private async Task<string> NotSentAsync(string failed, CancellationToken cancellationToken)

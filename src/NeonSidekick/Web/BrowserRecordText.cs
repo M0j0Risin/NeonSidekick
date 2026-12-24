@@ -31,6 +31,12 @@ public static class BrowserRecordText
 
     public const string OlderDropped = "Older entries were let go.";
 
+    /// <summary>A Mac's page whose list of timings ran full: what it asked for after isn't there.</summary>
+    public const string TimingsFull = "The page made more requests than the browser keeps the timings of, so its later ones may be missing.";
+
+    /// <summary>A request the last reply's end cut the recording of (2026-12-24): it may have been answered since.</summary>
+    public const string NotToItsEnd = "not recorded to its end";
+
     private const string Since = "recorded while you drove it";
 
     private static string N(long number) => number.ToString("N0", CultureInfo.InvariantCulture);
@@ -39,7 +45,7 @@ public static class BrowserRecordText
     {
         ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(filter);
-        var all = view.Messages.Where(m => Holds(filter, m.Text, m.Url)).ToList();
+        var all = view.Messages.Where(m => filter.Length == 0 || Holds(filter, m.Kind, Whole(ToolRedaction.Data(m.Text)), Whole(At(m)))).ToList();
         var notes = new List<string>();
         if (!view.Console)
         {
@@ -51,16 +57,22 @@ public static class BrowserRecordText
         }
 
         return Listed("errors and warnings", all, page, filter, offset, view.Dropped, notes, (m, i) =>
-            N(i) + ". " + m.Kind + " · " + Shown(ToolRedaction.Data(m.Text)) + (m.Url.Length > 0 ? " (" + Shown(ToolRedaction.Address(m.Url)) + (m.Line > 0 ? ":" + m.Line.ToString(CultureInfo.InvariantCulture) : "") + ")" : ""));
+            N(i) + ". " + m.Kind + " · " + Shown(ToolRedaction.Data(m.Text)) + (m.Url.Length > 0 ? " (" + Shown(ToolRedaction.Address(m.Url)) + Line(m) + ")" : ""));
     }
+
+    private static string At(BrowserMessage message) => ToolRedaction.Address(message.Url) + Line(message);
+
+    private static string Line(BrowserMessage message) => message.Line > 0 ? ":" + message.Line.ToString(CultureInfo.InvariantCulture) : "";
 
     /// <summary>The page's requests, the failed ones first, each by the number <c>browser_response</c> takes.</summary>
     public static string Requests(BrowserRecordView view, string page, string filter, int offset)
     {
         ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(filter);
-        var all = view.Requests.Where(r => Holds(filter, r.Url, r.Mime, r.Type, r.Method, r.Status.ToString(CultureInfo.InvariantCulture))).OrderByDescending(r => r.Bad).ThenBy(r => r.Number).ToList();
-        return Listed("requests", all, page, filter, offset, view.Dropped, view.Requests.Any(r => r.Frame) ? [FramesLeftOut] : [], (r, _) => Row(r));
+        var all = view.Requests.Where(r => filter.Length == 0 || Holds(filter, Whole(r.Method), Whole(Answer(r)), Whole(r.Type), Whole(r.Mime), Whole(ToolRedaction.Address(r.Url))))
+            .OrderByDescending(r => r.Bad).ThenBy(r => r.Number).ToList();
+        List<string> notes = [.. view.Requests.Any(r => r.Frame) ? new[] { FramesLeftOut } : [], .. view.Full ? new[] { TimingsFull } : []];
+        return Listed("requests", all, page, filter, offset, view.Dropped, notes, (r, _) => Row(r));
     }
 
     /// <summary>One request: <c>#12 POST 500 · fetch · application/json · 1,204 bytes · address (sent a body)</c>.</summary>
@@ -73,8 +85,7 @@ public static class BrowserRecordText
             row.Append(' ').Append(Shown(request.Method));
         }
 
-        row.Append(' ').Append(request.Failed is { } failed ? "failed: " + Shown(failed)
-            : request.Status > 0 ? request.Status.ToString(CultureInfo.InvariantCulture) : request.Done ? "no status" : "no answer yet");
+        row.Append(' ').Append(Shown(Answer(request)));
         if (request.Type.Length > 0)
         {
             row.Append(" · ").Append(Shown(request.Type.ToLowerInvariant()));
@@ -94,13 +105,14 @@ public static class BrowserRecordText
         return request.SentBody ? row.Append(" (sent a body)").ToString() : row.ToString();
     }
 
+    private static string Answer(BrowserRequest request) => request.Failed is { } failed ? "failed: " + failed
+        : request.Status > 0 ? request.Status.ToString(CultureInfo.InvariantCulture) + (request.Unfinished ? " (" + NotToItsEnd + ")" : "")
+        : request.Unfinished ? NotToItsEnd : request.Done ? "no status" : "no answer yet";
+
+    // The filter is held against the row as the model sees it (2026-12-24, the review's #16 and #28): what is hidden there can't be found out by
+    // filtering for it, and what shows (a kind, why it failed) can be. The whole of each, so the end of a long address still answers.
     private static bool Holds(string filter, params ReadOnlySpan<string> texts)
     {
-        if (filter.Length == 0)
-        {
-            return true;
-        }
-
         foreach (string text in texts)
         {
             if (text.Contains(filter, StringComparison.OrdinalIgnoreCase))
@@ -151,7 +163,9 @@ public static class BrowserRecordText
     }
 
     // One value of the page's on a row: one line, cut, its hiding characters escaped (the rows are fenced together).
-    private static string Shown(string text) => UntrustedText.Cut(UntrustedText.OneLine(text), RowChars);
+    private static string Shown(string text) => UntrustedText.Cut(Whole(text), RowChars);
+
+    private static string Whole(string text) => UntrustedText.OneLine(text);
 
     /// <summary>A text body: a line of what it is, then the text windowed, or the passages <paramref name="find"/> asks for, as <c>web_fetch</c> gives a page's.</summary>
     public static string Body(string lead, string url, string mime, string text, bool cut, int offset, string find)
@@ -182,9 +196,20 @@ public static class BrowserRecordText
             BrowserBodyMiss.Unknown => request + " isn't one of this page's: list them with browser_log (what requests).",
             BrowserBodyMiss.Gone => request + "'s answer is gone: the browser keeps them only while you drive, in the same reply. Load the page again to read it.",
             BrowserBodyMiss.NotText => request + "'s answer isn't text (" + UntrustedText.Fenced(body.Request?.Mime ?? "") + ").",
+            _ when body.Request is { Unfinished: true } => request + " was " + NotToItsEnd + ": the reply that loaded it ended first. Load the page again to read it.",
             _ => request + " has no answer to show: it failed, was sent on to another address, or hasn't finished.",
         };
     }
+
+    /// <summary>A request's answer kept back for where it came from (2026-12-24, the review's #11).</summary>
+    public static string NotShown(string from, string why) => $"Not shown: the answer came from {UntrustedText.Fenced(from)} ({why}).";
+
+    public const string AddressUnread = "its address can't be read";
+
+    /// <summary>The question before an answer from this machine or the LAN is shown: <see cref="FetchTitle"/>'s, and kept with its sites.</summary>
+    public static string ResponseCaption(string host) =>
+        $"Let the model read what this page got from {UntrustedText.Fenced(host)}? It is on this machine or your local network, which Web › Browser network mode internet keeps from the web tools.\n"
+        + "Allowed for this session, the model may also read that site's data itself (browser_fetch).";
 
     // ── browser_fetch ──
 

@@ -288,7 +288,7 @@ public static class HelpCommands
         new("/hf",
         [
             new("/hf", "Open the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this GPU. Type to search, Alt+O (or a click on sorted by …) for the sort, ←/→ to move in the search, Alt+R to refresh, click a legend item to filter by it, Enter to open a repo's page (files, card). Browse only: nothing is downloaded."),
-            new("/hf <search>", "Open the pane searched: plain words, `@owner`, a quant (`Q5`), `catalog`, `installed`, a size (`27b`, `<32b`), `vision`, `tools`, `uncensored`, `drafter`, a drafter kind (`mtp`, `dflash`, `eagle3`, `dspark`), `128k+`, `open`, `gated` and `-word`. On a repo's page Enter copies `owner/repo:QUANT` for llama.cpp's `-hf` (a longer tag when the quant shares its label, none when no tag picks it alone), `a` drafts a question about it."),
+            new("/hf <search>", "Open the pane searched: plain words, `@owner`, a quant (`Q5`), `catalog`, `installed`, a size (`27b`, `<32b`), `vision`, `tools`, `uncensored`, `drafter`, a drafter kind (`mtp`, `dflash`, `eagle3`, `dspark`), `128k+`, `open`, `gated` and `-word`. On a repo's page Enter copies `owner/repo:QUANT` for llama.cpp's `-hf` (a longer tag when the quant shares its label, none when no tag picks it alone), Alt+A drafts a question about it."),
         ]),
         new("/homebar",
         [
@@ -557,7 +557,7 @@ public static class HelpCommands
             new("/sessions purge <id>|all", "Delete one stored session, or every one."),
             new("/sessions purge older <age>", "Delete the sessions older than an age: a number of days (`30`) or a duration (`12h`, `90m`, `2 hours`, `1d 6h`)."),
             new("/sessions title [<text>]", "Rename the current session; alone, it opens a box with the current name (as a double-click on the name above the input row does). Works while a reply runs."),
-            new("/sessions export [<id>] [md|html|pdf|docx]", "Write a session (this one without an id) to Markdown with Obsidian properties and its pictures in a folder beside it, to one HTML page in your theme, to a PDF for paper (it needs Edge, Chrome or Brave), or to a Word document. It goes into the working folder and never replaces a file; a session's `export` on its page in the Sessions tab does the same."),
+            new("/sessions export [<id>] [md|html|pdf|docx]", "Write a session (this one without an id) to Markdown with Obsidian properties and its pictures in a folder beside it, to one HTML page in your theme, to a PDF for paper (it needs Edge, Chrome or Brave), or to a Word document. It goes into the working folder and never replaces a file; Esc stops it. A session's `export` on its page in the Sessions tab does the same."),
         ]),
         new("/settings",
         [
@@ -657,7 +657,7 @@ public static class HelpCommands
         new("/tools",
         [
             new("/tools", "Open the tools pane: switch the model's tools on or off on Offered (Space on a group's heading switches the group, Enter opens its settings), and edit each tool group's settings on its own tab. On Offered, typing narrows the list to the tools whose name or description holds the text; Backspace erases, Esc clears it, a second Esc closes. Ctrl+T runs it too."),
-            new("/tools <group>", "Open the tools pane on a group's switch: `ask`, `shell`, `files`, `image`, `web`, `advisors`, `docker`, `eventlog`, `network`, `services`, `tasks`, `directory`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print`, `shopping`, `timers`, `sessions`, `skills`, `clock`, `help` or `monitors`. Enter opens its page, whose buttons open related settings: `web`'s browser modes (`a`, `h`, `b`), `files`' browser mode (`b`), `image`'s edit mode (`e`), `advisors`' list (`a`), `obsidian`'s vault (`v`), `print`'s printer (`p`), `camera`'s watch, live, snap and screen (`w`, `l`, `s`, `c`), and the offered list of the database, UNC and ComfyUI groups. The toolbar's tool icons run it."),
+            new("/tools <group>", "Open the tools pane on a group's switch: `ask`, `shell`, `files`, `image`, `web`, `advisors`, `docker`, `eventlog`, `network`, `services`, `tasks`, `directory`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print`, `shopping`, `timers`, `sessions`, `skills`, `clock`, `help` or `monitors`. Enter opens its page, whose buttons open related settings: `web`'s browser mode (`m`, a press for the next), `files`' browser mode (`b`), `image`'s edit mode (`e`), `advisors`' list (`a`), `obsidian`'s vault (`v`), `print`'s printer (`p`), `camera`'s watch, live, snap and screen (`w`, `l`, `s`, `c`), and the offered list of the database, UNC and ComfyUI groups. The toolbar's tool icons run it."),
         ]),
         new("/tree",
         [
@@ -750,7 +750,7 @@ public static class HelpCommands
             new("/youtube status", "Show what the video player is playing: the video, playing or paused, where it is and the volume."),
             new("/youtube save [<id>|<link>|playlist]", "Save the video playing, or the one named, to this profile's saved videos; a playlist's id or link (or a channel's) saves the playlist, and `playlist` the one playing. A named one's title is looked up (YouTube's oEmbed, no key needed, then the Data API with a *YouTube › API key*). A saved video resumes where it was left the next time it plays (a time you give wins), and starts over once seen to the end; a saved playlist resumes at its entry and place. `s` in a search's picker saves the highlighted hit."),
             new("/youtube list", "Show the saved videos on the pane, each with where it was left: Enter plays one from there, Alt+D removes the highlighted one and Alt+C clears the whole list, each after a yes. Shift+↑/↓ and Shift+Home/End move a video; type to filter. Missing titles are looked up first."),
-            new("/youtube list --clear", "Take every saved video off the list, after a yes (headless: without asking). `d` on the pane or `/youtube unsave` takes one."),
+            new("/youtube list --clear", "Take every saved video off the list, after a yes (headless: without asking). Alt+D on the pane or `/youtube unsave` takes one."),
             new("/youtube unsave <n>|<id>|<link>", "Take a saved video or playlist off the list, by its number in `/youtube list`, its id or a link."),
         ]),
     ];

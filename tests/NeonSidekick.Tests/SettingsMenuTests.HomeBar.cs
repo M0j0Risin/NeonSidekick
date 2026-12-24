@@ -352,8 +352,29 @@ public partial class SettingsMenuTests
         Assert.Contains(HomeBarText.LightsTab, Output);
         Assert.Contains("[x] Den", Output);
         Assert.Contains(" 1. 💡 Den Lamp", Output);   // after the move, numbered first
-        Assert.Contains(HomeBarText.BarHint, Output);
+        Assert.Contains(MenuFilter.Closing(HomeBarText.BarHint), Output);
         Assert.False(pane.OverlayOpen);
+        pane.Dispose();
+    }
+
+    /// <summary>The picker's hints say where Esc goes (2026-12-24, the review's #33): back to <c>/settings</c>, or closed from <c>/homebar edit</c>.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ThePickersHints_SayBackInSettings_AndCloseOnTheirOwn(bool own)
+    {
+        _console.Profile.Width = 200;
+        _settings.Update(d => { d.HomeAssistantUrl = "http://ha.test:8123"; d.HomeAssistantToken = "secret"; });
+        var (menu, pane) = PaneMenu();
+        menu.HomeCatalog = _ => Task.FromResult<(HaCatalog?, string?)>((HomeCatalog(), null));
+        Push(Keys.Right, Keys.Escape);
+
+        await menu.EditHomeBarAsync(own, CancellationToken.None);
+
+        string said = own ? "Esc = close" : "Esc = back", other = own ? "Esc = back" : "Esc = close";
+        Assert.Contains("←/→ = tabs · " + said, Output);            // the bar's own tab
+        Assert.Contains(MenuFilter.TypeKeys + " · " + said, Output);   // and one that filters
+        Assert.DoesNotContain(other, Output);
         pane.Dispose();
     }
 

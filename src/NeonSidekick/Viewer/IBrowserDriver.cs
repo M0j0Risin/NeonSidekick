@@ -145,7 +145,7 @@ public interface IBrowserDriver
     /// </summary>
     string? KeptPage { get; }
 
-    /// <summary>The page taken over is no longer kept: the user let the model use it, or open over it.</summary>
+    /// <summary>The page taken over is no longer kept: the user let the model use it for the session, or a bot check load over it. The model's own open needs no call: the window forgets the page as it leaves it (2026-12-24).</summary>
     void ReleaseKept();
 
     /// <summary>

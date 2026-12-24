@@ -132,6 +132,21 @@ public partial class ScreenPaneTests
         Assert.EndsWith(Rule(40) + "\nidle", Output);
     }
 
+    /// <summary>An open pane's keys win over the custom command's argument hint typed under it (2026-12-24, the review's #13), which comes back after.</summary>
+    [Fact]
+    public void HintsBar_APanesKeys_WinOverAnArgumentHint()
+    {
+        using var pane = HintsPane(HintsBarMode.Auto, () => null);
+        pane.SetArgumentHint("/review <subject>");
+        Assert.EndsWith(Rule(40) + "\n/review <subject>\nidle", Output);
+
+        pane.ShowOverlay(new Markup("a"), "Esc closes");
+        Assert.EndsWith(Rule(40) + "\nEsc closes\nidle", Output);
+
+        pane.CloseOverlay();
+        Assert.EndsWith(Rule(40) + "\n/review <subject>\nidle", Output);
+    }
+
     [Fact]
     public void HintsBar_Always_HoldsItsRow_ANewHintIsWrittenInPlace()
     {

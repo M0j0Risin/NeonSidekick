@@ -111,7 +111,9 @@ internal sealed partial class SettingsMenu
             var sides = HomeBarItems.Sides(listed, saved.HomeBarLeft, saved.HomeBarRight);
             var items = sides.All;
             var built = HomePickerTabs(catalog, sides, filter, saved.HomeBarAliases, saved.HomeBarGlyphs, home, monitors, hidden);
-            var page = MenuPage.Tabbed(Crumb(QualifiedName(SettingsField.ShowHomeBar)), built.Select(b => b.Tab).ToList(), tab, built[Math.Clamp(tab, 0, built.Count - 1)].Tab.Hint ?? "")
+            // The hints say back, or close from /homebar edit (2026-12-24, the review's #33: they said close inside /settings too).
+            var tabs = built.Select(b => b.Tab with { Hint = OwnKeys(b.Tab.Hint ?? "") }).ToList();
+            var page = MenuPage.Tabbed(Crumb(QualifiedName(SettingsField.ShowHomeBar)), tabs, tab, tabs[Math.Clamp(tab, 0, tabs.Count - 1)].Hint ?? "")
                 // The show/hide button (2026-11-07, the user's ask) at the strip's end: click-only (the user's pick), since a key would beat the
                 // filtering tabs' first letter and the pane keeps a page's buttons across its tabs.
                 with { Buttons = [new(ShowBarButton(HomeBarItems.Resolve(saved.HomeBarItems).Count > 0), null)], TabButtons = true };
@@ -660,7 +662,7 @@ internal sealed partial class SettingsMenu
             Headings = headings.Count > 0 ? headings : null,
             Filter = filter,
             SpaceToggles = true,
-            Hint = MenuFilter.Hint(HomeBarText.PickHint + " · " + MenuFilter.TypeAndCloseKeys, filter),
+            Hint = MenuFilter.Hint(HomeBarText.PickHint + " · " + MenuFilter.TypeAndBackKeys, filter),
             Placeholder = total == 0,
         };
         return new HomeTab(tab, refs);

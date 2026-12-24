@@ -1945,12 +1945,12 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     /// <summary>
     /// The Hints bar's text now (2026-10-14, the ladder, <see cref="HintsBarMode.Pick"/>): the kill switch's alert (a flash stays on the
-    /// Status bar), then at rest the armed prompt, then an open pane's keys, then the address under the pointer (2026-11-01, only while
+    /// Status bar), then at rest the armed prompt, a custom command's argument hint while no pane is open (2026-12-24: it hid the pane's keys), then an open pane's keys, then the address under the pointer (2026-11-01, only while
     /// the row is already up or always shown: a hover never summons it), then at rest the keys' lead; null for none.
     /// </summary>
     private string? HintsText() => HintsBarMode.Pick(
         _alertHint is { } alert && !_alertFlash ? alert : null,
-        _busyLabel is null ? _armedHint() ?? _argumentHint : null,
+        _busyLabel is null ? _armedHint() ?? (_overlay is null ? _argumentHint : null) : null,
         _overlay is { } open ? MenuFilter.Fitted(Spaced(open.Hint), Math.Max(1, Width - 1)) : null,
         _hintsRows > 0 || HintsBarMode.Resolve(_hintsBar()) == HintsBarStyle.Always ? _linkHint : null,
         _busyLabel is null ? _keysHint() : null);

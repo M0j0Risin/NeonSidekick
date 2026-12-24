@@ -361,7 +361,8 @@ public static class PlanFiles
     /// <summary>
     /// A copy of the plan at <paramref name="path"/> for <c>/tangent</c>'s copy of the session (2026-12-20, the review series' #2: both sessions saved
     /// over one file): <c>&lt;slug&gt;-tangent.md</c>, then <c>-tangent-2</c> and on (a tangent's tangent counts on), with its folder (pictures, a Ralph
-    /// log) when there is one, the Ralph lock left behind. Returns the copy's path, or null when it couldn't be made (nothing left behind).
+    /// log) when there is one, the Ralph lock left behind; the copy names its own folder's files (2026-12-24, the review's #9: it named the
+    /// original's pictures, gone once that plan is deleted). Returns the copy's path, or null when it couldn't be made (nothing left behind).
     /// </summary>
     public static string? CopyForTangent(WorkingDirectory files, string path, TimeProvider time)
     {
@@ -390,6 +391,16 @@ public static class PlanFiles
             if (files.Resolve(copiedLock, forWrite: false, out string lockFull) == FileOutcome.Ok && File.Exists(lockFull))
             {
                 WriteGuard.AsApp(() => files.Delete(copiedLock));
+            }
+
+            // Replaced in the file, not written from the text read, which has no last line break.
+            string inside = folder + "/", own = PlanReferences.FolderOf(target) + "/";
+            string? text = ReadWhole(files, target);
+            if (text is null || (text.Contains(inside, StringComparison.Ordinal)
+                && WriteGuard.AsApp(() => files.EditText(target, inside, own, replaceAll: true)).Outcome != FileOutcome.Ok))
+            {
+                DeleteCopy(files, target);
+                return null;
             }
         }
 

@@ -47,6 +47,11 @@ internal sealed partial class ChatScreen
             return null;
         }
 
+        if (_browserControl?.Stopped == true)
+        {
+            return null;   // the user has the window for the rest of this reply (2026-12-24)
+        }
+
         string url = request.Url.AbsoluteUri;
         lock (_botCheckDeclined)
         {
@@ -87,6 +92,28 @@ internal sealed partial class ChatScreen
         await _botCheckGate.WaitAsync(turnToken).ConfigureAwait(false);
         try
         {
+            if (_browserControl?.Stopped == true)
+            {
+                return null;   // taken over while this waited
+            }
+
+            // Over a page the user took over (2026-12-24, the review's #22): asked as the model's own open is, whatever the check's setting. A no is
+            // about that page, not the site, so a later check there may ask again; a yes lets the page go, which a check's load doesn't do itself.
+            if (KeptPageNow() is { } kept)
+            {
+                if (BarredAsk() is not null || !_pane.Enabled)
+                {
+                    return null;
+                }
+
+                if (await OpenOverKeptAsync(kept, request.Url, turnToken).ConfigureAwait(false) is not null)
+                {
+                    return BotCheckResult.Ended(BotCheckEnd.Declined, url);
+                }
+
+                _browserControl?.Driver.ReleaseKept();
+            }
+
             return await SolveInWindowAsync(window, request, turnToken).ConfigureAwait(false);
         }
         finally

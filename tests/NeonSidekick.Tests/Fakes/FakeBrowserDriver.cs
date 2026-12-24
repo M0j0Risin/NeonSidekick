@@ -172,8 +172,25 @@ public sealed class FakeBrowserDriver : IBrowserDriver
         return Task.FromResult<BrowserShot?>(new BrowserShot([0xFF, 0xD8, 0xFF, 0xD9], 1280, 720));
     }
 
+    /// <summary>The input or Back after this many never answers (2026-12-24): <see cref="Hung"/> runs, then it waits for its token.</summary>
+    public int? HangAfter { get; set; }
+
+    public Action? Hung { get; set; }
+
+    private async Task<string?> HangAsync(CancellationToken cancellationToken)
+    {
+        Hung?.Invoke();
+        await Task.Delay(Timeout.Infinite, cancellationToken);
+        return null;
+    }
+
     public Task<string?> InputAsync(BrowserInput input, string expectedSite, int expectedNavigations, CancellationToken cancellationToken)
     {
+        if (HangAfter == Inputs.Count)
+        {
+            return HangAsync(cancellationToken);
+        }
+
         if (LoadDuringAsk)
         {
             LoadDuringAsk = false;
@@ -210,6 +227,11 @@ public sealed class FakeBrowserDriver : IBrowserDriver
 
     public Task<string?> BackAsync(CancellationToken cancellationToken)
     {
+        if (HangAfter == Backs)
+        {
+            return HangAsync(cancellationToken);
+        }
+
         Backs++;
         Navigations++;
         Sent?.Invoke();

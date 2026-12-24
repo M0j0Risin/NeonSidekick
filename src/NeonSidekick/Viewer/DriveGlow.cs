@@ -159,7 +159,8 @@ public sealed class DriveGlow(TimeProvider time)
             Ring = box;
         }
 
-        _ringLet = Ring is null ? null : now;
+        // A mark with nothing to ring leaves one already fading as it was (2026-12-24, the review's #26: a read long after a click lit its ring again).
+        _ringLet = Ring is null ? null : box is null ? _ringLet ?? now : now;
         if (mark is { X: { } x, Y: { } y })
         {
             (_ripple, _rippleSince) = ((x, y), now);

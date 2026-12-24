@@ -329,7 +329,62 @@ public partial class ChatScreenTests
         Assert.Equal(2, AskedLines(audit, "Allowed the user's page on"));
         Assert.Equal(1, AskedLines(audit, "Allowed acting on"));
         Assert.Single(driver.Inputs);
-        Assert.Null(driver.KeptPage);   // letting the model use it gives it up
+        Assert.Equal(PublicPage, driver.KeptPage);   // lent until the reply ends, not given (2026-12-24, the user's call)
+    }
+
+    /// <summary>The session's answer gives the page to the model, so an open over it asks nothing more.</summary>
+    [Fact]
+    public async Task BrowserControl_TheUsersPageForTheSession_IsGivenUp()
+    {
+        var (_, driver) = BrowserControlFixture(OpenLinksIn.BrowserControl, [ForSession], ["use my page"], "Done.", ReadList());
+        driver.OpenedByModel = false;
+        driver.KeptPage = PublicPage;
+        await RunBrowserAsync();
+        Assert.Null(driver.KeptPage);
+    }
+
+    /// <summary>
+    /// While the user keeps a page they took over, what the model opens undriven goes to the default browser with the reason (2026-12-24, the user's
+    /// call): a video, and a link under browser-window. The user's own play goes on.
+    /// </summary>
+    [Fact]
+    public async Task BrowserControl_AKeptPage_SendsAVideoAndAPlainLink_ToTheDefaultBrowser()
+    {
+        YouTubeFixture(key: false);
+        (string, Dictionary<string, object?>) play = (YouTubePlayTool.ToolName, new() { [YouTubePlayTool.VideoArgument] = BunnyId });
+        var (window, driver) = BrowserControlFixture(OpenLinksIn.BrowserWindow, [], ["play it", "/youtube play " + BunnyId], "Played.", play, OpenUrl("https://example.org/"));
+        _settings.Update(d => { d.YouTubeTools = true; d.YouTubeOpenLinksIn = NeonSidekick.YouTube.YouTubeOpenLinksIn.BrowserWindow; });
+        driver.KeptPage = PublicPage;
+
+        await RunAsync();
+
+        Assert.Equal([NeonSidekick.YouTube.YouTubeIds.WatchUrl(BunnyId), "https://example.org/"], _openedUrls);
+        Assert.Equal(2, ToolResults().Count(r => r.Contains(BrowserControlText.KeepingPage, StringComparison.Ordinal)));
+        Assert.Single(window.Browses);
+        Assert.Equal(PublicPage, driver.KeptPage);
+    }
+
+    /// <summary>
+    /// A recorded answer from the LAN asks under internet, for reading alone (2026-12-24, the review's #11): its session answer covers the next read,
+    /// never a click there.
+    /// </summary>
+    [Fact]
+    public async Task BrowserControl_AnAnswerFromTheLan_AsksToReadIt()
+    {
+        (string, Dictionary<string, object?>) response = ("browser_response", new() { ["request"] = 1 });
+        var (_, driver) = BrowserControlFixture(OpenLinksIn.BrowserControl, [ForSession, Deny], ["what did it get", "/new", "again"], "Read.", response, response);
+        driver.Body = _ => new Viewer.BrowserBody(new Viewer.BrowserRequest(1, "GET", "http://192.168.1.20/status", "Fetch") { Mime = "application/json" }, "{\"total\":500}", false, Viewer.BrowserBodyMiss.None);
+        _chat.Enqueue(FakeChatClient.Call("d0", "browser_response", new Dictionary<string, object?> { ["request"] = 1 }));
+        _chat.EnqueueText("Again.");
+
+        var (output, audit) = await RunBrowserAsync();
+
+        Assert.Contains("Let the model read what this page got from ⟪192.168.1.20⟫", output, StringComparison.Ordinal);
+        Assert.Equal(1, AskedLines(audit, "Allowed reading data from 192.168.1.20"));
+        Assert.Contains(audit, l => l.StartsWith("Denied reading data from 192.168.1.20", StringComparison.Ordinal));
+        Assert.Contains(ToolResults(), r => r.Contains("\"total\":500", StringComparison.Ordinal));
+        Assert.Contains(ToolResults(), r => r.StartsWith("Not shown: ", StringComparison.Ordinal));
+        Assert.DoesNotContain(audit, l => l.Contains("acting", StringComparison.Ordinal));
     }
 
     [Theory]

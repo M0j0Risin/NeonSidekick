@@ -137,6 +137,52 @@ public sealed class BrowserScriptsPageTests
     }
 
     /// <summary>
+    /// A Mac's record of the page (2026-12-24, the review's #7 and #10): only the errors and requests of the model's own spans, and a full list of
+    /// timings said (its event sent by hand).
+    /// </summary>
+    [Fact]
+    public async Task TheRecord_HoldsTheModelsSpansAlone_AndSaysAFullList()
+    {
+        await using var page = await HeadlessPage.StartAsync(offline: true);
+        if (page is null)
+        {
+            return;
+        }
+
+        static long Now() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        async Task<BrowserRecordView> Read(DriveSpans spans) => BrowserElements.ParseRecord(await page.TextAsync(BrowserScripts.Record(spans.All)))!;
+        async Task Act(string name)
+        {
+            await page.EvalAsync("window.dispatchEvent(new ErrorEvent('error', { message: '" + name + "', filename: 'a.js', lineno: 1 })); 1");
+            await Task.Delay(30);
+        }
+
+        await GoAsync(page, "<!doctype html><title>x</title><body></body>");
+        await page.EvalAsync(BrowserScripts.RecordErrors());
+        var spans = new DriveSpans();
+        await Act("before");
+        spans.Start(Now());
+        await Act("during");
+        spans.Stop(Now());
+        await Task.Delay(30);
+        await Act("between");
+
+        var view = await Read(spans);
+        Assert.Equal(["during"], view.Messages.Select(m => m.Text));
+        Assert.Empty(view.Requests);   // the page itself loaded before the drive
+        Assert.False(view.Full);
+
+        var whole = new DriveSpans();
+        whole.Start(0);
+        view = await Read(whole);
+        Assert.Equal(["before", "during", "between"], view.Messages.Select(m => m.Text));
+        Assert.Empty((await Read(new DriveSpans())).Messages);
+
+        await page.EvalAsync("performance.dispatchEvent(new Event('resourcetimingbufferfull')); 1");
+        Assert.True((await Read(whole)).Full);
+    }
+
+    /// <summary>
     /// A bot check is a short page that names itself (2026-12-11, review #36): a long sign-in page with a reCAPTCHA, or a short one with a small
     /// one inside its form, is not one; a "Just a moment" interstitial is.
     /// </summary>

@@ -445,6 +445,9 @@ public static class SessionText
     /// <summary>An export written (2026-10-30): <c>(💬 exported session #12 to Notes-2026-10-30-0912.md)</c>, the path relative to the working folder.</summary>
     public static string ExportedNotice(long id, string path) => $"({App.NoticeGlyphs.Session}exported session {Id(id)} to {path})";
 
+    /// <summary>An export Esc stopped before its file was in place (2026-12-24): <c>(💬 stopped exporting session #12; nothing was written)</c>.</summary>
+    public static string ExportStoppedNotice(long id) => $"({App.NoticeGlyphs.Session}stopped exporting session {Id(id)}; nothing was written)";
+
     /// <summary>An export that failed for a reason no file names (2026-10-30, review F10): the error sentence, the detail in the log.</summary>
     public static string ExportFailedError(long id) => $"Couldn't export session {Id(id)}; the log has the details.";
 

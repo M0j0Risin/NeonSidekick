@@ -590,7 +590,7 @@ internal sealed partial class ChatScreen
         if (restore.Folder is { } folder)
         {
             var files = new PictureSet(folder.Label, null, [.. folder.Paths.Select(p => PictureSet.OfFile(p))]) { Folder = true };
-            var loaded = await FavoritesWorkAsync(FavoritesText.Pinning, token => Task.Run(() => FolderPin(files, folder, token), token), cancellationToken).ConfigureAwait(false);
+            var loaded = await FavoritesWorkAsync(FavoritesText.Pinning, token => Task.Run(() => RestoredPin(files, folder.Paths, token), token), cancellationToken).ConfigureAwait(false);
             if (!ReferenceEquals(_pinRestore, restore))
             {
                 return;   // pinned, unpinned or forgotten while it loaded
@@ -639,7 +639,7 @@ internal sealed partial class ChatScreen
         string? category = saved.Length == 0 ? null : saved;
         var set = FavoritesSet(category);
         // No limits: PinnedParts says why one isn't sent.
-        var built = await FavoritesWorkAsync(FavoritesText.Pinning, token => Task.Run(() => BuildPin(set, default, token), token), cancellationToken).ConfigureAwait(false);
+        var built = await FavoritesWorkAsync(FavoritesText.Pinning, token => Task.Run(() => RestoredPin(set, [.. set.Items.Select(i => i.FullPath)], token), token), cancellationToken).ConfigureAwait(false);
         if (!ReferenceEquals(_pinRestore, restore))
         {
             return;
@@ -654,6 +654,11 @@ internal sealed partial class ChatScreen
         else if (built.Pinned is { } pin)
         {
             Commit(pin, set.Items.Count, _transcript);
+        }
+        else if (built.Unreachable)
+        {
+            _pinUnrestored = saved;   // as a picture folder's pin (2026-12-24, the review's #12: a share offline lost it for good)
+            _transcript.Warning(FavoritesText.PinUnreachable(category));
         }
         else
         {
@@ -671,13 +676,13 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// A resumed folder pin's files loaded (any thread); none there and no folder of theirs reachable is <see cref="PinBuild.Unreachable"/>: a share
-    /// offline or a drive not mounted is not the files gone.
+    /// A resumed pin's files loaded (any thread), a folder's or a category's (since 2026-12-24): none there and no folder of theirs reachable is
+    /// <see cref="PinBuild.Unreachable"/>: a share offline or a drive not mounted is not the files gone. A set with no pictures is only empty.
     /// </summary>
-    private PinBuild FolderPin(PictureSet files, Sessions.StoredPinnedPictures folder, CancellationToken cancellationToken)
+    private PinBuild RestoredPin(PictureSet files, IReadOnlyList<string> paths, CancellationToken cancellationToken)
     {
         var built = BuildPin(files, default, cancellationToken);
-        if (built.Pinned is null && !folder.Paths.Any(p => Path.GetDirectoryName(p) is { Length: > 0 } parent && Directory.Exists(parent)))
+        if (built.Pinned is null && paths.Count > 0 && !paths.Any(p => Path.GetDirectoryName(p) is { Length: > 0 } parent && Directory.Exists(parent)))
         {
             return built with { Unreachable = true };
         }

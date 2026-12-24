@@ -83,7 +83,7 @@ public static class BrowserElements
             }
         }
 
-        return new Viewer.BrowserRecordView(errors, requests, Bool(root, "d"), Console: false);
+        return new Viewer.BrowserRecordView(errors, requests, Bool(root, "d"), Console: false, Full: Bool(root, "f"));
     });
 
     /// <summary>A read's answer (<see cref="Viewer.BrowserScripts.FetchTake"/>).</summary>
@@ -120,21 +120,22 @@ public static class BrowserElements
         }
         else
         {
-            sb.Append(all ? BrowserControlText.All(rows[0].Index, rows[Math.Min(rows.Count, MaxRows) - 1].Index, list.Total) : BrowserControlText.InView(rows.Count, list.Total)).Append('\n');
-            int used = 0;
+            // The rows first (2026-12-24, the review's #38): the characters may end the list before MaxRows does, and the header names its last.
+            var lines = new StringBuilder();
             int shown = 0;
             foreach (var row in rows)
             {
                 string line = Row(row);
-                if (shown == MaxRows || used + line.Length > MaxChars)
+                if (shown == MaxRows || (shown > 0 && lines.Length + line.Length > MaxChars))
                 {
                     break;
                 }
 
-                sb.Append(line).Append('\n');
-                used += line.Length + 1;
+                lines.Append(line).Append('\n');
                 shown++;
             }
+
+            sb.Append(all ? BrowserControlText.All(rows[0].Index, rows[shown - 1].Index, list.Total) : BrowserControlText.InView(rows.Count, list.Total)).Append('\n').Append(lines);
 
             if (shown < rows.Count)
             {

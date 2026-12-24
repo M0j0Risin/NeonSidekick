@@ -203,6 +203,26 @@ public sealed class PlanReferencesTests : IDisposable
         Assert.True(File.Exists(Path.Combine(plans, "guide.md")));
     }
 
+    /// <summary>A copied plan names its own folder's pictures (2026-12-24, the review's #9: it named the original's), and nothing else changes in it.</summary>
+    [Fact]
+    public void CopyForTangent_PointsTheCopyAtItsOwnFolder()
+    {
+        string plans = Path.Combine(_dir, ".neon", "plans");
+        Directory.CreateDirectory(Path.Combine(plans, "guide"));
+        File.WriteAllBytes(Path.Combine(plans, "guide", "ref-1.png"), Red);
+        const string Text = "# Guide\n\nSee `.neon/plans/guide/ref-1.png`, .neon/plans/guide-old/x.png and .neon/plans/guide.md.\n\n## References\n- ref-1: .neon/plans/guide/ref-1.png\n";
+        File.WriteAllText(Path.Combine(plans, "guide.md"), Text);
+
+        string copy = PlanFiles.CopyForTangent(_files, PlanPath, _time)!;
+
+        Assert.Equal(
+            "# Guide\n\nSee `.neon/plans/guide-tangent/ref-1.png`, .neon/plans/guide-old/x.png and .neon/plans/guide.md.\n\n## References\n- ref-1: .neon/plans/guide-tangent/ref-1.png\n",
+            File.ReadAllText(Path.Combine(plans, "guide-tangent.md")));
+        Assert.Equal(Text, File.ReadAllText(Path.Combine(plans, "guide.md")));
+        string again = PlanFiles.CopyForTangent(_files, copy, _time)!;
+        Assert.Contains("- ref-1: .neon/plans/guide-tangent-2/ref-1.png", File.ReadAllText(Path.Combine(_dir, again)), StringComparison.Ordinal);
+    }
+
     /// <summary><see cref="PlanSession.MoveTo"/>: a path keeps the revision (or takes one given back); none forgets the file at revision 0.</summary>
     [Fact]
     public void PlanSessionMoveTo_KeepsTheRevision_AndNoneForgetsTheFile()

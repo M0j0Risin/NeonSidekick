@@ -206,6 +206,52 @@ public partial class ChatScreenTests
         Assert.Equal("pets", Sessions.SessionHistory.PinnedSetOf(after.Load(id)!.HistoryJson));
     }
 
+    /// <summary>
+    /// A resumed favorites pin none of whose folders can be reached (2026-12-24, the review's #12: a share offline lost the pin for good) is kept with
+    /// the session, as a picture folder's is; one whose folder is there and whose files are gone isn't.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AResumedPin_WhoseFoldersCantBeReached_IsKeptWithTheSession(bool folderGone)
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _console.Profile.Width = 220;
+        var (a, b) = TwoPets();
+        long id = SeedSession();
+        using (var store = OpenSessions())
+        {
+            var history = new Llm.ConversationHistory("");
+            history.AddUser("Look at them.");
+            history.AddAssistant("Cute.");
+            store.SaveHistory(id, Sessions.SessionHistory.ToJson(history.Messages, pinnedSet: "pets"));
+        }
+
+        File.Delete(a);
+        File.Delete(b);
+        if (folderGone)
+        {
+            Directory.Delete(Path.GetDirectoryName(a)!);
+        }
+
+        _chat.EnqueueText("Still cute.");
+        StepsWhenIdle(Line("/sessions " + id.ToString(System.Globalization.CultureInfo.InvariantCulture)), Line("again"), Line("/exit"));
+        string output = await RunAsync();
+
+        using var after = OpenSessions();
+        string? kept = Sessions.SessionHistory.PinnedSetOf(after.Load(id)!.HistoryJson);
+        if (folderGone)
+        {
+            Assert.Contains(FavoritesText.PinUnreachable("pets"), output);
+            Assert.Equal("pets", kept);
+        }
+        else
+        {
+            Assert.DoesNotContain(FavoritesText.PinUnreachable("pets"), output);
+            Assert.Null(kept);
+        }
+    }
+
     [Fact]
     public async Task List_MarksAMissingFile()
     {

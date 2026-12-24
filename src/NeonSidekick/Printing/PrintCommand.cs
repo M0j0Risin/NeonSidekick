@@ -32,6 +32,26 @@ public static class PrintCommand
     public const string CopiesOption = "copies=";
     public const string PagesOption = "pages=";
 
+    /// <summary>Whether <paramref name="word"/> is one of this command's options.</summary>
+    private static bool IsOption(string word) =>
+        string.Equals(word, PrintText.LandscapeWord, StringComparison.OrdinalIgnoreCase)
+        || new[] { PrinterOption, CopiesOption, PagesOption }.Any(o => word.StartsWith(o, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Where the options at the line's end begin (2026-12-24, the review's #34, as <c>/pdf</c>'s): a bare <c>landscape</c> counts only when every word
+    /// after it is an option too, so <c>/print landscape notes.txt</c> is that file, upright.
+    /// </summary>
+    private static int OptionsFrom(IReadOnlyList<string> words)
+    {
+        int at = words.Count;
+        while (at > 0 && IsOption(words[at - 1]))
+        {
+            at--;
+        }
+
+        return at;
+    }
+
     /// <summary><paramref name="args"/> taken apart. Pure.</summary>
     public static PrintArguments Parse(string args)
     {
@@ -41,8 +61,11 @@ public static class PrintCommand
         int copies = 1;
         bool landscape = false;
         var target = new List<string>();
-        foreach (string word in Words(args))
+        var words = Words(args).ToList();
+        int optionsFrom = OptionsFrom(words);
+        for (int i = 0; i < words.Count; i++)
         {
+            string word = words[i];
             if (word.StartsWith(PrinterOption, StringComparison.OrdinalIgnoreCase))
             {
                 printer = word[PrinterOption.Length..];
@@ -59,7 +82,7 @@ public static class PrintCommand
             {
                 pages = word[PagesOption.Length..];
             }
-            else if (string.Equals(word, PrintText.LandscapeWord, StringComparison.OrdinalIgnoreCase))
+            else if (i >= optionsFrom && string.Equals(word, PrintText.LandscapeWord, StringComparison.OrdinalIgnoreCase))
             {
                 landscape = true;
             }
@@ -187,7 +210,7 @@ public static class PrintCommand
             items.AddRange(printers.Select(p => new CompletionItem(head + PrinterOption + CompletionWord.Quoted(p), "print on " + p)));
         }
 
-        if (!CompletionWord.Given(PrintText.LandscapeWord, given))
+        if (!CompletionWord.Given(PrintText.LandscapeWord, given.Skip(OptionsFrom(given))))   // one in the file's name isn't it
         {
             items.Add(new CompletionItem(head + PrintText.LandscapeWord, "turn the page sideways"));
         }

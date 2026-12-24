@@ -143,6 +143,21 @@ public static class BrowserControlText
     public static string Pressed(string key, int times, string where) =>
         PageMarker + $"Pressed {key}" + (times > 1 ? " " + times.ToString(CultureInfo.InvariantCulture) + " times" : "") + "; " + where;
 
+    /// <summary>
+    /// What a call cut short by the user may have done (2026-12-24, the review's #17): said from before the input goes, since a take-over can close the
+    /// wait for the page's answer after it went. <paramref name="act"/> in the past: <c>clicked …</c>.
+    /// </summary>
+    public static string MayHave(string act) => PageMarker + "May have " + act;
+
+    public static string ClickedAct(string what, string host) => $"clicked {what} on {host}";
+
+    public static string TypedAct(int count, string what) => $"typed {count.ToString(CultureInfo.InvariantCulture)} characters into {what}";
+
+    public static string PressedAct(string key, int times) => "pressed " + key + (times > 1 ? " " + times.ToString(CultureInfo.InvariantCulture) + " times" : "");
+
+    /// <summary>Typing that went, its Enter perhaps.</summary>
+    public static string TypedMaybeSubmitted(int count, string what) => PageMarker + $"Typed {count.ToString(CultureInfo.InvariantCulture)} characters into {what} and may have pressed Enter";
+
     public static string Scrolled(string where) => PageMarker + "Scrolled; " + where;
 
     public static string WentBack(string where) => PageMarker + "Went back; " + where;

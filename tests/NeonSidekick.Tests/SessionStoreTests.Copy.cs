@@ -158,7 +158,31 @@ public partial class SessionStoreTests
         Assert.Equal(before.Summary, after.Summary);
         Assert.Equal(before.HistoryJson, after.HistoryJson);
         Assert.Equal(originalTurns, TurnColumns(id));
-        Assert.Equal(3, _store.Search("Lisbon", 10).Count);   // a shared turn is found in each: the original, the copy and its copy
+        Assert.Equal(id, Assert.Single(_store.Search("Lisbon", 10)).Session.Id);   // a shared turn is one hit, the session it was answered in (2026-12-24)
+    }
+
+    /// <summary>
+    /// A search names each shared turn's session once (2026-12-24, the review's #8: copies filled the results), plain and marked, however many shared
+    /// turns match; a tangent is found by its own turns, and with the original left out its shared turns are too.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Search_NamesASharedTurnOnce_AndATangentByItsOwnTurns(bool marked)
+    {
+        long id = SessionWithTwoTurns();
+        _store.AppendTurn(id, "Lisbon again?", "Lisbon, yes.", 0, [], [], 1, 10, 10, false);
+        long copy = _store.CopySession(id, "Trip plan (tangent)", "[]")!.Value;
+        long second = _store.CopySession(copy, "Trip plan (tangent 2)", "[]")!.Value;
+        _store.AppendTurn(second, "and Porto?", "Porto too.", 0, [], [], 1, 10, 10, false);
+        (string, string)? marks = marked ? ("<", ">") : null;
+        List<long> Found(string query, long? exclude = null) => _store.Search(query, 10, exclude, marks).Select(h => h.Session.Id).ToList();
+
+        Assert.Equal([id], Found("Lisbon"));
+        Assert.Equal([second], Found("Porto"));
+        Assert.Empty(Found("Lisbon", exclude: id));    // the session on screen holds those turns
+        Assert.Empty(Found("Lisbon", exclude: copy));
+        Assert.Equal([second], Found("Porto", exclude: id));
     }
 
     [Fact]

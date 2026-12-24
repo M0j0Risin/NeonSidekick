@@ -80,7 +80,7 @@ Elsewhere:
 | `/sessions purge <id>\|all`, `/sessions purge older <age>` | Deletes one stored session, all, or those older than an age (`30` days, `12h`, `1d 6h`), with their file checkpoints: those turns can't be undone. |
 | `/sessions title [<text>]`, `/rename [<name>]` | Renames the current session; alone, opens a box with its name. |
 | `/private [on\|off]` | Turns [private](INTERFACE.md#private-conversations) on or off for this conversation; alone, it toggles. Going private deletes a saved one's session after a yes; ending asks first. |
-| `/sessions export [<id>] [md\|html\|pdf\|docx]` | Writes a session (this one without an id) into the working folder, never over a file: Markdown with Obsidian properties and a pictures folder, an HTML page in your theme, a PDF for paper (needs a browser), or a Word document. |
+| `/sessions export [<id>] [md\|html\|pdf\|docx]` | Writes a session (this one without an id) into the working folder, never over a file: Markdown with Obsidian properties and a pictures folder, an HTML page in your theme, a PDF for paper (needs a browser), or a Word document. Esc stops it. |
 | `/export [md\|html\|pdf\|docx]` | The same for the conversation on screen, in fewer words. It's offered once something is saved to export. |
 | `/memory` | Lists the memories, to edit, disable (kept, never offered to the model), keep to this folder or widen, forget or add one. The tabs show all, the profile's or this folder's. `+ remember` asks which of the two a new one is for. |
 | `/memory read-write\|read-only\|off` | Sets *Memory mode*. |

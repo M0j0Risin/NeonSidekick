@@ -368,11 +368,12 @@ public static partial class AuditCommand
         {
             bool scoped = typed.Any(w => w is AuditText.DiffWord or AuditText.StagedWord or AuditText.BranchWord or AuditText.CommitWord);
 
-            // The local branches as branch's base (#29), right after the word, where the parser takes one.
+            // The local branches as branch's base (#29), right after the word, where the parser takes one; a branch named as another word of the grammar
+            // (security, 12, a folder's name) isn't offered, since the parser reads that (2026-12-24, the review's #35).
             if (typed.Count > 0 && typed[^1] == AuditText.BranchWord
                 && !typed.Take(typed.Count - 1).Any(w => w is AuditText.DiffWord or AuditText.StagedWord or AuditText.BranchWord or AuditText.CommitWord))
             {
-                items.InsertRange(0, branches?.Invoke() ?? []);
+                items.InsertRange(0, (branches?.Invoke() ?? []).Where(b => IsBase(b.Text, existing ?? (_ => null))));
             }
 
             // The scope words until one is typed (2026-11-26): the parser refuses a second beside commit.

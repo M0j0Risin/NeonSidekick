@@ -473,7 +473,7 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 
 ## The performance bar
 
-Meters updated once a second (*Performance bar*): **CPU**, **RAM**, **GPU**, **VRAM** (**GMEM** on a Mac), **NET**, **NET↓**, **NET↑**, **CTX**, **TOKS**, **TTFT** and **PROC**. `/perfbar text`, `gauge` or `led` (or `l` on its checklist) picks the look; `/perfbar` hides it.
+Meters updated once a second (*Performance bar*): **CPU**, **RAM**, **GPU**, **VRAM** (**GMEM** on a Mac), **NET**, **NET↓**, **NET↑**, **CTX**, **TOKS**, **TTFT** and **PROC**. `/perfbar text`, `gauge` or `led` (or Alt+L on its checklist) picks the look; `/perfbar` hides it.
 
 * Values turn amber from 60 % and red from 85 %. A meter the machine can't read is left out.
 * NET is the share of the link speed, NET↓ and NET↑ bits per second, on the busiest adapter with a gateway. PROC counts the commands still running, a foreground one once it has run 2 s.

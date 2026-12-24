@@ -34,6 +34,33 @@ public class NeonHelpTests
     // ── The catalog ──────────────────────────────────────────────────────────
 
     /// <summary>
+    /// On a list that filters as you type a bare letter filters, so the help names its buttons' keys with Alt (2026-12-24, the review's #15 and #19);
+    /// and the web page's one <i>Browser mode</i> button is <c>m</c>.
+    /// </summary>
+    [Fact]
+    public void ButtonsOnFilteringLists_AreNamedWithAlt()
+    {
+        string Form(string command) => Help.HelpCommands.Commands.SelectMany(c => c.Forms).Single(f => f.Syntax == command).Meaning;
+        (string Text, string Bare, string Alt)[] named =
+        [
+            (Form("/youtube list --clear"), "`d`", "Alt+D"),
+            (Form("/hf <search>"), "`a`", "Alt+A"),
+            (HelpSettings.DescribeAsWritten(SettingsField.ShellCommandAllowed), "`c`", "Alt+C"),
+            (HelpSettings.DescribeAsWritten(SettingsField.EmbeddedModels), "`s`", "Alt+S"),
+            (HelpSettings.DescribeAsWritten(SettingsField.EmbeddedModels), "`x`", "Alt+X"),
+            (HelpSettings.DescribeAsWritten(SettingsField.BotChatLimitedSkills), "`n`", "Alt+N"),
+            (HelpSettings.DescribeAsWritten(SettingsField.WebBrowserMode), "`h`", "`m`"),
+            (Form("/tools <group>"), "`h`", "`m`"),
+            (Help.HelpMac.Forms["/tools <group>"], "`h`", "`m`"),
+        ];
+        Assert.All(named, n =>
+        {
+            Assert.DoesNotContain(n.Bare, n.Text, StringComparison.Ordinal);
+            Assert.Contains(n.Alt, n.Text, StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>
     /// <i>File › Checkpoints</i>' help names the setting that decides where an undo's deletes go (2026-10-28, review P2-12: it said the
     /// Recycle bin whatever <i>File › Delete to Recycle bin</i> said), on both systems, and that skills aren't undone either. The Windows text
     /// read as written (2026-10-29, the Mac pass: <see cref="HelpSettings.Describe"/> is the Mac's own text on a Mac).

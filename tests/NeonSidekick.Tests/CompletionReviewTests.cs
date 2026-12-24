@@ -208,6 +208,34 @@ public sealed class CompletionReviewTests
 
     // ── the rest ────────────────────────────────────────────────────────────
 
+    /// <summary>A domain with a blank is offered quoted (2026-12-24, the review's #30), at the line's start and after <c>domain:</c>, and parses back whole.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("dom")]
+    [InlineData("domain:")]
+    [InlineData("domain:my")]
+    public void Directory_ADomainWithABlank_IsQuoted(string typed)
+    {
+        string offered = Assert.Single(Texts(ActiveDirectory.DirectoryCommand.Complete(typed, ["My Lab"])), t => t.StartsWith("domain:", StringComparison.Ordinal));
+        Assert.Equal("domain:\"My Lab\"", offered);
+        Assert.Equal(["domain:My Lab", "domain"], CompletionWord.Words(offered + " domain"));
+    }
+
+    /// <summary>A branch the parser would read as another word is not offered as branch's base (2026-12-24, the review's #35).</summary>
+    [Fact]
+    public void Audit_OffersOnlyBranchesTheParserTakesAsABase()
+    {
+        List<CompletionItem> branches = [new("main", "tip"), new("security", "tip"), new("12", "tip"), new("all", "tip"), new("src", "tip"), new("feature/x", "tip")];
+        var offered = Texts(AuditCommand.Complete("branch ", null, _ => [], branches: () => branches, existing: w => w == "src" ? "src" : null)).ToList();
+
+        Assert.Contains("branch main", offered);
+        Assert.Contains("branch feature/x", offered);
+        Assert.DoesNotContain("branch 12", offered);
+        Assert.DoesNotContain("branch src", offered);
+        Assert.Single(offered, "branch security");   // the focus word's own, not the branch's
+        Assert.Single(offered, "branch all");
+    }
+
     [Fact]
     public void Help_OffersTheCustomCommands()   // #22
     {

@@ -64,6 +64,7 @@ internal sealed partial class ChatScreen
             Act = AllowBrowserActAsync,
             Secret = AllowBrowserSecretAsync,
             Fetch = AllowBrowserFetchAsync,
+            Response = AllowBrowserResponseAsync,
             SaveShot = SaveBrowserShotAsync,
             Unavailable = () => _browserWindow?.Unavailable(),
             Time = _time,
@@ -118,6 +119,17 @@ internal sealed partial class ChatScreen
             _browserTurnPages.Clear();
         }
     }
+
+    /// <summary>
+    /// Why what the model sends to the Browser window without driving it (a video, a link under <c>browser-window</c>) goes to the default browser now:
+    /// the user took the window over in this reply, or keeps a page they took over in an earlier one (2026-12-24, the user's call: an open over it is
+    /// asked about only while driving, and these ask nothing). Null: the window is free.
+    /// </summary>
+    private string? BrowserHeldByUser() => _browserControl?.Stopped == true ? BrowserControlText.TakenOverReason : KeptPageNow() is not null ? BrowserControlText.KeepingPage : null;
+
+    /// <summary>The page the user took over and still has, with something on it to lose.</summary>
+    private Uri? KeptPageNow() =>
+        Uri.TryCreate(_browserControl?.Driver.KeptPage, UriKind.Absolute, out var kept) && kept.Scheme is "http" or "https" ? kept : null;
 
     /// <summary>
     /// The model's open over a page the user took over (Item #6): a yes or no, whatever the session allows for either site, since it is about losing
@@ -253,15 +265,16 @@ internal sealed partial class ChatScreen
 
         var allow = await AllowWithSessionAsync(_browserUserPages, BrowserControl.SiteKey(page), BrowserControlText.TakeTitle,
             BrowserControlText.TakeCaption(page.Authority), null, cancellationToken, new AllowRows(Once: BrowserControlText.TakeOnceRow)).ConfigureAwait(false);
-        if (allow is AllowSession.Once or AllowSession.Session)
+        if (allow == AllowSession.Session)
         {
             _browserControl?.Driver.ReleaseKept();   // the user gave the page to the model: an open over it asks no more (2026-12-23)
-            if (allow == AllowSession.Once)
+        }
+        else if (allow == AllowSession.Once)
+        {
+            // Until the reply ends it is only lent (2026-12-24, the user's call): what they typed there is still theirs to lose, so an open over it asks.
+            lock (_browserTurnPages)
             {
-                lock (_browserTurnPages)
-                {
-                    _browserTurnPages.Add(BrowserControl.SiteKey(page));
-                }
+                _browserTurnPages.Add(BrowserControl.SiteKey(page));
             }
         }
 
@@ -302,6 +315,39 @@ internal sealed partial class ChatScreen
         var allow = await AllowWithSessionAsync(_browserFetchSites, BrowserControl.SiteKey(page), BrowserRecordText.FetchTitle,
             BrowserRecordText.FetchCaption(page.Authority, address), null, cancellationToken).ConfigureAwait(false);
         return Answered(allow, "reading data from", page, alsoActs: false);
+    }
+
+    /// <summary>
+    /// A recorded answer from another site (2026-12-24, the review's #11): the network mode's verdict on its address. One on this machine or the LAN
+    /// asks under <c>internet</c>, for reading alone: the sites <c>browser_fetch</c> may read, never the ones the model may act on.
+    /// </summary>
+    private async Task<string?> AllowBrowserResponseAsync(Uri from, CancellationToken cancellationToken)
+    {
+        _browserAskToken = cancellationToken;
+        var (verdict, why) = await _browserNavigation!.AdmitAsync(from, cancellationToken).ConfigureAwait(false);
+        if (verdict == NavigationVerdict.Go)
+        {
+            return null;
+        }
+
+        if (verdict != NavigationVerdict.AskLocal)
+        {
+            return why ?? BrowserControlText.OwnPage;
+        }
+
+        if (Held(_browserLocalSites, from) || Held(_browserFetchSites, from))
+        {
+            return null;
+        }
+
+        if (BarredAsk() is { } barred)
+        {
+            return barred;
+        }
+
+        var allow = await AllowWithSessionAsync(_browserFetchSites, BrowserControl.SiteKey(from), BrowserRecordText.FetchTitle,
+            BrowserRecordText.ResponseCaption(from.Authority), null, cancellationToken).ConfigureAwait(false);
+        return Answered(allow, "reading data from", from, alsoActs: false);
     }
 
     private async Task<string?> AllowBrowserSecretAsync(Uri page, string field, string name, CancellationToken cancellationToken)

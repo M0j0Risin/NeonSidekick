@@ -614,6 +614,21 @@ public sealed class PrintTests : IDisposable
         Assert.Equal(3, _spooler.Jobs.Count);
     }
 
+    /// <summary>
+    /// <c>landscape</c> inside a file's name is the name's (2026-12-24, the review's #34, as <c>/pdf</c> has it): it is the option only when every word
+    /// after it is one, for the parse and the list alike.
+    /// </summary>
+    [Fact]
+    public void Landscape_InAFilesName_IsTheNames()
+    {
+        Assert.Equal(new PrintArguments("landscape notes.txt", null, 1, null, false, null), PrintCommand.Parse("landscape notes.txt"));
+        Assert.Equal(new PrintArguments("my landscape notes.txt", null, 2, null, true, null), PrintCommand.Parse("my landscape notes.txt landscape copies=2"));
+        Assert.Equal(new PrintArguments("a.txt", null, 1, "1-3", true, null), PrintCommand.Parse("a.txt pages=1-3 Landscape"));
+
+        Assert.Contains("landscape notes.txt landscape", PrintCommand.Complete("landscape notes.txt ", []).Select(i => i.Text));
+        Assert.DoesNotContain("a.txt landscape copies=2 landscape", PrintCommand.Complete("a.txt landscape copies=2 ", []).Select(i => i.Text));
+    }
+
     [Fact]
     public void Complete_OffersTheVerbs_ThenTheOptions()
     {

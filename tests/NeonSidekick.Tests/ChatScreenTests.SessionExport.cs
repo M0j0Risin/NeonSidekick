@@ -111,6 +111,65 @@ public partial class ChatScreenTests
         Assert.False(File.Exists(_browser.PdfRuns[0].Page.LocalPath));
     }
 
+    /// <summary>Esc while an export runs stops it (2026-12-24, the review's #6: nothing listened, so a long PDF held the screen), said, with no file left.</summary>
+    [Fact]
+    public async Task Export_StoppedByEsc_SaysSo_AndLeavesNoFile()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _chat.EnqueueText("Hello.");
+        bool cancelled = false;
+        StepsWhenIdle(Line("hi"),
+            input =>
+            {
+                _browser.Executable = OperatingSystem.IsWindows() ? @"C:\Edge\msedge.exe" : "/Applications/Edge";
+                _browser.PdfHold = async token =>
+                {
+                    input.Push(Keys.Escape);
+                    cancelled = await Task.Run(() => token.WaitHandle.WaitOne(TimeSpan.FromSeconds(10)));
+                    token.ThrowIfCancellationRequested();
+                };
+                PushLine(input, "/export pdf");
+            },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.True(cancelled);
+        Assert.Contains(SessionText.ExportStoppedNotice(1), output);
+        Assert.DoesNotContain("exported session", output);
+        Assert.False(Directory.Exists(ExportsFolder) && Directory.EnumerateFileSystemEntries(ExportsFolder).Any());
+    }
+
+    /// <summary>An Esc after a note was written changes nothing about it (2026-12-24): the file is there, so it is named, never called stopped.</summary>
+    [Fact]
+    public async Task Export_EscAfterTheFileLanded_StillNamesIt()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _chat.EnqueueText("Hello.");
+        StepsWhenIdle(Line("hi"),
+            input =>
+            {
+                Diagnostics.DiagnosticLog.Emitted += Landed;
+                PushLine(input, "/export");
+
+                void Landed(Diagnostics.DiagnosticEvent e)
+                {
+                    if (e.Message.Contains(" → ", StringComparison.Ordinal) && e.Message.StartsWith("session export:", StringComparison.Ordinal))
+                    {
+                        Diagnostics.DiagnosticLog.Emitted -= Landed;
+                        input.Push(Keys.Escape);
+                        Thread.Sleep(700);   // the watch reads the key while the work is still out
+                    }
+                }
+            },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains(SessionText.ExportedNotice(1, ExportStem(1) + ".md"), output);
+        Assert.DoesNotContain(SessionText.ExportStoppedNotice(1), output);
+    }
+
     /// <summary>With <c>Session logging</c> off nothing on screen is saved, so a bare export says so; a stored one by its id still exports.</summary>
     [Fact]
     public async Task Session_Export_WithLoggingOff_SaysThisOneIsntSaved_AndAnIdStillWorks()

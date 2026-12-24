@@ -143,6 +143,11 @@ public sealed class FakeBrowserWindow : IBrowserWindow
     {
         Browses.Add(url);
         Activations.Add(activate);
+        if (Driver is FakeBrowserDriver { Driving: true } driver)
+        {
+            driver.KeptPage = null;   // the model's own load left it, as the windows note
+        }
+
         if (!HoldVisit)
         {
             return Task.FromResult(Visit);

@@ -1666,7 +1666,7 @@ internal sealed partial class ChatScreen
         _jobs = new BackgroundJobs(SignalAlert, time);
         _timerTools = TimerTools(_timers);
         _browserControl = MakeBrowserControl();   // the drive under Web › Browser open browser-control (2026-12-09, the twinkling-stream plan's Item #1)
-        _webTools = WebTools(_web, _files, _effective, SolveBotCheckAsync, WebLinkHooksFor(), _browserWindow is null ? null : url => OpenForTool(url), OpenYouTubeForToolAsync, _browserControl,
+        _webTools = WebTools(_web, _files, _effective, SolveBotCheckAsync, WebLinkHooksFor(), _browserWindow is null ? null : url => BrowserHeldByUser() ?? OpenForTool(url), OpenYouTubeForToolAsync, _browserControl,
             () => BrowserControlOffered(_effective()));   // a lambda: the pane is made after the tools (review #60)
         // The git tools (2026-09-20) sit on the same sandbox: the repository is looked for from a sandbox path, never above the root.
         _git = new GitAccess(_files, time);
@@ -10590,6 +10590,8 @@ internal sealed partial class ChatScreen
     /// <c>/sessions export</c> (2026-10-30, plan i-want-to-plan-effervescent-adleman): the session (the one on screen without an id) written
     /// into the working folder under a spinner, its path a notice. A session with many pictures is megabytes of base64 and Markdig per turn,
     /// so the work runs off the screen's thread (<see cref="ExportSessionCoreAsync"/>). An id works whether <c>Session logging</c> is on or off.
+    /// Under the watch since 2026-12-24 (the review's #6: a long PDF held the screen, no key heard): Esc stops it, said. The watch drops the answer
+    /// once Esc is pressed, but a note being written is finished all the same, so the answer is kept aside: a file that landed is named.
     /// </summary>
     private async Task ExportSessionAsync(long id, SessionExportFormat format, CancellationToken cancellationToken)
     {
@@ -10604,7 +10606,9 @@ internal sealed partial class ChatScreen
             id = current;
         }
 
-        var result = await _transcript.WithSpinnerAsync(SessionText.ExportingSpinner, () => ExportSessionCoreAsync(id, format, cancellationToken)).ConfigureAwait(false);
+        (string? Notice, string? Error) result = default;
+        var (_, stopped) = await UnderWatchAsync(SessionText.ExportingSpinner,
+            async token => result = await ExportSessionCoreAsync(id, format, token).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
         if (result.Error is { } error)
         {
             _transcript.Error(error);
@@ -10612,6 +10616,10 @@ internal sealed partial class ChatScreen
         else if (result.Notice is { } notice)
         {
             _transcript.Notice(notice);
+        }
+        else if (stopped && !cancellationToken.IsCancellationRequested)
+        {
+            _transcript.Notice(SessionText.ExportStoppedNotice(id));
         }
     }
 

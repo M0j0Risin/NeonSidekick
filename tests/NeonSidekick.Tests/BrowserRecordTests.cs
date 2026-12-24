@@ -217,6 +217,189 @@ public sealed class BrowserRecordTests
         Assert.All([errors, body], a => Assert.False(a.StartsWith(BrowserControlText.PageMarker, StringComparison.Ordinal)));
     }
 
+    private static string Json(string body) => BrowserRecordText.Body("Lead.", "https://example.com/api", "application/json", body, cut: false, 0, "");
+
+    /// <summary>
+    /// A secret's JSON field hidden whole (2026-12-24, the review's #20, #32): past an escaped quote, in a list, in JSON a string holds, and at the end
+    /// of a text that was cut inside it.
+    /// </summary>
+    [Theory]
+    [InlineData("""{"password":"a\"b s3cret","x":1}""")]
+    [InlineData("""{"refresh_tokens":["s3cret-1","s3cret-2"],"x":1}""")]
+    [InlineData("""{"pins_secret":[["s3cret"],["s3cret"]],"x":1}""")]
+    [InlineData("""{"payload":"{\"password\":\"s3cret\",\"x\":1}"}""")]
+    [InlineData("""{"payload":"{\"password\":\"a \\\"b s3cret\u0026c\"}"}""")]
+    [InlineData("""{"payload":"{\"apiKeys\":[\"s3cret\"]}"}""")]
+    [InlineData("""{"x":1,"accessToken":"abc s3cret""")]
+    [InlineData("""{"x":1,"accessToken":["abc","s3cret""")]
+    public void Data_HidesASecretField_Whole(string body) => Assert.DoesNotContain("s3cret", Json(body), StringComparison.Ordinal);
+
+    /// <summary>What only looks like a secret stays (the review's #4, #5): authors, a list's keys, a page's token, token counts; their secret neighbors don't.</summary>
+    [Fact]
+    public void Data_KeepsWhatOnlyLooksLikeASecret()
+    {
+        const string Kept = """{"key":"ABC-1","keys":["k1","k2"],"primaryKey":"id","sort_keys":[1,2],"cacheKey":"c9","nextPageToken":"p2","authorName":"Ann","authorId":7,"authorIsStaff":"yes","authored_at":"May","usage":{"prompt_tokens":1204,"totalTokens":9}}""";
+        Assert.Contains(Kept, Json(Kept), StringComparison.Ordinal);
+        foreach (string name in (string[])["apiKey", "accessKey", "privateKey", "secretKey", "accessToken", "authorization", "AUTHORIZATION", "authority", "authorizedBy", "tokens", "secretTokens"])
+        {
+            Assert.DoesNotContain("s3cret", Json("{\"" + name + "\":\"s3cret\"}"), StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("s3cret", BrowserRecordText.Row(new BrowserRequest(1, "GET", "https://example.com/?key=s3cret", "Fetch")), StringComparison.Ordinal);
+        Assert.Contains("\"password\":\"<redacted>\",\"x\":1", Json("""{"password":"p","x":1}"""), StringComparison.Ordinal);   // still JSON
+    }
+
+    /// <summary>The addresses inside a text lose what an address of their own would (the review's #21), JSON's spellings too, and nothing after them.</summary>
+    [Fact]
+    public void Data_HidesTheQueryFieldsOfTheAddressesInAText()
+    {
+        string shown = Json("""{"next":"https:\/\/example.com\/a?page=2\u0026auth=s3cret\u0026q=cats","msg":"GET https://example.com/cb?code=s3cret&state=ok failed","html":"<a href='https://example.com/?key=s3cret'>here</a>"}""");
+        Assert.DoesNotContain("s3cret", shown, StringComparison.Ordinal);
+        Assert.All(["page=2", "q=cats\",\"msg\"", "&state=ok failed", "'>here</a>\"}"], kept => Assert.Contains(kept, shown, StringComparison.Ordinal));
+    }
+
+    /// <summary>A body as long as any stays quick, whatever is left open in it.</summary>
+    [Fact]
+    public void Data_OnALongBody_IsQuick()
+    {
+        foreach (string piece in (string[])["\"token\":[\"a\",", "\"token\":\"a\\", "\\\"token\\\":[\\\"a", "https://a?", "[[\"keyx\":["])
+        {
+            string body = string.Concat(Enumerable.Repeat(piece, BrowserRecord.MostBody / piece.Length));
+            long begun = System.Diagnostics.Stopwatch.GetTimestamp();
+            ToolRedaction.Data(body);
+            Assert.True(System.Diagnostics.Stopwatch.GetElapsedTime(begun) < TimeSpan.FromSeconds(20), piece);
+        }
+    }
+
+    /// <summary>The filter is held against what the model sees (the review's #16, #28): never a hidden value, always a kind, a reason, a long address's end.</summary>
+    [Fact]
+    public void TheFilter_FindsWhatShows_NotWhatIsHidden()
+    {
+        string far = "https://example.com/" + new string('a', 600) + "/the-end";
+        var view = new BrowserRecordView(
+            [new BrowserMessage("warning", "\"token\":\"s3cret\"", "https://example.com/a.js?key=s3cret", 3), new BrowserMessage("error", "it broke", far, 1)],
+            [new BrowserRequest(1, "GET", "https://example.com/?key=s3cret", "Fetch") { Failed = "CORS: Missing" }, new BrowserRequest(2, "GET", far, "Image") { Status = 200 }], false);
+        string Requests(string filter) => BrowserRecordText.Requests(view, "https://example.com/", filter, 0);
+        string Errors(string filter) => BrowserRecordText.Errors(view, "https://example.com/", filter, 0, uncaught: true);
+        Assert.All([Requests("s3cret"), Errors("s3cret")], a => Assert.Contains("None.", a, StringComparison.Ordinal));
+        Assert.All([Requests("cors"), Requests("failed"), Requests("the-end"), Requests("image"), Errors("warning"), Errors("the-end"), Errors("a.js?key=<redacted>:3")],
+            a => Assert.Contains("1–1 of 1", a, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The frame tree's answer puts right what came before it (the review's #2): a frame's document taken for the page's, and what a drive on the same
+    /// window begins with while the record still holds an older page.
+    /// </summary>
+    [Fact]
+    public void TheFrameTree_SettlesWhosePageItIs()
+    {
+        var record = new BrowserRecord(_time);
+        void Sends(string id, string type, string loader, string frame) =>
+            record.Take("Network.requestWillBeSent", $$$"""{"requestId":"{{{id}}}","loaderId":"{{{loader}}}","frameId":"{{{frame}}}","type":"{{{type}}}","request":{"url":"https://example.com/{{{id}}}","method":"GET"}}""");
+        void Says(string text) => record.Take("Log.entryAdded", $$$"""{"entry":{"level":"error","text":"{{{text}}}"}}""");
+        record.Start();
+        record.Listening("Log");
+        Sends("AD", "Document", "AD", "child");   // before the answer: the first document heard is an ad's
+        Sends("x", "Fetch", "L1", "F");
+        Says("early");
+        record.At("F", "L1");
+        Says("late");
+        var view = record.View("L1");
+        Assert.Equal([("https://example.com/AD", true), ("https://example.com/x", false)], view.Requests.Select(r => (r.Url, r.Frame)));
+        Assert.Equal(["early", "late"], view.Messages.Select(m => m.Text));
+
+        record.Stop();   // the user browses on by themselves; then another drive
+        record.Start();
+        record.Listening("Log");
+        Sends("y", "Fetch", "L9", "F");
+        Says("on the ninth");
+        record.At("F", "L9");
+        Assert.Equal(["https://example.com/y"], record.View("L9").Requests.Select(r => r.Url));
+        Assert.Equal(["on the ninth"], record.View("L9").Messages.Select(m => m.Text));
+        Assert.Equal(["early", "late"], record.View("L1").Messages.Select(m => m.Text));
+
+        record.Stop();
+        record.Start();
+        record.Listening("Log");
+        Sends("dl", "Document", "dl", "F");   // a download under way as the answer comes: the page shown is still the tenth
+        record.At("F", "L10");
+        record.Take("Network.loadingFailed", """{"requestId":"dl","canceled":true}""");
+        Says("on the tenth");
+        Assert.Equal(["on the tenth"], record.View("L10").Messages.Select(m => m.Text));
+    }
+
+    /// <summary>
+    /// Loads that come to nothing leave the page shown its own (the review's #23, #27): one begun over another still under way, one answered with no
+    /// content; what was said meanwhile is the page's.
+    /// </summary>
+    [Fact]
+    public void ALoadThatComesToNothing_GoesBackToThePageReallyShown()
+    {
+        Say("first page");
+        Send("d1", "https://example.com/one.zip", "Document", loader: "d1");
+        Send("d2", "https://example.com/two.zip", "Document", loader: "d2");   // over the first download
+        Say("meanwhile");
+        _record.Take("Network.loadingFailed", """{"requestId":"d1","canceled":true}""");
+        _record.Take("Network.loadingFailed", """{"requestId":"d2","canceled":true}""");
+        Say("after");
+        Assert.Equal(["first page", "meanwhile", "after"], _record.View("L1").Messages.Select(m => m.Text));
+        Assert.Contains(_record.View("L1").Requests, r => r.Url == "https://example.com/");
+
+        Send("n", "https://example.com/ping", "Document", loader: "n");
+        Answer("n", 204, "", finish: false);
+        Send("s", "https://example.com/still");
+        Say("no content");
+        Assert.Equal("no content", _record.View("L1").Messages[^1].Text);
+        Assert.Equal("https://example.com/still", _record.View("L1").Requests[^1].Url);
+
+        // A page stopped once its own requests came is the page shown: no going back.
+        Send("L2", "https://example.com/two", "Document", loader: "L2");
+        Send("img", "https://example.com/a.png", "Image", loader: "L2");
+        _record.Take("Network.loadingFailed", """{"requestId":"L2","canceled":true}""");
+        Say("on two");
+        Assert.Equal(["on two"], _record.View("L2").Messages.Select(m => m.Text));
+
+        // A page that failed to load shows the browser's own error under its loader.
+        Send("L3", "https://nowhere.example/", "Document", loader: "L3");
+        Say("couldn't load");
+        _record.Take("Network.loadingFailed", """{"requestId":"L3","errorText":"net::ERR_NAME_NOT_RESOLVED"}""");
+        Assert.Equal("couldn't load", Assert.Single(_record.View("L3").Messages).Text);
+        Assert.Equal("net::ERR_NAME_NOT_RESOLVED", Assert.Single(_record.View("L3").Requests).Failed);
+    }
+
+    /// <summary>What was let go is said of its own page alone (the review's #31).</summary>
+    [Fact]
+    public void Dropped_IsThePagesThatLostThem()
+    {
+        for (int i = 0; i < BrowserRecord.MostRequests; i++)
+        {
+            Send("r" + i, "https://example.com/" + i);
+        }
+
+        Assert.True(_record.View("L1").Dropped);
+        Document("L2", "https://example.com/two");   // drops one of the first page's
+        Assert.True(_record.View("L1").Dropped);
+        Assert.False(_record.View("L2").Dropped);
+    }
+
+    /// <summary>A request under way as the reply ends says so in the next (the review's #36), not that no answer came.</summary>
+    [Fact]
+    public void ARequestCutByTheRepliesEnd_SaysSo()
+    {
+        Send("a", "https://example.com/slow");
+        Send("b", "https://example.com/stream");
+        Answer("b", 200, finish: false);
+        _record.Stop();
+        _record.Start();
+        var view = _record.View("L1");
+        string shown = BrowserRecordText.Requests(view, "https://example.com/", "", 0);
+        Assert.Contains("#2 GET " + BrowserRecordText.NotToItsEnd, shown, StringComparison.Ordinal);
+        Assert.Contains("#3 GET 200 (" + BrowserRecordText.NotToItsEnd + ")", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("no answer yet", shown, StringComparison.Ordinal);
+        var (_, request, miss) = _record.Body("L1", 2);
+        Assert.Contains(BrowserRecordText.NotToItsEnd, BrowserRecordText.NoBody(2, BrowserBody.None(miss, request)), StringComparison.Ordinal);
+    }
+
     /// <summary>A Mac's record: uncaught errors and the page's own timings.</summary>
     [Fact]
     public void AMacsRecord_IsReadFromThePage()
@@ -225,5 +408,32 @@ public sealed class BrowserRecordTests
         Assert.Equal(new BrowserMessage("uncaught", "Error: x", "https://example.com/a.js", 3), Assert.Single(view.Messages));
         Assert.Contains("#1 500 · fetch · 12 bytes · https://example.com/api", BrowserRecordText.Requests(view, "https://example.com/", "", 0), StringComparison.Ordinal);
         Assert.Null(BrowserElements.ParseRecord(null));
+        Assert.DoesNotContain(BrowserRecordText.TimingsFull, BrowserRecordText.Requests(view, "https://example.com/", "", 0), StringComparison.Ordinal);
+    }
+
+    /// <summary>A Mac's list of timings that ran full is said (2026-12-24, the review's #7).</summary>
+    [Fact]
+    public void AMacsFullTimings_AreSaid()
+    {
+        var view = BrowserElements.ParseRecord("""{"e":[],"r":[{"u":"https://example.com/api","s":200,"z":12,"k":"fetch"}],"d":false,"f":true}""")!;
+        Assert.Contains(BrowserRecordText.TimingsFull, BrowserRecordText.Requests(view, "https://example.com/", "", 0), StringComparison.Ordinal);
+    }
+
+    /// <summary>The times the model drove (2026-12-24): a second start changes nothing, a stop closes the open one, a clear lets all go.</summary>
+    [Fact]
+    public void DriveSpans_HoldTheModelsTimesOnly()
+    {
+        var spans = new DriveSpans();
+        spans.Stop(5);
+        Assert.Empty(spans.All);
+        spans.Start(10);
+        spans.Start(12);
+        spans.Stop(20);
+        spans.Stop(25);
+        spans.Start(30);
+        Assert.Equal([(10L, 20L), (30L, long.MaxValue)], spans.All);
+        Assert.Equal([false, true, true, false, true], new long[] { 9, 10, 20, 25, 99 }.Select(spans.Holds));
+        spans.Clear();
+        Assert.False(spans.Holds(15));
     }
 }

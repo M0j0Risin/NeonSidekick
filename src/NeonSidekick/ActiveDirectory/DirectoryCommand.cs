@@ -411,6 +411,7 @@ public static class DirectoryCommand
     {
         ArgumentNullException.ThrowIfNull(argText);
         ArgumentNullException.ThrowIfNull(domains);
+        var named = domains.Select(d => "domain:" + CompletionWord.Quoted(d));   // one with a blank quoted (2026-12-24), or it parsed as two words
         int start = CompletionWord.WordStart(argText);
         string head = argText[..start];
         string current = argText[start..];
@@ -421,7 +422,7 @@ public static class DirectoryCommand
         {
             pool = current[..current.IndexOf(':', StringComparison.Ordinal)].ToLowerInvariant() switch
             {
-                "domain" => domains.Select(d => "domain:" + d),
+                "domain" => named,
                 // The verb's own values (the plan's pass 12), the verb read as Parse reads it, lower case only (the code review's 14).
                 "type" => (before.Count > 0 && TypesFor(before[0]) is { } types ? types : DirectoryQueries.FindTypes).Select(t => "type:" + t),
                 "field" => DirectoryQueries.FieldNames.Select(f => "field:" + f),
@@ -432,7 +433,7 @@ public static class DirectoryCommand
         }
         else if (before.Count == 0)
         {
-            pool = CompletionWord.Given("domain:", given) ? Verbs : Verbs.Concat(domains.Select(d => "domain:" + d));
+            pool = CompletionWord.Given("domain:", given) ? Verbs : Verbs.Concat(named);
         }
         else
         {

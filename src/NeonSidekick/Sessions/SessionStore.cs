@@ -981,6 +981,8 @@ public sealed partial class SessionStore : IDisposable
     /// <paramref name="accept"/> (2026-11-16, the review's #8, #21 and #40): with marks, which marked column counts, the user's line before the
     /// reply (null: one holding the opener). The best turns are ranked first with no highlight, then highlighted one at a time in rank order, a
     /// session's first accepted turn its hit, so a match the caller rejects (inside a saved path) never hides the same session's real one lower.
+    /// A turn a <c>/tangent</c> shares with its original (2026-12-24, the review's #8: the copies filled the results) names one session, the one with
+    /// the older row, and a session left out takes the turns it shares with it: a tangent is found by its own turns.
     /// </remarks>
     public IReadOnlyList<SessionHit> Search(string query, int max, long? exclude = null, (string Open, string Close)? marks = null, Func<string, bool>? accept = null)
     {
@@ -997,6 +999,28 @@ public sealed partial class SessionStore : IDisposable
     {
         ArgumentNullException.ThrowIfNull(words);
         return SearchFts(FtsQueryAny(words), max, exclude);
+    }
+
+    /// <summary>The turn a row of <c>turns t</c> stands for: the one it was copied from, else itself.</summary>
+    private string SharedTurn => _copiedColumns ? "COALESCE(t.copied, t.id)" : "t.id";
+
+    /// <summary>The turns session <paramref name="exclude"/> holds (<see cref="SharedTurn"/>), used up before a search begins. Caller holds the lock.</summary>
+    private HashSet<long> TurnsOf(SqliteConnection connection, long? exclude)
+    {
+        var turns = new HashSet<long>();
+        if (exclude is { } session)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = $"SELECT {SharedTurn} FROM turns t WHERE t.session_id = $id";
+            command.Parameters.AddWithValue("$id", session);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                turns.Add(reader.GetInt64(0));
+            }
+        }
+
+        return turns;
     }
 
     private IReadOnlyList<SessionHit> SearchFts(string fts, int max, long? exclude, (string Open, string Close)? marks = null, Func<string, bool>? accept = null)
@@ -1017,14 +1041,16 @@ public sealed partial class SessionStore : IDisposable
             {
                 var best = new Dictionary<long, (int Turn, string Snippet)>();
                 var order = new List<long>();
+                var used = TurnsOf(connection, exclude);
                 if (marks is { } pair)
                 {
-                    MarkedHits(connection, fts, max, exclude, pair, accept, best, order);
+                    MarkedHits(connection, fts, max, used, SharedTurn, pair, accept, best, order);
                 }
                 else
                 {
                     using var command = connection.CreateCommand();
-                    command.CommandText = "SELECT t.session_id, t.ordinal, snippet(turns_fts, -1, '', '', '…', $tokens) FROM turns_fts JOIN turns t ON t.id = turns_fts.rowid WHERE turns_fts MATCH $query ORDER BY bm25(turns_fts) LIMIT $scan";
+                    // Copies rank as their original does: the older row first.
+                    command.CommandText = $"SELECT t.session_id, t.ordinal, snippet(turns_fts, -1, '', '', '…', $tokens), {SharedTurn} FROM turns_fts JOIN turns t ON t.id = turns_fts.rowid WHERE turns_fts MATCH $query ORDER BY bm25(turns_fts), t.id LIMIT $scan";
                     command.Parameters.AddWithValue("$query", fts);
                     command.Parameters.AddWithValue("$scan", SearchScan);
                     command.Parameters.AddWithValue("$tokens", SnippetTokens);
@@ -1032,9 +1058,9 @@ public sealed partial class SessionStore : IDisposable
                     while (reader.Read() && order.Count < max)
                     {
                         long session = reader.GetInt64(0);
-                        if (session == exclude || best.ContainsKey(session))
+                        if (!used.Add(reader.GetInt64(3)) || best.ContainsKey(session))
                         {
-                            continue;
+                            continue;   // a listed session's further match is used up too, or a copy would come in by it
                         }
 
                         best[session] = (reader.GetInt32(1), reader.IsDBNull(2) ? "" : reader.GetString(2));
@@ -1068,22 +1094,23 @@ public sealed partial class SessionStore : IDisposable
     /// <summary>
     /// The marked search's hits (the review's #8, #21 and #40): the best <see cref="SearchScan"/> turns read by rank alone (no highlight, the
     /// reader closed), then walked in that order, each new session's turn highlighted on its own and its first column <paramref name="accept"/>
-    /// takes (the user's line, then the reply) kept; a session none of whose turns pass is left out. Stops at <paramref name="max"/>. Caller
-    /// holds the lock.
+    /// takes (the user's line, then the reply) kept; a session none of whose turns pass is left out. Stops at <paramref name="max"/>. A turn in
+    /// <paramref name="used"/> is passed over, and each one named or found in a listed session joins it (<see cref="SharedTurn"/>, given as
+    /// <paramref name="sharedTurn"/>). Caller holds the lock.
     /// </summary>
-    private static void MarkedHits(SqliteConnection connection, string fts, int max, long? exclude, (string Open, string Close) pair,
+    private static void MarkedHits(SqliteConnection connection, string fts, int max, HashSet<long> used, string sharedTurn, (string Open, string Close) pair,
         Func<string, bool>? accept, Dictionary<long, (int Turn, string Snippet)> best, List<long> order)
     {
-        var ranked = new List<(long Row, long Session, int Ordinal)>();
+        var ranked = new List<(long Row, long Session, int Ordinal, long Shared)>();
         using (var command = connection.CreateCommand())
         {
-            command.CommandText = "SELECT turns_fts.rowid, t.session_id, t.ordinal FROM turns_fts JOIN turns t ON t.id = turns_fts.rowid WHERE turns_fts MATCH $query ORDER BY bm25(turns_fts) LIMIT $scan";
+            command.CommandText = $"SELECT turns_fts.rowid, t.session_id, t.ordinal, {sharedTurn} FROM turns_fts JOIN turns t ON t.id = turns_fts.rowid WHERE turns_fts MATCH $query ORDER BY bm25(turns_fts), t.id LIMIT $scan";
             command.Parameters.AddWithValue("$query", fts);
             command.Parameters.AddWithValue("$scan", SearchScan);
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                ranked.Add((reader.GetInt64(0), reader.GetInt64(1), reader.GetInt32(2)));
+                ranked.Add((reader.GetInt64(0), reader.GetInt64(1), reader.GetInt32(2), reader.GetInt64(3)));
             }
         }
 
@@ -1094,15 +1121,21 @@ public sealed partial class SessionStore : IDisposable
         highlight.Parameters.AddWithValue("$open", pair.Open);
         highlight.Parameters.AddWithValue("$close", pair.Close);
         var id = highlight.Parameters.Add("$id", SqliteType.Integer);
-        foreach (var (row, session, ordinal) in ranked)
+        foreach (var (row, session, ordinal, shared) in ranked)
         {
             if (order.Count >= max)
             {
                 break;
             }
 
-            if (session == exclude || best.ContainsKey(session))
+            if (used.Contains(shared))
             {
+                continue;
+            }
+
+            if (best.ContainsKey(session))
+            {
+                used.Add(shared);
                 continue;
             }
 
@@ -1125,6 +1158,7 @@ public sealed partial class SessionStore : IDisposable
 
             if (taken is not null)
             {
+                used.Add(shared);
                 best[session] = (ordinal, taken);
                 order.Add(session);
             }

@@ -39,6 +39,9 @@ public sealed class FakeHeadlessBrowser : IHeadlessBrowser
 
     public string? PdfFailure { get; set; }
 
+    /// <summary>Awaited by a print to PDF before it writes (2026-12-24): a slow one an Esc stops.</summary>
+    public Func<CancellationToken, Task>? PdfHold { get; set; }
+
     public byte[] PdfBytes { get; set; } = Encoding.ASCII.GetBytes("%PDF-1.7 fake browser");
 
     public string? Locate(string configuredPath)
@@ -58,7 +61,7 @@ public sealed class FakeHeadlessBrowser : IHeadlessBrowser
     /// <summary>Each print's reach (2026-10-22, review R1), in run order.</summary>
     public List<PrintReach?> PdfReaches { get; } = [];
 
-    public Task<BrowserPdf> PrintToPdfAsync(string executable, Uri page, string outputPath, PrintReach? reach, CancellationToken cancellationToken)
+    public async Task<BrowserPdf> PrintToPdfAsync(string executable, Uri page, string outputPath, PrintReach? reach, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         PdfRuns.Add((page, outputPath));
@@ -68,13 +71,18 @@ public sealed class FakeHeadlessBrowser : IHeadlessBrowser
             PdfPages.Add(File.ReadAllText(page.LocalPath));
         }
 
+        if (PdfHold is { } hold)
+        {
+            await hold(cancellationToken);
+        }
+
         if (PdfFailure is not null)
         {
-            return Task.FromResult(new BrowserPdf(false, PdfFailure));
+            return new BrowserPdf(false, PdfFailure);
         }
 
         File.WriteAllBytes(outputPath, PdfBytes);
-        return Task.FromResult(new BrowserPdf(true, ""));
+        return new BrowserPdf(true, "");
     }
 
     /// <summary>

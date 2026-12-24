@@ -355,7 +355,7 @@ public static class HomeBarText
     public const string OtherTab = "Other";
 
     /// <summary>The bar tab's hint: the move keys.</summary>
-    public const string BarHint = "Shift+↑/↓ = move · Shift+←/→ = side · Shift+Home/End = ends · Del = remove · Enter = more · ←/→ = tabs · Esc = close";
+    public const string BarHint = "Shift+↑/↓ = move · Shift+←/→ = side · Shift+Home/End = ends · Del = remove · Enter = more · ←/→ = tabs · Esc = back";   // back since 2026-12-24: close is /homebar edit's own (OwnKeys)
 
     /// <summary>The other tabs' hint, before the filter's keys.</summary>
     public const string PickHint = "Enter / Space = add or remove · ←/→ = tabs";

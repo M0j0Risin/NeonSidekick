@@ -108,6 +108,18 @@ public sealed class BrowserControlTests
         Assert.Contains(BrowserControlText.MoreRows(40, 60), text, StringComparison.Ordinal);
     }
 
+    /// <summary>The header names the last row shown, when the characters end the list first too (2026-12-24, the review's #38).</summary>
+    [Fact]
+    public void Elements_TheHeader_NamesTheLastRowShown()
+    {
+        var items = Enumerable.Range(1, 100).Select(i => new BrowserElement(i, "link", new string('n', 390), "", true, false, "k" + i)).ToList();
+        string text = BrowserElements.Format(new BrowserElementList("https://a/", "A", false, false, 100, 0, 1000, 800, items), all: true, offset: 5);
+        int last = System.Text.RegularExpressions.Regex.Count(text, @"(?m)^\[\d+\] link") + 5;
+        Assert.InRange(last, 6, 20);
+        Assert.Contains(BrowserControlText.All(6, last, 100), text, StringComparison.Ordinal);
+        Assert.Contains(BrowserControlText.MoreRows(100 - last, last), text, StringComparison.Ordinal);
+    }
+
     // ── The gate ────────────────────────────────────────────────────────────
 
     private static BrowserNavigationGate Gate(NetworkReach reach, FetchOutcome? preflight = null, Func<Uri, bool>? own = null, TimeProvider? time = null, Action? asked = null,
@@ -291,6 +303,10 @@ public sealed class BrowserControlTests
 
         public string? FetchAnswer { get; set; }
 
+        public List<string> Responses { get; } = new();
+
+        public string? ResponseAnswer { get; set; }
+
         public List<string> OverKept { get; } = new();
 
         public string? OverKeptAnswer { get; set; }
@@ -298,7 +314,7 @@ public sealed class BrowserControlTests
         public List<BrowserDriveStop> Stopped { get; } = new();
     }
 
-    private static (BrowserControl Control, FakeBrowserDriver Driver, Asks Asks) Control(Func<Uri, string?>? open = null, bool shotFails = false)
+    private static (BrowserControl Control, FakeBrowserDriver Driver, Asks Asks) Control(Func<Uri, string?>? open = null, bool shotFails = false, Func<Uri, bool>? own = null)
     {
         var driver = new FakeBrowserDriver();
         var asks = new Asks();
@@ -315,9 +331,10 @@ public sealed class BrowserControlTests
             Unavailable = () => asks.Busy,
             Time = TimeProvider.System,
             Fetch = (page, address, _) => { asks.Fetches.Add(page.Host + " " + address); return Task.FromResult(asks.FetchAnswer); },
+            Response = (from, _) => { asks.Responses.Add(from.AbsoluteUri); return Task.FromResult(asks.ResponseAnswer); },
             OverKept = (kept, opening, _) => { asks.OverKept.Add(kept.Host + " " + opening.Host); return Task.FromResult(asks.OverKeptAnswer); },
             Stopped = how => asks.Stopped.Add(how),
-        });
+        }) { OwnPage = own };
         return (control, driver, asks);
     }
 
@@ -542,6 +559,7 @@ public sealed class BrowserControlTests
             Time = TimeProvider.System,
             OverKept = (_, _, _) => Task.FromResult<string?>(null),
             Fetch = (_, _, _) => Task.FromResult<string?>(null),
+            Response = (_, _) => Task.FromResult<string?>(null),
         };
         async Task<string?> Forever(CancellationToken token)
         {
@@ -601,7 +619,7 @@ public sealed class BrowserControlTests
         asks.OverKeptAnswer = null;
         await control.OpenAsync(new Uri("https://example.net/"), CancellationToken.None);
         Assert.Equal(["example.org", "example.net"], opened);
-        Assert.Null(driver.KeptPage);
+        Assert.NotNull(driver.KeptPage);   // the window's to forget, once the load goes (2026-12-24)
         driver.KeptPage = BrowserPage.Blank;   // nothing on it to lose
         await control.OpenAsync(new Uri("https://example.org/b"), CancellationToken.None);
         Assert.Equal(2, asks.OverKept.Count);
@@ -646,6 +664,135 @@ public sealed class BrowserControlTests
         Assert.Equal(BrowserControlText.Denied, await Call(new BrowserResponseTool(control), ("request", 4)));
         Assert.Equal(BrowserControlText.Denied, await Call(new BrowserFetchTool(control), ("url", "/api")));
         Assert.Empty(asks.Fetches);
+    }
+
+    /// <summary>
+    /// An answer's own address is judged before it is shown (2026-12-24, the review's #11): the page's site and what it made itself go, the app's own
+    /// pages and an address that can't be read never, anything else as the screen says.
+    /// </summary>
+    [Theory]
+    [InlineData("https://example.com/api", false, true)]
+    [InlineData("blob:https://example.com/7", false, true)]
+    [InlineData("https://cdn.example.net/data.json", true, true)]
+    [InlineData("http://192.168.1.1/admin", true, false)]
+    [InlineData("http://127.0.0.1:8765/api/files", false, false)]
+    [InlineData("chrome-extension://abc/x.json", false, false)]
+    [InlineData("nowhere", false, false)]
+    public async Task AResponse_IsJudgedByItsOwnAddress(string address, bool asked, bool shown)
+    {
+        var (control, driver, asks) = Control(own: u => u.Port == 8765);
+        driver.Body = _ => new BrowserBody(new BrowserRequest(1, "GET", address, "Fetch") { Mime = "application/json" }, "{\"total\":500}", false, BrowserBodyMiss.None);
+        asks.ResponseAnswer = shown ? null : BrowserControlText.Denied;
+        string answer = (string)(await Call(new BrowserResponseTool(control), ("request", 1)))!;
+        Assert.Equal(asked ? [new Uri(address).AbsoluteUri] : Array.Empty<string>(), asks.Responses);
+        Assert.Equal(shown, answer.Contains("total", StringComparison.Ordinal));
+        Assert.Equal(!shown, answer.StartsWith("Not shown: ", StringComparison.Ordinal));
+        Assert.Empty(asks.Acts);
+    }
+
+    /// <summary>Typing by number goes only into the field the question was about (2026-12-24, the review's #3), and a click only on what it named (#25).</summary>
+    [Theory]
+    [InlineData("\"f\":\"password\"", "\"f\":\"text\"")]
+    [InlineData("\"a\":\"https://evil.example/\"", "\"a\":\"\"")]
+    [InlineData("\"n\":\"Card number\"", "\"n\":\"Search\"")]
+    public async Task Type_ByNumber_TheFieldChangedDuringTheQuestion_TypesNothing(string later, string before)
+    {
+        const string Field = """{"ok":true,"x":0.5,"y":0.25,"v":true,"c":false,"f":"text","r":"input:text","n":"Search","h":"","a":"","m":"","d":false}""";
+        var (control, driver, _) = Control();
+        await Call(new BrowserReadTool(control));
+        int resolves = 0;
+        driver.Answer = script => script.Contains("A.index - 1", StringComparison.Ordinal) ? (++resolves > 1 ? Field.Replace(before, later, StringComparison.Ordinal) : Field) : null;
+        string answer = (string)(await Call(new BrowserTypeTool(control), ("text", "hunter2"), ("element", 1)))!;
+        Assert.StartsWith(BrowserControlText.Changed, answer, StringComparison.Ordinal);
+        Assert.Contains("[1] link", answer, StringComparison.Ordinal);   // the list again
+        Assert.Empty(driver.Inputs);
+    }
+
+    [Theory]
+    [InlineData("\"n\":\"Delete account\"", "\"n\":\"More information\"")]
+    [InlineData("\"r\":\"button\"", "\"r\":\"link\"")]
+    public async Task Click_AButtonThatReadsOtherwiseAfterTheQuestion_IsLeftAlone(string later, string before)
+    {
+        var (control, driver, _) = Control();
+        await Call(new BrowserReadTool(control));
+        int resolves = 0;
+        driver.Answer = script => script.Contains("A.index - 1", StringComparison.Ordinal) && ++resolves > 1 ? driver.Target.Replace(before, later, StringComparison.Ordinal) : null;
+        Assert.StartsWith(BrowserControlText.Changed, (string)(await Call(new BrowserClickTool(control), ("element", 1)))!, StringComparison.Ordinal);
+        Assert.Empty(driver.Inputs);
+    }
+
+    /// <summary>
+    /// A screenshot's points are gone with the reply, a take-over, and whatever may scroll the page (2026-12-24, the review's #14, #24); point clicks
+    /// keep it, so several of one picture work.
+    /// </summary>
+    [Theory]
+    [InlineData("point", true)]
+    [InlineData("click", false)]
+    [InlineData("type", false)]
+    [InlineData("key", false)]
+    [InlineData("end", false)]
+    [InlineData("takeover", false)]
+    public async Task AScreenshotsPoints_LastUntilThePageMayHaveMoved(string then, bool kept)
+    {
+        var (control, driver, _) = Control();
+        await Call(new BrowserReadTool(control));
+        await Call(new BrowserScreenshotTool(control));
+        switch (then)
+        {
+            case "point":
+                await Call(new BrowserClickTool(control), ("x", 10), ("y", 10));
+                break;
+            case "click":
+                await Call(new BrowserClickTool(control), ("element", 1));
+                break;
+            case "type":
+                await Call(new BrowserTypeTool(control), ("text", "x"));
+                break;
+            case "key":
+                await Call(new BrowserKeyTool(control), ("key", "PageDown"));
+                break;
+            case "end":
+                control.End();
+                break;
+            default:
+                driver.Stop(BrowserDriveStop.TakenOver);
+                control.End();
+                break;
+        }
+
+        int sent = driver.Inputs.Count;
+        object? answer = await Call(new BrowserClickTool(control), ("x", 640), ("y", 180));
+        Assert.Equal(kept, !Equals(answer, BrowserControlText.NoShot));
+        Assert.Equal(sent + (kept ? 1 : 0), driver.Inputs.Count);
+    }
+
+    /// <summary>
+    /// Taken over while an act's own send is waited for (2026-12-24, the review's #17, #18): the answer says it may have gone, and Enter's what is sure
+    /// before it; an act the page refused says nothing of it.
+    /// </summary>
+    [Theory]
+    [InlineData("click", 0, "May have clicked [1] link ⟪More information⟫ on example.com.\n")]
+    [InlineData("type", 0, "May have typed 4 characters into the focused input:text ⟪Search⟫.\n")]
+    [InlineData("type", 1, "Typed 4 characters into the focused input:text ⟪Search⟫ and may have pressed Enter.\n")]
+    [InlineData("type", 2, "Typed 4 characters into the focused input:text ⟪Search⟫ and pressed Enter.\n")]
+    [InlineData("key", 0, "May have pressed Tab.\n")]
+    [InlineData("key", 1, "May have pressed Tab 2 times.\n")]
+    [InlineData("back", 0, "May have gone back.\n")]
+    public async Task TakenOver_WhileAnActIsSent_SaysItMayHaveGone(string act, int after, string said)
+    {
+        var (control, driver, _) = Control();
+        await Call(new BrowserReadTool(control));
+        driver.HangAfter = after;
+        driver.Hung = () => driver.Stop(BrowserDriveStop.TakenOver);
+        AIFunction tool = act switch { "click" => new BrowserClickTool(control), "type" => new BrowserTypeTool(control), "key" => new BrowserKeyTool(control), _ => new BrowserBackTool(control) };
+        (string, object?)[] args = act switch { "click" => [("element", 1)], "type" => [("text", "cats"), ("submit", true)], "key" => [("key", "Tab"), ("times", 3)], _ => [] };
+        if (after == 2)
+        {
+            driver.Sent = () => { if (driver.Inputs.Count == 2) { driver.Stop(BrowserDriveStop.TakenOver); } };   // both went; the settle is cut
+        }
+
+        string answer = (string)(await Call(tool, args).WaitAsync(TimeSpan.FromSeconds(20)))!;
+        Assert.StartsWith(BrowserControlText.PageMarker + said + BrowserControlText.TakenOver, answer, StringComparison.Ordinal);
     }
 
     /// <summary>
