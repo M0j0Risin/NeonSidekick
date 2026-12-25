@@ -977,7 +977,7 @@ public sealed partial class ShellContainer : IDisposable
     }
 
     /// <summary>
-    /// What the profile's isolation holds now (2026-12-01, the <c>/shell</c> item): read from the record without the lock file (written atomically),
+    /// What the profile's isolation holds now (2026-12-01, the <c>/shell</c> item): read from the record without the lock file (<see cref="ReadText"/>),
     /// so the page never waits on another copy's grant; the container's folder from the cache, else found by name (the record says it exists);
     /// only live holders. Callers run it off the screen's thread, as the folder's lookup may call into Windows. The container is the one of the mode
     /// in use (<paramref name="hosts"/>), the other in <see cref="ShellIsolationStatus.Other"/> when it exists (2026-12-24).
@@ -1137,14 +1137,14 @@ public sealed partial class ShellContainer : IDisposable
     public static ShellIsolationRecord Read(string profileFolder, bool forHosts = false)
     {
         string path = RecordPath(profileFolder, forHosts);
-        if (!File.Exists(path))
+        if (ReadText(path) is not { } text)
         {
             return new ShellIsolationRecord();
         }
 
         try
         {
-            var record = JsonSerializer.Deserialize(File.ReadAllText(path), ShellJsonContext.Default.ShellIsolationRecord) ?? new ShellIsolationRecord();
+            var record = JsonSerializer.Deserialize(text, ShellJsonContext.Default.ShellIsolationRecord) ?? new ShellIsolationRecord();
             record.Grants ??= [];
             record.Holders ??= [];
             record.LeftRules?.RemoveAll(id => id is null || !ContainerIdText().IsMatch("\"" + id + "\""));   // it goes into a command
@@ -1160,14 +1160,64 @@ public sealed partial class ShellContainer : IDisposable
         catch (JsonException ex)
         {
             DiagnosticLog.Warn(ShellKinds.Category, $"isolation: {path} unreadable ({ex.Message}); starting a new record");
-            return new ShellIsolationRecord { LeftRules = forHosts ? LeftIds(path) : null };
+            return new ShellIsolationRecord { LeftRules = forHosts ? LeftIds(text) : null };
         }
     }
 
-    /// <summary>The container ids quoted in a broken record's text; null for none.</summary>
-    private static List<string>? LeftIds(string path)
+    /// <summary>
+    /// A record's text, null when there is none. The pages and the firewall's check read without the profile's lock, and a save's replace keeps the file
+    /// from every reader for a moment, or shows none at all (2026-12-25, the user's log: a switch to <c>hosts</c> read it 2 ms into the reconcile's
+    /// save, and the firewall rules read as not matching). So this copy's reads and saves take turns (<see cref="RecordFile"/>), and against another
+    /// copy's save a refused read is tried again, <see cref="ReadTries"/> times in all, and a missing file is looked for twice.
+    /// <paramref name="pause"/> is the wait in between, a test's own otherwise.
+    /// </summary>
+    internal static string? ReadText(string path, Action? pause = null)
     {
-        var ids = ContainerIdText().Matches(File.ReadAllText(path)).Select(match => match.Groups[1].Value).Distinct(StringComparer.Ordinal).ToList();
+        pause ??= () => Thread.Sleep(ReadPause);
+        bool missing = false;
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                lock (RecordFile)
+                {
+                    using var reader = new StreamReader(OpenRecord(path));
+                    return reader.ReadToEnd();
+                }
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                if (missing)
+                {
+                    return null;
+                }
+
+                missing = true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < ReadTries)
+            {
+                // tried again below; the last one throws
+            }
+
+            pause();
+        }
+    }
+
+    /// <summary>A record opened so that another copy's save can replace it meanwhile: a plain read's sharing refused the replace.</summary>
+    internal static FileStream OpenRecord(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+    /// <summary>Held for one read or one save of a record file, never while anything else is waited for.</summary>
+    private static readonly Lock RecordFile = new();
+
+    /// <summary>How often a refused read is tried: a replace takes a few milliseconds, so a file still refused after these is really kept.</summary>
+    internal const int ReadTries = 6;
+
+    private static readonly TimeSpan ReadPause = TimeSpan.FromMilliseconds(10);
+
+    /// <summary>The container ids quoted in a broken record's text; null for none.</summary>
+    private static List<string>? LeftIds(string text)
+    {
+        var ids = ContainerIdText().Matches(text).Select(match => match.Groups[1].Value).Distinct(StringComparer.Ordinal).ToList();
         return ids.Count == 0 ? null : ids;
     }
 
@@ -1177,7 +1227,10 @@ public sealed partial class ShellContainer : IDisposable
     private static void Write(string profileFolder, ShellIsolationRecord record, bool forHosts)
     {
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(record, ShellJsonContext.Default.ShellIsolationRecord);
-        WriteGuard.AsApp(() => WorkingDirectory.WriteAtomically(RecordPath(profileFolder, forHosts), bytes));
+        lock (RecordFile)
+        {
+            WriteGuard.AsApp(() => WorkingDirectory.WriteAtomically(RecordPath(profileFolder, forHosts), bytes));
+        }
     }
 
     private (string Sid, string Folder) Container(string id)

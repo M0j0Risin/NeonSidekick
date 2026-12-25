@@ -100,6 +100,93 @@ public sealed class ShellContainerTests : IDisposable
         Assert.Contains(_system.Grants, g => string.Equals(g.Folder, _work, StringComparison.OrdinalIgnoreCase) && g.Modify);
     }
 
+    /// <summary>2026-12-25, the user's log: the pages read the record while the reconcile a settings change queues saves it.</summary>
+    [Fact]
+    public async Task Read_WhileTheReconcileSaves_IsNeverRefusedOrEmpty()
+    {
+        var containment = await PrepareAsync();
+        string id = containment.Prepared!.ContainerId;
+        using var done = new CancellationTokenSource();
+        var reads = Task.Run(() =>
+        {
+            int count = 0;
+            for (; !done.IsCancellationRequested; count++)
+            {
+                Assert.Equal(id, ShellContainer.Read(_profile).ContainerId);
+            }
+
+            return count;
+        });
+
+        for (int i = 0; i < 150 && !reads.IsCompleted; i++)
+        {
+            await _container.Loaded(_profile, containment.Isolation);
+        }
+
+        await done.CancelAsync();
+        Assert.True(await reads > 0);
+    }
+
+    [Fact]
+    public async Task Read_WaitsOutAnotherCopysSave()
+    {
+        await PrepareAsync();
+        string path = ShellContainer.RecordPath(_profile);
+        string text = File.ReadAllText(path);
+
+        var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+        Assert.Equal(text, ShellContainer.ReadText(path, held.Dispose));   // refused once, then there
+
+        File.Delete(path);
+        Assert.Equal(text, ShellContainer.ReadText(path, () => File.WriteAllText(path, text)));   // gone for a moment
+
+        held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+        int pauses = 0;
+        Assert.Equal(text, ShellContainer.ReadText(path, () =>
+        {
+            if (++pauses == 1)
+            {
+                held.Dispose();
+                File.Delete(path);
+            }
+            else
+            {
+                File.WriteAllText(path, text);
+            }
+        }));   // refused, then gone for a moment
+    }
+
+    [Fact]
+    public async Task Read_OfAFileReallyKept_StillThrows_AndOneNotThereIsNone()
+    {
+        await PrepareAsync();
+        string path = ShellContainer.RecordPath(_profile);
+        int pauses = 0;
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Throws<IOException>(() => ShellContainer.ReadText(path, () => pauses++));
+        }
+
+        Assert.Equal(ShellContainer.ReadTries - 1, pauses);
+        File.Delete(path);
+        pauses = 0;
+        Assert.Null(ShellContainer.ReadText(path, () => pauses++));
+        Assert.Equal(1, pauses);
+    }
+
+    [Fact]
+    public async Task ARecordBeingRead_CanBeSaved()
+    {
+        await PrepareAsync();
+        string path = ShellContainer.RecordPath(_profile);
+        using (ShellContainer.OpenRecord(path))
+        {
+            WorkingDirectory.WriteAtomically(path, "{}"u8.ToArray());
+        }
+
+        Assert.Equal("{}", File.ReadAllText(path));
+    }
+
     [Fact]
     public async Task Purge_RevokesDeletesAndForgets_ThenThePrepareMakesANewOne()
     {
