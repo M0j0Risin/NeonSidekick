@@ -19,6 +19,9 @@ public enum FirewallState
     /// <summary>Windows Firewall is off for a network type.</summary>
     Off,
 
+    /// <summary>Windows Firewall is on but switched off for one of this PC's network connections (its excluded interfaces), where no rule applies.</summary>
+    ConnectionExcluded,
+
     /// <summary>A policy overrides this PC's own firewall rules.</summary>
     PolicyOverrides,
 

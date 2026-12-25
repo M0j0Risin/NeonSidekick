@@ -137,7 +137,24 @@ public sealed class LiveBrowserDriveTests
                     driver.End();
                     Assert.True(await driver.BeginAsync(gate, null));
                     Assert.False((await driver.StateAsync(CancellationToken.None))!.OpenedByModel);
+
+                    // A bot check over the kept page (2026-12-24): canceled before it loads (the page too busy to answer the first look), the page
+                    // stays kept; one that loads lets it go.
+                    _ = driver.EvaluateAsync("(() => { const t = Date.now(); while (Date.now() - t < 1500); return 1; })()", CancellationToken.None);
+                    await Task.Delay(200);   // the script's world is made first: the page is busy from here
                     driver.End();
+                    using (var early = new CancellationTokenSource())
+                    {
+                        var check = window.SolveAsync(new BotCheckRequest(new Uri(url, "/sent"), BotCheckUse.Fetch, "a test"), early.Token);
+                        await Task.Delay(60);
+                        await early.CancelAsync();
+                        Assert.Equal(BotCheckEnd.GaveUp, (await check).End);
+                    }
+
+                    Assert.EndsWith("/framed", driver.KeptPage, StringComparison.Ordinal);
+                    var loaded = await window.SolveAsync(new BotCheckRequest(new Uri(url, "/sent"), BotCheckUse.Fetch, "a test"), CancellationToken.None);
+                    Assert.Equal(BotCheckEnd.Cleared, loaded.End);
+                    Assert.Null(driver.KeptPage);
                 }
                 finally
                 {

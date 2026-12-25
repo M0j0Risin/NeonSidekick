@@ -312,16 +312,21 @@ internal sealed partial class ChatScreen
     private FirewallState IsolationRules(IReadOnlyList<IsolationHost> hosts) =>
         _shellContainer?.RulesState(_settings.ProfileDirectory, hosts) ?? FirewallState.Unreadable;
 
-    /// <summary>
-    /// The hosts page's copy (2026-12-24, <see cref="SettingsMenu.CopyIsolationRules"/>): the PowerShell an administrator runs, to the clipboard, or
-    /// printed on a row of its own without the pane or when the clipboard won't take it. Made off the screen's thread: it can make the container.
-    /// </summary>
-    private async Task CopyIsolationRulesAsync(IReadOnlyList<IsolationHost> hosts, CancellationToken cancellationToken)
+    /// <summary>The PowerShell an administrator runs for the hosts page (<see cref="SettingsMenu.IsolationRulesCommand"/>), or why not: off the screen's thread, since it can make the container and wait on another copy's lock.</summary>
+    private Task<(string? Command, string? Error)> IsolationRulesCommandAsync(IReadOnlyList<IsolationHost> hosts, CancellationToken cancellationToken)
     {
         string profile = _settings.ProfileDirectory;
-        var (command, error) = _shellContainer is { } container
-            ? await Task.Run(() => container.RulesCommand(profile, hosts), cancellationToken).ConfigureAwait(false)
-            : (null, ShellText.FirewallReason(FirewallState.Unreadable));
+        return _shellContainer is { } container
+            ? Task.Run(() => container.RulesCommand(profile, hosts, cancellationToken), cancellationToken)
+            : Task.FromResult<(string?, string?)>((null, ShellText.FirewallReason(FirewallState.Unreadable)));
+    }
+
+    /// <summary>
+    /// The hosts page's copy (2026-12-24, <see cref="SettingsMenu.CopyIsolationRules"/>): <see cref="IsolationRulesCommandAsync"/>'s line to the
+    /// clipboard, or printed on a row of its own without the pane or when the clipboard won't take it.
+    /// </summary>
+    private void CopyIsolationRules(string? command, string? error)
+    {
         if (command is null)
         {
             _flow.Warning(ShellText.HostsCommandFailed(error!));

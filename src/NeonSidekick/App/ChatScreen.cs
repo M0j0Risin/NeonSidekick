@@ -2083,7 +2083,8 @@ internal sealed partial class ChatScreen
         // The Shell isolation page's status and purge button (2026-12-01, the /shell item): the screen's, off its thread.
         _menu.OpenIsolationView = OpenIsolationViewAsync;
         _menu.IsolationRules = IsolationRules;   // the hosts row's and page's firewall state, and the page's copy (2026-12-24)
-        _menu.CopyIsolationRules = CopyIsolationRulesAsync;
+        _menu.IsolationRulesCommand = IsolationRulesCommandAsync;
+        _menu.CopyIsolationRules = CopyIsolationRules;
         _menu.PurgeIsolation = (ask, ct) => PurgeIsolationAsync(ask, _flow, spinner: false, ct);
         // The mode buttons (2026-10-13, the user's ask): after the settings menu, whose rows save them; the saved words, read without the turn's warning; set through the rows' own save.
         _queueMenu = new QueueMenu(_queue, _flow, _menuPane, () => SavedQueueMode(_settings.Current), mode => _menu.SetQueueMode(mode), () => SavedQueueCancel(_settings.Current), mode => _menu.SetQueueCancelMode(mode), DropSentQueueLines, SentQueueLines, PendRefusal);

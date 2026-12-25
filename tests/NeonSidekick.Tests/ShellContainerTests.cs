@@ -503,7 +503,7 @@ public sealed class ShellContainerTests : IDisposable
     private string ApplyRules(params string[] hosts)
     {
         var list = IsolationHosts.Read(hosts).Hosts;
-        var (command, error) = _container.RulesCommand(_profile, list);
+        var (command, error) = _container.RulesCommand(_profile, list, CancellationToken.None);
         Assert.Null(error);
         string id = ShellContainer.Read(_profile, custom: true).ContainerId!;
         Assert.Contains(IsolationHosts.Group(id), command, StringComparison.Ordinal);
@@ -528,20 +528,168 @@ public sealed class ShellContainerTests : IDisposable
         Assert.Equal(FirewallState.Match, _container.RulesState(_profile, IsolationHosts.Read(["192.168.1.1:443 a note"]).Hosts));
     }
 
-    /// <summary>The rules are read for every launch, ahead of the prepared cache: one changed in between refuses the next command.</summary>
+    /// <summary>
+    /// The rules are read for every launch, ahead of the prepared cache, and again after a launch that had to grant: one changed in between refuses
+    /// the next command.
+    /// </summary>
     [Fact]
     public async Task Custom_ReadsTheRulesOnEveryLaunch()
     {
         ApplyRules("192.168.1.1");
         await PrepareWithAsync(Custom("192.168.1.1"));
-        await PrepareWithAsync(Custom("192.168.1.1"));
         Assert.Equal(2, _firewall.Reads);
+        await PrepareWithAsync(Custom("192.168.1.1"));
+        Assert.Equal(3, _firewall.Reads);   // cached, with nothing to wait on
 
         _firewall.Lines!.Clear();
         Assert.Equal(ShellText.IsolationFirewallRefusal(FirewallState.RulesDiffer), await RefusedAsync(Custom("192.168.1.1")));
         ApplyRules("192.168.1.1");
         _firewall.Charge = FirewallState.Off;
         Assert.Equal(ShellText.IsolationFirewallRefusal(FirewallState.Off), await RefusedAsync(Custom("192.168.1.1")));
+    }
+
+    /// <summary>Rules taken out while the first launch grants its folders refuse it (2026-12-24, the review's #4): the check at the top is minutes old then.</summary>
+    [Fact]
+    public async Task Custom_RulesGoneDuringTheGrant_RefuseTheFirstStart()
+    {
+        ApplyRules("192.168.1.1");
+        _firewall.OnRead = () =>
+        {
+            if (_firewall.Reads == 2)
+            {
+                Assert.NotEmpty(_system.Grants);
+                _firewall.Lines!.Clear();
+            }
+        };
+
+        Assert.Equal(ShellText.IsolationFirewallRefusal(FirewallState.RulesDiffer), await RefusedAsync(Custom("192.168.1.1")));
+        Assert.Equal(2, _firewall.Reads);
+    }
+
+    /// <summary>A container of this copy whose record lock is <paramref name="takeLock"/>'s.</summary>
+    private ShellContainer Locked(Func<Func<bool>, bool, IDisposable?> takeLock) => new(_system, new ShellContainerOptions
+    {
+        Self = () => (1, 1),
+        IsAlive = (pid, _) => _alive.Contains(pid),
+        LiveJobs = _ => 0,
+        TerminateJobs = _ => 0,
+        Firewall = _firewall,
+        TakeLock = (_, wait, stop) => takeLock(stop, wait > TimeSpan.Zero),
+    });
+
+    private sealed class Held(Action? disposed = null) : IDisposable
+    {
+        public void Dispose() => disposed?.Invoke();
+    }
+
+    /// <summary>The same for rules taken out while a launch waits on a reconcile under way.</summary>
+    [Fact]
+    public async Task Custom_RulesGoneWhileTheWorkerRuns_RefuseTheStart()
+    {
+        ApplyRules("192.168.1.1");
+        using var gate = new ManualResetEventSlim();
+        using var container = Locked((_, _) =>
+        {
+            gate.Wait(TimeSpan.FromSeconds(10));
+            return new Held();
+        });
+        var worker = container.Loaded(_profile, WantOf(Custom("192.168.1.1")));
+        var files = new WorkingDirectory(() => _work, TimeProvider.System) { ProfileDirectory = () => _profile };
+        var containment = ShellContainment.From(Custom("192.168.1.1"), null, files, Host);
+        using var checkedOnce = new ManualResetEventSlim();
+        _firewall.OnRead = () =>
+        {
+            if (_firewall.Reads == 2)
+            {
+                _firewall.Lines!.Clear();
+            }
+
+            checkedOnce.Set();
+        };
+
+        var start = container.PrepareAsync(containment, null, CancellationToken.None);
+        Assert.True(checkedOnce.Wait(TimeSpan.FromSeconds(10)));
+        Assert.False(start.IsCompleted);
+        gate.Set();
+
+        Assert.Equal(ShellText.IsolationFirewallRefusal(FirewallState.RulesDiffer), (await Assert.ThrowsAsync<ShellStartException>(() => start)).Message);
+        Assert.Null(containment.Prepared);
+        await worker;
+    }
+
+    /// <summary>A cancel leaves a firewall that hangs (2026-12-24, the review's #8): the read ends on its own behind.</summary>
+    [Fact]
+    public async Task Custom_AFirewallThatHangs_IsLeftOnACancel()
+    {
+        ApplyRules("192.168.1.1");
+        using var gate = new ManualResetEventSlim();
+        using var reading = new ManualResetEventSlim();
+        using var ended = new ManualResetEventSlim();
+        _firewall.OnRead = () =>
+        {
+            reading.Set();
+            gate.Wait(TimeSpan.FromSeconds(20));
+            ended.Set();
+        };
+        using var cancel = new CancellationTokenSource();
+        var files = new WorkingDirectory(() => _work, TimeProvider.System) { ProfileDirectory = () => _profile };
+        var containment = ShellContainment.From(Custom("192.168.1.1"), null, files, Host);
+
+        var start = ShellContainer.PrepareOrRefuseAsync(_container, containment, null, cancel.Token);
+        Assert.True(reading.Wait(TimeSpan.FromSeconds(10)));
+        await cancel.CancelAsync();
+
+        Assert.Equal(ShellText.IsolationPrepareCancelled, await start.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.False(ended.IsSet);
+        gate.Set();
+        Assert.True(ended.Wait(TimeSpan.FromSeconds(10)));
+    }
+
+    /// <summary>The copy's command, waiting on another copy's lock, ends on a cancel (2026-12-24, the review's #5).</summary>
+    [Fact]
+    public async Task RulesCommand_WaitingOnTheLock_EndsOnACancel()
+    {
+        using var waiting = new ManualResetEventSlim();
+        using var container = Locked((stop, waits) =>
+        {
+            if (waits)
+            {
+                waiting.Set();
+                SpinWait.SpinUntil(stop, TimeSpan.FromSeconds(10));
+            }
+
+            return null;
+        });
+        using var cancel = new CancellationTokenSource();
+        var hosts = IsolationHosts.Read(["192.168.1.1"]).Hosts;
+
+        var made = Task.Run(() => container.RulesCommand(_profile, hosts, cancel.Token));
+        Assert.True(waiting.Wait(TimeSpan.FromSeconds(10)));
+        await cancel.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => made);
+        Assert.Empty(_system.Created);
+    }
+
+    /// <summary>A lock taken as the cancel lands is given back, not left to the collector with the file still locked.</summary>
+    [Fact]
+    public void ALockTakenAsTheCancelLands_IsGivenBack()
+    {
+        using var cancel = new CancellationTokenSource();
+        int given = 0;
+        using var container = Locked((_, waits) =>
+        {
+            if (!waits)
+            {
+                return null;
+            }
+
+            cancel.Cancel();
+            return new Held(() => given++);
+        });
+
+        Assert.ThrowsAny<OperationCanceledException>(() => container.RulesCommand(_profile, IsolationHosts.Read(["192.168.1.1"]).Hosts, cancel.Token));
+        Assert.Equal(1, given);
     }
 
     [Fact]

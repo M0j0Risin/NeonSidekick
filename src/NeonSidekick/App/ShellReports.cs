@@ -88,7 +88,7 @@ internal static class ShellReports
 
         var (hosts, problem) = IsolationHosts.Read(inputs.Effective.ShellIsolationHosts);
         return problem ?? ShellText.HostsValue(hosts.Count, hosts.Count == 0 ? null : ShellText.FirewallShort(
-            inputs.Container is { } container ? await Task.Run(() => container.RulesState(inputs.ProfileDirectory, hosts), cancellationToken).ConfigureAwait(false) : FirewallState.Unreadable));
+            inputs.Container is { } container ? await container.RulesStateAsync(inputs.ProfileDirectory, hosts, cancellationToken).ConfigureAwait(false) : FirewallState.Unreadable));
     }
 
     /// <summary>
@@ -293,7 +293,7 @@ internal static class ShellReports
         DiagnosticLog.Debug(ShellKinds.Category, "shell check: a dry run of a " + request.Kind + " line");
         var policeOff = effective.ShellPolice ? ShellPoliceChecks.Switchable.Where(which => !ShellPoliceChecks.Covers(effective, which)).ToList() : [];   // 2026-12-04
         return ShellCheck.Build(new ShellCheckFacts(command, shellGiven, effective.ShellPolice, policed, preview, effective.ShellIsolation, folderReason, unavailable, program, verdict, lineRefusal,
-            policeOff));
+            policeOff, ShellCommandLine.Refusal(kind, command)));
     }
 
     /// <summary>

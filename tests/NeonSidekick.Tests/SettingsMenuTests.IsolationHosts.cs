@@ -19,11 +19,8 @@ public partial class SettingsMenuTests
         var copied = new List<string>();
         menu.OwnAddresses = () => [IsolationHosts.Number(System.Net.IPAddress.Parse("192.168.1.10"))];
         menu.IsolationRules = _ => state();
-        menu.CopyIsolationRules = (hosts, _) =>
-        {
-            copied.Add(string.Join(" ", hosts.Select(host => host.Target)));
-            return Task.CompletedTask;
-        };
+        menu.IsolationRulesCommand = (hosts, _) => Task.FromResult<(string?, string?)>((string.Join(" ", hosts.Select(host => host.Target)), null));
+        menu.CopyIsolationRules = (command, _) => copied.Add(command!);
         return (menu, copied);
     }
 
@@ -65,6 +62,75 @@ public partial class SettingsMenuTests
 
         Assert.Equal(2, reads);
         Assert.True(Output.IndexOf(ShellText.HostsRulesMatch, StringComparison.Ordinal) > Output.IndexOf(ShellText.HostsRulesTrouble(FirewallState.RulesDiffer), StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A firewall slower than the grace never holds the page (2026-12-24, the review's #1): it opens saying it is checking, with nothing to copy yet,
+    /// and draws its own read's answer when it lands, without another.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IsolationHosts_ASlowFirewall_NeverHoldsThePage(bool fails)
+    {
+        _settings.Update(d => d.ShellIsolationHosts = ["192.168.1.20"]);
+        var (menu, _, input) = ClickablePaneMenu(0);
+        _console.Profile.Width = 200;
+        input.DryTimeout = TimeSpan.FromSeconds(10);
+        using var gate = new ManualResetEventSlim();
+        int reads = 0;
+        menu.BusyGrace = TimeSpan.Zero;
+        menu.IsolationRulesCommand = (_, _) => Task.FromResult<(string?, string?)>(("x", null));
+        menu.CopyIsolationRules = (_, _) => { };
+        menu.IsolationRules = _ =>
+        {
+            Interlocked.Increment(ref reads);
+            gate.Wait(TimeSpan.FromSeconds(10));
+            return fails ? throw new InvalidOperationException("no COM today") : FirewallState.RulesDiffer;
+        };
+        string landed = ShellText.HostsRulesTrouble(fails ? FirewallState.Unreadable : FirewallState.RulesDiffer);
+        string? early = null;
+        input.OnWait = () =>
+        {
+            if (Output.Contains(landed, StringComparison.Ordinal))
+            {
+                input.Push(Keys.Escape);
+            }
+            else if (early is null && Output.Contains(ShellText.HostsRulesChecking, StringComparison.Ordinal))
+            {
+                early = Output;
+                gate.Set();
+            }
+        };
+
+        Assert.False(await menu.EditIsolationHostsAsync(CancellationToken.None));
+
+        Assert.NotNull(early);
+        Assert.DoesNotContain(SettingsMenu.HostsCopyButton, early);
+        Assert.Contains(SettingsMenu.HostsCopyButton, Output);
+        Assert.Equal(1, reads);
+    }
+
+    /// <summary>A copy that waits (another copy of the app holds the record) shows a page Esc cancels, and copies nothing (2026-12-24, the review's #5).</summary>
+    [Fact]
+    public async Task IsolationHosts_EscEndsASlowCopy_AndNothingIsCopied()
+    {
+        _settings.Update(d => d.ShellIsolationHosts = ["192.168.1.20"]);
+        var (menu, copied) = HostsMenu(() => FirewallState.RulesDiffer);
+        menu.IsolationRulesCommand = async (_, token) =>
+        {
+            menu.BusyGrace = TimeSpan.Zero;   // from here: the list itself had the answer within the grace
+            await Task.Delay(Timeout.Infinite, token);
+            return ("never", null);
+        };
+        Push(Keys.Char(SettingsMenu.HostsCopyKey), Keys.Escape, Keys.Escape);
+
+        Assert.False(await menu.EditIsolationHostsAsync(CancellationToken.None));
+
+        Assert.Empty(copied);
+        Assert.Contains(ShellText.HostsCommandMaking, Output);
+        Assert.Contains(SettingsMenu.BusyKeys, Output);
+        Assert.Contains(ShellText.HostsCommandCanceled, Output);
     }
 
     /// <summary>Enter on a host edits it in place; its note can change alone, but the address and port of another entry can't be taken.</summary>

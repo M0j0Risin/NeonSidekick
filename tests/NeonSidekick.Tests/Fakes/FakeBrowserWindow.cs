@@ -35,11 +35,19 @@ public sealed class FakeBrowserWindow : IBrowserWindow
 
     public bool CancelSeen { get; private set; }
 
+    /// <summary>A check ends before the window goes to its address (2026-12-24), so a page the user keeps stays theirs.</summary>
+    public bool NeverLoads { get; set; }
+
     public BrowserVisit Visit { get; set; } = BrowserVisit.Empty;
 
     public Task<BotCheckResult> SolveAsync(BotCheckRequest request, CancellationToken cancellationToken)
     {
         Solves.Add(request);
+        if (!NeverLoads && Driver is FakeBrowserDriver driver)
+        {
+            driver.KeptPage = null;   // the check's load left it, as the windows note
+        }
+
         if (!Hold)
         {
             return Task.FromResult(Answer?.Invoke(request) ?? Cleared(request, Html));

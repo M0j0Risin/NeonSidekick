@@ -232,6 +232,19 @@ public sealed class BrowserRecordTests
     [InlineData("""{"payload":"{\"apiKeys\":[\"s3cret\"]}"}""")]
     [InlineData("""{"x":1,"accessToken":"abc s3cret""")]
     [InlineData("""{"x":1,"accessToken":["abc","s3cret""")]
+    [InlineData("""{"token":{"value":"s3cret"},"x":1}""")]
+    [InlineData("""{"password":{"value":"s3cret","of":{"it":["s3cret",{"b":"s3cret"}]}}}""")]
+    [InlineData("""{"apiKeys":["s3cret",{"id":2,"v":"s3cret"}]}""")]
+    [InlineData("""{"secrets":[[["s3cret"]],{"a":[[{"b":"s3cret"}]]}]}""")]
+    [InlineData("""{"payload":"{\"token\":{\"value\":\"a \\\"b s3cret\",\"n\":[[\"s3cret\"]]}}"}""")]
+    [InlineData("""{"payload":"{\"token\": {\n  \"value\": \"s3cret\"\n}}"}""")]
+    [InlineData("""{"x":1,"token":{"value":{"a":["s3cret""")]
+    [InlineData("""{"payload":"{\"token\":{\"value\":\"s3cret""")]
+    [InlineData("""{"sig":{"v":"s3cret"},"x":1}""")]
+    [InlineData("""{"sig":["s3cret"],"SIG":"s3cret"}""")]
+    [InlineData("""set "password":{value:'it is s3cret', other:s3cret, "x":["s3cret",'s3cret',s3cret]}""")]
+    [InlineData("""set "authCode":{'value':'s3cret' , at: http://s3cret/s3cret}""")]
+    [InlineData("""set "authCode":'it is s3cret'""")]
     public void Data_HidesASecretField_Whole(string body) => Assert.DoesNotContain("s3cret", Json(body), StringComparison.Ordinal);
 
     /// <summary>What only looks like a secret stays (the review's #4, #5): authors, a list's keys, a page's token, token counts; their secret neighbors don't.</summary>
@@ -249,6 +262,37 @@ public sealed class BrowserRecordTests
         Assert.Contains("\"password\":\"<redacted>\",\"x\":1", Json("""{"password":"p","x":1}"""), StringComparison.Ordinal);   // still JSON
     }
 
+    /// <summary>
+    /// What is left of a secret's list or object (2026-12-24, the review's #2): its names, its true, false and null and its shape, so the data is still
+    /// JSON; the numbers of a token count, but not one under a secret's name beside it; everything after it untouched.
+    /// </summary>
+    [Fact]
+    public void Data_OfASecretField_KeepsItsShape()
+    {
+        const string Hidden = "\"" + ToolRedaction.Placeholder + "\"";
+        foreach (var (body, shown) in ((string, string)[])
+        [
+            ("""{"password":{"value":"p","id":7,"on":true,"off":null,"in":[1,{"a":""}]},"x":"y"}""", """{"password":{"value":HID,"id":HID,"on":true,"off":null,"in":[HID,{"a":HID}]},"x":"y"}"""),
+            ("""{"password":null,"token":true,"secret":false,"pwd":{},"api_key":[],"pass": [ ],"x":1}""", """{"password":null,"token":true,"secret":false,"pwd":{},"api_key":[],"pass": [ ],"x":1}"""),
+            ("""{"tokens":{"prompt":12,"left":-1.5e3,"by":{"day":[3]},"note":"n","password":99}}""", """{"tokens":{"prompt":12,"left":-1.5e3,"by":{"day":[3]},"note":HID,"password":HID}}"""),
+            ("""{"passes":[{"id":4,"name":"day"}],"passed":[{"id":4}]}""", """{"passes":[{"id":HID,"name":HID}],"passed":[{"id":4}]}"""),
+        ])
+        {
+            string got = ToolRedaction.Data(body);
+            Assert.Equal(shown.Replace("HID", Hidden, StringComparison.Ordinal), got);
+            System.Text.Json.JsonDocument.Parse(got).Dispose();
+        }
+
+        // Held in a string: the string is still whole, and so is the JSON in it.
+        string outer = ToolRedaction.Data("""{"payload":"{\"token\":{\"v\":\"a\",\"n\":[1,null]},\"x\":1}","y":2}""");
+        using var parsed = System.Text.Json.JsonDocument.Parse(outer);
+        Assert.Equal(2, parsed.RootElement.GetProperty("y").GetInt32());
+        Assert.Equal("""{"token":{"v":HID,"n":[HID,null]},"x":1}""".Replace("HID", Hidden, StringComparison.Ordinal), parsed.RootElement.GetProperty("payload").GetString());
+
+        // A console line's object: a word before its colon is a name, and prose after the object stays.
+        Assert.Equal("set \"password\":{value:" + Hidden + ",n:" + Hidden + "} was read", ToolRedaction.Data("set \"password\":{value:'x',n:5} was read"));
+    }
+
     /// <summary>The addresses inside a text lose what an address of their own would (the review's #21), JSON's spellings too, and nothing after them.</summary>
     [Fact]
     public void Data_HidesTheQueryFieldsOfTheAddressesInAText()
@@ -262,7 +306,8 @@ public sealed class BrowserRecordTests
     [Fact]
     public void Data_OnALongBody_IsQuick()
     {
-        foreach (string piece in (string[])["\"token\":[\"a\",", "\"token\":\"a\\", "\\\"token\\\":[\\\"a", "https://a?", "[[\"keyx\":["])
+        foreach (string piece in (string[])["\"token\":[\"a\",", "\"token\":\"a\\", "\\\"token\\\":[\\\"a", "https://a?", "[[\"keyx\":[",
+            "\"token\":{\"a\":", "\"token\":{a:'", "\\\"token\\\":{\\\"a\\\":", "\"token\":    ", "{\"token\":{\"a\"   ", "\"password\":null,"])
         {
             string body = string.Concat(Enumerable.Repeat(piece, BrowserRecord.MostBody / piece.Length));
             long begun = System.Diagnostics.Stopwatch.GetTimestamp();

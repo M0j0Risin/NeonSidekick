@@ -120,6 +120,29 @@ public partial class ChatScreenTests
         Assert.Contains(", browser window)", WebResults()[1]!, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A yes, then a check that ends before the window goes anywhere (2026-12-24, the review's #6: no window, or given up during its first look): the
+    /// page the user took over is still on show, so it is still theirs.
+    /// </summary>
+    [Theory]
+    [InlineData(BotCheckEnd.Unavailable)]
+    [InlineData(BotCheckEnd.GaveUp)]
+    public async Task BotCheck_ACheckThatNeverLoads_LeavesThePageKept(BotCheckEnd end)
+    {
+        (string, Dictionary<string, object?>) fetch = (WebFetchTool.ToolName, new() { [WebFetchTool.UrlArgument] = PublicPage });
+        var (window, driver) = BrowserControlFixture(OpenLinksIn.DefaultBrowser, [SayYes], ["read it"], "Read.", fetch);
+        _http.Map(PublicPage, HttpStatusCode.Forbidden, Gated, "text/html");
+        _settings.Update(d => d.WebBrowserBotcheckWindow = "automatic");
+        driver.KeptPage = PublicPage;
+        window.NeverLoads = true;
+        window.Answer = r => BotCheckResult.Ended(end, r.Url.AbsoluteUri);
+
+        await RunAsync();
+
+        Assert.Single(window.Solves);
+        Assert.Equal(PublicPage, driver.KeptPage);
+    }
+
     [Fact]
     public async Task BotCheck_Automatic_NoAsk_TheWaitingPane_AndEscGivesUp()
     {

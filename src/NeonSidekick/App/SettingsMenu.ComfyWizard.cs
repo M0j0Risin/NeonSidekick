@@ -538,7 +538,7 @@ internal sealed partial class SettingsMenu
                 return false;
             }
 
-            var (done, read) = await ComfyBusyAsync(ComfyRunsLabel, token => client.HistoryAsync(token), cancellationToken).ConfigureAwait(false);
+            var (done, read) = await BusyAsync(ComfyBusyTitle, ComfyRunsLabel, token => client.HistoryAsync(token), cancellationToken).ConfigureAwait(false);
             if (!done)
             {
                 return false;
@@ -768,7 +768,7 @@ internal sealed partial class SettingsMenu
             return null;
         }
 
-        var (done, read) = await ComfyBusyAsync(ComfyReadingLabel, token => client.ChoicesAsync(nodeClass, input, token), cancellationToken).ConfigureAwait(false);
+        var (done, read) = await BusyAsync(ComfyBusyTitle, ComfyReadingLabel, token => client.ChoicesAsync(nodeClass, input, token), cancellationToken).ConfigureAwait(false);
         if (!done)
         {
             return null;

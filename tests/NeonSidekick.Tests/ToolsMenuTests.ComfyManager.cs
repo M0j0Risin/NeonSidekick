@@ -679,7 +679,7 @@ public partial class ToolsMenuTests
             return new HttpResponseMessage(System.Net.HttpStatusCode.OK);
         });
         var (menu, _, settings) = PaneMenu(comfy: () => client);
-        settings.ComfyBusyGrace = TimeSpan.Zero;
+        settings.BusyGrace = TimeSpan.Zero;
         OpenComfyList();
         Push(Keys.Enter, Keys.Down, Keys.Enter);   // actions, Test
         Push(Keys.Enter);                          // Run
@@ -689,7 +689,7 @@ public partial class ToolsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Contains(SettingsMenu.ComfyTestCancelledNotice, Output);
-        Assert.Contains(SettingsMenu.ComfyBusyKeys, Output);
+        Assert.Contains(SettingsMenu.BusyKeys, Output);
     }
 
     /// <summary>The check marks a workflow whose checkpoint the server doesn't list, and the band names it.</summary>

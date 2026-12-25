@@ -722,6 +722,7 @@ public static partial class ShellText
 
     // ── The check ────────────────────────────────────────────────────────────
 
+    public const string CheckLineLabel = "line";
     public const string CheckPoliceLabel = "police";
     public const string CheckPolicyLabel = "policy";
     public const string CheckIsolationLabel = "isolation";

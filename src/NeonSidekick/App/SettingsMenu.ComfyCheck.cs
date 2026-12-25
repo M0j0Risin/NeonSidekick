@@ -67,7 +67,7 @@ internal sealed partial class SettingsMenu
         }
 
         string? failure = null;
-        var (done, _) = await ComfyBusyAsync(ComfyCheckingLabel, async token =>
+        var (done, _) = await BusyAsync(ComfyBusyTitle, ComfyCheckingLabel, async token =>
         {
             // The shared read since 2026-12-13 (/comfy doctor's too): what it read stays in _comfyInfo on a cancel.
             (_, failure) = await ComfyServerCheck.ReadClassesAsync(client, wanted, _comfyInfo, token).ConfigureAwait(false);

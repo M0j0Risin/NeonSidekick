@@ -39,7 +39,11 @@ internal sealed partial class MacBrowserWindow : IBrowserCheckPage
         BeginActivity();
         if (_jobs.Check is { } check)
         {
-            BrowserCheckWatch.Start(this, check, () => Go(request.Url.AbsoluteUri));   // a look at the page from before first (2026-10-26)
+            BrowserCheckWatch.Start(this, check, () =>   // a look at the page from before first (2026-10-26)
+            {
+                _keptPage = null;   // the check's load leaves the page the user had kept; a check ended before it doesn't (2026-12-24)
+                Go(request.Url.AbsoluteUri);
+            });
         }
 
         Show();

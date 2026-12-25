@@ -13,7 +13,7 @@ namespace NeonSidekick.App;
 /// <summary>
 /// Test (2026-11-25, the workflow manager): a draft, an Edit or an installed workflow run once on the server from a page that keeps its prompt,
 /// its input pictures and its size for the visit, the picture saved under the temp folder's <c>comfy-test</c> and shown in the picture viewer;
-/// and <c>ComfyUI › Test connection</c>. A server call runs as a task beside the pane (<see cref="ComfyBusyAsync{T}"/>), so Esc cancels it.
+/// and <c>ComfyUI › Test connection</c>. A server call runs as a task beside the pane (<see cref="BusyAsync{T}"/>), so Esc cancels it.
 /// </summary>
 internal sealed partial class SettingsMenu
 {
@@ -27,7 +27,7 @@ internal sealed partial class SettingsMenu
     public const string ComfyTestPromptQuestion = "The prompt the test runs (empty for the default).";
     public const string ComfyTestPictureQuestion = "A picture's full path for this slot (empty for a blank gray one).";
     public const string ComfyTestCaption = "Runs once on the server with seed 1, so two tests compare; nothing is saved to the workflow.";
-    public const string ComfyBusyKeys = "Esc = cancel";
+    public const string BusyKeys = "Esc = cancel";
     public const string ComfyTestCancelledNotice = "Test canceled.";
 
     /// <summary>
@@ -72,7 +72,7 @@ internal sealed partial class SettingsMenu
     public string ComfyTestFolder { get; set; } = Path.Combine(ChatScreen.PictureTempFolder, "comfy-test");
 
     /// <summary>How long a server call runs before its busy page shows (a fast answer never flickers or eats typed-ahead keys).</summary>
-    public TimeSpan ComfyBusyGrace { get; set; } = TimeSpan.FromMilliseconds(300);
+    public TimeSpan BusyGrace { get; set; } = TimeSpan.FromMilliseconds(300);
 
     /// <summary>The test page over <paramref name="workflows"/> (both of <c>both</c>, run in turn; a failure or Esc stops there).</summary>
     private async Task TestComfyAsync(IReadOnlyList<ComfyWorkflow> workflows, string label, CancellationToken cancellationToken)
@@ -192,7 +192,7 @@ internal sealed partial class SettingsMenu
         var setup = _comfyTestSetup;
         var timeout = TimeSpan.FromSeconds(Math.Clamp(_settings.Current.ComfyTimeoutSeconds, AppSettingsData.MinComfyTimeoutSeconds, AppSettingsData.MaxComfyTimeoutSeconds));
         var clock = Stopwatch.StartNew();
-        var (done, run) = await ComfyBusyAsync(ComfyTestingLabel(workflow.Name), token =>
+        var (done, run) = await BusyAsync(ComfyBusyTitle, ComfyTestingLabel(workflow.Name), token =>
             ComfyTestRun.RunAsync(client, workflow, setup.Prompt, setup.Small, slot => ComfyTestPicture(setup.Pictures[slot]), timeout, token),
             cancellationToken).ConfigureAwait(false);
 
@@ -271,33 +271,26 @@ internal sealed partial class SettingsMenu
         }
     }
 
+    /// <summary>The busy page's title over a ComfyUI server call.</summary>
+    private string ComfyBusyTitle => Crumb(QualifiedName(SettingsField.ComfyWorkflowsOffered));
+
     /// <summary>
-    /// <paramref name="work"/> run as a task beside the pane: the spinner at once, and after <see cref="ComfyBusyGrace"/> a page saying what runs
-    /// with <see cref="ComfyBusyKeys"/>. Esc (or a pane dismissed) cancels it and awaits it, unless it just finished: then its result stands.
-    /// Without the pane, or with no keyboard to read, it only awaits. (Done, the result); not Done when cancelled.
+    /// <paramref name="work"/> run as a task beside the pane: the spinner at once, and after <see cref="BusyGrace"/> a page saying what runs
+    /// with <see cref="BusyKeys"/>. Esc (or a pane dismissed) cancels it and awaits it, unless it just finished: then its result stands.
+    /// Without the pane, or with no keyboard to read, it only awaits. (Done, the result); not Done when cancelled. Under <paramref name="title"/>; the
+    /// ComfyUI pages' own until 2026-12-24, when the hosts page's copy took it up.
     /// </summary>
-    private async Task<(bool Done, T Value)> ComfyBusyAsync<T>(string label, Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
+    private async Task<(bool Done, T Value)> BusyAsync<T>(string title, string label, Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {
         using var run = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var busy = _transcript.BeginBusy(label);
         var task = work(run.Token);
         try
         {
-            if (_pane.Enabled && await Task.WhenAny(task, Task.Delay(ComfyBusyGrace, CancellationToken.None)).ConfigureAwait(false) != task)
+            if (_pane.Enabled && await Task.WhenAny(task, Task.Delay(BusyGrace, CancellationToken.None)).ConfigureAwait(false) != task)
             {
-                using var stale = new CancellationTokenSource();
-                _ = task.ContinueWith(_ =>
-                {
-                    try
-                    {
-                        stale.Cancel();
-                    }
-                    catch (ObjectDisposedException)
-                    {
-                        // The page already closed.
-                    }
-                }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-                var page = new MenuPage(Crumb(QualifiedName(SettingsField.ComfyWorkflowsOffered)), [Markup.Escape(label)], ComfyBusyKeys);
+                using var stale = FiresWhenDone(task);
+                var page = new MenuPage(title, [Markup.Escape(label)], BusyKeys);
                 while (!task.IsCompleted)
                 {
                     var pick = await _pane.PickAsync(page, 0, cancellationToken, stale: stale.Token).ConfigureAwait(false);

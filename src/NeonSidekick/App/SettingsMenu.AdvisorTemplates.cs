@@ -214,9 +214,9 @@ internal sealed partial class SettingsMenu
                 JumpNames = Enumerable.Range(0, ruled.Rows.Count).Select(r => ruled.ItemOf(r) is >= 0 and var i ? jumps[i] : "").ToList(),
                 Footer = (_, row) => ruled.ItemOf(row) is >= 0 and var i && i < bands.Count && bands[i].Length > 0 ? new MenuFooter(bands[i]) : null,
             };
-            (int Row, int Button, bool Remove)? picked = plain is null
+            (int Row, int Button, bool Remove, bool Refresh)? picked = plain is null
                 ? await PickListAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false)
-                : await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is { } row ? (row, -1, false) : null;
+                : await PickAsync(page, ruled.RowOf(cursor), cancellationToken).ConfigureAwait(false) is { } row ? (row, -1, false, false) : null;
             if (picked is not { Row: var pickedRow } pick)
             {
                 return null;

@@ -5723,22 +5723,6 @@ internal sealed partial class SettingsMenu
         _ => null,
     };
 
-    /// <summary>
-    /// The firewall's state after the <c>Isolation hosts</c> row's count (2026-12-24), only while <c>custom</c> is the saved mode and hosts are listed:
-    /// the list means nothing in the other modes. Never part of <see cref="FieldValue"/>, as <see cref="LiveNote"/>.
-    /// </summary>
-    private string? HostsRowState(SettingsField field, AppSettingsData saved)
-    {
-        if (field != SettingsField.ShellIsolationHosts || saved.ShellIsolationHosts.Count == 0 || IsolationRules is not { } rules
-            || !Shell.IsolationNetworks.TryParse(saved.ShellIsolationNetwork, out var mode) || mode != Shell.IsolationNetwork.Custom)
-        {
-            return null;
-        }
-
-        var (hosts, problem) = Shell.IsolationHosts.Read(saved.ShellIsolationHosts);
-        return problem is null ? Shell.ShellText.FirewallShort(rules(hosts)) : HostsUnreadableShort;
-    }
-
     /// <summary>A row as a plain line, for a console without the pane: <c>Web › Browser mode: chromium</c> (the <see cref="SavedNotice"/> shape). The seam <see cref="ToolsMenu"/> prints its settings tabs through.</summary>
     internal string PlainRow(SettingsField field, AppSettingsData saved) =>
         FieldName(field) + ": " + (EmbeddedValue(field, saved) is { } embedded ? Markup.Remove(embedded) : FieldValue(field, saved, _settings.ProfileDirectory, field == SettingsField.WebBrowserPath ? _locateBrowser("") : null))
@@ -5863,16 +5847,18 @@ internal sealed partial class SettingsMenu
         return await PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is { } row ? (row, -1, false, false) : null;
     }
 
-    private async Task<(int Row, int Button, bool Remove)?> PickListAsync(MenuPage page, int cursor, CancellationToken cancellationToken, IReadOnlyList<MenuButton>? buttons = null)
+    /// <param name="stale">Makes the page a live one (<see cref="MenuPane.PickAsync"/>): when it fires, <c>Refresh</c> comes back true with the cursor's row and nothing picked.</param>
+    private async Task<(int Row, int Button, bool Remove, bool Refresh)?> PickListAsync(MenuPage page, int cursor, CancellationToken cancellationToken, IReadOnlyList<MenuButton>? buttons = null,
+        CancellationToken stale = default)
     {
         if (_pane.Enabled)
         {
-            return await _pane.PickAsync(page with { Buttons = buttons ?? page.Buttons, Removes = true }, cursor, cancellationToken).ConfigureAwait(false) is { } picked
-                ? (picked.Row, picked.Button, picked.Remove)
+            return await _pane.PickAsync(page with { Buttons = buttons ?? page.Buttons, Removes = true }, cursor, cancellationToken, stale: stale).ConfigureAwait(false) is { } picked
+                ? (picked.Row, picked.Button, picked.Remove, picked.Refresh)
                 : null;
         }
 
-        return await PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is { } row ? (row, -1, false) : null;
+        return await PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is { } row ? (row, -1, false, false) : null;
     }
 
     /// <summary>
@@ -10176,8 +10162,11 @@ internal sealed partial class SettingsMenu
     /// <summary>Whether the firewall's rules match a hosts list (2026-12-24, the screen's: its container's); null draws no state (tests, headless).</summary>
     public Func<IReadOnlyList<Shell.IsolationHost>, Shell.FirewallState>? IsolationRules { get; set; }
 
-    /// <summary>The hosts page's copy (2026-12-24, the screen's): the admin command for a list to the clipboard, or printed when it can't be.</summary>
-    public Func<IReadOnlyList<Shell.IsolationHost>, CancellationToken, Task>? CopyIsolationRules { get; set; }
+    /// <summary>The admin command for a hosts list (2026-12-24, the screen's: its container's), or why it couldn't be made; slow, and ended by its token.</summary>
+    public Func<IReadOnlyList<Shell.IsolationHost>, CancellationToken, Task<(string? Command, string? Error)>>? IsolationRulesCommand { get; set; }
+
+    /// <summary>The hosts page's copy (2026-12-24, the screen's): what <see cref="IsolationRulesCommand"/> gave to the clipboard, or printed when it can't be.</summary>
+    public Action<string?, string?>? CopyIsolationRules { get; set; }
 
     /// <summary>
     /// The purge the isolation page's button runs (2026-12-01, the screen's, shared with <c>/shell isolation purge</c>): asks through the
@@ -11785,8 +11774,9 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The hosts list <c>custom</c> opens (2026-12-24, the user's ask and mockup), the read folders' shape with an edit: Enter on a host opens the typed
-    /// slot on it, Del removes it after a yes. Over the list, whether the firewall holds the shell to it, read again each time the list is drawn, so
-    /// coming back to it after the admin command ran shows it done; and the button that copies that command (<see cref="CopyIsolationRules"/>). It
+    /// slot on it, Del removes it after a yes. Over the list, whether the firewall holds the shell to it, read again after every key that did something,
+    /// so coming back to it after the admin command ran shows it done; a read slower than <see cref="BusyGrace"/> never holds the page, which says it is
+    /// checking and draws the answer when it lands. And the button that copies that command (<see cref="CopyHostsRulesAsync"/>). It
     /// shows whatever mode is saved, so the list and its rules can be ready before <c>custom</c> is switched to; an empty list needs no rules and shows
     /// neither. An entry that can't be read (a hand edit) stays in the list, its footer saying why, to edit or remove. True when anything changed.
     /// </summary>
@@ -11796,15 +11786,31 @@ internal sealed partial class SettingsMenu
         int cursor = 0;
         string title = QualifiedName(SettingsField.ShellIsolationHosts);
         string? printed = null;   // without the pane: the list whose state was said last
+        Task<Shell.FirewallState>? read = null;
+        bool refreshed = false;   // the page back for its own read's answer: that one, never another
+        ForgetHostsRules();   // the row behind this page reads again when it is back
         while (true)
         {
             var saved = _settings.Current.ShellIsolationHosts.ToList();
             var parsed = saved.Select(entry => Shell.IsolationHosts.Parse(entry)).ToList();
             var (hosts, problem) = Shell.IsolationHosts.Read(saved);
-            Shell.FirewallState? state = hosts.Count > 0 && IsolationRules is { } rules
-                ? await Task.Run(() => rules(hosts), cancellationToken).ConfigureAwait(false) : null;
+            if (!refreshed)
+            {
+                read = hosts.Count > 0 && IsolationRules is not null ? Task.Run(() => HostsRulesState(hosts), CancellationToken.None) : null;
+            }
+
+            refreshed = false;
+            if (read is not null)
+            {
+                Task waited = _pane.Enabled ? Task.WhenAny(read, Task.Delay(BusyGrace, CancellationToken.None)) : read.WaitAsync(cancellationToken);
+                await waited.ConfigureAwait(false);
+            }
+
+            bool checking = read is { IsCompleted: false };
+            Shell.FirewallState? state = read is null || checking ? null : await read.ConfigureAwait(false);
             bool copies = state is not null && CopyIsolationRules is not null && _pane.Enabled;
             string? line = problem is not null ? Shell.ShellText.HostsUnreadableLine(problem)
+                : checking ? Shell.ShellText.HostsRulesChecking
                 : state is not { } known ? null
                 : known == Shell.FirewallState.Match ? Shell.ShellText.HostsRulesMatch
                 : Shell.ShellText.HostsRulesTrouble(known) + (copies && known == Shell.FirewallState.RulesDiffer ? "\n" + Shell.ShellText.HostsCopyHint : "");
@@ -11812,9 +11818,9 @@ internal sealed partial class SettingsMenu
             {
                 printed = string.Join('\n', saved);
                 Flow.Notice(line);
-                if (state == Shell.FirewallState.RulesDiffer && CopyIsolationRules is { } print)
+                if (state == Shell.FirewallState.RulesDiffer)
                 {
-                    await print(hosts, cancellationToken).ConfigureAwait(false);   // no button without the pane: the command itself
+                    await CopyHostsRulesAsync(hosts, cancellationToken).ConfigureAwait(false);   // no button without the pane: the command itself
                 }
             }
 
@@ -11836,16 +11842,24 @@ internal sealed partial class SettingsMenu
                         : at == -1 ? new MenuFooter(AddIsolationHostNote) : null;
                 },
             };
-            if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken, copies ? HostsButtons : null).ConfigureAwait(false) is not { } pick)
+            using var landed = checking ? FiresWhenDone(read!) : null;
+            if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken, copies ? HostsButtons : null, landed?.Token ?? default).ConfigureAwait(false) is not { } pick)
             {
                 return changed;
             }
 
             int index = ruled.ItemOf(pick.Row);
+            if (pick.Refresh)
+            {
+                cursor = Math.Max(0, index);
+                refreshed = true;
+                continue;
+            }
+
             if (pick.Button >= 0)
             {
                 cursor = Math.Max(0, index);
-                await CopyIsolationRules!(hosts, cancellationToken).ConfigureAwait(false);
+                await CopyHostsRulesAsync(hosts, cancellationToken).ConfigureAwait(false);
                 continue;
             }
 

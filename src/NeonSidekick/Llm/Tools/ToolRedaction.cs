@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace NeonSidekick.Llm.Tools;
@@ -66,7 +67,9 @@ public static partial class ToolRedaction
     /// (<c>-p x</c>, <c>-P x</c>, <c>-pX</c>, <c>/p:x</c>), which would mask <c>docker run -p 8080:80</c>, <c>mvn -P release</c> and
     /// <c>pytest -p no:cacheprovider</c>, the very build lines project notes are about. The long secret flags (<c>--password x</c>) stay.
     /// </summary>
-    public static string Prose(string text)
+    public static string Prose(string text) => Prose(text, KeyValue());
+
+    private static string Prose(string text, Regex keyValue)
     {
         ArgumentNullException.ThrowIfNull(text);
         if (text.Length == 0)
@@ -85,7 +88,7 @@ public static partial class ToolRedaction
         result = PsCredential().Replace(result, m => m.Groups["head"].Value + Placeholder);
         result = Assignment().Replace(result, m => m.Groups["head"].Value + Placeholder);
         result = XmlElement().Replace(result, m => m.Groups["head"].Value + Placeholder + m.Groups["tail"].Value);
-        result = KeyValue().Replace(result, m => m.Groups["head"].Value + Placeholder);
+        result = keyValue.Replace(result, m => m.Groups["head"].Value + Placeholder);
         result = LongSlashSwitch().Replace(result, m => m.Groups["head"].Value + Placeholder);
         result = DashFlag().Replace(result, m => m.Groups["head"].Value + Placeholder);
         return result;
@@ -100,31 +103,238 @@ public static partial class ToolRedaction
 
     /// <summary>
     /// A web page's data (2026-12-23, <c>browser_response</c> and <c>browser_fetch</c>): every JSON field of a secret's name (<see cref="IsSecretName"/>,
-    /// but for the words that only look like one: an author, a keyboard, a list's <c>key</c>) whose value is text, a number or a list of them, JSON held
-    /// in a string included; the query fields <see cref="Address"/> hides, in every address of the text; and <see cref="Prose"/>. The fields go first
-    /// (2026-12-24, the review's #20): <see cref="Prose"/> ends a value at its first quote, an escaped one too, so the rest of a password stayed.
-    /// Best-effort.
+    /// but for the words that only look like one: an author, a keyboard, a list's <c>key</c>), JSON held in a string included; the query fields
+    /// <see cref="Address"/> hides, in every address of the text; and <see cref="Prose"/>. The fields go first (2026-12-24, the review's #20):
+    /// <see cref="Prose"/> ends a value at its first quote, an escaped one too, so the rest of a password stayed. Under such a field every text and
+    /// number is hidden at any depth (later on 2026-12-24, the review's #2: <c>{"token":{"value":"x"}}</c> showed it), only the names, <c>true</c>,
+    /// <c>false</c>, <c>null</c> and the punctuation left, so it is still JSON. Plain-looking values (<c>id</c>, <c>name</c>, <c>price</c>) go too, the
+    /// user's call: harmless data under a name such as <c>passes</c> is the cost. Best-effort.
     /// </summary>
     public static string Data(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        string result = JsonField().Replace(text, m => Field(m, "\""));
-        result = NestedField().Replace(result, m => Field(m, "\\\""));
-        result = TextUrl().Replace(result, m => TextQueryField().Replace(m.Value, Query));
-        return Prose(result);
+        string result = TextUrl().Replace(Fields(text), m => TextQueryField().Replace(m.Value, Query));
+        return Prose(result, DataKeyValue());
     }
 
-    // A JSON field as it may be shown: its text and numbers hidden when its name sounds like a secret's, the quotes as the text around it writes them.
-    private static string Field(Match field, string quote)
+    // Every JSON field of a secret's name with its value hidden. One pass: a body can be two million characters.
+    private static string Fields(string text)
     {
-        string name = HarmlessFields().Replace(field.Groups["name"].Value, "");
-        if (!SoundsSecret(name))
+        StringBuilder? shown = null;
+        int copied = 0;
+        int at = 0;
+        while (JsonHead().Match(text, at) is { Success: true } head)
         {
-            return field.Value;
+            at = head.Index + head.Length;
+            string name = head.Groups["name"].Value;
+            if (!SecretField(name))
+            {
+                continue;
+            }
+
+            shown ??= new StringBuilder(text.Length);
+            shown.Append(text, copied, at - copied);
+            at = copied = HideValue(text, at, head.Groups["quote"].Value, CountsTokens(name), shown);
         }
 
-        bool counts = !SoundsSecret(TokenCount().Replace(name, ""));   // "prompt_tokens": 1204
-        return field.Groups["head"].Value + JsonScalar().Replace(field.Groups["value"].Value, m => counts && m.Value[0] is '-' or (>= '0' and <= '9') ? m.Value : quote + Placeholder + quote);
+        return shown is null ? text : shown.Append(text, copied, text.Length - copied).ToString();
+    }
+
+    private static bool SecretField(string name) => name.Equals("sig", StringComparison.OrdinalIgnoreCase) || SoundsSecret(HarmlessFields().Replace(name, ""));
+
+    // "prompt_tokens": 1204: its numbers are a count, no secret.
+    private static bool CountsTokens(string name) =>
+        !name.Equals("sig", StringComparison.OrdinalIgnoreCase) && !SoundsSecret(TokenCount().Replace(HarmlessFields().Replace(name, ""), ""));
+
+    /// <summary>
+    /// The value at <paramref name="at"/> written to <paramref name="shown"/> with its texts and numbers hidden, and where it ends: a list or an
+    /// object to its own end, at any depth, or to the end of a body cut inside it. <paramref name="quote"/> is how the text around it writes a quote:
+    /// <c>\"</c> in JSON a string holds, whose bare quote is that string's end. A script's object (a console line) is read too, its bare words and
+    /// single-quoted texts hidden. A bare word as the whole value is left to <see cref="Prose"/>. With <paramref name="counts"/> numbers stay.
+    /// </summary>
+    private static int HideValue(string text, int at, string quote, bool counts, StringBuilder shown)
+    {
+        bool held = quote.Length == 2;
+        var open = new Stack<(bool Object, bool Counts)>();
+        bool naming = false;   // in an object, before its next colon
+        while (at < text.Length)
+        {
+            char c = text[at];
+            if (c is '[' or '{')
+            {
+                open.Push((c == '{', counts));
+                naming = c == '{';
+                shown.Append(c);
+                at++;
+                continue;
+            }
+
+            if (open.Count > 0)
+            {
+                if (c is ']' or '}')
+                {
+                    shown.Append(c);
+                    at++;
+                    open.Pop();
+                    naming = false;
+                    if (open.Count == 0)
+                    {
+                        return at;
+                    }
+
+                    continue;
+                }
+
+                if (c is ',' or ':')
+                {
+                    if (c == ',')
+                    {
+                        (naming, counts) = open.Peek();
+                    }
+                    else
+                    {
+                        naming = false;
+                    }
+
+                    shown.Append(c);
+                    at++;
+                    continue;
+                }
+
+                if (Blank(text, at, held) is var blank && blank > 0)
+                {
+                    shown.Append(text, at, blank);
+                    at += blank;
+                    continue;
+                }
+            }
+
+            if (held && c == '"')
+            {
+                return at;
+            }
+
+            bool quoted = string.CompareOrdinal(text, at, quote, 0, quote.Length) == 0;
+            bool single = !quoted && c == '\'';
+            int end = quoted ? TextEnd(text, at + quote.Length, held) : single ? SingleQuotedEnd(text, at + 1, held) : WordEnd(text, at, held);
+            var token = text.AsSpan(at, end - at);
+            bool number = !quoted && !single && Number().IsMatch(token);
+            if (open.Count == 0 && !quoted && !single && !(token.TrimStart('-') is [>= '0' and <= '9', ..]))
+            {
+                return at;
+            }
+
+            if (naming && ColonFollows(text, end, held))
+            {
+                // A secret's name inside a token count's object hides its numbers again.
+                string name = token.Trim(quoted ? quote : single ? "'" : "").ToString();
+                counts = open.Peek().Counts && (!SecretField(name) || CountsTokens(name));
+                shown.Append(token);
+            }
+            else if ((counts && number) || token is "true" or "false" or "null")
+            {
+                shown.Append(token);
+            }
+            else
+            {
+                shown.Append(quote).Append(Placeholder).Append(quote);
+            }
+
+            at = end;
+            if (open.Count == 0)
+            {
+                return at;
+            }
+        }
+
+        return at;
+    }
+
+    // How long the blank at an index is: a character, or \n and its kin where a string holds the JSON; 0 for none.
+    private static int Blank(string text, int at, bool held) =>
+        char.IsWhiteSpace(text[at]) ? 1 : held && text[at] == '\\' && at + 1 < text.Length && text[at + 1] is 'n' or 'r' or 't' ? 2 : 0;
+
+    private static bool ColonFollows(string text, int at, bool held)
+    {
+        while (at < text.Length && Blank(text, at, held) is var blank && blank > 0)
+        {
+            at += blank;
+        }
+
+        return at < text.Length && text[at] == ':';
+    }
+
+    // Past a text's closing quote, or the end of a body cut inside it. Held in a string, \" closes it, \\\" is a quote inside it and a bare " ends the string.
+    private static int TextEnd(string text, int at, bool held)
+    {
+        while (at < text.Length)
+        {
+            if (text[at] == '"')
+            {
+                return held ? at : at + 1;
+            }
+
+            if (text[at] != '\\')
+            {
+                at++;
+            }
+            else if (!held)
+            {
+                at += 2;
+            }
+            else if (at + 1 < text.Length && text[at + 1] == '"')
+            {
+                return at + 2;
+            }
+            else
+            {
+                at += at + 1 < text.Length && text[at + 1] == '\\' && at + 2 < text.Length && text[at + 2] == '\\' ? 4 : 2;
+            }
+        }
+
+        return text.Length;
+    }
+
+    // Past a single-quoted text's closing quote; it never runs over a line's end, so a stray apostrophe hides no more than its line.
+    private static int SingleQuotedEnd(string text, int at, bool held)
+    {
+        while (at < text.Length)
+        {
+            char c = text[at];
+            if (c == '\'')
+            {
+                return at + 1;
+            }
+
+            if (c is '\n' or '\r' || (held && (c == '"' || (c == '\\' && at + 1 < text.Length && text[at + 1] is 'n' or 'r'))))
+            {
+                return at;
+            }
+
+            at += c != '\\' ? 1 : held && at + 1 < text.Length && text[at + 1] == '\\' ? 3 : 2;
+        }
+
+        return text.Length;
+    }
+
+    private static int WordEnd(string text, int at, bool held)
+    {
+        while (at < text.Length && text[at] is not (',' or ':' or '[' or ']' or '{' or '}' or '"') && Blank(text, at, held) == 0)
+        {
+            if (held && text[at] == '\\')
+            {
+                if (at + 1 < text.Length && text[at + 1] == '"')
+                {
+                    break;
+                }
+
+                at++;
+            }
+
+            at++;
+        }
+
+        return Math.Min(at, text.Length);
     }
 
     private static string Query(Match field) =>
@@ -154,25 +364,12 @@ public static partial class ToolRedaction
     [GeneratedRegex(@"tokens$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TokenCount();
 
-    // JSON's text (to the end of a body that was cut inside one) and numbers, and a list of them, one list deep in another. Atomic: a body can be
-    // two million characters.
-    private const string JsonText = @"""(?>(?:[^""\\]|\\.)*)(?:""|\\?\z)";
-    private const string JsonNumber = @"-?[0-9][0-9.eE+\-]*";
-    private const string JsonItems = @"[^\[\]{}""]|" + JsonText;
+    // A JSON field up to its value; in JSON a string holds, each quote is \".
+    [GeneratedRegex(@"(?<quote>\\?"")(?<name>[^""\\]{1,100})\k<quote>\s*:\s*", RegexOptions.CultureInvariant)]
+    private static partial Regex JsonHead();
 
-    [GeneratedRegex(@"(?<head>""(?<name>[^""\\]{1,100})""\s*:\s*)(?<value>" + JsonText + "|" + JsonNumber
-        + @"|\[(?>(?:" + JsonItems + @"|\[(?>(?:" + JsonItems + @")*)(?:\]|\z))*)(?:\]|\z))", RegexOptions.CultureInvariant)]
-    private static partial Regex JsonField();
-
-    // The same in JSON a string holds (\"password\":\"x\"), where a quote inside the text is \\\".
-    private const string NestedText = @"\\""(?>(?:[^""\\]|\\[^""\\]|\\\\(?:\\.|[^\\]))*)(?:\\""|\\*\z)";
-
-    [GeneratedRegex(@"(?<head>\\""(?<name>[^""\\]{1,100})\\""\s*:\s*)(?<value>" + NestedText + "|" + JsonNumber
-        + @"|\[(?>(?:[^\[\]{}""\\]|" + NestedText + @")*)(?:\]|\z))", RegexOptions.CultureInvariant)]
-    private static partial Regex NestedField();
-
-    [GeneratedRegex(NestedText + "|" + JsonText + "|" + JsonNumber, RegexOptions.CultureInvariant)]
-    private static partial Regex JsonScalar();
+    [GeneratedRegex(@"\A-?[0-9][0-9.eE+\-]*\z", RegexOptions.CultureInvariant)]
+    private static partial Regex Number();
 
     // An address inside a text, JSON's https:\/\/ too: to a blank, a quote or an angle bracket.
     [GeneratedRegex(@"\bhttps?:(?://|\\/\\/)(?>(?:[^\s""'<>\\]|\\(?![""'\s]))+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -245,6 +442,12 @@ public static partial class ToolRedaction
     // keeps its quotes, and its list's brackets (2026-12-24: Data's fields go first).
     [GeneratedRegex(@"(?<head>(?<![\w\-$/])" + SecretKey + @"[""']?\s*[=:]\s*)(?![\[\s]*""<redacted>"")" + Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex KeyValue();
+
+    // KeyValue for a page's data (2026-12-24): a JSON key whose value opens a list or an object, or is true, false or null, is Fields' (its bracket went
+    // before), and so is what Fields hid in JSON a string holds.
+    [GeneratedRegex(@"(?<head>(?<![\w\-$/])" + SecretKey + @"[""']?\s*[=:]\s*)(?![\[\s]*\\?""<redacted>\\?"")(?!(?<=""\s*:\s*)(?:[\[{]|(?:true|false|null)(?=[\s,\]}]|\z)))" + Value,
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DataKeyValue();
 
     // An XML element of a secret key's name: <Password>x</Password> (C5).
     [GeneratedRegex(@"(?<head><(?<tag>" + SecretKey + @")>)[^<]*(?<tail></\k<tag>>)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

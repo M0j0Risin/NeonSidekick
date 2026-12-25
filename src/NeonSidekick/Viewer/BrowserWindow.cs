@@ -1109,7 +1109,11 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
         var job = _job = new BrowserCheck(request, done, keepOpen: _visited is not null);
         DiagnosticLog.Info("Browser", $"A bot check on {request.Url.Host} for the user to solve ({request.Why}).");
         ShowTitle();
-        BrowserCheckWatch.Start(this, job, () => Go(request.Url.AbsoluteUri));   // a look at the page from before first (2026-10-26)
+        BrowserCheckWatch.Start(this, job, () =>   // a look at the page from before first (2026-10-26)
+        {
+            _keptPage = null;   // the check's load leaves the page the user had kept; a check ended before it doesn't (2026-12-24)
+            Go(request.Url.AbsoluteUri);
+        });
         Show();
         SetTimer(_hwnd, PollTimer, (uint)DomSettle.PollInterval.TotalMilliseconds, IntPtr.Zero);
     }

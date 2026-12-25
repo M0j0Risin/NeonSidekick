@@ -294,7 +294,7 @@ internal sealed class ToolsMenu
         string filter = "";
         IReadOnlyList<int>? subs = null;   // each group's menu on show (2026-10-10)
         Opened?.Invoke();
-        ToolsFacts? kept = null;   // the last facts, reused after a filter keystroke and the reply-ended redraw (2026-12-02): nothing they show changed
+        ToolsFacts? kept = null;   // the last facts, reused after a filter keystroke (2026-12-02) and the firewall's answer (2026-12-24): nothing they show changed
         SettingsField? openFirst = null;   // the row whose Enter runs before the first pick (OpenAsync)
         if (at is { } landing && ToolsText.TabAndSubOf(landing) is { } place)
         {
@@ -307,6 +307,7 @@ internal sealed class ToolsMenu
         // The reply under the settings rows edited here (2026-11-22): the Advisor list's Switch to profile is refused under it.
         var outerReply = _menu.UnderReply(reply);
         _menu.TakeProfileSwitched();   // never one left from another visit
+        _menu.ForgetHostsRules();
         try
         {
             while (true)
@@ -314,6 +315,7 @@ internal sealed class ToolsMenu
                 var facts = kept ?? _facts();
                 kept = null;
                 var saved = _settings.Current;
+                var firewall = _menu.ReadHostsRules(saved);   // before the rows: an answer landing while they are built still shows (2026-12-24)
                 var offered = ToolsText.OfferedRows(facts, filter);
                 var headings = ToolsText.HeadingGroups(facts, filter);
                 var page = Page(offered, saved, _menu, tab, filter, facts.Groups.Sum(g => g.Tools.Count), name => ToolsText.ToolFooter(facts, name), subs,
@@ -345,7 +347,9 @@ internal sealed class ToolsMenu
                     continue;
                 }
 
-                if (await _pane.PickAsync(page, cursor, cancellationToken, stale: reply.Stale).ConfigureAwait(false) is not { } pick)
+                var replyEnds = reply.Stale;
+                using var stale = CancellationTokenSource.CreateLinkedTokenSource(replyEnds, firewall);
+                if (await _pane.PickAsync(page, cursor, cancellationToken, stale: replyEnds.CanBeCanceled || firewall.CanBeCanceled ? stale.Token : default).ConfigureAwait(false) is not { } pick)
                 {
                     ClosedOn = _pane.CursorPlace is { Tab: > 0 } closed ? RowField(closed.Tab, closed.Sub, closed.Row) : null;
                     return changes;
@@ -354,6 +358,13 @@ internal sealed class ToolsMenu
                 tab = pick.Tab;
                 cursor = pick.Row;
                 subs = _pane.ShownSubs;
+                if (pick.Refresh && !replyEnds.IsCancellationRequested)
+                {
+                    // The firewall's answer for the hosts row (2026-12-24): the row fills in, and nothing else changed.
+                    kept = facts;
+                    continue;
+                }
+
                 if (pick.Refresh)
                 {
                     // The reply ended under the pane (2026-10-12): every row open now. The facts read again (2026-12-03, the review's #48): the
@@ -449,6 +460,7 @@ internal sealed class ToolsMenu
         finally
         {
             _menu.UnderReply(outerReply);
+            _menu.ForgetHostsRules();
             _menu.Root = SettingsMenu.Title;
             _pane.Close();
         }

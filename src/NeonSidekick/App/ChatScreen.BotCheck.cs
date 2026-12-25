@@ -98,7 +98,8 @@ internal sealed partial class ChatScreen
             }
 
             // Over a page the user took over (2026-12-24, the review's #22): asked as the model's own open is, whatever the check's setting. A no is
-            // about that page, not the site, so a later check there may ask again; a yes lets the page go, which a check's load doesn't do itself.
+            // about that page, not the site, so a later check there may ask again; after a yes the window forgets the page as the check's load goes, so
+            // a check that never loads leaves it kept.
             if (KeptPageNow() is { } kept)
             {
                 if (BarredAsk() is not null || !_pane.Enabled)
@@ -110,8 +111,6 @@ internal sealed partial class ChatScreen
                 {
                     return BotCheckResult.Ended(BotCheckEnd.Declined, url);
                 }
-
-                _browserControl?.Driver.ReleaseKept();
             }
 
             return await SolveInWindowAsync(window, request, turnToken).ConfigureAwait(false);

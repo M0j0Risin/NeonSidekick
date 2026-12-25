@@ -633,7 +633,7 @@ The tools most profiles use, and the pane's own options.
 2. Press `c` to copy the admin command and paste it into a PowerShell started as administrator. It sets Windows Firewall rules for the isolated shell alone.
 3. Set *Isolation network* to `custom`.
 
-* **Checked before every command:** if the rules don't match the list, or Windows Firewall isn't in charge, the command isn't run. It never falls back to `lan`.
+* **Checked before every command:** if the rules don't match the list, or Windows Firewall isn't in charge (or is switched off for a network connection), the command isn't run. It never falls back to `lan`.
 * **After a change to the list,** copy and paste the command again. An empty list opens nothing and needs no rules.
 * **Local IPv4 addresses only:** no names, no internet sites, and never this PC or its Docker ports. Name lookups still work, so a command can still send a little out through one.
 * **A listed machine can still receive your files:** list only ones you trust.

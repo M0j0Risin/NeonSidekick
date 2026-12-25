@@ -216,11 +216,7 @@ public sealed class ShellContainer : IDisposable
 
         // custom's rules on every start, ahead of the cached answer (2026-12-24): an administrator's prompt can change them at any time, and the
         // container's capability opens the whole local network without them.
-        if (want.Hosts is { Count: > 0 } hosts
-            && await Task.Run(() => RulesState(profile, hosts), cancellationToken).ConfigureAwait(false) is not FirewallState.Match and var state)
-        {
-            throw new ShellStartException(ShellText.IsolationFirewallRefusal(state));
-        }
+        await RefuseUnlessHeldAsync(want, profile, cancellationToken).ConfigureAwait(false);
 
         Task pending;
         lock (_state)
@@ -228,23 +224,44 @@ public sealed class ShellContainer : IDisposable
             pending = _worker;
         }
 
-        if (!pending.IsCompleted)
+        bool waited = !pending.IsCompleted;
+        if (waited)
         {
             using var _ = preparing?.Invoke(ShellText.IsolationPreparing(want.WorkingFolder));
             await pending.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
 
         string key = CacheKey(want);
+        ShellPrepared? prepared;
         lock (_state)
         {
-            if (_prepared.TryGetValue(key, out var known))
-            {
-                containment.Prepared = known;
-                return;
-            }
+            _prepared.TryGetValue(key, out prepared);
         }
 
-        containment.Prepared = await Task.Run(() => PrepareLocked(want, profile, key, preparing, cancellationToken), cancellationToken).ConfigureAwait(false);
+        if (prepared is null)
+        {
+            waited = true;
+            prepared = await Task.Run(() => PrepareLocked(want, profile, key, preparing, cancellationToken), cancellationToken).ConfigureAwait(false);
+        }
+
+        // Again as the last step after any wait (2026-12-24, the review's #4): another copy's lock and a large grant take minutes, and the rules can go
+        // in between. A cached start with nothing to wait on keeps its one read.
+        if (waited)
+        {
+            await RefuseUnlessHeldAsync(want, profile, cancellationToken).ConfigureAwait(false);
+        }
+
+        containment.Prepared = prepared;
+    }
+
+    /// <summary>Throws the refusal unless the firewall holds <paramref name="want"/>'s hosts now; nothing to hold without any.</summary>
+    private async Task RefuseUnlessHeldAsync(ShellIsolationWant want, string profile, CancellationToken cancellationToken)
+    {
+        if (want.Hosts is { Count: > 0 } hosts
+            && await RulesStateAsync(profile, hosts, cancellationToken).ConfigureAwait(false) is not FirewallState.Match and var state)
+        {
+            throw new ShellStartException(ShellText.IsolationFirewallRefusal(state));
+        }
     }
 
     private ShellPrepared PrepareLocked(ShellIsolationWant want, string profile, string key, Func<string, IDisposable>? preparing, CancellationToken cancellationToken)
@@ -338,17 +355,25 @@ public sealed class ShellContainer : IDisposable
     }
 
     /// <summary>
-    /// The PowerShell that sets the rules for <paramref name="hosts"/> (<see cref="IsolationHosts.AdminCommand"/>), <c>custom</c>'s container made when
-    /// there is none, since the rules name it; null and why when that failed. Off the screen's thread: it can wait on another copy's lock.
+    /// <see cref="RulesState"/> off the caller's thread, left at once on a cancel (2026-12-24, the review's #8): the read itself can't be stopped, so it
+    /// ends on its own behind.
     /// </summary>
-    public (string? Command, string? Error) RulesCommand(string profileFolder, IReadOnlyList<IsolationHost> hosts)
+    public Task<FirewallState> RulesStateAsync(string profileFolder, IReadOnlyList<IsolationHost> hosts, CancellationToken cancellationToken) =>
+        Task.Run(() => RulesState(profileFolder, hosts), CancellationToken.None).WaitAsync(cancellationToken);
+
+    /// <summary>
+    /// The PowerShell that sets the rules for <paramref name="hosts"/> (<see cref="IsolationHosts.AdminCommand"/>), <c>custom</c>'s container made when
+    /// there is none, since the rules name it; null and why when that failed. Off the screen's thread: it can wait on another copy's lock, which a
+    /// cancel ends (<see cref="OperationCanceledException"/>).
+    /// </summary>
+    public (string? Command, string? Error) RulesCommand(string profileFolder, IReadOnlyList<IsolationHost> hosts, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(profileFolder);
         ArgumentNullException.ThrowIfNull(hosts);
-        _gate.Wait();
+        _gate.Wait(cancellationToken);
         try
         {
-            using var held = Lock(profileFolder, () => null, CancellationToken.None);
+            using var held = Lock(profileFolder, () => null, cancellationToken);
             var record = Read(profileFolder, custom: true);
             string id = IdOf(record, profileFolder, custom: true);
             return (IsolationHosts.AdminCommand(id, Container(id).Sid, hosts), null);
@@ -911,6 +936,7 @@ public sealed class ShellContainer : IDisposable
 
     // ── The record ───────────────────────────────────────────────────────────
 
+    /// <summary>The record's lock, waited for when another copy holds it; one taken just as the cancel landed is given back (2026-12-24).</summary>
     private IDisposable Lock(string profileFolder, Func<IDisposable?> waiting, CancellationToken cancellationToken)
     {
         string path = LockPath(profileFolder);
@@ -921,7 +947,12 @@ public sealed class ShellContainer : IDisposable
 
         waiting();
         var held = _options.TakeLock(path, _options.LockWait, () => cancellationToken.IsCancellationRequested);
-        cancellationToken.ThrowIfCancellationRequested();
+        if (cancellationToken.IsCancellationRequested)
+        {
+            held?.Dispose();
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
         return held ?? throw new ShellStartException(ShellText.IsolationBusy);
     }
 

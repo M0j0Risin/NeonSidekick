@@ -235,6 +235,35 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.DoesNotContain(ShellText.CheckIsolationLabel, Plain(report));
     }
 
+    /// <summary>
+    /// A line its shell can't take whole is refused ahead of the police, and nothing after it is reached (2026-12-24, the review's #7: the check said
+    /// it would run); PowerShell alone has a longest line, a NUL is refused under every shell.
+    /// </summary>
+    [WindowsTheory]
+    [InlineData("powershell", true)]
+    [InlineData("cmd", false)]
+    public void Check_ALineItsShellCantTake_IsRefusedFirst(string shell, bool tooLong)
+    {
+        var inputs = Inputs(of: new AppSettingsData { ShellCommandPolicy = "yolo" }) with { Interpreters = new Interpreters(name => name) };
+        ShellReport Of(string line)
+        {
+            var report = ShellReports.Check(inputs, "--shell " + shell + " " + line, out string? error);
+            Assert.Null(error);
+            return report!;
+        }
+
+        var longest = Of(new string('x', ShellCommandLine.MaxCommandChars + 1));
+        Assert.Contains(tooLong ? ShellText.OutcomeRefused : ShellText.OutcomeRuns, longest.HeadingPlain);
+        Assert.Equal(tooLong, Plain(longest).Contains(ShellCheck.StripError(ShellText.CommandTooLong(ShellCommandLine.MaxCommandChars)), StringComparison.Ordinal));
+        Assert.Equal(!tooLong, Plain(longest).Contains(ShellText.CheckPoliceLabel, StringComparison.Ordinal));
+        Assert.Contains(ShellText.OutcomeRuns, Of(new string('x', ShellCommandLine.MaxCommandChars)).HeadingPlain);
+
+        var nul = Of("echo a\0b");
+        Assert.Contains(ShellText.OutcomeRefused, nul.HeadingPlain);
+        Assert.Single(nul.Lines);
+        Assert.Contains(ShellText.CheckLineLabel, Plain(nul), StringComparison.Ordinal);
+    }
+
     /// <summary>The police off is a skip, not a pass; a tripwire the setting doesn't switch still refuses.</summary>
     [Fact]
     public void Check_PoliceOff_IsASkip_ButATripwireStillRefuses()
@@ -1554,9 +1583,9 @@ public sealed class ShellCommandsTests : IDisposable
     // ── headless ──
 
     /// <summary>A Windows host by default (2026-12-03, the review's #81: the forms depend on the system's backends), on either leg.</summary>
-    private ShellReportInputs Inputs(ShellHost? host = null)
+    private ShellReportInputs Inputs(ShellHost? host = null, AppSettingsData? of = null)
     {
-        var settings = new AppSettingsData();
+        var settings = of ?? new AppSettingsData();
         var files = new WorkingDirectory(() => _base, TimeProvider.System);
         var gate = new CommandGate(() => settings, new CommandAllowList(() => [], _ => { }), null);
         return new ShellReportInputs(settings, host ?? WindowsHost, files, new Interpreters(_ => null), new ShellRunner(TimeProvider.System), null, _base, gate);

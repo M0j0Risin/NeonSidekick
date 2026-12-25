@@ -172,6 +172,7 @@ public static partial class ShellText
         FirewallState.RulesDiffer => "the firewall rules don't match Shell › Isolation hosts",
         FirewallState.ServiceStopped => "the Windows Firewall service isn't running",
         FirewallState.Off => "Windows Firewall is off",
+        FirewallState.ConnectionExcluded => "Windows Firewall is off for a network connection",
         FirewallState.PolicyOverrides => "a policy on this PC overrides its own firewall rules",
         FirewallState.OtherProduct => "another security product has taken over the firewall's rules",
         FirewallState.Unreadable => "Windows Firewall's state couldn't be read",
@@ -185,10 +186,17 @@ public static partial class ShellText
         FirewallState.RulesDiffer => "firewall rules out of date",
         FirewallState.ServiceStopped => "firewall service stopped",
         FirewallState.Off => "firewall off",
+        FirewallState.ConnectionExcluded => "firewall off for a connection",
         FirewallState.PolicyOverrides => "firewall rules overridden by a policy",
         FirewallState.OtherProduct => "firewall rules taken over",
         _ => "firewall state unreadable",
     };
+
+    /// <summary>The settings row's state while the firewall is being read. Pinned.</summary>
+    public const string FirewallChecking = "checking the firewall…";
+
+    /// <summary>The hosts page's state line while it is. Pinned.</summary>
+    public const string HostsRulesChecking = "Checking the firewall…";
 
     /// <summary>The hosts page's state lines. Pinned.</summary>
     public const string HostsRulesMatch = "✓ The firewall rules match this list.";
@@ -227,6 +235,12 @@ public static partial class ShellText
 
     /// <summary>After the admin command is copied. Pinned.</summary>
     public const string HostsCommandCopied = "Admin command copied: paste it into an elevated PowerShell.";
+
+    /// <summary>While the admin command is made: another copy can hold the record for minutes. Pinned.</summary>
+    public const string HostsCommandMaking = "Making the admin command…";
+
+    /// <summary>After Esc over <see cref="HostsCommandMaking"/>. Pinned.</summary>
+    public const string HostsCommandCanceled = "Canceled; nothing copied.";
 
     /// <summary>When the admin command couldn't be made. Pinned.</summary>
     public static string HostsCommandFailed(string reason) => $"The admin command couldn't be made: {reason}.";
