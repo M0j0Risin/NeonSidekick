@@ -4622,13 +4622,13 @@ internal sealed partial class SettingsMenu
     /// The title row's button that sets the rules through Windows' administrator prompt (2026-12-25, the user's ask; it copied the command to paste until
     /// then, which <see cref="HostsCopyButton"/> still does). Pinned.
     /// </summary>
-    public const string HostsSetButton = "set firewall rules";
+    public const string HostsSetButton = "🛡️ set firewall rules";   // the shields: the user's, 2026-12-25
 
     /// <summary>The key that presses <see cref="HostsSetButton"/>.</summary>
-    public const char HostsSetKey = 'a';
+    public const char HostsSetKey = 's';   // a until later on 2026-12-25 (the user's call: s sets, r removes)
 
     /// <summary>The button that removes the rules the same way (2026-12-24, the user's ask: the way back), only while there are any. Pinned.</summary>
-    public const string HostsRemoveButton = "remove firewall rules";
+    public const string HostsRemoveButton = "🛡️ remove firewall rules";
 
     /// <summary>The key that presses <see cref="HostsRemoveButton"/>.</summary>
     public const char HostsRemoveKey = 'r';
@@ -4641,7 +4641,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The hosts list's hint with the keys that are there. Pinned.</summary>
     public static string HostsKeys(bool sets, bool removes, bool copies) =>
-        "Enter = add, edit or switch · Del = remove" + (sets ? " · a = set rules" : "") + (removes ? " · r = remove rules" : "") + (copies ? " · c = copy command" : "") + " · Esc = back";
+        "Enter = add, edit or switch · Del = remove" + (sets ? " · s = set rules" : "") + (removes ? " · r = remove rules" : "") + (copies ? " · c = copy command" : "") + " · Esc = back";
 
     /// <summary>Without the pane there is no Del: an entry edited to nothing is removed after the question. Pinned.</summary>
     public const string HostsPromptKeys = "Enter = add, edit or switch, an empty line removes · Esc = back";

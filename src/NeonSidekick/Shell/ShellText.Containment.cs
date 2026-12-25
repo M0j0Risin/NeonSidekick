@@ -227,7 +227,7 @@ public static partial class ShellText
         : "⚠️ " + char.ToUpperInvariant(FirewallReason(state)[0]) + FirewallReason(state)[1..] + ", so the hosts network won't run commands.";
 
     /// <summary>Under <see cref="HostsRulesTrouble"/> while the rules are out of date, where the page can set them (2026-12-25). Pinned.</summary>
-    public const string HostsSetHint = "   Press a to set them. Windows asks for an administrator.";
+    public const string HostsSetHint = "   Press s to set them. Windows asks for an administrator.";
 
     /// <summary>
     /// The hosts page's state line over an empty list whose rules are still there (2026-12-24, the user's ask: the way back). They can only block more, so

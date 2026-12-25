@@ -180,7 +180,7 @@ internal sealed partial class SettingsMenu
     private string HostsTitle => Crumb(QualifiedName(SettingsField.ShellIsolationHosts));
 
     /// <summary>
-    /// The page's <c>a</c> (2026-12-25, the user's ask): the add command made as the copy makes it, then run as administrator. With a prompt already open
+    /// The page's <c>s</c> (2026-12-25, the user's ask): the add command made as the copy makes it, then run as administrator. With a prompt already open
     /// it goes back to waiting for that one.
     /// </summary>
     private async Task SetHostsRulesAsync(IReadOnlyList<Shell.IsolationHost> hosts, bool internet, CancellationToken cancellationToken)

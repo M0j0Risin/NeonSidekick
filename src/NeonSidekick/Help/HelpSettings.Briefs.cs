@@ -260,7 +260,7 @@ public static partial class HelpSettings
         SettingsField.ShellPoliceForbiddenStrings => "Strings the shell police refuses, even under yolo, whatever their case or spacing; only while its jurisdiction is on. A tripwire: for a real sandbox, see Isolation.",
         SettingsField.ShellIsolation => "Runs the app's shell tools isolated: writes only in the working directory, no local servers or Docker. Each result says isolated; the toolbar's 🫧 shows it's on.",
         SettingsField.ShellIsolationNetwork => "What an isolated command may reach: 🧱 none, 🌍 internet, 🏡 lan, 🌉 both or 📇 hosts, only what the Isolation hosts page opens. Loopback and Docker stay closed.",   // 2026-12-04: not "lan and both also accept local connections", which the 2026-12-01 hand run disproved
-        SettingsField.ShellIsolationHosts => "The local machines and ports the hosts network opens, with or without the internet. After a change press a on its page: an administrator approves the firewall rules.",
+        SettingsField.ShellIsolationHosts => "The local machines and ports the hosts network opens, with or without the internet. After a change press s on its page: an administrator approves the firewall rules.",
         SettingsField.ShellIsolationReadFolders => "Folders an isolated command may read and run programs from, such as a toolchain under your user folder. Credential folders are refused.",
         SettingsField.ShellPreferNative => "Sends a shell command back to the model, once a turn, when one of the app's own tools covers it (cat → read_file, curl → web_fetch).",
         SettingsField.ShellDefault => "The shell run_command uses when the call names none: powershell, cmd or bash.",

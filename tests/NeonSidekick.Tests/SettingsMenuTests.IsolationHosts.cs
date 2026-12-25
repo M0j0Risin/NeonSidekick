@@ -190,7 +190,7 @@ public partial class SettingsMenuTests
 
     // ── Beyond this list (2026-12-25) ────────────────────────────────────────
 
-    /// <summary>The first row flips at once and says so, its band what each state opens; nothing asks an administrator until <c>a</c>.</summary>
+    /// <summary>The first row flips at once and says so, its band what each state opens; nothing asks an administrator until <c>s</c>.</summary>
     [Fact]
     public async Task IsolationHosts_TheFirstRow_FlipsTheInternet()
     {
@@ -229,9 +229,9 @@ public partial class SettingsMenuTests
         return ran;
     }
 
-    /// <summary><c>a</c> sets the rules for the list and the switch, <c>r</c> takes them out, each run once; the page shows the rules as they are after.</summary>
+    /// <summary><c>s</c> sets the rules for the list and the switch, <c>r</c> takes them out, each run once; the page shows the rules as they are after.</summary>
     [Fact]
-    public async Task IsolationHosts_ASetsTheRules_AndRRemovesThem()
+    public async Task IsolationHosts_SSetsTheRules_AndRRemovesThem()
     {
         _settings.Update(d =>
         {
