@@ -352,7 +352,7 @@ public sealed class BrowserControl
             return busyNow == BrowserText.BotCheckWaiting ? BrowserControlText.CheckWaiting : busyNow;
         }
 
-        if (!await _hooks.Driver.BeginAsync(_hooks.Gate(), url).ConfigureAwait(false))
+        if (!await BeginAsync(url).ConfigureAwait(false))
         {
             return BrowserControlText.Closed;
         }
@@ -1142,6 +1142,37 @@ public sealed class BrowserControl
     // ── The shared steps ────────────────────────────────────────────────────
 
     /// <summary>
+    /// A drive begun (<see cref="IBrowserDriver.BeginAsync"/>), never over a take-over (2026-12-25, the review's #17: one that landed between a call's
+    /// look for a drive and its begin was undone by it, and the model drove on in the page the user had just taken): looked for before, and again
+    /// after, where the drive is let go. Then the call ends as a canceled one, which <see cref="RunAsync"/> answers with who has the window.
+    /// </summary>
+    private async Task<bool> BeginAsync(Uri? opening)
+    {
+        if (Stopped)
+        {
+            throw new OperationCanceledException();
+        }
+
+        bool begun = await _hooks.Driver.BeginAsync(_hooks.Gate(), opening).ConfigureAwait(false);
+        if (!Stopped)
+        {
+            return begun;
+        }
+
+        if (begun)
+        {
+            if (opening is not null)
+            {
+                _hooks.Driver.CancelOpen();
+            }
+
+            _hooks.Driver.End();
+        }
+
+        throw new OperationCanceledException();
+    }
+
+    /// <summary>
     /// A drive on the page the window shows, and the page fit to drive: none open, closed, a bot check, the app's own page, the user's page they
     /// didn't let the model use (a no ends the drive, 2026-12-10, review #7). The state, or the refusal.
     /// </summary>
@@ -1155,7 +1186,7 @@ public sealed class BrowserControl
         if (!_hooks.Driver.Driving)
         {
             await RefreshOwnPagesAsync(cancellationToken).ConfigureAwait(false);
-            if (!await _hooks.Driver.BeginAsync(_hooks.Gate(), null).ConfigureAwait(false))
+            if (!await BeginAsync(null).ConfigureAwait(false))
             {
                 return (null, BrowserControlText.NothingOpen);
             }

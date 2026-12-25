@@ -100,6 +100,31 @@ public partial class SettingsMenuTests
         Assert.Contains(ShellText.HostsCopyHint, Output[slot..back]);   // and back on it
     }
 
+    /// <summary>
+    /// 2026-12-25 (the review's #19): an address the router has since given to this PC can still have its note changed; a new entry
+    /// on an own address is refused as before.
+    /// </summary>
+    [Fact]
+    public async Task IsolationHosts_ANoteCanChange_WhenTheAddressIsNowThisPcs()
+    {
+        _settings.Update(d => d.ShellIsolationHosts = ["192.168.1.10 NAS"]);
+        var (menu, _) = HostsMenu(() => FirewallState.Match);
+        Push(Keys.Down, Keys.Enter);
+        PushText(" old");
+        Push(Keys.Enter, Keys.Escape);
+
+        Assert.True(await menu.EditIsolationHostsAsync(CancellationToken.None));
+
+        Assert.Equal(["192.168.1.10 NAS old"], _settings.Current.ShellIsolationHosts);
+        Assert.DoesNotContain(ShellText.HostOwn, Output);
+
+        Push(Keys.Enter);
+        PushText("192.168.1.10:443");
+        Push(Keys.Enter, Keys.Escape);
+        Assert.False(await menu.EditIsolationHostsAsync(CancellationToken.None));
+        Assert.Contains(ShellText.HostOwn, Output);
+    }
+
     [Fact]
     public async Task IsolationHosts_ReadsTheStateAgain_EachTimeTheListIsDrawn()
     {

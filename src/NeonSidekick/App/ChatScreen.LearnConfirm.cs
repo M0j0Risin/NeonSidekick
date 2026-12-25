@@ -20,8 +20,16 @@ internal sealed partial class ChatScreen
     /// <summary>One reflection write waiting for the user: what it would write, the profile's skills folder it was decided under, and the answer the reflection awaits.</summary>
     private sealed record LearnAsk(SkillProposal Proposal, string Profile, TaskCompletionSource<bool> Answer)
     {
+        private int _taken;
+
         /// <summary>The same ask on the Web UI's page (2026-10-14): whichever side claims it first answers.</summary>
         public WebUi.WebAskHandle? Web { get; init; }
+
+        /// <summary>
+        /// The one end this ask gets, true for the first to take it: the page's answer, the PC's, or the reflection's cancel (2026-12-25, the review's
+        /// #20: a cancel while an Always was being saved left the mode changed and the write dropped). Taken before anything is done on it.
+        /// </summary>
+        public bool TryTake() => Interlocked.Exchange(ref _taken, 1) == 0;
     }
 
     private readonly ConcurrentQueue<LearnAsk> _learnAsks = new();
@@ -166,24 +174,39 @@ internal sealed partial class ChatScreen
             var ask = new LearnAsk(proposal, profile, new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously)) { Web = web };
             _ = web.Answered.ContinueWith(answered =>
             {
-                bool always = answered.IsCompletedSuccessfully && answered.Result.Choice == LearnAlwaysChoice;
-                if (always && !ask.Answer.Task.IsCompleted)
+                if (!answered.IsCompletedSuccessfully || !ask.TryTake())
                 {
-                    // Off the screen's task: into the learned line's own queue, ahead of it, never straight to the transcript.
-                    _learnNotices.Enqueue(AllowAlways(proposal, profile));
-                    SignalAlert();
+                    return;
                 }
 
-                if (answered.IsCompletedSuccessfully && ask.Answer.TrySetResult(always || answered.Result.Choice == "keep"))
+                bool always = answered.Result.Choice == LearnAlwaysChoice;
+                try
                 {
-                    string said = web.Describe(answered.Result);
-                    DiagnosticLog.Info(WebUiCategory, WebUi.WebUiText.AnsweredLogLine(web.Spec.Title, said, web.Remote));
-                    _webUi.Notice(WebUi.WebUiText.AnsweredNotice(said));
+                    if (always)
+                    {
+                        // Off the screen's task: into the learned line's own queue, ahead of it, never straight to the transcript.
+                        _learnNotices.Enqueue(AllowAlways(proposal, profile));
+                        SignalAlert();
+                    }
                 }
+                finally
+                {
+                    ask.Answer.TrySetResult(always || answered.Result.Choice == "keep");   // a save that threw must not leave the reflection waiting
+                }
+
+                string said = web.Describe(answered.Result);
+                DiagnosticLog.Info(WebUiCategory, WebUi.WebUiText.AnsweredLogLine(web.Spec.Title, said, web.Remote));
+                _webUi.Notice(WebUi.WebUiText.AnsweredNotice(said));
             }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             // Answered either way, or withdrawn: the page's ask goes.
             _ = ask.Answer.Task.ContinueWith(_ => _webUi.Asks.Close(web), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-            using var withdraw = cancellationToken.Register(() => ask.Answer.TrySetCanceled(cancellationToken));
+            using var withdraw = cancellationToken.Register(() =>
+            {
+                if (ask.TryTake())
+                {
+                    ask.Answer.TrySetCanceled(cancellationToken);
+                }
+            });
             Interlocked.Increment(ref _learnAsksOpen);
             try
             {
@@ -284,14 +307,23 @@ internal sealed partial class ChatScreen
                 // by its own continuation.
                 if (ask.Web is not { } web || web.TryClaim(WebUi.AskSource.Pc) || web.Winner == WebUi.AskSource.Pc)
                 {
-                    if (answer == KeepAnswer.Always && !ask.Answer.Task.IsCompleted)
+                    if (ask.TryTake())
                     {
-                        _transcript.Notice(AllowAlways(ask.Proposal, ask.Profile));
+                        try
+                        {
+                            if (answer == KeepAnswer.Always)
+                            {
+                                _transcript.Notice(AllowAlways(ask.Proposal, ask.Profile));
+                            }
+                        }
+                        finally
+                        {
+                            ask.Answer.TrySetResult(answer != KeepAnswer.Discard);
+                        }
                     }
-
-                    if (!ask.Answer.TrySetResult(answer != KeepAnswer.Discard) && ask.Answer.Task.IsCanceled && !cancellationToken.IsCancellationRequested)
+                    else if (!cancellationToken.IsCancellationRequested)
                     {
-                        _transcript.Notice(LearnAskWithdrawnNotice);
+                        _transcript.Notice(LearnAskWithdrawnNotice);   // the reflection's cancel had it first
                     }
                 }
             }

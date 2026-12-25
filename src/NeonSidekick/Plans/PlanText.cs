@@ -14,6 +14,12 @@ public static class PlanText
     /// <summary>The <c>/plan</c> word, what a double-click on the strip's glyph sends.</summary>
     public const string Word = "/plan";
 
+    /// <summary>The log category of a plan's file work (2026-12-25).</summary>
+    public const string LogCategory = "Plan";
+
+    /// <summary>The log line for a <c>/tangent</c>'s plan copy whose picture paths couldn't be rewritten (2026-12-25).</summary>
+    public static string TangentPathsKeptLogLine(string path) => $"{path} still names the original plan's pictures: its text couldn't be rewritten.";
+
     /// <summary>The status strip's glyph while planning.</summary>
     public const string Glyph = "📝";
 

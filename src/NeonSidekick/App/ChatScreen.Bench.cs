@@ -79,10 +79,8 @@ internal sealed partial class ChatScreen
         }
 
         var context = new BenchContext(_session.ContextLength?.Tokens);
-        await BenchRunner.MeasureAsync(assistant, endpoint, tests, context, cancellationToken).ConfigureAwait(false);   // before the heading says the size (2026-12-24)
         string? noResponseFormat = BenchText.NoResponseFormat(endpoint);
         var run = BenchRunner.NewRun(assistant, endpoint, context, _time);
-        WriteBenchHeading(run, tests, context);   // the window line's facts are on it since 2026-11-29 (headless keeps the line)
         int idCells = BenchText.IdCells(tests);
         bool live = _pane.Enabled;
         // One blank line between the heading's group lines and the first result (2026-11-29, the user's ask); none when no result lands.
@@ -110,6 +108,23 @@ internal sealed partial class ChatScreen
             var watcher = StartReplyWatch(testCts, stop.Token, cancellationToken);
             try
             {
+                // Before the heading, which says the size it comes to (2026-12-24), and under the watch (2026-12-25, the review's #1: a server that
+                // didn't answer held the screen, no key heard). A stopped count answers nothing rather than throw.
+                if (BenchRunner.Measures(endpoint, tests, context))
+                {
+                    await _transcript.WithSpinnerAsync(BenchText.MeasuringLabel, async () =>
+                    {
+                        await BenchRunner.MeasureAsync(assistant, endpoint, tests, context, testCts.Token).ConfigureAwait(false);
+                        return true;
+                    }).ConfigureAwait(false);
+                }
+                else
+                {
+                    await BenchRunner.MeasureAsync(assistant, endpoint, tests, context, testCts.Token).ConfigureAwait(false);   // notes that nothing can be asked
+                }
+
+                testCts.Token.ThrowIfCancellationRequested();
+                WriteBenchHeading(run, tests, context);   // the window line's facts are on it since 2026-11-29 (headless keeps the line)
                 await _transcript.WithSpinnerAsync(BenchText.Label(1, tests.Count, tests[0]), setLabel => BenchRunner.RunAsync(
                     assistant, tests, context, noResponseFormat, _time,
                     (index, count, test) => setLabel(BenchText.Label(index, count, test)),

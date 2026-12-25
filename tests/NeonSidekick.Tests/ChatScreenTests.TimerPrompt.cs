@@ -88,12 +88,13 @@ public partial class ChatScreenTests
         StepsWhenIdle(
             Line("/timer 10m -- /timer 5m tea"),
             Line("/timer 10m -- /loop 3 /read notes.txt"),
+            Line("/timer 10m -- /loop"),
             Line("/timer"),
             Line("/exit"));
 
         string output = await RunAsync();
 
-        Assert.Equal(2, output.Split(TimerText.PromptNoTimerOrLoop).Length - 1);
+        Assert.Equal(3, output.Split(TimerText.PromptNoTimerOrLoop).Length - 1);
         Assert.Contains(ChatScreen.NoTimersNotice, output);
     }
 

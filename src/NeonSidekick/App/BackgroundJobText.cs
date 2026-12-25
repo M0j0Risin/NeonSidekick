@@ -53,14 +53,14 @@ public static class BackgroundJobText
 
     /// <summary>
     /// A job's end in the log with its time (2026-12-02, so a slow start can be read from the log): <c>voice ended ok after 1.9 s</c>,
-    /// <c>… was cancelled after …</c>, <c>… failed after …</c>, <c>… was dropped after …</c> (superseded, stopped, or the exit). Pinned.
+    /// <c>… was canceled after …</c>, <c>… failed after …</c>, <c>… was dropped after …</c> (superseded, stopped, or the exit). Pinned.
     /// </summary>
     public static string EndLogLine(BackgroundJobKind kind, JobEnd end, bool dropped, TimeSpan elapsed)
     {
         string how = dropped ? "was dropped" : end switch
         {
             JobEnd.Ok => "ended ok",
-            JobEnd.Cancelled => "was cancelled",
+            JobEnd.Cancelled => "was canceled",
             _ => "failed",
         };
         return LogName(kind) + " " + how + " after " + elapsed.TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s";
@@ -73,7 +73,7 @@ public static class BackgroundJobText
     public const string WarmupWaitStopped = WarmupGlyph + " stopped waiting for the warm-up; it runs on, so try again when it's done";
 
     /// <summary>The cancelled notice when the warm-up's 🫖 is double-clicked (2026-12-02).</summary>
-    public const string WarmupCancelled = WarmupGlyph + " warm-up cancelled; the first message reads the whole prompt";
+    public const string WarmupCancelled = WarmupGlyph + " warm-up canceled; the first message reads the whole prompt";
 
     /// <summary>The notice as an embedded download starts behind the line; /downloads named since 2026-12-07 (a double-click on 📥 opens it, no pause).</summary>
     public static string DownloadStarted(EmbeddedModel model) =>

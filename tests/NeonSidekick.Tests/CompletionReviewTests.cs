@@ -181,7 +181,9 @@ public sealed class CompletionReviewTests
         Assert.Contains("1m -- /review", listed);
         Assert.Equal(["1m -- /loop end", "1m -- /loop kill"], Texts(ChatScreen.ArgumentItems("/timer", "1m -- /loop ", WithCommands())));
         Assert.Empty(ChatScreen.ArgumentItems("/timer", "1m -- /timer ", WithCommands()));
+        Assert.Contains("1m -- /loop", listed);   // on its way to those two
         Assert.True(ChatScreen.TimerPromptAllows("/loop kill"));
+        Assert.False(ChatScreen.TimerPromptAllows("/loop"));   // alone it only asks how to use it (2026-12-25, the review's #21)
         Assert.False(ChatScreen.TimerPromptAllows("/loop 3 hi"));
         Assert.False(ChatScreen.TimerPromptAllows("/timer 5m tea"));
     }
@@ -334,5 +336,27 @@ public sealed class CompletionReviewTests
         };
         Assert.Equal(["add cats", "add cat.png"], ChatScreen.ArgumentPaths("/favorites", "add cat", sources)!.Paths);
         Assert.Equal(["copy cats docs/"], Texts(Favorites.FavoritesCommand.Complete("copy cats d", () => ["cats"], folders: _ => ["docs/"])));
+    }
+
+    /// <summary>A folder with a blank in its name leaves its quote open, and the list goes on inside it (2026-12-25, the review's #23).</summary>
+    [Fact]
+    public void Favorites_Add_GoesOnInsideAQuotedFolder()
+    {
+        var sources = Sources() with
+        {
+            ImageFiles = q => new MentionResult(FileOutcome.Ok, (q.Contains('/', StringComparison.Ordinal) ? new[] { "My Pics/cat 1.png", "My Pics/dog.png" } : ["My Pics/", "Mona.png"])
+                .Where(p => p.StartsWith(q, StringComparison.Ordinal)).ToList(), false),
+            Favorites = text => Favorites.FavoritesCommand.Complete(text, () => ["Mine"]),
+        };
+        List<string>? Paths(string typed) => ChatScreen.ArgumentPaths("/favorites", typed, sources)?.Paths.ToList();
+
+        Assert.Equal(["add Mine", "add \"My Pics/", "add Mona.png"], Paths("add M"));
+        Assert.Equal(["add \"My Pics/cat 1.png\"", "add \"My Pics/dog.png\""], Paths("add \"My Pics/"));
+        Assert.Equal(["add \"My Pics/cat 1.png\""], Paths("add \"My Pics/cat "));   // a blank inside the quote ends nothing
+        Assert.Equal(["add \"My Pics/", "add \"Mona.png\""], Paths("add \"M"));
+        Assert.Empty(Paths("add \"My Pics/zebra")!);
+        Assert.Null(Paths("add \"My Pics/cat 1.png\""));      // closed: the categories, in the word list
+        Assert.Null(Paths("add \"My Pics/cat 1.png\" M"));
+        Assert.Null(Paths("add Mona.png M"));
     }
 }

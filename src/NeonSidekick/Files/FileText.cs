@@ -68,7 +68,7 @@ public static class FileText
     public static string RecycleNoAnswer => "the " + RecycleBinName + " hasn't answered yet and may still finish the move: check before deleting again";
 
     /// <summary>The shell reported the move cancelled. Pinned.</summary>
-    public static string RecycleCancelled => "the move to the " + RecycleBinName + " was cancelled";
+    public static string RecycleCancelled => "the move to the " + RecycleBinName + " was canceled";
 
     /// <summary>The bin refused with a code, which is logged and named, never explained (the shell's are partly pre-Win32). Pinned.</summary>
     public static string RecycleRefused(long code) => "the " + RecycleBinName + " refused it (code " + code.ToString(CultureInfo.InvariantCulture) + ")";

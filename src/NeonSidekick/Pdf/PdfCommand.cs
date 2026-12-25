@@ -49,7 +49,7 @@ public static class PdfCommand
     /// Where the options at the line's end begin (2026-10-22, review S10: <c>/pdf Q3 overwrite plan.md</c> took "overwrite" from the middle
     /// of the name, turned it on and made "Q3 plan.md"): a bare option word counts only when every word after it is an option too.
     /// </summary>
-    private static int FlagsFrom(IReadOnlyList<string> words)
+    internal static int FlagsFrom(IReadOnlyList<string> words)
     {
         int at = words.Count;
         while (at > 0 && (IsBareFlag(words[at - 1]) || words[at - 1].Contains('=', StringComparison.Ordinal)))

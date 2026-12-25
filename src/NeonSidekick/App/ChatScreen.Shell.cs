@@ -153,7 +153,7 @@ internal sealed partial class ChatScreen
                 WriteReport(await ShellDoctorAsync(cancellationToken).ConfigureAwait(false));
                 return SettingsChanges.None;
             case ShellVerb.Check:
-                if (ShellCheckReport(parsed.Value, sink) is { } check)
+                if (await ShellCheckReportAsync(parsed.Value, sink, cancellationToken).ConfigureAwait(false) is { } check)
                 {
                     WriteReport(check);
                 }
@@ -369,17 +369,21 @@ internal sealed partial class ChatScreen
             return;
         }
 
+        // No container, only folders an earlier purge couldn't reach (2026-12-25, the review's #3): nothing to measure or make again.
+        bool keptOnly = status.ContainerName is null && status.Other?.ContainerName is null;
+
         // Both containers go, so the question names both (2026-12-24: the hosts mode has its own).
         string? folder = status.ContainerFolder;
         string? otherFolder = status.Other?.ContainerFolder;
         Task<long> walk() => Task.Run(() => ShellContainer.FolderBytes(folder) + ShellContainer.FolderBytes(otherFolder), cancellationToken);
-        long bytes = spinner
+        long bytes = keptOnly ? 0 : spinner
             ? await _transcript.WithSpinnerAsync(ShellText.MeasuringLabel, walk).ConfigureAwait(false)
             : await walk().ConfigureAwait(false);
         string size = Files.FileText.Size(bytes);
-        if (!await confirm(ShellText.PurgeQuestion(size, status.Grants.Concat(status.Other?.Grants ?? []).Select(grant => grant.Folder).Distinct(StringComparer.OrdinalIgnoreCase).Count()), cancellationToken).ConfigureAwait(false))
+        int folders = status.Grants.Concat(status.Other?.Grants ?? []).Select(grant => grant.Folder).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        if (!await confirm(keptOnly ? ShellText.PurgeKeptQuestion(folders) : ShellText.PurgeQuestion(size, folders), cancellationToken).ConfigureAwait(false))
         {
-            sink.Notice(ShellText.PurgeKeptNotice);
+            sink.Notice(keptOnly ? KeptNotice : ShellText.PurgeKeptNotice);
             return;
         }
 
@@ -392,6 +396,10 @@ internal sealed partial class ChatScreen
         else if (result.Leftover is { } leftover)
         {
             sink.Warning(ShellText.PurgeLeftoverNotice(leftover));
+        }
+        else if (keptOnly)
+        {
+            sink.Notice(result.Removed ? ShellText.PurgedKeptNotice : ShellText.PurgeKeptStillNotice);
         }
         else
         {
@@ -408,10 +416,10 @@ internal sealed partial class ChatScreen
     private Task<ShellReport> ShellDoctorAsync(CancellationToken cancellationToken) =>
         ShellReports.DoctorAsync(ShellInputs() with { CopyGlyphs = _pane.Enabled }, new TranscriptSpinner(_transcript), cancellationToken);
 
-    /// <summary><c>/shell check</c>'s report (<see cref="ShellReports.Check"/>); null, with the error said, when the line or the shell is wrong.</summary>
-    private ShellReport? ShellCheckReport(string rest, INoticeSink sink)
+    /// <summary><c>/shell check</c>'s report (<see cref="ShellReports.CheckAsync"/>); null, with the error said, when the line or the shell is wrong.</summary>
+    private async Task<ShellReport?> ShellCheckReportAsync(string rest, INoticeSink sink, CancellationToken cancellationToken)
     {
-        var report = ShellReports.Check(ShellInputs(), rest, out string? error);
+        var (report, error) = await ShellReports.CheckAsync(ShellInputs(), rest, new TranscriptSpinner(_transcript), cancellationToken).ConfigureAwait(false);
         if (error is not null)
         {
             sink.Error(error);

@@ -152,6 +152,46 @@ public partial class ChatScreenTests
         Assert.Contains("✓ saturation", output);
     }
 
+    /// <summary>
+    /// Esc while the server's tokenizer is asked stops the run there (2026-12-25, the review's #1: a server that didn't answer held the screen, no key
+    /// heard): no heading, no test, nothing saved.
+    /// </summary>
+    [Fact]
+    public async Task Bench_Saturation_EscWhileItMeasures_StopsTheRun()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.LlmContextLength = 32768; });
+        bool asked = false, canceled = false;
+        var http = new StubHttpMessageHandler();
+        http.Map("http://127.0.0.1:1234/tokenize", async (_, ct) =>
+        {
+            asked = true;
+            _console.Input.PushKey(Keys.Escape);
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(20), ct);
+            }
+            catch (OperationCanceledException)
+            {
+                canceled = true;
+                throw;
+            }
+
+            return StubHttpMessageHandler.Json(System.Net.HttpStatusCode.OK, "{}");
+        });
+        _chat.Inner = new NeonSidekick.Llm.OpenAICompatibleChatClient(new NeonSidekick.Llm.LlmEndpoint(new Uri("http://127.0.0.1:1234"), "m", "k", "test"), TimeSpan.FromSeconds(60), new HttpClient(http));
+        PushLine("/bench saturation");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.True(asked);
+        Assert.True(canceled);
+        Assert.Contains(BenchText.Cancelled(0, 1), output);
+        Assert.DoesNotContain(BenchText.HeadingTitle, output);
+        Assert.Empty(_chat.Requests);
+        Assert.Empty(new BenchHistory(_settings.ProfileDirectory).Runs());
+    }
+
     /// <summary>A second run at the same level says what changed since the first (2026-11-27): a fail then a pass reads "now passing".</summary>
     [Fact]
     public async Task Bench_ASecondRun_SaysWhatChanged()

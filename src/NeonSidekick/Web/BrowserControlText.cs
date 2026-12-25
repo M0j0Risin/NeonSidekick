@@ -125,7 +125,7 @@ public static class BrowserControlText
         $"Error: {name} must be a whole number from {min.ToString(CultureInfo.InvariantCulture)} to {max.ToString(CultureInfo.InvariantCulture)}, not '{UntrustedText.Defang(given)}'.";
 
     public static string DownloadsCancelled(int count) =>
-        count == 1 ? "A download the page started was cancelled: download_file fetches files." : $"{count.ToString(CultureInfo.InvariantCulture)} downloads the page started were cancelled: download_file fetches files.";
+        count == 1 ? "A download the page started was canceled: download_file fetches files." : $"{count.ToString(CultureInfo.InvariantCulture)} downloads the page started were canceled: download_file fetches files.";
 
     public const string NothingBack = "There is no earlier page to go back to.";
 

@@ -321,7 +321,7 @@ public partial class SessionsMenuTests : IDisposable
         Assert.Equal(SessionsMenu.RowOutcome.Nothing, await page.WaitAsync(TimeSpan.FromSeconds(20)));
         Assert.Equal([(a, SessionExportFormat.Pdf)], _exported);
         Assert.Equal(escape, _exportCanceled);
-        Assert.Equal(escape ? 0 : 1, lines.Notices.Count);
+        Assert.Equal([escape ? SessionText.ExportStoppedNotice(a) : SessionText.ExportedNotice(a, "x.html")], lines.Notices);   // Esc says so too (2026-12-25, the review's #5)
         pane.Dispose();
     }
 

@@ -222,7 +222,7 @@ public static class ShellDoctor
             }
 
             AddOther();
-            if (status.Other is not null && !isolationOn && !status.HeldElsewhere)
+            if (status.AnyContainer && !isolationOn && !status.HeldElsewhere)
             {
                 lines.Add(ShellText.PurgeLine(cells, copyGlyphs));
             }

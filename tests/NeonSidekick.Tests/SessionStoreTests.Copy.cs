@@ -185,6 +185,28 @@ public partial class SessionStoreTests
         Assert.Equal([second], Found("Porto", exclude: id));
     }
 
+    /// <summary>Copies of a long session's turns don't push another one out of the search (2026-12-25, the review's #24): each shared turn counts once, one left out not at all.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Search_CountsSharedTurnsOnce(bool marked)
+    {
+        long id = SessionWithTwoTurns();
+        for (int i = 0; i < SessionStore.SearchScan / 2 + 10; i++)
+        {
+            _store.AppendTurn(id, "zebra zebra", "zebra", 0, [], [], 1, 10, 10, false);
+        }
+
+        long copy = _store.CopySession(id, "Trip plan (tangent)", "[]")!.Value;
+        long other = SessionWithTwoTurns();
+        _store.AppendTurn(other, "one zebra among " + string.Join(' ', Enumerable.Repeat("many other words", 40)), "Yes.", 0, [], [], 1, 10, 10, false);
+        (string, string)? marks = marked ? ("<", ">") : null;
+
+        Assert.Equal([id, other], _store.Search("zebra", 10, null, marks).Select(h => h.Session.Id));
+        Assert.Equal([other], _store.Search("zebra", 10, copy, marks).Select(h => h.Session.Id));
+        Assert.Contains("zebra", _store.Search("zebra", 10, copy, marks)[0].Snippet, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void CopySession_OfASessionThatIsGone_IsNull_AndWritesNothing()
     {

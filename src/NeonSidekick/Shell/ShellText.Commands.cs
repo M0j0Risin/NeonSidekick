@@ -332,6 +332,19 @@ public static partial class ShellText
         $"Remove the shell's container and its caches ({size})? Isolated background commands stop, and the grants come out of "
         + (grants == 1 ? "1 folder." : grants.ToString(CultureInfo.InvariantCulture) + " folders.");
 
+    /// <summary>
+    /// The purge's question with no container left, only folders an earlier purge couldn't reach (2026-12-25, the review's #3). Pinned.
+    /// </summary>
+    public static string PurgeKeptQuestion(int grants) =>
+        "The shell's container is gone, but an earlier purge couldn't take its grants out of "
+        + (grants == 1 ? "1 folder." : grants.ToString(CultureInfo.InvariantCulture) + " folders.") + " Try again?";
+
+    /// <summary>After <see cref="PurgeKeptQuestion"/>'s yes took one out. Pinned.</summary>
+    public const string PurgedKeptNotice = "Took the shell's old grants out.";
+
+    /// <summary>After <see cref="PurgeKeptQuestion"/>'s yes when none came out; the folders are named by their own notices. Pinned.</summary>
+    public const string PurgeKeptStillNotice = "The shell's old grants couldn't be taken out yet.";
+
     /// <summary>After a purge. Pinned.</summary>
     public static string PurgedNotice(string size) => $"Removed the shell's container ({size}). The next isolated command makes a new one.";
 
@@ -617,6 +630,16 @@ public static partial class ShellText
 
     /// <summary>The isolation line when isolation is on and can't be had here.</summary>
     public static string CheckIsolationUnavailable(string why) => "not available here: " + why;
+
+    /// <summary>The isolation line when an entry of the hosts list can't be read (2026-12-25, the review's #4). Pinned.</summary>
+    public static string CheckHostsUnreadable(string problem) => problem + "; fix it in /shell isolation hosts";
+
+    /// <summary>The isolation line while Windows Firewall doesn't hold <c>hosts</c> to its hosts, and what helps (2026-12-25, the review's #4). Pinned.</summary>
+    public static string CheckFirewallRefused(FirewallState state) =>
+        FirewallReason(state) + (state == FirewallState.RulesDiffer ? "; /shell isolation hosts copies the command that sets them" : "");
+
+    /// <summary>The spinner while <c>/shell check</c> reads the firewall's rules. Pinned.</summary>
+    public const string CheckingFirewallLabel = "checking Windows Firewall";
 
     /// <summary>A program's isolation line when it is refused: <c>node.exe: add its folder …</c>.</summary>
     public static string CheckProgramRefused(string program, string note) => program + ": " + note;

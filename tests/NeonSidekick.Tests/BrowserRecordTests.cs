@@ -302,12 +302,75 @@ public sealed class BrowserRecordTests
         Assert.All(["page=2", "q=cats\",\"msg\"", "&state=ok failed", "'>here</a>\"}"], kept => Assert.Contains(kept, shown, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// 2026-12-25 (the review's #8, #11, #12, #15, #16): a signature, a session's id, a cookie and a one-time code; JSON two strings deep; a tag's value and
+    /// a name/value pair; an address with no site.
+    /// </summary>
+    [Theory]
+    [InlineData("https://b.example/f?X-Amz-Date=1&X-Amz-Signature=s3cret&X-Goog-Signature=s3cret&Sig=s3cret&CODE=s3cret&sessionId=s3cret&sid=s3cret&otp=s3cret")]
+    [InlineData("""{"sessionId":"s3cret","session_id":"s3cret","sid":"s3cret","cookie":"s3cret","Set-Cookie":["s3cret"],"cookies":{"a":"s3cret"},"session":"s3cret"}""")]
+    [InlineData("""{"otp":"s3cret","pin":"s3cret","pinCode":"s3cret","cvv":"s3cret","CVC":"s3cret","signature":"s3cret","requestSignature":"s3cret"}""")]
+    [InlineData("""{"a":"{\"b\":\"{\\\"password\\\":\\\"x s3cret\\\",\\\"y\\\":1}\"}"}""")]
+    [InlineData("""{"a":"{\"b\":\"{\\\"token\\\":{\\n  \\\"v\\\":[\\\"s3cret\\\",\\\"x\\\\\\\"s3cret\\\"]}}\"}"}""")]
+    [InlineData("""<meta name="csrf-token" content="s3cret"><meta content='s3cret' name=csrf-token>""")]
+    [InlineData("""<input type="hidden" name="x" value="a>b s3cret"/><INPUT value=s3cret type=password><input value=x<input id="authKey" value=s3cret>""")]
+    [InlineData("""{"html":"<input\n type=\"hidden\" name=\"state\" value=\"s3cret\"\/>"}""")]
+    [InlineData("""[{"name":"csrf","value":"s3cret"},{"value":"s3cret","type":"text","on":[{"a":1}],"key":"apiKey"},{"name":"session","value":["s3cret"]}]""")]
+    [InlineData("""{"a":"[{\"name\":\"Set-Cookie\",\"value\":\"s3cret\"}]","b":[{"name":"token","note":"}","value":"s3cret""")]
+    [InlineData("""{"next":"/cb?code=s3cret&page=2","src":"/f?a=1\u0026key=s3cret","rel":"?token=s3cret"} GET /x?sig=s3cret failed""")]
+    public void Data_HidesAPagesOwnSecrets(string body) => Assert.DoesNotContain("s3cret", Json(body), StringComparison.Ordinal);
+
+    /// <summary>What stays beside them: words that only hold a short name, a JSON field's code, a conference's session, a tag's ordinary value.</summary>
+    [Theory]
+    [InlineData("""{"spinner":"a","opinion":"b","inside":"c","pins":3,"considered":"d","code":"E42","sortKey":"n","author":"Ann","prompt_tokens":12}""")]
+    [InlineData("""{"session":{"title":"Keynote","room":4},"sessions":[{"id":3}]}""")]
+    [InlineData("""<meta name="author" content="Ann"><meta name="keywords" content="cats"><input type="text" name="q" value="cats"><option value="7">x</option>""")]
+    [InlineData("""[{"name":"color","value":"red"},{"key":"ABC-1","value":4},{"name":"token","of":{"value":"kept"}}]""")]
+    [InlineData("""a ? b : c, x?.y=1, "/list?page=2&sort=name", really? code=no""")]
+    public void Data_KeepsWhatStandsBesideThem(string body) => Assert.Equal(body, ToolRedaction.Data(body));
+
+    /// <summary>
+    /// JSON up to four strings deep, whatever its texts hold (2026-12-25, the review's #12): the secret goes, and the rest reads back as it was at every
+    /// depth.
+    /// </summary>
+    [Fact]
+    public void Data_OfJsonHeldInStrings_StaysJson_AtAnyDepth()
+    {
+        const string Hidden = "\"" + ToolRedaction.Placeholder + "\"";
+        string[] parts = ["s3cret", "\\", "\"", "\n", " ", ",", "}", ":", "'"];
+        var random = new Random(7);
+        string Quoted(string text) => "\"" + System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping.Encode(text) + "\"";
+        for (int i = 0; i < 2000; i++)
+        {
+            string Text() => Quoted(string.Concat(Enumerable.Range(0, random.Next(7)).Select(_ => parts[random.Next(parts.Length)])));
+            string kept = Quoted("keep \"x\" \\");
+            string body = "{\"a\":" + kept + ",\"password\":" + Text() + ",\"token\":{\"b\":[" + Text() + ",true," + Text() + "]},\"z\":[1,\"y\"]}";
+            string want = "{\"a\":" + kept + ",\"password\":" + Hidden + ",\"token\":{\"b\":[" + Hidden + ",true," + Hidden + "]},\"z\":[1,\"y\"]}";
+            int depth = i % 4;
+            for (int d = 0; d < depth; d++)
+            {
+                body = "{\"p\":" + Quoted(body) + ",\"after\":5}";
+            }
+
+            string got = ToolRedaction.Data(body);
+            for (int d = 0; d < depth; d++)
+            {
+                using var outer = System.Text.Json.JsonDocument.Parse(got);
+                Assert.Equal(5, outer.RootElement.GetProperty("after").GetInt32());
+                got = outer.RootElement.GetProperty("p").GetString()!;
+            }
+
+            Assert.Equal(want, got);
+        }
+    }
+
     /// <summary>A body as long as any stays quick, whatever is left open in it.</summary>
     [Fact]
     public void Data_OnALongBody_IsQuick()
     {
         foreach (string piece in (string[])["\"token\":[\"a\",", "\"token\":\"a\\", "\\\"token\\\":[\\\"a", "https://a?", "[[\"keyx\":[",
-            "\"token\":{\"a\":", "\"token\":{a:'", "\\\"token\\\":{\\\"a\\\":", "\"token\":    ", "{\"token\":{\"a\"   ", "\"password\":null,"])
+            "\"token\":{\"a\":", "\"token\":{a:'", "\\\"token\\\":{\\\"a\\\":", "\"token\":    ", "{\"token\":{\"a\"   ", "\"password\":null,",
+            "\\", "\"token\":{\\", "\"token\":{\\\\\"", "<a ", "<a b=\"", "<input value=\\\"", "<input name=token value=x", "?a", "?a=", "{\"name\":\"token\",\"value\":", "{\"value\"", "\"value\"{"])
         {
             string body = string.Concat(Enumerable.Repeat(piece, BrowserRecord.MostBody / piece.Length));
             long begun = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -410,6 +473,30 @@ public sealed class BrowserRecordTests
         _record.Take("Network.loadingFailed", """{"requestId":"L3","errorText":"net::ERR_NAME_NOT_RESOLVED"}""");
         Assert.Equal("couldn't load", Assert.Single(_record.View("L3").Messages).Text);
         Assert.Equal("net::ERR_NAME_NOT_RESOLVED", Assert.Single(_record.View("L3").Requests).Failed);
+    }
+
+    /// <summary>
+    /// What the old page says while the next one's answer is still to come is the old page's (2026-12-25, the review's #22), a redirect's hops too; the
+    /// new page's first inline errors, before it is whole, are its own.
+    /// </summary>
+    [Fact]
+    public void WhatIsSaidBeforeTheNextPagesAnswer_IsTheOldPages()
+    {
+        Say("first page");
+        Send("L2", "https://example.com/two", "Document", loader: "L2");
+        Say("old page still");
+        Answer("L2", 200, "text/html", finish: false);
+        Say("inline");
+        Assert.Equal(["first page", "old page still"], _record.View("L1").Messages.Select(m => m.Text));
+        Assert.Equal(["inline"], _record.View("L2").Messages.Select(m => m.Text));
+        _record.Take("Network.loadingFinished", """{"requestId":"L2","encodedDataLength":10}""");
+
+        _record.Take("Network.requestWillBeSent", """{"requestId":"L3","loaderId":"L3","frameId":"F","type":"Document","request":{"url":"https://example.com/a","method":"GET"}}""");
+        _record.Take("Network.requestWillBeSent", """{"requestId":"L3","loaderId":"L3","frameId":"F","type":"Document","redirectResponse":{"status":302},"request":{"url":"https://example.com/b","method":"GET"}}""");
+        Say("between hops");
+        Answer("L3", 200, "text/html", finish: false);
+        Assert.Equal(["inline", "between hops"], _record.View("L2").Messages.Select(m => m.Text));
+        Assert.Empty(_record.View("L3").Messages);
     }
 
     /// <summary>What was let go is said of its own page alone (the review's #31).</summary>

@@ -661,6 +661,33 @@ public sealed class PrintTests : IDisposable
         Assert.Null(ChatScreen.PrintPaths("", sources with { AnyFiles = null }));
     }
 
+    /// <summary>
+    /// A name with blanks goes on listing (2026-12-25, the review's #6 and #13): past a shorter file its first words name, and past an option's word
+    /// inside it, which the line reads as part of the name.
+    /// </summary>
+    [Fact]
+    public void PrintPaths_ANameWithBlanks_GoesOnListing()
+    {
+        foreach (string name in new[] { "notes", "notes 2024 final.txt", "Sunset landscape 2.png", "Q3 overwrite plan.md" })
+        {
+            Write(name, "x");
+        }
+
+        var sources = new ChatScreen.ArgumentSources(() => [], "default", [], _ => [], q => _files.Complete(q), q => _files.Complete(q), AnyFiles: q => _files.Complete(q));
+        List<string>? Paths(string command, string typed) => ChatScreen.ArgumentPaths(command, typed, sources)?.Paths.ToList();
+
+        Assert.Equal(["notes 2024 final.txt"], Paths("/print", "notes 2024 f"));
+        Assert.Equal(["Sunset landscape 2.png"], Paths("/print", "Sunset landscape 2"));
+        Assert.Equal(["Q3 overwrite plan.md"], Paths("/pdf", "Q3 overwrite p"));
+        Assert.Equal(["Q3 overwrite plan.md"], Paths("/docx", "Q3 overwrite p"));
+        Assert.Empty(Paths("/print", "Sunset landscape 2.png")!);   // typed in full: closed, so Enter prints it
+        Assert.Null(Paths("/print", "notes "));                     // a whole path: the options
+        Assert.Null(Paths("/print", "notes land"));
+        Assert.Null(Paths("/print", "Sunset landscape 2.png copies=2 "));
+        Assert.Null(Paths("/pdf", "Q3 overwrite plan.md overwrite "));
+        Assert.Null(Paths("/print", "nowhere copies=2 x"));
+    }
+
     [Fact]
     public void SlashCommand_IsRegistered()
     {

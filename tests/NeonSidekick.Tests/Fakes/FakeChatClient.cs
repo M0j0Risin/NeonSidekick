@@ -185,8 +185,11 @@ public sealed class FakeChatClient : IChatClient
         return collected.ToChatResponse();
     }
 
+    /// <summary>A client this one answers for (2026-12-25: a test's own tokenizer server), as <c>UseTracker</c> does.</summary>
+    public IChatClient? Inner { get; set; }
+
     public object? GetService(Type serviceType, object? serviceKey = null) =>
-        serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null;
+        serviceKey is null && serviceType.IsInstanceOfType(this) ? this : Inner?.GetService(serviceType, serviceKey);
 
     /// <summary>A dispose that throws after marking itself disposed (2026-12-03, the review's #32: an advisor link's stop failing).</summary>
     public bool ThrowOnDispose { get; set; }

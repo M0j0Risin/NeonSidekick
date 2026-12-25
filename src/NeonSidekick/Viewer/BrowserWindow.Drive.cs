@@ -159,9 +159,9 @@ internal sealed unsafe partial class BrowserWindowThread
         DiagnosticLog.Info(Web.BrowserControlText.Category, Web.BrowserControlText.AuditTakenOver);
         _modelDepth = 0;
         _keptPage = _barState.Source ?? "";
+        DriveStopped?.Invoke(BrowserDriveStop.TakenOver);   // before the drive goes (2026-12-25, the review's #17): a call that sees none knows why
         StopDrive();
         _record.Clear();   // the page is the user's
-        DriveStopped?.Invoke(BrowserDriveStop.TakenOver);
         _host?.Focus();
     }
 

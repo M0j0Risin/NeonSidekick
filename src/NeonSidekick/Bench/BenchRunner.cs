@@ -35,6 +35,15 @@ public static class BenchRunner
         };
     }
 
+    /// <summary>Whether <see cref="MeasureAsync"/> has the server to ask (2026-12-25): a run with the saturation test and a known window, not over Claude Code.</summary>
+    public static bool Measures(LlmEndpoint endpoint, IReadOnlyList<BenchTest> tests, BenchContext context)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        ArgumentNullException.ThrowIfNull(tests);
+        ArgumentNullException.ThrowIfNull(context);
+        return context.ContextWindowTokens is not null && tests.Any(t => t.Category == BenchCategory.WindowCapacity) && !Claude.ClaudeCliEndpoint.IsClaudeCli(endpoint.BaseUrl);
+    }
+
     /// <summary>
     /// Asks the server's own tokenizer what a filler paragraph costs (2026-12-24, the user's call: size the saturation prompt before it is sent, not
     /// after a refusal), before the heading says the size. Only for a run with the saturation test and a known window; nothing is generated. With no

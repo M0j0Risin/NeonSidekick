@@ -312,6 +312,9 @@ public sealed class BrowserControlTests
         public string? OverKeptAnswer { get; set; }
 
         public List<BrowserDriveStop> Stopped { get; } = new();
+
+        /// <summary>Run as the app's own addresses are read, before a begin.</summary>
+        public Action? Refreshing { get; set; }
     }
 
     private static (BrowserControl Control, FakeBrowserDriver Driver, Asks Asks) Control(Func<Uri, string?>? open = null, bool shotFails = false, Func<Uri, bool>? own = null)
@@ -334,6 +337,7 @@ public sealed class BrowserControlTests
             Response = (from, _) => { asks.Responses.Add(from.AbsoluteUri); return Task.FromResult(asks.ResponseAnswer); },
             OverKept = (kept, opening, _) => { asks.OverKept.Add(kept.Host + " " + opening.Host); return Task.FromResult(asks.OverKeptAnswer); },
             Stopped = how => asks.Stopped.Add(how),
+            RefreshOwnPages = _ => { asks.Refreshing?.Invoke(); return Task.CompletedTask; },
         }) { OwnPage = own };
         return (control, driver, asks);
     }
@@ -536,6 +540,37 @@ public sealed class BrowserControlTests
         Assert.False(control.Stopped);
         Assert.StartsWith(BrowserControlText.PageMarker, (string)(await Call(new BrowserReadTool(control)))!, StringComparison.Ordinal);
         Assert.Equal(how == BrowserDriveStop.TakenOver ? ["example.com"] : Array.Empty<string>(), asks.UserPages);
+    }
+
+    /// <summary>
+    /// A take-over between a call's look for a drive and its begin holds (2026-12-25, the review's #17: the begin made a new drive, and the model drove on
+    /// in the page the user had just taken): nothing begun after it, or the drive let go again, an open's let-through with it.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task TakenOver_JustBeforeABegin_IsNotDrivenOver(bool opens, bool atTheBegin)
+    {
+        int opened = 0;
+        var (control, driver, asks) = Control(open: _ => { opened++; return null; });
+        void Take() => driver.Stop(BrowserDriveStop.TakenOver);
+        if (atTheBegin)
+        {
+            driver.Beginning = Take;
+        }
+        else
+        {
+            asks.Refreshing = Take;
+        }
+
+        object? answer = opens ? await control.OpenAsync(new Uri("https://example.org/"), CancellationToken.None) : await Call(new BrowserReadTool(control));
+
+        Assert.Equal(BrowserControlText.TakenOver, answer);
+        Assert.False(driver.Driving);
+        Assert.Equal((atTheBegin ? 1 : 0, atTheBegin ? 1 : 0, atTheBegin && opens ? 1 : 0, 0), (driver.Begins.Count, driver.Ends, driver.OpensCancelled, opened));
+        Assert.Empty(asks.UserPages);
     }
 
     /// <summary>A question open when the user takes over closes as if denied; a call past its act says what it had done; the turn's own stop still throws.</summary>

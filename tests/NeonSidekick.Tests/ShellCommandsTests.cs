@@ -1,8 +1,9 @@
-using System.Diagnostics;
 using NeonSidekick.App;
 using NeonSidekick.Files;
 using NeonSidekick.Settings;
 using NeonSidekick.Shell;
+using NeonSidekick.Tests.Fakes;
+using System.Diagnostics;
 
 namespace NeonSidekick.Tests;
 
@@ -243,26 +244,69 @@ public sealed class ShellCommandsTests : IDisposable
     [WindowsTheory]
     [InlineData("powershell", true)]
     [InlineData("cmd", false)]
-    public void Check_ALineItsShellCantTake_IsRefusedFirst(string shell, bool tooLong)
+    public async Task Check_ALineItsShellCantTake_IsRefusedFirst(string shell, bool tooLong)
     {
         var inputs = Inputs(of: new AppSettingsData { ShellCommandPolicy = "yolo" }) with { Interpreters = new Interpreters(name => name) };
-        ShellReport Of(string line)
+        async Task<ShellReport> Of(string line)
         {
-            var report = ShellReports.Check(inputs, "--shell " + shell + " " + line, out string? error);
+            var (report, error) = await ShellReports.CheckAsync(inputs, "--shell " + shell + " " + line, NoShellSpinner.Instance, CancellationToken.None);
             Assert.Null(error);
             return report!;
         }
 
-        var longest = Of(new string('x', ShellCommandLine.MaxCommandChars + 1));
+        var longest = await Of(new string('x', ShellCommandLine.MaxCommandChars + 1));
         Assert.Contains(tooLong ? ShellText.OutcomeRefused : ShellText.OutcomeRuns, longest.HeadingPlain);
         Assert.Equal(tooLong, Plain(longest).Contains(ShellCheck.StripError(ShellText.CommandTooLong(ShellCommandLine.MaxCommandChars)), StringComparison.Ordinal));
         Assert.Equal(!tooLong, Plain(longest).Contains(ShellText.CheckPoliceLabel, StringComparison.Ordinal));
-        Assert.Contains(ShellText.OutcomeRuns, Of(new string('x', ShellCommandLine.MaxCommandChars)).HeadingPlain);
+        Assert.Contains(ShellText.OutcomeRuns, (await Of(new string('x', ShellCommandLine.MaxCommandChars))).HeadingPlain);
 
-        var nul = Of("echo a\0b");
+        var nul = await Of("echo a\0b");
         Assert.Contains(ShellText.OutcomeRefused, nul.HeadingPlain);
         Assert.Single(nul.Lines);
         Assert.Contains(ShellText.CheckLineLabel, Plain(nul), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// 2026-12-25 (the review's #4: "would run" of a line every start refused): under <c>hosts</c> the check reads the list and the firewall as a start
+    /// does, only once the policy lets the line through, and never with no hosts listed.
+    /// </summary>
+    [WindowsFact]
+    public async Task Check_UnderHosts_AsksTheFirewall_AsAStartDoes()
+    {
+        var firewall = new FakeFirewallSystem();
+        var system = new FakeShellContainerSystem(Path.Combine(_base, "packages"));
+        using var container = new ShellContainer(system, new ShellContainerOptions { Self = () => (1, 1), IsAlive = (_, _) => true, LiveJobs = _ => 0, TerminateJobs = _ => 0, Firewall = firewall });
+        string work = Path.Combine(_base, "work");
+        string profile = Path.Combine(_base, "profile");
+        Directory.CreateDirectory(work);
+        Directory.CreateDirectory(Path.Combine(profile, "configs"));
+        var host = WindowsHost with { Volume = _ => ShellVolume.Local, Access = _ => new ShellFolderAccess(AppPackagesRead: true, CanChangePermissions: true), UserFolder = Path.Combine(_base, "user"), AppHome = () => Path.Combine(_base, "user", ".neonsidekick"), InstallFolder = () => Path.Combine(_base, "install") };
+        async Task<ShellReport> Of(string policy, params string[] hosts)
+        {
+            var settings = new AppSettingsData { ShellCommandPolicy = policy, ShellIsolation = true, ShellIsolationNetwork = IsolationNetworks.HostsWord, ShellIsolationHosts = [.. hosts] };
+            var files = new WorkingDirectory(() => work, TimeProvider.System) { ProfileDirectory = () => profile };
+            var inputs = Inputs(host, settings) with { Files = files, Container = container, ProfileDirectory = profile, Interpreters = new Interpreters(_ => Path.Combine(Environment.SystemDirectory, "cmd.exe")) };
+            var (report, error) = await ShellReports.CheckAsync(inputs, "--shell cmd dir", NoShellSpinner.Instance, CancellationToken.None);
+            Assert.Null(error);
+            return report!;
+        }
+
+        var refused = await Of("yolo", "192.168.1.1");
+        Assert.Contains(ShellText.OutcomeRefused, refused.HeadingPlain);
+        Assert.Contains(ShellText.CheckFirewallRefused(FirewallState.RulesDiffer), Plain(refused), StringComparison.Ordinal);
+        Assert.Contains(ShellText.CheckHostsUnreadable(ShellText.HostUnreadable("nas", ShellText.HostNotAddress("nas"))), Plain(await Of("yolo", "nas")), StringComparison.Ordinal);
+
+        int reads = firewall.Reads;
+        Assert.DoesNotContain(ShellText.CheckIsolationLabel, Plain(await Of("off", "192.168.1.1")), StringComparison.Ordinal);
+        Assert.Contains(ShellText.OutcomeRuns, (await Of("yolo")).HeadingPlain);
+        Assert.Equal(reads, firewall.Reads);
+
+        var list = IsolationHosts.Read(["192.168.1.1"]).Hosts;
+        Assert.Null(container.RulesCommand(profile, list, CancellationToken.None).Error);
+        string id = ShellContainer.Read(profile, forHosts: true).ContainerId!;
+        firewall.Apply(id, system.SidOf(ShellContainer.NamePrefix + id), list);
+        Assert.Contains(ShellText.OutcomeRuns, (await Of("yolo", "192.168.1.1")).HeadingPlain);
+        Assert.Empty(system.Grants);   // a dry run grants nothing
     }
 
     /// <summary>The police off is a skip, not a pass; a tripwire the setting doesn't switch still refuses.</summary>
@@ -297,6 +341,9 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Contains(ShellText.CheckFolderRefused("too broad"), Plain(ShellCheck.Build(Check(yolo, isolation: true, folderReason: "too broad"))));
 
         var verdict = new ShellProgramVerdict(ShellMark.Bad, ShellText.DoctorNeedsAdmin, "icacls x", "node.exe");
+        string network = Plain(ShellCheck.Build(Check(yolo, isolation: true, verdict: verdict) with { NetworkRefusal = "no rules" }));   // ahead of the program (2026-12-25)
+        Assert.Contains("no rules", network);
+        Assert.DoesNotContain("icacls x", network);
         string text = Plain(ShellCheck.Build(Check(yolo, isolation: true, verdict: verdict)));
         Assert.Contains(ShellText.CheckProgramRefused("powershell.exe", ShellText.DoctorNeedsAdmin), text);
         Assert.Contains("icacls x", text);
@@ -633,6 +680,15 @@ public sealed class ShellCommandsTests : IDisposable
             Assert.Equal(other.ContainerName, line.Copy);
             Assert.DoesNotContain(on, l => l.Plain.Contains(ShellText.PurgeLabel, StringComparison.Ordinal));
             Assert.Single(ShellDoctor.StatusLines(status, "1 MB", isolationOn: false, copyGlyphs: true), l => l.Plain.Contains(ShellText.PurgeLabel, StringComparison.Ordinal));
+            Assert.True(new ShellIsolationView(status, isolationOn: false, IsolationNetwork.Hosts).CanPurge);
+        }
+
+        // Folders a purge couldn't reach, no container left (2026-12-25, the review's #3): offered for another try.
+        var kept = ShellIsolationStatus.None with { Grants = [new ShellStatusGrant(@"E:\x", true, true)] };
+        Assert.True(kept.KeptGrants);
+        foreach (var status in new[] { kept, ShellIsolationStatus.None with { Other = kept } })
+        {
+            Assert.Single(ShellDoctor.StatusLines(status, null, isolationOn: false, copyGlyphs: true), l => l.Plain.Contains(ShellText.PurgeLabel, StringComparison.Ordinal));
             Assert.True(new ShellIsolationView(status, isolationOn: false, IsolationNetwork.Hosts).CanPurge);
         }
 

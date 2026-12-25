@@ -7496,7 +7496,7 @@ internal sealed partial class ChatScreen
 
         if (kind == SlashCommand.Pdf)
         {
-            return IsPdfEditLine(argText) ? PdfEditPaths(argText, sources) : PrintPaths(argText, sources, PdfVerbs);
+            return IsPdfEditLine(argText) ? PdfEditPaths(argText, sources) : PrintPaths(argText, sources, PdfVerbs, PdfCommand.FlagsFrom);
         }
 
         if (kind == SlashCommand.Docx)
@@ -7504,7 +7504,7 @@ internal sealed partial class ChatScreen
             // Folders and what /docx makes a document of, with reply alone for a word (2026-10-29): /docx has no edit verbs. The list is
             // filtered before PrintPaths, so its closes and its reply fallback judge the same list (review P3-10: a picture was offered).
             var docx = sources.AnyFiles is { } any ? sources with { AnyFiles = text => DocxSources(any(text)) } : sources;
-            return PrintPaths(argText, docx, [PdfCommand.ReplyWord]);
+            return PrintPaths(argText, docx, [PdfCommand.ReplyWord], PdfCommand.FlagsFrom);
         }
 
         if (kind == SlashCommand.Cwd)
@@ -7544,18 +7544,26 @@ internal sealed partial class ChatScreen
         }
 
         // /favorites add's first word (2026-12-23, the completion review's #30): last and the categories ahead of the working folder's pictures,
-        // as /video's verbs are; with no picture to list, null (the word list, with its notes). After it, the categories, as before.
+        // as /video's verbs are; with no picture to list, null (the word list, with its notes). After it, the categories, as before. Inside an open
+        // quote (2026-12-25, the review's #23: a folder with a blank in its name was picked bare, and its files never listed), the pictures alone.
         if (kind == SlashCommand.Favorites && sources.ImageFiles is { } images
             && argText.StartsWith(Favorites.FavoritesCommand.AddWord + " ", StringComparison.OrdinalIgnoreCase))
         {
             string addHead = argText[..(Favorites.FavoritesCommand.AddWord.Length + 1)];
             string after = argText[addHead.Length..];
-            if (after.StartsWith('"') || after.Contains(' ', StringComparison.Ordinal))
+            bool opened = after.StartsWith('"');
+            string typed = opened ? after[1..] : after;
+            if (typed.Contains(opened ? '"' : ' ', StringComparison.Ordinal))
             {
                 return null;
             }
 
-            var pictures = HeadedPaths(addHead, after, images, keep: p => p.EndsWith('/') || ImageFile.IsImagePath(p), shape: p => p.EndsWith('/') ? p : CompletionWord.Quoted(p));
+            var pictures = HeadedPaths(addHead, typed, images, keep: p => p.EndsWith('/') || ImageFile.IsImagePath(p), shape: p => PictureWord(p, opened), closesOnBlank: !opened);
+            if (opened)
+            {
+                return pictures;
+            }
+
             var words = (sources.Favorites?.Invoke(argText) ?? []).Select(i => i.Text).ToList();
             return pictures.Paths.Count == 0 ? null : pictures with { Paths = [.. words, .. pictures.Paths] };
         }
@@ -7579,7 +7587,7 @@ internal sealed partial class ChatScreen
         if (kind == SlashCommand.Imagine)
         {
             return Comfy.ComfyImagine.ImagePathAt(argText) is { } at
-                ? HeadedPaths(at.Head, at.Path, sources.ImageFiles, p => p.EndsWith('/') || ImageFile.IsImagePath(p), p => ImagineWord(p, at.Opened), closesOnBlank: !at.Opened)
+                ? HeadedPaths(at.Head, at.Path, sources.ImageFiles, p => p.EndsWith('/') || ImageFile.IsImagePath(p), p => PictureWord(p, at.Opened), closesOnBlank: !at.Opened)
                 : null;
         }
 
@@ -7630,8 +7638,8 @@ internal sealed partial class ChatScreen
         return found with { Paths = [.. found.Paths.Where(p => keep?.Invoke(p) ?? true).Select(p => head + (shape?.Invoke(p) ?? p))] };
     }
 
-    // A picked /comfy imagine picture as the one word its parse reads: quoted when it holds a blank or a quote is open; a folder's quote stays open.
-    private static string ImagineWord(string path, bool opened) =>
+    // A picture picked for /comfy imagine or /favorites add as the one word its parse reads: quoted when it holds a blank or a quote is open; a folder's quote stays open.
+    private static string PictureWord(string path, bool opened) =>
         !opened && !path.Any(char.IsWhiteSpace) ? path : "\"" + path + (path.EndsWith('/') ? "" : "\"");
 
     /// <summary>
@@ -7727,9 +7735,11 @@ internal sealed partial class ChatScreen
     /// itself and hands the rest to its own program. Null — the word list instead (<see cref="PrintCommand.Complete"/>) — once a
     /// whole path, <c>reply</c> or <c>printers</c> is followed by a space (the options come next), and for a first word no file
     /// starts with that <c>reply</c> or <c>printers</c> does. Pure over <paramref name="sources"/>. <c>/pdf</c>'s list too
-    /// (2026-10-03), whose one word is <c>reply</c> (<paramref name="verbs"/>: <see cref="PdfVerbs"/>).
+    /// (2026-10-03), whose one word is <c>reply</c> (<paramref name="verbs"/>: <see cref="PdfVerbs"/>). A name with blanks goes on listing
+    /// (2026-12-25, the review's #6 and #13): what the whole line lists comes before a shorter file its first words name, and an option's word counts
+    /// only where the command reads one, <paramref name="optionsFrom"/> (<see cref="PrintCommand.OptionsFrom"/>, or <c>/pdf</c>'s and <c>/docx</c>'s).
     /// </summary>
-    public static MentionResult? PrintPaths(string argText, ArgumentSources sources, IReadOnlyList<string>? verbs = null)
+    public static MentionResult? PrintPaths(string argText, ArgumentSources sources, IReadOnlyList<string>? verbs = null, Func<IReadOnlyList<string>, int>? optionsFrom = null)
     {
         ArgumentNullException.ThrowIfNull(argText);
         ArgumentNullException.ThrowIfNull(sources);
@@ -7739,6 +7749,7 @@ internal sealed partial class ChatScreen
             return null;
         }
 
+        MentionResult? found = null;
         int space = argText.LastIndexOf(' ');
         if (space >= 0)
         {
@@ -7746,31 +7757,38 @@ internal sealed partial class ChatScreen
             var headWords = PrintCommand.Words(head).ToList();
             if (string.Equals(head.Split(' ')[0], PrintText.ReplyWord, StringComparison.OrdinalIgnoreCase)
                 || verbs.Any(v => string.Equals(head, v, StringComparison.OrdinalIgnoreCase))
-                || head.Contains('=', StringComparison.Ordinal)
-                || headWords.Any(w => string.Equals(w, PrintText.LandscapeWord, StringComparison.OrdinalIgnoreCase) || string.Equals(w, PdfText.OverwriteWord, StringComparison.OrdinalIgnoreCase))
                 || headWords.Count > 0 && PdfCommand.IsWebAddress(headWords[0]))
             {
-                // An option word or a web page's address is on the line (2026-12-23, the completion review's #12): the options come next.
-                return null;
+                return null;   // a word's, or a web page's address: the options come next
             }
 
-            // A whole path up to any blank in the head: notes.txt landscape is a path and an option, not a path of its own.
-            for (int at = 0; at <= head.Length; at++)
+            found = space < argText.Length - 1 ? files(argText) : null;
+            if (found is not { Paths.Count: > 0 })
             {
-                if (at < head.Length && head[at] != ' ')
+                // A whole path up to any blank in the head: notes.txt landscape is a path and an option, not a path of its own.
+                for (int at = 0; at <= head.Length; at++)
                 {
-                    continue;
+                    if (at < head.Length && head[at] != ' ')
+                    {
+                        continue;
+                    }
+
+                    string candidate = head[..at].Trim().Trim('"');
+                    if (candidate.Length > 0 && files(candidate).Paths.Any(p => string.Equals(p, candidate.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase)))
+                    {
+                        return null;
+                    }
                 }
 
-                string candidate = head[..at].Trim().Trim('"');
-                if (candidate.Length > 0 && files(candidate).Paths.Any(p => string.Equals(p, candidate.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase)))
+                // An option is on the line (2026-12-23, the completion review's #12): name=value anywhere, a bare word at its end alone.
+                if (head.Contains('=', StringComparison.Ordinal) || (optionsFrom ?? PrintCommand.OptionsFrom)(headWords) < headWords.Count)
                 {
                     return null;
                 }
             }
         }
 
-        var found = files(argText);
+        found ??= files(argText);
         bool first = argText.Length > 0 && !argText.Contains(' ', StringComparison.Ordinal);
         var verbsStarting = first ? verbs.Where(v => v.StartsWith(argText, StringComparison.OrdinalIgnoreCase) && !string.Equals(v, argText, StringComparison.OrdinalIgnoreCase)).ToList() : [];
         if (found.Paths.Count == 0 && first && verbs.Any(v => v.StartsWith(argText, StringComparison.OrdinalIgnoreCase)))
@@ -13426,7 +13444,8 @@ internal sealed partial class ChatScreen
             // What /loop runs (COMMANDS.md): /comfy imagine and /read; /comfy itself only as the word on its way there.
             SlashCommand.Loop => line => SlashCommands.Parse(line).Command is SlashCommand.Read or SlashCommand.Imagine
                 || SlashCommands.Parse(line).Command == SlashCommand.Comfy && !line.Contains(' ', StringComparison.Ordinal),
-            SlashCommand.Timer => TimerPromptAllows,
+            // /loop alone too: listed on its way to end and kill.
+            SlashCommand.Timer => line => TimerPromptAllows(line) || (SlashCommands.Parse(line).Command == SlashCommand.Loop && !line.Contains(' ', StringComparison.Ordinal)),
             _ => line => SlashCommands.Parse(line).Command != SlashCommand.Midi,
         };
         return (argText[..at], argText[at..], allows);
@@ -13435,7 +13454,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// Whether a timer's prompt may be this command line (2026-12-23, the user's call, the completion review's #1): never <c>/timer</c>, so a ring
     /// never sets the next timer, and <c>/loop</c> only as <c>end</c> or <c>kill</c> (COMMANDS.md's <c>/timer 20m -- /loop end</c>), never a loop of its
-    /// own. The word alone passes, so <c>/loop</c> is listed on its way to those two.
+    /// own, nor alone, which only says how it is used (2026-12-25, the review's #21).
     /// </summary>
     internal static bool TimerPromptAllows(string line)
     {
@@ -13443,7 +13462,7 @@ internal sealed partial class ChatScreen
         return command switch
         {
             SlashCommand.Timer => false,
-            SlashCommand.Loop => !line.Contains(' ', StringComparison.Ordinal) || LoopText.WordOf(args) is not null,
+            SlashCommand.Loop => LoopText.WordOf(args) is not null,
             _ => true,
         };
     }
@@ -18851,11 +18870,15 @@ internal sealed partial class ChatScreen
         string directory = Profiles.Directory(home, target);
         // Its isolated shell first (2026-11-30, the shell sandboxing plan): jobs ended, permission entries out, container deleted; refused while
         // another copy of the app holds it. Off the screen's thread: the record's lock can wait on another copy.
-        if (_shellContainer is { } container
-            && await Task.Run(() => container.ForgetProfile(directory), CancellationToken.None).ConfigureAwait(false) is { } inUse)
+        string? rulesLeft = null;
+        if (_shellContainer is { } container)
         {
-            _transcript.Error(inUse);
-            return;
+            (string? inUse, rulesLeft) = await Task.Run(() => container.ForgetProfile(directory), CancellationToken.None).ConfigureAwait(false);
+            if (inUse is not null)
+            {
+                _transcript.Error(inUse);
+                return;
+            }
         }
 
         string? kept = _browserWindow is { } browser
@@ -18873,6 +18896,11 @@ internal sealed partial class ChatScreen
             await SettleCheckpointsAsync().ConfigureAwait(false);
             Profiles.Delete(home, target);
             _transcript.Notice(ProfileDeletedNotice(target));
+            if (rulesLeft is not null)
+            {
+                // Only now (2026-12-25, the review's #2): a delete that stopped above keeps the profile, and its rules are still in use.
+                _transcript.Notice(NoticeGlyphs.Isolation + Shell.ShellText.IsolationRulesLeftNotice(rulesLeft));
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

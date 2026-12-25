@@ -98,10 +98,13 @@ internal sealed class FakeShellContainerSystem(string packages) : IShellContaine
         return MissingFolders.Contains(folder) ? new TreeResult("not found", RootMissing: true, false, []) : TreeResult.Done;
     }
 
+    /// <summary>What a folder's revoke answers in place of done (2026-12-25, the review's #3): an unplugged drive, a refusal.</summary>
+    public Dictionary<string, TreeResult> RevokeResults { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public TreeResult Revoke(string folder, string sid)
     {
         Revokes.Add((folder, sid));
-        return TreeResult.Done;
+        return RevokeResults.GetValueOrDefault(folder) ?? TreeResult.Done;
     }
 
     public ShellVolume Volume(string folder) => ShellVolume.Local;

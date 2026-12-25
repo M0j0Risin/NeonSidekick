@@ -237,7 +237,7 @@ public static class PrivateText
     public const string EndedLogLine = "The private conversation ended.";
 
     /// <summary>The Info line when a picture the end cancelled is still being made past its wait (a file it saves later is deleted).</summary>
-    public const string PictureStillRunningLogLine = "A picture the private conversation's end cancelled was still being made; a file it saves is deleted.";
+    public const string PictureStillRunningLogLine = "A picture the private conversation's end canceled was still being made; a file it saves is deleted.";
 
     /// <summary>The Warn line when one of the end's steps throws (the rest go on).</summary>
     public static string EndStepFailedLogLine(string kind) => "A step of the private conversation's end failed: " + kind;

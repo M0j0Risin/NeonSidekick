@@ -339,7 +339,8 @@ internal sealed class SessionsMenu
 
     /// <summary>
     /// A PDF's or a Word document's export (2026-12-23): it takes seconds, and the pane showed nothing meanwhile, so an "Exporting…" page stands
-    /// until it is done. Esc on it cancels the export, which then leaves no file; Enter does nothing.
+    /// until it is done. Esc on it cancels the export, which then leaves no file and says so (2026-12-25, the review's #5), or names the one that
+    /// landed anyway; Enter does nothing. The export is over before this returns, however the page ended: it runs on this method's own tokens.
     /// </summary>
     private async Task<(string? Notice, string? Error)> ExportSlowlyAsync(SessionSummary session, SessionExportKind kind, CancellationToken cancellationToken)
     {
@@ -347,12 +348,15 @@ internal sealed class SessionsMenu
         using var landed = new CancellationTokenSource();
         var work = ExportThenAsync();
         var page = new MenuPage(RowTitle(session) + " › " + ExportWord + " › " + kind.Row, [Theme.DimMarkup(SessionText.ExportingRow)], SessionText.ExportingKeys);
+        bool stopped = false;
+        (string? Notice, string? Error) result;
         try
         {
             while (!work.IsCompleted)
             {
                 if (await _pane.PickAsync(page, 0, cancellationToken, stale: landed.Token).ConfigureAwait(false) is null)
                 {
+                    stopped = !landed.IsCancellationRequested;
                     break;
                 }
             }
@@ -364,9 +368,11 @@ internal sealed class SessionsMenu
             {
                 await cancel.CancelAsync().ConfigureAwait(false);
             }
+
+            result = await work.ConfigureAwait(false);
         }
 
-        return await work.ConfigureAwait(false);
+        return stopped && result is (null, null) && !cancellationToken.IsCancellationRequested ? (SessionText.ExportStoppedNotice(session.Id), null) : result;
 
         async Task<(string? Notice, string? Error)> ExportThenAsync()
         {

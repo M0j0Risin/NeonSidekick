@@ -178,7 +178,7 @@ public static class BrowserText
     public const string DownloadShow = "Show in Finder";
     public const string DownloadCancel = "Cancel download";
     public const string DownloadFailedWord = "failed";
-    public const string DownloadCancelledWord = "cancelled";
+    public const string DownloadCancelledWord = "canceled";
 
     /// <summary>The find bar's placeholder and its answer for no match. Pinned.</summary>
     public const string FindPlaceholder = "Find on page";

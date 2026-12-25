@@ -319,6 +319,14 @@ public sealed class BrowserRecord(TimeProvider time)
                     {
                         GoBack(answered);
                     }
+                    else if (answered.Main)
+                    {
+                        // The page is coming: what was said before its answer was the old one's alone (Say).
+                        foreach (var message in _messages.Where(m => m.Loader == answered.Loader && m.Page != m.Loader))
+                        {
+                            message.Loader = message.Page;
+                        }
+                    }
 
                     break;
                 case "Network.loadingFinished" when Find(root) is { } done:
@@ -428,9 +436,13 @@ public sealed class BrowserRecord(TimeProvider time)
         };
     }
 
+    // Said while a load waits for its answer (2026-12-25, the review's #22), it is the page's still shown: none of the new document's scripts has run. Its
+    // loader stays the new one's until the answer comes, since a load that fails says so in a line of its own, found by that. The event names no document,
+    // so what the old page says as it goes, after the answer, still counts as the new one's.
     private void Say(BrowserMessage message)
     {
-        _messages.Add(new Message { Page = _page, Loader = _page, Session = _session, Shown = message });
+        bool waits = _loading && _before.Length > 0 && _requests.FindLast(r => r.Main && r.Loader == _page && r.Session == _session) is { Shown.Status: 0 };
+        _messages.Add(new Message { Page = waits ? _before : _page, Loader = _page, Session = _session, Shown = message });
         if (_messages.Count > MostMessages)
         {
             _dropped.Add(_messages[0].Page);

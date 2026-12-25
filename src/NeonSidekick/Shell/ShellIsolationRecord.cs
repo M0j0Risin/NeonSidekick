@@ -22,6 +22,13 @@ public sealed class ShellIsolationRecord
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RulesId { get; set; }
 
+    /// <summary>
+    /// The ids a <c>hosts</c> record whose JSON broke still named (2026-12-25, the review's #18): the next container has a new one, and the firewall
+    /// rules an administrator made for these can still be offered for removal. Never pruned: one whose rules are gone is simply not offered.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? LeftRules { get; set; }
+
     /// <summary>The folders granted, each once.</summary>
     public List<ShellGrantEntry> Grants { get; set; } = [];
 

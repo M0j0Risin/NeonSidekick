@@ -41,7 +41,7 @@ public static class PrintCommand
     /// Where the options at the line's end begin (2026-12-24, the review's #34, as <c>/pdf</c>'s): a bare <c>landscape</c> counts only when every word
     /// after it is an option too, so <c>/print landscape notes.txt</c> is that file, upright.
     /// </summary>
-    private static int OptionsFrom(IReadOnlyList<string> words)
+    internal static int OptionsFrom(IReadOnlyList<string> words)
     {
         int at = words.Count;
         while (at > 0 && IsOption(words[at - 1]))

@@ -780,7 +780,7 @@ public sealed class ShellContainerTests : IDisposable
         await other.PrepareAsync(ShellContainment.From(holdsHosts ? Hosts() : new AppSettingsData { ShellIsolation = true }, null, files, Host), null, CancellationToken.None);
 
         Assert.Equal(ShellText.IsolationProfileInUse, _container.Purge(_profile).Refusal);
-        Assert.Equal(ShellText.IsolationProfileInUse, _container.ForgetProfile(_profile));
+        Assert.Equal((ShellText.IsolationProfileInUse, (string?)null), _container.ForgetProfile(_profile));
         Assert.Empty(_system.Deleted);
         Assert.Empty(_system.Revokes);
         Assert.True(_container.Status(_profile).HeldElsewhere);
@@ -805,9 +805,12 @@ public sealed class ShellContainerTests : IDisposable
         Assert.Null(_container.RulesRemoval(_profile));
     }
 
-    /// <summary>A profile delete takes both containers; its rules, which only an administrator can remove, are said with the line that does.</summary>
+    /// <summary>
+    /// A profile delete takes both containers; its rules, which only an administrator can remove, are answered with the line that does and never said
+    /// from here, since the delete can still stop (2026-12-25, the review's #2).
+    /// </summary>
     [Fact]
-    public async Task ForgetProfile_TakesBoth_AndSaysTheRulesAreLeft()
+    public async Task ForgetProfile_TakesBoth_AndAnswersTheRulesLeft()
     {
         var notices = new List<string>();
         _container.Notice += notices.Add;
@@ -815,10 +818,10 @@ public sealed class ShellContainerTests : IDisposable
         await PrepareWithAsync(Hosts());
         string id = ApplyRules("192.168.1.1");
 
-        Assert.Null(_container.ForgetProfile(_profile));
+        Assert.Equal(((string?)null, IsolationHosts.RemoveCommand(id)), _container.ForgetProfile(_profile));
 
         Assert.Equal(2, _system.Deleted.Count);
-        Assert.Equal([ShellText.IsolationRulesLeftNotice(IsolationHosts.RemoveCommand(id))], notices);
+        Assert.Empty(notices);
     }
 
     [Fact]
@@ -828,8 +831,112 @@ public sealed class ShellContainerTests : IDisposable
         _container.Notice += notices.Add;
         await PrepareWithAsync(Hosts());
 
-        Assert.Null(_container.ForgetProfile(_profile));
+        Assert.Equal(((string?)null, (string?)null), _container.ForgetProfile(_profile));
         Assert.Empty(notices);
+    }
+
+    private static readonly TreeResult Unplugged = new("no such drive", false, DriveMissing: true, []);
+
+    /// <summary>
+    /// 2026-12-25 (the review's #3): a grant a purge couldn't take out stays on the folder under the hosts mode's SID, which the next container takes
+    /// back, so the record keeps it: named once, seen by the status, and retried by the next purge without making a container.
+    /// </summary>
+    [Fact]
+    public async Task Purge_AFolderItCouldntReach_StaysInTheHostsRecord_AndTheNextPurgeRetries()
+    {
+        var notices = new List<string>();
+        _container.Notice += notices.Add;
+        string id = (await PrepareWithAsync(Hosts())).Prepared!.ContainerId;
+        _system.RevokeResults[_work] = Unplugged;
+
+        Assert.True(_container.Purge(_profile).Removed);
+
+        var record = ShellContainer.Read(_profile, forHosts: true);
+        Assert.Equal((null, id), (record.ContainerId, record.RulesId));
+        Assert.True(Assert.Single(record.Grants).Pending);
+        Assert.Equal([ShellText.IsolationRevokeFailedNotice(_work)], notices);
+        Assert.True(_container.Status(_profile).AnyContainer);
+        Assert.True(_container.Status(_profile, forHosts: true).AnyContainer);
+
+        int created = _system.Created.Count;
+        Assert.False(_container.Purge(_profile).Removed);   // still unplugged
+        _system.RevokeResults.Clear();
+        Assert.True(_container.Purge(_profile).Removed);
+
+        Assert.Equal(_system.SidOf(ShellContainer.NamePrefix + id), _system.Revokes[^1].Sid);
+        Assert.Empty(ShellContainer.Read(_profile, forHosts: true).Grants);
+        Assert.Equal(id, ShellContainer.Read(_profile, forHosts: true).RulesId);
+        Assert.False(_container.Status(_profile).AnyContainer);
+        Assert.Equal(created, _system.Created.Count);
+    }
+
+    /// <summary>The other modes' next container has a new SID, so a purge has nothing to remember there.</summary>
+    [Fact]
+    public async Task Purge_OfTheOtherModes_ForgetsAFolderItCouldntReach()
+    {
+        await PrepareAsync();
+        _system.RevokeResults[_work] = Unplugged;
+
+        Assert.True(_container.Purge(_profile).Removed);
+
+        Assert.Empty(ShellContainer.Read(_profile).Grants);
+        Assert.False(_container.Status(_profile).AnyContainer);
+    }
+
+    /// <summary>
+    /// 2026-12-25 (the review's #9): a copy that wants nothing any more but still runs a job stays a holder until the job ends, so another copy
+    /// neither takes its folder out nor purges under it.
+    /// </summary>
+    [Fact]
+    public async Task ACopyWithARunningJob_StaysAHolder_UntilTheJobEnds()
+    {
+        string id = (await PrepareAsync()).Prepared!.ContainerId;
+        using var other = new ShellContainer(_system, new ShellContainerOptions { Self = () => (2, 2), IsAlive = (pid, _) => _alive.Contains(pid), LiveJobs = _ => 0, TerminateJobs = _ => 0 });
+        _alive.Add(2);
+        _busy.Add(id);
+
+        await _container.Loaded(_profile, null);
+        await _container.Idle();
+        Assert.Equal(1, Assert.Single(ShellContainer.Read(_profile).Holders).Pid);
+        Assert.True(Assert.Single(ShellContainer.Read(_profile).Grants).Pending);   // wanted by no one, its job still running
+
+        await other.ReconcileProfileAsync(_profile);
+        Assert.Empty(_system.Revokes);
+        Assert.Equal(ShellText.IsolationProfileInUse, other.Purge(_profile).Refusal);
+
+        _busy.Clear();
+        await _container.Loaded(_profile, null);
+        await _container.Idle();
+        Assert.Empty(ShellContainer.Read(_profile).Holders);
+        Assert.Single(_system.Revokes);
+    }
+
+    /// <summary>
+    /// 2026-12-25 (the review's #18): a hosts record whose JSON broke starts a new container, and the rules made for the old one are still offered for
+    /// removal, before and after a purge.
+    /// </summary>
+    [Fact]
+    public async Task ABrokenHostsRecord_StillOffersItsRulesForRemoval()
+    {
+        string old = ApplyRules("192.168.1.1");
+        string path = ShellContainer.RecordPath(_profile, forHosts: true);
+        File.WriteAllText(path, File.ReadAllText(path)[..^20]);
+        Assert.Equal(IsolationHosts.RemoveCommand(old), _container.RulesRemoval(_profile));
+
+        string id = (await PrepareWithAsync(Hosts())).Prepared!.ContainerId;
+        Assert.NotEqual(old, id);
+        Assert.Equal(IsolationHosts.RemoveCommand(old), _container.RulesRemoval(_profile));
+
+        ApplyRules("192.168.1.2");
+        string both = IsolationHosts.RemoveCommand(id) + "; " + IsolationHosts.RemoveCommand(old);
+        Assert.Equal(both, _container.RulesRemoval(_profile));
+        _container.Purge(_profile);
+        Assert.Equal(both, _container.RulesRemoval(_profile));
+
+        File.WriteAllText(path, "{\"ContainerId\": \"" + old[..12]);   // cut inside the id: nothing to find
+        Assert.Null(_container.RulesRemoval(_profile));
+        File.WriteAllText(ShellContainer.RecordPath(_profile), "{\"ContainerId\": \"" + old + "\", x");
+        Assert.Null(ShellContainer.Read(_profile).ContainerId);
     }
 
     /// <summary>The command makes the hosts mode's container when there is none, never the other modes'.</summary>

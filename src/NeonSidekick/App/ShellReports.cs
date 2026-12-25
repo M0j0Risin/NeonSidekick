@@ -236,33 +236,31 @@ internal static class ShellReports
 
     /// <summary>
     /// <c>/shell check</c>'s report: the line parsed as <c>/cmd</c> parses it (no <c>--bg</c>), the police judged over the working folder's root (never
-    /// made), the policy previewed (headless's gate has no asker, so an ask reads as refused there), isolation judged for the shell's program. Null,
-    /// with <paramref name="error"/> set, when the line or the shell is wrong. Nothing runs, is saved or counted.
+    /// made), the policy previewed (headless's gate has no asker, so an ask reads as refused there), isolation judged for the shell's program. No
+    /// report but the error when the line or the shell is wrong. Nothing runs, is saved or counted. Since 2026-12-25 (the review's #4: it said "would
+    /// run" of a line every start refused) <c>hosts</c>'s firewall rules are read under <paramref name="spinner"/> too, only for a line that gets that far.
     /// </summary>
-    public static ShellReport? Check(ShellReportInputs inputs, string rest, out string? error)
+    public static async Task<(ShellReport? Report, string? Error)> CheckAsync(ShellReportInputs inputs, string rest, IShellSpinner spinner, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(rest);
+        ArgumentNullException.ThrowIfNull(spinner);
         var effective = inputs.Effective;
         if (!ChatScreen.TryParseCmd(rest, effective, out var kind, out string command, out bool background, out string? parseError))
         {
-            error = parseError == ShellText.CmdUsage ? ShellText.CheckUsage : parseError ?? ShellText.CheckUsage;
-            return null;
+            return (null, parseError == ShellText.CmdUsage ? ShellText.CheckUsage : parseError ?? ShellText.CheckUsage);
         }
 
         if (background)
         {
-            error = ShellText.CheckNoBackground;
-            return null;
+            return (null, ShellText.CheckNoBackground);
         }
 
         if (inputs.Interpreters.Locate(kind) is not { } executable)
         {
-            error = ShellText.ShellNotInstalled(kind);
-            return null;
+            return (null, ShellText.ShellNotInstalled(kind));
         }
 
-        error = null;
         var files = inputs.Files;
         string options = rest.Trim();
         options = options.EndsWith(command, StringComparison.Ordinal) ? options[..^command.Length] : "";
@@ -276,6 +274,8 @@ internal static class ShellReports
         string program = Path.GetFileName(executable);
         ShellProgramVerdict? verdict = null;
         string? lineRefusal = null;
+        string? networkRefusal = null;
+        string? unpassable = ShellCommandLine.Refusal(kind, command);
         if (effective.ShellIsolation)
         {
             var containment = ShellContainment.From(effective, request, files, host);
@@ -287,13 +287,37 @@ internal static class ShellReports
                     ShellContainment.WindowsPowerShellPath());
                 program = verdict.RunsAs ?? program;
                 lineRefusal = ShellContainment.ShellOpenRefusal(command, kind);   // as ShellRunner.CheckContainment refuses it (2026-12-02)
+                if (unpassable is null && policed is null && want.Refusal is null
+                    && preview.Kind is CommandPreviewKind.Yolo or CommandPreviewKind.Allowed or CommandPreviewKind.Asks)
+                {
+                    networkRefusal = await NetworkRefusalAsync(inputs, want, spinner, cancellationToken).ConfigureAwait(false);
+                }
             }
         }
 
         DiagnosticLog.Debug(ShellKinds.Category, "shell check: a dry run of a " + request.Kind + " line");
         var policeOff = effective.ShellPolice ? ShellPoliceChecks.Switchable.Where(which => !ShellPoliceChecks.Covers(effective, which)).ToList() : [];   // 2026-12-04
-        return ShellCheck.Build(new ShellCheckFacts(command, shellGiven, effective.ShellPolice, policed, preview, effective.ShellIsolation, folderReason, unavailable, program, verdict, lineRefusal,
-            policeOff, ShellCommandLine.Refusal(kind, command)));
+        return (ShellCheck.Build(new ShellCheckFacts(command, shellGiven, effective.ShellPolice, policed, preview, effective.ShellIsolation, folderReason, unavailable, program, verdict, lineRefusal,
+            policeOff, unpassable, networkRefusal)), null);
+    }
+
+    /// <summary>Why <see cref="ShellContainer.PrepareAsync"/> would refuse <paramref name="want"/> over <c>hosts</c>'s list, or null.</summary>
+    private static async Task<string?> NetworkRefusalAsync(ShellReportInputs inputs, ShellIsolationWant want, IShellSpinner spinner, CancellationToken cancellationToken)
+    {
+        if (want.HostsProblem is { } problem)
+        {
+            return ShellText.CheckHostsUnreadable(problem);
+        }
+
+        if (want.Hosts is not { Count: > 0 } hosts)
+        {
+            return null;
+        }
+
+        var state = inputs.Container is { } container
+            ? await spinner.RunAsync(ShellText.CheckingFirewallLabel, () => container.RulesStateAsync(inputs.ProfileDirectory, hosts, cancellationToken)).ConfigureAwait(false)
+            : FirewallState.Unreadable;
+        return state == FirewallState.Match ? null : ShellText.CheckFirewallRefused(state);
     }
 
     /// <summary>

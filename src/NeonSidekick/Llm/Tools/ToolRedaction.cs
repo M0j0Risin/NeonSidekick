@@ -108,18 +108,21 @@ public static partial class ToolRedaction
     /// <see cref="Prose"/> ends a value at its first quote, an escaped one too, so the rest of a password stayed. Under such a field every text and
     /// number is hidden at any depth (later on 2026-12-24, the review's #2: <c>{"token":{"value":"x"}}</c> showed it), only the names, <c>true</c>,
     /// <c>false</c>, <c>null</c> and the punctuation left, so it is still JSON. Plain-looking values (<c>id</c>, <c>name</c>, <c>price</c>) go too, the
-    /// user's call: harmless data under a name such as <c>passes</c> is the cost. Best-effort.
+    /// user's call: harmless data under a name such as <c>passes</c> is the cost. Since 2026-12-25 (the review's #8, #11, #12, #15, #16) also a
+    /// session's id, a cookie, a one-time code and a signature; JSON at any depth of strings; a tag's value and an object's <c>value</c> whose
+    /// <c>name</c> is a secret's; and an address written from its <c>?</c> on. Best-effort.
     /// </summary>
     public static string Data(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        string result = TextUrl().Replace(Fields(text), m => TextQueryField().Replace(m.Value, Query));
+        string result = TextUrl().Replace(Fields(Tags(text)), m => TextQueryField().Replace(m.Value, Query));
         return Prose(result, DataKeyValue());
     }
 
     // Every JSON field of a secret's name with its value hidden. One pass: a body can be two million characters.
     private static string Fields(string text)
     {
+        var paired = Paired(text);
         StringBuilder? shown = null;
         int copied = 0;
         int at = 0;
@@ -127,34 +130,283 @@ public static partial class ToolRedaction
         {
             at = head.Index + head.Length;
             string name = head.Groups["name"].Value;
-            if (!SecretField(name))
+            bool named = SecretField(name);
+            if (!named && paired?.Contains(head.Index) != true
+                && !(name.Equals("session", StringComparison.OrdinalIgnoreCase) && at < text.Length && text[at] is not ('[' or '{')))   // a conference's session is an object
             {
                 continue;
             }
 
             shown ??= new StringBuilder(text.Length);
             shown.Append(text, copied, at - copied);
-            at = copied = HideValue(text, at, head.Groups["quote"].Value, CountsTokens(name), shown);
+            at = copied = HideValue(text, at, head.Groups["quote"].Value, named && CountsTokens(name), shown);
         }
 
         return shown is null ? text : shown.Append(text, copied, text.Length - copied).ToString();
     }
 
-    private static bool SecretField(string name) => name.Equals("sig", StringComparison.OrdinalIgnoreCase) || SoundsSecret(HarmlessFields().Replace(name, ""));
+    private static bool SecretField(string name) => PageSecret().IsMatch(name) || SoundsSecret(HarmlessFields().Replace(name, ""));
 
     // "prompt_tokens": 1204: its numbers are a count, no secret.
     private static bool CountsTokens(string name) =>
-        !name.Equals("sig", StringComparison.OrdinalIgnoreCase) && !SoundsSecret(TokenCount().Replace(HarmlessFields().Replace(name, ""), ""));
+        !PageSecret().IsMatch(name) && !SoundsSecret(TokenCount().Replace(HarmlessFields().Replace(name, ""), ""));
+
+    // What a name field or a name attribute says its value is: a cookie list's session too.
+    private static bool NamesASecret(ReadOnlySpan<char> said) =>
+        said.Length is > 0 and <= 100 && said.ToString() is var name && (SecretField(name) || name.Equals("session", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Where the <c>"value"</c> names stand of the objects whose <c>name</c> or <c>key</c> is a secret's (2026-12-25, the review's #15):
+    /// <c>{"name":"csrf","value":"x"}</c>, in either order and with other fields between; null for none. Each depth of strings is read on its own.
+    /// </summary>
+    private static HashSet<int>? Paired(string text)
+    {
+        HashSet<int>? found = null;
+        for (int run = 0; run <= MostHeld; run = (2 * run) + 1)
+        {
+            string quote = new string('\\', run) + '"';
+            if (text.Contains(quote + "value" + quote, StringComparison.OrdinalIgnoreCase))
+            {
+                Paired(text, run, found ??= []);
+            }
+        }
+
+        return found;
+    }
+
+    private static void Paired(string text, int run, HashSet<int> found)
+    {
+        int level = Level(run);
+        var open = new Stack<(bool Object, bool Secret, int Value, string Field)>();
+        void Close()
+        {
+            if (open.Pop() is { Secret: true, Value: >= 0 } done)
+            {
+                found.Add(done.Value);
+            }
+        }
+
+        int at = 0;
+        while (at < text.Length)
+        {
+            if (open.Count == 0)
+            {
+                // Outside an object a quote means nothing (a page's text): only a brace opens anything.
+                int brace = text.AsSpan(at).IndexOf('{');
+                if (brace < 0)
+                {
+                    return;
+                }
+
+                open.Push((true, false, -1, ""));
+                at += brace + 1;
+                continue;
+            }
+
+            char c = text[at];
+            if (Blank(text, at, run) is var blank && blank > 0)
+            {
+                at += blank;
+            }
+            else if (c is '{' or '[')
+            {
+                open.Push((c == '{', false, -1, ""));
+                at++;
+            }
+            else if (c is '}' or ']')
+            {
+                Close();
+                at++;
+            }
+            else if (c == ',')
+            {
+                open.Push(open.Pop() with { Field = "" });
+                at++;
+            }
+            else if (c == ':')
+            {
+                at++;
+            }
+            else
+            {
+                int slashes = Slashes(text, at);
+                bool quoted = at + slashes < text.Length && text[at + slashes] == '"';
+                if (quoted && Level(slashes) < level)
+                {
+                    // The string around this JSON ends here.
+                    while (open.Count > 0)
+                    {
+                        Close();
+                    }
+
+                    at += slashes + 1;
+                    continue;
+                }
+
+                if (!quoted || slashes != run)
+                {
+                    at = Math.Max(WordEnd(text, at, run), at + slashes + (quoted ? 1 : 0));
+                    continue;
+                }
+
+                int end = TextEnd(text, at + run + 1, run);
+                var said = text.AsSpan(at, end - at).Trim("\\\"");
+                var frame = open.Pop();
+                if (frame.Object && frame.Field.Length == 0 && ColonFollows(text, end, run))
+                {
+                    bool value = said.Equals("value", StringComparison.OrdinalIgnoreCase);
+                    frame.Field = value || (!said.Equals("name", StringComparison.OrdinalIgnoreCase) && !said.Equals("key", StringComparison.OrdinalIgnoreCase)) ? "other" : "name";
+                    frame.Value = value ? at : frame.Value;
+                }
+                else if (frame.Field == "name")
+                {
+                    frame.Secret |= NamesASecret(said);
+                }
+
+                open.Push(frame);
+                at = end;
+            }
+        }
+
+        while (open.Count > 0)
+        {
+            Close();   // a body cut inside it
+        }
+    }
+
+    /// <summary>
+    /// A page's own tags with the value a secret's name goes with hidden (2026-12-25, the review's #15): <c>&lt;meta name="csrf-token" content="x"&gt;</c>,
+    /// <c>&lt;input type="hidden" name="state" value="x"&gt;</c>, whatever their order and quotes, and <c>\"</c> in HTML a string holds. A tag ends at a
+    /// <c>&lt;</c> outside its quotes, so one left open costs nothing.
+    /// </summary>
+    private static string Tags(string text)
+    {
+        StringBuilder? shown = null;
+        int copied = 0;
+        var values = new List<(int Start, int End)>();
+        for (int at = text.IndexOf('<'); at >= 0; at = at + 1 < text.Length ? text.IndexOf('<', at + 1) : -1)
+        {
+            values.Clear();
+            if (at + 1 >= text.Length || !char.IsAsciiLetter(text[at + 1]) || !SecretTag(text, at + 1, values))
+            {
+                continue;
+            }
+
+            foreach (var (start, end) in values)
+            {
+                shown ??= new StringBuilder(text.Length);
+                shown.Append(text, copied, start - copied).Append(Placeholder);
+                copied = end;
+                at = end - 1;   // a tag can stand right after a bare value
+            }
+        }
+
+        return shown is null ? text : shown.Append(text, copied, text.Length - copied).ToString();
+    }
+
+    // Whether the tag at an index holds a secret, with where its value and content are.
+    private static bool SecretTag(string text, int at, List<(int Start, int End)> values)
+    {
+        int last = Math.Min(text.Length, at + MostTag);
+        int start = at;
+        while (at < last && (char.IsAsciiLetterOrDigit(text[at]) || text[at] is '-' or ':'))
+        {
+            at++;
+        }
+
+        bool input = text.AsSpan(start, at - start).Equals("input", StringComparison.OrdinalIgnoreCase);
+        bool secret = false;
+        while (at < last && text[at] is not ('<' or '>'))
+        {
+            // Between attributes: blanks, a /, and in a string \n and \/.
+            int slashes = Slashes(text, at);
+            if (slashes > 0)
+            {
+                at += slashes + (at + slashes < last && text[at + slashes] is 'n' or 'r' or 't' ? 1 : 0);
+                continue;
+            }
+
+            if (!AttributeName(text[at]))
+            {
+                at++;
+                continue;
+            }
+
+            int name = at;
+            while (at < last && AttributeName(text[at]))
+            {
+                at++;
+            }
+
+            var called = text.AsSpan(name, at - name);
+            int equals = at;
+            while (equals < last && char.IsWhiteSpace(text[equals]))
+            {
+                equals++;
+            }
+
+            if (equals >= last || text[equals] != '=')
+            {
+                continue;
+            }
+
+            at = equals + 1;
+            while (at < last && char.IsWhiteSpace(text[at]))
+            {
+                at++;
+            }
+
+            slashes = Slashes(text, at);
+            int from = at;
+            int to;
+            if (at + slashes < last && text[at + slashes] is '"' or '\'')
+            {
+                string quote = text.Substring(at, slashes + 1);
+                from = at + quote.Length;
+                int closes = from < last ? text.IndexOf(quote, from, last - from, StringComparison.Ordinal) : -1;
+                to = closes < 0 ? last : closes;
+                at = closes < 0 ? last : closes + quote.Length;
+            }
+            else
+            {
+                while (at < last && !char.IsWhiteSpace(text[at]) && text[at] is not ('<' or '>' or '"' or '\'' or '\\'))
+                {
+                    at++;
+                }
+
+                to = at;
+            }
+
+            var value = text.AsSpan(from, to - from);
+            if (called.Equals("name", StringComparison.OrdinalIgnoreCase) || called.Equals("id", StringComparison.OrdinalIgnoreCase))
+            {
+                secret |= NamesASecret(value);
+            }
+            else if (input && called.Equals("type", StringComparison.OrdinalIgnoreCase))
+            {
+                secret |= value.Equals("password", StringComparison.OrdinalIgnoreCase) || value.Equals("hidden", StringComparison.OrdinalIgnoreCase);
+            }
+            else if (to > from && (called.Equals("value", StringComparison.OrdinalIgnoreCase) || called.Equals("content", StringComparison.OrdinalIgnoreCase)))
+            {
+                values.Add((from, to));
+            }
+        }
+
+        return secret;
+    }
+
+    private static bool AttributeName(char c) => !char.IsWhiteSpace(c) && c is not ('=' or '<' or '>' or '"' or '\'' or '/' or '\\');
 
     /// <summary>
     /// The value at <paramref name="at"/> written to <paramref name="shown"/> with its texts and numbers hidden, and where it ends: a list or an
     /// object to its own end, at any depth, or to the end of a body cut inside it. <paramref name="quote"/> is how the text around it writes a quote:
-    /// <c>\"</c> in JSON a string holds, whose bare quote is that string's end. A script's object (a console line) is read too, its bare words and
-    /// single-quoted texts hidden. A bare word as the whole value is left to <see cref="Prose"/>. With <paramref name="counts"/> numbers stay.
+    /// <c>\"</c> in JSON a string holds, <c>\\\"</c> in one held there (2026-12-25, the review's #12), whose own quote is that string's end. A script's
+    /// object (a console line) is read too, its bare words and single-quoted texts hidden. A bare word as the whole value is left to
+    /// <see cref="Prose"/>. With <paramref name="counts"/> numbers stay.
     /// </summary>
     private static int HideValue(string text, int at, string quote, bool counts, StringBuilder shown)
     {
-        bool held = quote.Length == 2;
+        int run = quote.Length - 1;
         var open = new Stack<(bool Object, bool Counts)>();
         bool naming = false;   // in an object, before its next colon
         while (at < text.Length)
@@ -200,23 +452,30 @@ public static partial class ToolRedaction
                     at++;
                     continue;
                 }
-
-                if (Blank(text, at, held) is var blank && blank > 0)
-                {
-                    shown.Append(text, at, blank);
-                    at += blank;
-                    continue;
-                }
             }
 
-            if (held && c == '"')
+            if (Blank(text, at, run) is var blank && blank > 0)
             {
-                return at;
+                shown.Append(text, at, blank);
+                at += blank;
+                continue;
             }
 
-            bool quoted = string.CompareOrdinal(text, at, quote, 0, quote.Length) == 0;
+            int slashes = Slashes(text, at);
+            bool aQuote = at + slashes < text.Length && text[at + slashes] == '"';
+            if (aQuote && Level(slashes) < Level(run))
+            {
+                return at;   // the string around it ends
+            }
+
+            bool quoted = aQuote && slashes == run;
             bool single = !quoted && c == '\'';
-            int end = quoted ? TextEnd(text, at + quote.Length, held) : single ? SingleQuotedEnd(text, at + 1, held) : WordEnd(text, at, held);
+            int end = quoted ? TextEnd(text, at + quote.Length, run) : single ? SingleQuotedEnd(text, at + 1, run) : WordEnd(text, at, run);
+            if (end == at)
+            {
+                end = at + slashes + 1;   // a quote no JSON has here: a mark of its own
+            }
+
             var token = text.AsSpan(at, end - at);
             bool number = !quoted && !single && Number().IsMatch(token);
             if (open.Count == 0 && !quoted && !single && !(token.TrimStart('-') is [>= '0' and <= '9', ..]))
@@ -224,7 +483,7 @@ public static partial class ToolRedaction
                 return at;
             }
 
-            if (naming && ColonFollows(text, end, held))
+            if (naming && ColonFollows(text, end, run))
             {
                 // A secret's name inside a token count's object hides its numbers again.
                 string name = token.Trim(quoted ? quote : single ? "'" : "").ToString();
@@ -250,13 +509,60 @@ public static partial class ToolRedaction
         return at;
     }
 
-    // How long the blank at an index is: a character, or \n and its kin where a string holds the JSON; 0 for none.
-    private static int Blank(string text, int at, bool held) =>
-        char.IsWhiteSpace(text[at]) ? 1 : held && text[at] == '\\' && at + 1 < text.Length && text[at + 1] is 'n' or 'r' or 't' ? 2 : 0;
+    // JSON held in a string writes its quote \", one held in that \\\", and so on: the backslashes before a quote say whose it is. Its level is how many
+    // of their count's last bits are one: 0 and 2 (a backslash, then the end) are the outermost's, 1 is the next one's, 3 the one's after.
+    private static int Level(int slashes) => System.Numerics.BitOperations.TrailingZeroCount(~slashes);
 
-    private static bool ColonFollows(string text, int at, bool held)
+    // The most backslashes read before a quote: eight strings deep.
+    private const int MostHeld = 255;
+
+    // The most of a tag that is read.
+    private const int MostTag = 20_000;
+
+    // How many backslashes stand at an index.
+    private static int Slashes(string text, int at)
     {
-        while (at < text.Length && Blank(text, at, held) is var blank && blank > 0)
+        int end = at;
+        while (end < text.Length && text[end] == '\\')
+        {
+            end++;
+        }
+
+        return end - at;
+    }
+
+    // How many stand right before an index, no further back than another.
+    private static int SlashesBefore(string text, int at, int from)
+    {
+        int start = at;
+        while (start > from && text[start - 1] == '\\')
+        {
+            start--;
+        }
+
+        return at - start;
+    }
+
+    // How long the blank at an index is: a character, or \n and its kin where a string holds the JSON (\\n in one held there); 0 for none.
+    private static int Blank(string text, int at, int run)
+    {
+        if (char.IsWhiteSpace(text[at]))
+        {
+            return 1;
+        }
+
+        int slashes = (run + 1) / 2;
+        if (run == 0 || text[at] != '\\' || at + slashes >= text.Length || text[at + slashes] is not ('n' or 'r' or 't'))
+        {
+            return 0;
+        }
+
+        return text.AsSpan(at, slashes).ContainsAnyExcept('\\') ? 0 : slashes + 1;
+    }
+
+    private static bool ColonFollows(string text, int at, int run)
+    {
+        while (at < text.Length && Blank(text, at, run) is var blank && blank > 0)
         {
             at += blank;
         }
@@ -264,81 +570,67 @@ public static partial class ToolRedaction
         return at < text.Length && text[at] == ':';
     }
 
-    // Past a text's closing quote, or the end of a body cut inside it. Held in a string, \" closes it, \\\" is a quote inside it and a bare " ends the string.
-    private static int TextEnd(string text, int at, bool held)
+    // Past a text's closing quote, or the end of a body cut inside it: the first quote of its own level closes it, a higher one is inside it, and a lower one
+    // ends the string around it.
+    private static int TextEnd(string text, int at, int run)
     {
-        while (at < text.Length)
+        int from = at;
+        while (at < text.Length && text.IndexOf('"', at) is var quote && quote >= 0)
         {
-            if (text[at] == '"')
+            int slashes = SlashesBefore(text, quote, from);
+            if (Level(slashes) <= Level(run))
             {
-                return held ? at : at + 1;
+                return Level(slashes) == Level(run) ? quote + 1 : quote - slashes;
             }
 
-            if (text[at] != '\\')
-            {
-                at++;
-            }
-            else if (!held)
-            {
-                at += 2;
-            }
-            else if (at + 1 < text.Length && text[at + 1] == '"')
-            {
-                return at + 2;
-            }
-            else
-            {
-                at += at + 1 < text.Length && text[at + 1] == '\\' && at + 2 < text.Length && text[at + 2] == '\\' ? 4 : 2;
-            }
+            at = quote + 1;
         }
 
         return text.Length;
     }
 
     // Past a single-quoted text's closing quote; it never runs over a line's end, so a stray apostrophe hides no more than its line.
-    private static int SingleQuotedEnd(string text, int at, bool held)
+    private static int SingleQuotedEnd(string text, int at, int run)
     {
-        while (at < text.Length)
+        int slashes = 0;
+        for (; at < text.Length; at++)
         {
             char c = text[at];
-            if (c == '\'')
+            if (c == '\\')
+            {
+                slashes++;
+                continue;
+            }
+
+            if (c == '\'' && slashes / (run + 1) % 2 == 0)
             {
                 return at + 1;
             }
 
-            if (c is '\n' or '\r' || (held && (c == '"' || (c == '\\' && at + 1 < text.Length && text[at + 1] is 'n' or 'r'))))
+            if (c is '\n' or '\r' || (run > 0 && ((c == '"' && Level(slashes) < Level(run)) || (c is 'n' or 'r' && slashes == (run + 1) / 2))))
             {
-                return at;
+                return at - slashes;
             }
 
-            at += c != '\\' ? 1 : held && at + 1 < text.Length && text[at + 1] == '\\' ? 3 : 2;
+            slashes = 0;
         }
 
         return text.Length;
     }
 
-    private static int WordEnd(string text, int at, bool held)
+    private static int WordEnd(string text, int at, int run)
     {
-        while (at < text.Length && text[at] is not (',' or ':' or '[' or ']' or '{' or '}' or '"') && Blank(text, at, held) == 0)
+        int from = at;
+        while (at < text.Length && text[at] is not (',' or ':' or '[' or ']' or '{' or '}' or '"') && Blank(text, at, run) == 0)
         {
-            if (held && text[at] == '\\')
-            {
-                if (at + 1 < text.Length && text[at + 1] == '"')
-                {
-                    break;
-                }
-
-                at++;
-            }
-
             at++;
         }
 
-        return Math.Min(at, text.Length);
+        return at < text.Length && text[at] == '"' ? at - SlashesBefore(text, at, from) : at;
     }
 
     private static string Query(Match field) =>
-        SoundsSecret(field.Groups["name"].Value) || field.Groups["name"].Value is "sig" or "code" ? field.Groups["head"].Value + Placeholder : field.Value;
+        field.Groups["name"].Value is var name && (SoundsSecret(name) || PageSecret().IsMatch(name) || QuerySecret().IsMatch(name)) ? field.Groups["head"].Value + Placeholder : field.Value;
 
     /// <summary>A web address as it may be shown: its password hidden, and the value of every query field of a secret's name.</summary>
     public static string Address(string url)
@@ -352,6 +644,15 @@ public static partial class ToolRedaction
     [GeneratedRegex(@"pass|pwd|secret|token|key|credential|auth|cert|private", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SecretWords();
 
+    // A page's own secrets (2026-12-25, the review's #8 and #11), the short ones only whole: a spinner, an opinion and an inside aren't. Not Docker's, which
+    // asks SecretWords alone.
+    [GeneratedRegex(@"^(?:session[_\-]?id|sid|(?:set[_\-]?)?cookies?|otp|pin(?:[_\-]?code)?|cvv|cvc|sig)$|signature$|[cx]srf", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PageSecret();
+
+    // In an address alone: a sign-in's code (a JSON field's is usually an error's) and a session, which is a text there.
+    [GeneratedRegex(@"^(?:code|session)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex QuerySecret();
+
     // An author's name, id and dates pass (authorName, authored_at; the case told apart, 2026-12-24, the review's #4), an authorization or an authority doesn't.
     [GeneratedRegex(@"author(?:s|ed)?(?-i:(?![a-z]|(?<=[A-Z])[A-Z]))|keyboards?|keywords?|passengers?|passages?|compass|certain|monkeys?|passed", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex HarmlessWords();
@@ -364,15 +665,16 @@ public static partial class ToolRedaction
     [GeneratedRegex(@"tokens$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TokenCount();
 
-    // A JSON field up to its value; in JSON a string holds, each quote is \".
-    [GeneratedRegex(@"(?<quote>\\?"")(?<name>[^""\\]{1,100})\k<quote>\s*:\s*", RegexOptions.CultureInvariant)]
+    // A JSON field up to its value; in JSON a string holds, each quote is \", and \\\" in one held there: the whole run of them, read once from its start.
+    [GeneratedRegex(@"(?<quote>(?<!\\)(?>\\{0,255})"")(?<name>[^""\\]{1,100})\k<quote>\s*:\s*", RegexOptions.CultureInvariant)]
     private static partial Regex JsonHead();
 
     [GeneratedRegex(@"\A-?[0-9][0-9.eE+\-]*\z", RegexOptions.CultureInvariant)]
     private static partial Regex Number();
 
-    // An address inside a text, JSON's https:\/\/ too: to a blank, a quote or an angle bracket.
-    [GeneratedRegex(@"\bhttps?:(?://|\\/\\/)(?>(?:[^\s""'<>\\]|\\(?![""'\s]))+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // An address inside a text, JSON's https:\/\/ too: to a blank, a quote or an angle bracket. One without its site is read from its ? (2026-12-25, the
+    // review's #16), here and not by a pass of its own, which would read what this one hid.
+    [GeneratedRegex(@"(?:\bhttps?:(?://|\\/\\/)|\?)(?>(?:[^\s""'<>\\]|\\(?![""'\s]))+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TextUrl();
 
     // QueryField where a script may have written & as \u0026.
@@ -445,7 +747,7 @@ public static partial class ToolRedaction
 
     // KeyValue for a page's data (2026-12-24): a JSON key whose value opens a list or an object, or is true, false or null, is Fields' (its bracket went
     // before), and so is what Fields hid in JSON a string holds.
-    [GeneratedRegex(@"(?<head>(?<![\w\-$/])" + SecretKey + @"[""']?\s*[=:]\s*)(?![\[\s]*\\?""<redacted>\\?"")(?!(?<=""\s*:\s*)(?:[\[{]|(?:true|false|null)(?=[\s,\]}]|\z)))" + Value,
+    [GeneratedRegex(@"(?<head>(?<![\w\-$/])" + SecretKey + @"[""']?\s*[=:]\s*)(?![\[\s]*\\*""<redacted>\\*"")(?!(?<=""\s*:\s*)(?:[\[{]|(?:true|false|null)(?=[\s,\]}]|\z)))" + Value,
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DataKeyValue();
 

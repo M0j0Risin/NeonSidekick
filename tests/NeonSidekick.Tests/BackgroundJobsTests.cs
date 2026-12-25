@@ -319,7 +319,7 @@ public sealed class BackgroundJobsTests
     public async Task EachEnd_IsLogged_WithItsTime()
     {
         Assert.Equal("voice ended ok after 1.9 s", BackgroundJobText.EndLogLine(BackgroundJobKind.Voice, JobEnd.Ok, dropped: false, TimeSpan.FromMilliseconds(1940)));
-        Assert.Equal("speech was cancelled after 0.3 s", BackgroundJobText.EndLogLine(BackgroundJobKind.Speech, JobEnd.Cancelled, dropped: false, TimeSpan.FromMilliseconds(300)));
+        Assert.Equal("speech was canceled after 0.3 s", BackgroundJobText.EndLogLine(BackgroundJobKind.Speech, JobEnd.Cancelled, dropped: false, TimeSpan.FromMilliseconds(300)));
         Assert.Equal("MCP failed after 12.0 s", BackgroundJobText.EndLogLine(BackgroundJobKind.Mcp, JobEnd.Failed, dropped: false, TimeSpan.FromSeconds(12)));
         Assert.Equal("warm-up was dropped after 0.0 s", BackgroundJobText.EndLogLine(BackgroundJobKind.Warmup, JobEnd.Cancelled, dropped: true, TimeSpan.Zero));
         Assert.Equal("download ended ok after 60.0 s", BackgroundJobText.EndLogLine(BackgroundJobKind.EmbeddedDownload, JobEnd.Ok, dropped: false, TimeSpan.FromMinutes(1)));

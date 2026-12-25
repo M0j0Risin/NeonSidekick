@@ -11963,7 +11963,14 @@ internal sealed partial class SettingsMenu
                 continue;
             }
 
-            var (added, error) = Shell.IsolationHosts.Parse(typed, OwnAddresses());
+            // This PC's own addresses count for a new target only (2026-12-25, the review's #19): the router can give a listed address to this PC, and
+            // its note must still change.
+            var (added, error) = Shell.IsolationHosts.Parse(typed);
+            if (added is not null && (old is null || added.Target != parsed[index - 1].Host?.Target))
+            {
+                (added, error) = Shell.IsolationHosts.Parse(typed, OwnAddresses());
+            }
+
             if (added is null)
             {
                 Sink.Notice(HostRefusedNotice(typed, error!));

@@ -138,6 +138,9 @@ public static partial class BenchText
     public static string Label(int index, int count, BenchTest test) =>
         string.Create(CultureInfo.InvariantCulture, $"test {index}/{count} · {test.Id}");
 
+    /// <summary>The spinner while the server's tokenizer sizes the saturation prompt, before the first test (2026-12-25).</summary>
+    public const string MeasuringLabel = "counting the server's tokens";
+
     /// <summary>The mark before a verdict.</summary>
     public static string Mark(BenchVerdict verdict) => verdict switch
     {

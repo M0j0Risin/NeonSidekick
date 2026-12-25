@@ -3740,7 +3740,8 @@ public sealed partial class SidekickApp
                 report = await ShellReports.DoctorAsync(inputs, NoShellSpinner.Instance, cancellationToken).ConfigureAwait(false);
                 break;
             case Shell.ShellVerb.Check:
-                if (ShellReports.Check(inputs, parsed.Value, out string? error) is not { } check)
+                var (check, error) = await ShellReports.CheckAsync(inputs, parsed.Value, NoShellSpinner.Instance, cancellationToken).ConfigureAwait(false);
+                if (check is null)
                 {
                     return ["[error] " + error];
                 }

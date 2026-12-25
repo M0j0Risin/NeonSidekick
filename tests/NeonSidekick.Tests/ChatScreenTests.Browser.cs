@@ -1,4 +1,5 @@
 using NeonSidekick.App;
+using NeonSidekick.Shell;
 using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 using NeonSidekick.Viewer;
@@ -35,6 +36,40 @@ public sealed partial class ChatScreenTests
         Assert.True(Directory.Exists(ProfileDir("work")));
         Assert.Contains(ChatScreen.ProfileDeleteFailedError(BrowserText.MacStoreNotRemoved(BrowserText.MacRemoveTimedOut))[..60], output);
         Assert.DoesNotContain(ChatScreen.ProfileDeletedNotice("work"), output);
+    }
+
+    /// <summary>
+    /// The firewall rules left behind are said once the profile is really gone, under isolation's mark (2026-12-25, the review's #2: said before a delete
+    /// that then stopped, of a profile that still uses them).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Profile_Delete_SaysItsFirewallRulesAreLeft_OnlyOnceItIsGone(bool stops)
+    {
+        _browserWindow = new FakeBrowserWindow { ForgetAnswer = stops ? BrowserText.MacStoreNotRemoved(BrowserText.MacRemoveTimedOut) : null };
+        WorkProfile();
+        string id = Guid.NewGuid().ToString("N");
+        Directory.CreateDirectory(Path.Combine(ProfileDir("work"), "configs"));
+        File.WriteAllText(ShellContainer.RecordPath(ProfileDir("work"), forHosts: true), "{\"ContainerId\": \"" + id + "\"}");
+        var system = new FakeShellContainerSystem(Path.Combine(_dir, "packages"));
+        var firewall = new FakeFirewallSystem();
+        firewall.Apply(id, system.SidOf(ShellContainer.NamePrefix + id), IsolationHosts.Read(["192.168.1.1"]).Hosts);
+        using var container = new ShellContainer(system, new ShellContainerOptions { Firewall = firewall, LiveJobs = _ => 0, TerminateJobs = _ => 0 });
+        _shellContainer = container;
+        PushLine("/profile delete work");
+        PickYes();
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        string left = "  · " + NoticeGlyphs.Isolation + ShellText.IsolationRulesLeftNotice("").Split('.')[0];
+        Assert.Equal(stops, Directory.Exists(ProfileDir("work")));
+        Assert.Equal(!stops, output.Contains(left, StringComparison.Ordinal));
+        if (!stops)
+        {
+            Assert.True(output.IndexOf(left, StringComparison.Ordinal) > output.IndexOf(ChatScreen.ProfileDeletedNotice("work"), StringComparison.Ordinal));
+        }
     }
 
     /// <summary>Save by address (a name after it) and from the window's page (its title the name), open by number, a number past the list, unsave.</summary>

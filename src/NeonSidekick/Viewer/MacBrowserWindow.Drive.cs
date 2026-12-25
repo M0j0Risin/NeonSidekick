@@ -124,12 +124,12 @@ internal sealed partial class MacBrowserWindow
         DiagnosticLog.Info(Web.BrowserControlText.Category, Web.BrowserControlText.AuditTakenOver);
         _modelDepth = 0;
         _keptPage = Source ?? "";
+        DriveStopped?.Invoke(BrowserDriveStop.TakenOver);   // before the drive goes, as on Windows (2026-12-25, the review's #17)
         _stoppedAt = Source;
         _spans.Clear();   // the page is the user's: what it did while the model had it goes too, as on Windows
         _drive = null;
         _jobs.Driven = false;
         ShowTitle();
-        DriveStopped?.Invoke(BrowserDriveStop.TakenOver);
         FocusPage();
     }
 

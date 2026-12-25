@@ -106,6 +106,60 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
+    /// A cancel that lands while an Always is being saved comes too late (2026-12-25, the review's #20: the mode was saved and the write it was given
+    /// for dropped, said as nothing written): the first to act has the ask.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LearnAsk_ACancelWhileAnAlwaysIsSaved_ComesTooLate(bool fromPage)
+    {
+        UseLearnAsk("all");
+        _chat.EnqueueText("Hello.");
+        _chat.Enqueue(FakeChatClient.Call("r1", SkillEditorTool.ToolName, CreateSkillArgs("clock-check")));
+        _settings.Changed += now =>
+        {
+            if (now.ReflectionConfirmMode == "edit")
+            {
+                _session.CancelLearning();
+            }
+        };
+        string title = AskTitle(SkillChangeKind.New, "clock-check");
+        var input = Scripted();
+        int step = 0;
+        input.OnWait = () =>
+        {
+            switch (step)
+            {
+                case 0: step++; PushLine(input, "hi"); break;
+                case 1: step++; PushLine(input, "/learn keep it"); break;
+                case 2 when fromPage ? Web.Asks.OpenAsks() is [{ Spec.Kind: "learn" }, ..] : Output.Contains(title, StringComparison.Ordinal):
+                    step++;
+                    if (fromPage)
+                    {
+                        Web.Answer(new WebAnswerRequest { AskId = Web.Asks.OpenAsks()[0].Id, Choice = "always" }, IPAddress.Loopback);
+                    }
+                    else
+                    {
+                        input.Push(Keys.Down, Keys.Enter);
+                    }
+
+                    break;
+                case 3 when _session.Learning is { IsCompleted: true } && Output.Contains(ChatScreen.LearnAlwaysNotice(ReflectionConfirmScope.Edit), StringComparison.Ordinal):
+                    step++;
+                    PushLine(input, "/exit");
+                    break;
+            }
+        };
+
+        string output = await RunAsync();
+
+        Assert.Equal("edit", _settings.Current.ReflectionConfirmMode);
+        Assert.DoesNotContain(ChatScreen.LearnAskWithdrawnNotice, output);
+        Assert.True(SkillWritten("clock-check"));
+    }
+
+    /// <summary>
     /// One reflection may ask twice, a response's calls each running: after an Always on the first new skill the second lands unasked, and an
     /// edit in the same response still asks.
     /// </summary>

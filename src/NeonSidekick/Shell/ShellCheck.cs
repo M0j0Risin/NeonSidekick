@@ -8,7 +8,8 @@ namespace NeonSidekick.Shell;
 /// isolation's: on or off, the folder's reason (<see cref="ShellContainment.FolderReason"/>' word), why it can't be had here, and the shell
 /// program's verdict. Gathered by the screen and headless; <see cref="ShellCheck.Build"/> is pure over it. Since 2026-12-04
 /// <paramref name="PoliceOff"/>: the switchable jurisdictions not in force while the police is on (null: none), so a pass names them. Since
-/// 2026-12-24 <paramref name="Unpassable"/>: why the line can't be passed to its shell at all (<see cref="ShellCommandLine.Refusal"/>), null when it can.
+/// 2026-12-24 <paramref name="Unpassable"/>: why the line can't be passed to its shell at all (<see cref="ShellCommandLine.Refusal"/>), null when it can. Since
+/// 2026-12-25 (the review's #4) <paramref name="NetworkRefusal"/>: why <c>hosts</c> would refuse the start, its list unreadable or its firewall rules not in force.
 /// </summary>
 public sealed record ShellCheckFacts(
     string Line,
@@ -23,7 +24,8 @@ public sealed record ShellCheckFacts(
     ShellProgramVerdict? ProgramVerdict = null,
     string? LineRefusal = null,
     IReadOnlyList<PoliceJurisdiction>? PoliceOff = null,
-    string? Unpassable = null);
+    string? Unpassable = null,
+    string? NetworkRefusal = null);
 
 /// <summary>
 /// <c>/shell check [--shell &lt;s&gt;] &lt;line&gt;</c> (2026-12-01, the user's pick): the checks in the order a real command meets them, the line
@@ -111,6 +113,10 @@ public static class ShellCheck
             else if (facts.FolderReason is { } reason)
             {
                 Add(ShellMark.Bad, ShellText.CheckIsolationLabel, ShellText.CheckFolderRefused(reason));
+            }
+            else if (facts.NetworkRefusal is { } network)
+            {
+                Add(ShellMark.Bad, ShellText.CheckIsolationLabel, network);   // ahead of the program, as a start meets them
             }
             else if (facts.ProgramVerdict is { Mark: ShellMark.Bad } refused)
             {

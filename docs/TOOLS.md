@@ -131,9 +131,9 @@ Under *Web › Browser open* `browser-control`, the model reads and uses the pag
 * **Forms:** one the model submits is judged before it goes and keeps its fields. One a page submits by script to a site not looked up yet loads without them.
 * **Never the app's own pages:** the Web UI (by any name for this machine), its sign-in links and staged PDFs are refused.
 * **Bot checks:** a short page that names itself a check (*Just a moment…*) waits for you to finish it. A page that only has a captcha in its form is driven as any other.
-* **While it drives:** the title starts *model*, the page's edge glows, the window doesn't take the keyboard, and downloads are cancelled (`download_file` fetches files). **Take over** on the bar, or closing the window, stops the model there until its reply ends.
+* **While it drives:** the title starts *model*, the page's edge glows, the window doesn't take the keyboard, and downloads are canceled (`download_file` fetches files). **Take over** on the bar, or closing the window, stops the model there until its reply ends.
 * **The page's log** is recorded only while the model drives, and what the page sent, its headers and its cookies are never shown. Errors a page never caught show only for sites on this machine or your LAN.
-* **Answers to the page's requests** can be read only in the reply that loaded them. Passwords, keys and tokens in them are hidden, best effort.
+* **Answers to the page's requests** can be read only in the reply that loaded them. Passwords, keys, tokens, session ids and one-time codes in them are hidden, best effort.
 * **An answer from another site** is judged by its address: a public site's is readable, one from this machine or your LAN follows *Web › Browser network mode* and can ask first, and the app's own pages' never is.
 * **`browser_fetch` only reads,** and only from the page's exact site: `api.example.com` isn't `example.com`. It asks once per site, apart from clicking; a badly built site can still change something on a read, such as a sign-out address.
 * **Cookies:** sites the model reached hand no cookies to the web tools, even one you visited before, until you visit it again yourself.

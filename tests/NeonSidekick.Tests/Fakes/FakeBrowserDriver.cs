@@ -91,9 +91,13 @@ public sealed class FakeBrowserDriver : IBrowserDriver
 
     public string Page { get; set; } = "<html><head><title>Example Domain</title></head><body><h1>Example Domain</h1><p>Hello.</p></body></html>";
 
+    /// <summary>Run as a begin reaches the window, before the drive is on (2026-12-25): what the user did there just before it.</summary>
+    public Action? Beginning { get; set; }
+
     public Task<bool> BeginAsync(BrowserDriveGate gate, Uri? opening)
     {
         Begins.Add(opening);
+        Beginning?.Invoke();
         if (opening is null && !WindowOpen)
         {
             return Task.FromResult(false);
@@ -272,8 +276,8 @@ public sealed class FakeBrowserDriver : IBrowserDriver
             Closed = true;
         }
 
+        Stopped?.Invoke(how);   // before any call can see the drive gone, as the driver promises
         Driving = false;
-        Stopped?.Invoke(how);
     }
 
     public string? KeptPage { get; set; }

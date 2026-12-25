@@ -223,6 +223,26 @@ public sealed class PlanReferencesTests : IDisposable
         Assert.Contains("- ref-1: .neon/plans/guide-tangent-2/ref-1.png", File.ReadAllText(Path.Combine(_dir, again)), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A copy whose picture paths can't be rewritten is kept with the original's (2026-12-25, the review's #14: the tangent went on without its plan):
+    /// one written longer by hand than the app reads whole.
+    /// </summary>
+    [Fact]
+    public void CopyForTangent_KeepsACopyItCouldNotRewrite()
+    {
+        string plans = Path.Combine(_dir, ".neon", "plans");
+        Directory.CreateDirectory(Path.Combine(plans, "guide"));
+        File.WriteAllBytes(Path.Combine(plans, "guide", "ref-1.png"), Red);
+        string text = "# Guide\n- ref-1: .neon/plans/guide/ref-1.png\n";
+        text += string.Concat(Enumerable.Repeat(new string('x', 99) + "\n", 3_000))[..WorkingDirectory.MaxWriteChars];
+        File.WriteAllText(Path.Combine(plans, "guide.md"), text);
+
+        Assert.Equal(".neon/plans/guide-tangent.md", PlanFiles.CopyForTangent(_files, PlanPath, _time));
+
+        Assert.Equal(text, File.ReadAllText(Path.Combine(plans, "guide-tangent.md")));
+        Assert.True(File.Exists(Path.Combine(plans, "guide-tangent", "ref-1.png")));
+    }
+
     /// <summary><see cref="PlanSession.MoveTo"/>: a path keeps the revision (or takes one given back); none forgets the file at revision 0.</summary>
     [Fact]
     public void PlanSessionMoveTo_KeepsTheRevision_AndNoneForgetsTheFile()

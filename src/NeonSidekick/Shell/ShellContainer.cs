@@ -95,8 +95,11 @@ public sealed record ShellStatusHolder(int Pid, bool Self);
 public sealed record ShellIsolationStatus(string? ContainerName, string? ContainerFolder, IReadOnlyList<ShellStatusGrant> Grants, IReadOnlyList<ShellStatusHolder> Holders,
     ShellIsolationStatus? Other = null)
 {
+    /// <summary>Folders a purge couldn't take its entry out of, with no container now (2026-12-25, the review's #3): the next purge tries them again.</summary>
+    public bool KeptGrants => ContainerName is null && Grants.Count > 0;
+
     /// <summary>Whether a purge has anything to take.</summary>
-    public bool AnyContainer => ContainerName is not null || Other is not null;
+    public bool AnyContainer => ContainerName is not null || KeptGrants || Other is not null;
 
     /// <summary>Whether another live copy holds either container, which refuses a purge.</summary>
     public bool HeldElsewhere => Holders.Any(holder => !holder.Self) || Other?.HeldElsewhere == true;
@@ -108,7 +111,7 @@ public sealed record ShellIsolationStatus(string? ContainerName, string? Contain
 /// <summary><see cref="ShellContainer.Purge"/>'s outcome: the refusal (another copy holds it), whether a container was there, and a leftover's name.</summary>
 public sealed record ShellPurgeResult(string? Refusal, bool Removed, string? Leftover);
 
-public sealed class ShellContainer : IDisposable
+public sealed partial class ShellContainer : IDisposable
 {
     /// <summary>The container name's prefix; the profile's id follows (names are at most 64 characters of <c>[-_. A-Za-z0-9]</c>).</summary>
     public const string NamePrefix = "NeonSidekick.Shell.";
@@ -391,15 +394,15 @@ public sealed class ShellContainer : IDisposable
 
     /// <summary>
     /// The PowerShell that takes <c>hosts</c>'s firewall rules out (<see cref="IsolationHosts.RemoveCommand"/>), or null when none are there: found by
-    /// the container's group, whatever the list says now, and after a purge by the id kept for them (2026-12-24, the user's ask: a way back). Reads the
-    /// registry, so callers run it off the screen's thread.
+    /// the container's group, whatever the list says now, and after a purge by the id kept for them (2026-12-24, the user's ask: a way back). Those of a
+    /// record that broke too (2026-12-25, the review's #18). Reads the registry, so callers run it off the screen's thread.
     /// </summary>
     public string? RulesRemoval(string profileFolder)
     {
         ArgumentNullException.ThrowIfNull(profileFolder);
         try
         {
-            return RulesIdOf(Read(profileFolder, forHosts: true)) is { } id && FirewallRules.AnyOf(_options.Firewall?.Rules(), id) ? IsolationHosts.RemoveCommand(id) : null;
+            return RulesRemovalOf(Read(profileFolder, forHosts: true));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -409,6 +412,20 @@ public sealed class ShellContainer : IDisposable
     }
 
     private static string? RulesIdOf(ShellIsolationRecord record) => record.ContainerId ?? record.RulesId;
+
+    /// <summary>One line taking out the rules of every id <paramref name="record"/> names that has any, or null.</summary>
+    private string? RulesRemovalOf(ShellIsolationRecord record)
+    {
+        var ids = new[] { RulesIdOf(record) }.Concat(record.LeftRules ?? []).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        if (ids.Count == 0)
+        {
+            return null;
+        }
+
+        var rules = _options.Firewall?.Rules();
+        var left = ids.Where(id => FirewallRules.AnyOf(rules, id)).Select(IsolationHosts.RemoveCommand).ToList();
+        return left.Count == 0 ? null : string.Join("; ", left);
+    }
 
     /// <summary>
     /// The folders <paramref name="want"/> needs granted, each with its access: the working folder (modify) unless its volume keeps no
@@ -579,13 +596,16 @@ public sealed class ShellContainer : IDisposable
                 using var held = Lock(profileFolder, () => null, CancellationToken.None);
                 var record = Read(profileFolder, forHosts);
                 var wanted = want is null || want.Refusal is not null ? [] : Wanted(want);
-                SetSelf(record, profileFolder, want is null ? null : wanted);
+                // 2026-12-25 (the review's #9): a copy that wants nothing here any more but still runs a job stays a holder until the job ends
+                // (OnContainerEmptied queues the reconcile that drops it), or another copy would revoke or purge under the job. Its own folders
+                // aren't kept for it: they read as pending.
+                bool ownJobs = record.ContainerId is { } id && _options.LiveJobs(id) > 0;
+                bool leaving = wanted.Count == 0;
+                SetSelf(record, profileFolder, want is null ? null : wanted, keepOwn: leaving && ownJobs);
                 // 2026-12-03 (the review's #43): another live copy may run jobs of the container too (SetSelf left only live holders), so an
                 // unheld entry stays pending while one runs; the copy that reconciles after it revokes.
-                var self = _options.Self();
-                bool liveJobs = record.ContainerId is { } id
-                    && (_options.LiveJobs(id) > 0 || record.Holders.Any(holder => holder.Pid != self.Pid || holder.Started != self.Started));
-                var keep = new HashSet<string>(record.Holders.SelectMany(holder => holder.Folders), StringComparer.OrdinalIgnoreCase);
+                bool liveJobs = record.ContainerId is not null && (ownJobs || record.Holders.Any(holder => !IsSelf(holder)));
+                var keep = new HashSet<string>(record.Holders.Where(holder => !leaving || !IsSelf(holder)).SelectMany(holder => holder.Folders), StringComparer.OrdinalIgnoreCase);
                 foreach (var entry in record.Grants.ToList())
                 {
                     if (!record.Grants.Contains(entry))
@@ -654,17 +674,23 @@ public sealed class ShellContainer : IDisposable
     /// entries went with it (or moved along unseen), logged; the drive gone → kept quietly for when it's back; refused → kept, logged, and a notice.
     /// A done revoke (2026-12-03, the review's #42) also takes out of the record every other entry whose folder overlaps it (equal, inside or
     /// holding it): the tree revoke stripped their entries too, and the grants after it make the still-wanted ones again.
+    /// With no container but <c>hosts</c>'s kept id (2026-12-25, the review's #3) the SID is found by its name, never by making the container again.
+    /// <paramref name="sayDrive"/> (a purge's) names a folder whose drive is gone too.
     /// </summary>
-    private void Revoke(ShellIsolationRecord record, string profileFolder, bool forHosts, ShellGrantEntry entry)
+    private void Revoke(ShellIsolationRecord record, string profileFolder, bool forHosts, ShellGrantEntry entry, bool sayDrive = false)
     {
-        if (record.ContainerId is not { } id)
+        string? sid = record.ContainerId is { } id ? Container(id).Sid : RulesIdOf(record) is { } kept ? _system.Find(NamePrefix + kept).Sid : null;
+        if (sid is null)
         {
-            record.Grants.Remove(entry);
+            if (RulesIdOf(record) is null)
+            {
+                record.Grants.Remove(entry);   // no container it could name
+            }
+
             return;
         }
 
         string path = PathOf(profileFolder, entry);
-        var (sid, _) = Container(id);
         var result = _system.Revoke(path, sid);
         if (result.Ok)
         {
@@ -683,7 +709,15 @@ public sealed class ShellContainer : IDisposable
             Write(profileFolder, record, forHosts);
             DiagnosticLog.Info(ShellKinds.Category, $"isolation: {path} is gone; its entries went with it (a folder moved on the same volume carries them along)");
         }
-        else if (!result.DriveMissing)
+        else if (result.DriveMissing)
+        {
+            DiagnosticLog.Info(ShellKinds.Category, $"isolation: {path}'s drive isn't there; its entry waits for it");
+            if (sayDrive)
+            {
+                Notice?.Invoke(ShellText.IsolationRevokeFailedNotice(path));
+            }
+        }
+        else
         {
             DiagnosticLog.Warn(ShellKinds.Category, $"isolation: couldn't take the entry out of {path}: {result.RootError}");
             Notice?.Invoke(ShellText.IsolationRevokeFailedNotice(path));
@@ -693,15 +727,23 @@ public sealed class ShellContainer : IDisposable
     /// <summary>
     /// Before a profile is deleted (both <c>Profiles.Delete</c> callers): its jobs ended, its entries taken out, its container deleted (one retry,
     /// then a logged leftover). With another live copy holding it, nothing is deleted and <see cref="ShellText.IsolationProfileInUse"/> is
-    /// returned for the caller to refuse the delete. Synchronous: the record goes with the folder.
+    /// returned for the caller to refuse the delete. Synchronous: the record goes with the folder. The second answer is the line that takes its
+    /// <c>hosts</c> firewall rules out, null for none (only an administrator can): the caller says it once the profile is really gone (2026-12-25, the
+    /// review's #2: said from here, a delete that stopped after it left a profile whose rules had been called left over).
     /// </summary>
-    public string? ForgetProfile(string profileFolder) => Forget(profileFolder, writeBack: false).Refusal;
+    public (string? Refusal, string? RulesRemoval) ForgetProfile(string profileFolder)
+    {
+        string? rules = null;
+        string? refusal = Forget(profileFolder, writeBack: false, record => rules = RulesRemovalOf(record)).Refusal;
+        return (refusal, refusal is null ? rules : null);
+    }
 
     /// <summary>
     /// <c>/shell isolation purge</c> (2026-12-01, the user's ask): <see cref="ForgetProfile"/>'s steps (refused while another live copy holds the
     /// profile; this copy's isolated jobs ended, every grant revoked, the container deleted with one retry), then the record written back with
     /// no container and no grants, the holders kept, and the prepared cache cleared, so the next isolated command makes a new container and
-    /// grants again. Synchronous and slow (the grants' walks): callers run it off the screen's thread.
+    /// grants again. <c>hosts</c>'s record keeps the folders it couldn't reach (2026-12-25, the review's #3): its next container has the same SID.
+    /// Synchronous and slow (the grants' walks): callers run it off the screen's thread.
     /// </summary>
     public ShellPurgeResult Purge(string profileFolder) => Forget(profileFolder, writeBack: true);
 
@@ -728,7 +770,7 @@ public sealed class ShellContainer : IDisposable
         }
     }
 
-    private ShellPurgeResult Forget(string profileFolder, bool writeBack)
+    private ShellPurgeResult Forget(string profileFolder, bool writeBack, Action<ShellIsolationRecord>? readHosts = null)
     {
         ArgumentNullException.ThrowIfNull(profileFolder);
         if (!File.Exists(RecordPath(profileFolder)) && !File.Exists(RecordPath(profileFolder, forHosts: true)))
@@ -743,18 +785,12 @@ public sealed class ShellContainer : IDisposable
             // Both containers judged before either is touched (2026-12-24), so a refusal leaves both whole.
             var record = Read(profileFolder);
             var hostsRecord = Read(profileFolder, forHosts: true);
-            var self = _options.Self();
-            if (record.Holders.Concat(hostsRecord.Holders).Any(holder => (holder.Pid != self.Pid || holder.Started != self.Started) && _options.IsAlive(holder.Pid, holder.Started)))
+            if (record.Holders.Concat(hostsRecord.Holders).Any(holder => !IsSelf(holder) && _options.IsAlive(holder.Pid, holder.Started)))
             {
                 return new ShellPurgeResult(ShellText.IsolationProfileInUse, false, null);
             }
 
-            // A deleted profile's firewall rules stay (only an administrator can take them out): said once, with the line that does.
-            if (!writeBack && RulesIdOf(hostsRecord) is { } rules && FirewallRules.AnyOf(_options.Firewall?.Rules(), rules))
-            {
-                Notice?.Invoke(ShellText.IsolationRulesLeftNotice(IsolationHosts.RemoveCommand(rules)));
-            }
-
+            readHosts?.Invoke(hostsRecord);
             var (removed, leftover) = ForgetContainer(record, profileFolder, forHosts: false, writeBack);
             var (removedHosts, leftoverHosts) = ForgetContainer(hostsRecord, profileFolder, forHosts: true, writeBack);
             return new ShellPurgeResult(null, removed || removedHosts, leftover is null || leftoverHosts is null ? leftover ?? leftoverHosts : leftover + ", " + leftoverHosts);
@@ -772,19 +808,29 @@ public sealed class ShellContainer : IDisposable
         }
     }
 
-    /// <summary>One record's container taken out: its jobs ended, its grants revoked, itself and its folder deleted; written back empty for a purge.</summary>
+    /// <summary>
+    /// One record's container taken out: its jobs ended, its grants revoked, itself and its folder deleted; written back empty for a purge, but for the
+    /// folders <c>hosts</c>'s couldn't reach. With no container those are tried again (2026-12-25, the review's #3), true when one came out.
+    /// </summary>
     private (bool Removed, string? Leftover) ForgetContainer(ShellIsolationRecord record, string profileFolder, bool forHosts, bool writeBack)
     {
+        void RevokeAll()
+        {
+            foreach (var entry in record.Grants.ToList().Where(record.Grants.Contains))
+            {
+                Revoke(record, profileFolder, forHosts, entry, sayDrive: forHosts && writeBack);
+            }
+        }
+
         if (record.ContainerId is not { } id)
         {
-            return (false, null);
+            int kept = record.Grants.Count;
+            RevokeAll();
+            return (record.Grants.Count < kept && RulesIdOf(record) is not null, null);
         }
 
         _options.TerminateJobs(id);
-        foreach (var entry in record.Grants.ToList().Where(record.Grants.Contains))
-        {
-            Revoke(record, profileFolder, forHosts, entry);
-        }
+        RevokeAll();
 
         string name = NamePrefix + id;
         // Its folder, read before the delete: it can't be once the profile is gone (2026-12-09).
@@ -812,10 +858,19 @@ public sealed class ShellContainer : IDisposable
         if (writeBack)
         {
             // A grant that couldn't come out stays on disk under the old SID, logged and noticed by Revoke; the record forgets it with the container.
-            // The hosts mode's id waits for its next container (2026-12-24): the firewall rules were made for it.
+            // The hosts mode's id waits for its next container (2026-12-24): the firewall rules were made for it. So does such a grant there
+            // (2026-12-25, the review's #3): the next container has the same SID, and the folder would be open to it with nothing saying so.
             record.RulesId = forHosts ? id : null;
             record.ContainerId = null;
-            record.Grants.Clear();
+            if (forHosts)
+            {
+                record.Grants.ForEach(entry => entry.Pending = true);
+            }
+            else
+            {
+                record.Grants.Clear();
+            }
+
             Write(profileFolder, record, forHosts);
             DiagnosticLog.Info(ShellKinds.Category, $"isolation: purged container {name} of {profileFolder}");
         }
@@ -834,7 +889,7 @@ public sealed class ShellContainer : IDisposable
         ArgumentNullException.ThrowIfNull(profileFolder);
         var other = StatusOf(profileFolder, !forHosts);
         var status = StatusOf(profileFolder, forHosts);
-        return other.ContainerName is null ? status : status with { Other = other };
+        return other.AnyContainer ? status with { Other = other } : status;
     }
 
     private ShellIsolationStatus StatusOf(string profileFolder, bool forHosts)
@@ -850,9 +905,12 @@ public sealed class ShellContainer : IDisposable
             return ShellIsolationStatus.None;
         }
 
+        var grants = record.Grants
+            .Select(entry => new ShellStatusGrant(PathOf(profileFolder, entry), entry.Modify, entry.Pending))
+            .ToList();
         if (record.ContainerId is not { } id)
         {
-            return ShellIsolationStatus.None;
+            return grants.Count > 0 && RulesIdOf(record) is not null ? ShellIsolationStatus.None with { Grants = grants } : ShellIsolationStatus.None;
         }
 
         // 2026-12-03 (the review's #15): found, never made: a container deleted behind the record shows without its folder.
@@ -872,13 +930,9 @@ public sealed class ShellContainer : IDisposable
             }
         }
 
-        var self = _options.Self();
-        var grants = record.Grants
-            .Select(entry => new ShellStatusGrant(PathOf(profileFolder, entry), entry.Modify, entry.Pending))
-            .ToList();
         var holders = record.Holders
             .Where(holder => _options.IsAlive(holder.Pid, holder.Started))
-            .Select(holder => new ShellStatusHolder(holder.Pid, holder.Pid == self.Pid && holder.Started == self.Started))
+            .Select(holder => new ShellStatusHolder(holder.Pid, IsSelf(holder)))
             .ToList();
         return new ShellIsolationStatus(NamePrefix + id, folder, grants, holders);
     }
@@ -978,7 +1032,9 @@ public sealed class ShellContainer : IDisposable
     /// <summary>
     /// The record for <paramref name="profileFolder"/>, empty when there is none (or its JSON is broken, logged). A file that is there but can't be
     /// read throws (<see cref="IOException"/>, <see cref="UnauthorizedAccessException"/>; 2026-12-03, the review's #1): never "no record", which
-    /// would make a new container. Null lists read as empty and blank entries are dropped (a hand edit).
+    /// would make a new container. Null lists read as empty and blank entries are dropped (a hand edit). A broken <c>hosts</c> record's ids are read
+    /// out of its text into <see cref="ShellIsolationRecord.LeftRules"/> (2026-12-25, the review's #18), never back as the container's: its grants are
+    /// forgotten, and the same SID would open them again unseen.
     /// </summary>
     public static ShellIsolationRecord Read(string profileFolder, bool forHosts = false)
     {
@@ -993,6 +1049,7 @@ public sealed class ShellContainer : IDisposable
             var record = JsonSerializer.Deserialize(File.ReadAllText(path), ShellJsonContext.Default.ShellIsolationRecord) ?? new ShellIsolationRecord();
             record.Grants ??= [];
             record.Holders ??= [];
+            record.LeftRules?.RemoveAll(id => id is null || !ContainerIdText().IsMatch("\"" + id + "\""));   // it goes into a command
             record.Grants.RemoveAll(entry => entry is null || string.IsNullOrWhiteSpace(entry.Folder));
             record.Holders.RemoveAll(holder => holder is null);
             foreach (var holder in record.Holders)
@@ -1005,9 +1062,19 @@ public sealed class ShellContainer : IDisposable
         catch (JsonException ex)
         {
             DiagnosticLog.Warn(ShellKinds.Category, $"isolation: {path} unreadable ({ex.Message}); starting a new record");
-            return new ShellIsolationRecord();
+            return new ShellIsolationRecord { LeftRules = forHosts ? LeftIds(path) : null };
         }
     }
+
+    /// <summary>The container ids quoted in a broken record's text; null for none.</summary>
+    private static List<string>? LeftIds(string path)
+    {
+        var ids = ContainerIdText().Matches(File.ReadAllText(path)).Select(match => match.Groups[1].Value).Distinct(StringComparer.Ordinal).ToList();
+        return ids.Count == 0 ? null : ids;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex("\"([0-9a-f]{32})\"")]
+    private static partial System.Text.RegularExpressions.Regex ContainerIdText();
 
     private static void Write(string profileFolder, ShellIsolationRecord record, bool forHosts)
     {
@@ -1045,11 +1112,18 @@ public sealed class ShellContainer : IDisposable
         return (sid, folder);
     }
 
-    /// <summary>This copy's holder entry set to <paramref name="wanted"/> (null takes it out), and every dead holder dropped.</summary>
-    private void SetSelf(ShellIsolationRecord record, string profileFolder, List<(string Path, bool Modify)>? wanted)
+    /// <summary>Whether <paramref name="holder"/> is this copy.</summary>
+    private bool IsSelf(ShellHolder holder)
     {
         var self = _options.Self();
-        record.Holders.RemoveAll(holder => (holder.Pid == self.Pid && holder.Started == self.Started) || !_options.IsAlive(holder.Pid, holder.Started));
+        return holder.Pid == self.Pid && holder.Started == self.Started;
+    }
+
+    /// <summary>This copy's holder entry set to <paramref name="wanted"/> (null takes it out; left as it was with <paramref name="keepOwn"/>), and every dead holder dropped.</summary>
+    private void SetSelf(ShellIsolationRecord record, string profileFolder, List<(string Path, bool Modify)>? wanted, bool keepOwn = false)
+    {
+        var self = _options.Self();
+        record.Holders.RemoveAll(holder => IsSelf(holder) ? !keepOwn : !_options.IsAlive(holder.Pid, holder.Started));
         if (wanted is { Count: > 0 })
         {
             record.Holders.Add(new ShellHolder
