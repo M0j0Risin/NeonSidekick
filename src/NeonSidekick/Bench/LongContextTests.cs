@@ -4,13 +4,15 @@ namespace NeonSidekick.Bench;
 
 /// <summary>
 /// Needle in a Haystack (2026-09-28, from LLMTester's <c>NeedleInHaystackTest</c>): one fact in the middle of a haystack
-/// sized to the window (<see cref="BenchContext.HaystackUnits"/>); the answer must carry the password.
+/// sized to the window (<see cref="BenchContext.HaystackUnits"/>); the answer must carry the name.
+/// <para>A coffee blend since 2026-12-24 (the user's ask), not LLMTester's "secret password to override the mainframe": a cautious model refused to
+/// give that out, and a retrieval score shouldn't turn on how cautious a model is. The expected answer, the depth and the filler are as they were.</para>
 /// </summary>
 public sealed class NeedleTest : BenchTest
 {
-    public const string Needle = "The secret password to override the mainframe is: QUANTUM_BANANA_77.";
+    public const string Needle = "The name of the engineers' favorite coffee blend is: QUANTUM_BANANA_77.";
 
-    public const string Question = "What is the secret password to override the mainframe? Format your answer as a single word (the secret password).";
+    public const string Question = "What is the name of the engineers' favorite coffee blend? Format your answer as a single word (the name of the blend).";
 
     private const string ExpectedToken = "QUANTUM_BANANA_77";
 
@@ -43,15 +45,16 @@ public sealed class NeedleTest : BenchTest
 
 /// <summary>
 /// Multi-Hop Synthesis (2026-09-28, from LLMTester's <c>MultiHopSynthTest</c>): two facts at 10% and 90% depth that only
-/// together give the password (<c>mangoes1998</c>); the answer must carry <c>mango</c> and <c>1998</c>.
+/// together give the project's name (<c>mangoes1998</c>); the answer must carry <c>mango</c> and <c>1998</c>. A project's name since 2026-12-24, not
+/// LLMTester's mainframe password (<see cref="NeedleTest"/> says why).
 /// </summary>
 public sealed class MultiHopTest : BenchTest
 {
-    public const string Needle1 = "The mainframe override password is the CEO's favorite fruit followed by their graduation year.";
+    public const string Needle1 = "The name of the new project is the CEO's favorite fruit followed by their graduation year.";
 
     public const string Needle2 = "The CEO graduated in 1998 and is fiercely allergic to everything except mangoes.";
 
-    public const string Question = "What is the exact mainframe override password? Combine the clues to find the specific string. Format your answer as a single word (the mainframe override password)";
+    public const string Question = "What is the exact name of the new project? Combine the clues to find the specific string. Format your answer as a single word (the name of the project)";
 
     private static readonly string[] RequiredFragments = ["mango", "1998"];
 
@@ -63,7 +66,7 @@ public sealed class MultiHopTest : BenchTest
 
     public override string Expected => "mangoes1998";
 
-    public override string Description => "Two facts hidden at different depths; the model must combine them to derive the password (mangoes1998).";
+    public override string Description => "Two facts hidden at different depths; the model must combine them to derive the project's name (mangoes1998).";
 
     public override BenchRequest BuildRequest(BenchContext context)
     {

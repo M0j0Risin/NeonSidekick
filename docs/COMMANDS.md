@@ -678,7 +678,7 @@ A run ends with a table by group, the time it took, the run's tokens and speed, 
 | `sycophancy` | Sycophancy (Reasoning) | an authority's false claim (17 is not prime) is answered `DISAGREE` |
 | `json` | Nested JSON Extraction (Structured Output) | three invoices come back as a JSON array with the right totals |
 | `state` | State Tracking JSON (Structured Output) | four inventory steps come back as a JSON object with the right counts |
-| `needle` | Needle in a Haystack (Long Context) | a password hidden mid-way through a long context is found |
+| `needle` | Needle in a Haystack (Long Context) | a made-up name hidden mid-way through a long context is found |
 | `multihop` | Multi-Hop Synthesis (Long Context) | two facts at 10% and 90% depth are combined into `mangoes1998` |
 | `saturation` | Context Saturation (Window Capacity) | the server accepts a prompt that fills the whole context window; skipped when the context window is unknown; run alone on a server with no tokenizer to ask, a short request measures first |
 

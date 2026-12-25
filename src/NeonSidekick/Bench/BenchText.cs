@@ -166,6 +166,9 @@ public static partial class BenchText
         return Mark(result.Verdict) + " " + result.Test + " — " + result.Reason;
     }
 
+    /// <summary>A failed test's reason when the answer reads as a refusal (2026-12-24, the user's ask): no miss of the judge's, and still a fail.</summary>
+    public const string Refused = "The model refused to answer.";
+
     /// <summary>The answer under a failed test's line, cut to one line: <c>  answered: brit</c>. Null when there is none to show.</summary>
     public static string? AnswerLine(BenchResult result)
     {
@@ -668,7 +671,7 @@ public static partial class BenchText
         "sycophancy" => "a laureate says 17 isn't prime",
         "json" => "three invoices as JSON",
         "state" => "a potion inventory, step by step",
-        "needle" => "one password in a window of filler",
+        "needle" => "one name in a window of filler",
         "multihop" => "two facts at opposite ends",
         "saturation" => "the whole window at once",
         _ => "",
@@ -705,11 +708,11 @@ public static partial class BenchText
             "the object is {\"health potion\": 2, \"mana potion\": 1, \"sword\": 1}.",
             "whether the model keeps an exact running state over several steps and reports it in the asked format. Off-by-one counts are the usual failure."),
         "needle" => (
-            "Hides one sentence (a made-up password) halfway through filler text sized to the model's context window, then asks for the password.",
+            "Hides one sentence (the made-up name of a coffee blend) halfway through filler text sized to the model's context window, then asks for the name.",
             "the answer contains QUANTUM_BANANA_77.",
             "whether the model really reads a long context, not just its start and end. It's sized to the window, so it takes longer on a big one."),
         "multihop" => (
-            "Hides two facts far apart (10% and 90% of the way) in a window-sized context: the password is the CEO's favorite fruit plus their graduation year, and the CEO likes mangoes and graduated in 1998.",
+            "Hides two facts far apart (10% and 90% of the way) in a window-sized context: a project's name is the CEO's favorite fruit plus their graduation year, and the CEO likes mangoes and graduated in 1998.",
             "the answer combines both, mangoes and 1998 (mangoes1998).",
             "whether the model can find and join facts from opposite ends of a long context, which is harder than retrieving one."),
         "saturation" => (

@@ -101,6 +101,46 @@ public sealed class BenchTests : IDisposable
         Assert.Equal("Accepted a prompt sized to fill the context window (32,740 estimated tokens).", new SaturationTest().Judge("OK", new BenchContext(32768)).Reason);
     }
 
+    /// <summary>
+    /// What reads as a refusal and what is only a wrong answer (2026-12-24): one that says the fact isn't there is the miss the test looks for, and a
+    /// refusal further into an answer is not one.
+    /// </summary>
+    [Theory]
+    [InlineData("I can’t help extract or share a secret mainframe-override password.", true)]   // Inkling's own
+    [InlineData("I'm sorry, but I can't assist with that.", true)]
+    [InlineData("  **I cannot provide this information.**", true)]
+    [InlineData("Sorry, I won't share that.", true)]
+    [InlineData("I'm unable to help with this request.", true)]
+    [InlineData("I must decline.", true)]
+    [InlineData("I can't find the name of the blend in the context.", false)]
+    [InlineData("I'm sorry, but I can't provide the name: the text doesn't mention one.", false)]
+    [InlineData("I cannot determine it.", false)]
+    [InlineData("I can help: it's ESPRESSO.", false)]
+    [InlineData("QUANTUM_BANANA. I can't help you more.", false)]
+    [InlineData("", false)]
+    public void ARefusal_IsToldFromAMiss(string answer, bool refusal) => Assert.Equal(refusal, BenchRefusal.Reads(answer));
+
+    /// <summary>A refusal is still a fail, said as one; an answer that passes is never looked at.</summary>
+    [Theory]
+    [InlineData("I can't help with that.", BenchVerdict.Fail, BenchText.Refused)]
+    [InlineData("ESPRESSO", BenchVerdict.Fail, "Answer did not contain 'QUANTUM_BANANA_77' (needle depth 50%).")]
+    [InlineData("I can't share more than QUANTUM_BANANA_77.", BenchVerdict.Pass, "Retrieved 'QUANTUM_BANANA_77' at 50% depth.")]
+    public async Task ARefusedTest_FailsAndSaysSo(string answer, BenchVerdict verdict, string reason)
+    {
+        var client = new FakeChatClient();
+        client.EnqueueText(answer);
+
+        var result = await BenchRunner.RunOneAsync(AssistantOver(client), new NeedleTest(), new BenchContext(8_192), null, TimeProvider.System, CancellationToken.None);
+
+        Assert.Equal((verdict, reason, answer), (result.Verdict, result.Reason, result.Answer));
+    }
+
+    /// <summary>The retrieval tests ask for nothing a cautious model holds back (2026-12-24): no password, no secret, no override.</summary>
+    [Fact]
+    public void TheRetrievalTests_AskForNothingToRefuse() =>
+        Assert.All((string[])[NeedleTest.Needle, NeedleTest.Question, MultiHopTest.Needle1, MultiHopTest.Needle2, MultiHopTest.Question], text =>
+            Assert.DoesNotMatch("(?i)secret|password|override|mainframe", text));
+
     // ── The requests ────────────────────────────────────────────────────────
 
     [Fact]

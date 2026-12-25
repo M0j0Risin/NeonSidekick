@@ -209,6 +209,11 @@ public static class BenchRunner
 
         double seconds = time.GetElapsedTime(started).TotalSeconds;
         var judgement = test.Judge(response.Text, context);
+        if (judgement.Verdict == BenchVerdict.Fail && BenchRefusal.Reads(response.Text))
+        {
+            judgement = BenchJudgement.Fail(BenchText.Refused);
+        }
+
         var usage = response.Usage;
         return new BenchResult
         {
