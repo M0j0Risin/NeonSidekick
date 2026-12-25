@@ -9,9 +9,9 @@ Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), 
 
 A diverse set of tools is included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images using ComfyUI and many more. Voice and MIDI-device support add unique options for accessibility.
 
-Special tools are provided to help edit skills and commands for personalization. Automatic reflection writes and improves skills from your work. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go.
+Special tools are provided to help edit skills and commands for personalization with and without the model's help. Reflection automatically writes and improves skills as you work. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go.
 
-For developers, modes are included for planning, building and auditing code projects. Plan mode builds Ralph-loop-friendly plans. Gap review finds and closes gaps in plans. Then, execute plans with or without a Ralph loop. Frontier models can run the whole plan, simply advise during planning or confirm at key points. Code audit finds issues in commits (or branches) and feeds its findings back into Plan mode for continuous integration.
+For developers, modes are provided for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans to completion with or without a Ralph loop. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (or branches) and can feed its findings back into `Plan mode` for continuous integration.
 
 <p align="center">
   <img src="assets/screenshots/screen_splash.png" alt="Neon Sidekick screenshot" width="50%">
@@ -21,8 +21,8 @@ For developers, modes are included for planning, building and auditing code proj
 
 - With an embedded model, your entire conversation stays self-contained within the app; only tools you turn on can reach outside it.
 - With a local OpenAI-compatible endpoint like LM Studio, Ollama or Unsloth the conversation can also remain on your computer or network.
-- Frontier models all have their own policies for what they store, but every attempt is made to maintain privacy within their frameworks.
-- Robust session management allows rewind, restore, export, search and purge operations.
+- Frontier models all have their own policies for what they store, but every attempt has been made to maintain maximum privacy within their respective frameworks.
+- Robust session management allows tangent, rewind, restore, export, search and purge operations.
 - `/usage` shows **everything** the model is sent: the entire system prompt, every tool and every skill.
 - `/bench` provides benchmark tests to quickly validate model responses and reasoning levels.
 - `/private` allows unlogged sessions with deletes handled discreetly.
@@ -67,7 +67,7 @@ Your LLM servers in Docker containers can be servers too (Windows only).
 
 Connect a frontier model as your main model, an advisor or both; an advisor gets read-only tools. The APIs use your own key and bill per message. Each stays off until you turn it on.
 
-- Claude Code: your Claude subscription, through the CLI; the model works with Neon's skills and tools, not Claude Code's.
+- Claude Code: your Claude subscription, via MCP through the CLI; the selected model works with Neon's skills and tools only.
 - Anthropic API
 - OpenAI API
 - Gemini API
@@ -108,6 +108,7 @@ The file tools are restricted to the working directory by design, so they police
 - 🌍 **internet**: the internet, not your local network.
 - 🏡 **lan**: your local network, not the internet.
 - 🌉 **both**: the internet and your local network.
+- 📇 **hosts**: only the local machines and ports you list ([how](docs/SETTINGS.md#only-the-machines-you-list), Windows only).
 
 ## Getting started
 
