@@ -309,15 +309,15 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>Whether the firewall holds <c>hosts</c> to its hosts (2026-12-24), for the hosts row and page (<see cref="SettingsMenu.IsolationRules"/>).</summary>
-    private FirewallState IsolationRules(IReadOnlyList<IsolationHost> hosts) =>
-        _shellContainer?.RulesState(_settings.ProfileDirectory, hosts) ?? FirewallState.Unreadable;
+    private FirewallState IsolationRules(IReadOnlyList<IsolationHost> hosts, bool internet) =>
+        _shellContainer?.RulesState(_settings.ProfileDirectory, hosts, internet) ?? FirewallState.Unreadable;
 
     /// <summary>The PowerShell an administrator runs for the hosts page (<see cref="SettingsMenu.IsolationRulesCommand"/>), or why not: off the screen's thread, since it can make the container and wait on another copy's lock.</summary>
-    private Task<(string? Command, string? Error)> IsolationRulesCommandAsync(IReadOnlyList<IsolationHost> hosts, CancellationToken cancellationToken)
+    private Task<(string? Command, string? Error)> IsolationRulesCommandAsync(IReadOnlyList<IsolationHost> hosts, bool internet, CancellationToken cancellationToken)
     {
         string profile = _settings.ProfileDirectory;
         return _shellContainer is { } container
-            ? Task.Run(() => container.RulesCommand(profile, hosts, cancellationToken), cancellationToken)
+            ? Task.Run(() => container.RulesCommand(profile, hosts, internet, cancellationToken), cancellationToken)
             : Task.FromResult<(string?, string?)>((null, ShellText.FirewallReason(FirewallState.Unreadable)));
     }
 

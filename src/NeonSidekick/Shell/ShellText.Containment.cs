@@ -92,13 +92,16 @@ public static partial class ShellText
     /// The network clause after the isolated sentence (fifth gap review, pass 18), so a <c>pip install</c> under <c>none</c> fails with a reason
     /// the model can see: <c>none</c>, <c>internet</c> and <c>lan</c> each say theirs, <c>both</c> nothing; on a Mac only <c>none</c>, since
     /// Seatbelt can't split the other three. Pinned per system. <c>hosts</c> (2026-12-24) names its <paramref name="hosts"/>, never their notes:
-    /// the first <see cref="HostsTold"/>, then how many more; none listed (or a list that can't be read) is no network.
+    /// the first <see cref="HostsTold"/>, then how many more; none listed (or a list that can't be read) is no network. With <paramref name="internet"/>
+    /// (2026-12-25, <i>Beyond this list</i>) it says so first, and none listed reads as <c>internet</c>.
     /// </summary>
-    public static string IsolatedNetworkClause(IsolationNetwork mode, bool windows, IReadOnlyList<IsolationHost>? hosts = null) => (mode, windows) switch
+    public static string IsolatedNetworkClause(IsolationNetwork mode, bool windows, IReadOnlyList<IsolationHost>? hosts = null, bool internet = false) => (mode, windows) switch
     {
         (IsolationNetwork.None, _) => " It has no network access.",
-        (IsolationNetwork.Hosts, true) when hosts is { Count: > 0 } => " On the network it can reach only " + string.Join(", ", hosts.Take(HostsTold).Select(host => host.Target))
+        (IsolationNetwork.Hosts, true) when hosts is { Count: > 0 } => (internet ? " It can reach the internet, but on the local network only " : " On the network it can reach only ")
+            + string.Join(", ", hosts.Take(HostsTold).Select(host => host.Target))
             + (hosts.Count > HostsTold ? " and " + Count(hosts.Count - HostsTold) + " more" : "") + " (a port is TCP).",
+        (IsolationNetwork.Hosts, true) when internet => IsolatedNetworkClause(IsolationNetwork.Internet, true),
         (IsolationNetwork.Hosts, _) => " It has no network access.",
         (IsolationNetwork.Internet, true) => " It can reach the internet but not your local network.",
         (IsolationNetwork.Lan, true) => " It can reach your local network but not the internet.",
@@ -120,8 +123,8 @@ public static partial class ShellText
     public const string IsolatedLimitsSentence = " cmd's dir, vol and tree, ping, WMI cmdlets such as Test-NetConnection and Get-CimInstance, and bash (Git Bash) fail there; list folders with PowerShell's Get-ChildItem and test a connection with curl.exe. PowerShell may name the working directory Work:\\; give other programs relative paths, or the real path from Convert-Path . Remove-Item, Move-Item and Rename-Item need that real path there: -LiteralPath (Convert-Path x).";
 
     /// <summary>The isolated sentence and its network clause as a shell tool's description gains them (a leading space). Pure, per system.</summary>
-    public static string IsolatedDescription(bool windows, IsolationNetwork mode, IReadOnlyList<IsolationHost>? hosts = null) =>
-        " " + (windows ? IsolatedSentence : IsolatedSentenceMac) + IsolatedNetworkClause(mode, windows, hosts) + (windows ? IsolatedLimitsSentence : "");
+    public static string IsolatedDescription(bool windows, IsolationNetwork mode, IReadOnlyList<IsolationHost>? hosts = null, bool internet = false) =>
+        " " + (windows ? IsolatedSentence : IsolatedSentenceMac) + IsolatedNetworkClause(mode, windows, hosts, internet) + (windows ? IsolatedLimitsSentence : "");
 
     /// <summary>
     /// What <paramref name="effective"/> adds to <c>run_command</c>'s and <c>execute_code</c>'s descriptions: <see cref="IsolatedDescription"/>
@@ -138,7 +141,9 @@ public static partial class ShellText
         }
 
         IsolationNetworks.TryParse(effective.ShellIsolationNetwork, out var mode);
-        return IsolatedDescription(!OperatingSystem.IsMacOS(), mode, mode == IsolationNetwork.Hosts ? IsolationHosts.Read(effective.ShellIsolationHosts).Hosts : null) + (pwshFallsBack ? PwshFallsBackSentence : "");
+        // A list that can't be read refuses every command, so the internet isn't promised either (2026-12-25).
+        var (hosts, problem) = mode == IsolationNetwork.Hosts ? IsolationHosts.Read(effective.ShellIsolationHosts) : (null, null);
+        return IsolatedDescription(!OperatingSystem.IsMacOS(), mode, hosts, problem is null && effective.ShellIsolationHostsInternet) + (pwshFallsBack ? PwshFallsBackSentence : "");
     }
 
     /// <summary>The isolated description's note when the Store's pwsh gives way to Windows PowerShell 5.1 (2026-12-03). Pinned.</summary>
@@ -163,8 +168,14 @@ public static partial class ShellText
     public static string IsolationFirewallRefusal(FirewallState state) =>
         $"Error: {FirewallReason(state)}, so the command wasn't run. "
         + (state == FirewallState.RulesDiffer
-            ? "The user can copy the firewall add command that sets the rules from /shell isolation hosts."
+            ? "The user can set them in /shell isolation hosts."
             : "Shell › Isolation network hosts needs Windows Firewall in charge; the user can turn it back on, or choose another mode with /shell isolation network.");
+
+    /// <summary>
+    /// The refusal while a prompt to remove <c>hosts</c>'s rules is open (2026-12-25): the command would be running when they go. Pinned.
+    /// </summary>
+    public const string IsolationRulesGoingRefusal =
+        "Error: the administrator prompt that removes the isolation firewall rules is still open, so the command wasn't run. The user can answer it, or choose another mode with /shell isolation network.";
 
     /// <summary>Why the hosts list isn't held to, as a clause. Pinned.</summary>
     public static string FirewallReason(FirewallState state) => state switch
@@ -199,7 +210,7 @@ public static partial class ShellText
     public const string HostsRulesChecking = "Checking the firewall…";
 
     /// <summary>The hosts page's state lines. Pinned.</summary>
-    public const string HostsRulesMatch = HostsMatchMark + " The firewall rules match this list.";
+    public const string HostsRulesMatch = HostsMatchMark + " The firewall rules match this page.";
 
     /// <summary>After the <c>Isolation folders</c> row's count (2026-12-24, the user's pick). Pinned.</summary>
     public const string FoldersReadOnly = "read only";
@@ -212,17 +223,24 @@ public static partial class ShellText
     /// draws the plain one two cells wide though it counts one, so it covered the space after it. Pinned.
     /// </summary>
     public static string HostsRulesTrouble(FirewallState state) => state == FirewallState.RulesDiffer
-        ? "⚠️ The firewall rules don't match this list, so the hosts network won't run commands."
+        ? "⚠️ The firewall rules don't match this page, so the hosts network won't run commands."
         : "⚠️ " + char.ToUpperInvariant(FirewallReason(state)[0]) + FirewallReason(state)[1..] + ", so the hosts network won't run commands.";
 
-    /// <summary>Under <see cref="HostsRulesTrouble"/> while the rules are out of date, where the page's copy button is. Pinned.</summary>
-    public const string HostsCopyHint = "   Press a, then paste into an elevated PowerShell.";
+    /// <summary>Under <see cref="HostsRulesTrouble"/> while the rules are out of date, where the page can set them (2026-12-25). Pinned.</summary>
+    public const string HostsSetHint = "   Press a to set them. Windows asks for an administrator.";
 
-    /// <summary>The hosts page's state line over an empty list whose rules are still there (2026-12-24, the user's ask: the way back). Pinned.</summary>
-    public const string HostsRulesLeft = "⚠️ The list is empty, but its old firewall rules are still there.";
+    /// <summary>
+    /// The hosts page's state line over an empty list whose rules are still there (2026-12-24, the user's ask: the way back). They can only block more, so
+    /// nothing is refused; with <paramref name="internet"/> on they may block that (2026-12-25). Pinned.
+    /// </summary>
+    public static string HostsRulesLeft(bool internet) =>
+        "⚠️ The list is empty, but its old firewall rules are still there" + (internet ? " and may block the internet." : ".");
 
-    /// <summary>Under <see cref="HostsRulesLeft"/>, where the page's remove button is. Pinned.</summary>
-    public const string HostsRemoveHint = "   Press r, then paste into an elevated PowerShell.";
+    /// <summary>Under <see cref="HostsRulesLeft"/>, where the page can remove them (2026-12-25). Pinned.</summary>
+    public const string HostsRemoveHint = "   Press r to remove them. Windows asks for an administrator.";
+
+    /// <summary>Under either line where the page can only copy the command. Pinned.</summary>
+    public const string HostsCopyHint = "   Press c, then paste into an elevated PowerShell.";
 
     /// <summary>The hosts page's state line while an entry can't be read. Pinned.</summary>
     public static string HostsUnreadableLine(string problem) => $"⚠️ {problem}, so the hosts network won't run commands.";
@@ -260,14 +278,42 @@ public static partial class ShellText
     /// <summary>After Esc over <see cref="HostsCommandMaking"/>. Pinned.</summary>
     public const string HostsCommandCanceled = "Canceled; nothing copied.";
 
+    /// <summary>The same when the command was being made to run it (2026-12-25). Pinned.</summary>
+    public const string HostsSetCanceled = "Canceled; nothing changed.";
+
+    /// <summary>While an administrator's PowerShell is asked for or runs (2026-12-25). Pinned.</summary>
+    public const string HostsPromptWaiting = "Waiting for the administrator prompt…";
+
+    /// <summary>The hint under <see cref="HostsPromptWaiting"/>: Esc can't take the prompt back. Pinned.</summary>
+    public const string HostsPromptWaitingKeys = "Esc = stop waiting";
+
+    /// <summary>After Esc over <see cref="HostsPromptWaiting"/>. Pinned.</summary>
+    public const string HostsPromptStillOpen = "The administrator prompt is still open; Yes there still changes the rules.";
+
+    /// <summary>After the administrator prompt was declined. Pinned.</summary>
+    public const string HostsPromptDeclined = "Not changed: the administrator prompt was declined.";
+
+    /// <summary>When the administrator's PowerShell couldn't be started. Pinned.</summary>
+    public static string HostsPromptNotStarted(string reason) => $"The administrator prompt couldn't be opened: {reason}. Press c to copy the command instead.";
+
+    /// <summary>When the command ran and failed: its window's text can't be read from here, so pasting it is how to see the error. Pinned.</summary>
+    public static string HostsPromptFailed(int exitCode) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The firewall command failed (exit code {exitCode}). To see why, press c and paste it into an elevated PowerShell.");
+
+    /// <summary>When the rules can't be taken out yet (<see cref="ShellContainer.RulesInUse"/>). Pinned.</summary>
+    public static string HostsRulesInUse(string reason) => $"The firewall rules can't be removed yet: {reason}.";
+
+    /// <summary>Why, while a command still runs in <c>hosts</c>'s container. Pinned.</summary>
+    public const string HostsRulesJobRunning = "an isolated command is still running, and the whole local network would be open to it";
+
     /// <summary>When the add command couldn't be made. Pinned.</summary>
     public static string HostsCommandFailed(string reason) => $"The firewall add command couldn't be made: {reason}.";
 
     /// <summary>Over the add or remove command when it is printed: no clipboard, or no pane. Pinned.</summary>
     public const string HostsCommandPrinted = "An administrator runs this in PowerShell:";
 
-    /// <summary>After a purge that left <c>hosts</c>'s firewall rules (2026-12-24, the user's ask): why they stay, and where the way back is. Pinned.</summary>
-    public const string PurgeRulesLeftNotice = "The firewall rules for Isolation hosts are still there, and still fit if you use the hosts network again. /shell isolation hosts copies the command that removes them.";
+    /// <summary>After a purge that left <c>hosts</c>'s firewall rules (2026-12-24, the user's ask; the page's key since 2026-12-25): why they stay, and where the way back is. Pinned.</summary>
+    public const string PurgeRulesLeftNotice = "The firewall rules for Isolation hosts are still there, and still fit if you use the hosts network again. Press r in /shell isolation hosts to remove them.";
 
     /// <summary>After a profile whose firewall rules are still there is deleted: the line that takes them out, on its own row. Pinned.</summary>
     public static string IsolationRulesLeftNotice(string command) => "The profile's isolation firewall rules are still there. An administrator can remove them with:\n" + command;
@@ -485,6 +531,6 @@ public static partial class ShellText
     }
 
     /// <summary>The log line naming a launch's isolation, once per prepared container.</summary>
-    public static string IsolationLogLine(string container, string folder, IsolationNetwork mode) =>
-        $"isolation: container {container}, working folder {folder}, network {IsolationNetworks.Name(mode)}";
+    public static string IsolationLogLine(string container, string folder, IsolationNetwork mode, bool hostsInternet = false) =>
+        $"isolation: container {container}, working folder {folder}, network {IsolationNetworks.Name(mode)}{(mode == IsolationNetwork.Hosts && hostsInternet ? " + internet" : "")}";
 }

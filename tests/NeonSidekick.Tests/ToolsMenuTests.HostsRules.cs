@@ -24,13 +24,13 @@ public partial class ToolsMenuTests
         var menuPane = new MenuPane(pane, keys);
         var settings = new SettingsMenu(new ConsoleWithInput(pane, keys), _settings, overriddenBy ?? (_ => null), new InputLine(pane, keys), new TranscriptRenderer(pane), _speech, menuPane, _ => FakeBrowserPath)
         {
-            IsolationRules = _ => rules(),
+            IsolationRules = (_, _) => rules(),
         };
         pane.Show();
         return (new ToolsMenu(Facts, _settings, settings, new TranscriptRenderer(pane), menuPane), settings, input);
     }
 
-    private static string HostsRow(string state) => ShellText.HostsValue(1, state);
+    private static string HostsRow(string state) => ShellText.HostsValue(1, false, state);
 
     [WindowsFact]
     public async Task TheHostsRow_NeverHoldsThePane_AndFillsInWhenTheAnswerLands()
@@ -145,6 +145,27 @@ public partial class ToolsMenuTests
         await menu.ShowAsync(CancellationToken.None, ReplyRun.Idle, SettingsField.ShellIsolationHosts);
 
         Assert.Contains(HostsRow(ShellText.FirewallShort(FirewallState.Unreadable)), Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>The internet switch changes what the rules must be (2026-12-25): a flip is a change to the list as far as the row's held answer goes.</summary>
+    [WindowsFact]
+    public void TheHostsRow_AFlippedSwitch_IsReadAgain()
+    {
+        int reads = 0;
+        var (_, settings, _) = HostsRowMenu(() =>
+        {
+            Interlocked.Increment(ref reads);
+            return FirewallState.Match;
+        });
+        void Read() => Assert.True(SpinWait.SpinUntil(() => !settings.ReadHostsRules(_settings.Current).CanBeCanceled, TimeSpan.FromSeconds(10)));
+
+        Read();
+        Read();
+        Assert.Equal(1, reads);
+        _settings.Update(d => d.ShellIsolationHostsInternet = true);
+        Read();
+        Assert.Equal(2, reads);
+        Assert.Equal("Isolation hosts: 1 host + internet · firewall rules match", settings.PlainRow(SettingsField.ShellIsolationHosts, _settings.Current));
     }
 
     /// <summary>The hosts page may have changed what the rules are: the row reads again when it is back, and a redraw alone never does.</summary>

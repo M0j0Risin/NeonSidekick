@@ -571,8 +571,8 @@ The tools most profiles use, and the pane's own options.
 | Police jurisdiction | What the police checks: outside and [trusted paths](TOOLS.md#shell), required for police; forbidden strings, the project file, database commands and admin commands each on or off. Project file off lets the model manage `NEON.md`/`AGENTS.md`/`CLAUDE.md`: the shell may name it and the file tools write it unasked. `/shell police project\|strings\|databases\|admin on\|off` sets one. | `all 5` |
 | Police forbidden | Strings the police refuses outright, ignoring case and spacing; an entry starting with a letter matches only at the start of a word. Checked only while *Police jurisdiction* has them on. A new profile starts with a list of harmful actions; `r` restores it, `/profile push policestrings` copies it. | the starter list |
 | Isolation | Runs the app's shell tools isolated, so a command can write only in the working directory and reach no local server or Docker. See [Shell isolation](#shell-isolation). | 🦋 unisolated |
-| Isolation network | What an isolated command may reach: 🧱 `none`, 🌍 `internet`, 🏡 `lan`, 🌉 `both` or 📇 `hosts` (only *Isolation hosts*; Windows only); `/shell isolation network <word>` sets it. Loopback and Docker stay closed, and Windows Firewall blocks incoming connections without asking. | `none` |
-| Isolation hosts | Windows only. The local machines and ports 📇 `hosts` opens: `192.168.1.20`, `192.168.1.20:5432` or `192.168.1.0/24:631`, then an optional note. After a change an administrator updates the firewall; see [Only the machines you list](#only-the-machines-you-list). A plain reset keeps the list. | none |
+| Isolation network | What an isolated command may reach: 🧱 `none`, 🌍 `internet`, 🏡 `lan`, 🌉 `both` or 📇 `hosts` (what *Isolation hosts* opens; Windows only); `/shell isolation network <word>` sets it. Loopback and Docker stay closed, and Windows Firewall blocks incoming connections without asking. | `none` |
+| Isolation hosts | Windows only. The local machines and ports 📇 `hosts` opens: `192.168.1.20`, `192.168.1.20:5432` or `192.168.1.0/24:631`, then an optional note. *Beyond this list* opens the internet as well. After a change press `a` to update the firewall ([how](#only-the-machines-you-list)). A plain reset keeps both. | none, `blocked` |
 | Isolation folders | Windows only. Folders an isolated command may read and run programs from, such as a toolchain in your user folder. Add one by pasting its path, `b` to browse, or `/shell isolation folders <folder>`. Credential folders are refused, and so is one only an administrator can change, until it is opened as [Tools](TOOLS.md) says. One that isn't there is skipped with a notice. | none |
 | Prefer native tools | Sends back a lone shell command one of the app's own tools covers, once a turn. | on |
 | Default shell | The shell when a call names none: `powershell` (pwsh if installed, else 5.1), `cmd` or `bash` (Git Bash). On a Mac: `zsh`, `bash` or `powershell`. | `powershell` (`zsh` on a Mac) |
@@ -627,18 +627,21 @@ The tools most profiles use, and the pane's own options.
 
 ##### Only the machines you list
 
-*Isolation network* 📇 `hosts` opens single machines on your local network and nothing else (Windows only).
+*Isolation network* 📇 `hosts` opens single machines on your local network and, if you want it, the internet (Windows only).
 
 1. Add them to *Isolation hosts*. A port means TCP; without one, everything on that address is open.
-2. Press `a` to copy the firewall add command and paste it into a PowerShell started as administrator. It sets Windows Firewall rules for the isolated shell alone.
-3. Set *Isolation network* to `hosts`.
+2. Choose *Beyond this list*: 🧱 `blocked` (nothing else, the default) or 🌍 `internet` (the internet too, but no other machine on your network).
+3. Press `a` and approve Windows' administrator prompt. It sets Windows Firewall rules for the isolated shell alone.
+4. Set *Isolation network* to `hosts`.
 
-* **Checked before every command:** if the rules don't match the list, or Windows Firewall isn't in charge (or is switched off for a network connection), the command isn't run. It never falls back to `lan`.
-* **After a change to the list,** copy and paste the command again. An empty list opens nothing and needs no rules.
-* **Local IPv4 addresses only:** no names, no internet sites, and never this PC or its Docker ports. Name lookups still work, so a command can still send a little out through one.
-* **A listed machine can still receive your files:** list only ones you trust.
+* **Checked before every command:** if the rules don't match the page, or Windows Firewall isn't in charge (or is switched off for a network connection), the command isn't run. It never falls back to `lan`.
+* **After any change on the page,** the switch included, press `a` again. An empty list needs no rules: it opens nothing, or only the internet.
+* **The prompt comes only from your key press.** Leaving the page never raises it, and the model can't. To run the command yourself, press `c` and paste it into a PowerShell started as administrator.
+* **Local IPv4 addresses only:** no names, and never this PC or its Docker ports. With `blocked`, name lookups still work, so a command can still send a little out through one.
+* **A listed machine can still receive your files:** list only ones you trust. With `internet`, what a command reads from one can also be sent out.
+* **The internet is IPv4 only here:** a site with no IPv4 address isn't reached. A machine on your network with a public IPv4 address counts as the internet.
 * **Its own package caches:** `hosts` keeps them apart from the other modes'. A purge clears both and leaves the firewall rules, which still fit afterwards.
-* **To take the rules out,** press `r` in *Isolation hosts* and paste the firewall remove command into a PowerShell started as administrator. While hosts are listed, `hosts` then runs nothing until you set the rules again.
+* **To take the rules out,** press `r` in *Isolation hosts* and approve the prompt. It is refused while an isolated command that uses them still runs. While hosts are listed, `hosts` then runs nothing until you set the rules again.
 
 #### Web
 

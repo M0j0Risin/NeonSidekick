@@ -454,6 +454,8 @@ public class ProfilesTests : IDisposable
             MonitorInputsSeen = ["ausaa34-uid4355/0f", "ausaa34-uid4355/11"],
             MonitorSetups = [new("desk", new("extend"), [new("ausaa34-uid4355", "XG27UQDMS", "0f")])],
             MonitorProfileSetup = "desk",
+            ShellIsolationHosts = ["192.168.1.20:5432 NAS"],
+            ShellIsolationHostsInternet = true,
             TtsOutput = !new AppSettingsData().TtsOutput,
             WorkingDirectory = @"C:\elsewhere",
             SessionRetentionDays = 0,   // keep forever (2026-12-06, review #2: the default 30 purged them after a reset)
@@ -488,7 +490,9 @@ public class ProfilesTests : IDisposable
         Assert.Equal("desk", Assert.Single(kept.MonitorSetups!).Name);   // this PC's saved monitor setups (2026-11-30); the profile's pick among them is a plain setting
         Assert.Null(kept.MonitorProfileSetup);
         Assert.Equal(0, kept.SessionRetentionDays);   // review #2
-        Assert.Equal(32, Profiles.ResetKeptSettings.Length);   // the isolation hosts 2026-12-24; the hosted providers' keys 2026-12-11; the LLM servers and the pending key 2026-12-09; the session retention 2026-12-06;   // the Hugging Face API key 2026-12-05, the monitors' input names and hidden inputs 2026-10-23, this PC's inputs later that day, the inputs seen 2026-10-27, the Brave API key 2026-11-07, the monitor setups 2026-11-30, the shell isolation read folders later that day
+        Assert.Equal(33, Profiles.ResetKeptSettings.Length);   // the isolation hosts 2026-12-24, their internet switch 2026-12-25; the hosted providers' keys 2026-12-11; the LLM servers and the pending key 2026-12-09; the session retention 2026-12-06;   // the Hugging Face API key 2026-12-05, the monitors' input names and hidden inputs 2026-10-23, this PC's inputs later that day, the inputs seen 2026-10-27, the Brave API key 2026-11-07, the monitor setups 2026-11-30, the shell isolation read folders later that day
+        Assert.True(kept.ShellIsolationHostsInternet);   // the hosts' switch, whose firewall rules were made with them (2026-12-25)
+        Assert.Contains(nameof(AppSettingsData.ShellIsolationHostsInternet), Profiles.ResetKeptSettings);
         Assert.Contains(nameof(AppSettingsData.ShellIsolationHosts), Profiles.ResetKeptSettings);   // this network's machines, and the firewall rules made for them (2026-12-24)
         Assert.Contains(nameof(AppSettingsData.ShellIsolationReadFolders), Profiles.ResetKeptSettings);   // this PC's paths, kept on a plain reset (2026-11-30); isolation itself goes back to off
         Assert.DoesNotContain(nameof(AppSettingsData.WebMetasearchEngines), Profiles.ResetKeptSettings);   // nothing hard to re-enter: a reset turns all five back on (2026-11-06, the user's call)

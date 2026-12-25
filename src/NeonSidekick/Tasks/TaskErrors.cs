@@ -7,7 +7,7 @@ public sealed record TaskErrorContext(string Computer, string? Task, bool Remote
 
 /// <summary>
 /// An HRESULT from the Task Scheduler as a sentence (2026-10-15, the admin-tools plan). Access denied is worded per target: locally a run or an
-/// end of a system task needs the app run as administrator (it never elevates itself); remotely the account needs rights there and UAC filters a
+/// end of a system task needs the app run as administrator (it never elevates itself for a task); remotely the account needs rights there and UAC filters a
 /// local administrator's network sign-in. A missing task (0x80070002) names <c>task_list</c>. Pure.
 /// </summary>
 public static class TaskErrors

@@ -2086,6 +2086,12 @@ internal sealed partial class ChatScreen
         _menu.IsolationRulesCommand = IsolationRulesCommandAsync;
         _menu.IsolationRulesRemoval = () => _shellContainer?.RulesRemoval(_settings.ProfileDirectory);
         _menu.CopyIsolationRules = CopyIsolationRules;
+        _menu.IsolationRulesInUse = () => _shellContainer?.RulesInUse(_settings.ProfileDirectory);
+        if (_shellContainer is { CanRunRules: true } rulesContainer)
+        {
+            _menu.RunIsolationRules = (command, removes) => rulesContainer.RunRulesAsync(_settings.ProfileDirectory, command, removes);   // 2026-12-25
+        }
+
         _menu.PurgeIsolation = (ask, ct) => PurgeIsolationAsync(ask, _flow, spinner: false, ct);
         // The mode buttons (2026-10-13, the user's ask): after the settings menu, whose rows save them; the saved words, read without the turn's warning; set through the rows' own save.
         _queueMenu = new QueueMenu(_queue, _flow, _menuPane, () => SavedQueueMode(_settings.Current), mode => _menu.SetQueueMode(mode), () => SavedQueueCancel(_settings.Current), mode => _menu.SetQueueCancelMode(mode), DropSentQueueLines, SentQueueLines, PendRefusal);

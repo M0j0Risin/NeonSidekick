@@ -8,7 +8,7 @@ public sealed record ServiceErrorContext(string Computer, string? Service, bool 
 /// <summary>
 /// A Win32 code from the Service Control Manager as a sentence (2026-10-15, the admin-tools plan, <c>EventLogErrors</c>' shape). Access denied
 /// (5) is worded per target: locally a change needs the app run as administrator, or a service whose permissions allow you (the app never
-/// elevates itself — that would be a process start); remotely the account needs rights there, and a local administrator's network sign-in is
+/// elevates itself for a service); remotely the account needs rights there, and a local administrator's network sign-in is
 /// filtered by UAC (remote restrictions). Pure.
 /// </summary>
 public static class ServiceErrors

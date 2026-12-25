@@ -278,9 +278,9 @@ internal sealed partial class SettingsMenu
     /// <paramref name="work"/> run as a task beside the pane: the spinner at once, and after <see cref="BusyGrace"/> a page saying what runs
     /// with <see cref="BusyKeys"/>. Esc (or a pane dismissed) cancels it and awaits it, unless it just finished: then its result stands.
     /// Without the pane, or with no keyboard to read, it only awaits. (Done, the result); not Done when cancelled. Under <paramref name="title"/>; the
-    /// ComfyUI pages' own until 2026-12-24, when the hosts page's copy took it up.
+    /// ComfyUI pages' own until 2026-12-24, when the hosts page's copy took it up. <paramref name="keys"/> is the hint where Esc only stops waiting.
     /// </summary>
-    private async Task<(bool Done, T Value)> BusyAsync<T>(string title, string label, Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
+    private async Task<(bool Done, T Value)> BusyAsync<T>(string title, string label, Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken, string keys = BusyKeys)
     {
         using var run = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var busy = _transcript.BeginBusy(label);
@@ -290,7 +290,7 @@ internal sealed partial class SettingsMenu
             if (_pane.Enabled && await Task.WhenAny(task, Task.Delay(BusyGrace, CancellationToken.None)).ConfigureAwait(false) != task)
             {
                 using var stale = FiresWhenDone(task);
-                var page = new MenuPage(title, [Markup.Escape(label)], BusyKeys);
+                var page = new MenuPage(title, [Markup.Escape(label)], keys);
                 while (!task.IsCompleted)
                 {
                     var pick = await _pane.PickAsync(page, 0, cancellationToken, stale: stale.Token).ConfigureAwait(false);

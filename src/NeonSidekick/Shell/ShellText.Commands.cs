@@ -408,9 +408,13 @@ public static partial class ShellText
     /// <summary>The row of the container the mode in use isn't using (2026-12-24: <c>hosts</c> has its own); a purge takes it too.</summary>
     public const string OtherContainerLabel = "🪣 Other";
 
-    /// <summary><c>(none)</c>, <c>1 host</c>, <c>3 hosts</c>, and the firewall's state when it's asked for. Pinned.</summary>
-    public static string HostsValue(int count, string? state) =>
-        (count == 0 ? App.SettingsMenu.EmptyListLabel : Count(count) + (count == 1 ? " host" : " hosts")) + (state is null || count == 0 ? "" : Separator + state);
+    /// <summary>
+    /// <c>(none)</c>, <c>1 host</c>, <c>3 hosts</c>, with the internet <c>3 hosts + internet</c> or <c>internet only</c> (2026-12-25), and the firewall's
+    /// state when it's asked for. Pinned.
+    /// </summary>
+    public static string HostsValue(int count, bool internet, string? state) =>
+        (count == 0 ? internet ? "internet only" : App.SettingsMenu.EmptyListLabel : Count(count) + (count == 1 ? " host" : " hosts") + (internet ? " + internet" : ""))
+        + (state is null || count == 0 ? "" : Separator + state);
 
     /// <summary>The Mac's one status row. No glyph: it wasn't in the user's list (2026-12-04).</summary>
     public const string SeatbeltLabel = "Seatbelt";
@@ -636,7 +640,10 @@ public static partial class ShellText
 
     /// <summary>The isolation line while Windows Firewall doesn't hold <c>hosts</c> to its hosts, and what helps (2026-12-25, the review's #4). Pinned.</summary>
     public static string CheckFirewallRefused(FirewallState state) =>
-        FirewallReason(state) + (state == FirewallState.RulesDiffer ? "; /shell isolation hosts copies the command that sets them" : "");
+        FirewallReason(state) + (state == FirewallState.RulesDiffer ? "; set them in /shell isolation hosts" : "");
+
+    /// <summary>The isolation line while a prompt to remove <c>hosts</c>'s rules is open (2026-12-25). Pinned.</summary>
+    public const string CheckRulesGoing = "the administrator prompt that removes the firewall rules is still open; answer it first";
 
     /// <summary>The spinner while <c>/shell check</c> reads the firewall's rules. Pinned.</summary>
     public const string CheckingFirewallLabel = "checking Windows Firewall";

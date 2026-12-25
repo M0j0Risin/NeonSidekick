@@ -50,8 +50,8 @@ public interface IFirewallSystem
 /// </summary>
 public static class FirewallRules
 {
-    /// <summary>The state for <paramref name="hosts"/> and the container <paramref name="containerId"/>; no container yet (or no reader) has no rules either.</summary>
-    public static FirewallState Check(IFirewallSystem? system, string? containerId, string? sid, IReadOnlyList<IsolationHost> hosts)
+    /// <summary>The state for <paramref name="hosts"/>, with <paramref name="internet"/> or without, and the container <paramref name="containerId"/>; no container yet (or no reader) has no rules either.</summary>
+    public static FirewallState Check(IFirewallSystem? system, string? containerId, string? sid, IReadOnlyList<IsolationHost> hosts, bool internet)
     {
         ArgumentNullException.ThrowIfNull(hosts);
         if (system is null)
@@ -64,7 +64,7 @@ public static class FirewallRules
             return why;
         }
 
-        return containerId is not null && sid is not null && system.Rules() is { } rules && Matches(rules, containerId, sid, hosts)
+        return containerId is not null && sid is not null && system.Rules() is { } rules && Matches(rules, containerId, sid, hosts, internet)
             ? FirewallState.Match
             : FirewallState.RulesDiffer;
     }
@@ -73,7 +73,7 @@ public static class FirewallRules
     public static bool AnyOf(IReadOnlyList<string>? rules, string containerId) => rules is not null && InGroup(rules, containerId).Any();
 
     /// <summary>Whether the group's rules are exactly the wanted ones: each once, in any order and spelling.</summary>
-    internal static bool Matches(IReadOnlyList<string> rules, string containerId, string sid, IReadOnlyList<IsolationHost> hosts)
+    internal static bool Matches(IReadOnlyList<string> rules, string containerId, string sid, IReadOnlyList<IsolationHost> hosts, bool internet)
     {
         var found = new List<string>();
         foreach (string text in InGroup(rules, containerId))
@@ -86,7 +86,7 @@ public static class FirewallRules
             found.Add(rule.Key);
         }
 
-        return found.Order(StringComparer.Ordinal).SequenceEqual(IsolationHosts.RulesFor(hosts).Select(rule => rule.Key).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        return found.Order(StringComparer.Ordinal).SequenceEqual(IsolationHosts.RulesFor(hosts, internet).Select(rule => rule.Key).Order(StringComparer.Ordinal), StringComparer.Ordinal);
     }
 
     private static IEnumerable<string> InGroup(IReadOnlyList<string> rules, string containerId)

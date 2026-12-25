@@ -275,15 +275,17 @@ public sealed class ShellCommandsTests : IDisposable
     {
         var firewall = new FakeFirewallSystem();
         var system = new FakeShellContainerSystem(Path.Combine(_base, "packages"));
-        using var container = new ShellContainer(system, new ShellContainerOptions { Self = () => (1, 1), IsAlive = (_, _) => true, LiveJobs = _ => 0, TerminateJobs = _ => 0, Firewall = firewall });
+        var elevated = new FakeElevatedPowerShell();
+        using var container = new ShellContainer(system, new ShellContainerOptions { Self = () => (1, 1), IsAlive = (_, _) => true, LiveJobs = _ => 0, TerminateJobs = _ => 0, Firewall = firewall, Elevated = elevated });
         string work = Path.Combine(_base, "work");
         string profile = Path.Combine(_base, "profile");
         Directory.CreateDirectory(work);
         Directory.CreateDirectory(Path.Combine(profile, "configs"));
         var host = WindowsHost with { Volume = _ => ShellVolume.Local, Access = _ => new ShellFolderAccess(AppPackagesRead: true, CanChangePermissions: true), UserFolder = Path.Combine(_base, "user"), AppHome = () => Path.Combine(_base, "user", ".neonsidekick"), InstallFolder = () => Path.Combine(_base, "install") };
+        bool internet = false;
         async Task<ShellReport> Of(string policy, params string[] hosts)
         {
-            var settings = new AppSettingsData { ShellCommandPolicy = policy, ShellIsolation = true, ShellIsolationNetwork = IsolationNetworks.HostsWord, ShellIsolationHosts = [.. hosts] };
+            var settings = new AppSettingsData { ShellCommandPolicy = policy, ShellIsolation = true, ShellIsolationNetwork = IsolationNetworks.HostsWord, ShellIsolationHosts = [.. hosts], ShellIsolationHostsInternet = internet };
             var files = new WorkingDirectory(() => work, TimeProvider.System) { ProfileDirectory = () => profile };
             var inputs = Inputs(host, settings) with { Files = files, Container = container, ProfileDirectory = profile, Interpreters = new Interpreters(_ => Path.Combine(Environment.SystemDirectory, "cmd.exe")) };
             var (report, error) = await ShellReports.CheckAsync(inputs, "--shell cmd dir", NoShellSpinner.Instance, CancellationToken.None);
@@ -302,10 +304,21 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(reads, firewall.Reads);
 
         var list = IsolationHosts.Read(["192.168.1.1"]).Hosts;
-        Assert.Null(container.RulesCommand(profile, list, CancellationToken.None).Error);
+        Assert.Null(container.RulesCommand(profile, list, false, CancellationToken.None).Error);
         string id = ShellContainer.Read(profile, forHosts: true).ContainerId!;
         firewall.Apply(id, system.SidOf(ShellContainer.NamePrefix + id), list);
         Assert.Contains(ShellText.OutcomeRuns, (await Of("yolo", "192.168.1.1")).HeadingPlain);
+        // Beyond this list (2026-12-25): the switch wants other rules, and an open prompt to remove them refuses as a start would.
+        internet = true;
+        Assert.Contains(ShellText.CheckFirewallRefused(FirewallState.RulesDiffer), Plain(await Of("yolo", "192.168.1.1")), StringComparison.Ordinal);
+        firewall.Apply(id, system.SidOf(ShellContainer.NamePrefix + id), list, internet: true);
+        Assert.Contains(ShellText.OutcomeRuns, (await Of("yolo", "192.168.1.1")).HeadingPlain);
+        var open = new TaskCompletionSource<ElevatedRun>();
+        elevated.Answer = _ => open.Task;
+        var removing = container.RunRulesAsync(profile, "x", removes: true);
+        Assert.Contains(ShellText.CheckRulesGoing, Plain(await Of("yolo", "192.168.1.1")), StringComparison.Ordinal);
+        open.SetResult(new ElevatedRun(ElevatedOutcome.Declined));
+        await removing;
         Assert.Empty(system.Grants);   // a dry run grants nothing
     }
 
@@ -657,7 +670,7 @@ public sealed class ShellCommandsTests : IDisposable
     [Fact]
     public void Doctor_Build_TheHosts_AreTheSecondRow()
     {
-        string state = ShellText.HostsValue(3, ShellText.FirewallShort(FirewallState.RulesDiffer));
+        string state = ShellText.HostsValue(3, false, ShellText.FirewallShort(FirewallState.RulesDiffer));
         var lines = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.Hosts,
             Status(), "1 MB", null, null, [new ShellDoctorTool("powershell", null)], null, null, Hosts: state)).Lines;
 
@@ -665,7 +678,8 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(ShellText.ReportMargin + "🫧 Isolated    📇", lines[0].Plain);
         Assert.Equal(ShellText.ReportMargin + "📇 Hosts       " + state, lines[1].Plain);
         Assert.StartsWith(ShellText.ReportMargin + ShellText.ContainerLabel, lines[2].Plain, StringComparison.Ordinal);
-        Assert.Equal(("(none)", "1 host"), (ShellText.HostsValue(0, "x"), ShellText.HostsValue(1, null)));
+        Assert.Equal(("(none)", "1 host"), (ShellText.HostsValue(0, false, "x"), ShellText.HostsValue(1, false, null)));
+        Assert.Equal(("internet only", "2 hosts + internet · x"), (ShellText.HostsValue(0, true, "x"), ShellText.HostsValue(2, true, "x")));   // 2026-12-25
     }
 
     /// <summary>The container of the modes not in use is a line of its own (2026-12-24), and either one can be purged while no other copy holds one.</summary>

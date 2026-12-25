@@ -3515,7 +3515,7 @@ internal sealed partial class SettingsMenu
             SettingsField.ShellPreferNative => OnOff(data.ShellPreferNative),
             SettingsField.ShellIsolation => Shell.ShellText.IsolationState(data.ShellIsolation),   // 2026-12-04: isolated or unisolated, not on or off
             SettingsField.ShellIsolationNetwork => data.ShellIsolationNetwork,
-            SettingsField.ShellIsolationHosts => Shell.ShellText.HostsValue(data.ShellIsolationHosts.Count, null),   // the rules' state is LiveLabel's
+            SettingsField.ShellIsolationHosts => Shell.ShellText.HostsValue(data.ShellIsolationHosts.Count, data.ShellIsolationHostsInternet, null),   // the rules' state is LiveLabel's
             SettingsField.ShellIsolationReadFolders => Folders(data.ShellIsolationReadFolders.Count),
             SettingsField.ShellDefault => data.ShellDefault,
             SettingsField.ShellTimeoutSeconds => SecondsValue(data.ShellTimeoutSeconds),
@@ -4603,35 +4603,48 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public const string AddIsolationHostNote = "type an address, address:port or a range, then a note:\n192.168.1.20:5432 Postgres\n192.168.1.0/24:631 printers";
 
+    /// <summary>The hosts page's first row (2026-12-25, the user's pick of its name): whether <c>hosts</c> reaches the internet too. Pinned.</summary>
+    public const string HostsBeyondRow = "Beyond this list";
+
+    /// <summary>What <see cref="HostsBeyondRow"/> says, the glyphs the isolation network picker's own. Pinned.</summary>
+    public static string HostsBeyondValue(bool internet) =>
+        internet ? Shell.IsolationNetworks.InternetGlyph + " internet" : Shell.IsolationNetworks.NoneGlyph + " blocked";
+
+    /// <summary>Under <see cref="HostsBeyondRow"/>, a line a row. Pinned.</summary>
+    public static string HostsBeyondNote(bool internet) => HostsBeyondRow + "\n" + (internet
+        ? "isolated commands also reach the internet, but no other machine on your network\nwhat they read from a listed host can be sent out"
+        : "isolated commands reach the listed hosts and nothing else");
+
+    /// <summary>The notice after a flip. Pinned.</summary>
+    public static string HostsBeyondNotice(bool internet) => FieldName(SettingsField.ShellIsolationHosts) + ": beyond this list, " + HostsBeyondValue(internet);
+
     /// <summary>
-    /// The title row's button that copies the command an administrator runs to set the rules. "add" and <c>a</c> (2026-12-24, the user's call; "admin"
-    /// and <c>c</c> until then) since <see cref="HostsRemoveButton"/> copies one too. Pinned.
+    /// The title row's button that sets the rules through Windows' administrator prompt (2026-12-25, the user's ask; it copied the command to paste until
+    /// then, which <see cref="HostsCopyButton"/> still does). Pinned.
     /// </summary>
-    public const string HostsCopyButton = "⧉ copy firewall add";   // its and r's words: the user's, 2026-12-24
+    public const string HostsSetButton = "set firewall rules";
 
-    /// <summary>The key that presses <see cref="HostsCopyButton"/>.</summary>
-    public const char HostsCopyKey = 'a';
+    /// <summary>The key that presses <see cref="HostsSetButton"/>.</summary>
+    public const char HostsSetKey = 'a';
 
-    /// <summary>The button that copies the command taking the rules out (2026-12-24, the user's ask: the way back), only while there are any. Pinned.</summary>
-    public const string HostsRemoveButton = "⧉ copy firewall remove";
+    /// <summary>The button that removes the rules the same way (2026-12-24, the user's ask: the way back), only while there are any. Pinned.</summary>
+    public const string HostsRemoveButton = "remove firewall rules";
 
     /// <summary>The key that presses <see cref="HostsRemoveButton"/>.</summary>
     public const char HostsRemoveKey = 'r';
 
-    /// <summary>The hosts list's hint where <see cref="HostsCopyButton"/> is alone. Pinned.</summary>
-    public const string HostsCopyKeys = "Enter = add or edit · Del = remove · a = copy firewall add · Esc = back";
+    /// <summary>The button that copies the command instead: the one that sets the rules, or over an empty list the one that removes them. Pinned.</summary>
+    public const string HostsCopyButton = "⧉ copy command";
 
-    /// <summary>The hosts list's hint with both buttons. Pinned.</summary>
-    public const string HostsBothKeys = "Enter = add or edit · Del = remove · a = copy firewall add · r = copy firewall remove · Esc = back";
+    /// <summary>The key that presses <see cref="HostsCopyButton"/>.</summary>
+    public const char HostsCopyKey = 'c';
 
-    /// <summary>The hosts list's hint where <see cref="HostsRemoveButton"/> is alone: an empty list, or one that can't be read. Pinned.</summary>
-    public const string HostsRemoveKeys = "Enter = add or edit · Del = remove · r = copy firewall remove · Esc = back";
-
-    /// <summary>The hosts list's hint with neither. Pinned.</summary>
-    public const string HostsKeys = "Enter = add or edit · Del = remove · Esc = back";
+    /// <summary>The hosts list's hint with the keys that are there. Pinned.</summary>
+    public static string HostsKeys(bool sets, bool removes, bool copies) =>
+        "Enter = add, edit or switch · Del = remove" + (sets ? " · a = set rules" : "") + (removes ? " · r = remove rules" : "") + (copies ? " · c = copy command" : "") + " · Esc = back";
 
     /// <summary>Without the pane there is no Del: an entry edited to nothing is removed after the question. Pinned.</summary>
-    public const string HostsPromptKeys = "Enter = add or edit, an empty line removes · Esc = back";
+    public const string HostsPromptKeys = "Enter = add, edit or switch, an empty line removes · Esc = back";
 
     /// <summary>The row's state while an entry can't be read. Pinned.</summary>
     public const string HostsUnreadableShort = "an entry can't be read";
@@ -10174,11 +10187,11 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public Func<Task<Shell.ShellIsolationView>>? OpenIsolationView { get; set; }
 
-    /// <summary>Whether the firewall's rules match a hosts list (2026-12-24, the screen's: its container's); null draws no state (tests, headless).</summary>
-    public Func<IReadOnlyList<Shell.IsolationHost>, Shell.FirewallState>? IsolationRules { get; set; }
+    /// <summary>Whether the firewall's rules match a hosts list, the internet with it or not (2026-12-24, the screen's: its container's); null draws no state (tests, headless).</summary>
+    public Func<IReadOnlyList<Shell.IsolationHost>, bool, Shell.FirewallState>? IsolationRules { get; set; }
 
     /// <summary>The add command for a hosts list (2026-12-24, the screen's: its container's), or why it couldn't be made; slow, and ended by its token.</summary>
-    public Func<IReadOnlyList<Shell.IsolationHost>, CancellationToken, Task<(string? Command, string? Error)>>? IsolationRulesCommand { get; set; }
+    public Func<IReadOnlyList<Shell.IsolationHost>, bool, CancellationToken, Task<(string? Command, string? Error)>>? IsolationRulesCommand { get; set; }
 
     /// <summary>The command that takes the hosts' firewall rules out (2026-12-24, the screen's: its container's), or null when there are none.</summary>
     public Func<string?>? IsolationRulesRemoval { get; set; }
@@ -10188,6 +10201,15 @@ internal sealed partial class SettingsMenu
     /// gave to the clipboard, or printed when it can't be.
     /// </summary>
     public Action<string?, string?, bool>? CopyIsolationRules { get; set; }
+
+    /// <summary>Why the hosts' firewall rules can't be taken out now, as a clause, or null (2026-12-25, the screen's: its container's); reads a file.</summary>
+    public Func<string?>? IsolationRulesInUse { get; set; }
+
+    /// <summary>
+    /// Runs one of the rules' commands as administrator, Windows asking first, true for the one that removes them (2026-12-25, the screen's: its
+    /// container's); the task ends when it has. Null where nothing can ask: the page then only copies.
+    /// </summary>
+    public Func<string, bool, Task<Shell.ElevatedRun>>? RunIsolationRules { get; set; }
 
     /// <summary>
     /// The purge the isolation page's button runs (2026-12-01, the screen's, shared with <c>/shell isolation purge</c>): asks through the
@@ -11795,30 +11817,44 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The hosts list <c>hosts</c> opens (2026-12-24, the user's ask and mockup), the read folders' shape with an edit: Enter on a host opens the typed
-    /// slot on it, Del removes it after a yes. Over the list, whether the firewall holds the shell to it, read again after every key that did something,
+    /// slot on it, Del removes it after a yes. Its first row (2026-12-25, the user's pick) is whether the internet is open beyond the list, flipped by
+    /// Enter. Over the list, whether the firewall holds the shell to it, read again after every key that did something,
     /// so coming back to it after the add command ran shows it done; a read slower than <see cref="BusyGrace"/> never holds the page, which says it is
-    /// checking and draws the answer when it lands. And the button that copies that command (<see cref="CopyHostsRulesAsync"/>), and while the firewall
-    /// holds any of its rules the one that copies the command taking them out (later that day, the user's ask). It
+    /// checking and draws the answer when it lands. The keys that set the rules (<see cref="SetHostsRulesAsync"/>) and, while the firewall holds any,
+    /// remove them (<see cref="RemoveHostsRulesAsync"/>), each through Windows' administrator prompt since 2026-12-25: only those keys ever raise it,
+    /// never a change to the list, never leaving. And the one that copies the command instead. It
     /// shows whatever mode is saved, so the list and its rules can be ready before <c>hosts</c> is switched to; an empty list needs no rules, so its
     /// line and button say only that old ones are left. An entry that can't be read (a hand edit) stays in the list, its footer saying why, to edit or remove. True when anything changed.
     /// </summary>
     internal async Task<bool> EditIsolationHostsAsync(CancellationToken cancellationToken)
     {
         bool changed = false;
-        int cursor = 0;
+        const int SwitchItem = 0, AddItem = 1, FirstHost = 2;
+        int cursor = SwitchItem;
         string title = QualifiedName(SettingsField.ShellIsolationHosts);
-        string? printed = null;   // without the pane: the list whose state was said last
+        string? printed = null;   // without the pane: the list and switch whose state was said last
         Task<HostsPageRead>? read = null;
         bool refreshed = false;   // the page back for its own read's answer: that one, never another
         ForgetHostsRules();   // the row behind this page reads again when it is back
+        if (_rulesPrompt is { IsCompleted: true })
+        {
+            _rulesPrompt = null;   // it ended after its page closed: the rules say how, and its words are old by now
+        }
+
         while (true)
         {
+            if (await SayRulesPromptEndedAsync().ConfigureAwait(false))
+            {
+                refreshed = false;   // the rules may have changed: read again
+            }
+
+            bool internet = _settings.Current.ShellIsolationHostsInternet;
             var saved = _settings.Current.ShellIsolationHosts.ToList();
-            var parsed = saved.Select(entry => Shell.IsolationHosts.Parse(entry)).ToList();
+            var parsed = saved.Select(text => Shell.IsolationHosts.Parse(text)).ToList();
             var (hosts, problem) = Shell.IsolationHosts.Read(saved);
             if (!refreshed)
             {
-                read = (hosts.Count > 0 && IsolationRules is not null) || IsolationRulesRemoval is not null ? Task.Run(() => ReadHostsPage(hosts), CancellationToken.None) : null;
+                read = (hosts.Count > 0 && IsolationRules is not null) || IsolationRulesRemoval is not null ? Task.Run(() => ReadHostsPage(hosts, internet), CancellationToken.None) : null;
             }
 
             refreshed = false;
@@ -11830,34 +11866,39 @@ internal sealed partial class SettingsMenu
 
             bool checking = read is { IsCompleted: false };
             var (state, removal) = read is null || checking ? default : await read.ConfigureAwait(false);
-            bool copies = state is not null && CopyIsolationRules is not null && _pane.Enabled;
-            bool removes = removal is not null && CopyIsolationRules is not null && _pane.Enabled;
+            bool runs = RunIsolationRules is not null && _pane.Enabled;
+            bool sets = runs && state is not null && IsolationRulesCommand is not null;
+            bool removes = runs && removal is not null;
+            bool copies = CopyIsolationRules is not null && _pane.Enabled && (state is not null || removal is not null);
+            bool left = problem is null && hosts.Count == 0 && removal is not null;
             string? said = problem is not null ? Shell.ShellText.HostsUnreadableLine(problem)
-                : hosts.Count == 0 ? removal is null ? null : Shell.ShellText.HostsRulesLeft
+                : hosts.Count == 0 ? left ? Shell.ShellText.HostsRulesLeft(internet) : null
                 : checking ? Shell.ShellText.HostsRulesChecking
                 : state is not { } known ? null
                 : known == Shell.FirewallState.Match ? Shell.ShellText.HostsRulesMatch
                 : Shell.ShellText.HostsRulesTrouble(known);
-            string? hint = copies && state == Shell.FirewallState.RulesDiffer ? Shell.ShellText.HostsCopyHint
-                : removes && said == Shell.ShellText.HostsRulesLeft ? Shell.ShellText.HostsRemoveHint : null;
-            if (!_pane.Enabled && said is not null && printed != string.Join('\n', saved))
+            string? hint = state == Shell.FirewallState.RulesDiffer ? sets ? Shell.ShellText.HostsSetHint : copies ? Shell.ShellText.HostsCopyHint : null
+                : left ? removes ? Shell.ShellText.HostsRemoveHint : copies ? Shell.ShellText.HostsCopyHint : null
+                : null;
+            string shown = HostsKey(_settings.Current);
+            if (!_pane.Enabled && said is not null && printed != shown)
             {
-                printed = string.Join('\n', saved);
+                printed = shown;
                 Flow.Notice(said);
                 if (state == Shell.FirewallState.RulesDiffer)
                 {
-                    await CopyHostsRulesAsync(hosts, cancellationToken).ConfigureAwait(false);   // no button without the pane: the command itself
+                    await CopyHostsRulesAsync(hosts, internet, cancellationToken).ConfigureAwait(false);   // no button without the pane: the command itself
                 }
-                else if (said == Shell.ShellText.HostsRulesLeft)
+                else if (left)
                 {
-                    CopyIsolationRules?.Invoke(removal, null, true);
+                    await CopyHostsRemovalAsync(removal!).ConfigureAwait(false);
                 }
             }
 
             List<MenuButton> buttons = [];
-            if (copies)
+            if (sets)
             {
-                buttons.Add(new MenuButton(HostsCopyButton, HostsCopyKey));
+                buttons.Add(new MenuButton(HostsSetButton, HostsSetKey));
             }
 
             if (removes)
@@ -11865,12 +11906,17 @@ internal sealed partial class SettingsMenu
                 buttons.Add(new MenuButton(HostsRemoveButton, HostsRemoveKey));
             }
 
+            if (copies)
+            {
+                buttons.Add(new MenuButton(HostsCopyButton, HostsCopyKey));
+            }
+
             int column = Math.Max(HostNoteColumn, parsed.Select(p => p.Host is { } host ? host.Target.Length + 2 : 0).DefaultIfEmpty(0).Max());
-            var ruled = RuledRows.Of([[Markup.Escape(AddHostRow)],
-                [.. saved.Select((entry, i) => parsed[i].Host is { } host
+            var ruled = RuledRows.Of([[Markup.Escape(HostsBeyondRow.PadRight(column) + HostsBeyondValue(internet))], [Markup.Escape(AddHostRow)],
+                [.. saved.Select((text, i) => parsed[i].Host is { } host
                     ? Markup.Escape(host.Note.Length == 0 ? host.Target : host.Target.PadRight(column)) + (host.Note.Length == 0 ? "" : Theme.DimMarkup(host.Note))
-                    : Theme.ColorMarkup(Theme.Warn, "⚠️ " + entry))]]);
-            var page = new MenuPage(Crumb(title), ruled.Rows, !_pane.Enabled ? HostsPromptKeys : copies ? removes ? HostsBothKeys : HostsCopyKeys : removes ? HostsRemoveKeys : HostsKeys)
+                    : Theme.ColorMarkup(Theme.Warn, "⚠️ " + text))]]);
+            var page = new MenuPage(Crumb(title), ruled.Rows, _pane.Enabled ? HostsKeys(sets, removes, copies) : HostsPromptKeys)
             {
                 Caption = hint is null ? said : said + "\n" + hint,
                 CaptionKeepLines = true,
@@ -11879,13 +11925,17 @@ internal sealed partial class SettingsMenu
                 Headings = ruled.Headings,
                 Footer = (_, row) =>
                 {
-                    int at = ruled.ItemOf(row) - 1;
+                    int item = ruled.ItemOf(row);
+                    int at = item - FirstHost;
                     return at >= 0 && at < saved.Count
                         ? parsed[at].Host is { } host ? new MenuFooter(host.Target, HostNote(host)) : new MenuFooter(saved[at], parsed[at].Error!)
-                        : at == -1 ? new MenuFooter(AddIsolationHostNote) { KeepLines = true } : null;
+                        : item == SwitchItem ? new MenuFooter(HostsBeyondNote(internet)) { KeepLines = true }
+                        : item == AddItem ? new MenuFooter(AddIsolationHostNote) { KeepLines = true } : null;
                 },
             };
-            using var landed = checking ? FiresWhenDone(read!) : null;
+            // The page comes back by itself when its slow read lands, or when a prompt left open ends (2026-12-25).
+            Task[] awaited = [.. checking ? [read!] : Array.Empty<Task>(), .. _rulesPrompt is { } open ? [open] : Array.Empty<Task>()];
+            using var landed = awaited.Length > 0 ? FiresWhenDone(Task.WhenAny(awaited)) : null;
             if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken, buttons.Count > 0 ? buttons : null, landed?.Token ?? default).ConfigureAwait(false) is not { } pick)
             {
                 return changed;
@@ -11902,25 +11952,41 @@ internal sealed partial class SettingsMenu
             if (pick.Button >= 0)
             {
                 cursor = Math.Max(0, index);
-                if (buttons[pick.Button].Key == HostsRemoveKey)
+                switch (buttons[pick.Button].Key)
                 {
-                    CopyIsolationRules!(removal, null, true);
-                }
-                else
-                {
-                    await CopyHostsRulesAsync(hosts, cancellationToken).ConfigureAwait(false);
+                    case HostsSetKey:
+                        await SetHostsRulesAsync(hosts, internet, cancellationToken).ConfigureAwait(false);
+                        break;
+                    case HostsRemoveKey:
+                        await RemoveHostsRulesAsync(removal!, cancellationToken).ConfigureAwait(false);
+                        break;
+                    case HostsCopyKey when state is null:
+                        await CopyHostsRemovalAsync(removal!).ConfigureAwait(false);
+                        break;
+                    default:
+                        await CopyHostsRulesAsync(hosts, internet, cancellationToken).ConfigureAwait(false);
+                        break;
                 }
 
                 continue;
             }
 
             cursor = Math.Max(0, index);
-            if (index < 0 || (pick.Remove && index == 0))
+            if (index < 0 || (pick.Remove && index < FirstHost))
             {
                 continue;
             }
 
-            string? old = index > 0 ? saved[index - 1] : null;
+            if (index == SwitchItem)
+            {
+                _settings.Update(d => d.ShellIsolationHostsInternet = !internet);
+                Sink.Notice(HostsBeyondNotice(!internet));
+                changed = true;
+                continue;
+            }
+
+            int entry = index - FirstHost;   // -1 on the add row
+            string? old = entry >= 0 ? saved[entry] : null;
             string typed = "";
             if (!pick.Remove)
             {
@@ -11947,7 +12013,7 @@ internal sealed partial class SettingsMenu
 
             if (typed.Length == 0)
             {
-                var going = parsed[index - 1].Host;
+                var going = parsed[entry].Host;
                 var removing = new MenuPage(RemoveHostQuestion(going?.Target ?? old!, going?.Note ?? ""), ConfirmRows, ConfirmKeys) { Hotkeys = ConfirmHotkeys };
                 if (await PickAsync(removing, 0, cancellationToken).ConfigureAwait(false) != 1)
                 {
@@ -11955,10 +12021,10 @@ internal sealed partial class SettingsMenu
                     continue;
                 }
 
-                saved.RemoveAt(index - 1);
+                saved.RemoveAt(entry);
                 _settings.Update(d => d.ShellIsolationHosts = [.. saved]);
                 Sink.Notice(HostRemovedNotice(going?.Target ?? old!));
-                cursor = Math.Min(index, saved.Count);
+                cursor = Math.Min(index, saved.Count + AddItem);
                 changed = true;
                 continue;
             }
@@ -11966,7 +12032,7 @@ internal sealed partial class SettingsMenu
             // This PC's own addresses count for a new target only (2026-12-25, the review's #19): the router can give a listed address to this PC, and
             // its note must still change.
             var (added, error) = Shell.IsolationHosts.Parse(typed);
-            if (added is not null && (old is null || added.Target != parsed[index - 1].Host?.Target))
+            if (added is not null && (old is null || added.Target != parsed[entry].Host?.Target))
             {
                 (added, error) = Shell.IsolationHosts.Parse(typed, OwnAddresses());
             }
@@ -11978,7 +12044,7 @@ internal sealed partial class SettingsMenu
             }
 
             // The same address and port is one entry whatever its note says; the one being edited is itself, so a note can change alone.
-            if (parsed.Where((_, i) => i != index - 1).Any(p => p.Host?.Target == added.Target))
+            if (parsed.Where((_, i) => i != entry).Any(p => p.Host?.Target == added.Target))
             {
                 Sink.Notice(HostDuplicateNotice(added.Target));
                 continue;
@@ -11992,11 +12058,11 @@ internal sealed partial class SettingsMenu
             if (old is null)
             {
                 saved.Add(added.Saved);
-                cursor = saved.Count;
+                cursor = saved.Count + AddItem;
             }
             else
             {
-                saved[index - 1] = added.Saved;
+                saved[entry] = added.Saved;
             }
 
             _settings.Update(d => d.ShellIsolationHosts = [.. saved]);

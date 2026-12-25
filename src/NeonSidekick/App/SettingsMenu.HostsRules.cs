@@ -53,7 +53,8 @@ internal sealed partial class SettingsMenu
         if (_hostsRules is not { } held || held.Key != key)
         {
             var read = held = _hostsRules = new HostsRulesRead(key);
-            _ = Task.Run(() => read.Land(HostsRulesState(hosts)));
+            bool internet = saved.ShellIsolationHostsInternet;
+            _ = Task.Run(() => read.Land(HostsRulesState(hosts, internet)));
         }
 
         return held.Landing;
@@ -87,7 +88,7 @@ internal sealed partial class SettingsMenu
             return HostsUnreadableShort;
         }
 
-        var state = _hostsRules is { } held && held.Key == HostsKey(saved) ? held.State : HostsRulesState(hosts);
+        var state = _hostsRules is { } held && held.Key == HostsKey(saved) ? held.State : HostsRulesState(hosts, saved.ShellIsolationHostsInternet);
         return state is { } known ? Shell.ShellText.FirewallShort(known) : Shell.ShellText.FirewallChecking;
     }
 
@@ -95,14 +96,15 @@ internal sealed partial class SettingsMenu
         saved.ShellIsolationHosts.Count > 0 && IsolationRules is not null
         && Shell.IsolationNetworks.TryParse(saved.ShellIsolationNetwork, out var mode) && mode == Shell.IsolationNetwork.Hosts;
 
-    private static string HostsKey(AppSettingsData saved) => string.Join('\n', saved.ShellIsolationHosts);
+    /// <summary>What the rules were read for: the list and, since 2026-12-25, whether the internet is open with it.</summary>
+    private static string HostsKey(AppSettingsData saved) => (saved.ShellIsolationHostsInternet ? "+" : "") + string.Join('\n', saved.ShellIsolationHosts);
 
     /// <summary><see cref="IsolationRules"/> asked; a read that fails is unreadable, or the row and the page would say "checking" for good.</summary>
-    private Shell.FirewallState HostsRulesState(IReadOnlyList<Shell.IsolationHost> hosts)
+    private Shell.FirewallState HostsRulesState(IReadOnlyList<Shell.IsolationHost> hosts, bool internet)
     {
         try
         {
-            return IsolationRules?.Invoke(hosts) ?? Shell.FirewallState.Unreadable;
+            return IsolationRules?.Invoke(hosts, internet) ?? Shell.FirewallState.Unreadable;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -116,9 +118,9 @@ internal sealed partial class SettingsMenu
     private readonly record struct HostsPageRead(Shell.FirewallState? State, string? Removal);
 
     /// <summary><see cref="IsolationRulesRemoval"/> asked beside <see cref="HostsRulesState"/>; one that fails offers no remove command.</summary>
-    private HostsPageRead ReadHostsPage(IReadOnlyList<Shell.IsolationHost> hosts)
+    private HostsPageRead ReadHostsPage(IReadOnlyList<Shell.IsolationHost> hosts, bool internet)
     {
-        Shell.FirewallState? state = hosts.Count > 0 && IsolationRules is not null ? HostsRulesState(hosts) : null;
+        Shell.FirewallState? state = hosts.Count > 0 && IsolationRules is not null ? HostsRulesState(hosts, internet) : null;
         try
         {
             return new HostsPageRead(state, IsolationRulesRemoval?.Invoke());
@@ -134,14 +136,14 @@ internal sealed partial class SettingsMenu
     /// The hosts page's copy (2026-12-24, the review's #5): the add command made behind a page Esc cancels, since it can wait minutes on another
     /// copy's lock, then handed over on the screen's thread.
     /// </summary>
-    private async Task CopyHostsRulesAsync(IReadOnlyList<Shell.IsolationHost> hosts, CancellationToken cancellationToken)
+    private async Task CopyHostsRulesAsync(IReadOnlyList<Shell.IsolationHost> hosts, bool internet, CancellationToken cancellationToken)
     {
         if (IsolationRulesCommand is not { } make || CopyIsolationRules is not { } copy)
         {
             return;
         }
 
-        var (done, made) = await BusyAsync(Crumb(QualifiedName(SettingsField.ShellIsolationHosts)), Shell.ShellText.HostsCommandMaking, token => make(hosts, token), cancellationToken).ConfigureAwait(false);
+        var (done, made) = await BusyAsync(HostsTitle, Shell.ShellText.HostsCommandMaking, token => make(hosts, internet, token), cancellationToken).ConfigureAwait(false);
         if (done)
         {
             copy(made.Command, made.Error, false);
@@ -150,6 +152,115 @@ internal sealed partial class SettingsMenu
         {
             Sink.Notice(Shell.ShellText.HostsCommandCanceled);
         }
+    }
+
+    /// <summary>
+    /// The hosts page's copy of the remove command, refused while the rules are in use (2026-12-25, <see cref="IsolationRulesInUse"/>): the page can't see
+    /// it pasted, so before is the only time to say so.
+    /// </summary>
+    private async Task CopyHostsRemovalAsync(string removal)
+    {
+        if (IsolationRulesInUse is { } inUse && await Task.Run(inUse).ConfigureAwait(false) is { } why)
+        {
+            Sink.Warning(Shell.ShellText.HostsRulesInUse(why));
+            return;
+        }
+
+        CopyIsolationRules?.Invoke(removal, null, true);
+    }
+
+    // ── The administrator prompt (2026-12-25) ────────────────────────────────
+
+    /// <summary>
+    /// The prompt that is open, or the PowerShell it started: one at a time, whatever page is up. Esc only stops waiting for it, so it can outlive the
+    /// page; null once its end was seen.
+    /// </summary>
+    private Task<Shell.ElevatedRun>? _rulesPrompt;
+
+    private string HostsTitle => Crumb(QualifiedName(SettingsField.ShellIsolationHosts));
+
+    /// <summary>
+    /// The page's <c>a</c> (2026-12-25, the user's ask): the add command made as the copy makes it, then run as administrator. With a prompt already open
+    /// it goes back to waiting for that one.
+    /// </summary>
+    private async Task SetHostsRulesAsync(IReadOnlyList<Shell.IsolationHost> hosts, bool internet, CancellationToken cancellationToken)
+    {
+        if (_rulesPrompt is null)
+        {
+            var (done, made) = await BusyAsync(HostsTitle, Shell.ShellText.HostsCommandMaking, token => IsolationRulesCommand!(hosts, internet, token), cancellationToken).ConfigureAwait(false);
+            if (!done)
+            {
+                if (!cancellationToken.IsCancellationRequested)
+                {
+                    Sink.Notice(Shell.ShellText.HostsSetCanceled);
+                }
+
+                return;
+            }
+
+            if (made.Command is not { } command)
+            {
+                Sink.Warning(Shell.ShellText.HostsCommandFailed(made.Error!));
+                return;
+            }
+
+            _rulesPrompt = RunIsolationRules!(command, false);
+        }
+
+        await WaitForRulesPromptAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The page's <c>r</c>: <paramref name="removal"/> run as administrator, or back to waiting for the prompt already open.</summary>
+    private async Task RemoveHostsRulesAsync(string removal, CancellationToken cancellationToken)
+    {
+        _rulesPrompt ??= RunIsolationRules!(removal, true);
+        await WaitForRulesPromptAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task WaitForRulesPromptAsync(CancellationToken cancellationToken)
+    {
+        var prompt = _rulesPrompt!;
+        var (done, _) = await BusyAsync(HostsTitle, Shell.ShellText.HostsPromptWaiting, token => prompt.WaitAsync(token), cancellationToken, Shell.ShellText.HostsPromptWaitingKeys).ConfigureAwait(false);
+        if (done)
+        {
+            await SayRulesPromptEndedAsync().ConfigureAwait(false);
+        }
+        else if (!cancellationToken.IsCancellationRequested)
+        {
+            Sink.Notice(Shell.ShellText.HostsPromptStillOpen);
+        }
+    }
+
+    /// <summary>
+    /// Says how a prompt that has ended went, and lets go of it; true when one had. A run that says it worked says nothing here: the rules, read again,
+    /// are what the page shows.
+    /// </summary>
+    private async Task<bool> SayRulesPromptEndedAsync()
+    {
+        if (_rulesPrompt is not { IsCompleted: true } ended)
+        {
+            return false;
+        }
+
+        _rulesPrompt = null;
+        var run = await ended.ConfigureAwait(false);
+        switch (run.Outcome)
+        {
+            case Shell.ElevatedOutcome.Declined:
+                Sink.Notice(Shell.ShellText.HostsPromptDeclined);
+                break;
+            case Shell.ElevatedOutcome.NotStarted:
+                Sink.Warning(Shell.ShellText.HostsPromptNotStarted(run.Reason!));
+                break;
+            case Shell.ElevatedOutcome.Refused:
+                Sink.Warning(Shell.ShellText.HostsRulesInUse(run.Reason!));
+                break;
+            case Shell.ElevatedOutcome.Ran when run.ExitCode != 0:
+                Sink.Warning(Shell.ShellText.HostsPromptFailed(run.ExitCode));
+                break;
+        }
+
+        return true;
     }
 
     /// <summary>A token source that fires when <paramref name="task"/> ends, for a pick's <c>stale</c>; the caller disposes it with its page.</summary>

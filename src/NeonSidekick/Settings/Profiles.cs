@@ -679,6 +679,7 @@ public static class Profiles
         nameof(AppSettingsData.MonitorInputsSeen),
         nameof(AppSettingsData.MonitorSetups),
         nameof(AppSettingsData.ShellIsolationHosts),
+        nameof(AppSettingsData.ShellIsolationHostsInternet),
         nameof(AppSettingsData.ShellIsolationReadFolders),
         nameof(AppSettingsData.SessionRetentionDays),
         nameof(AppSettingsData.LlmServers),
@@ -732,6 +733,7 @@ public static class Profiles
         to.MonitorInputsSeen = from.MonitorInputsSeen;     // 2026-10-27: what this PC's monitors last reported, kept as its siblings
         to.MonitorSetups = from.MonitorSetups;             // 2026-11-30: this PC's monitor setups, its cabling (the profile setup is a plain setting, reset)
         to.ShellIsolationHosts = from.ShellIsolationHosts;   // 2026-12-24: this network's machines, and firewall rules were made for them
+        to.ShellIsolationHostsInternet = from.ShellIsolationHostsInternet;   // 2026-12-25: and for this with them
         to.ShellIsolationReadFolders = from.ShellIsolationReadFolders;   // 2026-11-30: this PC's toolchain folders, kept as its siblings
         // 2026-12-06, review #2: the default went 0 → 30 (365 since 2026-12-07), so a reset that took the user's 0 (keep forever) back to the
         // default purged the sessions past 30 days at the next open. --all still resets it, and its prompt says so.

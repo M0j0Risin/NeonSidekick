@@ -37,6 +37,9 @@ public sealed record ShellContainerOptions
     /// <summary>Windows Firewall, for <c>hosts</c>'s rules (2026-12-24); null reads as unreadable, so <c>hosts</c> with hosts listed refuses.</summary>
     public IFirewallSystem? Firewall { get; init; }
 
+    /// <summary>Runs the rules' command as administrator (2026-12-25); null where nothing can, and the hosts page then only copies it.</summary>
+    public IElevatedPowerShell? Elevated { get; init; }
+
     /// <summary>How long a start waits on another copy's lock before <see cref="ShellText.IsolationBusy"/>.</summary>
     public TimeSpan LockWait { get; init; } = ShellContainer.LockWait;
 
@@ -137,6 +140,7 @@ public sealed partial class ShellContainer : IDisposable
     private Task _worker = Task.CompletedTask;
     private (string Profile, ShellIsolationWant? Want, bool Hold)? _loaded;
     private readonly HashSet<string> _missingNoticed = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _rulesGoing = new(StringComparer.OrdinalIgnoreCase);
     private bool _disposed;
 
     public ShellContainer(IShellContainerSystem system, ShellContainerOptions? options = null)
@@ -257,15 +261,40 @@ public sealed partial class ShellContainer : IDisposable
         containment.Prepared = prepared;
     }
 
-    /// <summary>Throws the refusal unless the firewall holds <paramref name="want"/>'s hosts now; nothing to hold without any.</summary>
+    /// <summary>
+    /// Throws the refusal unless the firewall holds <paramref name="want"/>'s hosts now; nothing to hold without any. While a prompt to remove the rules
+    /// is open (2026-12-25) they still match, but a command started now would be running when they go.
+    /// </summary>
     private async Task RefuseUnlessHeldAsync(ShellIsolationWant want, string profile, CancellationToken cancellationToken)
     {
-        if (want.Hosts is { Count: > 0 } hosts
-            && await RulesStateAsync(profile, hosts, cancellationToken).ConfigureAwait(false) is not FirewallState.Match and var state)
+        if (want.Hosts is not { Count: > 0 } hosts)
+        {
+            return;
+        }
+
+        if (RulesGoing(profile))
+        {
+            throw new ShellStartException(ShellText.IsolationRulesGoingRefusal);
+        }
+
+        if (await RulesStateAsync(profile, hosts, want.HostsInternet, cancellationToken).ConfigureAwait(false) is not FirewallState.Match and var state)
         {
             throw new ShellStartException(ShellText.IsolationFirewallRefusal(state));
         }
     }
+
+    /// <summary>
+    /// The mode whose capabilities <paramref name="want"/>'s container gets. Under <c>hosts</c>: the local network only with hosts listed (2026-12-24: an
+    /// empty list needs no rules then), the internet only with <i>Beyond this list</i> on (2026-12-25), each on its own.
+    /// </summary>
+    private static IsolationNetwork Capabilities(ShellIsolationWant want) => (want.Network, want.Hosts is { Count: > 0 }, want.HostsInternet) switch
+    {
+        (not IsolationNetwork.Hosts, _, _) => want.Network,
+        (_, true, true) => IsolationNetwork.Both,
+        (_, true, false) => IsolationNetwork.Hosts,
+        (_, false, true) => IsolationNetwork.Internet,
+        _ => IsolationNetwork.None,
+    };
 
     private ShellPrepared PrepareLocked(ShellIsolationWant want, string profile, string key, Func<string, IDisposable>? preparing, CancellationToken cancellationToken)
     {
@@ -301,9 +330,8 @@ public sealed partial class ShellContainer : IDisposable
                 }
 
                 Write(profile, record, forHosts);
-                // The hosts mode with an empty list opens nothing (2026-12-24): no capability, so no rules are needed either.
-                var prepared = new ShellPrepared(record.ContainerId!, sid, folder, forHosts && want.Hosts is not { Count: > 0 } ? IsolationNetwork.None : want.Network);
-                DiagnosticLog.Info(ShellKinds.Category, ShellText.IsolationLogLine(prepared.ContainerName, want.WorkingFolder, want.Network));
+                var prepared = new ShellPrepared(record.ContainerId!, sid, folder, Capabilities(want));
+                DiagnosticLog.Info(ShellKinds.Category, ShellText.IsolationLogLine(prepared.ContainerName, want.WorkingFolder, want.Network, want.HostsInternet));
                 lock (_state)
                 {
                     _prepared[key] = prepared;
@@ -338,17 +366,17 @@ public sealed partial class ShellContainer : IDisposable
     // ── The hosts mode's firewall rules (2026-12-24) ─────────────────────────────────
 
     /// <summary>
-    /// Whether Windows Firewall holds <c>hosts</c>'s container to <paramref name="hosts"/> now. Reads the service, COM and the registry (some tens
+    /// Whether Windows Firewall holds <c>hosts</c>'s container to <paramref name="hosts"/> now, the internet with them or not. Reads the service, COM and the registry (some tens
     /// of milliseconds), so callers run it off the screen's thread. A record that can't be read is a mismatch.
     /// </summary>
-    public FirewallState RulesState(string profileFolder, IReadOnlyList<IsolationHost> hosts)
+    public FirewallState RulesState(string profileFolder, IReadOnlyList<IsolationHost> hosts, bool internet)
     {
         ArgumentNullException.ThrowIfNull(profileFolder);
         ArgumentNullException.ThrowIfNull(hosts);
         try
         {
             string? id = RulesIdOf(Read(profileFolder, forHosts: true));
-            return FirewallRules.Check(_options.Firewall, id, id is null ? null : _system.Find(NamePrefix + id).Sid, hosts);
+            return FirewallRules.Check(_options.Firewall, id, id is null ? null : _system.Find(NamePrefix + id).Sid, hosts, internet);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -361,15 +389,15 @@ public sealed partial class ShellContainer : IDisposable
     /// <see cref="RulesState"/> off the caller's thread, left at once on a cancel (2026-12-24, the review's #8): the read itself can't be stopped, so it
     /// ends on its own behind.
     /// </summary>
-    public Task<FirewallState> RulesStateAsync(string profileFolder, IReadOnlyList<IsolationHost> hosts, CancellationToken cancellationToken) =>
-        Task.Run(() => RulesState(profileFolder, hosts), CancellationToken.None).WaitAsync(cancellationToken);
+    public Task<FirewallState> RulesStateAsync(string profileFolder, IReadOnlyList<IsolationHost> hosts, bool internet, CancellationToken cancellationToken) =>
+        Task.Run(() => RulesState(profileFolder, hosts, internet), CancellationToken.None).WaitAsync(cancellationToken);
 
     /// <summary>
     /// The PowerShell that sets the rules for <paramref name="hosts"/> (<see cref="IsolationHosts.AdminCommand"/>), <c>hosts</c>'s container made when
     /// there is none, since the rules name it; null and why when that failed. Off the screen's thread: it can wait on another copy's lock, which a
     /// cancel ends (<see cref="OperationCanceledException"/>).
     /// </summary>
-    public (string? Command, string? Error) RulesCommand(string profileFolder, IReadOnlyList<IsolationHost> hosts, CancellationToken cancellationToken)
+    public (string? Command, string? Error) RulesCommand(string profileFolder, IReadOnlyList<IsolationHost> hosts, bool internet, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(profileFolder);
         ArgumentNullException.ThrowIfNull(hosts);
@@ -379,7 +407,7 @@ public sealed partial class ShellContainer : IDisposable
             using var held = Lock(profileFolder, () => null, cancellationToken);
             var record = Read(profileFolder, forHosts: true);
             string id = IdOf(record, profileFolder, forHosts: true);
-            return (IsolationHosts.AdminCommand(id, Container(id).Sid, hosts), null);
+            return (IsolationHosts.AdminCommand(id, Container(id).Sid, hosts, internet), null);
         }
         catch (Exception ex) when (ex is ShellStartException or IOException or UnauthorizedAccessException)
         {
@@ -408,6 +436,76 @@ public sealed partial class ShellContainer : IDisposable
         {
             DiagnosticLog.Warn(ShellKinds.Category, "isolation: the record of the hosts rules couldn't be read: " + ex.Message);
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Why <c>hosts</c>'s rules can't be taken out now, as a clause, or null (2026-12-25): a command still running in its container keeps the local
+    /// network's capability, and without the rules all of it would be open to that command; another copy may be running one. Off the screen's thread.
+    /// </summary>
+    public string? RulesInUse(string profileFolder)
+    {
+        ArgumentNullException.ThrowIfNull(profileFolder);
+        try
+        {
+            var record = Read(profileFolder, forHosts: true);
+            return record.Holders.Any(holder => !IsSelf(holder) && _options.IsAlive(holder.Pid, holder.Started)) ? ShellText.IsolationProfileInUse
+                : record.ContainerId is { } id && _options.LiveJobs(id) > 0 ? ShellText.HostsRulesJobRunning
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Warn(ShellKinds.Category, "isolation: the record of the hosts rules couldn't be read: " + ex.Message);
+            return ShellText.IsolationForgetFailed(ex.Message);
+        }
+    }
+
+    /// <summary>Whether <see cref="RunRulesAsync"/> has a way to ask an administrator.</summary>
+    public bool CanRunRules => _options.Elevated is not null;
+
+    /// <summary>
+    /// Runs one of the rules' commands as administrator (2026-12-25, the user's ask), the task ending when it has. One that <paramref name="removes"/> them
+    /// is refused while they are in use (<see cref="RulesInUse"/>), and for as long as its prompt is open <c>hosts</c> commands of this profile are
+    /// refused (<see cref="RulesGoing"/>), marked before the check so none starts between the two. The mark is this copy's alone: another copy, or this
+    /// one started again, doesn't know of the prompt; accepted, as a pasted remove command has the same limit.
+    /// </summary>
+    public async Task<ElevatedRun> RunRulesAsync(string profileFolder, string command, bool removes)
+    {
+        ArgumentNullException.ThrowIfNull(profileFolder);
+        var elevated = _options.Elevated ?? throw new InvalidOperationException("nothing here asks an administrator");
+        if (!removes)
+        {
+            return await elevated.RunAsync(command).ConfigureAwait(false);
+        }
+
+        string profile = Full(profileFolder);
+        lock (_state)
+        {
+            _rulesGoing.Add(profile);
+        }
+
+        try
+        {
+            return await Task.Run(() => RulesInUse(profileFolder)).ConfigureAwait(false) is { } why
+                ? new ElevatedRun(ElevatedOutcome.Refused, Reason: why)
+                : await elevated.RunAsync(command).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_state)
+            {
+                _rulesGoing.Remove(profile);
+            }
+        }
+    }
+
+    /// <summary>Whether a prompt to remove <paramref name="profileFolder"/>'s rules is open in this copy.</summary>
+    public bool RulesGoing(string profileFolder)
+    {
+        ArgumentNullException.ThrowIfNull(profileFolder);
+        lock (_state)
+        {
+            return _rulesGoing.Contains(Full(profileFolder));
         }
     }
 
@@ -1155,10 +1253,10 @@ public sealed partial class ShellContainer : IDisposable
     private static bool SameKey(ShellGrantEntry entry, string folder, bool relative) =>
         entry.Relative == relative && string.Equals(entry.Folder, folder, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>What a prepared answer is kept under; whether <c>hosts</c> lists hosts too (2026-12-24): a launch prepared as the list was emptied stores its answer after the settings change cleared these, and the next must not take that one's capability.</summary>
+    /// <summary>What a prepared answer is kept under; whether <c>hosts</c> lists hosts and opens the internet too (2026-12-24, 2026-12-25): a launch prepared as the list was emptied stores its answer after the settings change cleared these, and the next must not take that one's capability.</summary>
     private static string CacheKey(ShellIsolationWant want) =>
         Full(want.ProfileFolder ?? "") + "|" + Full(want.WorkingFolder) + "|" + string.Join(";", want.ReadFolders) + "|" + IsolationNetworks.Name(want.Network) + "|" + want.NoPersistentAcls.ToString()
-        + (want.Hosts is { Count: > 0 } ? "|hosts" : "");
+        + (want.Hosts is { Count: > 0 } ? "|hosts" : "") + (want.HostsInternet ? "|internet" : "");
 
     private static string Full(string path) => path.Length == 0 ? path : Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 }

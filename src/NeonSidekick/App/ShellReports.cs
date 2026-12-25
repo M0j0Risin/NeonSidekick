@@ -87,8 +87,9 @@ internal static class ShellReports
         }
 
         var (hosts, problem) = IsolationHosts.Read(inputs.Effective.ShellIsolationHosts);
-        return problem ?? ShellText.HostsValue(hosts.Count, hosts.Count == 0 ? null : ShellText.FirewallShort(
-            inputs.Container is { } container ? await container.RulesStateAsync(inputs.ProfileDirectory, hosts, cancellationToken).ConfigureAwait(false) : FirewallState.Unreadable));
+        bool internet = inputs.Effective.ShellIsolationHostsInternet;
+        return problem ?? ShellText.HostsValue(hosts.Count, internet, hosts.Count == 0 ? null : ShellText.FirewallShort(
+            inputs.Container is { } container ? await container.RulesStateAsync(inputs.ProfileDirectory, hosts, internet, cancellationToken).ConfigureAwait(false) : FirewallState.Unreadable));
     }
 
     /// <summary>
@@ -227,7 +228,8 @@ internal static class ShellReports
         return await spinner.RunAsync(ShellText.ProbingLabel, async () =>
         {
             var probes = await ShellDoctor.ProbeAsync(inputs.Runner, Launch, root, host.UserFolder, host.Windows, host.FileExists, cancellationToken,
-                host.Windows ? await ShellDoctor.NetTargetsAsync(IsolationNetworks.Resolve(isolated, windows: true), cancellationToken, containment.Isolation?.Hosts).ConfigureAwait(false)
+                host.Windows ? await ShellDoctor.NetTargetsAsync(IsolationNetworks.Resolve(isolated, windows: true), cancellationToken, containment.Isolation?.Hosts,
+                        containment.Isolation?.HostsInternet == true).ConfigureAwait(false)
                     : await ShellDoctor.MacNetTargetsAsync(IsolationNetworks.Resolve(isolated, windows: false), cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
             var started = await ShellDoctor.ProbeToolsAsync(inputs.Runner, Launch, tools, host.Windows, ShellDoctor.ToolProbeTimeout, cancellationToken).ConfigureAwait(false);
             return (probes, started);
@@ -314,8 +316,13 @@ internal static class ShellReports
             return null;
         }
 
+        if (inputs.Container?.RulesGoing(inputs.ProfileDirectory) == true)
+        {
+            return ShellText.CheckRulesGoing;
+        }
+
         var state = inputs.Container is { } container
-            ? await spinner.RunAsync(ShellText.CheckingFirewallLabel, () => container.RulesStateAsync(inputs.ProfileDirectory, hosts, cancellationToken)).ConfigureAwait(false)
+            ? await spinner.RunAsync(ShellText.CheckingFirewallLabel, () => container.RulesStateAsync(inputs.ProfileDirectory, hosts, want.HostsInternet, cancellationToken)).ConfigureAwait(false)
             : FirewallState.Unreadable;
         return state == FirewallState.Match ? null : ShellText.CheckFirewallRefused(state);
     }

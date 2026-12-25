@@ -3224,6 +3224,14 @@ public sealed class AppSettingsData
     public List<string> ShellIsolationHosts { get; set; } = [];
 
     /// <summary>
+    /// Whether <c>hosts</c> reaches the internet as well as <see cref="ShellIsolationHosts"/> (2026-12-25, the user's ask: a database on the NAS and
+    /// <c>pip install</c> from one command), the hosts page's first row, <i>Beyond this list</i>. The rest of the local network stays closed, and the
+    /// firewall rules differ, so a flip needs an administrator as a change to the list does. Kept, carried and reset with the list. Windows only. No
+    /// variable.
+    /// </summary>
+    public bool ShellIsolationHostsInternet { get; set; }
+
+    /// <summary>
     /// Folders an isolated command may read and run from (2026-11-30, the shell sandboxing plan): toolchains under the user folder,
     /// <c>~\.gitconfig</c>'s folder. Windows only (a Mac's Seatbelt leaves reads open). An entry must be an existing local absolute folder,
     /// never the app's home, a drive root or a credential folder; this PC's paths, so a plain reset keeps them and an import drops those

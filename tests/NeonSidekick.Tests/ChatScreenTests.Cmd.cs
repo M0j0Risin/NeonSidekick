@@ -496,7 +496,7 @@ public partial class ChatScreenTests
         using var container = new ShellContainer(system, new ShellContainerOptions { Firewall = firewall, LiveJobs = _ => 0, TerminateJobs = _ => 0 });
         _shellContainer = container;
         var hosts = IsolationHosts.Read(["192.168.1.1:443"]).Hosts;
-        Assert.NotNull(container.RulesCommand(_settings.ProfileDirectory, hosts, CancellationToken.None).Command);   // makes the hosts mode's container
+        Assert.NotNull(container.RulesCommand(_settings.ProfileDirectory, hosts, false, CancellationToken.None).Command);   // makes the hosts mode's container
         string name = Assert.Single(system.Created);
         if (rules)
         {

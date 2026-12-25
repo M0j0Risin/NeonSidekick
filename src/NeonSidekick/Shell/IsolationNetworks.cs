@@ -126,7 +126,7 @@ public static class IsolationNetworks
         ("internet", true) => "the internet, not your local network",
         ("lan", true) => "your local network, not the internet",
         ("both", true) => "the internet and your local network",
-        (HostsWord, true) => "only the machines and ports in Isolation hosts, held by Windows Firewall",   // who holds it: 2026-12-24, the user's ask
+        (HostsWord, true) => "only what the Isolation hosts page opens, held by Windows Firewall",   // who holds it: 2026-12-24, the user's ask; the page, internet and all, 2026-12-25
         (_, false) => "the network, but not this computer's own servers",
         _ => "",
     };

@@ -97,6 +97,7 @@ public static class SettingsImportFixups
         nameof(AppSettingsData.MonitorInputsHidden),
         nameof(AppSettingsData.SessionRetentionDays),
         nameof(AppSettingsData.ShellIsolationHosts),   // 2026-12-24: harmless until this PC has its own firewall rules, and none is assumed
+        nameof(AppSettingsData.ShellIsolationHostsInternet),   // 2026-12-25: with its list; Isolation network is carried too, internet and all
     };
 
     /// <summary>Applies the resets to <paramref name="root"/> in place: the keys reset, in a stable order, and whether anything changed.</summary>

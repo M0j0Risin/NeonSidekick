@@ -1520,6 +1520,7 @@ public sealed class AppSettings : IDisposable
         ShellIsolation = source.ShellIsolation,
         ShellIsolationNetwork = source.ShellIsolationNetwork,
         ShellIsolationHosts = [.. source.ShellIsolationHosts],
+        ShellIsolationHostsInternet = source.ShellIsolationHostsInternet,
         ShellIsolationReadFolders = [.. source.ShellIsolationReadFolders],
         ShellPreferNative = source.ShellPreferNative,
         ShellTimeoutSeconds = source.ShellTimeoutSeconds,

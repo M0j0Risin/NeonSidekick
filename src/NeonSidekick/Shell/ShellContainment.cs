@@ -107,7 +107,8 @@ public sealed record ShellWatchPolice(
 /// the app's home, and <see cref="Refusal"/>, the pure judgment's sentence when the folder can't be granted. <see cref="DeniedSockets"/> are a
 /// Mac's sockets its profile refuses (Docker's, the SSH agent's); <see cref="Home"/> and <see cref="XdgConfigHome"/> your <c>HOME</c> and
 /// <c>XDG_CONFIG_HOME</c> as set (2026-12-03, the review's #37: git reads its global files there), null when unset. <see cref="Hosts"/> are
-/// <c>hosts</c>'s (2026-12-24; null in every other mode), <see cref="HostsProblem"/> the entry of its list that can't be read.
+/// <c>hosts</c>'s (2026-12-24; null in every other mode), <see cref="HostsProblem"/> the entry of its list that can't be read,
+/// and <see cref="HostsInternet"/> whether the internet is open too (2026-12-25; false in every other mode).
 /// </summary>
 public sealed record ShellIsolationWant(
     IsolationNetwork Network,
@@ -125,7 +126,8 @@ public sealed record ShellIsolationWant(
     string? Home = null,
     string? XdgConfigHome = null,
     IReadOnlyList<IsolationHost>? Hosts = null,
-    string? HostsProblem = null);
+    string? HostsProblem = null,
+    bool HostsInternet = false);
 
 /// <summary>
 /// The containment one shell launch runs under (2026-11-30, the shell sandboxing plan): the job's caps (<see cref="Limits"/>, Windows), the
@@ -250,7 +252,8 @@ public sealed record ShellContainment
             Home: Blank(host.Variable?.Invoke("HOME")),
             XdgConfigHome: Blank(host.Variable?.Invoke("XDG_CONFIG_HOME")),
             Hosts: hosts,
-            HostsProblem: hostsProblem);
+            HostsProblem: hostsProblem,
+            HostsInternet: network == IsolationNetwork.Hosts && effective.ShellIsolationHostsInternet);
         return containment with { Isolation = want, Backend = host.Windows ? ShellBackend.AppContainer : ShellBackend.Seatbelt };
     }
 

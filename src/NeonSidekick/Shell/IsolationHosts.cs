@@ -58,6 +58,19 @@ public static class IsolationHosts
         (0xC0A80000, 0xC0A8FFFF),   // 192.168.0.0/16
     ];
 
+    /// <summary>What isn't the internet (2026-12-25): closed under <c>hosts</c> with the internet open too, but for the listed hosts.</summary>
+    private static readonly (uint First, uint Last)[] Local =
+    [
+        (0x00000000, 0x00FFFFFF),   // 0.0.0.0/8
+        (0x0A000000, 0x0AFFFFFF),   // 10.0.0.0/8
+        (0x64400000, 0x647FFFFF),   // 100.64.0.0/10, a provider's own network and Tailscale's
+        (0x7F000000, 0x7FFFFFFF),   // 127.0.0.0/8
+        (0xA9FE0000, 0xA9FEFFFF),   // 169.254.0.0/16
+        (0xAC100000, 0xAC1FFFFF),   // 172.16.0.0/12
+        (0xC0A80000, 0xC0A8FFFF),   // 192.168.0.0/16
+        (0xE0000000, 0xFFFFFFFF),   // multicast, reserved and broadcast
+    ];
+
     /// <summary>
     /// One entry read, or the clause saying why it can't be one. <paramref name="own"/> (as one is added, never for a saved one: an address can
     /// move) are this PC's own addresses, which stay closed to a container whatever is listed.
@@ -147,9 +160,10 @@ public static class IsolationHosts
     /// The block rules that leave <paramref name="hosts"/> alone open (none for an empty list: the container then has no network at all). First every
     /// address not listed, IPv6 whole; then, for each set of addresses opened on the same ports, the other TCP ports; and all UDP on every address
     /// opened by port. The addresses are cut where any entry starts or ends, so a host inside a listed range gets the ports of both entries and
-    /// neither blocks the other.
+    /// neither blocks the other. With <paramref name="internet"/> (2026-12-25, the user's ask) the first rule closes only the <see cref="Local"/>
+    /// addresses not listed; IPv6 stays closed whole, since a machine at home can have a public IPv6 address. Never a default: every caller says which.
     /// </summary>
-    public static IReadOnlyList<IsolationRule> RulesFor(IReadOnlyList<IsolationHost> hosts)
+    public static IReadOnlyList<IsolationRule> RulesFor(IReadOnlyList<IsolationHost> hosts, bool internet)
     {
         ArgumentNullException.ThrowIfNull(hosts);
         if (hosts.Count == 0)
@@ -159,10 +173,10 @@ public static class IsolationHosts
 
         const ulong End = 1UL << 32;
         var cuts = new SortedSet<ulong> { 0, End };
-        foreach (var host in hosts)
+        foreach (var (first, last) in hosts.Select(host => (host.First, host.Last)).Concat(internet ? Local : []))
         {
-            cuts.Add(host.First);
-            cuts.Add((ulong)host.Last + 1);
+            cuts.Add(first);
+            cuts.Add((ulong)last + 1);
         }
 
         var closed = new List<(uint First, uint Last)>();
@@ -175,7 +189,10 @@ public static class IsolationHosts
             start = cut;
             if (covering.Count == 0)
             {
-                closed.Add(span);
+                if (!internet || Local.Any(range => range.First <= span.Item1 && range.Last >= span.Item2))
+                {
+                    closed.Add(span);
+                }
             }
             else if (covering.All(host => host.Port is not null))
             {
@@ -208,18 +225,18 @@ public static class IsolationHosts
     public static string Group(string containerId) => "NeonSidekick isolation " + containerId;
 
     /// <summary>
-    /// The PowerShell an administrator runs to set <paramref name="hosts"/>' rules for the container <paramref name="sid"/>, one line. The group's old
+    /// The PowerShell an administrator runs to set <see cref="RulesFor"/>'s rules for the container <paramref name="sid"/>, one line. The group's old
     /// rules are taken first, the new ones added, and only then are the old removed, so nothing is open in between; an add that fails stops the
     /// block with the old ones in place. Only numbers the app worked out itself go in, never a note. <c>ErrorAction</c> rides each call: the
     /// firewall cmdlets are a module's and don't see a preference set out here.
     /// </summary>
-    public static string AdminCommand(string containerId, string sid, IReadOnlyList<IsolationHost> hosts)
+    public static string AdminCommand(string containerId, string sid, IReadOnlyList<IsolationHost> hosts, bool internet)
     {
         ArgumentNullException.ThrowIfNull(hosts);
         var text = new StringBuilder()
             .Append("& { $g = '").Append(Group(containerId)).Append("'; $old = @(Get-NetFirewallRule -Group $g -ErrorAction SilentlyContinue); ")
             .Append("$r = @{ Group = $g; Direction = 'Outbound'; Action = 'Block'; Package = '").Append(sid).Append("'; ErrorAction = 'Stop' }; ");
-        foreach (var rule in RulesFor(hosts))
+        foreach (var rule in RulesFor(hosts, internet))
         {
             string name = rule.Protocol switch { Tcp => "other TCP ports", Udp => "UDP", _ => "other addresses" };
             var addresses = rule.Addresses.Select(a => a.First == a.Last ? Text(a.First) : Text(a.First) + "-" + Text(a.Last)).Concat(rule.AllV6 ? ["::/1", "8000::/1"] : []);

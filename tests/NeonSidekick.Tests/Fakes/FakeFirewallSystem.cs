@@ -27,11 +27,11 @@ internal sealed class FakeFirewallSystem : IFirewallSystem
     }
 
     /// <summary>What an administrator who ran the app's command would leave: the container's group replaced by the list's rules.</summary>
-    public void Apply(string containerId, string sid, IReadOnlyList<IsolationHost> hosts)
+    public void Apply(string containerId, string sid, IReadOnlyList<IsolationHost> hosts, bool internet = false)
     {
         Lines ??= [];
         Lines.RemoveAll(line => line.Contains("|EmbedCtxt=" + IsolationHosts.Group(containerId) + "|", StringComparison.Ordinal));
-        Lines.AddRange(IsolationHosts.RulesFor(hosts).Select(rule => Line(rule, containerId, sid)));
+        Lines.AddRange(IsolationHosts.RulesFor(hosts, internet).Select(rule => Line(rule, containerId, sid)));
     }
 
     /// <summary>A rule in the registry's own spelling, as Windows wrote the two read on the user's PC.</summary>

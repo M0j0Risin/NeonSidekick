@@ -291,6 +291,11 @@ public sealed class ShellContainmentTests : IDisposable
         var many = IsolationHosts.Read(Enumerable.Range(1, 23).Select(i => "10.0.0." + i)).Hosts;
         Assert.EndsWith(", 10.0.0.20 and 3 more (a port is TCP).", ShellText.IsolatedNetworkClause(IsolationNetwork.Hosts, true, many), StringComparison.Ordinal);
         Assert.Equal(" It has no network access.", ShellText.IsolatedNetworkClause(IsolationNetwork.Hosts, true, []));
+        // Beyond this list (2026-12-25): the internet first; alone it reads as that mode's.
+        Assert.Equal(" It can reach the internet, but on the local network only 192.168.1.20:5432, 192.168.1.0/24:631 (a port is TCP).",
+            ShellText.IsolatedNetworkClause(IsolationNetwork.Hosts, true, two, internet: true));
+        Assert.Equal(ShellText.IsolatedNetworkClause(IsolationNetwork.Internet, true), ShellText.IsolatedNetworkClause(IsolationNetwork.Hosts, true, [], internet: true));
+        Assert.Equal(" It has no network access.", ShellText.IsolatedNetworkClause(IsolationNetwork.Hosts, false, two, internet: true));
         Assert.Equal(" It has no network access.", ShellText.IsolatedNetworkClause(IsolationNetwork.Hosts, true));
         Assert.Equal(" It has no network access.", ShellText.IsolatedNetworkClause(IsolationNetwork.Hosts, false, two));
         Assert.Contains("Get-ChildItem", ShellText.IsolatedLimitsSentence, StringComparison.Ordinal);

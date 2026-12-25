@@ -138,6 +138,7 @@ public class AppSettingsTests : IDisposable
         ShellIsolation = true,
         ShellIsolationNetwork = "internet",
         ShellIsolationHosts = ["192.168.1.20:5432 NAS"],
+        ShellIsolationHostsInternet = true,
         ShellIsolationReadFolders = ["D:/tools"],
         LlmCompactType = "prune",
         LlmContextLength = 32_768,
@@ -308,6 +309,7 @@ public class AppSettingsTests : IDisposable
         Assert.Equal(expected.ShellIsolation, actual.ShellIsolation);
         Assert.Equal(expected.ShellIsolationNetwork, actual.ShellIsolationNetwork);
         Assert.Equal(expected.ShellIsolationHosts, actual.ShellIsolationHosts);
+        Assert.Equal(expected.ShellIsolationHostsInternet, actual.ShellIsolationHostsInternet);
         Assert.Equal(expected.ShellIsolationReadFolders, actual.ShellIsolationReadFolders);
         Assert.Equal(expected.LlmCompactType, actual.LlmCompactType);
         Assert.Equal(expected.LlmContextLength, actual.LlmContextLength);
@@ -551,6 +553,7 @@ public class AppSettingsTests : IDisposable
             d.ShellIsolation = full.ShellIsolation;
             d.ShellIsolationNetwork = full.ShellIsolationNetwork;
             d.ShellIsolationHosts = [.. full.ShellIsolationHosts];
+            d.ShellIsolationHostsInternet = full.ShellIsolationHostsInternet;
             d.ShellIsolationReadFolders = [.. full.ShellIsolationReadFolders];
             d.LlmCompactType = full.LlmCompactType;
             d.LlmContextLength = full.LlmContextLength;
@@ -727,6 +730,7 @@ public class AppSettingsTests : IDisposable
                 d.ShellIsolation = full.ShellIsolation;
                 d.ShellIsolationNetwork = full.ShellIsolationNetwork;
                 d.ShellIsolationHosts = [.. full.ShellIsolationHosts];
+            d.ShellIsolationHostsInternet = full.ShellIsolationHostsInternet;
                 d.ShellIsolationReadFolders = [.. full.ShellIsolationReadFolders];
                 d.LlmCompactType = full.LlmCompactType;
                 d.LlmContextLength = full.LlmContextLength;

@@ -861,12 +861,17 @@ public static class ShellDoctor
     /// <see cref="InternetProbeHost"/>, and the router's first port of <see cref="RouterPorts"/> that answers. A target the app can't reach is a skip
     /// with why. The connects run at once, each up to <see cref="ControlTimeout"/>. Under <c>hosts</c> (2026-12-24, <paramref name="hosts"/>) the internet
     /// must be blocked and the router's port is one the list doesn't open, which must be blocked too: the proof that the firewall applies the rules.
-    /// Then the listed hosts (later on 2026-12-24, the user's ask), which must be reached: <see cref="HostTargets"/>.
+    /// Then the listed hosts (later on 2026-12-24, the user's ask), which must be reached: <see cref="HostTargets"/>. With the internet open beyond them
+    /// (2026-12-25, <paramref name="hostsInternet"/>) it must be reached, at the name's IPv4 address the app looked up and tried itself: every IPv6 address is
+    /// blocked there, and by name the app could be answered over IPv6 while the container's one wait went on an address it can't reach.
     /// </summary>
-    public static async Task<IReadOnlyList<ShellNetTarget>> NetTargetsAsync(IsolationNetwork mode, CancellationToken cancellationToken, IReadOnlyList<IsolationHost>? hosts = null)
+    public static async Task<IReadOnlyList<ShellNetTarget>> NetTargetsAsync(IsolationNetwork mode, CancellationToken cancellationToken, IReadOnlyList<IsolationHost>? hosts = null,
+        bool hostsInternet = false)
     {
-        bool internet = mode is IsolationNetwork.Internet or IsolationNetwork.Both;
-        var internetAnswers = AnswersAsync(InternetProbeHost, InternetProbePort, cancellationToken);
+        bool byAddress = mode == IsolationNetwork.Hosts && hostsInternet;
+        string? internetHost = byAddress ? await IPv4Async(InternetProbeHost, cancellationToken).ConfigureAwait(false) : InternetProbeHost;
+        cancellationToken.ThrowIfCancellationRequested();
+        var internetAnswers = internetHost is null ? Task.FromResult(false) : AnswersAsync(internetHost, InternetProbePort, cancellationToken);
         string? router = PickGateway(Gateways());
         var routerAnswers = router is null ? [] : RouterPorts.Select(port => AnswersAsync(router, port, cancellationToken)).ToList();
         var listed = mode == IsolationNetwork.Hosts ? hosts ?? [] : [];
@@ -875,17 +880,43 @@ public static class ShellDoctor
         // One wait over every connect (2026-12-03, the review's #94): none left unobserved, and a cancel is the caller's stop, never a "no answer".
         bool[] all = await Task.WhenAll([internetAnswers, .. routerAnswers, .. hostAnswers]).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        bool web = all[0];
         bool[] ports = all[1..(1 + routerAnswers.Count)];
         var answering = hostTargets.Where((_, i) => all[1 + routerAnswers.Count + i]).ToHashSet();
-        string webTarget = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{InternetProbeHost}:{InternetProbePort}");   // the row's value (2026-12-03, item #4)
         return
         [
-            web ? new ShellNetTarget(ShellText.InternetLabel, InternetProbeHost, InternetProbePort, webTarget, internet)
-                : new ShellNetTarget(ShellText.InternetLabel, null, 0, webTarget, internet, ShellText.ProbeNetAppNoAnswer),
+            InternetNetTarget(mode, hostsInternet, all[0] ? internetHost : null),
             RouterNetTarget(mode, router, ports, hosts),
             .. HostTargets(listed, (address, port) => answering.Contains((address, port))),
         ];
+    }
+
+    /// <summary>
+    /// The internet's target, tried at <paramref name="host"/> (its name, or the IPv4 address looked up for it), the row still naming it; null is a skip, the
+    /// app got no answer. Open under <c>internet</c>, <c>both</c>, and <c>hosts</c> with <paramref name="hostsInternet"/> (2026-12-25). Pure.
+    /// </summary>
+    internal static ShellNetTarget InternetNetTarget(IsolationNetwork mode, bool hostsInternet, string? host)
+    {
+        bool allowed = mode is IsolationNetwork.Internet or IsolationNetwork.Both || (mode == IsolationNetwork.Hosts && hostsInternet);
+        string shown = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{InternetProbeHost}:{InternetProbePort}");   // the row's value (2026-12-03, item #4)
+        return host is not null
+            ? new ShellNetTarget(ShellText.InternetLabel, host, InternetProbePort, shown, allowed)
+            : new ShellNetTarget(ShellText.InternetLabel, null, 0, shown, allowed, ShellText.ProbeNetAppNoAnswer);
+    }
+
+    /// <summary>The first IPv4 address the app finds for <paramref name="name"/> within <see cref="ControlTimeout"/>; null for none.</summary>
+    private static async Task<string?> IPv4Async(string name, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ControlTimeout);
+        try
+        {
+            var found = await Dns.GetHostAddressesAsync(name, AddressFamily.InterNetwork, timeout.Token).ConfigureAwait(false);
+            return found.FirstOrDefault()?.ToString();
+        }
+        catch (Exception ex) when (ex is SocketException or OperationCanceledException)
+        {
+            return null;   // no name, or the timeout; the caller's own cancel is rethrown by NetTargetsAsync
+        }
     }
 
     /// <summary>The ports a listed host is tried on: its own, <see cref="RouterPorts"/> with none, and none at all for a range.</summary>

@@ -58,6 +58,7 @@ public class ConsistencyPassTests
         SettingsMenu.AdvisorListKeys, SettingsMenu.AdvisorTemplateKeys,   // the advisor list and its template pages (2026-11-22)
         SettingsMenu.AdvisorListCloseKeys,   // the advisor list under /advisor list (2026-11-23)
         SettingsMenu.LeaveKeys,   // the unsaved-changes question (2026-11-26)
+        SettingsMenu.HostsKeys(true, true, true), SettingsMenu.HostsKeys(false, false, false), SettingsMenu.HostsPromptKeys, Shell.ShellText.HostsPromptWaitingKeys,   // Isolation hosts and its administrator prompt (2026-12-25)
         NeonSidekick.CustomCommands.CustomCommandText.ArgumentsKeys, NeonSidekick.CustomCommands.CustomCommandText.ArgumentsEmptyKeys,   // /commands' argument editor (2026-12-12)
         CustomCommandsMenu.Keys,   // /commands' list
         ThemeText.EditHint, ThemeText.PickerHint,   // the theme editor and its picker (2026-11-26)

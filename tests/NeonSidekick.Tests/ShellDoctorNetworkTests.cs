@@ -165,6 +165,29 @@ public class ShellDoctorNetworkTests
     }
 
     /// <summary>
+    /// The internet's row (2026-12-25): expected blocked under <c>hosts</c>, reached with the internet open beyond the list, there at the IPv4 address the
+    /// app looked up, the row still naming the host; the switch means nothing under the other modes. No answer to the app is a skip.
+    /// </summary>
+    [Fact]
+    public void TheInternetsTarget_UnderHosts_FollowsTheSwitch()
+    {
+        foreach (var mode in Enum.GetValues<IsolationNetwork>())
+        {
+            bool open = mode is IsolationNetwork.Internet or IsolationNetwork.Both;
+            Assert.Equal((ShellDoctor.InternetProbeHost, 80, Shown, open), Of(ShellDoctor.InternetNetTarget(mode, false, ShellDoctor.InternetProbeHost)));
+            Assert.Equal(open || mode == IsolationNetwork.Hosts, ShellDoctor.InternetNetTarget(mode, true, "203.0.113.7").Allowed);
+        }
+
+        var beyond = ShellDoctor.InternetNetTarget(IsolationNetwork.Hosts, true, "203.0.113.7");
+        Assert.Equal(("203.0.113.7", 80, Shown, true), Of(beyond));
+        Assert.Equal(ShellMark.Bad, ShellDoctor.JudgeNetwork(beyond, reached: false, failed: null).Mark);
+        var silent = ShellDoctor.InternetNetTarget(IsolationNetwork.Hosts, true, null);
+        Assert.Equal((null, ShellText.ProbeNetAppNoAnswer, Shown), (silent.Host, silent.Skip, silent.Shown));
+
+        static (string?, int, string, bool) Of(ShellNetTarget target) => (target.Host, target.Port, target.Shown, target.Allowed);
+    }
+
+    /// <summary>
     /// The listed hosts under <c>hosts</c> (2026-12-24, the user's ask): each on its own port, or on the first of the router's that answers; a silent one,
     /// a range and the ones past the eighth are skips that say why. The note follows the target, and the ⧉ copies the bare address and port.
     /// </summary>
