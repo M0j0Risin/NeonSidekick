@@ -150,11 +150,11 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/tools <group>` | Opens the tools on one group's switch; Enter opens its page. Groups: `ask`, `shell`, `files`, `image`, `web`, `advisors`, `docker`, `eventlog`, `network`, `services`, `tasks` and `monitors` (Windows only), `directory`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print`, `shopping`, `timers`, `sessions`, `skills`, `clock` or `help`. |
 | `/shell` | Opens the tools on the Shell tab. See [Shell commands](#shell-commands). |
 | `/shell isolation\|policy\|police`, `/shell isolation network\|hosts` | Opens the tools on that row: *Shell › Isolation*, *Shell policy*, *Shell › Police*, *Shell › Isolation network* or *Shell › Isolation hosts* (Windows only). |
-| `/shell isolation on\|off`, `/shell isolation network none\|internet\|lan\|both\|custom`, `/shell policy off\|ask\|yolo`, `/shell police off\|patrol\|detective`, `/shell police project\|strings\|databases\|admin on\|off` | Sets the setting; yolo and police off ask first, a jurisdiction asks nothing. |
+| `/shell isolation on\|off`, `/shell isolation network none\|internet\|lan\|both\|hosts`, `/shell policy off\|ask\|yolo`, `/shell police off\|patrol\|detective`, `/shell police project\|strings\|databases\|admin on\|off` | Sets the setting; yolo and police off ask first, a jurisdiction asks nothing. |
 | `/shell isolation purge` | After a yes, removes the profile's isolation container and its caches. Windows only. |
 | `/shell doctor`, `/shell check <line>`, `/shell env` | Checks the shell's guards: what runs isolated, what a line would meet, what a command's environment holds. |
 | `/shell doctor --try` | Runs `/cmd echo hi`, then the doctor. |
-| `/shell isolation readfolders [<folder>]` | Opens *Shell › Isolation read folders*, or adds a read folder after a yes. Windows only. |
+| `/shell isolation folders [<folder>]` | Opens *Shell › Isolation folders*, or adds a folder after a yes. Windows only. |
 | `/ask [on\|off]` | Turns the model's questions (`ask_user`) on or off (*Ask user*); off during a reply stops its next question. |
 | `/skills` | Lists the skills, to view, move, copy, convert or clone as a command, rename, edit, revert, lock, disable or delete, and their settings; the **loaded** tab shows this conversation's, the **project** tab a repo's own, to [trust](SETTINGS.md#project-skills-and-trust). |
 | `/skills new <name> [--global]` | Makes a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. Refused while *Agent skills* is off. |
@@ -617,13 +617,13 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 `/shell` gathers the shell's guards. The setting forms save as their rows do, and say so when the value is already set.
 
 * **`/shell doctor`:** 🫧 isolated or 🦋 unisolated, then as glyphs the isolation network while isolated, the police (👮 patrol, 🕵️ detective, 🥷 off) and the [jurisdiction](SETTINGS.md#shell)'s checks in force. Then whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. The folder and each tool are also tried, in the container or, with isolation off, as you, and say whether they'd work isolated. With no container yet, its `try:` line runs `/shell doctor --try`.
-* **The doctor's probes,** while isolation is on: a write inside, a write outside and a local connection, then the internet (`www.msftconnecttest.com`) and your router on Windows, or one `network` row on a Mac (its sandbox can't tell the two apart), each judged by *Shell › Isolation network*. Under `custom` a 🚦 row says how many hosts are listed and whether the firewall rules match, and the router is tried on a port you didn't list.
-* **`/shell isolation readfolders [<folder>]`:** alone, opens *Shell › Isolation read folders*; with a folder, asks, adds it and runs the doctor again. The doctor's `+` note runs it.
+* **The doctor's probes,** while isolation is on: a write inside, a write outside and a local connection, then the internet (`www.msftconnecttest.com`) and your router on Windows, or one `network` row on a Mac (its sandbox can't tell the two apart), each judged by *Shell › Isolation network*. Under `hosts` a 📇 row says how many hosts are listed and whether the firewall rules match, and the router is tried on a port you didn't list.
+* **`/shell isolation folders [<folder>]`:** alone, opens *Shell › Isolation folders*; with a folder, asks, adds it and runs the doctor again. The doctor's `+` note runs it.
 * **`/shell check [--shell <shell>] <line>`:** a dry run of a line: whether its shell can take it whole, then the police, the policy and isolation, ending with "would run", "would ask you" or "refused". Nothing runs or is saved.
 * **`/shell env`:** the variables a command never gets (names only), the ones the app sets, and on Windows what isolation adds.
 * **`/comfy doctor`** (ComfyUI's twin): the server, GPU, queue, tools' switch, folders and output, then each offered workflow checked against the server's nodes and models. Hidden workflows fold into one row unless one has a finding.
-* **`/shell isolation purge`:** removes the profile's container (and `custom`'s own), its package caches and its grants, after a yes; the next isolated command makes a fresh one. Refused while another copy of the app uses it. The doctor's 🗑️ line runs it.
-* **Under a reply,** `policy` and `police` apply at once; the reports, the purge, `isolation on|off` and adding a read folder wait for it to end. The Web UI runs only the three reports.
+* **`/shell isolation purge`:** removes the profile's container (and the `hosts` network's own), its package caches and its grants, after a yes; the next isolated command makes a fresh one. Refused while another copy of the app uses it. The doctor's 🗑️ line runs it.
+* **Under a reply,** `policy` and `police` apply at once; the reports, the purge, `isolation on|off` and adding an isolation folder wait for it to end. The Web UI runs only the three reports.
 
 ### Loops
 

@@ -63,15 +63,15 @@ public sealed class RunCommandToolTests : IDisposable
     }
 
     /// <summary>
-    /// Under <c>custom</c> (2026-12-24) without its firewall rules, or with an entry that can't be read, nothing runs and the model is told what the
+    /// Under <c>hosts</c> (2026-12-24) without its firewall rules, or with an entry that can't be read, nothing runs and the model is told what the
     /// user does about it.
     /// </summary>
     [WindowsFact]
-    public async Task UnderCustom_WithoutItsRules_NothingRuns()
+    public async Task UnderHosts_WithoutItsRules_NothingRuns()
     {
         _settings.ShellCommandPolicy = "yolo";
         _settings.ShellIsolation = true;
-        _settings.ShellIsolationNetwork = "custom";
+        _settings.ShellIsolationNetwork = "hosts";
         _settings.ShellIsolationHosts = ["192.168.1.1:443"];
         string profile = Path.Combine(_dir, "profile");
         Directory.CreateDirectory(Path.Combine(profile, "configs"));

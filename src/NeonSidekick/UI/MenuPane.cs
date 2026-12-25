@@ -312,6 +312,9 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     /// </summary>
     public bool CaptionGap { get; init; }
 
+    /// <summary>A mark drawn in <see cref="Theme.GoodText"/> where a caption row opens with it (2026-12-24, the user's ask: the isolation hosts' ✓); null for none.</summary>
+    public string? CaptionGoodMark { get; init; }
+
     /// <summary>
     /// Under <see cref="CaptionKeepLines"/>, the caption's blank lines draw as rules (2026-12-06, the user's ask: <c>/hf</c>'s search line, easy to
     /// lose under three legend rows): a row of <see cref="ScreenPane.RuleGlyph"/> across the list in <see cref="Theme.PaneRule"/>, no row added. A
@@ -1087,11 +1090,17 @@ public sealed class MenuPane : INoticeSink
 
     /// <summary>
     /// A plain caption row's markup: escaped, its <see cref="CaptionRow.LinkStart"/> span (<paramref name="link"/>'s text) in
-    /// <see cref="Theme.TabIdle"/>, as an unlit button (2026-12-06, <see cref="MenuPage.CaptionLink"/>). Pure.
+    /// <see cref="Theme.TabIdle"/>, as an unlit button (2026-12-06, <see cref="MenuPage.CaptionLink"/>), and a <paramref name="goodMark"/> it opens with
+    /// (<see cref="MenuPage.CaptionGoodMark"/>) in <see cref="Theme.GoodText"/>. Pure.
     /// </summary>
-    public static string CaptionRowMarkup(CaptionRow row, string? link)
+    public static string CaptionRowMarkup(CaptionRow row, string? link, string? goodMark = null)
     {
         ArgumentNullException.ThrowIfNull(row);
+        if (goodMark is { Length: > 0 } && row.LinkStart < 0 && row.Text.StartsWith(goodMark, StringComparison.Ordinal))
+        {
+            return Theme.StyleMarkup(Theme.GoodText, goodMark) + Markup.Escape(row.Text[goodMark.Length..]);
+        }
+
         if (row.LinkStart < 0 || link is null || row.LinkStart + link.Length > row.Text.Length)
         {
             return Markup.Escape(row.Text);
@@ -2670,7 +2679,7 @@ public sealed class MenuPane : INoticeSink
             : row.Rule
             ? new Markup(Theme.StyleMarkup(Theme.PaneRule, new string(ScreenPane.RuleGlyph, Math.Max(1, _listWidth)))).Overflow(Overflow.Crop)   // 2026-12-06
             : (IRenderable)new Markup(
-                row.Text.Length == 0 ? " " : CaptionRowMarkup(row, page.CaptionLink?.Text) + (ghost is { } g && g.Row == at ? Theme.DimMarkup(g.Ghost) : "")
+                row.Text.Length == 0 ? " " : CaptionRowMarkup(row, page.CaptionLink?.Text, page.CaptionGoodMark) + (ghost is { } g && g.Row == at ? Theme.DimMarkup(g.Ghost) : "")
                     + ClearEnd(at, row.Text + (ghost is { } h && h.Row == at ? h.Ghost : "")),
                 row.Dim ? Theme.DimText : Theme.Body).Overflow(Overflow.Ellipsis)).ToList(), _sideWidth > 0);
         _captionRows = captionLines.Count;

@@ -1265,7 +1265,7 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.SkillEditor,   // 2026-11-30, skill_editor's switch on /tools › Core › Skills
                 SettingsField.ShellIsolation,   // the opt-in isolation and its two rows
                 SettingsField.ShellIsolationNetwork,
-                SettingsField.ShellIsolationHosts,   // 2026-12-24, what custom opens
+                SettingsField.ShellIsolationHosts,   // 2026-12-24, what the hosts network opens
                 SettingsField.ShellIsolationReadFolders,
                 SettingsField.EmbeddedKvCache,
                 SettingsField.EmbeddedWarmup,
@@ -2024,7 +2024,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(21, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.OptionsTabTitle)));   // the Options tab (index 7 since SQL, 2026-09-23): "Tool collapse count" (2026-09-22; "$-mention enabled", 19, the Options tab's one row from later on 2026-09-19)
         Assert.Equal(26, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.WebTabTitle)));   // "Metasearch Brave API key" since 2026-12-12 (the rows lost "Web "); "Web › Metasearch Brave API key" (2026-11-07, the user's name); "Web › Browser botcheck window", 29 (2026-10-13); "Web › Browser network mode", 26, until then (the Web-prefixed labels, later still on 2026-09-19; "Web › Search max results", 24, before)
         Assert.Equal(SettingsMenu.FieldName(SettingsField.FileDeletesToRecycleBin).Length + 2, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.FileMenuTitle)));   // "Checkpoints per file (MB)" since 2026-10-28; "File deletes to Recycle bin" from later on 2026-10-15; "Max view image" (the File-prefixed labels, later still on 2026-09-19; "Stale line number guard", 25, that morning; "Always return line numbers", 28, from 2026-09-17 until it went; "Tree max length", 17, before)
-        Assert.Equal(24, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.ShellTabTitle)));   // "Isolation read folders" since 2026-12-20; "Code default timeout (s)" since 2026-12-12 (the rows lost "Shell "); "Shell › Police forbidden" (2026-10-03; "Shell tool bridge max calls", 29, before) (the Shell tab, 2026-09-21; the row was "Shell code max tool calls", 27, until later that day)
+        Assert.Equal(22, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.ShellTabTitle)));   // "Code default timeout" since 2026-12-24 (the read folders' row lost "read"); "Isolation read folders" since 2026-12-20; "Code default timeout (s)" since 2026-12-12 (the rows lost "Shell "); "Shell › Police forbidden" (2026-10-03; "Shell tool bridge max calls", 29, before) (the Shell tab, 2026-09-21; the row was "Shell code max tool calls", 27, until later that day)
         Assert.Equal(26, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.AskTabTitle)));   // "Max choices per question" since 2026-12-12; "Ask › Max choices per question"
         Assert.Equal(17, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.GitTabTitle)));   // "Log max commits" since 2026-12-12 (the rows lost "GitLib "); "Git › Log max commits" (2026-09-30; "Git native log max commits", 28, from later on 2026-09-21; "Git log max commits", 21, from 2026-09-20)
         Assert.Equal(34, SettingsMenu.LabelWidthOf(SettingsMenu.SkillsTabFields[0]));   // "External skills (.agents\\skills)"

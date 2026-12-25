@@ -450,15 +450,15 @@ public partial class ChatScreenTests
         Assert.Empty(_chat.Requests);
     }
 
-    /// <summary><c>/cmd</c> under <c>custom</c> without its firewall rules (2026-12-24): refused with what the user does about it, nothing run.</summary>
+    /// <summary><c>/cmd</c> under <c>hosts</c> without its firewall rules (2026-12-24): refused with what the user does about it, nothing run.</summary>
     [WindowsFact]
-    public async Task Cmd_UnderCustom_WithoutItsRules_IsRefused()
+    public async Task Cmd_UnderHosts_WithoutItsRules_IsRefused()
     {
         _settings.Update(d =>
         {
             d.ShellCommandPolicy = "yolo";
             d.ShellIsolation = true;
-            d.ShellIsolationNetwork = "custom";
+            d.ShellIsolationNetwork = "hosts";
             d.ShellIsolationHosts = ["192.168.1.1:443"];
         });
         var system = new FakeShellContainerSystem(Path.Combine(_dir, "packages"));
@@ -483,5 +483,32 @@ public partial class ChatScreenTests
         Assert.Contains(TranscriptRenderer.ErrorGlyph + refusal, output);
         Assert.DoesNotContain(Header("echo hi"), output);
         Assert.Empty(system.Grants);
+    }
+
+    /// <summary>A purge says <c>hosts</c>'s firewall rules are still there and where the way back is, only when they are (2026-12-24, the user's ask).</summary>
+    [WindowsTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Purge_SaysTheFirewallRulesAreLeft(bool rules)
+    {
+        var firewall = new FakeFirewallSystem();
+        var system = new FakeShellContainerSystem(Path.Combine(_dir, "packages"));
+        using var container = new ShellContainer(system, new ShellContainerOptions { Firewall = firewall, LiveJobs = _ => 0, TerminateJobs = _ => 0 });
+        _shellContainer = container;
+        var hosts = IsolationHosts.Read(["192.168.1.1:443"]).Hosts;
+        Assert.NotNull(container.RulesCommand(_settings.ProfileDirectory, hosts, CancellationToken.None).Command);   // makes the hosts mode's container
+        string name = Assert.Single(system.Created);
+        if (rules)
+        {
+            firewall.Apply(name[ShellContainer.NamePrefix.Length..], system.SidOf(name), hosts);
+        }
+
+        _console.Profile.Width = 400;
+        StepsWhenIdle(Line("/shell isolation purge"), input => input.Push(Keys.Down, Keys.Enter), Line("/exit"));   // No is first
+
+        string output = await RunAsync();
+
+        Assert.Equal([name], system.Deleted);
+        Assert.Equal(rules, output.Contains(ShellText.PurgeRulesLeftNotice, StringComparison.Ordinal));
     }
 }

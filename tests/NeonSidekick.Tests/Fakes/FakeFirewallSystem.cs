@@ -3,7 +3,7 @@ using NeonSidekick.Shell;
 
 namespace NeonSidekick.Tests.Fakes;
 
-/// <summary><see cref="IFirewallSystem"/> in memory (2026-12-24, isolation's <c>custom</c>): the rules and who is in charge as set, the reads counted.</summary>
+/// <summary><see cref="IFirewallSystem"/> in memory (2026-12-24, isolation's <c>hosts</c>): the rules and who is in charge as set, the reads counted.</summary>
 internal sealed class FakeFirewallSystem : IFirewallSystem
 {
     /// <summary>The rules as the registry spells them; null for a key that can't be read.</summary>

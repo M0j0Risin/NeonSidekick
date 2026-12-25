@@ -8,7 +8,7 @@ using NeonSidekick.Tasks;
 namespace NeonSidekick.Shell;
 
 /// <summary>
-/// Windows Firewall as isolation's <c>custom</c> reads it (2026-12-24), without an administrator and without changing anything: the rules from the
+/// Windows Firewall as isolation's <c>hosts</c> reads it (2026-12-24), without an administrator and without changing anything: the rules from the
 /// registry (all of a PC's, about 700, in some 20 ms; the COM list takes five times that), and whether they are applied from three places, since each
 /// alone still reads "on" while another is not: the service (<c>MpsSvc</c>), <c>INetFwPolicy2</c> with the policy keys, and <c>INetFwProducts</c> for a
 /// product that has taken the rules over. The COM calls go through raw vtables as <see cref="TaskNative"/>'s do; the slots are the SDK's

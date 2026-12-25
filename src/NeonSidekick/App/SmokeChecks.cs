@@ -258,7 +258,7 @@ public static partial class SmokeChecks
         results.Add(ProbeShellJobLimits());
         results.Add(ProbeShellWatch());
         results.Add(ProbeShellAppContainer());
-        results.Add(ProbeShellFirewall());   // 2026-12-24, Isolation network custom
+        results.Add(ProbeShellFirewall());   // 2026-12-24, Isolation network hosts
         results.Add(ProbeShellSeatbelt());
         return results;
     }

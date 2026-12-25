@@ -30,7 +30,7 @@ public enum ShellVerb
     /// <summary><c>/shell isolation hosts</c>: lands on <i>Shell › Isolation hosts</i>' row (2026-12-24). Windows only.</summary>
     IsolationHostsLand,
 
-    /// <summary><c>/shell isolation network none|internet|lan|both|custom</c> (2026-12-09, Item #1): the word, lower case, in <see cref="ShellCommandArgs.Value"/>.</summary>
+    /// <summary><c>/shell isolation network none|internet|lan|both|hosts</c> (2026-12-09, Item #1): the word, lower case, in <see cref="ShellCommandArgs.Value"/>.</summary>
     IsolationNetworkSet,
 
     /// <summary>Bare <c>/shell policy</c>: lands on <i>Shell policy</i>'s row.</summary>
@@ -52,13 +52,13 @@ public enum ShellVerb
     PoliceJurisdictionSet,
 
     /// <summary>
-    /// Bare <c>/shell isolation readfolders</c>: lands on <i>Shell › Isolation read folders</i>' row (2026-12-03, plan reactive-taco item #2; under
+    /// Bare <c>/shell isolation folders</c>: lands on <i>Shell › Isolation folders</i>' row (2026-12-03, plan reactive-taco item #2; under
     /// <c>isolation</c> since 2026-12-20, the user's ask: it is isolation's setting).
     /// </summary>
     ReadFoldersLand,
 
     /// <summary>
-    /// <c>/shell isolation readfolders &lt;folder&gt;</c>: asks, adds the folder to <i>Shell › Isolation read folders</i> and runs the doctor again (2026-12-03,
+    /// <c>/shell isolation folders &lt;folder&gt;</c>: asks, adds the folder to <i>Shell › Isolation folders</i> and runs the doctor again (2026-12-03,
     /// plan reactive-taco item #2: what the doctor's <c>+</c> note runs); the folder as typed, case kept, in <see cref="ShellCommandArgs.Value"/>.
     /// </summary>
     ReadFolderAdd,
@@ -94,10 +94,10 @@ public sealed record ShellCommandArgs(ShellVerb Verb, string Value = "", bool Tr
     public bool Reads => (Verb is ShellVerb.Doctor && !Try) || Verb is ShellVerb.Check or ShellVerb.Env;
 
     /// <summary>
-    /// Whether the form is about <c>custom</c>, its word or its hosts (2026-12-24): only Windows has it, so elsewhere the callers say
-    /// <see cref="ShellText.IsolationCustomNotHere"/> and nothing is saved.
+    /// Whether the form is about <c>hosts</c>, its word or its hosts (2026-12-24): only Windows has it, so elsewhere the callers say
+    /// <see cref="ShellText.IsolationHostsNotHere"/> and nothing is saved.
     /// </summary>
-    public bool NeedsCustom => Verb == ShellVerb.IsolationHostsLand || (Verb == ShellVerb.IsolationNetworkSet && Value == IsolationNetworks.CustomWord);
+    public bool NeedsHosts => Verb == ShellVerb.IsolationHostsLand || (Verb == ShellVerb.IsolationNetworkSet && Value == IsolationNetworks.HostsWord);
 
     /// <summary>Whether the form asks a yes/no first (yolo, police off, purge, a read folder's add), so it needs a pane or a typed answer.</summary>
     public bool Asks => (Verb == ShellVerb.PolicySet && Value == "yolo") || (Verb == ShellVerb.PoliceSet && Value == "off") || Verb is ShellVerb.Purge or ShellVerb.ReadFolderAdd;
@@ -166,9 +166,9 @@ public static class ShellCommand
     private static ShellCommandArgs Usage(string line) => new(ShellVerb.Usage, line);
 
     /// <summary>
-    /// <c>isolation readfolders [&lt;folder&gt;]</c> (2026-12-20, the user's ask: the setting is isolation's, so its command is too; a bare
+    /// <c>isolation folders [&lt;folder&gt;]</c> (2026-12-20, the user's ask: the setting is isolation's, so its command is too; a bare
     /// <c>readfolders</c> after <c>/shell</c> is now the usage line, as earlier renames went): bare, the row's landing; with a folder, the add, the
-    /// folder as typed (its case kept, so <paramref name="rest"/> is the original text). Null when the first word isn't <c>readfolders</c>.
+    /// folder as typed (its case kept, so <paramref name="rest"/> is the original text). Null when the first word isn't <c>folders</c>.
     /// </summary>
     private static ShellCommandArgs? ReadFoldersForm(string rest)
     {
@@ -184,8 +184,8 @@ public static class ShellCommand
     }
 
     /// <summary>
-    /// <c>isolation network [none|internet|lan|both|custom]</c> (2026-12-09, Item #1, the user's ask): bare, the row's landing; a word
-    /// <see cref="IsolationNetworks.TryParse"/> knows on Windows, the set (<see cref="ShellCommandArgs.NeedsCustom"/> tells a Mac's); anything else its usage line. A value that isn't <c>network …</c> is the isolation
+    /// <c>isolation network [none|internet|lan|both|hosts]</c> (2026-12-09, Item #1, the user's ask): bare, the row's landing; a word
+    /// <see cref="IsolationNetworks.TryParse"/> knows on Windows, the set (<see cref="ShellCommandArgs.NeedsHosts"/> tells a Mac's); anything else its usage line. A value that isn't <c>network …</c> is the isolation
     /// usage. <paramref name="value"/> is lower case.
     /// </summary>
     private static ShellCommandArgs IsolationNetworkForm(string value)

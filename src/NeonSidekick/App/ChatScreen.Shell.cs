@@ -122,8 +122,8 @@ internal sealed partial class ChatScreen
                 when !IsolationHost.Backends.HasFlag(ShellBackends.Isolation):
                 sink.Notice(ShellText.IsolationNoBackendNotice);   // 2026-12-03 (the review's #13): a fact about the system, not an error
                 return SettingsChanges.None;
-            case ShellVerb.IsolationNetworkSet or ShellVerb.IsolationHostsLand when parsed.NeedsCustom && !IsolationHost.Windows:
-                sink.Error(ShellText.IsolationCustomNotHere);   // 2026-12-24: no custom on a Mac
+            case ShellVerb.IsolationNetworkSet or ShellVerb.IsolationHostsLand when parsed.NeedsHosts && !IsolationHost.Windows:
+                sink.Error(ShellText.IsolationHostsNotHere);   // 2026-12-24: no hosts mode on a Mac
                 return SettingsChanges.None;
             case ShellVerb.Tab or ShellVerb.PolicyLand or ShellVerb.PoliceLand or ShellVerb.IsolationLand or ShellVerb.IsolationNetworkLand or ShellVerb.IsolationHostsLand or ShellVerb.ReadFoldersLand:
                 return await LandAsync(parsed.Field!.Value, cancellationToken, reply).ConfigureAwait(false);
@@ -166,7 +166,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/shell isolation readfolders &lt;folder&gt;</c> (2026-12-03, plan reactive-taco item #2, the user's picks: what the doctor's <c>+</c> note runs):
+    /// <c>/shell isolation folders &lt;folder&gt;</c> (2026-12-03, plan reactive-taco item #2, the user's picks: what the doctor's <c>+</c> note runs):
     /// the yes/no, cursor on No; a yes adds the folder through the list's own step (<see cref="SettingsMenu.AddReadFolder"/>: the same checks and
     /// notices) and, when it added, runs <c>/shell doctor</c> again so the tool's row shows the result. A no says kept; a duplicate or a refusal
     /// says why and runs nothing more.
@@ -189,7 +189,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <c>/shell</c>'s completion (2026-12-01): the subcommands, then a setting form's values (purge only where a container can exist), and after
     /// <c>check</c> <c>/cmd</c>'s <c>--shell</c> and shell names without its <c>--bg</c>. Pure. <paramref name="readFolders"/> (2026-12-03, plan
-    /// reactive-taco item #2) offers <c>readfolders</c> only where read folders exist: Windows with the isolation backend by default. After
+    /// reactive-taco item #2) offers <c>folders</c> only where read folders exist: Windows with the isolation backend by default. After
     /// <c>isolation </c> since 2026-12-20, no longer at the top.
     /// </summary>
     internal static IReadOnlyList<CompletionItem> ShellChoices(string argText, bool purge, bool? watch = null, bool? readFolders = null)
@@ -235,7 +235,7 @@ internal sealed partial class ChatScreen
 
         string[] values = word switch
         {
-            // network whether or not purge is (2026-12-09); readfolders after isolation since 2026-12-20, where read folders exist.
+            // network whether or not purge is (2026-12-09); folders under isolation since 2026-12-20, where read folders exist.
             ShellText.IsolationWord => [.. ShellText.IsolationWords.Where(value => value switch
             {
                 ShellText.PurgeWord => purge,
@@ -308,7 +308,7 @@ internal sealed partial class ChatScreen
             commandsRun: !ShellContainment.Holds(effective));   // the try hint only while Shell policy lets commands run (2026-12-04)
     }
 
-    /// <summary>Whether the firewall holds <c>custom</c> to its hosts (2026-12-24), for the hosts row and page (<see cref="SettingsMenu.IsolationRules"/>).</summary>
+    /// <summary>Whether the firewall holds <c>hosts</c> to its hosts (2026-12-24), for the hosts row and page (<see cref="SettingsMenu.IsolationRules"/>).</summary>
     private FirewallState IsolationRules(IReadOnlyList<IsolationHost> hosts) =>
         _shellContainer?.RulesState(_settings.ProfileDirectory, hosts) ?? FirewallState.Unreadable;
 
@@ -322,10 +322,11 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The hosts page's copy (2026-12-24, <see cref="SettingsMenu.CopyIsolationRules"/>): <see cref="IsolationRulesCommandAsync"/>'s line to the
+    /// The hosts page's copy (2026-12-24, <see cref="SettingsMenu.CopyIsolationRules"/>): <see cref="IsolationRulesCommandAsync"/>'s line, or the one that
+    /// takes the rules out (<see cref="ShellContainer.RulesRemoval"/>), to the
     /// clipboard, or printed on a row of its own without the pane or when the clipboard won't take it.
     /// </summary>
-    private void CopyIsolationRules(string? command, string? error)
+    private void CopyIsolationRules(string? command, string? error, bool removes)
     {
         if (command is null)
         {
@@ -333,7 +334,7 @@ internal sealed partial class ChatScreen
         }
         else if (_pane.Enabled && _copy(command))
         {
-            _flow.Notice(ShellText.HostsCommandCopied);
+            _flow.Notice(removes ? ShellText.HostsRemoveCopied : ShellText.HostsCommandCopied);
         }
         else
         {
@@ -368,7 +369,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        // Both containers go, so the question names both (2026-12-24: custom has its own).
+        // Both containers go, so the question names both (2026-12-24: the hosts mode has its own).
         string? folder = status.ContainerFolder;
         string? otherFolder = status.Other?.ContainerFolder;
         Task<long> walk() => Task.Run(() => ShellContainer.FolderBytes(folder) + ShellContainer.FolderBytes(otherFolder), cancellationToken);
@@ -395,6 +396,11 @@ internal sealed partial class ChatScreen
         else
         {
             sink.Notice(result.Removed ? ShellText.PurgedNotice(size) : ShellText.NothingToPurgeNotice);
+        }
+
+        if (result.Refusal is null && await Task.Run(() => container.RulesRemoval(profile), CancellationToken.None).ConfigureAwait(false) is not null)
+        {
+            sink.Notice(ShellText.PurgeRulesLeftNotice);
         }
     }
 

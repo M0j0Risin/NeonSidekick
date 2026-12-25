@@ -2084,6 +2084,7 @@ internal sealed partial class ChatScreen
         _menu.OpenIsolationView = OpenIsolationViewAsync;
         _menu.IsolationRules = IsolationRules;   // the hosts row's and page's firewall state, and the page's copy (2026-12-24)
         _menu.IsolationRulesCommand = IsolationRulesCommandAsync;
+        _menu.IsolationRulesRemoval = () => _shellContainer?.RulesRemoval(_settings.ProfileDirectory);
         _menu.CopyIsolationRules = CopyIsolationRules;
         _menu.PurgeIsolation = (ask, ct) => PurgeIsolationAsync(ask, _flow, spinner: false, ct);
         // The mode buttons (2026-10-13, the user's ask): after the settings menu, whose rows save them; the saved words, read without the turn's warning; set through the rows' own save.
@@ -2658,7 +2659,7 @@ internal sealed partial class ChatScreen
         CmdAskToolGlyph or CmdYoloToolGlyph or CmdOffToolGlyph => ToolbarItems.CmdList,
         PoliceToolGlyph or NinjaToolGlyph or WatchToolGlyph => ToolbarItems.Police,
         UI.ScreenPane.IsolationGlyph or Shell.ShellText.IsolationOffGlyph => ToolbarItems.Isolation,   // 2026-12-02
-        Shell.IsolationNetworks.NoneGlyph or Shell.IsolationNetworks.InternetGlyph or Shell.IsolationNetworks.LanGlyph or Shell.IsolationNetworks.BothGlyph or Shell.IsolationNetworks.CustomGlyph => ToolbarItems.IsolationNetwork,   // 2026-12-09
+        Shell.IsolationNetworks.NoneGlyph or Shell.IsolationNetworks.InternetGlyph or Shell.IsolationNetworks.LanGlyph or Shell.IsolationNetworks.BothGlyph or Shell.IsolationNetworks.HostsGlyph => ToolbarItems.IsolationNetwork,   // 2026-12-09
         _ => Array.Find(ToolbarItems.Names, id => id is not (ToolbarItems.Path or ToolbarItems.Kv or ToolbarItems.Model or ToolbarItems.IsolationNetwork) && ToolbarItems.Glyph(id) == glyph),
     };
 
@@ -3279,7 +3280,7 @@ internal sealed partial class ChatScreen
         CmdAskToolGlyph or CmdYoloToolGlyph or CmdOffToolGlyph => ShellText.PolicyLandingLine,   // 2026-12-01: the rows in /tools › Core › Shell
         PoliceToolGlyph or NinjaToolGlyph or WatchToolGlyph => ShellText.PoliceLandingLine,
         ScreenPane.IsolationGlyph or ShellText.IsolationOffGlyph => ShellText.IsolationLandingLine,   // 2026-12-02: its row
-        IsolationNetworks.NoneGlyph or IsolationNetworks.InternetGlyph or IsolationNetworks.LanGlyph or IsolationNetworks.BothGlyph or IsolationNetworks.CustomGlyph => ShellText.IsolationNetworkLandingLine,   // 2026-12-09 (Item #13)
+        IsolationNetworks.NoneGlyph or IsolationNetworks.InternetGlyph or IsolationNetworks.LanGlyph or IsolationNetworks.BothGlyph or IsolationNetworks.HostsGlyph => ShellText.IsolationNetworkLandingLine,   // 2026-12-09 (Item #13)
         FilesToolGlyph => ToolsText.SwitchLine(ToolbarItems.Files),
         ImageToolGlyph => ToolsText.SwitchLine(ToolbarItems.Image),
         WebToolGlyph => ToolsText.SwitchLine(ToolbarItems.Web),
@@ -4325,7 +4326,7 @@ internal sealed partial class ChatScreen
 
             if (_pane.TryHitRowAction(click.X, click.Y, out string rowLine))
             {
-                // The doctor's + note (2026-12-03, plan reactive-taco item #2): one click answers its /shell isolation readfolders line, which the mid-turn
+                // The doctor's + note (2026-12-03, plan reactive-taco item #2): one click answers its /shell isolation folders line, which the mid-turn
                 // policy holds for the idle line (read folders change only there), as a typed one. Since 2026-12-03 its 🗑️ line answers
                 // /shell isolation purge the same way (it asks before anything is removed).
                 _queuedClicks.Reset();
@@ -7441,10 +7442,10 @@ internal sealed partial class ChatScreen
         && (command is SlashCommand.Read or SlashCommand.View or SlashCommand.Print or SlashCommand.Pdf or SlashCommand.Docx
             or SlashCommand.Tree or SlashCommand.Explore or SlashCommand.Terminal or SlashCommand.Vault or SlashCommand.Cwd
             or SlashCommand.Open or SlashCommand.Delete or SlashCommand.Video or SlashCommand.Code
-            // /shell isolation readfolders' folder (2026-12-23, #28), a path list of any drive's folders as /cwd's
+            // /shell isolation folders' folder (2026-12-23, #28), a path list of any drive's folders as /cwd's
             || command == SlashCommand.Shell && args.StartsWith(ReadFoldersHead, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>The words before <c>/shell isolation readfolders</c>' folder, a blank after them (2026-12-23).</summary>
+    /// <summary>The words before <c>/shell isolation folders</c>' folder, a blank after them (2026-12-23).</summary>
     private const string ReadFoldersHead = Shell.ShellText.IsolationWord + " " + Shell.ShellText.ReadFoldersWord + " ";
 
     /// <summary>
@@ -7534,7 +7535,7 @@ internal sealed partial class ChatScreen
             return files with { Paths = [.. Viewer.VideoFileCommand.VerbsStarting(argText), .. files.Paths] };
         }
 
-        // /shell isolation readfolders <folder> (2026-12-23, the completion review's #28): any drive's folders, /cwd's list, the head kept.
+        // /shell isolation folders <folder> (2026-12-23, the completion review's #28): any drive's folders, /cwd's list, the head kept.
         if (kind == SlashCommand.Shell && argText.StartsWith(ReadFoldersHead, StringComparison.OrdinalIgnoreCase))
         {
             return CwdPaths(argText[ReadFoldersHead.Length..], sources) is { } machine

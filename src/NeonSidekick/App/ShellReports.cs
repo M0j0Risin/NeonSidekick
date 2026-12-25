@@ -71,17 +71,17 @@ internal static class ShellReports
         }
 
         string profile = inputs.ProfileDirectory;
-        bool custom = IsolationNetworks.Resolve(inputs.Effective, inputs.Host.Windows) == IsolationNetwork.Custom;   // its own container (2026-12-24)
-        return await Task.Run(() => container.Status(profile, custom), cancellationToken).ConfigureAwait(false);
+        bool forHosts = IsolationNetworks.Resolve(inputs.Effective, inputs.Host.Windows) == IsolationNetwork.Hosts;   // its own container (2026-12-24)
+        return await Task.Run(() => container.Status(profile, forHosts), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// <c>custom</c>'s hosts and whether the firewall holds the shell to them (2026-12-24), for the doctor's row while isolated; null in every other
+    /// <c>hosts</c>'s hosts and whether the firewall holds the shell to them (2026-12-24), for the doctor's row while isolated; null in every other
     /// mode. Read off the caller's thread.
     /// </summary>
     private static async Task<string?> HostsAsync(ShellReportInputs inputs, CancellationToken cancellationToken)
     {
-        if (!inputs.Effective.ShellIsolation || !inputs.Host.Windows || IsolationNetworks.Resolve(inputs.Effective, windows: true) != IsolationNetwork.Custom)
+        if (!inputs.Effective.ShellIsolation || !inputs.Host.Windows || IsolationNetworks.Resolve(inputs.Effective, windows: true) != IsolationNetwork.Hosts)
         {
             return null;
         }

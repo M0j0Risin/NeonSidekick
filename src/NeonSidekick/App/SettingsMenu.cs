@@ -1377,10 +1377,10 @@ public enum SettingsField
     /// <summary><see cref="Settings.AppSettingsData.ShellIsolation"/> (2026-11-30, Tier 2): the isolation section's switch, its heading's first row.</summary>
     ShellIsolation,
 
-    /// <summary><see cref="Settings.AppSettingsData.ShellIsolationNetwork"/> (2026-11-30): <c>none</c>, <c>internet</c>, <c>lan</c>, <c>both</c> or (Windows, 2026-12-24) <c>custom</c>, a picker.</summary>
+    /// <summary><see cref="Settings.AppSettingsData.ShellIsolationNetwork"/> (2026-11-30): <c>none</c>, <c>internet</c>, <c>lan</c>, <c>both</c> or (Windows, 2026-12-24) <c>hosts</c>, a picker.</summary>
     ShellIsolationNetwork,
 
-    /// <summary><see cref="Settings.AppSettingsData.ShellIsolationHosts"/> (2026-12-24): what <c>custom</c> opens, a list. Windows only.</summary>
+    /// <summary><see cref="Settings.AppSettingsData.ShellIsolationHosts"/> (2026-12-24): what <c>hosts</c> opens, a list. Windows only.</summary>
     ShellIsolationHosts,
 
     /// <summary><see cref="Settings.AppSettingsData.ShellIsolationReadFolders"/> (2026-11-30): the folders an isolated command may read, a list. Windows only.</summary>
@@ -3079,7 +3079,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ShellIsolation => "Isolation",   // "Shell isolation" until 2026-12-12 (the user's ask)
         SettingsField.ShellIsolationNetwork => "Isolation network",   // "Shell isolation network" until 2026-12-12 (the user's ask)
         SettingsField.ShellIsolationHosts => "Isolation hosts",
-        SettingsField.ShellIsolationReadFolders => "Isolation read folders",   // "Shell isolation read folders" until 2026-12-12 (the user's ask)
+        SettingsField.ShellIsolationReadFolders => "Isolation folders",   // "Isolation read folders" until 2026-12-24 (the user's call, beside network and hosts; its value says read only), "Shell isolation read folders" until 2026-12-12
         SettingsField.ShellDefault => "Default shell",   // "Shell default shell" until 2026-12-12 (the user's ask)
         SettingsField.ShellTimeoutSeconds => "Default timeout",   // "Shell default timeout (s)" until 2026-12-12 (the user's ask)
         SettingsField.ShellForegroundCapSeconds => "Max timeout",   // "Shell max timeout (s)" until 2026-12-12 (the user's ask)
@@ -4575,13 +4575,13 @@ internal sealed partial class SettingsMenu
     public const string ReadFolderNote = "isolated commands may read and run programs from this folder";
 
     /// <summary>The yes/no before a read folder goes. Pinned.</summary>
-    public static string RemoveReadFolderQuestion(string folder) => $"Remove {folder} from the read folders? Isolated commands can no longer read it.";
+    public static string RemoveReadFolderQuestion(string folder) => $"Remove {folder} from the isolation folders? Isolated commands can no longer read it.";
 
     /// <summary>
-    /// The yes/no before <c>/shell isolation readfolders &lt;folder&gt;</c> adds one (2026-12-03, plan reactive-taco item #2: the doctor's <c>+</c> note),
+    /// The yes/no before <c>/shell isolation folders &lt;folder&gt;</c> adds one (2026-12-03, plan reactive-taco item #2: the doctor's <c>+</c> note),
     /// <see cref="RemoveReadFolderQuestion"/>'s twin. Pinned.
     /// </summary>
-    public static string AddReadFolderQuestion(string folder) => $"Add {folder} to the read folders? Isolated commands can then read and run programs from it.";
+    public static string AddReadFolderQuestion(string folder) => $"Add {folder} to the isolation folders? Isolated commands can then read and run programs from it.";
 
     /// <summary>The notice after a read folder is added. Pinned.</summary>
     public static string ReadFolderAddedNotice(string folder) => FieldName(SettingsField.ShellIsolationReadFolders) + ": " + folder + " added";
@@ -4597,22 +4597,37 @@ internal sealed partial class SettingsMenu
 
     // ── Isolation hosts (2026-12-24) ────────────────────────────────────────
 
-    /// <summary>Under the add row (<see cref="AddHostRow"/>, the admin lists' own): what to type. Pinned.</summary>
-    public const string AddIsolationHostNote = "type an address, address:port or range:port, then a note: 192.168.1.20:5432 Postgres";
+    /// <summary>
+    /// Under the add row (<see cref="AddHostRow"/>, the admin lists' own): what to type, a line a row, with a range written out (2026-12-24, the
+    /// user's ask: "range:port" alone left how a range is spelled to a guess). Pinned.
+    /// </summary>
+    public const string AddIsolationHostNote = "type an address, address:port or a range, then a note:\n192.168.1.20:5432 Postgres\n192.168.1.0/24:631 printers";
 
-    /// <summary>The title row's button that copies the admin command, and its key. Pinned.</summary>
-    public const string HostsCopyButton = "⧉ copy admin command";
+    /// <summary>
+    /// The title row's button that copies the command an administrator runs to set the rules. "add" and <c>a</c> (2026-12-24, the user's call; "admin"
+    /// and <c>c</c> until then) since <see cref="HostsRemoveButton"/> copies one too. Pinned.
+    /// </summary>
+    public const string HostsCopyButton = "⧉ copy add command";
 
     /// <summary>The key that presses <see cref="HostsCopyButton"/>.</summary>
-    public const char HostsCopyKey = 'c';
+    public const char HostsCopyKey = 'a';
 
-    /// <summary>The hosts list's buttons, while there is something to copy. Pinned.</summary>
-    public static readonly IReadOnlyList<MenuButton> HostsButtons = [new(HostsCopyButton, HostsCopyKey)];
+    /// <summary>The button that copies the command taking the rules out (2026-12-24, the user's ask: the way back), only while there are any. Pinned.</summary>
+    public const string HostsRemoveButton = "⧉ copy remove command";
 
-    /// <summary>The hosts list's hint where <see cref="HostsCopyButton"/> is. Pinned.</summary>
-    public const string HostsCopyKeys = "Enter = add or edit · Del = remove · c = copy admin command · Esc = back";
+    /// <summary>The key that presses <see cref="HostsRemoveButton"/>.</summary>
+    public const char HostsRemoveKey = 'r';
 
-    /// <summary>The hosts list's hint without it. Pinned.</summary>
+    /// <summary>The hosts list's hint where <see cref="HostsCopyButton"/> is alone. Pinned.</summary>
+    public const string HostsCopyKeys = "Enter = add or edit · Del = remove · a = copy add command · Esc = back";
+
+    /// <summary>The hosts list's hint with both buttons. Pinned.</summary>
+    public const string HostsBothKeys = "Enter = add or edit · Del = remove · a = copy add command · r = copy remove command · Esc = back";
+
+    /// <summary>The hosts list's hint where <see cref="HostsRemoveButton"/> is alone: an empty list, or one that can't be read. Pinned.</summary>
+    public const string HostsRemoveKeys = "Enter = add or edit · Del = remove · r = copy remove command · Esc = back";
+
+    /// <summary>The hosts list's hint with neither. Pinned.</summary>
     public const string HostsKeys = "Enter = add or edit · Del = remove · Esc = back";
 
     /// <summary>Without the pane there is no Del: an entry edited to nothing is removed after the question. Pinned.</summary>
@@ -5726,7 +5741,7 @@ internal sealed partial class SettingsMenu
     /// <summary>A row as a plain line, for a console without the pane: <c>Web › Browser mode: chromium</c> (the <see cref="SavedNotice"/> shape). The seam <see cref="ToolsMenu"/> prints its settings tabs through.</summary>
     internal string PlainRow(SettingsField field, AppSettingsData saved) =>
         FieldName(field) + ": " + (EmbeddedValue(field, saved) is { } embedded ? Markup.Remove(embedded) : FieldValue(field, saved, _settings.ProfileDirectory, field == SettingsField.WebBrowserPath ? _locateBrowser("") : null))
-        + (HostsRowState(field, saved) is { } state ? Shell.ShellText.Separator + state : "");
+        + (IsolationRowState(field, saved) is { } state ? Shell.ShellText.Separator + state : "");
 
     /// <summary>
     /// A row as <see cref="FieldLabel(SettingsField, AppSettingsData, string, string?, int, string?)"/> draws it, except the
@@ -5739,7 +5754,7 @@ internal sealed partial class SettingsMenu
         {
             string label = FieldLabel(field, saved, _settings.ProfileDirectory, _overriddenBy(field), width, located, name, IsChanged(field, saved, _settings.ProfileDirectory));
             return LiveNote(field, saved) is { } note ? label + Theme.DimMarkup("  " + note)
-                : HostsRowState(field, saved) is { } state ? label + Theme.DimMarkup(Shell.ShellText.Separator + state) : label;
+                : IsolationRowState(field, saved) is { } state ? label + Theme.DimMarkup(Shell.ShellText.Separator + state) : label;
         }
 
         string row = Markup.Escape((name ?? FieldName(field)).PadRight(width)) + Theme.ColorMarkup(Theme.Ink, embedded);
@@ -10162,11 +10177,17 @@ internal sealed partial class SettingsMenu
     /// <summary>Whether the firewall's rules match a hosts list (2026-12-24, the screen's: its container's); null draws no state (tests, headless).</summary>
     public Func<IReadOnlyList<Shell.IsolationHost>, Shell.FirewallState>? IsolationRules { get; set; }
 
-    /// <summary>The admin command for a hosts list (2026-12-24, the screen's: its container's), or why it couldn't be made; slow, and ended by its token.</summary>
+    /// <summary>The add command for a hosts list (2026-12-24, the screen's: its container's), or why it couldn't be made; slow, and ended by its token.</summary>
     public Func<IReadOnlyList<Shell.IsolationHost>, CancellationToken, Task<(string? Command, string? Error)>>? IsolationRulesCommand { get; set; }
 
-    /// <summary>The hosts page's copy (2026-12-24, the screen's): what <see cref="IsolationRulesCommand"/> gave to the clipboard, or printed when it can't be.</summary>
-    public Action<string?, string?>? CopyIsolationRules { get; set; }
+    /// <summary>The command that takes the hosts' firewall rules out (2026-12-24, the screen's: its container's), or null when there are none.</summary>
+    public Func<string?>? IsolationRulesRemoval { get; set; }
+
+    /// <summary>
+    /// The hosts page's copy (2026-12-24, the screen's): what <see cref="IsolationRulesCommand"/> or, true last, <see cref="IsolationRulesRemoval"/>
+    /// gave to the clipboard, or printed when it can't be.
+    /// </summary>
+    public Action<string?, string?, bool>? CopyIsolationRules { get; set; }
 
     /// <summary>
     /// The purge the isolation page's button runs (2026-12-01, the screen's, shared with <c>/shell isolation purge</c>): asks through the
@@ -11773,12 +11794,13 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The hosts list <c>custom</c> opens (2026-12-24, the user's ask and mockup), the read folders' shape with an edit: Enter on a host opens the typed
+    /// The hosts list <c>hosts</c> opens (2026-12-24, the user's ask and mockup), the read folders' shape with an edit: Enter on a host opens the typed
     /// slot on it, Del removes it after a yes. Over the list, whether the firewall holds the shell to it, read again after every key that did something,
-    /// so coming back to it after the admin command ran shows it done; a read slower than <see cref="BusyGrace"/> never holds the page, which says it is
-    /// checking and draws the answer when it lands. And the button that copies that command (<see cref="CopyHostsRulesAsync"/>). It
-    /// shows whatever mode is saved, so the list and its rules can be ready before <c>custom</c> is switched to; an empty list needs no rules and shows
-    /// neither. An entry that can't be read (a hand edit) stays in the list, its footer saying why, to edit or remove. True when anything changed.
+    /// so coming back to it after the add command ran shows it done; a read slower than <see cref="BusyGrace"/> never holds the page, which says it is
+    /// checking and draws the answer when it lands. And the button that copies that command (<see cref="CopyHostsRulesAsync"/>), and while the firewall
+    /// holds any of its rules the one that copies the command taking them out (later that day, the user's ask). It
+    /// shows whatever mode is saved, so the list and its rules can be ready before <c>hosts</c> is switched to; an empty list needs no rules, so its
+    /// line and button say only that old ones are left. An entry that can't be read (a hand edit) stays in the list, its footer saying why, to edit or remove. True when anything changed.
     /// </summary>
     internal async Task<bool> EditIsolationHostsAsync(CancellationToken cancellationToken)
     {
@@ -11786,7 +11808,7 @@ internal sealed partial class SettingsMenu
         int cursor = 0;
         string title = QualifiedName(SettingsField.ShellIsolationHosts);
         string? printed = null;   // without the pane: the list whose state was said last
-        Task<Shell.FirewallState>? read = null;
+        Task<HostsPageRead>? read = null;
         bool refreshed = false;   // the page back for its own read's answer: that one, never another
         ForgetHostsRules();   // the row behind this page reads again when it is back
         while (true)
@@ -11796,7 +11818,7 @@ internal sealed partial class SettingsMenu
             var (hosts, problem) = Shell.IsolationHosts.Read(saved);
             if (!refreshed)
             {
-                read = hosts.Count > 0 && IsolationRules is not null ? Task.Run(() => HostsRulesState(hosts), CancellationToken.None) : null;
+                read = (hosts.Count > 0 && IsolationRules is not null) || IsolationRulesRemoval is not null ? Task.Run(() => ReadHostsPage(hosts), CancellationToken.None) : null;
             }
 
             refreshed = false;
@@ -11807,43 +11829,64 @@ internal sealed partial class SettingsMenu
             }
 
             bool checking = read is { IsCompleted: false };
-            Shell.FirewallState? state = read is null || checking ? null : await read.ConfigureAwait(false);
+            var (state, removal) = read is null || checking ? default : await read.ConfigureAwait(false);
             bool copies = state is not null && CopyIsolationRules is not null && _pane.Enabled;
-            string? line = problem is not null ? Shell.ShellText.HostsUnreadableLine(problem)
+            bool removes = removal is not null && CopyIsolationRules is not null && _pane.Enabled;
+            string? said = problem is not null ? Shell.ShellText.HostsUnreadableLine(problem)
+                : hosts.Count == 0 ? removal is null ? null : Shell.ShellText.HostsRulesLeft
                 : checking ? Shell.ShellText.HostsRulesChecking
                 : state is not { } known ? null
                 : known == Shell.FirewallState.Match ? Shell.ShellText.HostsRulesMatch
-                : Shell.ShellText.HostsRulesTrouble(known) + (copies && known == Shell.FirewallState.RulesDiffer ? "\n" + Shell.ShellText.HostsCopyHint : "");
-            if (!_pane.Enabled && line is not null && printed != string.Join('\n', saved))
+                : Shell.ShellText.HostsRulesTrouble(known);
+            string? hint = copies && state == Shell.FirewallState.RulesDiffer ? Shell.ShellText.HostsCopyHint
+                : removes && said == Shell.ShellText.HostsRulesLeft ? Shell.ShellText.HostsRemoveHint : null;
+            if (!_pane.Enabled && said is not null && printed != string.Join('\n', saved))
             {
                 printed = string.Join('\n', saved);
-                Flow.Notice(line);
+                Flow.Notice(said);
                 if (state == Shell.FirewallState.RulesDiffer)
                 {
                     await CopyHostsRulesAsync(hosts, cancellationToken).ConfigureAwait(false);   // no button without the pane: the command itself
                 }
+                else if (said == Shell.ShellText.HostsRulesLeft)
+                {
+                    CopyIsolationRules?.Invoke(removal, null, true);
+                }
+            }
+
+            List<MenuButton> buttons = [];
+            if (copies)
+            {
+                buttons.Add(new MenuButton(HostsCopyButton, HostsCopyKey));
+            }
+
+            if (removes)
+            {
+                buttons.Add(new MenuButton(HostsRemoveButton, HostsRemoveKey));
             }
 
             int column = Math.Max(HostNoteColumn, parsed.Select(p => p.Host is { } host ? host.Target.Length + 2 : 0).DefaultIfEmpty(0).Max());
             var ruled = RuledRows.Of([[Markup.Escape(AddHostRow)],
                 [.. saved.Select((entry, i) => parsed[i].Host is { } host
                     ? Markup.Escape(host.Note.Length == 0 ? host.Target : host.Target.PadRight(column)) + (host.Note.Length == 0 ? "" : Theme.DimMarkup(host.Note))
-                    : Theme.ColorMarkup(Theme.Warn, "⚠ " + entry))]]);
-            var page = new MenuPage(Crumb(title), ruled.Rows, !_pane.Enabled ? HostsPromptKeys : copies ? HostsCopyKeys : HostsKeys)
+                    : Theme.ColorMarkup(Theme.Warn, "⚠️ " + entry))]]);
+            var page = new MenuPage(Crumb(title), ruled.Rows, !_pane.Enabled ? HostsPromptKeys : copies ? removes ? HostsBothKeys : HostsCopyKeys : removes ? HostsRemoveKeys : HostsKeys)
             {
-                Caption = line,
+                Caption = hint is null ? said : said + "\n" + hint,
                 CaptionKeepLines = true,
+                CaptionGap = true,   // off the title (2026-12-24, the user's screenshot)
+                CaptionGoodMark = Shell.ShellText.HostsMatchMark,
                 Headings = ruled.Headings,
                 Footer = (_, row) =>
                 {
                     int at = ruled.ItemOf(row) - 1;
                     return at >= 0 && at < saved.Count
                         ? parsed[at].Host is { } host ? new MenuFooter(host.Target, HostNote(host)) : new MenuFooter(saved[at], parsed[at].Error!)
-                        : at == -1 ? new MenuFooter(AddIsolationHostNote) : null;
+                        : at == -1 ? new MenuFooter(AddIsolationHostNote) { KeepLines = true } : null;
                 },
             };
             using var landed = checking ? FiresWhenDone(read!) : null;
-            if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken, copies ? HostsButtons : null, landed?.Token ?? default).ConfigureAwait(false) is not { } pick)
+            if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken, buttons.Count > 0 ? buttons : null, landed?.Token ?? default).ConfigureAwait(false) is not { } pick)
             {
                 return changed;
             }
@@ -11859,7 +11902,15 @@ internal sealed partial class SettingsMenu
             if (pick.Button >= 0)
             {
                 cursor = Math.Max(0, index);
-                await CopyHostsRulesAsync(hosts, cancellationToken).ConfigureAwait(false);
+                if (buttons[pick.Button].Key == HostsRemoveKey)
+                {
+                    CopyIsolationRules!(removal, null, true);
+                }
+                else
+                {
+                    await CopyHostsRulesAsync(hosts, cancellationToken).ConfigureAwait(false);
+                }
+
                 continue;
             }
 
@@ -11876,7 +11927,9 @@ internal sealed partial class SettingsMenu
                 InputResult result;
                 if (_pane.Enabled)
                 {
-                    result = await _pane.EditAsync(page with { Hint = EditKeys }, ruled.RowOf(index), _input, old ?? "", allowEmpty: false, cancellationToken).ConfigureAwait(false);
+                    // No "Press a" while a host is typed, where it is a letter (2026-12-24, the user's screenshot).
+                    var slot = page with { Hint = EditKeys, Caption = said };
+                    result = await _pane.EditAsync(slot, ruled.RowOf(index), _input, old ?? "", allowEmpty: false, cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
@@ -12049,7 +12102,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The read folders' add step (2026-12-03, plan reactive-taco item #2: shared by the list's add slot and <c>/shell isolation readfolders &lt;folder&gt;</c>,
+    /// The read folders' add step (2026-12-03, plan reactive-taco item #2: shared by the list's add slot and <c>/shell isolation folders &lt;folder&gt;</c>,
     /// which the doctor's <c>+</c> note runs): <paramref name="typed"/> unquoted as a paste is, made full when it is fully qualified (a relative
     /// entry kept as typed), then refused as a duplicate (case ignored) or by <see cref="Shell.ShellContainment.ReadFolderReason"/> (the
     /// icacls line on its own row for one that needs an administrator), else saved; each with its notice to <paramref name="sink"/>. Whether it

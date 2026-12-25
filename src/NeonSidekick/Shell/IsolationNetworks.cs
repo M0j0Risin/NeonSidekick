@@ -22,7 +22,7 @@ public enum IsolationNetwork
     /// Only the local machines and ports of <i>Isolation hosts</i> (2026-12-24, the user's ask): the LAN capability in a container of its own that
     /// Windows Firewall holds to the list (<see cref="IsolationHosts"/>); nothing at all with an empty list. Windows only.
     /// </summary>
-    Custom,
+    Hosts,
 }
 
 /// <summary>
@@ -35,17 +35,17 @@ public static class IsolationNetworks
     /// <summary>The default: no network (2026-12-01, the user's call; was <c>internet</c>). A saved profile keeps its own word.</summary>
     public const string Default = "none";
 
-    /// <summary><see cref="IsolationNetwork.Custom"/>'s word.</summary>
-    public const string CustomWord = "custom";
+    /// <summary><see cref="IsolationNetwork.Hosts"/>'s word, the name of the list it opens (2026-12-24, the user's call; <c>custom</c> earlier that day, never released).</summary>
+    public const string HostsWord = "hosts";
 
     /// <summary>The words here, in the picker's order.</summary>
     public static readonly IReadOnlyList<string> Names = NamesFor(OperatingSystem.IsWindows());
 
-    /// <summary>The words on Windows or off it, where there is no <c>custom</c> (2026-12-24).</summary>
-    public static IReadOnlyList<string> NamesFor(bool windows) => windows ? ["none", "internet", "lan", "both", CustomWord] : ["none", "internet", "lan", "both"];
+    /// <summary>The words on Windows or off it, where there is no <c>hosts</c> (2026-12-24).</summary>
+    public static IReadOnlyList<string> NamesFor(bool windows) => windows ? ["none", "internet", "lan", "both", HostsWord] : ["none", "internet", "lan", "both"];
 
     /// <summary>
-    /// The mode <paramref name="name"/> names (any case, trimmed); false for anything else. <c>custom</c> is one only on Windows
+    /// The mode <paramref name="name"/> names (any case, trimmed); false for anything else. <c>hosts</c> is one only on Windows
     /// (<paramref name="windows"/>, this system by default), so an import from a PC reads <c>none</c> on a Mac.
     /// </summary>
     public static bool TryParse(string? name, out IsolationNetwork mode, bool? windows = null)
@@ -56,7 +56,7 @@ public static class IsolationNetworks
             case "internet": mode = IsolationNetwork.Internet; return true;
             case "lan": mode = IsolationNetwork.Lan; return true;
             case "both": mode = IsolationNetwork.Both; return true;
-            case CustomWord when windows ?? OperatingSystem.IsWindows(): mode = IsolationNetwork.Custom; return true;
+            case HostsWord when windows ?? OperatingSystem.IsWindows(): mode = IsolationNetwork.Hosts; return true;
             default: mode = IsolationNetwork.None; return false;
         }
     }
@@ -67,11 +67,11 @@ public static class IsolationNetworks
         IsolationNetwork.Internet => "internet",
         IsolationNetwork.Lan => "lan",
         IsolationNetwork.Both => "both",
-        IsolationNetwork.Custom => CustomWord,
+        IsolationNetwork.Hosts => HostsWord,
         _ => "none",
     };
 
-    /// <summary>The mode in force for <paramref name="effective"/>; an unknown saved word (<c>custom</c> off Windows too) warns and reads <c>none</c>.</summary>
+    /// <summary>The mode in force for <paramref name="effective"/>; an unknown saved word (<c>hosts</c> off Windows too) warns and reads <c>none</c>.</summary>
     public static IsolationNetwork Resolve(AppSettingsData effective, bool? windows = null)
     {
         ArgumentNullException.ThrowIfNull(effective);
@@ -86,7 +86,7 @@ public static class IsolationNetworks
     }
 
     /// <summary>
-    /// The glyph for <paramref name="name"/> (2026-12-04, the user's picks): 🧱 none (a wall, safe; 🚫 first, which already meant the policy off), 🌍 internet, 🏡 lan, 🌉 both (2026-12-09, Item #12, the user's pick of four: the bridge between home and the world, one glyph; 🌍🏡 side by side until then), 🚦 custom (2026-12-24).
+    /// The glyph for <paramref name="name"/> (2026-12-04, the user's picks): 🧱 none (a wall, safe; 🚫 first, which already meant the policy off), 🌍 internet, 🏡 lan, 🌉 both (2026-12-09, Item #12, the user's pick of four: the bridge between home and the world, one glyph; 🌍🏡 side by side until then), 📇 hosts (2026-12-24, the user's pick: a list of addresses; 🚦 until then drew thin on the toolbar).
     /// The picker, its settings row, the doctor's Isolation row and the Shell isolation page wear it. Null for any other word. Pinned.
     /// </summary>
     public static string? Glyph(string? name) => name?.Trim().ToLowerInvariant() switch
@@ -95,7 +95,7 @@ public static class IsolationNetworks
         "internet" => InternetGlyph,
         "lan" => LanGlyph,
         "both" => BothGlyph,
-        CustomWord => CustomGlyph,
+        HostsWord => HostsGlyph,
         _ => null,
     };
 
@@ -104,7 +104,7 @@ public static class IsolationNetworks
     public const string InternetGlyph = "🌍";
     public const string LanGlyph = "🏡";
     public const string BothGlyph = "🌉";
-    public const string CustomGlyph = "🚦";
+    public const string HostsGlyph = "📇";
 
     /// <summary>The saved word's glyph, an unknown word read as <c>none</c> (as <see cref="Resolve"/> reads it, without its warning). Pure.</summary>
     public static string GlyphOfSaved(string? saved)
@@ -126,7 +126,7 @@ public static class IsolationNetworks
         ("internet", true) => "the internet, not your local network",
         ("lan", true) => "your local network, not the internet",
         ("both", true) => "the internet and your local network",
-        (CustomWord, true) => "only the local machines and ports you list",
+        (HostsWord, true) => "only the machines and ports in Isolation hosts, held by Windows Firewall",   // who holds it: 2026-12-24, the user's ask
         (_, false) => "the network, but not this computer's own servers",
         _ => "",
     };
@@ -138,7 +138,7 @@ public static class IsolationNetworks
     /// Whether the local network is reachable under <paramref name="mode"/>. Windows also lets the container listen there, but Windows Firewall
     /// drops incoming connections to it without asking (2026-12-01, the hand run: a listener under <c>lan</c> timed out from another PC, where
     /// the same listener unisolated raised the firewall's prompt and, allowed, answered), so the picker no longer says it accepts them.
-    /// <c>custom</c> has the capability too (2026-12-24): the firewall's rules hold it to the list, read before every start (<see cref="ShellContainer.PrepareAsync"/>).
+    /// <c>hosts</c> has the capability too (2026-12-24): the firewall's rules hold it to the list, read before every start (<see cref="ShellContainer.PrepareAsync"/>).
     /// </summary>
-    public static bool Lan(IsolationNetwork mode) => mode is IsolationNetwork.Lan or IsolationNetwork.Both or IsolationNetwork.Custom;
+    public static bool Lan(IsolationNetwork mode) => mode is IsolationNetwork.Lan or IsolationNetwork.Both or IsolationNetwork.Hosts;
 }

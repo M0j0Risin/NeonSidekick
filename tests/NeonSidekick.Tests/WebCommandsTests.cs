@@ -507,10 +507,10 @@ public sealed class WebCommandsTests
         Assert.Equal(WebUiText.OpensPane("/shell police", Shell.ShellText.WebWorks), WebCommands.Check("/shell police", On).Reason);
         Assert.Equal(WebUiText.OpensPane("/shell isolation", Shell.ShellText.WebWorks), WebCommands.Check("/shell isolation", On).Reason);
         // 2026-12-03, item #2; under isolation since 2026-12-20, so the page names isolation, the word after /shell.
-        Assert.Equal(WebUiText.OpensPane("/shell isolation", Shell.ShellText.WebWorks), WebCommands.Check("/shell isolation readfolders", On).Reason);
+        Assert.Equal(WebUiText.OpensPane("/shell isolation", Shell.ShellText.WebWorks), WebCommands.Check("/shell isolation folders", On).Reason);
         Assert.Equal(WebUiText.OpensPane("/shell isolation", Shell.ShellText.WebWorks), WebCommands.Check("/shell isolation hosts", On).Reason);   // 2026-12-24
-        Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell isolation"), WebCommands.Check("/shell isolation network custom", On).Reason);
-        Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell isolation"), WebCommands.Check(@"/shell isolation readfolders C:\X", On).Reason);
+        Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell isolation"), WebCommands.Check("/shell isolation network hosts", On).Reason);
+        Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell isolation"), WebCommands.Check(@"/shell isolation folders C:\X", On).Reason);
 
         Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell policy"), WebCommands.Check("/shell policy yolo", On).Reason);
         Assert.Equal(WebUiText.ShellGuardsPcOnly("/shell policy"), WebCommands.Check("/shell policy off", On).Reason);

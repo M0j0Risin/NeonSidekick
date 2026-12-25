@@ -3209,14 +3209,14 @@ public sealed class AppSettingsData
 
     /// <summary>
     /// What an isolated command may reach on the network (2026-11-30, the shell sandboxing plan): <c>none</c>, <c>internet</c>, <c>lan</c>,
-    /// <c>both</c> or, on Windows since 2026-12-24, <c>custom</c>, only <see cref="ShellIsolationHosts"/> (<see cref="Shell.IsolationNetworks"/>); loopback is always closed. <c>lan</c> and <c>both</c> also let programs accept
+    /// <c>both</c> or, on Windows since 2026-12-24, <c>hosts</c>, only <see cref="ShellIsolationHosts"/> (<see cref="Shell.IsolationNetworks"/>); loopback is always closed. <c>lan</c> and <c>both</c> also let programs accept
     /// connections from the local network (Windows has no outbound-only private-network capability). On a Mac only <c>none</c> differs:
     /// Seatbelt can't split the internet from the local network. An unknown word warns and reads <c>none</c>, the closed choice. No variable.
     /// </summary>
     public string ShellIsolationNetwork { get; set; } = Shell.IsolationNetworks.Default;
 
     /// <summary>
-    /// The local machines and ports <see cref="ShellIsolationNetwork"/>'s <c>custom</c> opens (2026-12-24, the user's ask): each an IPv4 address or range in
+    /// The local machines and ports <see cref="ShellIsolationNetwork"/>'s <c>hosts</c> opens (2026-12-24, the user's ask): each an IPv4 address or range in
     /// the private blocks, a TCP port or none for everything, and a note (<see cref="Shell.IsolationHosts"/>: <c>192.168.1.20:5432 Postgres on the
     /// NAS</c>). Windows Firewall rules an administrator sets hold the container to them, so a list alone opens nothing: they are compared before every
     /// command, and one that can't be read refuses. A plain reset keeps it and an import carries it, as the saved servers. Windows only. No variable.

@@ -320,8 +320,8 @@ public sealed class CompletionReviewTests
     public void ReadFolders_AnyDrivesFolders()   // #28
     {
         var sources = Sources() with { MachineFolders = q => new MentionResult(FileOutcome.Ok, [q + "Tools\\"], false) };
-        Assert.Equal(["isolation readfolders C:\\Tools\\"], ChatScreen.ArgumentPaths("/shell", "isolation readfolders C:\\", sources)!.Paths);
-        Assert.True(ChatScreen.TakesPathArgument("/shell isolation readfolders C:\\"));
+        Assert.Equal(["isolation folders C:\\Tools\\"], ChatScreen.ArgumentPaths("/shell", "isolation folders C:\\", sources)!.Paths);
+        Assert.True(ChatScreen.TakesPathArgument("/shell isolation folders C:\\"));
     }
 
     [Fact]

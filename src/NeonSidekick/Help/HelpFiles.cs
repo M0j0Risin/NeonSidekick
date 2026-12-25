@@ -179,7 +179,7 @@ internal static class HelpFiles
         {
             // Shell isolation's record and its lock (2026-11-30, the shell sandboxing plan): Windows only, as a Mac grants nothing.
             int at = rows.FindIndex(r => r.Path == configs + Skills.ProjectSkillTrust.CopiesFolderName + "/") + 1;
-            rows.Insert(at, new(HelpFileScope.Profile, configs + Shell.ShellContainer.RecordName, "the folders *Shell › Isolation* has granted and the container's id, with `" + Shell.ShellContainer.CustomRecordName + "`, the same for the `custom` network, and `" + Shell.ShellContainer.LockName + "` beside it; all left out of the settings zip", null, SettingsField.ShellIsolation));
+            rows.Insert(at, new(HelpFileScope.Profile, configs + Shell.ShellContainer.RecordName, "the folders *Shell › Isolation* has granted and the container's id, with `" + Shell.ShellContainer.HostsRecordName + "`, the same for the `hosts` network, and `" + Shell.ShellContainer.LockName + "` beside it; all left out of the settings zip", null, SettingsField.ShellIsolation));
         }
 
         return rows;

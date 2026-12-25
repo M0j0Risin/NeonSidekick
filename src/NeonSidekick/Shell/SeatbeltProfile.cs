@@ -87,7 +87,7 @@ public static class SeatbeltProfile
 
         sb.Append(")\n");
         // Network: loopback never, all IP under none.
-        if (network is IsolationNetwork.None or IsolationNetwork.Custom)   // custom never reaches a Mac; closed if it did (2026-12-24)
+        if (network is IsolationNetwork.None or IsolationNetwork.Hosts)   // hosts never reaches a Mac; closed if it did (2026-12-24)
         {
             sb.Append("(deny network-outbound (remote ip))\n");
             sb.Append("(deny network-bind (local ip))\n");

@@ -181,7 +181,7 @@ public static class SettingsArchive
     }
 
     /// <summary>Shell › Isolation's records or their lock (2026-11-30, the shell sandboxing plan): machine-local, left out of an archive both ways.</summary>
-    private static bool IsShellIsolationFile(string name) => Is(name, Shell.ShellContainer.RecordName) || Is(name, Shell.ShellContainer.CustomRecordName) || Is(name, Shell.ShellContainer.LockName);
+    private static bool IsShellIsolationFile(string name) => Is(name, Shell.ShellContainer.RecordName) || Is(name, Shell.ShellContainer.HostsRecordName) || Is(name, Shell.ShellContainer.LockName);
 
     /// <summary>A skill's file (its folder one level down, never under <c>.git</c> or <c>node_modules</c>) or a command; a workflow is <see cref="IsComfyItem"/>'s since 2026-11-23.</summary>
     private static bool IsCatalogItem(string[] s)

@@ -84,13 +84,13 @@ public sealed class ShellCommandsTests : IDisposable
     [InlineData("policy Ask", ShellVerb.PolicySet, "ask")]
     [InlineData("police", ShellVerb.PoliceLand, "")]
     [InlineData("police off", ShellVerb.PoliceSet, "off")]
-    [InlineData("isolation hosts", ShellVerb.IsolationHostsLand, "")]   // 2026-12-24, with custom
-    [InlineData("isolation network custom", ShellVerb.IsolationNetworkSet, "custom")]   // read on every system; NeedsCustom tells a Mac's
-    [InlineData("isolation readfolders", ShellVerb.ReadFoldersLand, "")]   // under isolation since 2026-12-20 (the user's ask)
-    [InlineData(@"isolation readfolders C:\X", ShellVerb.ReadFolderAdd, @"C:\X")]   // the folder's case kept (2026-12-03, item #2)
-    [InlineData(@"ISOLATION READFOLDERS c:\x", ShellVerb.ReadFolderAdd, @"c:\x")]
-    [InlineData(@"isolation ReadFolders   C:\Mixed\Case ", ShellVerb.ReadFolderAdd, @"C:\Mixed\Case")]
-    [InlineData(@"isolation readfolders ""C:\Program Files\X""", ShellVerb.ReadFolderAdd, @"""C:\Program Files\X""")]   // unquoted by the add step
+    [InlineData("isolation hosts", ShellVerb.IsolationHostsLand, "")]   // 2026-12-24, with the network of its name
+    [InlineData("isolation network hosts", ShellVerb.IsolationNetworkSet, "hosts")]   // read on every system; NeedsHosts tells a Mac's
+    [InlineData("isolation folders", ShellVerb.ReadFoldersLand, "")]   // under isolation since 2026-12-20 (the user's ask)
+    [InlineData(@"isolation folders C:\X", ShellVerb.ReadFolderAdd, @"C:\X")]   // the folder's case kept (2026-12-03, item #2)
+    [InlineData(@"ISOLATION FOLDERS c:\x", ShellVerb.ReadFolderAdd, @"c:\x")]
+    [InlineData(@"isolation Folders   C:\Mixed\Case ", ShellVerb.ReadFolderAdd, @"C:\Mixed\Case")]
+    [InlineData(@"isolation folders ""C:\Program Files\X""", ShellVerb.ReadFolderAdd, @"""C:\Program Files\X""")]   // unquoted by the add step
     public void Parse_ReadsEachForm(string args, ShellVerb verb, string value)
     {
         var parsed = ShellCommand.Parse(args);
@@ -107,7 +107,8 @@ public sealed class ShellCommandsTests : IDisposable
     [InlineData("isolation maybe", ShellText.IsolationUsage)]
     [InlineData("readfolders", ShellText.Usage)]   // its old place, unknown since 2026-12-20 as earlier renames went
     [InlineData(@"readfolders C:\X", ShellText.Usage)]
-    [InlineData("isolation readfolder", ShellText.IsolationUsage)]
+    [InlineData("isolation folder", ShellText.IsolationUsage)]
+    [InlineData("isolation readfolders", ShellText.IsolationUsage)]   // its name until 2026-12-24, unknown as earlier renames went
     [InlineData("isolation network wifi", ShellText.IsolationNetworkUsage)]   // 2026-12-09 (Item #1)
     [InlineData("isolation networks", ShellText.IsolationUsage)]
     [InlineData("isolation hosts 192.168.1.1", ShellText.IsolationUsage)]
@@ -138,17 +139,17 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.False(ShellCommand.Parse("police on").Asks);
         Assert.True(ShellCommand.Parse("isolation purge").Asks);
         Assert.False(ShellCommand.Parse("isolation on").Asks);
-        Assert.True(ShellCommand.Parse(@"isolation readfolders C:\X").Asks);   // its yes/no (2026-12-03, item #2)
-        Assert.False(ShellCommand.Parse("isolation readfolders").Asks);
-        Assert.False(ShellCommand.Parse(@"isolation readfolders C:\X").Reads);
-        Assert.Equal(SettingsField.ShellIsolationReadFolders, ShellCommand.Parse("isolation readfolders").Field);
-        Assert.Equal(SettingsField.ShellIsolationReadFolders, ShellCommand.Parse(@"isolation readfolders C:\X").Field);
+        Assert.True(ShellCommand.Parse(@"isolation folders C:\X").Asks);   // its yes/no (2026-12-03, item #2)
+        Assert.False(ShellCommand.Parse("isolation folders").Asks);
+        Assert.False(ShellCommand.Parse(@"isolation folders C:\X").Reads);
+        Assert.Equal(SettingsField.ShellIsolationReadFolders, ShellCommand.Parse("isolation folders").Field);
+        Assert.Equal(SettingsField.ShellIsolationReadFolders, ShellCommand.Parse(@"isolation folders C:\X").Field);
 
         Assert.Equal(SettingsField.ShellIsolationHosts, ShellCommand.Parse("isolation hosts").Field);
-        Assert.True(ShellCommand.Parse("isolation hosts").NeedsCustom);
-        Assert.True(ShellCommand.Parse("isolation network custom").NeedsCustom);
-        Assert.False(ShellCommand.Parse("isolation network lan").NeedsCustom);
-        Assert.False(ShellCommand.Parse("isolation network").NeedsCustom);
+        Assert.True(ShellCommand.Parse("isolation hosts").NeedsHosts);
+        Assert.True(ShellCommand.Parse("isolation network hosts").NeedsHosts);
+        Assert.False(ShellCommand.Parse("isolation network lan").NeedsHosts);
+        Assert.False(ShellCommand.Parse("isolation network").NeedsHosts);
 
         Assert.True(ShellCommand.Parse("doctor").Reads);
         Assert.True(ShellCommand.Parse("check x").Reads);
@@ -605,17 +606,17 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(2, NeonSidekick.UI.TextCells.Width(NeonSidekick.UI.ScreenPane.IsolationGlyph));
     }
 
-    /// <summary><c>custom</c>'s hosts have a row right under the first (2026-12-24), where the user looks to see whether the firewall holds.</summary>
+    /// <summary><c>hosts</c>'s hosts have a row right under the first (2026-12-24), where the user looks to see whether the firewall holds.</summary>
     [Fact]
-    public void Doctor_Build_CustomsHosts_AreTheSecondRow()
+    public void Doctor_Build_TheHosts_AreTheSecondRow()
     {
         string state = ShellText.HostsValue(3, ShellText.FirewallShort(FirewallState.RulesDiffer));
-        var lines = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.Custom,
+        var lines = ShellDoctor.Build(new ShellDoctorFacts("powershell", Path.Combine(_base, "work"), true, true, IsolationNetwork.Hosts,
             Status(), "1 MB", null, null, [new ShellDoctorTool("powershell", null)], null, null, Hosts: state)).Lines;
 
         Assert.Equal("3 hosts · firewall rules out of date", state);
-        Assert.Equal(ShellText.ReportMargin + "🫧 Isolated    🚦", lines[0].Plain);
-        Assert.Equal(ShellText.ReportMargin + "🚦 Hosts       " + state, lines[1].Plain);
+        Assert.Equal(ShellText.ReportMargin + "🫧 Isolated    📇", lines[0].Plain);
+        Assert.Equal(ShellText.ReportMargin + "📇 Hosts       " + state, lines[1].Plain);
         Assert.StartsWith(ShellText.ReportMargin + ShellText.ContainerLabel, lines[2].Plain, StringComparison.Ordinal);
         Assert.Equal(("(none)", "1 host"), (ShellText.HostsValue(0, "x"), ShellText.HostsValue(1, null)));
     }
@@ -632,11 +633,11 @@ public sealed class ShellCommandsTests : IDisposable
             Assert.Equal(other.ContainerName, line.Copy);
             Assert.DoesNotContain(on, l => l.Plain.Contains(ShellText.PurgeLabel, StringComparison.Ordinal));
             Assert.Single(ShellDoctor.StatusLines(status, "1 MB", isolationOn: false, copyGlyphs: true), l => l.Plain.Contains(ShellText.PurgeLabel, StringComparison.Ordinal));
-            Assert.True(new ShellIsolationView(status, isolationOn: false, IsolationNetwork.Custom).CanPurge);
+            Assert.True(new ShellIsolationView(status, isolationOn: false, IsolationNetwork.Hosts).CanPurge);
         }
 
         var held = ShellIsolationStatus.None with { Other = other with { Holders = [new ShellStatusHolder(7, Self: false)] } };
-        Assert.False(new ShellIsolationView(held, isolationOn: false, IsolationNetwork.Custom).CanPurge);
+        Assert.False(new ShellIsolationView(held, isolationOn: false, IsolationNetwork.Hosts).CanPurge);
         Assert.DoesNotContain(ShellDoctor.StatusLines(held, null, isolationOn: false, copyGlyphs: true), l => l.Plain.Contains(ShellText.PurgeLabel, StringComparison.Ordinal));
     }
 
@@ -1041,7 +1042,7 @@ public sealed class ShellCommandsTests : IDisposable
     }
 
     /// <summary>
-    /// The read-folder note (item #2): with the pane it leads with <c>+</c> and carries <c>/shell readfolders "&lt;folder&gt;"</c> as its action;
+    /// The read-folder note (item #2): with the pane it leads with <c>+</c> and carries <c>/shell isolation folders "&lt;folder&gt;"</c> as its action;
     /// without (headless, the page) no <c>+</c> and no action, its plain text the same either way; the admin's note never has one.
     /// </summary>
     [Fact]
@@ -1064,8 +1065,8 @@ public sealed class ShellCommandsTests : IDisposable
     [Fact]
     public void ReadFoldersLine_QuotesAFolderWithASpace()
     {
-        Assert.Equal(@"/shell isolation readfolders C:\Python313", ShellText.ReadFoldersLine(@"C:\Python313"));   // under isolation since 2026-12-20
-        Assert.Equal(@"/shell isolation readfolders ""C:\Program Files\X""", ShellText.ReadFoldersLine(@"C:\Program Files\X"));
+        Assert.Equal(@"/shell isolation folders C:\Python313", ShellText.ReadFoldersLine(@"C:\Python313"));   // under isolation since 2026-12-20
+        Assert.Equal(@"/shell isolation folders ""C:\Program Files\X""", ShellText.ReadFoldersLine(@"C:\Program Files\X"));
         Assert.Equal(ShellVerb.ReadFolderAdd, ShellCommand.Parse(ShellText.ReadFoldersLine(@"C:\Program Files\X")["/shell ".Length..]).Verb);   // the click parses
     }
 
@@ -1160,7 +1161,7 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal("ran powershell.exe -NoProfile", ShellText.DoctorRan("powershell.exe", "-NoProfile", ran: true));
         Assert.Equal("tried powershell.exe -NoProfile", ShellText.DoctorRan("powershell.exe", "-NoProfile", ran: false));
         Assert.Equal("isolated: would run", ShellText.DoctorIsolatedWouldRun(""));
-        Assert.Equal("isolated: would run, via a read folder", ShellText.DoctorIsolatedWouldRun(ShellText.DoctorViaReadFolder));
+        Assert.Equal("isolated: would run, via an isolation folder", ShellText.DoctorIsolatedWouldRun(ShellText.DoctorViaReadFolder));
         Assert.Equal(ShellText.DoctorIsolatedAsPowerShell51, ShellText.DoctorIsolatedWouldRun(ShellText.DoctorStoreFallback));
     }
 
@@ -1603,8 +1604,8 @@ public sealed class ShellCommandsTests : IDisposable
     [InlineData("policy", ShellText.HeadlessPaneError)]
     [InlineData("police", ShellText.HeadlessPaneError)]
     [InlineData("isolation", ShellText.HeadlessPaneError)]
-    [InlineData("isolation readfolders", ShellText.HeadlessPaneError)]
-    [InlineData(@"isolation readfolders C:\X", ShellText.HeadlessReadFolderError)]   // never adds headless (2026-12-03, item #2)
+    [InlineData("isolation folders", ShellText.HeadlessPaneError)]
+    [InlineData(@"isolation folders C:\X", ShellText.HeadlessReadFolderError)]   // never adds headless (2026-12-03, item #2)
     [InlineData("isolation purge", ShellText.HeadlessPurgeError)]
     [InlineData("police databases off", ShellText.HeadlessJurisdictionError)]   // no variable sets it (2026-12-04)
     [InlineData("isolation network lan", ShellText.HeadlessNetworkError)]   // nor this (2026-12-09, Item #1)
@@ -1661,21 +1662,21 @@ public sealed class ShellCommandsTests : IDisposable
         Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync("isolation network", Inputs(NoBackendHost), CancellationToken.None));
         Assert.Equal(["[notice] " + ShellText.PurgeNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync("isolation purge", Inputs(NoBackendHost), CancellationToken.None));
         Assert.Equal(["[notice] " + ShellText.PurgeMacNotice], await SidekickApp.HeadlessShellLinesAsync("isolation purge", Inputs(MacHost), CancellationToken.None));
-        Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync(@"isolation readfolders C:\X", Inputs(NoBackendHost with { Windows = true }), CancellationToken.None));   // Windows named (2026-12-15, the Mac pass): off Windows the Mac's notice comes first, backend or not
-        Assert.Equal(["[notice] " + ShellText.ReadFoldersMacNotice], await SidekickApp.HeadlessShellLinesAsync("isolation readfolders", Inputs(MacHost), CancellationToken.None));
-        Assert.Equal(["[notice] " + ShellText.ReadFoldersMacNotice], await SidekickApp.HeadlessShellLinesAsync("isolation readfolders /x", Inputs(MacHost), CancellationToken.None));
+        Assert.Equal(["[notice] " + ShellText.IsolationNoBackendNotice], await SidekickApp.HeadlessShellLinesAsync(@"isolation folders C:\X", Inputs(NoBackendHost with { Windows = true }), CancellationToken.None));   // Windows named (2026-12-15, the Mac pass): off Windows the Mac's notice comes first, backend or not
+        Assert.Equal(["[notice] " + ShellText.ReadFoldersMacNotice], await SidekickApp.HeadlessShellLinesAsync("isolation folders", Inputs(MacHost), CancellationToken.None));
+        Assert.Equal(["[notice] " + ShellText.ReadFoldersMacNotice], await SidekickApp.HeadlessShellLinesAsync("isolation folders /x", Inputs(MacHost), CancellationToken.None));
     }
 
-    /// <summary><c>custom</c> and its hosts (2026-12-24): a Mac says they aren't there; Windows points at the interactive screen, as the siblings do.</summary>
+    /// <summary><c>hosts</c> and its hosts (2026-12-24): a Mac says they aren't there; Windows points at the interactive screen, as the siblings do.</summary>
     [Fact]
-    public async Task Headless_Custom_IsNotThereOnAMac()
+    public async Task Headless_Hosts_IsNotThereOnAMac()
     {
-        foreach (string args in new[] { "isolation network custom", "isolation hosts" })
+        foreach (string args in new[] { "isolation network hosts", "isolation hosts" })
         {
-            Assert.Equal(["[error] " + ShellText.IsolationCustomNotHere], await SidekickApp.HeadlessShellLinesAsync(args, Inputs(MacHost), CancellationToken.None));
+            Assert.Equal(["[error] " + ShellText.IsolationHostsNotHere], await SidekickApp.HeadlessShellLinesAsync(args, Inputs(MacHost), CancellationToken.None));
         }
 
-        Assert.Equal(["[error] " + ShellText.HeadlessNetworkError], await SidekickApp.HeadlessShellLinesAsync("isolation network custom", Inputs(WindowsHost), CancellationToken.None));
+        Assert.Equal(["[error] " + ShellText.HeadlessNetworkError], await SidekickApp.HeadlessShellLinesAsync("isolation network hosts", Inputs(WindowsHost), CancellationToken.None));
         Assert.Equal(["[error] " + ShellText.HeadlessPaneError], await SidekickApp.HeadlessShellLinesAsync("isolation hosts", Inputs(WindowsHost), CancellationToken.None));
     }
 

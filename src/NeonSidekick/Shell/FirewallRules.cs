@@ -4,7 +4,7 @@ using System.Net.Sockets;
 
 namespace NeonSidekick.Shell;
 
-/// <summary>Whether Windows Firewall holds isolation's <c>custom</c> to its list now, or why it doesn't (2026-12-24); each but the first refuses the command.</summary>
+/// <summary>Whether Windows Firewall holds isolation's <c>hosts</c> to its list now, or why it doesn't (2026-12-24); each but the first refuses the command.</summary>
 public enum FirewallState
 {
     /// <summary>The rules match the list and Windows Firewall applies them.</summary>
@@ -32,7 +32,7 @@ public enum FirewallState
     Unreadable,
 }
 
-/// <summary>What isolation's <c>custom</c> reads of Windows Firewall (2026-12-24), none of it needing an administrator; <see cref="WindowsFirewallSystem"/>, a fake in the tests.</summary>
+/// <summary>What isolation's <c>hosts</c> reads of Windows Firewall (2026-12-24), none of it needing an administrator; <see cref="WindowsFirewallSystem"/>, a fake in the tests.</summary>
 public interface IFirewallSystem
 {
     /// <summary>Every local firewall rule in the registry's own text; null when they can't be read.</summary>
@@ -43,7 +43,7 @@ public interface IFirewallSystem
 }
 
 /// <summary>
-/// The container's firewall rules judged against the hosts list (2026-12-24, the user's ask: <c>custom</c>): read before every isolated launch,
+/// The container's firewall rules judged against the hosts list (2026-12-24, the user's ask: <c>hosts</c>): read before every isolated launch,
 /// since anyone with an administrator's prompt can change them in between, and a mismatch refuses the command. Rules outside the container's own
 /// group don't count: a block beats any allow, so none of them can widen the list, and counting them would leave a mismatch the pasted command
 /// can't clear. Pure over <see cref="IFirewallSystem"/>.

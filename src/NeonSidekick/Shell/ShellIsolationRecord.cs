@@ -7,7 +7,7 @@ namespace NeonSidekick.Shell;
 /// GUID made at the first isolated launch, never a hash of the profile's name, so a rename keeps it and a copy never shares it), every folder
 /// granted to it, and the copies of the app holding it. Written atomically before each entry is set and trimmed only after one is removed, so a
 /// crash mid-grant leaves a record the next reconcile finds. Machine-local: <c>SettingsArchive</c> leaves it out of an export.
-/// Since 2026-12-24 <c>shell-isolation-custom.json</c> beside it is the same for <i>Isolation network</i>'s <c>custom</c>, a container of its own, so
+/// Since 2026-12-24 <c>shell-isolation-hosts.json</c> beside it is the same for <i>Isolation network</i>'s <c>hosts</c>, a container of its own, so
 /// its firewall rules never touch the other modes.
 /// </summary>
 public sealed class ShellIsolationRecord
@@ -16,7 +16,7 @@ public sealed class ShellIsolationRecord
     public string? ContainerId { get; set; }
 
     /// <summary>
-    /// The id a purge took <see cref="ContainerId"/> out to (2026-12-24, <c>custom</c>'s record alone): the next container takes it back, and a
+    /// The id a purge took <see cref="ContainerId"/> out to (2026-12-24, <c>hosts</c>'s record alone): the next container takes it back, and a
     /// container's SID comes from its name, so the firewall rules an administrator made for it still fit.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

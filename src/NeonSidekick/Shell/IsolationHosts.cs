@@ -37,7 +37,7 @@ public sealed record IsolationRule(int Protocol, IReadOnlyList<(uint First, uint
 }
 
 /// <summary>
-/// <i>Shell › Isolation network</i>'s <c>custom</c> (2026-12-24, the user's ask: open single machines on the local network and nothing else, with no
+/// <i>Shell › Isolation network</i>'s <c>hosts</c> (2026-12-24, the user's ask: open single machines on the local network and nothing else, with no
 /// new process in the container): the hosts list read, and the Windows Firewall rules it comes to. A container's LAN capability opens the whole
 /// local network; block rules naming the container alone close all of it but the list, and Windows does the blocking whatever program runs. Rules
 /// need an administrator to make, so the app writes the PowerShell and the user runs it (<see cref="AdminCommand"/>); reading them back needs none

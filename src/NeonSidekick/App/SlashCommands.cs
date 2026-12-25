@@ -491,8 +491,8 @@ public enum SlashCommand
     /// <c>/shell</c> (2026-12-01, the user's ask and picks): the shell's guards in one command. Bare, the Tools pane on its Shell tab;
     /// <c>doctor</c>, <c>check [--shell &lt;s&gt;] &lt;line&gt;</c> and <c>env</c> report in the transcript; <c>isolation on|off|purge</c>,
     /// <c>policy off|ask|yolo</c> and <c>police off|patrol|detective</c> set (yolo and police off ask first, purge asks too); bare <c>isolation</c>,
-    /// <c>policy</c> and <c>police</c> land on their rows, as the toolbar's items do. <c>isolation readfolders [&lt;folder&gt;]</c> (2026-12-03, plan
-    /// reactive-taco item #2) lands on <i>Shell › Isolation read folders</i>, or with a folder asks, adds it and runs the doctor again (the doctor's
+    /// <c>policy</c> and <c>police</c> land on their rows, as the toolbar's items do. <c>isolation folders [&lt;folder&gt;]</c> (2026-12-03, plan
+    /// reactive-taco item #2) lands on <i>Shell › Isolation folders</i>, or with a folder asks, adds it and runs the doctor again (the doctor's
     /// <c>+</c> note; under <c>isolation</c> since 2026-12-20, the user's ask). Never in the conversation.
     /// </summary>
     Shell,

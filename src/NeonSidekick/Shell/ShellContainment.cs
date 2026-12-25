@@ -107,7 +107,7 @@ public sealed record ShellWatchPolice(
 /// the app's home, and <see cref="Refusal"/>, the pure judgment's sentence when the folder can't be granted. <see cref="DeniedSockets"/> are a
 /// Mac's sockets its profile refuses (Docker's, the SSH agent's); <see cref="Home"/> and <see cref="XdgConfigHome"/> your <c>HOME</c> and
 /// <c>XDG_CONFIG_HOME</c> as set (2026-12-03, the review's #37: git reads its global files there), null when unset. <see cref="Hosts"/> are
-/// <c>custom</c>'s (2026-12-24; null in every other mode), <see cref="HostsProblem"/> the entry of its list that can't be read.
+/// <c>hosts</c>'s (2026-12-24; null in every other mode), <see cref="HostsProblem"/> the entry of its list that can't be read.
 /// </summary>
 public sealed record ShellIsolationWant(
     IsolationNetwork Network,
@@ -232,7 +232,7 @@ public sealed record ShellContainment
         var volume = host.Volume(root);
         string? refusal = JudgeFolder(root, host, volume);
         var network = IsolationNetworks.Resolve(effective, host.Windows);
-        var (hosts, hostsProblem) = network == IsolationNetwork.Custom ? IsolationHosts.Read(effective.ShellIsolationHosts) : (null, null);
+        var (hosts, hostsProblem) = network == IsolationNetwork.Hosts ? IsolationHosts.Read(effective.ShellIsolationHosts) : (null, null);
         var want = new ShellIsolationWant(
             network,
             root,

@@ -93,7 +93,7 @@ public static partial class SmokeChecks
     }
 
     /// <summary>
-    /// <c>shell:firewall</c> (2026-12-24): the two reads <i>Isolation network</i>'s <c>custom</c> makes before every command, the rules in the registry
+    /// <c>shell:firewall</c> (2026-12-24): the two reads <i>Isolation network</i>'s <c>hosts</c> makes before every command, the rules in the registry
     /// and who is in charge over COM, which the tests can't prove under AOT. Nothing is changed. A firewall that is off or taken over still passes:
     /// it was read.
     /// </summary>

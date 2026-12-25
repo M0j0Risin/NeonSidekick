@@ -199,11 +199,11 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] `browser_fetch` of an address of a signed-in site gives the signed-in data; a site whose `Content-Security-Policy` has `connect-src 'none'` is answered as not allowed.
 - [ ] Terminal.app and iTerm2: a pasted picture shows as `[🖼️ #1]`, a long paste as `[📋 #2 +31 lines]`, a dropped PDF as `[📄 #3 name.pdf]`; the cursor, Backspace and a click after each land right (🖼️ may stand tight against the `#`: accepted).
 
-## Isolation network custom isn't there, and the batch of 2026-12-24
+## Isolation network hosts isn't there, and the batch of 2026-12-24
 
-- [ ] *Shell › Isolation network*'s picker and `/shell isolation network ` offer four words, no `custom`; there is no *Isolation hosts* row, and `/shell isolation ` doesn't offer `hosts`.
-- [ ] `/shell isolation network custom` and `/shell isolation hosts` typed: "There's no custom network on this system…", nothing saved; the same as `[error]` headless.
-- [ ] A settings zip from Windows with `custom` saved: isolation runs as `none` and says so, the toolbar shows 🧱.
+- [ ] *Shell › Isolation network*'s picker and `/shell isolation network ` offer four words, no `hosts`; there is no *Isolation hosts* row, and `/shell isolation ` doesn't offer `hosts`.
+- [ ] `/shell isolation network hosts` and `/shell isolation hosts` typed: "There's no hosts network on this system…", nothing saved; the same as `[error]` headless.
+- [ ] A settings zip from Windows with `hosts` saved: isolation runs as `none` and says so, the toolbar shows 🧱.
 - [ ] `/shell doctor`: one first row, `🫧 Isolated` or `🦋 Unisolated` with its glyphs; a click on a tool's path copies its folder.
 - [ ] Take over a driven page, then have the model fetch a page behind a bot check: yes to the question, then Give up before the window leaves your page. The next open there still asks about the page you took over; after a check that loads, it doesn't.
 

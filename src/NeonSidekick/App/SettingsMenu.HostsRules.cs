@@ -63,7 +63,14 @@ internal sealed partial class SettingsMenu
     internal void ForgetHostsRules() => _hostsRules = null;
 
     /// <summary>
-    /// The firewall's state after the <c>Isolation hosts</c> row's count (2026-12-24), only while <c>custom</c> is the saved mode and hosts are listed:
+    /// What an isolation list's row says after its count: the hosts' firewall state, and that the folders are read only (2026-12-24, the user's pick: the
+    /// word left the row's name). Null for every other row and an empty list; never part of <see cref="FieldValue"/>.
+    /// </summary>
+    private string? IsolationRowState(SettingsField field, AppSettingsData saved) =>
+        field == SettingsField.ShellIsolationReadFolders ? saved.ShellIsolationReadFolders.Count > 0 ? Shell.ShellText.FoldersReadOnly : null : HostsRowState(field, saved);
+
+    /// <summary>
+    /// The firewall's state after the <c>Isolation hosts</c> row's count (2026-12-24), only while <c>hosts</c> is the saved mode and hosts are listed:
     /// the list means nothing in the other modes. The held read's when <see cref="ReadHostsRules"/> began one; else read here (no pane to freeze, and
     /// nothing to draw it again). Never part of <see cref="FieldValue"/>, as <see cref="LiveNote"/>.
     /// </summary>
@@ -86,7 +93,7 @@ internal sealed partial class SettingsMenu
 
     private bool HostsRowShowsRules(AppSettingsData saved) =>
         saved.ShellIsolationHosts.Count > 0 && IsolationRules is not null
-        && Shell.IsolationNetworks.TryParse(saved.ShellIsolationNetwork, out var mode) && mode == Shell.IsolationNetwork.Custom;
+        && Shell.IsolationNetworks.TryParse(saved.ShellIsolationNetwork, out var mode) && mode == Shell.IsolationNetwork.Hosts;
 
     private static string HostsKey(AppSettingsData saved) => string.Join('\n', saved.ShellIsolationHosts);
 
@@ -104,8 +111,27 @@ internal sealed partial class SettingsMenu
         }
     }
 
+    /// <summary>What the hosts page reads behind itself: the state for the list (null for an empty one, or one with an entry that can't be read), and the
+    /// command that takes the rules out (null when there are none).</summary>
+    private readonly record struct HostsPageRead(Shell.FirewallState? State, string? Removal);
+
+    /// <summary><see cref="IsolationRulesRemoval"/> asked beside <see cref="HostsRulesState"/>; one that fails offers no remove command.</summary>
+    private HostsPageRead ReadHostsPage(IReadOnlyList<Shell.IsolationHost> hosts)
+    {
+        Shell.FirewallState? state = hosts.Count > 0 && IsolationRules is not null ? HostsRulesState(hosts) : null;
+        try
+        {
+            return new HostsPageRead(state, IsolationRulesRemoval?.Invoke());
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            DiagnosticLog.Warn(Shell.ShellKinds.Category, "isolation: whether the hosts mode has firewall rules couldn't be read: " + ex.Message);
+            return new HostsPageRead(state, null);
+        }
+    }
+
     /// <summary>
-    /// The hosts page's copy (2026-12-24, the review's #5): the admin command made behind a page Esc cancels, since it can wait minutes on another
+    /// The hosts page's copy (2026-12-24, the review's #5): the add command made behind a page Esc cancels, since it can wait minutes on another
     /// copy's lock, then handed over on the screen's thread.
     /// </summary>
     private async Task CopyHostsRulesAsync(IReadOnlyList<Shell.IsolationHost> hosts, CancellationToken cancellationToken)
@@ -118,7 +144,7 @@ internal sealed partial class SettingsMenu
         var (done, made) = await BusyAsync(Crumb(QualifiedName(SettingsField.ShellIsolationHosts)), Shell.ShellText.HostsCommandMaking, token => make(hosts, token), cancellationToken).ConfigureAwait(false);
         if (done)
         {
-            copy(made.Command, made.Error);
+            copy(made.Command, made.Error, false);
         }
         else if (!cancellationToken.IsCancellationRequested)
         {

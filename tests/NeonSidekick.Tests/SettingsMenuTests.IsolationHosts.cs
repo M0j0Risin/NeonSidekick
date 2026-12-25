@@ -6,7 +6,7 @@ using NeonSidekick.UI;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <c>Shell › Isolation hosts</c> (2026-12-24, the user's ask and mockup): the list <c>custom</c> opens, added to, edited, removed from, with the
+/// <c>Shell › Isolation hosts</c> (2026-12-24, the user's ask and mockup): the list <c>hosts</c> opens, added to, edited, removed from, with the
 /// firewall's state over it and the button that copies the administrator's command.
 /// </summary>
 public partial class SettingsMenuTests
@@ -20,7 +20,7 @@ public partial class SettingsMenuTests
         menu.OwnAddresses = () => [IsolationHosts.Number(System.Net.IPAddress.Parse("192.168.1.10"))];
         menu.IsolationRules = _ => state();
         menu.IsolationRulesCommand = (hosts, _) => Task.FromResult<(string?, string?)>((string.Join(" ", hosts.Select(host => host.Target)), null));
-        menu.CopyIsolationRules = (command, _) => copied.Add(command!);
+        menu.CopyIsolationRules = (command, _, _) => copied.Add(command!);
         return (menu, copied);
     }
 
@@ -40,6 +40,12 @@ public partial class SettingsMenuTests
         Assert.Contains(SettingsMenu.HostAddedNotice("192.168.1.20:5432"), Output);
         Assert.Contains(ShellText.HostsRulesTrouble(state), Output);
         Assert.Contains(ShellText.HostsCopyHint, Output);
+        // An empty row between the title and the state (the user's screenshot, later that day).
+        string[] drawn = Output.Split('\n');
+        int at = Array.FindIndex(drawn, row => row.StartsWith(ShellText.HostsRulesTrouble(state), StringComparison.Ordinal));
+        Assert.True(at >= 2);
+        Assert.Equal("", drawn[at - 1].Trim());
+        Assert.Contains(SettingsMenu.HostsCopyButton, drawn[at - 2]);
         Assert.Contains(SettingsMenu.HostsCopyButton, Output);
         Assert.Contains(SettingsMenu.HostsCopyKeys, Output);
         Assert.Contains("▸ 192.168.1.20:5432           Postgres on the NAS", Output);
@@ -48,6 +54,50 @@ public partial class SettingsMenuTests
         string first = Output[..Output.IndexOf("Postgres on", StringComparison.Ordinal)];
         Assert.DoesNotContain(SettingsMenu.HostsCopyButton, first);
         Assert.Contains(SettingsMenu.HostsKeys, first);
+    }
+
+    /// <summary>The folders' row says they are read only, once there are any (2026-12-24, the user's pick: "read" left its name).</summary>
+    [Fact]
+    public void IsolationFolders_TheRow_SaysReadOnly()
+    {
+        var (menu, _) = HostsMenu(() => FirewallState.Match);
+        string Row(params string[] folders) => menu.PlainRow(SettingsField.ShellIsolationReadFolders, new AppSettingsData { ShellIsolationReadFolders = [.. folders] });
+
+        Assert.Equal("Isolation folders: 2 folders · read only", Row(@"C:\A", @"C:\B"));
+        Assert.Equal("Isolation folders: (none)", Row());
+    }
+
+    /// <summary>The ✓ in the doctor's green, the words plain; every other line of the page as it was (2026-12-24, the user's ask).</summary>
+    [Fact]
+    public void IsolationHosts_TheMatchMark_IsGreen()
+    {
+        string Drawn(string row) => MenuPane.CaptionRowMarkup(new MenuPane.CaptionRow(row, false), null, ShellText.HostsMatchMark);
+
+        Assert.Equal(Theme.StyleMarkup(Theme.GoodText, "✓") + " The firewall rules match this list.", Drawn(ShellText.HostsRulesMatch));
+        Assert.Equal(ShellText.HostsRulesLeft, Drawn(ShellText.HostsRulesLeft));
+        Assert.Equal(ShellText.HostsRulesMatch, MenuPane.CaptionRowMarkup(new MenuPane.CaptionRow(ShellText.HostsRulesMatch, false), null));
+    }
+
+    /// <summary>What to type shows a range written out, and "Press a" goes while a host is typed, where it is a letter (2026-12-24, the user's screenshot).</summary>
+    [Fact]
+    public async Task IsolationHosts_TheSlot_ShowsARange_AndNoPressA()
+    {
+        _settings.Update(d => d.ShellIsolationHosts = ["192.168.1.20"]);
+        var (menu, copied) = HostsMenu(() => FirewallState.RulesDiffer);
+        Push(Keys.Enter, Keys.Char(SettingsMenu.HostsCopyKey), Keys.Escape, Keys.Escape);
+
+        Assert.False(await menu.EditIsolationHostsAsync(CancellationToken.None));
+
+        Assert.Empty(copied);
+        Assert.All(SettingsMenu.AddIsolationHostNote.Split('\n'), row => Assert.Contains(row, Output));
+        Assert.All(SettingsMenu.AddIsolationHostNote.Split('\n').Skip(1), row => Assert.Null(IsolationHosts.Parse(row).Error));
+        int slot = Output.IndexOf(SettingsMenu.EditKeys, StringComparison.Ordinal);
+        int back = Output.LastIndexOf(SettingsMenu.HostsCopyKeys, StringComparison.Ordinal);
+        int typing = Output.LastIndexOf(ShellText.HostsRulesTrouble(FirewallState.RulesDiffer), slot, StringComparison.Ordinal);
+        Assert.True(typing >= 0 && back > slot);
+        Assert.DoesNotContain(ShellText.HostsCopyHint, Output[typing..slot]);
+        Assert.Contains(ShellText.HostsCopyHint, Output[..typing]);   // the list it opened from
+        Assert.Contains(ShellText.HostsCopyHint, Output[slot..back]);   // and back on it
     }
 
     [Fact]
@@ -62,6 +112,56 @@ public partial class SettingsMenuTests
 
         Assert.Equal(2, reads);
         Assert.True(Output.IndexOf(ShellText.HostsRulesMatch, StringComparison.Ordinal) > Output.IndexOf(ShellText.HostsRulesTrouble(FirewallState.RulesDiffer), StringComparison.Ordinal));
+    }
+
+    /// <summary>The way back (2026-12-24, the user's ask): the remove command is offered beside the add one, and only while there are rules to remove.</summary>
+    [Fact]
+    public async Task IsolationHosts_RCopiesTheRemoveCommand_OnlyWhileThereAreRules()
+    {
+        _settings.Update(d => d.ShellIsolationHosts = ["192.168.1.20"]);
+        var (menu, _) = HostsMenu(() => FirewallState.Match);
+        string? removal = "remove them";
+        var copied = new List<(string?, bool)>();
+        menu.IsolationRulesRemoval = () => removal;
+        menu.CopyIsolationRules = (command, _, removes) =>
+        {
+            copied.Add((command, removes));
+            removal = removes ? null : removal;   // run by an administrator
+        };
+        Push(Keys.Char(SettingsMenu.HostsCopyKey), Keys.Char(SettingsMenu.HostsRemoveKey), Keys.Char(SettingsMenu.HostsRemoveKey), Keys.Escape);
+
+        Assert.False(await menu.EditIsolationHostsAsync(CancellationToken.None));
+
+        Assert.Equal([("192.168.1.20", false), ("remove them", true)], copied);
+        Assert.Contains(SettingsMenu.HostsCopyButton + " │ " + SettingsMenu.HostsRemoveButton, Output);
+        Assert.Contains(SettingsMenu.HostsBothKeys, Output);
+        Assert.True(Output.LastIndexOf(SettingsMenu.HostsCopyKeys, StringComparison.Ordinal) > Output.LastIndexOf(SettingsMenu.HostsBothKeys, StringComparison.Ordinal));
+    }
+
+    /// <summary>An emptied list says its old rules are still there and offers the remove command alone; with none left it says nothing.</summary>
+    [Fact]
+    public async Task IsolationHosts_AnEmptyList_SaysItsRulesAreLeft()
+    {
+        _settings.Update(d => d.ShellIsolationHosts = ["192.168.1.20"]);
+        var (menu, copied) = HostsMenu(() => FirewallState.Match);
+        string? removal = "remove them";
+        menu.IsolationRulesRemoval = () => removal;
+        menu.CopyIsolationRules = (command, _, _) =>
+        {
+            copied.Add(command!);
+            removal = null;
+        };
+        Push(Keys.Down, Keys.Delete, Keys.Down, Keys.Enter, Keys.Char(SettingsMenu.HostsRemoveKey), Keys.Escape);
+
+        Assert.True(await menu.EditIsolationHostsAsync(CancellationToken.None));
+
+        Assert.Equal(["remove them"], copied);
+        Assert.Contains(ShellText.HostsRulesLeft, Output);
+        Assert.Contains(ShellText.HostsRemoveHint, Output);
+        Assert.Contains(SettingsMenu.HostsRemoveKeys, Output);
+        string last = Output[Output.LastIndexOf(SettingsMenu.HostsKeys, StringComparison.Ordinal)..];
+        Assert.DoesNotContain(ShellText.HostsRulesLeft, last);
+        Assert.True(Output.LastIndexOf(SettingsMenu.HostsKeys, StringComparison.Ordinal) > Output.LastIndexOf(SettingsMenu.HostsRemoveKeys, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -81,7 +181,7 @@ public partial class SettingsMenuTests
         int reads = 0;
         menu.BusyGrace = TimeSpan.Zero;
         menu.IsolationRulesCommand = (_, _) => Task.FromResult<(string?, string?)>(("x", null));
-        menu.CopyIsolationRules = (_, _) => { };
+        menu.CopyIsolationRules = (_, _, _) => { };
         menu.IsolationRules = _ =>
         {
             Interlocked.Increment(ref reads);
@@ -201,24 +301,24 @@ public partial class SettingsMenuTests
 
         Assert.Empty(copied);
         Assert.Contains(ShellText.HostsUnreadableLine(ShellText.HostUnreadable("nas:80", ShellText.HostNotAddress("nas"))), Output);
-        Assert.Contains("▸ ⚠ nas:80", Output);
+        Assert.Contains("▸ ⚠️ nas:80", Output);
         Assert.DoesNotContain(SettingsMenu.HostsCopyButton, Output);
     }
 
-    /// <summary>The row says the rules' state only while <c>custom</c> is saved and something is listed: in the other modes the list means nothing.</summary>
+    /// <summary>The row says the rules' state only while <c>hosts</c> is saved and something is listed: in the other modes the list means nothing.</summary>
     [Fact]
-    public void IsolationHosts_TheRow_SaysTheRulesOnlyUnderCustom()
+    public void IsolationHosts_TheRow_SaysTheRulesOnlyUnderHosts()
     {
         var (menu, _) = HostsMenu(() => FirewallState.RulesDiffer);
         string Row(string network, params string[] hosts) =>
             menu.PlainRow(SettingsField.ShellIsolationHosts, new AppSettingsData { ShellIsolationNetwork = network, ShellIsolationHosts = [.. hosts] });
 
         Assert.Equal("Isolation hosts: 2 hosts", Row("lan", "10.0.0.1", "10.0.0.2"));
-        Assert.Equal("Isolation hosts: (none)", Row("custom"));
+        Assert.Equal("Isolation hosts: (none)", Row("hosts"));
         if (OperatingSystem.IsWindows())
         {
-            Assert.Equal("Isolation hosts: 2 hosts · firewall rules out of date", Row("custom", "10.0.0.1", "10.0.0.2"));
-            Assert.Equal("Isolation hosts: 1 host · " + SettingsMenu.HostsUnreadableShort, Row("custom", "nas"));
+            Assert.Equal("Isolation hosts: 2 hosts · firewall rules out of date", Row("hosts", "10.0.0.1", "10.0.0.2"));
+            Assert.Equal("Isolation hosts: 1 host · " + SettingsMenu.HostsUnreadableShort, Row("hosts", "nas"));
         }
     }
 }

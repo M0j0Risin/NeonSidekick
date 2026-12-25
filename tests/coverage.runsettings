@@ -126,7 +126,7 @@
   - The shell sandboxing layers (2026-11-30, the shell sandboxing plan): NeonSidekick.Shell.AppContainerNative and WindowsShellContainerSystem
     (userenv's containers and advapi32's tree grants), NeonSidekick.Shell.WindowsJobWatchPort and NeonSidekick.EmbeddedLlm.JobWatchNative (the
     job's completion port and reading a new process), NeonSidekick.EmbeddedLlm.TokenNative (the Safer token and its label). Proven by the
-    Windows facts and the smoke's shell:job-limits, shell:watch and shell:appcontainer, and the firewall's reads for isolation's custom network
+    Windows facts and the smoke's shell:job-limits, shell:watch and shell:appcontainer, and the firewall's reads for isolation's hosts network
     (NeonSidekick.Shell.WindowsFirewallSystem, 2026-12-24) by shell:firewall, the rules' judging covered over a fake; the container's reconcile, holders and record and the
     watch's table and judging stay covered on every OS against the fakes.
   - NeonSidekick.Midi.WinMmMidiNative, WindowsMidiSystem, CoreMidiNative and MacMidiSystem (2026-11-12, the MIDI plan): winmm's

@@ -91,21 +91,21 @@ public static partial class ShellText
     /// <summary>
     /// The network clause after the isolated sentence (fifth gap review, pass 18), so a <c>pip install</c> under <c>none</c> fails with a reason
     /// the model can see: <c>none</c>, <c>internet</c> and <c>lan</c> each say theirs, <c>both</c> nothing; on a Mac only <c>none</c>, since
-    /// Seatbelt can't split the other three. Pinned per system. <c>custom</c> (2026-12-24) names its <paramref name="hosts"/>, never their notes:
+    /// Seatbelt can't split the other three. Pinned per system. <c>hosts</c> (2026-12-24) names its <paramref name="hosts"/>, never their notes:
     /// the first <see cref="HostsTold"/>, then how many more; none listed (or a list that can't be read) is no network.
     /// </summary>
     public static string IsolatedNetworkClause(IsolationNetwork mode, bool windows, IReadOnlyList<IsolationHost>? hosts = null) => (mode, windows) switch
     {
         (IsolationNetwork.None, _) => " It has no network access.",
-        (IsolationNetwork.Custom, true) when hosts is { Count: > 0 } => " On the network it can reach only " + string.Join(", ", hosts.Take(HostsTold).Select(host => host.Target))
+        (IsolationNetwork.Hosts, true) when hosts is { Count: > 0 } => " On the network it can reach only " + string.Join(", ", hosts.Take(HostsTold).Select(host => host.Target))
             + (hosts.Count > HostsTold ? " and " + Count(hosts.Count - HostsTold) + " more" : "") + " (a port is TCP).",
-        (IsolationNetwork.Custom, _) => " It has no network access.",
+        (IsolationNetwork.Hosts, _) => " It has no network access.",
         (IsolationNetwork.Internet, true) => " It can reach the internet but not your local network.",
         (IsolationNetwork.Lan, true) => " It can reach your local network but not the internet.",
         _ => "",
     };
 
-    /// <summary>How many of <c>custom</c>'s hosts the model is told.</summary>
+    /// <summary>How many of <c>hosts</c>'s hosts the model is told.</summary>
     public const int HostsTold = 20;
 
     /// <summary>
@@ -138,7 +138,7 @@ public static partial class ShellText
         }
 
         IsolationNetworks.TryParse(effective.ShellIsolationNetwork, out var mode);
-        return IsolatedDescription(!OperatingSystem.IsMacOS(), mode, mode == IsolationNetwork.Custom ? IsolationHosts.Read(effective.ShellIsolationHosts).Hosts : null) + (pwshFallsBack ? PwshFallsBackSentence : "");
+        return IsolatedDescription(!OperatingSystem.IsMacOS(), mode, mode == IsolationNetwork.Hosts ? IsolationHosts.Read(effective.ShellIsolationHosts).Hosts : null) + (pwshFallsBack ? PwshFallsBackSentence : "");
     }
 
     /// <summary>The isolated description's note when the Store's pwsh gives way to Windows PowerShell 5.1 (2026-12-03). Pinned.</summary>
@@ -150,21 +150,21 @@ public static partial class ShellText
     /// <summary>The refusal when isolation is wanted but can't be had for this command: never run unisolated. Pinned.</summary>
     public const string IsolationUnavailable = "Error: Shell › Isolation is on, but this command can't be isolated here, so it wasn't run. The user can turn it off in /tools › Core › Shell.";
 
-    // ── Isolation network custom (2026-12-24) ────────────────────────────────
+    // ── Isolation network hosts (2026-12-24) ────────────────────────────────
 
     /// <summary>The refusal when an entry of <i>Shell › Isolation hosts</i> can't be read (a hand edit): the list is never quietly shortened. Pinned.</summary>
     public static string IsolationHostsUnreadable(string problem) =>
         $"Error: Shell › Isolation hosts has an entry that can't be read: {problem}. The command wasn't run; the user can fix it with /shell isolation hosts.";
 
     /// <summary>
-    /// The refusal while Windows Firewall doesn't hold <c>custom</c> to its hosts: why, and what the user does about it. The command never runs with
+    /// The refusal while Windows Firewall doesn't hold <c>hosts</c> to its hosts: why, and what the user does about it. The command never runs with
     /// more of the network open than was listed. Pinned.
     /// </summary>
     public static string IsolationFirewallRefusal(FirewallState state) =>
         $"Error: {FirewallReason(state)}, so the command wasn't run. "
         + (state == FirewallState.RulesDiffer
-            ? "The user can copy the admin command that sets the rules from /shell isolation hosts."
-            : "Shell › Isolation network custom needs Windows Firewall in charge; the user can turn it back on, or choose another mode with /shell isolation network.");
+            ? "The user can copy the add command that sets the rules from /shell isolation hosts."
+            : "Shell › Isolation network hosts needs Windows Firewall in charge; the user can turn it back on, or choose another mode with /shell isolation network.");
 
     /// <summary>Why the hosts list isn't held to, as a clause. Pinned.</summary>
     public static string FirewallReason(FirewallState state) => state switch
@@ -199,18 +199,33 @@ public static partial class ShellText
     public const string HostsRulesChecking = "Checking the firewall…";
 
     /// <summary>The hosts page's state lines. Pinned.</summary>
-    public const string HostsRulesMatch = "✓ The firewall rules match this list.";
+    public const string HostsRulesMatch = HostsMatchMark + " The firewall rules match this list.";
 
-    /// <summary>The hosts page's state line for anything but a match. Pinned.</summary>
+    /// <summary>After the <c>Isolation folders</c> row's count (2026-12-24, the user's pick). Pinned.</summary>
+    public const string FoldersReadOnly = "read only";
+
+    /// <summary>What <see cref="HostsRulesMatch"/> opens with, drawn green as the doctor's (2026-12-24, the user's ask).</summary>
+    public const string HostsMatchMark = "✓";
+
+    /// <summary>
+    /// The hosts page's state line for anything but a match. The warning sign in its wide form (2026-12-24, the user's screenshot): Windows Terminal
+    /// draws the plain one two cells wide though it counts one, so it covered the space after it. Pinned.
+    /// </summary>
     public static string HostsRulesTrouble(FirewallState state) => state == FirewallState.RulesDiffer
-        ? "⚠ The firewall rules don't match this list, so custom commands won't run."
-        : "⚠ " + char.ToUpperInvariant(FirewallReason(state)[0]) + FirewallReason(state)[1..] + ", so custom commands won't run.";
+        ? "⚠️ The firewall rules don't match this list, so the hosts network won't run commands."
+        : "⚠️ " + char.ToUpperInvariant(FirewallReason(state)[0]) + FirewallReason(state)[1..] + ", so the hosts network won't run commands.";
 
     /// <summary>Under <see cref="HostsRulesTrouble"/> while the rules are out of date, where the page's copy button is. Pinned.</summary>
-    public const string HostsCopyHint = "  Press c, then paste into an elevated PowerShell.";
+    public const string HostsCopyHint = "   Press a, then paste into an elevated PowerShell.";
+
+    /// <summary>The hosts page's state line over an empty list whose rules are still there (2026-12-24, the user's ask: the way back). Pinned.</summary>
+    public const string HostsRulesLeft = "⚠️ The list is empty, but its old firewall rules are still there.";
+
+    /// <summary>Under <see cref="HostsRulesLeft"/>, where the page's remove button is. Pinned.</summary>
+    public const string HostsRemoveHint = "   Press r, then paste into an elevated PowerShell.";
 
     /// <summary>The hosts page's state line while an entry can't be read. Pinned.</summary>
-    public static string HostsUnreadableLine(string problem) => $"⚠ {problem}, so custom commands won't run.";
+    public static string HostsUnreadableLine(string problem) => $"⚠️ {problem}, so the hosts network won't run commands.";
 
     /// <summary>An entry of the hosts list that can't be read, and why. Pinned.</summary>
     public static string HostUnreadable(string entry, string reason) => $"'{entry}' can't be read ({reason})";
@@ -233,26 +248,32 @@ public static partial class ShellText
     /// <summary>One of this PC's own addresses: Windows closes them to every container.</summary>
     public const string HostOwn = "it's this PC's own address, which stays closed to isolated commands";
 
-    /// <summary>After the admin command is copied. Pinned.</summary>
-    public const string HostsCommandCopied = "Admin command copied: paste it into an elevated PowerShell.";
+    /// <summary>After the add command is copied. Pinned.</summary>
+    public const string HostsCommandCopied = "Add command copied: paste it into an elevated PowerShell.";
 
-    /// <summary>While the admin command is made: another copy can hold the record for minutes. Pinned.</summary>
-    public const string HostsCommandMaking = "Making the admin command…";
+    /// <summary>After the remove command is copied. Pinned.</summary>
+    public const string HostsRemoveCopied = "Remove command copied: paste it into an elevated PowerShell. Until the rules are set again, the hosts network won't run commands while any are listed.";
+
+    /// <summary>While the add command is made: another copy can hold the record for minutes. Pinned.</summary>
+    public const string HostsCommandMaking = "Making the add command…";
 
     /// <summary>After Esc over <see cref="HostsCommandMaking"/>. Pinned.</summary>
     public const string HostsCommandCanceled = "Canceled; nothing copied.";
 
-    /// <summary>When the admin command couldn't be made. Pinned.</summary>
-    public static string HostsCommandFailed(string reason) => $"The admin command couldn't be made: {reason}.";
+    /// <summary>When the add command couldn't be made. Pinned.</summary>
+    public static string HostsCommandFailed(string reason) => $"The add command couldn't be made: {reason}.";
 
-    /// <summary>Over the admin command when it is printed: no clipboard, or no pane. Pinned.</summary>
+    /// <summary>Over the add or remove command when it is printed: no clipboard, or no pane. Pinned.</summary>
     public const string HostsCommandPrinted = "An administrator runs this in PowerShell:";
+
+    /// <summary>After a purge that left <c>hosts</c>'s firewall rules (2026-12-24, the user's ask): why they stay, and where the way back is. Pinned.</summary>
+    public const string PurgeRulesLeftNotice = "The firewall rules for Isolation hosts are still there, and still fit if you use the hosts network again. /shell isolation hosts copies the command that removes them.";
 
     /// <summary>After a profile whose firewall rules are still there is deleted: the line that takes them out, on its own row. Pinned.</summary>
     public static string IsolationRulesLeftNotice(string command) => "The profile's isolation firewall rules are still there. An administrator can remove them with:\n" + command;
 
-    /// <summary><c>/shell isolation network custom</c> or <c>/shell isolation hosts</c> where there is no <c>custom</c> (a Mac). Pinned.</summary>
-    public const string IsolationCustomNotHere = "There's no custom network on this system: Shell › Isolation network takes none, internet, lan or both here.";
+    /// <summary><c>/shell isolation network hosts</c> or <c>/shell isolation hosts</c> where there is no <c>hosts</c> (a Mac). Pinned.</summary>
+    public const string IsolationHostsNotHere = "There's no hosts network on this system: Shell › Isolation network takes none, internet, lan or both here.";
 
     /// <summary>The refusal when the container couldn't be given its permission on a folder; nothing recorded. Pinned.</summary>
     public static string IsolationGrantFailed(string folder, string reason) =>
@@ -282,7 +303,7 @@ public static partial class ShellText
 
     /// <summary>The refusal for a program outside the folders an isolated command may run from, naming the folder to add. Pinned.</summary>
     public static string IsolationNeedsFolder(string folder) =>
-        $"Error: isolated commands can't run programs from {folder}, so the command wasn't run. The user can add it to Shell › Isolation read folders on the Shell tab of /tools.";
+        $"Error: isolated commands can't run programs from {folder}, so the command wasn't run. The user can add it to Shell › Isolation folders on the Shell tab of /tools.";
 
     /// <summary>
     /// After a failed isolated command whose shell said <paramref name="name"/> isn't recognized, when the app finds it at <paramref name="path"/>
@@ -337,7 +358,7 @@ public static partial class ShellText
 
     /// <summary>A read folder that isn't there any more (2026-12-03, the review's #40): skipped, not a refusal. Said once per folder.</summary>
     public static string IsolationReadFolderMissing(string folder) =>
-        $"Shell isolation read folder {folder} isn't there; isolated commands run without it";
+        $"Shell isolation folder {folder} isn't there; isolated commands run without it";
 
     /// <summary>What the tools return when the turn was canceled while isolation set up the folder. Pinned.</summary>
     public const string IsolationPrepareCancelled = "Error: canceled while Shell isolation was setting up the working folder; the command wasn't run.";

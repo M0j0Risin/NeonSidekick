@@ -535,10 +535,10 @@ public partial class ChatScreenTests
         Assert.DoesNotContain(report, e => e.Text.Length == 0);
     }
 
-    // ── /shell isolation readfolders <folder> (2026-12-03, plan we-re-going-to-start-reactive-taco item #2: what the doctor's + note runs; under isolation since 2026-12-20) ──
+    // ── /shell isolation folders <folder> (2026-12-03, plan we-re-going-to-start-reactive-taco item #2: what the doctor's + note runs; under isolation since 2026-12-20) ──
 
     /// <summary>
-    /// <c>/shell readfolders "&lt;folder&gt;"</c> with a yes: the folder unquoted and saved with the list's notice, then the doctor runs again; with a
+    /// <c>/shell isolation folders "&lt;folder&gt;"</c> with a yes: the folder unquoted and saved with the list's notice, then the doctor runs again; with a
     /// no, kept and no report; a folder already listed says so with no report. Where this system has isolation (a Windows backend).
     /// </summary>
     [WindowsFact]
@@ -561,9 +561,9 @@ public partial class ChatScreenTests
             StepsWhenIdle(
                 Line(ShellText.ReadFoldersLine(added.FullName)),
                 input => input.Push(Keys.Char('y'), Keys.Enter),
-                Line("/shell isolation readfolders " + refused.FullName),
+                Line("/shell isolation folders " + refused.FullName),
                 Key(Keys.Escape),
-                Line("/shell isolation readfolders " + kept),
+                Line("/shell isolation folders " + kept),
                 input => input.Push(Keys.Char('y'), Keys.Enter),
                 Line("/exit"));
 
@@ -619,7 +619,7 @@ public partial class ChatScreenTests
         Assert.Empty(_chat.Requests);
     }
 
-    /// <summary>Bare <c>/shell isolation readfolders</c> (under isolation since 2026-12-20) lands on <i>Shell › Isolation read folders</i>' row where the list is used (Windows, with a backend).</summary>
+    /// <summary>Bare <c>/shell isolation folders</c> (under isolation since 2026-12-20) lands on <i>Shell › Isolation folders</i>' row where the list is used (Windows, with a backend).</summary>
     [WindowsFact]
     public async Task ShellReadFolders_Bare_LandsOnItsRow()
     {
@@ -630,7 +630,7 @@ public partial class ChatScreenTests
 
         ShellPaneFixture();
         _console.Profile.Width = 200;
-        StepsWhenIdle(Line("/shell isolation readfolders"), Key(Keys.Escape), Line("/exit"));
+        StepsWhenIdle(Line("/shell isolation folders"), Key(Keys.Escape), Line("/exit"));
 
         string output = await RunAsync();
 
@@ -712,12 +712,12 @@ public partial class ChatScreenTests
     [InlineData("isolation on", MidTurnClass.Deferred)]
     [InlineData("isolation network both", MidTurnClass.Deferred)]   // 2026-12-09 (Item #1): running isolated commands keep their grants
     [InlineData("isolation network", MidTurnClass.Pane)]
-    [InlineData("isolation network custom", MidTurnClass.Deferred)]   // 2026-12-24
+    [InlineData("isolation network hosts", MidTurnClass.Deferred)]   // 2026-12-24
     [InlineData("isolation hosts", MidTurnClass.Pane)]
     [InlineData("isolation off", MidTurnClass.Deferred)]
     [InlineData("isolation purge", MidTurnClass.Deferred)]
-    [InlineData("isolation readfolders", MidTurnClass.Pane)]      // 2026-12-03, item #2: the landing as isolation's (under it since 2026-12-20)
-    [InlineData(@"isolation readfolders C:\X", MidTurnClass.Deferred)]   // its yes/no at the idle line
+    [InlineData("isolation folders", MidTurnClass.Pane)]      // 2026-12-03, item #2: the landing as isolation's (under it since 2026-12-20)
+    [InlineData(@"isolation folders C:\X", MidTurnClass.Deferred)]   // its yes/no at the idle line
     public void MidTurnPolicy_ClassesEachShellForm(string args, MidTurnClass expected) =>
         Assert.Equal(expected, ChatScreen.MidTurnPolicy(SlashCommand.Shell, args));
 
@@ -734,14 +734,14 @@ public partial class ChatScreenTests
         Assert.Equal(ShellText.SubWords, words.Select(i => i.Text));
         Assert.DoesNotContain(ShellText.ReadFoldersWord, words.Select(i => i.Text));   // after isolation since 2026-12-20, never at the top
         Assert.Empty(ChatScreen.ShellChoices("rea", purge: false, readFolders: true));
-        // isolation readfolders where read folders exist (2026-12-03; under isolation since 2026-12-20), noted as the word was; no values after it.
-        Assert.Equal(["isolation on", "isolation off", "isolation readfolders", "isolation network", "isolation hosts"],   // hosts 2026-12-24, Windows' too
+        // isolation folders where read folders exist (2026-12-03; under isolation since 2026-12-20), noted as the word was; no values after it.
+        Assert.Equal(["isolation on", "isolation off", "isolation network", "isolation hosts", "isolation folders"],   // the page's order since 2026-12-24
             ChatScreen.ShellChoices("isolation ", purge: false, readFolders: true).Select(i => i.Text));
-        Assert.Equal(["isolation readfolders"], ChatScreen.ShellChoices("isolation rea", purge: false, readFolders: true).Select(i => i.Text));
+        Assert.Equal(["isolation folders"], ChatScreen.ShellChoices("isolation fo", purge: false, readFolders: true).Select(i => i.Text));
         Assert.Equal(ShellText.DescribeValue(ShellText.IsolationWord, ShellText.ReadFoldersWord),
-            ChatScreen.ShellChoices("isolation rea", purge: false, readFolders: true).Single().Note);
-        Assert.Empty(ChatScreen.ShellChoices("isolation rea", purge: true, readFolders: false));   // a Mac, no backend
-        Assert.Empty(ChatScreen.ShellChoices("isolation readfolders ", purge: false, readFolders: true));
+            ChatScreen.ShellChoices("isolation fo", purge: false, readFolders: true).Single().Note);
+        Assert.Empty(ChatScreen.ShellChoices("isolation fo", purge: true, readFolders: false));   // a Mac, no backend
+        Assert.Empty(ChatScreen.ShellChoices("isolation folders ", purge: false, readFolders: true));
         Assert.Equal(ShellText.DescribeWord(ShellText.PolicyWord), words.Single(i => i.Text == ShellText.PolicyWord).Note);
         Assert.Equal(["policy", "police"], ChatScreen.ShellChoices("po", purge: false).Select(i => i.Text));
         Assert.Empty(ChatScreen.ShellChoices("doctor", purge: false));   // the word whole: nothing left to offer
@@ -749,7 +749,7 @@ public partial class ChatScreenTests
         Assert.Equal(["isolation on", "isolation off", "isolation network"], ChatScreen.ShellChoices("isolation ", purge: false, readFolders: false).Select(i => i.Text));
         Assert.Equal(["isolation on", "isolation off", "isolation network", "isolation purge"], ChatScreen.ShellChoices("isolation ", purge: true, readFolders: false).Select(i => i.Text));
         // isolation network's four words with their glyph notes (2026-12-09, Item #1).
-        Assert.Equal(IsolationNetworks.NamesFor(OperatingSystem.IsWindows()).Select(name => "isolation network " + name),   // custom on Windows (2026-12-24)
+        Assert.Equal(IsolationNetworks.NamesFor(OperatingSystem.IsWindows()).Select(name => "isolation network " + name),   // hosts on Windows (2026-12-24)
             ChatScreen.ShellChoices("isolation network ", purge: false).Select(i => i.Text));
         Assert.Equal(["isolation network both"], ChatScreen.ShellChoices("isolation network b", purge: false).Select(i => i.Text));
         Assert.StartsWith("🌉 ", ChatScreen.ShellChoices("isolation network b", purge: false).Single().Note, StringComparison.Ordinal);
@@ -855,7 +855,7 @@ public partial class ChatScreenTests
 
     /// <summary>
     /// A click on a row's path does what its ⧉ does (2026-12-24, the user's ask), at the idle line and under a reply: a tool's row copies its folder,
-    /// ready for <i>Isolation read folders</i>, not the program it shows.
+    /// ready for <i>Isolation folders</i>, not the program it shows.
     /// </summary>
     [Theory]
     [InlineData(false)]
@@ -902,11 +902,11 @@ public partial class ChatScreenTests
     // ── custom (2026-12-24) ──
 
     /// <summary>
-    /// <c>/shell isolation network custom</c> and <c>/shell isolation hosts</c>: on Windows the first saves and the second lands on its row, which says
+    /// <c>/shell isolation network hosts</c> and <c>/shell isolation hosts</c>: on Windows the first saves and the second lands on its row, which says
     /// the hosts; a Mac says there's no such mode and saves nothing.
     /// </summary>
     [Fact]
-    public async Task ShellIsolationCustom_SetsAndLands_WhereThereIsOne()
+    public async Task ShellIsolationHostsMode_SetsAndLands_WhereThereIsOne()
     {
         if (!ShellHost.Here.Backends.HasFlag(ShellBackends.Isolation))
         {
@@ -918,25 +918,25 @@ public partial class ChatScreenTests
         _settings.Update(d => d.ShellIsolationHosts = ["192.168.1.1:443 router"]);
         if (OperatingSystem.IsWindows())
         {
-            StepsWhenIdle(Line("/shell isolation network custom"), Line("/shell isolation hosts"), Key(Keys.Escape), Line("/exit"));
+            StepsWhenIdle(Line("/shell isolation network hosts"), Line("/shell isolation hosts"), Key(Keys.Escape), Line("/exit"));
         }
         else
         {
-            StepsWhenIdle(Line("/shell isolation network custom"), Line("/shell isolation hosts"), Line("/exit"));
+            StepsWhenIdle(Line("/shell isolation network hosts"), Line("/shell isolation hosts"), Line("/exit"));
         }
 
         string output = await RunAsync();
 
         if (OperatingSystem.IsWindows())
         {
-            Assert.Equal("custom", _settings.Current.ShellIsolationNetwork);
+            Assert.Equal("hosts", _settings.Current.ShellIsolationNetwork);
             Assert.Contains("\n▸ Isolation hosts             1 host · firewall state unreadable", output);   // no container in the fixture, so no reader
-            Assert.Equal(ToolbarItems.IsolationNetwork, ChatScreen.ToolbarItemOf("🚦"));
+            Assert.Equal(ToolbarItems.IsolationNetwork, ChatScreen.ToolbarItemOf("📇"));
         }
         else
         {
             Assert.Equal(IsolationNetworks.Default, _settings.Current.ShellIsolationNetwork);
-            Assert.Equal(2, output.Split(ShellText.IsolationCustomNotHere).Length - 1);
+            Assert.Equal(2, output.Split(ShellText.IsolationHostsNotHere).Length - 1);
         }
     }
 }

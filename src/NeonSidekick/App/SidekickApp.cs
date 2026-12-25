@@ -3699,15 +3699,15 @@ public sealed partial class SidekickApp
             case Shell.ShellVerb.Usage:
                 return ["[error] " + parsed.Value];
             // A system with no backend, or a Mac's purge, says so as a notice (2026-12-03, the review's #81), as the screen does. A Mac's
-            // readfolders too (2026-12-03, plan reactive-taco item #2), first, as the screen orders it.
+            // folders too (2026-12-03, plan reactive-taco item #2), first, as the screen orders it.
             case Shell.ShellVerb.ReadFoldersLand or Shell.ShellVerb.ReadFolderAdd when !inputs.Host.Windows:
                 return ["[notice] " + Shell.ShellText.ReadFoldersMacNotice];
             case Shell.ShellVerb.IsolationLand or Shell.ShellVerb.IsolationSet or Shell.ShellVerb.IsolationNetworkLand or Shell.ShellVerb.IsolationNetworkSet
                 or Shell.ShellVerb.IsolationHostsLand or Shell.ShellVerb.ReadFoldersLand or Shell.ShellVerb.ReadFolderAdd
                 when !inputs.Host.Backends.HasFlag(Shell.ShellBackends.Isolation):
                 return ["[notice] " + Shell.ShellText.IsolationNoBackendNotice];
-            case Shell.ShellVerb.IsolationNetworkSet or Shell.ShellVerb.IsolationHostsLand when parsed.NeedsCustom && !inputs.Host.Windows:
-                return ["[error] " + Shell.ShellText.IsolationCustomNotHere];   // 2026-12-24
+            case Shell.ShellVerb.IsolationNetworkSet or Shell.ShellVerb.IsolationHostsLand when parsed.NeedsHosts && !inputs.Host.Windows:
+                return ["[error] " + Shell.ShellText.IsolationHostsNotHere];   // 2026-12-24
             case Shell.ShellVerb.Purge when !inputs.Host.Backends.HasFlag(Shell.ShellBackends.Isolation):
                 return ["[notice] " + Shell.ShellText.PurgeNoBackendNotice];
             case Shell.ShellVerb.Purge when !inputs.Host.Windows:

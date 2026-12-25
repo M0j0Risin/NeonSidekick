@@ -68,7 +68,7 @@ public sealed record ShellNetTarget(string Label, string? Host, int Port, string
 /// Since 2026-12-03 (the user's asks) the file the inside write tried (<paramref name="InsideFile"/>) and the outside write's row
 /// (<paramref name="Outside"/>, null when it didn't run: isolation off, the probes skipped). Since 2026-12-04 (the user's ask) whether
 /// <i>Shell policy</i> lets commands run (<paramref name="CommandsRun"/>), which the no-container line's <see cref="ShellText.ContainerTryHint"/>
-/// follows. <paramref name="Hosts"/> (2026-12-24) is <c>custom</c>'s row: its hosts and the firewall's state.
+/// follows. <paramref name="Hosts"/> (2026-12-24) is <c>hosts</c>'s row: its hosts and the firewall's state.
 /// </summary>
 public sealed record ShellDoctorFacts(
     string Shell,
@@ -198,7 +198,7 @@ public static class ShellDoctor
             return lines;
         }
 
-        // The container of the modes not in use, a line of its own (2026-12-24: custom has its own), its name copied as the first's is.
+        // The container of the modes not in use, a line of its own (2026-12-24: the hosts mode has its own), its name copied as the first's is.
         void AddOther()
         {
             if (status.Other?.ContainerName is { } other)
@@ -452,7 +452,7 @@ public static class ShellDoctor
         };
         if (facts.Hosts is { } hosts)
         {
-            lines.Add(ShellText.FactLine(ShellText.HostsLabel, factCells, [hosts], [], copyGlyphs: copyGlyphs));   // custom's (2026-12-24)
+            lines.Add(ShellText.FactLine(ShellText.HostsLabel, factCells, [hosts], [], copyGlyphs: copyGlyphs));   // the hosts mode's (2026-12-24)
         }
 
         lines.AddRange(StatusLines(status, facts.Size, facts.IsolationOn, copyGlyphs, pathColumn - TextCells.Width(ShellText.ReportMargin),
@@ -856,7 +856,7 @@ public static class ShellDoctor
     /// <summary>
     /// The network probes' targets for <paramref name="mode"/>, each checked from the app first (the control): the internet's
     /// <see cref="InternetProbeHost"/>, and the router's first port of <see cref="RouterPorts"/> that answers. A target the app can't reach is a skip
-    /// with why. The connects run at once, each up to <see cref="ControlTimeout"/>. Under <c>custom</c> (2026-12-24, <paramref name="hosts"/>) the internet
+    /// with why. The connects run at once, each up to <see cref="ControlTimeout"/>. Under <c>hosts</c> (2026-12-24, <paramref name="hosts"/>) the internet
     /// must be blocked and the router's port is one the list doesn't open, which must be blocked too: the proof that the firewall applies the rules.
     /// </summary>
     public static async Task<IReadOnlyList<ShellNetTarget>> NetTargetsAsync(IsolationNetwork mode, CancellationToken cancellationToken, IReadOnlyList<IsolationHost>? hosts = null)
@@ -880,7 +880,7 @@ public static class ShellDoctor
     }
 
     /// <summary>
-    /// The router's target given which of <see cref="RouterPorts"/> answered the app: the first that did, or under <c>custom</c> the first that did and
+    /// The router's target given which of <see cref="RouterPorts"/> answered the app: the first that did, or under <c>hosts</c> the first that did and
     /// isn't in <paramref name="hosts"/>, a skip when they all are. Pure.
     /// </summary>
     internal static ShellNetTarget RouterNetTarget(IsolationNetwork mode, string? router, IReadOnlyList<bool> answers, IReadOnlyList<IsolationHost>? hosts)
@@ -898,7 +898,7 @@ public static class ShellDoctor
         }
 
         uint address = System.Net.IPAddress.TryParse(router, out var parsed) && parsed.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? IsolationHosts.Number(parsed) : 0;
-        var closed = mode == IsolationNetwork.Custom ? answering.Where(port => !(hosts ?? []).Any(host => host.Opens(address, port))).ToList() : answering;
+        var closed = mode == IsolationNetwork.Hosts ? answering.Where(port => !(hosts ?? []).Any(host => host.Opens(address, port))).ToList() : answering;
         return closed.Count == 0
             ? new ShellNetTarget(ShellText.LanLabel, null, 0, ShellText.RouterAddress(router), lan, ShellText.ProbeNetAllListed)
             : new ShellNetTarget(ShellText.LanLabel, router, closed[0], ShellText.RouterTarget(router, closed[0]), lan);

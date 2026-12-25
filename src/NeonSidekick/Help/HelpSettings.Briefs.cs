@@ -259,8 +259,8 @@ public static partial class HelpSettings
         SettingsField.ShellPoliceJurisdiction => "What the shell police checks: outside and trusted paths, required for police; forbidden strings, the project file, database commands and admin commands each on or off.",
         SettingsField.ShellPoliceForbiddenStrings => "Strings the shell police refuses, even under yolo, whatever their case or spacing; only while its jurisdiction is on. A tripwire: for a real sandbox, see Isolation.",
         SettingsField.ShellIsolation => "Runs the app's shell tools isolated: writes only in the working directory, no local servers or Docker. Each result says isolated; the toolbar's 🫧 shows it's on.",
-        SettingsField.ShellIsolationNetwork => "What an isolated command may reach: 🧱 none, 🌍 internet, 🏡 lan, 🌉 both or 🚦 custom, the hosts you list. Loopback and Docker stay closed.",   // 2026-12-04: not "lan and both also accept local connections", which the 2026-12-01 hand run disproved
-        SettingsField.ShellIsolationHosts => "The local machines and ports the custom network opens. After a change an administrator updates the firewall rules, with the command its page copies.",
+        SettingsField.ShellIsolationNetwork => "What an isolated command may reach: 🧱 none, 🌍 internet, 🏡 lan, 🌉 both or 📇 hosts, only what Isolation hosts lists. Loopback and Docker stay closed.",   // 2026-12-04: not "lan and both also accept local connections", which the 2026-12-01 hand run disproved
+        SettingsField.ShellIsolationHosts => "The local machines and ports the hosts network opens. After a change an administrator updates the firewall rules, with the command its page copies.",
         SettingsField.ShellIsolationReadFolders => "Folders an isolated command may read and run programs from, such as a toolchain under your user folder. Credential folders are refused.",
         SettingsField.ShellPreferNative => "Sends a shell command back to the model, once a turn, when one of the app's own tools covers it (cat → read_file, curl → web_fetch).",
         SettingsField.ShellDefault => "The shell run_command uses when the call names none: powershell, cmd or bash.",

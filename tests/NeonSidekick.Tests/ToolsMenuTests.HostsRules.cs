@@ -12,12 +12,12 @@ namespace NeonSidekick.Tests;
 /// </summary>
 public partial class ToolsMenuTests
 {
-    /// <summary>The pane landed on the hosts row under <c>custom</c>, its firewall answering <paramref name="rules"/>.</summary>
+    /// <summary>The pane landed on the hosts row under <c>hosts</c>, its firewall answering <paramref name="rules"/>.</summary>
     private (ToolsMenu Menu, SettingsMenu Settings, ScriptedInput Input) HostsRowMenu(Func<FirewallState> rules, Func<SettingsField, string?>? overriddenBy = null)
     {
         _console.Profile.Height = 40;
         _console.Profile.Width = 200;
-        _settings.Update(d => { d.ShellIsolationNetwork = IsolationNetworks.CustomWord; d.ShellIsolationHosts = ["192.168.1.20:443"]; });
+        _settings.Update(d => { d.ShellIsolationNetwork = IsolationNetworks.HostsWord; d.ShellIsolationHosts = ["192.168.1.20:443"]; });
         var pane = new ScreenPane(_console, new ScreenGeometry(() => null), new ManualTimeProvider()) { Hint = () => "idle" };
         var input = new ScriptedInput { DryTimeout = TimeSpan.FromSeconds(10) };
         var keys = new KeySource(input, TimeSpan.FromMilliseconds(1));

@@ -5,7 +5,7 @@ using NeonSidekick.UI;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <c>Shell › Isolation read folders</c>' list (2026-12-02, the user's ask: a path pasted, as the allowed commands' add row takes a line): Enter on the
+/// <c>Shell › Isolation folders</c>' list (2026-12-02, the user's ask: a path pasted, as the allowed commands' add row takes a line): Enter on the
 /// add row opens a typed slot, a quoted path is unquoted, and with the pane <c>b</c> (≡ browse) opens the folder picker. Windows' alone, as the row.
 /// </summary>
 public partial class SettingsMenuTests

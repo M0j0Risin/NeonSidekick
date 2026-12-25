@@ -137,29 +137,29 @@ public class ShellDoctorNetworkTests
     }
 
     /// <summary>
-    /// The router under <c>custom</c> (2026-12-24): a port that answers and isn't listed, which must be blocked, so a pass proves the firewall applies
+    /// The router under <c>hosts</c> (2026-12-24): a port that answers and isn't listed, which must be blocked, so a pass proves the firewall applies
     /// the rules; a skip when every one is listed. The other modes take the first that answers, as before.
     /// </summary>
     [Fact]
-    public void TheRoutersTarget_UnderCustom_IsAPortNotListed()
+    public void TheRoutersTarget_UnderHosts_IsAPortNotListed()
     {
         const string router = "192.168.1.1";
         IReadOnlyList<IsolationHost> Listed(params string[] hosts) => IsolationHosts.Read(hosts).Hosts;
         bool[] all = [true, true, true];
 
         Assert.Equal((53, true), Port(ShellDoctor.RouterNetTarget(IsolationNetwork.Lan, router, all, null)));
-        Assert.Equal((80, false), Port(ShellDoctor.RouterNetTarget(IsolationNetwork.Custom, router, all, Listed("192.168.1.1:53"))));
-        Assert.Equal((53, false), Port(ShellDoctor.RouterNetTarget(IsolationNetwork.Custom, router, all, Listed("192.168.1.20", "192.168.1.1:443"))));
-        Assert.Equal((53, false), Port(ShellDoctor.RouterNetTarget(IsolationNetwork.Custom, router, all, [])));
+        Assert.Equal((80, false), Port(ShellDoctor.RouterNetTarget(IsolationNetwork.Hosts, router, all, Listed("192.168.1.1:53"))));
+        Assert.Equal((53, false), Port(ShellDoctor.RouterNetTarget(IsolationNetwork.Hosts, router, all, Listed("192.168.1.20", "192.168.1.1:443"))));
+        Assert.Equal((53, false), Port(ShellDoctor.RouterNetTarget(IsolationNetwork.Hosts, router, all, [])));
         foreach (var listed in new[] { Listed("192.168.1.0/24"), Listed("192.168.1.1:443", "192.168.1.1:80", "192.168.1.1:53") })
         {
-            var skipped = ShellDoctor.RouterNetTarget(IsolationNetwork.Custom, router, all, listed);
+            var skipped = ShellDoctor.RouterNetTarget(IsolationNetwork.Hosts, router, all, listed);
             Assert.Equal((null, ShellText.ProbeNetAllListed), (skipped.Host, skipped.Skip));
         }
 
-        Assert.Equal(ShellText.ProbeNetAllListed, ShellDoctor.RouterNetTarget(IsolationNetwork.Custom, router, [false, false, true], Listed("192.168.1.1:443")).Skip);
-        Assert.Equal(ShellText.ProbeNetRouterSilent, ShellDoctor.RouterNetTarget(IsolationNetwork.Custom, router, [false, false, false], []).Skip);
-        Assert.Equal(ShellText.ProbeNetNoRouter, ShellDoctor.RouterNetTarget(IsolationNetwork.Custom, null, all, []).Skip);
+        Assert.Equal(ShellText.ProbeNetAllListed, ShellDoctor.RouterNetTarget(IsolationNetwork.Hosts, router, [false, false, true], Listed("192.168.1.1:443")).Skip);
+        Assert.Equal(ShellText.ProbeNetRouterSilent, ShellDoctor.RouterNetTarget(IsolationNetwork.Hosts, router, [false, false, false], []).Skip);
+        Assert.Equal(ShellText.ProbeNetNoRouter, ShellDoctor.RouterNetTarget(IsolationNetwork.Hosts, null, all, []).Skip);
 
         static (int, bool) Port(ShellNetTarget target) => (target.Port, target.Allowed);
     }

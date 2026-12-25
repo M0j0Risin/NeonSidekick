@@ -5,7 +5,7 @@ using NeonSidekick.Tests.Fakes;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// <i>Isolation network</i>'s <c>custom</c> (2026-12-24): the hosts list read, the block rules it comes to, the PowerShell that sets them, and
+/// <i>Isolation network</i>'s <c>hosts</c> (2026-12-24): the hosts list read, the block rules it comes to, the PowerShell that sets them, and
 /// <see cref="FirewallRules"/> judging what Windows wrote. All pure.
 /// </summary>
 public sealed class IsolationHostsTests
