@@ -635,6 +635,9 @@ public static partial class ShellText
     public const string InternetLabel = "internet";
     public const string LanLabel = "lan";
 
+    /// <summary>A listed host's row under <c>hosts</c> (2026-12-24, the user's ask), one for each. Pinned.</summary>
+    public const string HostLabel = "host";
+
     /// <summary>
     /// A Mac's one network row of <c>/shell doctor</c> (2026-12-18, the Mac pass's 17.1, the user's pick): Seatbelt can't tell the internet from the
     /// local network, so <c>internet</c>, <c>lan</c> and <c>both</c> all allow it and <c>none</c> blocks it. Pinned.
@@ -684,6 +687,21 @@ public static partial class ShellText
 
     /// <summary>The router answered none of the ports tried. Pinned.</summary>
     public const string ProbeNetRouterSilent = "skipped: the router answered none of ports 53, 80 and 443";
+
+    /// <summary>A listed host the app reaches and the container doesn't. Pinned.</summary>
+    public const string ProbeHostBlocked = "blocked, but Shell › Isolation hosts lists it";
+
+    /// <summary>A listed range: which of its machines should answer isn't known. Pinned.</summary>
+    public const string ProbeHostRange = "skipped: a range, no single machine to try";
+
+    /// <summary>A host listed with no port that answers the app on none of the ports tried. Pinned.</summary>
+    public const string ProbeHostSilent = "skipped: it answered none of ports 53, 80 and 443";
+
+    /// <summary>The hosts past <see cref="ShellDoctor.HostProbes"/>. Pinned.</summary>
+    public static string ProbeHostsMore(int count) => string.Create(CultureInfo.InvariantCulture, $"{count} more not tried");
+
+    /// <summary>A listed host as its row names it, the user's own note after it as the router's is: <c>192.168.1.20:5432 (Postgres)</c>. Pinned.</summary>
+    public static string HostTarget(string target, string note) => note.Length == 0 ? target : target + " (" + note + ")";
 
     /// <summary>How the local network probe's row names its target: <c>192.168.1.1:53 (router)</c> (2026-12-03, item #4: the value first). Pinned.</summary>
     public static string RouterTarget(string address, int port) => string.Create(CultureInfo.InvariantCulture, $"{address}:{port} (router)");

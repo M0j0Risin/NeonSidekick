@@ -165,7 +165,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/usage` › Sessions | ↑/↓ the sessions · Enter opens a session's page (restore, rename, export, purge) · Del, or Backspace with no filter typed, purges it, asking · type to filter, Esc clears it · Alt+H or 📁 here this folder's sessions alone |
 | `/usage` › System › Prompt, Project | Rendered as Markdown · Alt+P (Prompt) opens `persona.md` in your editor, asking first when the profile has none · Alt+R (Prompt) resets it to the default, asking first; shown while the profile has one |
 | `/usage` › Bench | ↑/↓ the grid's rows and the recent runs · Alt+R or ▷ run picks what `/bench` runs (every test, a group or one test) and runs it · Enter or Space on a test under About the tests opens or closes what it checks · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
-| *Shell › Isolation hosts* | Enter add or edit · Del remove (asks) · a **⧉ copy add command** · r **⧉ copy remove command** (while there are rules) · Esc back |
+| *Shell › Isolation hosts* | Enter add or edit · Del remove (asks) · a **⧉ copy firewall add** · r **⧉ copy firewall remove** (while there are rules) · Esc back |
 | Advisor list | Enter add or change · Space on/off · Del remove (asks) · Esc back |
 | `/sampling` | Enter edits · Space switches the tab off or on · ←/→ tabs · Esc closes |
 | `/update` | `i` install · `l` later · ↑/↓, PgUp/PgDn scroll · a double-click on the release link opens it · Esc is later. Typing finds nothing here. |

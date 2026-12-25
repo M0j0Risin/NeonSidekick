@@ -784,6 +784,9 @@ public static class ShellDoctor
     /// <summary>The router's ports the app tries for the local network probe, in order; the first that answers is the container's.</summary>
     public static readonly IReadOnlyList<int> RouterPorts = [53, 80, 443];
 
+    /// <summary>How many listed hosts the doctor tries under <c>hosts</c> (2026-12-24): each starts a PowerShell in the container, so a long list isn't tried whole.</summary>
+    internal const int HostProbes = 8;
+
     /// <summary>How long the app waits for a target to answer (the control).</summary>
     internal static readonly TimeSpan ControlTimeout = TimeSpan.FromSeconds(2);
 
@@ -850,7 +853,7 @@ public static class ShellDoctor
             ? new ShellProbeLine(target.Allowed ? ShellMark.Good : ShellMark.Bad, target.Label,
                 target.Allowed ? ShellText.ProbeNetReached : ShellText.ProbeNetReachedBlocked, shown, ShellText.ConnectAccess, ShellText.GrantOk, copy)
             : new ShellProbeLine(target.Allowed ? ShellMark.Bad : ShellMark.Good, target.Label,
-                target.Allowed ? ShellText.ProbeNetBlockedAllowed : ShellText.ProbeNetBlocked, shown, ShellText.ConnectAccess, ShellText.StateNo, copy);
+                target.Allowed ? target.Label == ShellText.HostLabel ? ShellText.ProbeHostBlocked : ShellText.ProbeNetBlockedAllowed : ShellText.ProbeNetBlocked, shown, ShellText.ConnectAccess, ShellText.StateNo, copy);
     }
 
     /// <summary>
@@ -858,6 +861,7 @@ public static class ShellDoctor
     /// <see cref="InternetProbeHost"/>, and the router's first port of <see cref="RouterPorts"/> that answers. A target the app can't reach is a skip
     /// with why. The connects run at once, each up to <see cref="ControlTimeout"/>. Under <c>hosts</c> (2026-12-24, <paramref name="hosts"/>) the internet
     /// must be blocked and the router's port is one the list doesn't open, which must be blocked too: the proof that the firewall applies the rules.
+    /// Then the listed hosts (later on 2026-12-24, the user's ask), which must be reached: <see cref="HostTargets"/>.
     /// </summary>
     public static async Task<IReadOnlyList<ShellNetTarget>> NetTargetsAsync(IsolationNetwork mode, CancellationToken cancellationToken, IReadOnlyList<IsolationHost>? hosts = null)
     {
@@ -865,18 +869,53 @@ public static class ShellDoctor
         var internetAnswers = AnswersAsync(InternetProbeHost, InternetProbePort, cancellationToken);
         string? router = PickGateway(Gateways());
         var routerAnswers = router is null ? [] : RouterPorts.Select(port => AnswersAsync(router, port, cancellationToken)).ToList();
+        var listed = mode == IsolationNetwork.Hosts ? hosts ?? [] : [];
+        var hostTargets = listed.Take(HostProbes).SelectMany(host => HostPorts(host).Select(port => (Address: host.First, Port: port))).Distinct().ToList();
+        var hostAnswers = hostTargets.Select(at => AnswersAsync(IsolationHosts.Text(at.Address), at.Port, cancellationToken)).ToList();
         // One wait over every connect (2026-12-03, the review's #94): none left unobserved, and a cancel is the caller's stop, never a "no answer".
-        bool[] all = await Task.WhenAll(routerAnswers.Prepend(internetAnswers)).ConfigureAwait(false);
+        bool[] all = await Task.WhenAll([internetAnswers, .. routerAnswers, .. hostAnswers]).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         bool web = all[0];
-        bool[] ports = all[1..];
+        bool[] ports = all[1..(1 + routerAnswers.Count)];
+        var answering = hostTargets.Where((_, i) => all[1 + routerAnswers.Count + i]).ToHashSet();
         string webTarget = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{InternetProbeHost}:{InternetProbePort}");   // the row's value (2026-12-03, item #4)
         return
         [
             web ? new ShellNetTarget(ShellText.InternetLabel, InternetProbeHost, InternetProbePort, webTarget, internet)
                 : new ShellNetTarget(ShellText.InternetLabel, null, 0, webTarget, internet, ShellText.ProbeNetAppNoAnswer),
             RouterNetTarget(mode, router, ports, hosts),
+            .. HostTargets(listed, (address, port) => answering.Contains((address, port))),
         ];
+    }
+
+    /// <summary>The ports a listed host is tried on: its own, <see cref="RouterPorts"/> with none, and none at all for a range.</summary>
+    private static IReadOnlyList<int> HostPorts(IsolationHost host) => host.Prefix < 32 ? [] : host.Port is { } port ? [port] : RouterPorts;
+
+    /// <summary>
+    /// The listed hosts' targets under <c>hosts</c> (2026-12-24, the user's ask), each allowed: the router's row proves the rules block, these that they
+    /// open. <paramref name="answers"/> is the control, whether the app got an answer. A silent host (a machine that is off) and a range are skips with
+    /// why, and the hosts past <see cref="HostProbes"/> one line. Pure.
+    /// </summary>
+    internal static IReadOnlyList<ShellNetTarget> HostTargets(IReadOnlyList<IsolationHost> hosts, Func<uint, int, bool> answers)
+    {
+        var targets = new List<ShellNetTarget>();
+        foreach (var host in hosts.Take(HostProbes))
+        {
+            var ports = HostPorts(host).Where(port => answers(host.First, port)).ToList();
+            string address = IsolationHosts.Text(host.First);
+            targets.Add(ports.Count > 0
+                ? new ShellNetTarget(ShellText.HostLabel, address, ports[0],
+                    ShellText.HostTarget(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{address}:{ports[0]}"), host.Note), true)
+                : new ShellNetTarget(ShellText.HostLabel, null, 0, ShellText.HostTarget(host.Target, host.Note), true,
+                    host.Prefix < 32 ? ShellText.ProbeHostRange : host.Port is null ? ShellText.ProbeHostSilent : ShellText.ProbeNetAppNoAnswer));
+        }
+
+        if (hosts.Count > HostProbes)
+        {
+            targets.Add(new ShellNetTarget(ShellText.HostLabel, null, 0, "", true, ShellText.ProbeHostsMore(hosts.Count - HostProbes)));
+        }
+
+        return targets;
     }
 
     /// <summary>

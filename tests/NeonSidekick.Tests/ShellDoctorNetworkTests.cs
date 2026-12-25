@@ -164,6 +164,35 @@ public class ShellDoctorNetworkTests
         static (int, bool) Port(ShellNetTarget target) => (target.Port, target.Allowed);
     }
 
+    /// <summary>
+    /// The listed hosts under <c>hosts</c> (2026-12-24, the user's ask): each on its own port, or on the first of the router's that answers; a silent one,
+    /// a range and the ones past the eighth are skips that say why. The note follows the target, and the ⧉ copies the bare address and port.
+    /// </summary>
+    [Fact]
+    public void TheListedHosts_AreEachATarget_ThatMustBeReached()
+    {
+        IReadOnlyList<IsolationHost> Listed(params string[] hosts) => IsolationHosts.Read(hosts).Hosts;
+        var targets = ShellDoctor.HostTargets(Listed("192.168.1.1:443", "192.168.1.20:5432 Postgres on the NAS", "192.168.1.30", "192.168.1.40:22", "192.168.1.50", "192.168.1.0/24:631 printers"),
+            (address, port) => (IsolationHosts.Text(address), port) is ("192.168.1.1", 443) or ("192.168.1.20", 5432) or ("192.168.1.30", 80) or ("192.168.1.30", 443));
+
+        Assert.All(targets, target => Assert.Equal((ShellText.HostLabel, true), (target.Label, target.Allowed)));
+        Assert.Equal(
+            [("192.168.1.1", 443, "192.168.1.1:443", null), ("192.168.1.20", 5432, "192.168.1.20:5432 (Postgres on the NAS)", null), ("192.168.1.30", 80, "192.168.1.30:80", null),
+             (null, 0, "192.168.1.40:22", ShellText.ProbeNetAppNoAnswer), (null, 0, "192.168.1.50", ShellText.ProbeHostSilent), (null, 0, "192.168.1.0/24:631 (printers)", ShellText.ProbeHostRange)],
+            targets.Select(target => ((string?)target.Host, target.Port, target.Shown, target.Skip)));
+
+        var reached = ShellDoctor.JudgeNetwork(targets[1], reached: true, failed: null);
+        Assert.Equal((ShellMark.Good, ShellText.ProbeNetReached, "192.168.1.20:5432", ShellText.GrantOk), (reached.Mark, reached.Detail, reached.Copy, reached.State));
+        var blocked = ShellDoctor.JudgeNetwork(targets[1], reached: false, failed: null);
+        Assert.Equal((ShellMark.Bad, ShellText.ProbeHostBlocked, ShellText.StateNo), (blocked.Mark, blocked.Detail, blocked.State));
+
+        Assert.Empty(ShellDoctor.HostTargets([], (_, _) => true));
+        var many = ShellDoctor.HostTargets(Listed([.. Enumerable.Range(1, 12).Select(i => "10.0.0." + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":80")]), (_, _) => true);
+        Assert.Equal(ShellDoctor.HostProbes + 1, many.Count);
+        var more = ShellDoctor.JudgeNetwork(many[^1], null, null);
+        Assert.Equal((ShellMark.Skip, "4 more not tried", (string?)null), (more.Mark, more.Detail, more.Path));
+    }
+
     [Fact]
     public void TheGateway_IsTheFirstIPv4_NeverAnyOrIPv6()
     {

@@ -630,7 +630,7 @@ The tools most profiles use, and the pane's own options.
 *Isolation network* 📇 `hosts` opens single machines on your local network and nothing else (Windows only).
 
 1. Add them to *Isolation hosts*. A port means TCP; without one, everything on that address is open.
-2. Press `a` to copy the add command and paste it into a PowerShell started as administrator. It sets Windows Firewall rules for the isolated shell alone.
+2. Press `a` to copy the firewall add command and paste it into a PowerShell started as administrator. It sets Windows Firewall rules for the isolated shell alone.
 3. Set *Isolation network* to `hosts`.
 
 * **Checked before every command:** if the rules don't match the list, or Windows Firewall isn't in charge (or is switched off for a network connection), the command isn't run. It never falls back to `lan`.
@@ -638,7 +638,7 @@ The tools most profiles use, and the pane's own options.
 * **Local IPv4 addresses only:** no names, no internet sites, and never this PC or its Docker ports. Name lookups still work, so a command can still send a little out through one.
 * **A listed machine can still receive your files:** list only ones you trust.
 * **Its own package caches:** `hosts` keeps them apart from the other modes'. A purge clears both and leaves the firewall rules, which still fit afterwards.
-* **To take the rules out,** press `r` in *Isolation hosts* and paste the remove command into a PowerShell started as administrator. While hosts are listed, `hosts` then runs nothing until you set the rules again.
+* **To take the rules out,** press `r` in *Isolation hosts* and paste the firewall remove command into a PowerShell started as administrator. While hosts are listed, `hosts` then runs nothing until you set the rules again.
 
 #### Web
 

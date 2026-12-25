@@ -4607,25 +4607,25 @@ internal sealed partial class SettingsMenu
     /// The title row's button that copies the command an administrator runs to set the rules. "add" and <c>a</c> (2026-12-24, the user's call; "admin"
     /// and <c>c</c> until then) since <see cref="HostsRemoveButton"/> copies one too. Pinned.
     /// </summary>
-    public const string HostsCopyButton = "⧉ copy add command";
+    public const string HostsCopyButton = "⧉ copy firewall add";   // its and r's words: the user's, 2026-12-24
 
     /// <summary>The key that presses <see cref="HostsCopyButton"/>.</summary>
     public const char HostsCopyKey = 'a';
 
     /// <summary>The button that copies the command taking the rules out (2026-12-24, the user's ask: the way back), only while there are any. Pinned.</summary>
-    public const string HostsRemoveButton = "⧉ copy remove command";
+    public const string HostsRemoveButton = "⧉ copy firewall remove";
 
     /// <summary>The key that presses <see cref="HostsRemoveButton"/>.</summary>
     public const char HostsRemoveKey = 'r';
 
     /// <summary>The hosts list's hint where <see cref="HostsCopyButton"/> is alone. Pinned.</summary>
-    public const string HostsCopyKeys = "Enter = add or edit · Del = remove · a = copy add command · Esc = back";
+    public const string HostsCopyKeys = "Enter = add or edit · Del = remove · a = copy firewall add · Esc = back";
 
     /// <summary>The hosts list's hint with both buttons. Pinned.</summary>
-    public const string HostsBothKeys = "Enter = add or edit · Del = remove · a = copy add command · r = copy remove command · Esc = back";
+    public const string HostsBothKeys = "Enter = add or edit · Del = remove · a = copy firewall add · r = copy firewall remove · Esc = back";
 
     /// <summary>The hosts list's hint where <see cref="HostsRemoveButton"/> is alone: an empty list, or one that can't be read. Pinned.</summary>
-    public const string HostsRemoveKeys = "Enter = add or edit · Del = remove · r = copy remove command · Esc = back";
+    public const string HostsRemoveKeys = "Enter = add or edit · Del = remove · r = copy firewall remove · Esc = back";
 
     /// <summary>The hosts list's hint with neither. Pinned.</summary>
     public const string HostsKeys = "Enter = add or edit · Del = remove · Esc = back";

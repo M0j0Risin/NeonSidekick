@@ -163,7 +163,7 @@ public static partial class ShellText
     public static string IsolationFirewallRefusal(FirewallState state) =>
         $"Error: {FirewallReason(state)}, so the command wasn't run. "
         + (state == FirewallState.RulesDiffer
-            ? "The user can copy the add command that sets the rules from /shell isolation hosts."
+            ? "The user can copy the firewall add command that sets the rules from /shell isolation hosts."
             : "Shell › Isolation network hosts needs Windows Firewall in charge; the user can turn it back on, or choose another mode with /shell isolation network.");
 
     /// <summary>Why the hosts list isn't held to, as a clause. Pinned.</summary>
@@ -249,19 +249,19 @@ public static partial class ShellText
     public const string HostOwn = "it's this PC's own address, which stays closed to isolated commands";
 
     /// <summary>After the add command is copied. Pinned.</summary>
-    public const string HostsCommandCopied = "Add command copied: paste it into an elevated PowerShell.";
+    public const string HostsCommandCopied = "Firewall add command copied: paste it into an elevated PowerShell.";
 
     /// <summary>After the remove command is copied. Pinned.</summary>
-    public const string HostsRemoveCopied = "Remove command copied: paste it into an elevated PowerShell. Until the rules are set again, the hosts network won't run commands while any are listed.";
+    public const string HostsRemoveCopied = "Firewall remove command copied: paste it into an elevated PowerShell. Until the rules are set again, the hosts network won't run commands while any are listed.";
 
     /// <summary>While the add command is made: another copy can hold the record for minutes. Pinned.</summary>
-    public const string HostsCommandMaking = "Making the add command…";
+    public const string HostsCommandMaking = "Making the firewall add command…";
 
     /// <summary>After Esc over <see cref="HostsCommandMaking"/>. Pinned.</summary>
     public const string HostsCommandCanceled = "Canceled; nothing copied.";
 
     /// <summary>When the add command couldn't be made. Pinned.</summary>
-    public static string HostsCommandFailed(string reason) => $"The add command couldn't be made: {reason}.";
+    public static string HostsCommandFailed(string reason) => $"The firewall add command couldn't be made: {reason}.";
 
     /// <summary>Over the add or remove command when it is printed: no clipboard, or no pane. Pinned.</summary>
     public const string HostsCommandPrinted = "An administrator runs this in PowerShell:";
