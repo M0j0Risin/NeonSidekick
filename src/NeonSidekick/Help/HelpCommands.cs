@@ -340,8 +340,8 @@ public static class HelpCommands
         ]),
         new("/midi",
         [
-            new("/midi", "Open the MIDI pane: Bindings (each learned button and its command; Enter edits, `l` learns, `r` relearns, `o` turns *MIDI input* on or off, Del removes) and Devices (the inputs and the last message heard). While it is open, buttons only show what they send."),
-            new("/midi learn [<command>]", "Learn a button: press a pedal, pad or key, then pick the command it runs and add its arguments. With a command, it binds that line as typed. *MIDI input* is turned on if it was off."),
+            new("/midi", "Open the MIDI pane: Bindings (each learned button and what it runs; Enter edits a command or picks another action, `l` learns, `r` relearns, `o` turns *MIDI input* on or off, Del removes) and Devices (the inputs and the last message heard). While it is open, buttons only show what they send."),
+            new("/midi learn [<command> or <action>]", "Learn a button: press a pedal, pad or key, then pick what it does: an action (push-to-talk, Esc, send, scrolling, play or pause a reading) or a command with its arguments. With a command or an action's word, it binds that. *MIDI input* is turned on if it was off. The words: `talk`, `talk-hold`, `esc`, `send`, `page-up`, `page-down`, `top`, `bottom`, `line-up`, `line-down`, `message-up`, `message-down`, `play-pause`."),
             new("/midi list", "Print the bindings, numbered. Works while a reply runs."),
             new("/midi on|off", "Turn *MIDI input* on or off: the bound devices are opened or let go."),
             new("/midi forget <n>", "Remove binding number `n` (as `/midi list` numbers them)."),

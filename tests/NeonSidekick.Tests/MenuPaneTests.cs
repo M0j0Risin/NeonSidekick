@@ -1980,6 +1980,47 @@ public class MenuPaneTests : IDisposable
         Assert.Null(pane.TakeDismissChord());
     }
 
+    /// <summary>
+    /// A MIDI button in a list (2026-12-26): <c>esc</c> closes it as the key does, every other action is nothing; under a tool's question
+    /// even <c>esc</c> is.
+    /// </summary>
+    [Fact]
+    public async Task AButton_InAPane_OnlyEscWorks_AndNeverUnderAToolsQuestion()
+    {
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        var menu = new MenuPane(pane, keys);
+        foreach (var action in ButtonActions.All)
+        {
+            keys.PostButton(action);
+        }
+
+        Assert.Null(await menu.PickAsync(Page("one"), 0, CancellationToken.None));   // the Esc, past the two talks
+
+        // The rest are still queued: none answers the next list, whose Enter does.
+        input.Push(Keys.Enter);
+        Assert.Equal(new MenuPick(0, 0), await menu.PickAsync(Page("two"), 0, CancellationToken.None));
+
+        using (pane.SuppressChords())
+        {
+            keys.PostButton(ButtonAction.Esc);
+            var asked = menu.PickAsync(Page("Deny", "Allow"), 0, CancellationToken.None);
+            for (int i = 0; i < 2000 && keys.PendingCommands > 0; i++)
+            {
+                await Task.Delay(5);
+            }
+
+            Assert.Equal(0, keys.PendingCommands);
+            await Task.Delay(20);
+            Assert.False(asked.IsCompleted);
+            input.Push(Keys.Down, Keys.Enter);
+            Assert.Equal(new MenuPick(0, 1), await asked.WaitAsync(TimeSpan.FromSeconds(10)));
+        }
+
+        menu.Close();
+    }
+
     /// <summary>The kill switch in a list (2026-10-01): the hook runs and the list reads on, nothing dismissed, no chord kept.</summary>
     [Fact]
     public async Task TheKillSwitch_LeavesTheListReading()

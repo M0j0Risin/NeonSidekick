@@ -10718,7 +10718,7 @@ internal sealed partial class SettingsMenu
         SettingsField.EmojiPicker => on ? "the draft row's ☺ opens the emoji picker" : "no emoji button on the draft row",
         SettingsField.InputGhost => on ? "the empty input row shows its dim ghost text" : "the empty input row stays clean",
         SettingsField.ClearButton => on ? "the draft row's ✕ clears the draft" : "no clear button on the draft row",
-        SettingsField.MidiInput => on ? "learned MIDI buttons run their commands" : "the MIDI devices are let go",
+        SettingsField.MidiInput => on ? "learned MIDI buttons do what they are bound to" : "the MIDI devices are let go",
         SettingsField.CommandTypoIntercept => on ? "a command typed without its slash or with extra ones offers the command" : "a command typed without its slash or with extra ones is sent as typed",
         SettingsField.KeepMessageHistory => on ? "message history enabled" : "message history disabled",
         SettingsField.ShowHeader => on ? "show the header" : "hide the header",

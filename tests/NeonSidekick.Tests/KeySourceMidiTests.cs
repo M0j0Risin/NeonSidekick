@@ -82,6 +82,121 @@ public sealed class KeySourceMidiTests
         Assert.All(offered, l => Assert.True(l.Chord));
     }
 
+    // ----- The actions (2026-12-26) -----
+
+    private static KeySource Keys2(ManualTimeProvider time, bool keyboard = true) => new(new ScriptedInput { NoKeyboard = !keyboard }, FastPoll, time);
+
+    [Fact]
+    public async Task PostButton_KeepsItsPlaceAmongTheCommands_AndAStalePressIsDropped_NotACommand()
+    {
+        var time = new ManualTimeProvider();
+        var keys = Keys2(time);
+        keys.PostCommand("/tts");
+        keys.PostButton(ButtonAction.Top);
+        keys.PostCommand("/voice");
+        Assert.Equal("/tts", Assert.IsType<InputEvent.Command>(await keys.ReadInputAsync(CancellationToken.None)).Line);
+        Assert.Equal(ButtonAction.Top, Assert.IsType<InputEvent.ButtonPress>(await keys.ReadInputAsync(CancellationToken.None)).Action);
+
+        keys.PostButton(ButtonAction.Talk);
+        time.Advance(KeySource.ButtonStaleAfter);
+        keys.PostButton(ButtonAction.Esc);
+        time.Advance(TimeSpan.FromMilliseconds(1));   // the talk is late now, the Esc isn't, and a command never is
+        Assert.Equal("/voice", Assert.IsType<InputEvent.Command>(await keys.ReadInputAsync(CancellationToken.None)).Line);
+        Assert.Equal(ButtonAction.Esc, Assert.IsType<InputEvent.ButtonPress>(await keys.ReadInputAsync(CancellationToken.None)).Action);
+    }
+
+    [Fact]
+    public void PostButton_ARepeat_WaitsForTheOneBefore()
+    {
+        var keys = Keys2(new ManualTimeProvider());
+        keys.PostButton(ButtonAction.LineDown);
+        keys.PostButton(ButtonAction.LineDown, repeat: true);
+        Assert.Equal(1, keys.PendingCommands);
+        keys.PostButton(ButtonAction.LineUp, repeat: true);
+        keys.PostButton(ButtonAction.LineDown);   // a press always counts
+        Assert.Equal(3, keys.PendingCommands);
+    }
+
+    /// <summary>Esc under a watch: the soft cancel first, then the cancel; with a keyboard or none.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnEscButton_UnderAWatch_IsSoftFirst_ThenCancels(bool keyboard)
+    {
+        var keys = Keys2(new ManualTimeProvider(), keyboard);
+        int soft = 0;
+        using var turn = new CancellationTokenSource();
+        using var stop = new CancellationTokenSource();
+        var watch = keys.WatchAsync(turn, stop.Token, null, null, softCancel: () => Interlocked.Increment(ref soft) == 1);
+
+        keys.PostButton(ButtonAction.Esc);
+        await WaitUntilAsync(() => Volatile.Read(ref soft) == 1);
+        Assert.False(turn.IsCancellationRequested);
+        keys.PostButton(ButtonAction.Esc);
+
+        Assert.Equal(Interrupt.Cancel, await watch.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.True(turn.IsCancellationRequested);
+    }
+
+    /// <summary>A watch Esc doesn't cancel (a connect's spinner) takes no Esc button either.</summary>
+    [Fact]
+    public async Task AnEscButton_WhereEscDoesNotCancel_IsNothing()
+    {
+        var keys = Keys2(new ManualTimeProvider());
+        using var turn = new CancellationTokenSource();
+        using var stop = new CancellationTokenSource();
+        var watch = keys.WatchAsync(turn, stop.Token, null, null, cancel: k => k.Key == ConsoleKey.C);
+        keys.PostButton(ButtonAction.Esc);
+        await WaitUntilAsync(() => keys.PendingCommands == 0);
+        await stop.CancelAsync();
+        Assert.Equal(Interrupt.None, await watch);
+        Assert.False(turn.IsCancellationRequested);
+    }
+
+    /// <summary>In a listen (a watch with an accept key) talk and send are "done"; a held talk is not.</summary>
+    [Theory]
+    [InlineData(ButtonAction.Talk, true)]
+    [InlineData(ButtonAction.Send, true)]
+    [InlineData(ButtonAction.TalkHold, false)]
+    public async Task TalkAndSend_InAListen_AreTheAcceptKey(ButtonAction action, bool accepts)
+    {
+        var keys = Keys2(new ManualTimeProvider());
+        var hooked = new List<ButtonAction>();
+        keys.OnButton = (a, _) => hooked.Add(a);
+        using var turn = new CancellationTokenSource();
+        using var stop = new CancellationTokenSource();
+        using var finish = new CancellationTokenSource();
+        var watch = keys.WatchAsync(turn, stop.Token, k => k.Key == ConsoleKey.F4, finish);
+        keys.PostButton(action);
+        await WaitUntilAsync(() => keys.PendingCommands == 0);
+        await stop.CancelAsync();
+
+        Assert.Equal(accepts ? Interrupt.Accept : Interrupt.None, await watch);
+        Assert.Equal(accepts, finish.IsCancellationRequested);
+        Assert.Empty(hooked);
+    }
+
+    /// <summary>Under a reply the scrolls and the talks are the screen's, with the press's own release; send with no live row is nothing.</summary>
+    [Fact]
+    public async Task TheRest_UnderAWatch_GoToTheScreen_WithTheirRelease()
+    {
+        var keys = Keys2(new ManualTimeProvider());
+        var hooked = new List<(ButtonAction, CancellationToken)>();
+        keys.OnButton = (a, released) => hooked.Add((a, released));
+        using var held = new CancellationTokenSource();
+        using var turn = new CancellationTokenSource();
+        using var stop = new CancellationTokenSource();
+        var watch = keys.WatchAsync(turn, stop.Token);
+        keys.PostButton(ButtonAction.PageUp);
+        keys.PostButton(ButtonAction.Send);
+        keys.PostButton(ButtonAction.TalkHold, held.Token);
+        await WaitUntilAsync(() => hooked.Count == 2);
+        await stop.CancelAsync();
+        await watch;
+
+        Assert.Equal([(ButtonAction.PageUp, CancellationToken.None), (ButtonAction.TalkHold, held.Token)], hooked);
+    }
+
     [Fact]
     public async Task PostCommand_UnderAWatchWithNoHook_IsDropped()
     {

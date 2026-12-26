@@ -10,7 +10,7 @@ namespace NeonSidekick.App;
 /// <c>--midi-check</c> (2026-11-12, the MIDI plan, <see cref="MonitorCheck"/>'s shape): the MIDI layer's proof on the published binary and
 /// the hands-on "what does my pedal send?" — the system there (<see cref="MidiText.NoneHere"/> fails where there is none), the inputs
 /// listed, each opened (one another app holds is a passing "in use" line: an absence, not a fault), then every message heard printed raw
-/// and decoded (<see cref="MidiText.Heard"/>, "· press" on one that would run a binding) until Ctrl+C or <see cref="ListenFor"/>, then each
+/// and decoded (<see cref="MidiText.Heard"/>, "· press" on one that would run a binding, "· release" as it is let go) until Ctrl+C or <see cref="ListenFor"/>, then each
 /// closed. No input at all is a passing line. Nothing is saved. Not part of the build gate: it needs a device and a hand.
 /// </summary>
 internal static class MidiCheck
@@ -71,7 +71,11 @@ internal static class MidiCheck
                     {
                         var messages = new List<MidiMessage>(2);
                         parser.Feed(bytes, messages);
-                        var decoded = messages.Select(m => MidiText.Heard(new MidiSeen(new MidiTrigger(MidiNames.Normalize(info.Name), occurrence, m.Kind, m.Channel, m.Number), m.Value, edge.Fires(name, m)))).ToList();
+                        var decoded = messages.Select(m =>
+                        {
+                            var kind = edge.Judge(name, m);
+                            return MidiText.Heard(new MidiSeen(new MidiTrigger(MidiNames.Normalize(info.Name), occurrence, m.Kind, m.Channel, m.Number), m.Value, kind == MidiEdgeKind.Press, kind == MidiEdgeKind.Release));
+                        }).ToList();
                         heard.Enqueue(MidiText.CheckHeard(name, bytes, decoded));
                         wake.Release();
                     });

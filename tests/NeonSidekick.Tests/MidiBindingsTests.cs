@@ -224,6 +224,64 @@ public sealed class MidiBindingsTests : IDisposable
         Assert.Contains("pitch", File.ReadAllText(FilePath), StringComparison.Ordinal);   // read, never rewritten
     }
 
+    /// <summary>An action is written by its word in place of the command (2026-12-26), and an edit sets one and clears the other.</summary>
+    [Fact]
+    public void AnAction_RoundTrips_AndTradesPlacesWithACommand()
+    {
+        var file = new MidiBindings(_dir);
+        Assert.Equal(MidiSaveOutcome.Saved, file.Bind(Pedal1, ButtonAction.TalkHold));
+        string json = File.ReadAllText(FilePath);
+        Assert.Contains("\"action\": \"talk-hold\"", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"command\"", json, StringComparison.Ordinal);
+        var bound = Assert.Single(new MidiBindings(_dir).Load().Bindings);
+        Assert.Equal(new MidiBinding(Pedal1, ButtonAction.TalkHold), bound);
+        Assert.Equal("Talk while held", MidiText.Runs(bound));
+
+        Assert.Equal(MidiSaveOutcome.Saved, file.SetTrigger(bound, Pedal2));   // a relearn keeps it
+        bound = Assert.Single(file.Load().Bindings);
+        Assert.Equal(new MidiBinding(Pedal2, ButtonAction.TalkHold), bound);
+
+        Assert.Equal(MidiSaveOutcome.Saved, file.SetCommand(bound, "/tts"));
+        Assert.Equal([new MidiBinding(Pedal2, "/tts")], file.Load().Bindings);
+        Assert.DoesNotContain("\"action\"", File.ReadAllText(FilePath), StringComparison.Ordinal);
+        Assert.Equal(MidiSaveOutcome.Saved, file.SetAction(bound, ButtonAction.Esc));
+        Assert.Equal([new MidiBinding(Pedal2, ButtonAction.Esc)], file.Load().Bindings);
+
+        var target = new MidiBindings(Path.Combine(_dir, "other"));
+        Assert.Equal(new MidiImport(MidiImportOutcome.Done, 1, 0), target.Import(file.Load().Bindings, overwrite: false));
+        Assert.Equal([new MidiBinding(Pedal2, ButtonAction.Esc)], target.Load().Bindings);
+    }
+
+    [Fact]
+    public void ABadAction_IsSkippedWithItsReason()
+    {
+        WriteFile("""
+            { "version": 1, "bindings": [
+              { "device": "FS-4", "kind": "cc", "channel": 1, "number": 80, "action": "TALK" },
+              { "device": "FS-4", "kind": "cc", "channel": 1, "number": 81, "action": "jump" },
+              { "device": "FS-4", "kind": "cc", "channel": 1, "number": 82, "action": "talk", "command": "/tts" },
+              { "device": "FS-4", "kind": "cc", "channel": 1, "number": 83 },
+              { "device": "FS-4", "kind": "program", "channel": 1, "number": 1, "action": "talk-hold" },
+              { "device": "FS-4", "kind": "program", "channel": 1, "number": 2, "action": "line-down" } ] }
+            """);
+
+        var set = new MidiBindings(_dir).Load();
+
+        Assert.Equal([ButtonAction.Talk, ButtonAction.LineDown], set.Bindings.Select(b => b.Action!.Value));
+        Assert.Equal([MidiText.SkippedAction("jump"), MidiText.SkippedBoth, MidiText.SkippedNothing, MidiText.SkippedHold], set.Skipped);
+    }
+
+    /// <summary>The learn's picker leaves <c>talk-hold</c> out for a program change, which has no release; its notes stand in one column.</summary>
+    [Fact]
+    public void ThePicker_OffersTheActionsTheButtonCanDo()
+    {
+        Assert.Equal(ButtonActions.All, MidiMenu.ActionsFor(MidiKind.ControlChange));
+        Assert.Equal(ButtonActions.All.Where(a => a != ButtonAction.TalkHold), MidiMenu.ActionsFor(MidiKind.ProgramChange));
+        string talk = Spectre.Console.Markup.Remove(MidiMenu.ActionRow(ButtonAction.Talk, 25));
+        string esc = Spectre.Console.Markup.Remove(MidiMenu.ActionRow(ButtonAction.Esc, 25));
+        Assert.Equal(talk.IndexOf(MidiText.ActionNote(ButtonAction.Talk), StringComparison.Ordinal), esc.IndexOf(MidiText.ActionNote(ButtonAction.Esc), StringComparison.Ordinal));
+    }
+
     [Fact]
     public void ABrokenFile_ReadsAsNone_AndIsMovedAsideAtTheNextSave()
     {

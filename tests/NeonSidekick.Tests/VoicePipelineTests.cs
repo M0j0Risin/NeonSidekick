@@ -88,6 +88,68 @@ public class VoicePipelineTests
         Assert.Equal(2 * Buffer50, _recognizer.Received[0].Length);
     }
 
+    // ----- A talk held on a MIDI button (2026-12-26): EndOnSilence off -----
+
+    [Fact]
+    public async Task Held_APauseDoesNotEndIt_TheReleaseDoes()
+    {
+        using var finish = new CancellationTokenSource();
+        _vad.EndAfterBuffers = 2;   // the VAD calls it over at every buffer from the second
+        _capture.OnStart = Deliver(6, finish.Cancel);
+
+        var result = await Pipeline(Quick with { EndOnSilence = false }).ListenAsync(finish.Token, null, CancellationToken.None);
+
+        Assert.True(result.Ok, result.Detail);
+        Assert.Equal(ListenEnd.Key, result.EndedBy);
+        Assert.Equal(6 * Buffer50, _recognizer.Received[0].Length);   // the whole of it, none of the VAD's flush
+    }
+
+    [Fact]
+    public async Task Held_TheCapEndsIt()
+    {
+        _capture.OnStart = DeliverForever();
+
+        var result = await Pipeline(Quick with { EndOnSilence = false }).ListenAsync(CancellationToken.None, null, CancellationToken.None);
+
+        Assert.True(result.Ok, result.Detail);
+        Assert.Equal(ListenEnd.MaxDuration, result.EndedBy);
+    }
+
+    /// <summary>No speech in it: past the no-speech timeout it goes on, and at its end the recognizer is never asked.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Held_WithNoSpeech_IsHeardNothing_NeverTranscribed(bool released)
+    {
+        using var finish = new CancellationTokenSource();
+        _vad.SpeakingFromBuffer = 0;
+        _capture.OnStart = released ? Deliver(3, finish.Cancel) : DeliverForever();
+
+        var result = await Pipeline(Quick with { EndOnSilence = false }).ListenAsync(finish.Token, null, CancellationToken.None);
+
+        Assert.True(result.HeardNothing);
+        Assert.Equal(ListenEnd.NoSpeech, result.EndedBy);
+        Assert.Empty(_recognizer.Received);
+        Assert.Equal(1, _capture.Stopped);
+    }
+
+    /// <summary>A word the VAD had not looked at yet is found by the flush as the button is let go, and a VAD that throws can't rule a listen out.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Held_AShortWord_OrABrokenVad_IsTranscribed(bool broken)
+    {
+        using var finish = new CancellationTokenSource();
+        _vad.SpeakingFromBuffer = 3;   // two buffers, then the flush
+        _vad.ThrowOnFeed = broken;
+        _capture.OnStart = Deliver(2, finish.Cancel);
+
+        var result = await Pipeline(Quick with { EndOnSilence = false }).ListenAsync(finish.Token, null, CancellationToken.None);
+
+        Assert.True(result.Ok, result.Detail);
+        Assert.Equal(2 * Buffer50, _recognizer.Received[0].Length);
+    }
+
     [Fact]
     public async Task NoSpeech_IsHeardNothing_AndNeverTranscribes()
     {

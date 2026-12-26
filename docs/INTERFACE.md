@@ -253,8 +253,8 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | A monitor's *Input names…* | Enter renames (empty clears it) · `h` hides or shows · Del clears the name · Esc back to the monitor's tab |
 | A monitor's *This PC's input…* | Enter picks · Esc back to the monitor's tab |
 | **MIDI** | |
-| The MIDI pane (`/midi`) | Enter edits a binding's command · `l` learns · `r` relearns the button · `o` turns *MIDI input* on or off · Del removes (asks) · Esc closes |
-| The learn's command list | Type to filter · Enter picks · Esc back |
+| The MIDI pane (`/midi`) | Enter edits a command or picks another action · `l` learns · `r` relearns the button · `o` turns *MIDI input* on or off · Del removes (asks) · Esc closes |
+| The learn's list of actions and commands | Type to filter · Enter picks · Esc back |
 
 ### The event log pane
 
@@ -300,15 +300,31 @@ Windows only. `/monitors` or a right-click on the home bar's 🖥️.
 
 ### The MIDI pane
 
-`/midi` binds a MIDI pedal, pad or button to any slash command, your own too.
+`/midi` binds a MIDI pedal, pad or button to any slash command, your own too, or to an action.
 
-* **Bindings tab:** each button and its command, then *Learn a button…*. With *MIDI input* off, its first line says `o` turns it on.
-* **Devices tab:** the MIDI inputs, which are open, and the last message heard, to see what a pedal sends (`--midi-check` too).
-* **Learning:** press the button, pick the command (type to filter), add its words. A note, a program change or a controller rising past halfway is a press; a release never is.
+* **Bindings tab:** each button and what it runs, then *Learn a button…*. With *MIDI input* off, its first line says `o` turns it on.
+* **Devices tab:** the MIDI inputs, which are open, and the last message heard, *press* or *release*, to see what a pedal sends (`--midi-check` too).
+* **Learning:** press the button, then pick an action, or a command and add its words (type to filter). A note, a program change or a controller rising past halfway is a press.
 * **While this pane is open,** buttons only show what they send; nothing runs.
-* **A press** runs its command as a [keyboard shortcut](#keyboard-shortcuts) does, with a 🎹 flash. A pane that asks you something ignores it, so a pedal never answers a question.
+* **A press** runs its command as a [keyboard shortcut](#keyboard-shortcuts) does, with a 🎹 flash. A pane that asks you something ignores commands and actions, so a pedal never answers a question.
 * **Only bound devices open,** so other apps keep the rest. One another app holds shows *in use*; a second copy of this app may find the pedal in use, or both hear it.
 * **The model can't change your bindings:** they live in the profile's `configs/midi.json`.
+
+| Action | What it does |
+|---|---|
+| `talk` | Push-to-talk: press to listen, press again to finish. Not during a reply, but in a `/botchat` it cuts the bot short. |
+| `talk-hold` | Listens while the button is down, through pauses, for up to two minutes. |
+| `esc` | Silences a timer or the voice, stops a reply, discards a recording or closes a pane. It never clears your draft or opens `/rewind`. |
+| `send` | Sends the draft as Enter does; finishes a recording. |
+| `page-up` `page-down` `top` `bottom` | Scroll the transcript, during a reply too. |
+| `line-up` `line-down` | Scroll a few lines, again and again while held. |
+| `message-up` `message-down` | The previous or next message. |
+| `play-pause` | Pauses or plays the `/read` reading. |
+
+* **Which pedals:** `talk` suits pads, momentary pedals and program changes. On a latching pedal use `talk-hold`: on listens, off finishes. A program change has no release, so it can't use `talk-hold`.
+* **Works backwards?** If the Devices tab shows *release* as your foot goes down, flip the pedal's polarity switch.
+* **A pedal pulled out while held** counts as let go within a few seconds, so the microphone never stays open.
+* **With text on the line** a talk button does nothing, unless [*STT destination*](SETTINGS.md#stt) is `draft`.
 
 ### Folder picker
 
@@ -370,7 +386,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 
 * **In a pane** a shortcut closes the pane and runs. Ctrl+., Ctrl+Alt+., Ctrl+E, Ctrl+W, Ctrl+L, the window chords and Ctrl+Alt+X leave it open; Ctrl+F in a find closes it. A pane that asks you something ignores them all.
 * **Window chords** (Ctrl+G, Ctrl+B, Ctrl+Alt+U, Ctrl+Alt+V) close their window when pressed again (Ctrl+B a minimized Browser window too); the typed command only opens it. Ctrl+B leaves the Browser window open while a bot check waits in it.
-* **A MIDI button** you bound runs its command as a shortcut does, here and during a reply, even with the terminal in the background ([The MIDI pane](#the-midi-pane)).
+* **A MIDI button** you bound runs its command as a shortcut does, or its action, here and during a reply, even with the terminal in the background ([The MIDI pane](#the-midi-pane)).
 * **Bars** have no shortcut: `/perfbar`, `/toolbar`, `/homebar` and `/header` show or hide them.
 * **Ctrl+Alt+X** twice within two seconds unloads the embedded model, canceling any reply, load or botchat on it. If it was in use, pick a server again (*Model › Server* is kept); another server stays ([LLM one local model](SETTINGS.md#llm)).
 * **F9 and F10** need no modifier; the picture viewer and thumbnail browser use them for their own keys.

@@ -7,12 +7,12 @@ namespace NeonSidekick.App;
 
 /// <summary>
 /// The MIDI pane (2026-11-12, the MIDI plan): <c>/midi</c> and <c>/midi learn</c>. Two tabs over the menu pane — Bindings (each button
-/// and its command, the skipped entries of a hand-edited file dim, then Learn a button…; Enter edits a command, <c>l</c> learns, <c>r</c>
+/// and what it runs, the skipped entries of a hand-edited file dim, then Learn a button…; Enter edits a command or picks another action, <c>l</c> learns, <c>r</c>
 /// relearns the cursor's button, <c>o</c> flips <i>MIDI input</i>, Del removes after asking) and Devices (each input, which are listening,
 /// which another app holds, and the last message heard, live). The board is held for the pane's life (<see cref="MidiBoard.Hold"/>), so
 /// a foot on the pedal shows what it sends and never runs a binding or closes the pane mid-edit. The learn: a page that waits for the
-/// first press (Esc cancels), then a picker of every command with type to filter, then the line with its arguments on the input row,
-/// checked as a command, then saved; <i>MIDI input</i> is turned on with a notice if it was off. The page is built again as the board
+/// first press (Esc cancels), then a picker of the actions (2026-12-26) and every command with type to filter, then a command's line with its
+/// arguments on the input row, checked as a command, then saved; <i>MIDI input</i> is turned on with a notice if it was off. The page is built again as the board
 /// changes (<see cref="MenuPane.PickAsync"/>'s <c>stale</c>).
 /// </summary>
 internal sealed class MidiMenu
@@ -48,15 +48,15 @@ internal sealed class MidiMenu
     // One Bindings row: its markup, its footer, the binding's index (null for the skipped and the learn rows), whether it is the learn row.
     internal sealed record Row(string Markup, string? Footer, int? Index = null, bool LearnRow = false);
 
-    /// <summary>The pane until Esc; with <paramref name="learn"/> it starts on a learn (<c>/midi learn</c>), binding <paramref name="command"/> when given.</summary>
-    public async Task ShowAsync(bool learn, string? command, CancellationToken cancellationToken)
+    /// <summary>The pane until Esc; with <paramref name="learn"/> it starts on a learn (<c>/midi learn</c>), binding <paramref name="command"/> or <paramref name="action"/> when given.</summary>
+    public async Task ShowAsync(bool learn, string? command, ButtonAction? action, CancellationToken cancellationToken)
     {
         using var hold = _board.Hold();
         _board.Reload();   // a hand edit since the board last read the file is shown (2026-11-14, the review's #9); it redraws as it lands
         if (learn)
         {
-            await LearnAsync(null, command, cancellationToken).ConfigureAwait(false);
-            if (command is not null)
+            await LearnAsync(command, action, cancellationToken).ConfigureAwait(false);
+            if (command is not null || action is not null)
             {
                 return;
             }
@@ -132,7 +132,7 @@ internal sealed class MidiMenu
             var binding = set.Bindings[index];
             if (pick.Button == Relearn)
             {
-                await LearnAsync(binding, binding.Command, cancellationToken).ConfigureAwait(false);
+                await RelearnAsync(binding, cancellationToken).ConfigureAwait(false);
                 continue;
             }
 
@@ -141,6 +141,17 @@ internal sealed class MidiMenu
                 if (await _confirm(MidiText.RemoveQuestion(binding), cancellationToken).ConfigureAwait(false))
                 {
                     Said(File.Remove(binding), MidiText.Removed(binding));
+                }
+
+                continue;
+            }
+
+            if (pick.Button < 0 && binding.Action is { } acts)
+            {
+                // Enter on an action (2026-12-26): no line to edit, so the picker, on the one it has.
+                if (await PickRunsAsync(binding.Trigger, acts, cancellationToken).ConfigureAwait(false) is { } picked && picked != binding)
+                {
+                    Said(picked.Action is { } other ? File.SetAction(binding, other) : File.SetCommand(binding, picked.Command), MidiText.Bound(picked));
                 }
 
                 continue;
@@ -195,7 +206,7 @@ internal sealed class MidiMenu
         int width = Math.Min(set.Bindings.Select(b => TextCells.Width(MidiText.Describe(b.Trigger))).DefaultIfEmpty(0).Max(), MidiText.TriggerCap);
         var groups = new List<List<Row>>
         {
-            set.Bindings.Select((b, i) => new Row(Markup.Escape(Padded(MidiText.Describe(b.Trigger), width)) + Theme.DimMarkup("  → ") + Markup.Escape(b.Command), noteOf?.Invoke(b.Command), i)).ToList(),
+            set.Bindings.Select((b, i) => new Row(Markup.Escape(Padded(MidiText.Describe(b.Trigger), width)) + Theme.DimMarkup("  → ") + Markup.Escape(MidiText.Runs(b)), b.Action is { } acts ? MidiText.ActionFooter(acts) : noteOf?.Invoke(b.Command), i)).ToList(),
             set.Skipped.Select(skipped => new Row(Theme.DimMarkup(MidiText.SkippedLine(skipped)), null)).ToList(),
             new List<Row> { new(Markup.Escape(MidiText.LearnRow), MidiText.LearnRowFooter, LearnRow: true) },
         };
@@ -241,11 +252,10 @@ internal sealed class MidiMenu
     }
 
     /// <summary>
-    /// The learn: a button heard, its command picked (or <paramref name="command"/> as given) and saved. For a relearn
-    /// (<paramref name="relearn"/> the binding shown, found again by its button: 2026-11-14, the review's #9) only its button changes. False
-    /// when nothing was saved.
+    /// A relearn of <paramref name="binding"/>, the one shown: a button heard, and only its button changes. An action that can't work on what the
+    /// new button sends is refused (2026-12-26). False when nothing was saved.
     /// </summary>
-    private async Task<bool> LearnAsync(MidiBinding? relearn, string? command, CancellationToken cancellationToken)
+    private async Task<bool> RelearnAsync(MidiBinding binding, CancellationToken cancellationToken)
     {
         if (await CaptureAsync(cancellationToken).ConfigureAwait(false) is not { } trigger)
         {
@@ -253,54 +263,67 @@ internal sealed class MidiMenu
             return false;
         }
 
-        var set = _board.Bindings;
-        var existing = set.Find(trigger);
-        if (relearn is not null)
+        if (binding.Action is { } action && !MidiBinding.Suits(action, trigger.Kind))
         {
-            if (existing is not null && !existing.Trigger.SameButton(relearn.Trigger))
-            {
-                if (!await _confirm(MidiText.Replace(existing), cancellationToken).ConfigureAwait(false))
-                {
-                    _pane.Notice(MidiText.Kept);
-                    return false;
-                }
-            }
-
-            // By the shown binding's button, never its index (2026-11-14, the review's #9): a hand edit meanwhile can't move another.
-            return Said(File.SetTrigger(relearn, trigger), MidiText.Bound(new MidiBinding(trigger, command ?? "")));
+            _pane.Error(MidiText.HoldNeedsRelease);
+            return false;
         }
 
-        if (existing is not null && !await _confirm(MidiText.Replace(existing), cancellationToken).ConfigureAwait(false))
+        if (_board.Bindings.Find(trigger) is { } existing && !existing.Trigger.SameButton(binding.Trigger)
+            && !await _confirm(MidiText.Replace(existing), cancellationToken).ConfigureAwait(false))
         {
             _pane.Notice(MidiText.Kept);
             return false;
         }
 
-        string? line = command;
-        if (line is not null && !_isCommand(line))
+        // By the shown binding's button, never its index (2026-11-14, the review's #9): a hand edit meanwhile can't move another.
+        return Said(File.SetTrigger(binding, trigger), MidiText.Bound(binding with { Trigger = trigger }));
+    }
+
+    /// <summary>
+    /// The learn: a button heard, what it does picked (or <paramref name="command"/> or <paramref name="action"/> as given) and saved. False when
+    /// nothing was saved.
+    /// </summary>
+    private async Task<bool> LearnAsync(string? command, ButtonAction? action, CancellationToken cancellationToken)
+    {
+        if (await CaptureAsync(cancellationToken).ConfigureAwait(false) is not { } trigger)
         {
-            _pane.Error(MidiText.NotCommand(line));
-            line = null;
+            _pane.Notice(MidiText.LearnCancelled);
+            return false;
         }
 
-        if (line is null)
+        if (_board.Bindings.Find(trigger) is { } existing && !await _confirm(MidiText.Replace(existing), cancellationToken).ConfigureAwait(false))
         {
-            if (await PickCommandAsync(trigger, cancellationToken).ConfigureAwait(false) is not { } word)
-            {
-                _pane.Notice(MidiText.Kept);
-                return false;
-            }
-
-            var argsPage = new MenuPage(MidiText.ArgsTitle(trigger), [Markup.Escape(word)], MidiText.EditKeys);
-            line = await ArgsAsync(argsPage, 0, word + " ", cancellationToken).ConfigureAwait(false);
-            if (line is null)
-            {
-                _pane.Notice(MidiText.Kept);
-                return false;
-            }
+            _pane.Notice(MidiText.Kept);
+            return false;
         }
 
-        bool saved = Said(File.Bind(trigger, line), MidiText.Bound(new MidiBinding(trigger, line)));
+        MidiBinding? made = null;
+        if (action is { } given && !MidiBinding.Suits(given, trigger.Kind))
+        {
+            _pane.Error(MidiText.HoldNeedsRelease);
+        }
+        else if (action is { } does)
+        {
+            made = new MidiBinding(trigger, does);
+        }
+        else if (command is not null && !_isCommand(command))
+        {
+            _pane.Error(MidiText.NotCommand(command));
+        }
+        else if (command is not null)
+        {
+            made = new MidiBinding(trigger, command);
+        }
+
+        made ??= await PickRunsAsync(trigger, null, cancellationToken).ConfigureAwait(false);
+        if (made is null)
+        {
+            _pane.Notice(MidiText.Kept);
+            return false;
+        }
+
+        bool saved = Said(made.Action is { } bound ? File.Bind(trigger, bound) : File.Bind(trigger, made.Command), MidiText.Bound(made));
         if (saved && !_effective().MidiInput)
         {
             _settings.Update(d => d.MidiInput = true);
@@ -341,25 +364,58 @@ internal sealed class MidiMenu
         }
     }
 
-    /// <summary>A command picked from the <c>/</c> list (type to filter), or null for Esc.</summary>
-    private async Task<string?> PickCommandAsync(MidiTrigger trigger, CancellationToken cancellationToken)
+    /// <summary>What <paramref name="trigger"/>'s button is to run: an action, or a command with its arguments typed; null for Esc on either page.</summary>
+    private async Task<MidiBinding?> PickRunsAsync(MidiTrigger trigger, ButtonAction? current, CancellationToken cancellationToken)
+    {
+        if (await PickAsync(trigger, current, cancellationToken).ConfigureAwait(false) is not { } picked)
+        {
+            return null;
+        }
+
+        if (picked.Action is { } action)
+        {
+            return new MidiBinding(trigger, action);
+        }
+
+        var argsPage = new MenuPage(MidiText.ArgsTitle(trigger), [Markup.Escape(picked.Word)], MidiText.EditKeys);
+        return await ArgsAsync(argsPage, 0, picked.Word + " ", cancellationToken).ConfigureAwait(false) is { } line ? new MidiBinding(trigger, line) : null;
+    }
+
+    /// <summary>The actions that <paramref name="kind"/>'s button can do (2026-12-26), in the picker's order.</summary>
+    internal static IReadOnlyList<ButtonAction> ActionsFor(MidiKind kind) => ButtonActions.All.Where(a => MidiBinding.Suits(a, kind)).ToList();
+
+    /// <summary>
+    /// An action, or a command from the <c>/</c> list, picked (type to filter both), or null for Esc: the actions first (2026-12-26), a rule,
+    /// then the commands; the cursor starts on <paramref name="current"/>.
+    /// </summary>
+    private async Task<(ButtonAction? Action, string Word)?> PickAsync(MidiTrigger trigger, ButtonAction? current, CancellationToken cancellationToken)
     {
         string filter = "";
-        int cursor = 0;
+        var allActions = ActionsFor(trigger.Kind);
+        int width = allActions.Max(a => TextCells.Width(MidiText.ActionName(a)));
+        int item = current is { } on ? Math.Max(0, allActions.ToList().IndexOf(on)) : 0;
         while (true)
         {
             var all = _commands().Where(c => !string.Equals(c.Text, MidiCommand.Word, StringComparison.OrdinalIgnoreCase)).ToList();
+            var actions = allActions.Where(a => MenuFilter.Matches(filter, MidiText.ActionName(a), MidiText.ActionNote(a) + " " + ButtonActions.Word(a))).ToList();
             var shown = all.Where(c => MenuFilter.Matches(filter, c.Text, c.Note)).ToList();
-            var rows = shown.Count == 0
-                ? [MenuFilter.NoMatchRow(filter)]
-                : shown.Select(c => Markup.Escape(c.Text) + new string(' ', MentionCompleter.NoteGap) + Theme.DimMarkup(c.Note)).ToList();
-            var page = new MenuPage(MidiText.PickTitle(trigger), rows, MenuFilter.Hint(MidiText.PickerKeys, filter))
+            int count = actions.Count + shown.Count;
+            var ruled = count == 0
+                ? RuledRows.Of([[MenuFilter.NoMatchRow(filter)]])
+                : RuledRows.Of(
+                [
+                    actions.Select(a => ActionRow(a, width)).ToList(),
+                    shown.Select(c => Markup.Escape(c.Text) + new string(' ', MentionCompleter.NoteGap) + Theme.DimMarkup(c.Note)).ToList(),
+                ]);
+            var page = new MenuPage(MidiText.PickTitle(trigger), ruled.Rows, MenuFilter.Hint(MidiText.PickerKeys, filter))
             {
                 Filter = filter,
-                Placeholder = shown.Count == 0,
-                Caption = filter.Length > 0 ? MenuFilter.Caption(filter, shown.Count, all.Count) : null,
+                Placeholder = count == 0,
+                Headings = ruled.Headings,
+                Caption = filter.Length > 0 ? MenuFilter.Caption(filter, count, allActions.Count + all.Count) : null,
+                Footer = (_, row) => ruled.ItemOf(row) is >= 0 and var at && at < actions.Count ? new MenuFooter(MidiText.ActionFooter(actions[at])) : null,
             };
-            if (await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is not { } pick)
+            if (await _pane.PickAsync(page, ruled.RowOf(item), cancellationToken).ConfigureAwait(false) is not { } pick)
             {
                 return null;
             }
@@ -367,16 +423,20 @@ internal sealed class MidiMenu
             if (pick.Filter is { } typed)
             {
                 filter = typed;
-                cursor = 0;
+                item = 0;
                 continue;
             }
 
-            if (pick.Row >= 0 && pick.Row < shown.Count)
+            if (count > 0 && ruled.ItemOf(pick.Row) is >= 0 and var chosen)
             {
-                return shown[pick.Row].Text;
+                return chosen < actions.Count ? (actions[chosen], "") : (null, shown[chosen - actions.Count].Text);
             }
         }
     }
+
+    // An action's picker row: its name, and its dim note in the actions' own column.
+    internal static string ActionRow(ButtonAction action, int width) =>
+        Markup.Escape(Padded(MidiText.ActionName(action), width)) + new string(' ', MentionCompleter.NoteGap) + Theme.DimMarkup(MidiText.ActionNote(action));
 
     /// <summary>The command line with its arguments typed on the input row, checked as a command; null for Esc or one that isn't.</summary>
     private async Task<string?> ArgsAsync(MenuPage page, int row, string initial, CancellationToken cancellationToken)

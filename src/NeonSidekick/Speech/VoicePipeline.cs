@@ -45,7 +45,12 @@ public sealed record ListenResult(bool Ok, string Text, string RawText, ListenEn
 /// <param name="NoSpeechTimeout">Give up when the VAD has heard no speech by then.</param>
 /// <param name="MaxUtterance">Hard cap; what was captured is transcribed.</param>
 /// <param name="DeliveryWatchdog">Fail when the microphone has delivered no buffer at all by then.</param>
-public sealed record VoicePipelineOptions(TimeSpan NoSpeechTimeout, TimeSpan MaxUtterance, TimeSpan DeliveryWatchdog)
+/// <param name="EndOnSilence">
+/// Whether the VAD's end of speech, and <paramref name="NoSpeechTimeout"/>, end the listen. Off (2026-12-26, a talk held on a MIDI button): a pause
+/// doesn't end it, only the finish, the discard or the cap; one in which the VAD heard no speech at all ends as <see cref="ListenEnd.NoSpeech"/>,
+/// since the recognizer makes words up from silence and a pedal left on would send them.
+/// </param>
+public sealed record VoicePipelineOptions(TimeSpan NoSpeechTimeout, TimeSpan MaxUtterance, TimeSpan DeliveryWatchdog, bool EndOnSilence = true)
 {
     public static VoicePipelineOptions Default { get; } = new(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(2));
 }
@@ -79,6 +84,9 @@ internal sealed class VoicePipeline
     public const string NoAudioDetail =
         "the microphone delivered no audio in 2 s; check that it is not muted or in use by another app, " +
         "and that Windows Settings > Privacy & security > Microphone allows desktop apps";
+
+    /// <summary>The silence a held listen's end gives the VAD: past its analysis interval (<see cref="VadOptions.AnalysisIntervalMs"/>).</summary>
+    private const int FlushSilenceMs = 500;
 
     private readonly IAudioCapture _capture;
     private readonly IVoiceActivityDetector _vad;
@@ -171,6 +179,12 @@ internal sealed class VoicePipeline
                 }
             }
 
+            Hear(pcm, count);
+        }
+
+        // The VAD's half of a buffer; also its last look at a held listen, below.
+        void Hear(byte[] pcm, int count)
+        {
             VadVerdict verdict;
             try
             {
@@ -193,7 +207,10 @@ internal sealed class VoicePipeline
             else if (verdict == VadVerdict.EndOfSpeech)
             {
                 Volatile.Write(ref anySpeech, 1);
-                ended.TrySetResult(ListenEnd.EndOfSpeech);
+                if (_options.EndOnSilence)
+                {
+                    ended.TrySetResult(ListenEnd.EndOfSpeech);
+                }
             }
         }
 
@@ -216,7 +233,11 @@ internal sealed class VoicePipeline
             }
 
             _ = AfterAsync(_options.DeliveryWatchdog, () => Volatile.Read(ref anyBuffer) == 0, ListenEnd.NoAudio, ended, timers.Token);
-            _ = AfterAsync(_options.NoSpeechTimeout, () => Volatile.Read(ref anySpeech) == 0, ListenEnd.NoSpeech, ended, timers.Token);
+            if (_options.EndOnSilence)
+            {
+                _ = AfterAsync(_options.NoSpeechTimeout, () => Volatile.Read(ref anySpeech) == 0, ListenEnd.NoSpeech, ended, timers.Token);
+            }
+
             _ = AfterAsync(_options.MaxUtterance, () => true, ListenEnd.MaxDuration, ended, timers.Token);
 
             end = await ended.Task.ConfigureAwait(false);
@@ -227,6 +248,22 @@ internal sealed class VoicePipeline
             _capture.Stop();
             _capture.DataAvailable -= OnData;
             timers.Cancel();
+        }
+
+        if (!_options.EndOnSilence && end is ListenEnd.Key or ListenEnd.MaxDuration)
+        {
+            if (Volatile.Read(ref anySpeech) == 0)
+            {
+                // The VAD looks only every so often, so a word said just before the release may not have been judged: a moment of silence makes it look.
+                byte[] silence = new byte[_capture.Format.BytesFor(FlushSilenceMs)];
+                Hear(silence, silence.Length);
+            }
+
+            // One with no speech in it is never transcribed; a VAD that threw can't say, so that one is.
+            if (Volatile.Read(ref anySpeech) == 0 && Volatile.Read(ref vadFailureLogged) == 0)
+            {
+                end = ListenEnd.NoSpeech;
+            }
         }
 
         byte[] pcm;

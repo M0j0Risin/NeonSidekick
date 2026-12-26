@@ -2,11 +2,25 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.UI;
 
 namespace NeonSidekick.Midi;
 
-/// <summary>One learned button and the command line it runs (2026-11-12, the MIDI plan).</summary>
-public sealed record MidiBinding(MidiTrigger Trigger, string Command);
+/// <summary>
+/// One learned button and the command line it runs (2026-11-12, the MIDI plan), or the <paramref name="Action"/> it does (2026-12-26), whose
+/// <paramref name="Command"/> is empty. <see cref="MidiText.Runs"/> is either as the user reads it.
+/// </summary>
+public sealed record MidiBinding(MidiTrigger Trigger, string Command, ButtonAction? Action = null)
+{
+    /// <summary>A binding to an action.</summary>
+    public MidiBinding(MidiTrigger trigger, ButtonAction action)
+        : this(trigger, "", action)
+    {
+    }
+
+    /// <summary>Whether <paramref name="action"/> can work on <paramref name="kind"/>: a program change has no release, so it can't hold a talk (2026-12-26).</summary>
+    public static bool Suits(ButtonAction action, MidiKind kind) => action != ButtonAction.TalkHold || kind != MidiKind.ProgramChange;
+}
 
 /// <summary>
 /// The bindings as the file has them (2026-11-12): <paramref name="Bindings"/> in the user's order, <paramref name="Skipped"/> each
@@ -71,7 +85,7 @@ public readonly record struct MidiImport(MidiImportOutcome Outcome, int Added, i
 /// for every instance (the screen and the board's thread both read), a failure logged and reported, never thrown; a broken file is moved
 /// aside to <c>.bad</c> before the first write, and one from a newer version is left alone and refuses every write. An entry a hand edit
 /// made unusable (a kind that isn't <c>note</c>, <c>cc</c> or <c>program</c>, a channel outside 1–16, a number outside 0–127, a command
-/// that doesn't start with <c>/</c>) is skipped with one warning and listed in <see cref="MidiBindingSet.Skipped"/>; the file keeps it
+/// that doesn't start with <c>/</c>, an action this version doesn't know) is skipped with one warning and listed in <see cref="MidiBindingSet.Skipped"/>; the file keeps it
 /// until the user next saves from the <c>/midi</c> pane, so a typo is seen before it is lost (2026-11-14: <c>/midi forget</c> and an import
 /// without overwrite keep it, as they never showed it). The model can't write here: the file is under the home (<c>WriteGuard</c>).
 /// </summary>
@@ -116,12 +130,20 @@ public sealed class MidiBindings
     /// </summary>
     public MidiSaveOutcome Bind(MidiTrigger trigger, string command)
     {
-        ArgumentNullException.ThrowIfNull(trigger);
         ArgumentException.ThrowIfNullOrWhiteSpace(command);
+        return Bind(new MidiBinding(trigger, command.Trim()));
+    }
+
+    /// <summary><see cref="Bind(MidiTrigger, string)"/> for an action (2026-12-26).</summary>
+    public MidiSaveOutcome Bind(MidiTrigger trigger, ButtonAction action) => Bind(new MidiBinding(trigger, action));
+
+    private MidiSaveOutcome Bind(MidiBinding binding)
+    {
+        var trigger = binding.Trigger;
+        ArgumentNullException.ThrowIfNull(trigger);
         return Change(list =>
         {
             int at = list.FindIndex(b => b.Trigger.SameButton(trigger));
-            var binding = new MidiBinding(trigger, command.Trim());
             if (at >= 0)
             {
                 list[at] = binding;
@@ -141,8 +163,16 @@ public sealed class MidiBindings
     /// </summary>
     public MidiSaveOutcome SetCommand(MidiBinding shown, string command)
     {
-        ArgumentNullException.ThrowIfNull(shown);
         ArgumentException.ThrowIfNullOrWhiteSpace(command);
+        return SetRuns(shown, command.Trim(), null);
+    }
+
+    /// <summary><see cref="SetCommand"/> for an action (2026-12-26): the command it had goes.</summary>
+    public MidiSaveOutcome SetAction(MidiBinding shown, ButtonAction action) => SetRuns(shown, "", action);
+
+    private MidiSaveOutcome SetRuns(MidiBinding shown, string command, ButtonAction? action)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
         return Change(list =>
         {
             int index = IndexOf(list, shown);
@@ -151,7 +181,7 @@ public sealed class MidiBindings
                 return false;
             }
 
-            list[index] = list[index] with { Command = command.Trim() };
+            list[index] = list[index] with { Command = command, Action = action };
             return true;
         });
     }
@@ -270,17 +300,23 @@ public sealed class MidiBindings
         var kind = KindOf(entry.Kind);
         string device = MidiNames.Normalize(entry.Device);
         string command = (entry.Command ?? "").Trim();
+        bool acts = !string.IsNullOrWhiteSpace(entry.Action);
+        var action = ButtonActions.Parse(entry.Action);
         string? problem =
             kind is null ? MidiText.SkippedKind(entry.Kind)
             : device.Length == 0 ? MidiText.SkippedDevice
             : entry.Channel is < 1 or > 16 ? MidiText.SkippedChannel(entry.Channel)
             : entry.Number is < 0 or > 127 ? MidiText.SkippedNumber(entry.Number)
             : entry.Occurrence is < 0 ? MidiText.SkippedOccurrence(entry.Occurrence.Value)
-            : !command.StartsWith('/') || command.Length < 2 ? MidiText.SkippedCommand(entry.Command)
+            : acts && command.Length > 0 ? MidiText.SkippedBoth
+            : acts && action is null ? MidiText.SkippedAction(entry.Action)
+            : action is { } held && !MidiBinding.Suits(held, kind.Value) ? MidiText.SkippedHold
+            : !acts && command.Length == 0 ? MidiText.SkippedNothing
+            : !acts && (!command.StartsWith('/') || command.Length < 2) ? MidiText.SkippedCommand(entry.Command)
             : null;
         return problem is not null
             ? (null, problem)
-            : (new MidiBinding(new MidiTrigger(device, entry.Occurrence ?? 0, kind!.Value, entry.Channel, entry.Number), command), null);
+            : (new MidiBinding(new MidiTrigger(device, entry.Occurrence ?? 0, kind!.Value, entry.Channel, entry.Number), command, action), null);
     }
 
     /// <summary>A binding as the file writes it. Pure.</summary>
@@ -295,7 +331,8 @@ public sealed class MidiBindings
             Kind = KindWord(t.Kind),
             Channel = t.Channel,
             Number = t.Number,
-            Command = binding.Command,
+            Command = binding.Action is null ? binding.Command : null,
+            Action = binding.Action is { } action ? ButtonActions.Word(action) : null,
         };
     }
 
@@ -453,7 +490,7 @@ public sealed class MidiBindingsFile
     public List<MidiBindingEntry?>? Bindings { get; set; }
 }
 
-/// <summary>One binding as <c>midi.json</c> writes it: the input's name, its occurrence (left out for the first), the kind word, channel 1–16, number 0–127, the command.</summary>
+/// <summary>One binding as <c>midi.json</c> writes it: the input's name, its occurrence (left out for the first), the kind word, channel 1–16, number 0–127, and the command or the action's word (2026-12-26).</summary>
 public sealed class MidiBindingEntry
 {
     public string? Device { get; set; }
@@ -467,6 +504,8 @@ public sealed class MidiBindingEntry
     public int Number { get; set; }
 
     public string? Command { get; set; }
+
+    public string? Action { get; set; }
 }
 
 /// <summary>The source-generated context for <c>&lt;profile&gt;/configs/midi.json</c> (2026-11-12). Reflection serialization is off.</summary>

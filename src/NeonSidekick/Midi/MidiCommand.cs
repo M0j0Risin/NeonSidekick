@@ -9,7 +9,7 @@ public enum MidiVerb
     /// <summary>Bare: the pane.</summary>
     Pane,
 
-    /// <summary><c>/midi learn [&lt;command&gt;]</c>: the learn, the command picked or given.</summary>
+    /// <summary><c>/midi learn [&lt;command&gt;|&lt;action&gt;]</c>: the learn, what the button does picked or given.</summary>
     Learn,
 
     /// <summary><c>/midi list</c>: the binding lines.</summary>
@@ -25,12 +25,12 @@ public enum MidiVerb
     Forget,
 }
 
-/// <summary>A parsed <c>/midi</c> line: the verb, a learn's command as typed, a forget's number (1-based).</summary>
-public sealed record MidiArgs(MidiVerb Verb, string? Command = null, int Number = 0);
+/// <summary>A parsed <c>/midi</c> line: the verb, a learn's command as typed or its action (2026-12-26), a forget's number (1-based).</summary>
+public sealed record MidiArgs(MidiVerb Verb, string? Command = null, int Number = 0, ButtonAction? Action = null);
 
 /// <summary>
 /// <c>/midi</c> (2026-11-12, the MIDI plan): bare the pane, <c>learn [&lt;command&gt;]</c> the learn (with a command, it binds that line
-/// as typed, arguments and all), <c>list</c> the lines, <c>on</c>/<c>off</c> the switch, <c>forget &lt;n&gt;</c> a binding by its number in
+/// as typed, arguments and all; with an action's word, <c>talk-hold</c>, that action, 2026-12-26), <c>list</c> the lines, <c>on</c>/<c>off</c> the switch, <c>forget &lt;n&gt;</c> a binding by its number in
 /// the list. The words any case. Pure.
 /// </summary>
 public static class MidiCommand
@@ -60,7 +60,9 @@ public static class MidiCommand
         string rest = space < 0 ? "" : text[(space + 1)..].Trim();
         if (Is(word, LearnWord))
         {
-            return new MidiArgs(MidiVerb.Learn, rest.Length == 0 ? null : rest);
+            return ButtonActions.Parse(rest) is { } action
+                ? new MidiArgs(MidiVerb.Learn, Action: action)
+                : new MidiArgs(MidiVerb.Learn, rest.Length == 0 ? null : rest);
         }
 
         if (Is(word, ForgetWord))
@@ -85,8 +87,8 @@ public static class MidiCommand
     }
 
     /// <summary>
-    /// <c>/midi</c>'s completion (2026-11-12): the verbs, then after <c>learn </c> the commands (<paramref name="commands"/>, the <c>/</c>
-    /// list as the input line has it), then after <c>forget </c> each binding's number. Pure.
+    /// <c>/midi</c>'s completion (2026-11-12): the verbs, then after <c>learn </c> the actions' words (2026-12-26) and the commands
+    /// (<paramref name="commands"/>, the <c>/</c> list as the input line has it; after <c>learn /</c> those alone), then after <c>forget </c> each binding's number. Pure.
     /// </summary>
     public static IReadOnlyList<CompletionItem> Complete(string argText, IReadOnlyList<CompletionItem> commands, IReadOnlyList<MidiBinding> bindings)
     {
@@ -102,15 +104,16 @@ public static class MidiCommand
                 return [];
             }
 
-            var items = commands.Where(c => !string.Equals(c.Text, Word, StringComparison.OrdinalIgnoreCase))
-                .Select(c => new CompletionItem(learn + c.Text, c.Note)).ToList();
+            var items = ButtonActions.All.Select(a => new CompletionItem(learn + ButtonActions.Word(a), MidiText.ActionName(a)))
+                .Concat(commands.Where(c => !string.Equals(c.Text, Word, StringComparison.OrdinalIgnoreCase)).Select(c => new CompletionItem(learn + c.Text, c.Note)))
+                .ToList();
             return MentionCompleter.Matches(items, argText);
         }
 
         string forget = ForgetWord + " ";
         if (argText.StartsWith(forget, StringComparison.OrdinalIgnoreCase))
         {
-            var items = bindings.Select((b, i) => new CompletionItem(forget + (i + 1).ToString(CultureInfo.InvariantCulture), MidiText.Describe(b.Trigger) + " → " + b.Command)).ToList();
+            var items = bindings.Select((b, i) => new CompletionItem(forget + (i + 1).ToString(CultureInfo.InvariantCulture), MidiText.Describe(b.Trigger) + " → " + MidiText.Runs(b))).ToList();
             return MentionCompleter.Matches(items, argText);
         }
 

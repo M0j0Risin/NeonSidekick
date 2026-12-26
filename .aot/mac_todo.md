@@ -216,6 +216,14 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] An iPhone: 🎤, then ✕ where ➤ stood; the 🗂️ sheet's six tabs fit without scrolling, a tap on its filter doesn't zoom the page, and Back closes it.
 - [ ] A page added to the Home Screen: the status bar is the top bar's color.
 
+## MIDI buttons run app actions (2026-12-26, midi-actions)
+
+- [ ] `--midi-check` with a pedal: "· press" as it goes down, "· release" as it comes up.
+- [ ] `/midi learn talk-hold`: hold the pedal and speak with a pause in the middle; it finishes as you let go, and the whole line is sent.
+- [ ] Pull the pedal's cable while holding: the listen ends within a few seconds.
+- [ ] `/midi learn line-down`: held, it scrolls on and stops at once on release, during a long reply too.
+- [ ] `esc` on a pedal closes `/settings`, and leaves a shell approval pane open; the same with the terminal in the background.
+
 ## Later, out of this pass (2026-12-18, the user's call)
 
 Design work, not checks: plain bullets, counted by no tally.

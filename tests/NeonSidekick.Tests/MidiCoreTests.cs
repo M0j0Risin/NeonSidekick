@@ -5,7 +5,7 @@ using NeonSidekick.WebUi;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// The MIDI core (2026-11-12, the MIDI plan): <see cref="MidiParser"/> (running status, a Note On at velocity 0, realtime bytes between a
+/// The MIDI core (2026-11-12, the MIDI plan): <see cref="MidiParser"/> (running status, a Note On at velocity 0 and a Note Off as releases, realtime bytes between a
 /// message's data, SysEx skipped whole, a message cut across two packets, a Program Change's one data byte), <see cref="MidiEdge"/> (a
 /// momentary pedal, a latching one, a knob swept past halfway, an input forgotten), <see cref="MidiNames"/> (Windows' "2- " prefix, the
 /// occurrences of identical devices), <see cref="MidiCommand"/>'s forms and completion, and <see cref="MidiText.Describe"/>.
@@ -37,13 +37,15 @@ public sealed class MidiCoreTests
     }
 
     [Fact]
-    public void Parser_FollowsRunningStatus_AndDropsANoteOnAtVelocityZero_AndNoteOffs()
+    public void Parser_FollowsRunningStatus_AndReadsANoteOnAtVelocityZero_AndANoteOff_AsAReleaseWhateverItsVelocity()
     {
         var messages = Parse([0x90, 60, 100, 62, 90, 60, 0], [0x80, 62, 64], [0xB0, 1, 10, 1, 20]);
         Assert.Equal(
         [
             new MidiMessage(MidiKind.Note, 1, 60, 100),
             new MidiMessage(MidiKind.Note, 1, 62, 90),
+            new MidiMessage(MidiKind.Note, 1, 60, 0),
+            new MidiMessage(MidiKind.Note, 1, 62, 0),
             new MidiMessage(MidiKind.ControlChange, 1, 1, 10),
             new MidiMessage(MidiKind.ControlChange, 1, 1, 20),
         ], messages);
@@ -78,41 +80,44 @@ public sealed class MidiCoreTests
     }
 
     [Fact]
-    public void Edge_AMomentaryPedal_FiresOnceAPress()
+    public void Edge_AMomentaryPedal_GivesOnePressAndOneRelease_AndANeverPressedOneNoRelease()
     {
         var edge = new MidiEdge();
         var down = new MidiMessage(MidiKind.ControlChange, 1, 80, 127);
         var up = down with { Value = 0 };
-        Assert.True(edge.Fires("pedal", down));
-        Assert.False(edge.Fires("pedal", up));
-        Assert.True(edge.Fires("pedal", down));
-        Assert.False(edge.Fires("pedal", down));   // a repeat while held
+        Assert.Equal(MidiEdgeKind.None, edge.Judge("pedal", up));
+        Assert.Equal(MidiEdgeKind.Press, edge.Judge("pedal", down));
+        Assert.Equal(MidiEdgeKind.Release, edge.Judge("pedal", up));
+        Assert.Equal(MidiEdgeKind.None, edge.Judge("pedal", up));
+        Assert.Equal(MidiEdgeKind.Press, edge.Judge("pedal", down));
+        Assert.Equal(MidiEdgeKind.None, edge.Judge("pedal", down));   // a repeat while held
     }
 
     [Fact]
     public void Edge_AKnobSwept_FiresOncePastHalfway_AndEachInputAndControllerIsItsOwn()
     {
         var edge = new MidiEdge();
-        bool[] fired = [.. Enumerable.Range(0, 128).Select(v => edge.Fires("a", new MidiMessage(MidiKind.ControlChange, 1, 7, v)))];
+        bool[] fired = [.. Enumerable.Range(0, 128).Select(v => edge.Judge("a", new MidiMessage(MidiKind.ControlChange, 1, 7, v)) == MidiEdgeKind.Press)];
         Assert.Equal(1, fired.Count(f => f));
         Assert.True(fired[MidiEdge.Threshold]);
-        Assert.True(edge.Fires("b", new MidiMessage(MidiKind.ControlChange, 1, 7, 127)));
-        Assert.True(edge.Fires("a", new MidiMessage(MidiKind.ControlChange, 2, 7, 127)));
+        Assert.Equal(MidiEdgeKind.Press, edge.Judge("b", new MidiMessage(MidiKind.ControlChange, 1, 7, 127)));
+        Assert.Equal(MidiEdgeKind.Press, edge.Judge("a", new MidiMessage(MidiKind.ControlChange, 2, 7, 127)));
     }
 
     [Fact]
-    public void Edge_NotesAndProgramsAlwaysFire_AndForgetStartsAnInputFresh()
+    public void Edge_NotesGoByTheirValue_AProgramNeverReleases_AndForgetStartsAnInputFresh()
     {
         var edge = new MidiEdge();
         var note = new MidiMessage(MidiKind.Note, 1, 60, 100);
-        Assert.True(edge.Fires("a", note));
-        Assert.True(edge.Fires("a", note));
-        Assert.True(edge.Fires("a", new MidiMessage(MidiKind.ProgramChange, 1, 2, 0)));
+        Assert.Equal(MidiEdgeKind.Press, edge.Judge("a", note));
+        Assert.Equal(MidiEdgeKind.Press, edge.Judge("a", note));
+        Assert.Equal(MidiEdgeKind.Release, edge.Judge("a", note with { Value = 0 }));
+        Assert.Equal(MidiEdgeKind.Press, edge.Judge("a", new MidiMessage(MidiKind.ProgramChange, 1, 2, 0)));
         var cc = new MidiMessage(MidiKind.ControlChange, 1, 64, 127);
-        Assert.True(edge.Fires("a", cc));
-        Assert.False(edge.Fires("a", cc));
+        Assert.Equal(MidiEdgeKind.Press, edge.Judge("a", cc));
+        Assert.Equal(MidiEdgeKind.None, edge.Judge("a", cc));
         edge.Forget("a");
-        Assert.True(edge.Fires("a", cc));
+        Assert.Equal(MidiEdgeKind.Press, edge.Judge("a", cc));
     }
 
     [Theory]
@@ -172,6 +177,38 @@ public sealed class MidiCoreTests
         Assert.Equal(new MidiArgs(verb, command, number), parsed);
     }
 
+    /// <summary>An action's word after <c>learn</c>, any case, is the action (2026-12-26); one with more behind it, or one unknown, is a command as typed.</summary>
+    [Fact]
+    public void Command_LearnWithAnActionsWord_IsTheAction()
+    {
+        foreach (var action in UI.ButtonActions.All)
+        {
+            Assert.Equal(new MidiArgs(MidiVerb.Learn, Action: action), MidiCommand.Parse("learn " + UI.ButtonActions.Word(action).ToUpperInvariant()));
+        }
+
+        Assert.Equal(new MidiArgs(MidiVerb.Learn, "talk now"), MidiCommand.Parse("learn talk now"));
+        Assert.Equal(new MidiArgs(MidiVerb.Learn, "/send"), MidiCommand.Parse("learn /send"));
+    }
+
+    /// <summary>Every action has a word of its own, a name, a note and a footer that fits the band.</summary>
+    [Fact]
+    public void EveryAction_HasItsWordAndItsTexts()
+    {
+        Assert.Equal(Enum.GetValues<UI.ButtonAction>(), UI.ButtonActions.All);
+        Assert.Equal(UI.ButtonActions.All.Count, UI.ButtonActions.All.Select(UI.ButtonActions.Word).Distinct().Count());
+        Assert.Equal(UI.ButtonActions.All.Count, UI.ButtonActions.All.Select(MidiText.ActionName).Distinct().Count());
+        foreach (var action in UI.ButtonActions.All)
+        {
+            Assert.Equal(action, UI.ButtonActions.Parse(" " + UI.ButtonActions.Word(action) + " "));
+            Assert.False(string.IsNullOrEmpty(MidiText.ActionNote(action)));
+            Assert.False(string.IsNullOrEmpty(MidiText.ActionFooter(action)));
+        }
+
+        Assert.Null(UI.ButtonActions.Parse("jump"));
+        Assert.Null(UI.ButtonActions.Parse(null));
+        Assert.Equal([UI.ButtonAction.TalkHold, UI.ButtonAction.LineUp, UI.ButtonAction.LineDown], UI.ButtonActions.All.Where(UI.ButtonActions.Holds));
+    }
+
     [Theory]
     [InlineData("sideways")]
     [InlineData("list now")]
@@ -186,6 +223,7 @@ public sealed class MidiCoreTests
         UI.CompletionItem[] commands = [new("/tts", "speech"), new("/midi", "this"), new("/timer", "timers")];
         var bindings = new[] { new MidiBinding(new MidiTrigger("FS-4", 0, MidiKind.ControlChange, 1, 80), "/tts toggle") };
         Assert.Equal(["learn", "list"], MidiCommand.Complete("l", commands, bindings).Select(i => i.Text));
+        Assert.Equal(["learn talk", "learn talk-hold", "learn top"], MidiCommand.Complete("learn t", commands, bindings).Select(i => i.Text).Take(3));
         Assert.Equal(["learn /tts", "learn /timer"], MidiCommand.Complete("learn /t", commands, bindings).Select(i => i.Text));
         Assert.Empty(MidiCommand.Complete("learn /tts on", commands, bindings));
         Assert.DoesNotContain(MidiCommand.Complete("learn ", commands, bindings), i => i.Text == "learn /midi");

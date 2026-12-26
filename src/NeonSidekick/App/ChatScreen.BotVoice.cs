@@ -18,6 +18,12 @@ internal sealed partial class ChatScreen
     /// <summary>The user asked to talk (the push-to-talk key, or the wake phrase with TTS off): the chat listens before the next bot.</summary>
     private volatile bool _botTalk;
 
+    /// <summary>
+    /// The release of the MIDI button whose held talk asked (2026-12-26), else a token that never fires. Set before <see cref="_botTalk"/>, whose
+    /// request wakes the chat's own task, and taken with it (<see cref="BotListenAsync"/>).
+    /// </summary>
+    private CancellationToken _botTalkReleased;
+
     /// <summary>The wake phrase's arm during a botchat with TTS off; null when not armed.</summary>
     private CancellationTokenSource? _botWake;
 
@@ -35,28 +41,36 @@ internal sealed partial class ChatScreen
             return false;
         }
 
+        TalkToBots(CancellationToken.None);
+        return true;
+    }
+
+    /// <summary>The talk of the push-to-talk key or a MIDI button (2026-12-26) under a <c>/botchat</c>: asked for, or with voice off the hint, the bot not stopped.</summary>
+    private void TalkToBots(CancellationToken released)
+    {
         if (!_voice.Enabled)
         {
             Post(() => _transcript.Notice(VoiceOffHint));
-            return true;
+            return;
         }
 
-        RequestBotTalk();
-        return true;
+        RequestBotTalk(released);
     }
 
     /// <summary>
     /// The user wants to talk (2026-10-02, the user's call: stop the bot, then listen): the speaking voice stops at once, the bot still
     /// replying is cut short — what it wrote stays its line, as an ESC's skip leaves it, without arming the ladder — and a voice or
     /// pause being waited for ends; the chat's loop listens before it picks the next bot (<see cref="BotListenAsync"/>). Any thread.
+    /// <paramref name="released"/> can fire only for a talk held on a MIDI button (2026-12-26): the listen ends with it.
     /// </summary>
-    private void RequestBotTalk()
+    private void RequestBotTalk(CancellationToken released)
     {
         if (_botTalk)
         {
             return;
         }
 
+        _botTalkReleased = released;
         _botTalk = true;
         _speech.Stop();
         if (Volatile.Read(ref _botTurn) is { } turn)
@@ -172,7 +186,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     public static bool BotWakeAllowed(bool speaking, bool wakeReady) => !speaking && wakeReady;
 
-    /// <summary>Arms the wake phrase for the chat when <see cref="BotWakeAllowed"/> says so and it is not armed yet; a hit is a <see cref="RequestBotTalk"/>.</summary>
+    /// <summary>Arms the wake phrase for the chat when <see cref="BotWakeAllowed"/> says so and it is not armed yet; a hit is a <see cref="RequestBotTalk"/> of its own.</summary>
     private void ArmBotWake(AppSettingsData effective)
     {
         // The bots speaking anywhere keep it off (2026-11-13): a page open on the PC would wake it through the speakers.
@@ -189,7 +203,7 @@ internal sealed partial class ChatScreen
         }
 
         _botWake = wake;
-        wake.Token.Register(RequestBotTalk);
+        wake.Token.Register(() => RequestBotTalk(CancellationToken.None));
     }
 
     /// <summary>Disarms the chat's wake phrase; what it heard (the seed of the listen), or null.</summary>
@@ -214,9 +228,16 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task<bool> BotListenAsync(List<BotChatLine> lines, CancellationToken cancellationToken)
     {
+        var released = _botTalkReleased;
+        _botTalkReleased = default;
         _botTalk = false;
         var hit = DisarmBotWake();
         await _speech.StopAsync().ConfigureAwait(false);
+        if (released.IsCancellationRequested)
+        {
+            return false;   // the held button let go while the bot wound down (2026-12-26): nothing to listen to
+        }
+
         if (!_voice.Enabled)
         {
             _transcript.Notice(VoiceOffHint);
@@ -230,8 +251,8 @@ internal sealed partial class ChatScreen
         }
 
         var target = SttDestinationMode.Resolve(_effective());
-        string label = hit is null ? ListeningLabel(_voice.PushToTalkName) : WakeListeningLabel(_voice.WakePhrase, _voice.PushToTalkName);
-        var listen = await ListenForRequestAsync(label, hit?.Seed, hit?.HasRequest ?? false, stripWakeWord: hit is not null, options: null, target, cancellationToken).ConfigureAwait(false);
+        string label = hit is null ? ListeningLabel(_voice.PushToTalkName, released) : WakeListeningLabel(_voice.WakePhrase, _voice.PushToTalkName);
+        var listen = await ListenForRequestAsync(label, hit?.Seed, hit?.HasRequest ?? false, stripWakeWord: hit is not null, options: null, target, hit is null ? released : default, cancellationToken).ConfigureAwait(false);
         if (listen.Exit)
         {
             return true;

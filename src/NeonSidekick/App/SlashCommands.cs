@@ -608,7 +608,7 @@ public static class SlashCommands
             new("/tasks", OperatingSystem.IsMacOS() ? "none on a Mac (Windows' scheduled tasks)" : "list and run scheduled tasks"),
             new("/ad", "look up Active Directory accounts"),
             new(Monitors.MonitorCommand.Word, OperatingSystem.IsWindows() ? "monitor inputs, the layout and setups" : "this PC's monitors (Windows only)"),
-            new(Midi.MidiCommand.Word, "run commands from a MIDI pedal or pad"),
+            new(Midi.MidiCommand.Word, "commands and actions from a MIDI pedal"),
             new("/exit", "exit the app"),
             new("/expand", "unfold every item in the transcript"),
             new(ExportWord, "write this conversation to a file"),   // 2026-12-23

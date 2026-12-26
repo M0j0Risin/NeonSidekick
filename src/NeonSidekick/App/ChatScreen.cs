@@ -14432,6 +14432,12 @@ internal sealed partial class ChatScreen
     /// <summary>The spinner while listening. Pinned.</summary>
     public static string ListeningLabel(string key) => $"listening… · {key} or Enter = done · Esc = discard";
 
+    /// <summary>The spinner while a talk is held on a MIDI button (2026-12-26). Pinned.</summary>
+    public const string HeldListeningLabel = "listening… · release = done · Esc = discard";
+
+    // The push-to-talk listen's label: a held one's when a release can end it.
+    private static string ListeningLabel(string key, CancellationToken released) => released.CanBeCanceled ? HeldListeningLabel : ListeningLabel(key);
+
     /// <summary>The spinner while listening after the wake word. Pinned.</summary>
     public static string WakeListeningLabel(string phrase, string key) => $"heard \"{phrase}\"… · {key} or Enter = done · Esc = discard";
 
@@ -14876,10 +14882,10 @@ internal sealed partial class ChatScreen
                         }
 
                         break;
-                    case InputResult.PushToTalk:
+                    case InputResult.PushToTalk talk:
                         _timers.Acknowledge();
                         await StopTailFromAsync(null).ConfigureAwait(false);   // a PC tail only (2026-11-13)
-                        if (await HandlePushToTalkAsync(cancellationToken).ConfigureAwait(false))
+                        if (await HandlePushToTalkAsync(talk.Released, cancellationToken).ConfigureAwait(false))
                         {
                             return 0;
                         }
@@ -15194,6 +15200,7 @@ internal sealed partial class ChatScreen
             string? privateLeftLine = EndPrivateAtExit(privateChoice);
             _monitors?.Dispose();   // never waits on a running monitor call (2026-10-23)
             _midi?.Dispose();   // every input closed, a learn ended (2026-11-12)
+            _buttonRepeat?.Dispose();
             _sessions.Dispose();
             // The Web UI's server stops before the shopping list closes under it (2026-10-14).
             // The phone's video stops with the app, and its null saves the place (2026-10-16), before the server goes; its timers after.
@@ -15397,7 +15404,9 @@ internal sealed partial class ChatScreen
                 pushToTalkOverDraft: SpokenToDraft() && SttDestinationMode.PushToTalkOverDraft(_voice.PushToTalk),
                 emptySpace: replay is null ? () => ToggleReading(StopTailFirst) : null,
                 // Queue mode manual (2026-10-09, the user's ask): a typed message joins the queue at the Enter, never committed.
-                take: line => TakeIntoQueue(line, fromDraft)).ConfigureAwait(false);
+                take: line => TakeIntoQueue(line, fromDraft),
+                // A MIDI button's action the line can't do itself (2026-12-26).
+                button: action => LineButton(action, StopTailFirst)).ConfigureAwait(false);
         }
         finally
         {
@@ -20431,6 +20440,7 @@ internal sealed partial class ChatScreen
             Volatile.Write(ref _botLadder, null);
             DisarmBotWake();
             _botTalk = false;
+            _botTalkReleased = default;
             _botChatRunning = false;
             _botChatPage = null;
             Interlocked.Exchange(ref _botPhoneHold, null)?.TrySetResult();
@@ -21635,7 +21645,7 @@ internal sealed partial class ChatScreen
         }
 
         var target = SttDestinationMode.Resolve(_effective());
-        var listen = await ListenForRequestAsync(InterruptedLabel(_voice.PushToTalkName), seed: null, requestSpoken: false, stripWakeWord: true, _voice.InterruptOptions, target, cancellationToken).ConfigureAwait(false);
+        var listen = await ListenForRequestAsync(InterruptedLabel(_voice.PushToTalkName), seed: null, requestSpoken: false, stripWakeWord: true, _voice.InterruptOptions, target, released: default, cancellationToken).ConfigureAwait(false);
         if (listen.Exit)
         {
             return (true, null);
@@ -21712,9 +21722,16 @@ internal sealed partial class ChatScreen
     /// Listens under a spinner while the key watcher treats the key (or Enter) as "done" and ESC as
     /// "discard"; the app token exits. The transcript goes to the model exactly as a typed line would,
     /// minus the slash-command parse — or, under <c>draft</c> (2026-10-02), to the end of the draft.
+    /// <paramref name="released"/> can fire only for a talk held on a MIDI button (2026-12-26): it is the "done" then, and one that fired
+    /// already listens to nothing and says nothing.
     /// </summary>
-    private async Task<bool> HandlePushToTalkAsync(CancellationToken cancellationToken)
+    private async Task<bool> HandlePushToTalkAsync(CancellationToken released, CancellationToken cancellationToken)
     {
+        if (released.IsCancellationRequested)
+        {
+            return false;
+        }
+
         if (_jobs.Running(BackgroundJobKind.Voice))
         {
             // Its setup still runs behind the line (2026-09-29): the status line would read "off" until it ends.
@@ -21734,7 +21751,7 @@ internal sealed partial class ChatScreen
             return false;
         }
 
-        return await ListenAndSendAsync(ListeningLabel(_voice.PushToTalkName), seed: null, requestSpoken: false, stripWakeWord: false, cancellationToken).ConfigureAwait(false);
+        return await ListenAndSendAsync(ListeningLabel(_voice.PushToTalkName, released), seed: null, requestSpoken: false, stripWakeWord: false, released, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -21743,13 +21760,13 @@ internal sealed partial class ChatScreen
     /// seed is transcribed at once. The phrase (as Whisper heard it) is stripped from the front.
     /// </summary>
     private Task<bool> HandleWakeAsync(WakeHit hit, CancellationToken cancellationToken) =>
-        ListenAndSendAsync(WakeListeningLabel(_voice.WakePhrase, _voice.PushToTalkName), hit.Seed, hit.HasRequest, stripWakeWord: true, cancellationToken);
+        ListenAndSendAsync(WakeListeningLabel(_voice.WakePhrase, _voice.PushToTalkName), hit.Seed, hit.HasRequest, stripWakeWord: true, released: default, cancellationToken);
 
     /// <summary>One spoken message: listen, then send — or, under <c>STT destination</c> <c>draft</c> (2026-10-02), append it to the draft. Returns true when the shell should exit.</summary>
-    private async Task<bool> ListenAndSendAsync(string label, byte[]? seed, bool requestSpoken, bool stripWakeWord, CancellationToken cancellationToken)
+    private async Task<bool> ListenAndSendAsync(string label, byte[]? seed, bool requestSpoken, bool stripWakeWord, CancellationToken released, CancellationToken cancellationToken)
     {
         var target = SttDestinationMode.Resolve(_effective());
-        var listen = await ListenForRequestAsync(label, seed, requestSpoken, stripWakeWord, options: null, target, cancellationToken).ConfigureAwait(false);
+        var listen = await ListenForRequestAsync(label, seed, requestSpoken, stripWakeWord, options: null, target, released, cancellationToken).ConfigureAwait(false);
         if (listen.Exit)
         {
             return true;
@@ -21800,8 +21817,10 @@ internal sealed partial class ChatScreen
     /// Both are created and disposed here, per utterance. A usable transcript is shown as a
     /// <c>›</c> line and remembered when it goes to the chat (<paramref name="target"/>; a draft's
     /// is neither, 2026-10-02); a discard or a failure is reported here and returns null.
+    /// <paramref name="released"/> can fire only for a talk held on a MIDI button (2026-12-26): it is <c>finish</c> then, and a pause in the
+    /// speech doesn't end the listen (<see cref="VoiceSession.HeldOptions"/>).
     /// </summary>
-    private async Task<ListenOutcome> ListenForRequestAsync(string label, byte[]? seed, bool requestSpoken, bool stripWakeWord, VoicePipelineOptions? options, SttTarget target, CancellationToken cancellationToken)
+    private async Task<ListenOutcome> ListenForRequestAsync(string label, byte[]? seed, bool requestSpoken, bool stripWakeWord, VoicePipelineOptions? options, SttTarget target, CancellationToken released, CancellationToken cancellationToken)
     {
         if (_voice.Listening)
         {
@@ -21818,6 +21837,13 @@ internal sealed partial class ChatScreen
         if (requestSpoken)
         {
             finish.Cancel();
+        }
+
+        // Gone before finish is disposed: the registration's dispose waits for a release being told of now.
+        using var letGo = released.Register(() => VoiceSession.SafeCancel(finish));
+        if (released.CanBeCanceled)
+        {
+            options = _voice.HeldOptions;
         }
 
         var key = _voice.PushToTalk;

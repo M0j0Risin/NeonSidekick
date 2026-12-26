@@ -128,7 +128,8 @@ public sealed partial class InputLine
         bool Shortcuts = false,
         bool PushToTalkOverDraft = false,
         Func<bool>? EmptySpace = null,
-        Func<SubmittedLine, bool>? Take = null);
+        Func<SubmittedLine, bool>? Take = null,
+        Func<ButtonAction, bool>? Button = null);
 
     /// <summary>
     /// The input line's editing state and its keys, pulled out of <see cref="ReadAsync"/> on 2026-09-25 (the user's ask:
@@ -800,6 +801,51 @@ public sealed partial class InputLine
                 }
 
                 return EditOutcome.Handled;
+            }
+
+            if (input is InputEvent.ButtonPress button)
+            {
+                // A MIDI button's action (2026-12-26): the chat line's own idle read alone; elsewhere it is nothing.
+                if (!_o.Shortcuts || _o.Live)
+                {
+                    return EditOutcome.Handled;
+                }
+
+                switch (button.Action)
+                {
+                    case ButtonAction.Talk or ButtonAction.TalkHold:
+                        // Let go before the line could read it: nothing to listen to. Over a draft the hook says whether the transcript has a place.
+                        if (button.Released.IsCancellationRequested || (_text.Length > 0 && _o.Button?.Invoke(button.Action) != true))
+                        {
+                            return EditOutcome.Handled;
+                        }
+
+                        EndRow();
+                        return new EditOutcome.End(new InputResult.PushToTalk(button.Released));
+
+                    case ButtonAction.Esc:
+                        // The voice, then an open list, then a ringing timer (the hook), each spending the press. Never the draft and never
+                        // /rewind, as the key would: a stray foot must not cost a draft.
+                        if (_o.SoftEscape?.Invoke() != true && !TryCloseList())
+                        {
+                            _o.Button?.Invoke(button.Action);
+                        }
+
+                        return EditOutcome.Handled;
+
+                    case ButtonAction.Send when !string.IsNullOrWhiteSpace(_text.ToString()):
+                        TryCloseList();   // Enter would apply its row
+                        input = new InputEvent.Key(Keys.Enter);
+                        break;
+
+                    case ButtonAction.PlayPause:
+                        _o.Button?.Invoke(button.Action);
+                        return EditOutcome.Handled;
+
+                    default:
+                        ButtonActions.Scroll(pane, button.Action);
+                        return EditOutcome.Handled;
+                }
             }
 
             if (input is not InputEvent.Key { Info: var k })

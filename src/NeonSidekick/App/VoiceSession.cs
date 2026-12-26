@@ -596,6 +596,12 @@ internal sealed class VoiceSession : IDisposable
         }
     }
 
+    /// <summary>How long a talk held on a MIDI button may last (2026-12-26): a pedal left on, or stuck, still ends.</summary>
+    public static readonly TimeSpan HeldListenCap = TimeSpan.FromMinutes(2);
+
+    /// <summary>A held talk's listen (2026-12-26): a pause or a silent start doesn't end it, the release does.</summary>
+    public VoicePipelineOptions HeldOptions => PipelineOptions with { EndOnSilence = false, MaxUtterance = HeldListenCap };
+
     /// <summary>
     /// One push-to-talk utterance, or a wake-word utterance when <paramref name="seed"/> is the
     /// listener's pre-roll. <paramref name="options"/> overrides <see cref="PipelineOptions"/> for

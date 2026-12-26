@@ -7,14 +7,25 @@ namespace NeonSidekick.Tests;
 /// <summary>Voice input during a <c>/botchat</c> (2026-10-02): push-to-talk cuts the bot short, listens, and the next bot answers the user.</summary>
 public partial class ChatScreenTests
 {
-    /// <summary>F4 under the first bot's reply, as it streams; ESC twice under the third request ends the chat.</summary>
-    private void PushToTalkUnderTheFirstBot()
+    /// <summary>
+    /// F4 (or <paramref name="press"/>, a MIDI button's talk, 2026-12-26) under the first bot's reply, as it streams, which then waits to be cut
+    /// short unless <paramref name="waits"/> is false; ESC twice under the third request ends the chat.
+    /// </summary>
+    private void PushToTalkUnderTheFirstBot(Action? press = null, bool waits = true)
     {
+        press ??= () => _console.Input.PushKey(Keys.F4);
         _chat.BeforeUpdate = async (i, ct) =>
         {
             if (_chat.Requests.Count == 1 && i == 1)
             {
-                _console.Input.PushKey(Keys.F4);
+                press();
+                if (!waits)
+                {
+                    await PolledAsync(() => Output.Contains(ChatScreen.VoiceOffHint, StringComparison.Ordinal) || _keys!.PendingCommands == 0);
+                    await Task.Delay(40, CancellationToken.None);
+                    return;
+                }
+
                 while (!ct.IsCancellationRequested)
                 {
                     await Task.Delay(5, CancellationToken.None);

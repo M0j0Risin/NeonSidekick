@@ -58,8 +58,19 @@ public sealed class KeySource : IAnsiConsoleInput
     // the read takes the posted event next.
     private readonly System.Collections.Concurrent.ConcurrentQueue<InputEvent> _posted = new();
 
-    /// <summary>MIDI buttons' lines (2026-11-12, the MIDI plan): their own queue, so the watcher under a reply drains them without taking a pane's posted <see cref="InputEvent.Resize"/>.</summary>
-    private readonly System.Collections.Concurrent.ConcurrentQueue<string> _commands = new();
+    /// <summary>
+    /// MIDI buttons' lines (2026-11-12, the MIDI plan) and actions (2026-12-26), in the order pressed: their own queue, so the watcher under a
+    /// reply drains them without taking a pane's posted <see cref="InputEvent.Resize"/>.
+    /// </summary>
+    private readonly System.Collections.Concurrent.ConcurrentQueue<InputEvent> _commands = new();
+
+    /// <summary>
+    /// How long a button's action waits to be read (2026-12-26): one nobody could read by then (a blocking step, the gap between turns) is
+    /// dropped, so the microphone never opens by surprise. A command waits as long as it takes.
+    /// </summary>
+    public static readonly TimeSpan ButtonStaleAfter = TimeSpan.FromSeconds(1.5);
+
+    private readonly TimeProvider _time;
     private readonly object _wakeGate = new();
     private CancellationTokenSource? _wake;
 
@@ -165,11 +176,13 @@ public sealed class KeySource : IAnsiConsoleInput
     /// <summary>Runs first in every watch, on the watch's own flow (later on 2026-10-14: the screen marks what the watcher does as the PC's hand).</summary>
     public Action? OnWatch { get; set; }
 
-    public KeySource(IAnsiConsoleInput input, TimeSpan? pollInterval = null)
+    /// <param name="time">The clock a button's action is judged late by (<see cref="ButtonStaleAfter"/>); the system's by default.</param>
+    public KeySource(IAnsiConsoleInput input, TimeSpan? pollInterval = null, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         _events = input as IInputEvents ?? new KeyEvents(input);
         _poll = pollInterval ?? DefaultPollInterval;
+        _time = time ?? TimeProvider.System;
         if (_poll <= TimeSpan.Zero)
         {
             throw new ArgumentOutOfRangeException(nameof(pollInterval));
@@ -556,9 +569,14 @@ public sealed class KeySource : IAnsiConsoleInput
             {
                 e = posted;
             }
-            else if (_commands.TryDequeue(out string? midi))
+            else if (_commands.TryDequeue(out var pressed))
             {
-                e = new InputEvent.Command(midi, Midi: true);
+                if (IsStale(pressed))
+                {
+                    continue;
+                }
+
+                e = pressed;
             }
             else
             {
@@ -663,7 +681,29 @@ public sealed class KeySource : IAnsiConsoleInput
     public void PostCommand(string line)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(line);
-        _commands.Enqueue(line);
+        PostPress(new InputEvent.Command(line, Midi: true));
+    }
+
+    /// <summary>
+    /// A MIDI button's action (2026-12-26), queued from the board's pump thread behind whatever was pressed before it and stamped with now
+    /// (<see cref="ButtonStaleAfter"/>); <paramref name="released"/> as <see cref="InputEvent.ButtonPress.Released"/>. <paramref name="repeat"/>: one
+    /// more step of a held button, dropped while a step of that action still waits, so a busy screen never scrolls on to catch up. Never blocks.
+    /// </summary>
+    public void PostButton(ButtonAction action, CancellationToken released = default, bool repeat = false)
+    {
+        if (repeat && _commands.Any(e => e is InputEvent.ButtonPress waiting && waiting.Action == action))
+        {
+            return;
+        }
+
+        PostPress(new InputEvent.ButtonPress(action, _time.GetTimestamp(), released));
+    }
+
+    private bool IsStale(InputEvent e) => e is InputEvent.ButtonPress button && _time.GetElapsedTime(button.At) > ButtonStaleAfter;
+
+    private void PostPress(InputEvent e)
+    {
+        _commands.Enqueue(e);
         lock (_requestGate)
         {
             _commandSignal.TrySetResult();   // the no-keyboard wait's wake (2026-11-14, the review's #5)
@@ -675,12 +715,24 @@ public sealed class KeySource : IAnsiConsoleInput
         }
     }
 
+    /// <summary>What serving the MIDI presses came to (2026-12-26): the watch goes on, a phase outlived it, or an Esc button cancels.</summary>
+    private enum Served
+    {
+        GoOn,
+        Ended,
+        Cancel,
+    }
+
+    /// <summary>What the running watch makes of a button's action (2026-12-26): its own keys' hooks. <paramref name="Accept"/> is null with no accept key.</summary>
+    private sealed record WatchButtons(bool EscCancels, Func<bool>? SoftCancel, Action? Accept, InputLine.Editor? Editor);
+
     /// <summary>
-    /// The MIDI lines queued (2026-11-12, the MIDI plan), each run a command chord's way, the mid-reply rules deciding; dropped with no hook.
+    /// The MIDI presses queued: each line (2026-11-12, the MIDI plan) run a command chord's way, the mid-reply rules deciding, dropped with no
+    /// hook; each action (2026-12-26) as <see cref="ServeButtonAsync"/> has it, hook or none.
     /// The signal is re-armed before the drain (2026-11-14, the review's #5, as <see cref="TakePress"/>): a line posted after the drain
-    /// completes the signal the next wait sees. False when a phase ends the watch.
+    /// completes the signal the next wait sees.
     /// </summary>
-    private async Task<bool> ServeCommandsAsync(Func<WatchedLine, Task<bool>>? onLine, CancellationToken stop)
+    private async Task<Served> ServeCommandsAsync(Func<WatchedLine, Task<bool>>? onLine, WatchButtons buttons, CancellationToken stop)
     {
         lock (_requestGate)
         {
@@ -690,9 +742,19 @@ public sealed class KeySource : IAnsiConsoleInput
             }
         }
 
-        while (_commands.TryDequeue(out string? midi))
+        while (_commands.TryDequeue(out var pressed))
         {
-            if (onLine is null)
+            if (pressed is InputEvent.ButtonPress button)
+            {
+                if (!IsStale(button) && await ServeButtonAsync(button, onLine, buttons, stop).ConfigureAwait(false) is not Served.GoOn and var served)
+                {
+                    return served;
+                }
+
+                continue;
+            }
+
+            if (onLine is null || pressed is not InputEvent.Command { Line: var midi })
             {
                 continue;
             }
@@ -700,12 +762,57 @@ public sealed class KeySource : IAnsiConsoleInput
             MidiTaken?.Invoke(midi);
             if (!await ServiceAsync(LinePhase(onLine, ChordLine(midi), []), stop, null).ConfigureAwait(false))
             {
-                return false;
+                return Served.Ended;
             }
         }
 
-        return true;
+        return Served.GoOn;
     }
+
+    /// <summary>
+    /// A button's action under a watch (2026-12-26). <c>esc</c> takes the Esc key's own order (the soft cancel, an open list on the live row, the
+    /// cancel), and only where Esc cancels: under a connect's spinner it is nothing. <c>talk</c> and <c>send</c> are the accept key where there is
+    /// one (a listen: done), and a held talk is nothing there, since the listen has its own way to end. Else <c>send</c> is Enter on the live
+    /// row's text, and the rest is the screen's (<see cref="OnButton"/>).
+    /// </summary>
+    private async Task<Served> ServeButtonAsync(InputEvent.ButtonPress button, Func<WatchedLine, Task<bool>>? onLine, WatchButtons buttons, CancellationToken stop)
+    {
+        switch (button.Action)
+        {
+            case ButtonAction.Esc:
+                return !buttons.EscCancels || buttons.SoftCancel?.Invoke() == true || buttons.Editor?.TryCloseList() == true ? Served.GoOn : Served.Cancel;
+
+            case ButtonAction.Talk or ButtonAction.Send when buttons.Accept is { } accept:
+                accept();
+                return Served.GoOn;
+
+            case ButtonAction.TalkHold when buttons.Accept is not null:
+                return Served.GoOn;
+
+            case ButtonAction.Send:
+                if (buttons.Editor is not { } editor || string.IsNullOrWhiteSpace(editor.Text))
+                {
+                    return Served.GoOn;
+                }
+
+                editor.TryCloseList();   // Enter would apply its row
+                return await FeedAsync(editor, new InputEvent.Key(Keys.Enter), onLine, stop).ConfigureAwait(false) ? Served.GoOn : Served.Ended;
+
+            default:
+                if (OnButton is { } hook)
+                {
+                    RunHook(() => hook(button.Action, button.Released), "MIDI button");
+                }
+
+                return Served.GoOn;
+        }
+    }
+
+    /// <summary>
+    /// A MIDI button's scroll, talk or play/pause read by a watch (2026-12-26), with the token its release cancels; set once by the screen. On the
+    /// reading task: it must not block. Null (the default, headless): nothing.
+    /// </summary>
+    public Action<ButtonAction, CancellationToken>? OnButton { get; set; }
 
     private Task CommandSignal()
     {
@@ -803,7 +910,7 @@ public sealed class KeySource : IAnsiConsoleInput
         }
     }
 
-    /// <summary>The MIDI lines queued and not yet taken (the tests wait on it).</summary>
+    /// <summary>The MIDI lines and actions queued and not yet taken (the tests wait on it).</summary>
     internal int PendingCommands => _commands.Count;
 
     /// <summary>
@@ -886,6 +993,8 @@ public sealed class KeySource : IAnsiConsoleInput
     /// the ESC key returned, so the reader backs out by its own ESC path, hooks and all. With no overlay open every event
     /// passes as read. The one place the chords are read in a pane (2026-10-01, the review's finding: the block was copied
     /// into each reader, and a new one would have missed it).
+    /// A MIDI button's <c>esc</c> (2026-12-26) is the ESC key there, but never in a pane a tool opened to ask (<see cref="ScreenPane.ChordsOff"/>);
+    /// its other actions are nothing over a pane.
     /// </summary>
     public async Task<InputEvent?> ReadPaneInputAsync(ScreenPane pane, CancellationToken cancellationToken)
     {
@@ -893,6 +1002,16 @@ public sealed class KeySource : IAnsiConsoleInput
         while (true)
         {
             var input = await ReadInputAsync(cancellationToken).ConfigureAwait(false);
+            if (input is InputEvent.ButtonPress button && pane.OverlayOpen)
+            {
+                if (button.Action == ButtonAction.Esc && !pane.ChordsOff)
+                {
+                    return new InputEvent.Key(Keys.Escape);
+                }
+
+                continue;
+            }
+
             string? line = input switch
             {
                 InputEvent.Key { Info: var key } => Keys.ShortcutLine(key),
@@ -1063,6 +1182,17 @@ public sealed class KeySource : IAnsiConsoleInput
         OnWatch?.Invoke();
         cancel ??= IsTurnCancel;
         bool accepted = false;
+        // An accept key, or a MIDI button's talk or send (2026-12-26): the first one counts, the watch goes on.
+        void Accept()
+        {
+            if (!accepted && acceptCts is not null)
+            {
+                accepted = true;
+                Cancel(acceptCts);
+            }
+        }
+
+        var buttons = new WatchButtons(cancel(s_escape), softCancel, accept is null ? null : Accept, editor);
         // An outer watch this one runs inside (2026-12-08, review #10: the load's wait under a turn): its state comes back at the end, so a
         // request posted after the inner one ended still finds a watcher.
         bool outerWatching;
@@ -1104,9 +1234,13 @@ public sealed class KeySource : IAnsiConsoleInput
                     }
                 }
 
-                if (!await ServeCommandsAsync(onLine, stop).ConfigureAwait(false))
+                switch (await ServeCommandsAsync(onLine, buttons, stop).ConfigureAwait(false))
                 {
-                    return accepted ? Interrupt.Accept : Interrupt.None;
+                    case Served.Ended:
+                        return accepted ? Interrupt.Accept : Interrupt.None;
+                    case Served.Cancel:
+                        Cancel(turnCts);
+                        return Interrupt.Cancel;
                 }
 
                 // Work for the live row (2026-12-07): a picture's attach or a ComfyUI input under the reply, onto the line being typed.
@@ -1147,9 +1281,13 @@ public sealed class KeySource : IAnsiConsoleInput
                         }
 
                         // A MIDI button's line reaches a turn with no keyboard too (2026-11-14, the review's #5): it wakes this wait.
-                        if (!await ServeCommandsAsync(onLine, stop).ConfigureAwait(false))
+                        switch (await ServeCommandsAsync(onLine, buttons, stop).ConfigureAwait(false))
                         {
-                            return accepted ? Interrupt.Accept : Interrupt.None;
+                            case Served.Ended:
+                                return accepted ? Interrupt.Accept : Interrupt.None;
+                            case Served.Cancel:
+                                Cancel(turnCts);
+                                return Interrupt.Cancel;
                         }
 
                         // The Web UI's ⏭️ (2026-11-12) still reaches a turn with no keyboard: it wakes this wait.
@@ -1253,12 +1391,7 @@ public sealed class KeySource : IAnsiConsoleInput
 
                         if (accept is not null && accept(k))
                         {
-                            if (!accepted && acceptCts is not null)
-                            {
-                                accepted = true;
-                                Cancel(acceptCts);
-                            }
-
+                            Accept();
                             continue;
                         }
 

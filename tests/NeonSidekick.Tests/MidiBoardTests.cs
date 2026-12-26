@@ -1,5 +1,6 @@
 using NeonSidekick.Midi;
 using NeonSidekick.Tests.Fakes;
+using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
 
@@ -322,6 +323,169 @@ public sealed class MidiBoardTests : IDisposable
         Assert.Null(MidiBoard.BindingFor(set, pressed, unique: false));
         Assert.True(MidiBoard.Names(set, "FS-4", 0, sameNamed: 1));
         Assert.False(MidiBoard.Names(set, "FS-4", 0, sameNamed: 2));
+    }
+
+    // ----- The held actions' release (2026-12-26) -----
+
+    private readonly List<(ButtonAction Action, CancellationToken Released)> _actions = [];
+
+    private MidiBoard ActionBoard(FakeMidiSystem fake) =>
+        new(fake, _lines.Add, _notices.Add, _time, run: work => work(), onAction: (action, released) => _actions.Add((action, released)));
+
+    private void BindHold(int number = 80) => new MidiBindings(Profile()).Bind(new MidiTrigger("FS-4", 0, MidiKind.ControlChange, 1, number), ButtonAction.TalkHold);
+
+    [Fact]
+    public void AHeldAction_IsReleasedByItsOwnButtonAlone()
+    {
+        var fake = new FakeMidiSystem("FS-4");
+        BindHold(80);
+        BindHold(81);
+        using var board = ActionBoard(fake);
+        board.Apply(true, Profile());
+
+        fake.Send("FS-4", Down);
+        fake.Send("FS-4", [0xB0, 81, 127]);
+        Assert.Equal([ButtonAction.TalkHold, ButtonAction.TalkHold], _actions.Select(a => a.Action));
+        Assert.All(_actions, a => Assert.False(a.Released.IsCancellationRequested));
+
+        fake.Send("FS-4", Up);
+        Assert.True(board.LastSeen!.Released);
+        Assert.EndsWith(" · release", MidiText.Heard(board.LastSeen));
+        Assert.True(_actions[0].Released.IsCancellationRequested);
+        Assert.False(_actions[1].Released.IsCancellationRequested);   // the other foot's still down
+        Assert.Empty(_lines);
+    }
+
+    /// <summary>A note released by a Note Off, and one struck again with none between: the first press is let go.</summary>
+    [Fact]
+    public void AHeldNote_IsReleasedByItsNoteOff_OrByItsNextPress()
+    {
+        var fake = new FakeMidiSystem("FS-4");
+        new MidiBindings(Profile()).Bind(new MidiTrigger("FS-4", 0, MidiKind.Note, 1, 60), ButtonAction.LineDown);
+        using var board = ActionBoard(fake);
+        board.Apply(true, Profile());
+
+        fake.Send("FS-4", [0x90, 60, 100]);
+        fake.Send("FS-4", [0x90, 60, 100]);
+        Assert.True(_actions[0].Released.IsCancellationRequested);
+        Assert.False(_actions[1].Released.IsCancellationRequested);
+        fake.Send("FS-4", [0x80, 60, 64]);
+        Assert.True(_actions[1].Released.IsCancellationRequested);
+    }
+
+    /// <summary>An action that isn't held, and any on a program change, has no release to wait for.</summary>
+    [Fact]
+    public void AnActionNotHeld_AndAProgramChange_CarryNoRelease()
+    {
+        var fake = new FakeMidiSystem("FS-4");
+        var file = new MidiBindings(Profile());
+        file.Bind(new MidiTrigger("FS-4", 0, MidiKind.ControlChange, 1, 80), ButtonAction.Talk);
+        file.Bind(new MidiTrigger("FS-4", 0, MidiKind.ProgramChange, 1, 3), ButtonAction.LineDown);
+        using var board = ActionBoard(fake);
+        board.Apply(true, Profile());
+
+        fake.Send("FS-4", Down);
+        fake.Send("FS-4", [0xC0, 3]);
+
+        Assert.Equal([ButtonAction.Talk, ButtonAction.LineDown], _actions.Select(a => a.Action));
+        Assert.All(_actions, a => Assert.False(a.Released.CanBeCanceled));
+    }
+
+    /// <summary>Every other end of a hold: the cable, <i>MIDI input</i> off, another profile, the MIDI pane, the board gone.</summary>
+    [Theory]
+    [InlineData("unplug")]
+    [InlineData("off")]
+    [InlineData("profile")]
+    [InlineData("pane")]
+    [InlineData("dispose")]
+    public void AHeldAction_IsReleasedWhenItsButtonCanNoLongerSaySo(string end)
+    {
+        var fake = new FakeMidiSystem("FS-4");
+        BindHold();
+        using var board = ActionBoard(fake);
+        board.Apply(true, Profile());
+        fake.Send("FS-4", Down);
+        var released = Assert.Single(_actions).Released;
+        Assert.False(released.IsCancellationRequested);
+
+        switch (end)
+        {
+            case "unplug":
+                fake.Unplug("FS-4");
+                _time.Advance(MidiBoard.RescanEvery);
+                break;
+            case "off":
+                board.Apply(false, Profile());
+                break;
+            case "profile":
+                board.Apply(true, Profile("work"));
+                break;
+            case "pane":
+                board.Hold();
+                break;
+            case "dispose":
+                board.Dispose();
+                break;
+        }
+
+        Assert.True(released.IsCancellationRequested);
+    }
+
+    /// <summary>A binding forgotten while its button is down is still let go.</summary>
+    [Fact]
+    public void AHeldActionsBindingForgotten_IsStillReleased()
+    {
+        var fake = new FakeMidiSystem("FS-4");
+        BindHold(80);
+        BindHold(81);   // keeps the input open
+        using var board = ActionBoard(fake);
+        board.Apply(true, Profile());
+        fake.Send("FS-4", Down);
+        new MidiBindings(Profile()).Forget(0);
+        board.Reload();
+
+        fake.Send("FS-4", Up);
+
+        Assert.True(Assert.Single(_actions).Released.IsCancellationRequested);
+    }
+
+    /// <summary>A press still on the pump as its input closes is let go with it, never left holding the microphone.</summary>
+    [Fact]
+    public void APressDuringTheClose_IsReleased()
+    {
+        var fake = new FakeMidiSystem("FS-4");
+        BindHold();
+        using var board = ActionBoard(fake);
+        board.Apply(true, Profile());
+        fake.Closing = name => fake.Send(name, Down);
+
+        fake.Unplug("FS-4");
+        _time.Advance(MidiBoard.RescanEvery);
+
+        Assert.True(Assert.Single(_actions).Released.IsCancellationRequested);
+    }
+
+    /// <summary>A pane's hold taken between a press's judging and its hand-out: the press arrives already let go.</summary>
+    [Fact]
+    public void AHoldTakenBeforeThePressIsHandedOn_FindsItReleased()
+    {
+        var fake = new FakeMidiSystem("FS-4");
+        BindHold();
+        using var board = ActionBoard(fake);
+        board.Apply(true, Profile());
+        bool held = false;
+        board.Changed += () =>
+        {
+            if (!held)
+            {
+                held = true;
+                board.Hold();
+            }
+        };
+
+        fake.Send("FS-4", Down);
+
+        Assert.True(Assert.Single(_actions).Released.IsCancellationRequested);
     }
 
     [Fact]

@@ -1,13 +1,17 @@
 using System.Globalization;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.UI;
 
 namespace NeonSidekick.Midi;
 
 /// <summary>An input as the board last saw it: listed, open or not, and why not when it couldn't be opened (<see cref="Problem"/>; <see cref="InUse"/> when another app holds it).</summary>
 public sealed record MidiInputState(string Name, int Occurrence, bool Open, bool InUse, string? Problem);
 
-/// <summary>The last message the board heard (2026-11-12): the Devices tab's live line and <c>--midi-check</c>'s.</summary>
-public sealed record MidiSeen(MidiTrigger Trigger, int Value, bool Fires);
+/// <summary>
+/// The last message the board heard (2026-11-12): the Devices tab's live line and <c>--midi-check</c>'s. <paramref name="Fires"/>: a press;
+/// <paramref name="Released"/> (2026-12-26): the button let go, which tells a momentary pedal from a latching one. Neither: a value or a repeat.
+/// </summary>
+public sealed record MidiSeen(MidiTrigger Trigger, int Value, bool Fires, bool Released = false);
 
 /// <summary>
 /// The MIDI listening (2026-11-12, the MIDI plan). It opens <b>only the inputs the profile's bindings name</b> while <i>MIDI input</i> is on,
@@ -15,8 +19,13 @@ public sealed record MidiSeen(MidiTrigger Trigger, int Value, bool Fires);
 /// learn (<see cref="LearnAsync"/>) adds every other input for its length and puts them back after; the first press it hears is the
 /// button. Each message is decoded (<see cref="MidiParser"/>), judged a press or not (<see cref="MidiEdge"/>) and routed: to a waiting
 /// learn; else, unless the MIDI pane holds the board (<see cref="Hold"/>: a foot on the pedal must not close the pane mid-edit), to the
-/// binding's command line through <c>onLine</c>, which only queues it for the screen (<c>KeySource.PostCommand</c>). <see cref="Changed"/>
-/// fires on every message and every change of the inputs, for the pane.
+/// binding's command line through <c>onLine</c>, which only queues it for the screen (<c>KeySource.PostCommand</c>), or its action through
+/// <c>onAction</c> (2026-12-26). <see cref="Changed"/> fires on every message and every change of the inputs, for the pane.
+/// <para>A held action (<see cref="ButtonActions.Holds"/>) goes out with a token its release cancels, once: the button let go, its input closed
+/// or pulled out, <i>MIDI input</i> turned off, another profile, a pane taking the hold, the board disposed. A pulled cable must never leave the
+/// microphone open; Windows says nothing of one, so that release comes with the next rescan. The token is made at the press under
+/// <c>_route</c> and sent with it, because the press is handed out after <c>_route</c> is left: a release that overtakes its own press finds the
+/// token, and the press arrives already let go. Kept by button, not by binding, so one forgotten meanwhile is still let go.</para>
 /// <para>Threads: <see cref="Apply"/>, <see cref="Reload"/>, <see cref="Hold"/> and the rescan only signal; the opening and closing run
 /// on a pool thread under <c>_gate</c> (a slow driver never holds the screen, the reply, or a Kestrel thread). Bytes arrive on each
 /// backend's pump thread and are routed under <c>_route</c>, never <c>_gate</c>: closing an input waits for its pump, which must never wait
@@ -32,6 +41,7 @@ public sealed class MidiBoard : IDisposable
 
     private readonly IMidiSystem _system;
     private readonly Action<string> _onLine;
+    private readonly Action<ButtonAction, CancellationToken>? _onAction;
     private readonly Action<string>? _notice;
     private readonly Action<Action> _run;
     private readonly Lock _gate = new();
@@ -40,6 +50,9 @@ public sealed class MidiBoard : IDisposable
     private readonly Dictionary<string, OpenInput> _open = new(StringComparer.Ordinal);
     private readonly HashSet<string> _noticed = new(StringComparer.Ordinal);
     private readonly MidiEdge _edge = new();
+
+    // The held actions' buttons that are down, each with the token its release cancels (2026-12-26). Under _route.
+    private readonly Dictionary<(string Input, MidiKind Kind, int Channel, int Number), CancellationTokenSource> _down = [];
 
     private MidiBindingSet _set = MidiBindingSet.Empty;
     private IReadOnlyList<MidiInputState> _inputs = [];
@@ -62,10 +75,14 @@ public sealed class MidiBoard : IDisposable
     /// off and on or the bindings are read again; may be called on any thread.</param>
     /// <param name="time">The rescan's clock.</param>
     /// <param name="run">How the opening and closing are run: a pool thread by default; the tests run it inline.</param>
-    public MidiBoard(IMidiSystem system, Action<string> onLine, Action<string>? notice = null, TimeProvider? time = null, Action<Action>? run = null)
+    /// <param name="onAction">A press's action and, for a held one, the token its release cancels (else none), called on a pump thread: it must only
+    /// queue. Null: actions are nothing.</param>
+    public MidiBoard(IMidiSystem system, Action<string> onLine, Action<string>? notice = null, TimeProvider? time = null, Action<Action>? run = null,
+        Action<ButtonAction, CancellationToken>? onAction = null)
     {
         _system = system ?? throw new ArgumentNullException(nameof(system));
         _onLine = onLine ?? throw new ArgumentNullException(nameof(onLine));
+        _onAction = onAction;
         _notice = notice;
         _run = run ?? (work => _ = Task.Run(work));
         _timer = (time ?? TimeProvider.System).CreateTimer(_ => Schedule(), null, RescanEvery, RescanEvery);
@@ -105,10 +122,16 @@ public sealed class MidiBoard : IDisposable
         lock (_route)
         {
             Volatile.Write(ref _enabled, enabled);
-            if (!string.Equals(_profile, profileDirectory, StringComparison.OrdinalIgnoreCase))
+            bool switched = !string.Equals(_profile, profileDirectory, StringComparison.OrdinalIgnoreCase);
+            if (switched)
             {
                 _profile = profileDirectory;
                 _reload = true;
+            }
+
+            if (switched || !enabled)
+            {
+                LetGoLocked();   // here, not at the Sync this schedules (2026-12-26)
             }
         }
 
@@ -133,7 +156,12 @@ public sealed class MidiBoard : IDisposable
     /// </summary>
     public IDisposable Hold()
     {
-        Interlocked.Increment(ref _holds);
+        lock (_route)
+        {
+            Interlocked.Increment(ref _holds);
+            LetGoLocked();
+        }
+
         Schedule();
         return new Lease(this);
     }
@@ -413,9 +441,29 @@ public sealed class MidiBoard : IDisposable
             DiagnosticLog.Warn(Category, $"Could not close MIDI input {open.Key}: {ex.Message}", ex);
         }
 
+        // After the dispose, which has joined the pump: a press still being handed on as the input closed is let go too (2026-12-26).
         lock (_route)
         {
             _edge.Forget(open.Key);
+            LetGoLocked(open.Key);
+        }
+    }
+
+    /// <summary>The buttons held down let go: all of them, or one input's. Caller holds <c>_route</c>.</summary>
+    private void LetGoLocked(string? input = null)
+    {
+        foreach (var button in _down.Keys.Where(k => input is null || string.Equals(k.Input, input, StringComparison.Ordinal)).ToList())
+        {
+            LetGoLocked(button);
+        }
+    }
+
+    // One button's token cancelled, if it is down. CancelAsync: whoever waits on it runs on the pool, never under _route or on a pump.
+    private void LetGoLocked((string Input, MidiKind Kind, int Channel, int Number) button)
+    {
+        if (_down.Remove(button, out var held))
+        {
+            _ = held.CancelAsync();
         }
     }
 
@@ -423,7 +471,7 @@ public sealed class MidiBoard : IDisposable
     private void Heard(string key, string name, int occurrence, OpenInput input, MidiParser parser, ReadOnlySpan<byte> bytes)
     {
         bool unique = input.Unique;
-        List<string>? lines = null;
+        List<(MidiBinding Binding, CancellationToken Released)>? presses = null;
         bool any;
         lock (_route)
         {
@@ -432,10 +480,16 @@ public sealed class MidiBoard : IDisposable
             any = messages.Count > 0;
             foreach (var message in messages)
             {
-                bool fires = _edge.Fires(key, message);
+                var edge = _edge.Judge(key, message);
                 var trigger = new MidiTrigger(name, occurrence, message.Kind, message.Channel, message.Number);
-                Volatile.Write(ref _seen, new MidiSeen(trigger, message.Value, fires));
-                if (!fires)
+                Volatile.Write(ref _seen, new MidiSeen(trigger, message.Value, edge == MidiEdgeKind.Press, edge == MidiEdgeKind.Release));
+                var button = (key, message.Kind, message.Channel, message.Number);
+                if (edge == MidiEdgeKind.Release)
+                {
+                    LetGoLocked(button);
+                }
+
+                if (edge != MidiEdgeKind.Press)
                 {
                     continue;
                 }
@@ -453,7 +507,16 @@ public sealed class MidiBoard : IDisposable
 
                 if (BindingFor(Volatile.Read(ref _set), trigger, unique) is { } binding)
                 {
-                    (lines ??= []).Add(binding.Command);
+                    var released = CancellationToken.None;
+                    if (binding.Action is { } action && ButtonActions.Holds(action) && message.Kind != MidiKind.ProgramChange)
+                    {
+                        LetGoLocked(button);   // a note struck again with no Note Off between
+                        var held = new CancellationTokenSource();
+                        _down[button] = held;
+                        released = held.Token;
+                    }
+
+                    (presses ??= []).Add((binding, released));
                 }
             }
         }
@@ -463,15 +526,22 @@ public sealed class MidiBoard : IDisposable
             Bump();
         }
 
-        foreach (string line in lines ?? [])
+        foreach (var (binding, released) in presses ?? [])
         {
             try
             {
-                _onLine(line);
+                if (binding.Action is { } action)
+                {
+                    _onAction?.Invoke(action, released);
+                }
+                else
+                {
+                    _onLine(binding.Command);
+                }
             }
             catch (Exception ex)
             {
-                DiagnosticLog.Error(Category, "A MIDI command could not be queued: " + ex.Message, ex);
+                DiagnosticLog.Error(Category, "A MIDI button's press could not be queued: " + ex.Message, ex);
             }
         }
     }

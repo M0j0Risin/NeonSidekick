@@ -80,6 +80,15 @@ public abstract record InputEvent
     public sealed record Command(string Line, bool Midi = false) : InputEvent;
 
     /// <summary>
+    /// A learned MIDI button's action (2026-12-26, <see cref="KeySource.PostButton"/>): the idle line, a pane and the watch under a reply each do
+    /// what theirs is, and every other reader lets it pass as nothing. <see cref="At"/>: when it was pressed, on the key source's clock, so one
+    /// nobody could read in time is dropped rather than done late. <see cref="Released"/>: fires as the button is let go, for the actions that
+    /// last while it is held (<see cref="ButtonActions.Holds"/>); it is the press's own, so another button's release ends nothing of this one's,
+    /// and one let go before anybody read it says so.
+    /// </summary>
+    public sealed record ButtonPress(ButtonAction Action, long At, CancellationToken Released = default) : InputEvent;
+
+    /// <summary>
     /// The window changed size while an overlay is open (2026-11-02, review P7-3: an open info, menu, folder or approval pane laid itself out
     /// only on a key, so after a resize it kept the old width's lines and hit tests until one came). Posted by the pane's tick once it has
     /// rebuilt the screen (<see cref="KeySource.Post"/>); the panes show themselves again on it, every other reader lets it pass as nothing,

@@ -1610,7 +1610,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.MidiInput, data, _settings.ProfileDirectory));
         Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.MidiInput, new AppSettingsData { MidiInput = true }, _settings.ProfileDirectory));
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.MidiInput));
-        Assert.Equal("learned MIDI buttons run their commands", SettingsMenu.ToggleDescribe(SettingsField.MidiInput, true));
+        Assert.Equal("learned MIDI buttons do what they are bound to", SettingsMenu.ToggleDescribe(SettingsField.MidiInput, true));
         Assert.Equal("the MIDI devices are let go", SettingsMenu.ToggleDescribe(SettingsField.MidiInput, false));
         // Paste preview lines (2026-09-16): the General tab's last row until 2026-09-18, typed, 0 = off, no reconnect, allowed mid-turn.
         Assert.False(SettingsMenu.IsToggle(SettingsField.PastePreviewLines));

@@ -2,8 +2,8 @@ namespace NeonSidekick.Midi;
 
 /// <summary>
 /// The MIDI messages a button can be learned from (2026-11-12, the MIDI plan): a Note On (a key or pad), a Control Change (a pedal or
-/// button that sends a CC, momentary or latching) and a Program Change (a footswitch's patch select). Note Off, pitch bend, aftertouch,
-/// SysEx and the system messages are never learned.
+/// button that sends a CC, momentary or latching) and a Program Change (a footswitch's patch select). A Note Off is a <see cref="Note"/> with
+/// value 0 (2026-12-26): a release, never learned; pitch bend, aftertouch, SysEx and the system messages are read past.
 /// </summary>
 public enum MidiKind
 {
@@ -110,8 +110,8 @@ public static class MidiNames
 /// both come through here, so one rule serves both. Running status is followed (a packet may hold several messages with the status sent
 /// once); realtime bytes (0xF8–0xFF: clock, start, stop, active sensing) are skipped wherever they fall, even between a message's data
 /// bytes, and leave the running status alone; SysEx (0xF0 … 0xF7) and the other system common messages are skipped whole and end the
-/// running status, as the MIDI spec says. A Note On with velocity 0 is a Note Off and is dropped with the Note Offs; pitch bend and
-/// aftertouch are read past. Not thread-safe: each input's pump feeds its own.
+/// running status, as the MIDI spec says. A Note Off, and a Note On with velocity 0, is a <see cref="MidiKind.Note"/> with value 0 (2026-12-26:
+/// a held button's release; dropped until then); pitch bend and aftertouch are read past. Not thread-safe: each input's pump feeds its own.
 /// </summary>
 public sealed class MidiParser
 {
@@ -175,8 +175,11 @@ public sealed class MidiParser
             _first = -1;
             switch (type)
             {
-                case 0x90 when b > 0:
+                case 0x90:
                     into.Add(new MidiMessage(MidiKind.Note, channel, first, b));
+                    break;
+                case 0x80:
+                    into.Add(new MidiMessage(MidiKind.Note, channel, first, 0));   // its velocity is how fast the key came up: never a press
                     break;
                 case 0xB0:
                     into.Add(new MidiMessage(MidiKind.ControlChange, channel, first, b));
@@ -186,11 +189,23 @@ public sealed class MidiParser
     }
 }
 
+/// <summary>What a message is for its button (2026-12-26): nothing, the press, or the release.</summary>
+public enum MidiEdgeKind
+{
+    /// <summary>A repeat while held, a knob's value, a CC let go that was never pressed.</summary>
+    None,
+
+    Press,
+
+    Release,
+}
+
 /// <summary>
-/// When a message is a press (2026-11-12, the MIDI plan): a Note On and a Program Change always; a Control Change only on its rising
-/// edge, its value going from below <see cref="Threshold"/> to it or above, so a momentary pedal (127 down, 0 up) fires once, a latching
-/// one on each "on", and a knob swept past halfway once. A CC never seen counts as off. A pedal with its polarity inverted (0 down, 127
-/// up) fires as it is let go, still once a press. Not thread-safe: the board's pump calls it.
+/// When a message is a press (2026-11-12, the MIDI plan) or a release (2026-12-26, the held actions). A note by its value: above 0 a press, 0 a
+/// release. A Control Change by its edges: a press as its value goes from below <see cref="Threshold"/> to it or above, a release as it goes
+/// back, so a momentary pedal (127 down, 0 up) gives one of each, a latching one a press on each "on" and a release on each "off", and a knob
+/// swept past halfway one press. A CC never seen counts as off. A Program Change is always a press and has no release. A pedal with its
+/// polarity inverted (0 down, 127 up) has the two swapped, still once each. Not thread-safe: the board's pump calls it.
 /// </summary>
 public sealed class MidiEdge
 {
@@ -199,20 +214,20 @@ public sealed class MidiEdge
 
     private readonly Dictionary<(string Input, int Channel, int Number), bool> _on = [];
 
-    /// <summary>Whether <paramref name="message"/> from the input <paramref name="input"/> (any stable key for it) is a press.</summary>
-    public bool Fires(string input, MidiMessage message)
+    /// <summary>What <paramref name="message"/> from the input <paramref name="input"/> (any stable key for it) is for its button.</summary>
+    public MidiEdgeKind Judge(string input, MidiMessage message)
     {
         ArgumentNullException.ThrowIfNull(input);
         if (message.Kind != MidiKind.ControlChange)
         {
-            return true;
+            return message.Kind == MidiKind.Note && message.Value == 0 ? MidiEdgeKind.Release : MidiEdgeKind.Press;
         }
 
         var key = (input, message.Channel, message.Number);
         bool on = message.Value >= Threshold;
         bool was = _on.TryGetValue(key, out bool known) && known;
         _on[key] = on;
-        return on && !was;
+        return on == was ? MidiEdgeKind.None : on ? MidiEdgeKind.Press : MidiEdgeKind.Release;
     }
 
     /// <summary>Every CC back to off: an input closed and opened again starts fresh.</summary>

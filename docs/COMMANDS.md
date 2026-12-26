@@ -389,7 +389,7 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/monitors undo` | Puts the monitors back as they were before the last setup or `back`. |
 | `/monitors profile [<setup>\|none]` | Sets [*Profile monitor setup*](SETTINGS.md#monitors), applied when this profile loads. Alone, says what is set. |
 | `/midi` | Opens the [MIDI pane](INTERFACE.md#the-midi-pane): your MIDI bindings and inputs. Without the pane, prints the bindings. |
-| `/midi learn [<command>]` | Press a pedal, pad or button, then pick the command it runs (or name it here) and add its words. Turns *MIDI input* on. |
+| `/midi learn [<command> or <action>]` | Press a pedal, pad or button, then pick the [action](INTERFACE.md#the-midi-pane) or command it runs, or name it here (`/midi learn talk-hold`). Turns *MIDI input* on. |
 | `/midi list` | Prints the bindings, numbered. |
 | `/midi on\|off` | Turns [*MIDI input*](SETTINGS.md#chat) on or off. |
 | `/midi forget <n>` | Removes binding *n*. |

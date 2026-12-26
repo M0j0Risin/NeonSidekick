@@ -1,4 +1,5 @@
 using System.Globalization;
+using NeonSidekick.UI;
 
 namespace NeonSidekick.Midi;
 
@@ -45,6 +46,73 @@ public static class MidiText
     /// <summary>A bound device that couldn't be opened, said once until it opens.</summary>
     public static string OpenFailedNotice(string device, string problem) => Glyph + " " + device + ": " + problem;
 
+    // ----- The actions (2026-12-26) -----
+
+    /// <summary>What a binding runs, as the user reads it: its command line, or its action's name. The <c>/</c> tells the two apart.</summary>
+    public static string Runs(MidiBinding binding)
+    {
+        ArgumentNullException.ThrowIfNull(binding);
+        return binding.Action is { } action ? ActionName(action) : binding.Command;
+    }
+
+    /// <summary>An action's name: the picker's row, a binding's line.</summary>
+    public static string ActionName(ButtonAction action) => action switch
+    {
+        ButtonAction.Talk => "Talk",
+        ButtonAction.TalkHold => "Talk while held",
+        ButtonAction.Esc => "Esc",
+        ButtonAction.Send => "Send the draft",
+        ButtonAction.PageUp => "Scroll a page up",
+        ButtonAction.PageDown => "Scroll a page down",
+        ButtonAction.Top => "Scroll to the top",
+        ButtonAction.Bottom => "Scroll to the bottom",
+        ButtonAction.LineUp => "Scroll a few lines up",
+        ButtonAction.LineDown => "Scroll a few lines down",
+        ButtonAction.MessageUp => "Previous message",
+        ButtonAction.MessageDown => "Next message",
+        ButtonAction.PlayPause => "Play or pause reading",
+        _ => ButtonActions.Word(action),
+    };
+
+    /// <summary>The picker's dim note after an action's name.</summary>
+    public static string ActionNote(ButtonAction action) => action switch
+    {
+        ButtonAction.Talk => "press to start, press to finish",
+        ButtonAction.TalkHold => "listens until you let go",
+        ButtonAction.Esc => "stops or closes what's open",
+        ButtonAction.Send => "as Enter",
+        ButtonAction.PageUp => "as PgUp",
+        ButtonAction.PageDown => "as PgDn",
+        ButtonAction.Top => "as Ctrl+Home",
+        ButtonAction.Bottom => "as Ctrl+End",
+        ButtonAction.LineUp or ButtonAction.LineDown => "repeats while held",
+        ButtonAction.MessageUp => "the one above",
+        ButtonAction.MessageDown => "the one below",
+        ButtonAction.PlayPause => "the /read reading",
+        _ => "",
+    };
+
+    /// <summary>The band under an action's row: what it does, and which pedals it suits.</summary>
+    public static string ActionFooter(ButtonAction action) => action switch
+    {
+        ButtonAction.Talk => "Push-to-talk: press to listen, press again to finish. For pads and momentary pedals; on a latching pedal, use Talk while held.",
+        ButtonAction.TalkHold => "Listens while the button is down and finishes as you let go; a pause doesn't end it. On a latching pedal: on listens, off finishes.",
+        ButtonAction.Esc => "Silences a timer or the voice, stops a reply, discards a recording, closes a pane. It never clears your draft or answers a question.",
+        ButtonAction.Send => "Sends the draft as Enter does: queued during a reply, and it finishes a recording. Nothing on an empty line.",
+        ButtonAction.LineUp or ButtonAction.LineDown => "Three rows a press, again and again while the button is held. A latching pedal scrolls until you press it again.",
+        ButtonAction.PlayPause => "Pauses the /read reading, or plays it on from where it stopped.",
+        _ => "Moves the transcript, during a reply too.",
+    };
+
+    /// <summary>The flash when a talk is pressed under a reply, or under another wait.</summary>
+    public static string TalkWaits(bool reply) => Glyph + (reply ? " Not during a reply: press again to talk once it ends." : " Not now: press again to talk once this is done.");
+
+    /// <summary>The flash when a talk is pressed over a draft that a transcript wouldn't join.</summary>
+    public const string TalkOverDraft = Glyph + " There's text on the line: send or clear it, then talk.";
+
+    /// <summary>A held talk on a program change, on a relearn or a <c>/midi learn talk-hold</c>.</summary>
+    public const string HoldNeedsRelease = "That button sends a program change, which has no release: Talk while held can't work on it. Use Talk.";
+
     /// <summary>The flash as the screen takes a button's command.</summary>
     public static string Ran(string line) => Glyph + " " + line;
 
@@ -53,16 +121,16 @@ public static class MidiText
 
     public const string NotHeadlessError = "/midi is part of the interactive screen: nothing is listened to headless.";
 
-    public const string Usage = "/midi takes nothing (the pane), learn [<command>], list, on, off or forget <n>.";
+    public const string Usage = "/midi takes nothing (the pane), learn [<command> or <action>], list, on, off or forget <n>.";
 
     public static string ForgetUsage(int count) => count == 0
         ? "There are no MIDI bindings to forget."
         : "/midi forget takes a binding's number, 1 to " + count.ToString(CultureInfo.InvariantCulture) + " (/midi list shows them).";
 
     public static string Forgot(int number, MidiBinding binding) =>
-        "Forgot binding " + number.ToString(CultureInfo.InvariantCulture) + ": " + Describe(binding.Trigger) + " → " + binding.Command + ".";
+        "Forgot binding " + number.ToString(CultureInfo.InvariantCulture) + ": " + Describe(binding.Trigger) + " → " + Runs(binding) + ".";
 
-    public const string TurnedOn = Glyph + " MIDI input on: bound buttons run their commands.";
+    public const string TurnedOn = Glyph + " MIDI input on: the bound buttons work.";
 
     public const string TurnedOff = Glyph + " MIDI input off: the devices are let go.";
 
@@ -97,9 +165,9 @@ public static class MidiText
         _ => null,
     };
 
-    /// <summary>A binding as a list line: its number, the button, the command.</summary>
+    /// <summary>A binding as a list line: its number, the button, what it runs.</summary>
     public static string ListLine(int number, MidiBinding binding) =>
-        number.ToString(CultureInfo.InvariantCulture) + ". " + Describe(binding.Trigger) + " → " + binding.Command;
+        number.ToString(CultureInfo.InvariantCulture) + ". " + Describe(binding.Trigger) + " → " + Runs(binding);
 
     /// <summary>A skipped entry as a list line.</summary>
     public static string SkippedLine(string problem) => "(skipped: " + problem + ")";
@@ -131,7 +199,7 @@ public static class MidiText
         ArgumentNullException.ThrowIfNull(seen);
         string value = seen.Trigger.Kind == MidiKind.ProgramChange ? "" : " · value " + seen.Value.ToString(CultureInfo.InvariantCulture);
         return Message(seen.Trigger.Kind, seen.Trigger.Number) + " · ch " + seen.Trigger.Channel.ToString(CultureInfo.InvariantCulture) + value
-            + " · " + Device(seen.Trigger.Device, seen.Trigger.Occurrence) + (seen.Fires ? " · press" : "");
+            + " · " + Device(seen.Trigger.Device, seen.Trigger.Occurrence) + (seen.Fires ? " · press" : seen.Released ? " · release" : "");
     }
 
     // ----- Skipped entries (a hand-edited midi.json) -----
@@ -150,6 +218,14 @@ public static class MidiText
 
     public static string SkippedCommand(string? command) => "command \"" + (command ?? "") + "\" doesn't start with /";
 
+    public const string SkippedNothing = "no command and no action";
+
+    public const string SkippedBoth = "both a command and an action";
+
+    public static string SkippedAction(string? action) => "action \"" + (action ?? "") + "\" isn't one this version knows";
+
+    public const string SkippedHold = "talk-hold on a program change, which has no release";
+
     public static string SkippedDuplicate(string button) => button + " is bound twice; the first is kept";
 
     // ----- The pane -----
@@ -160,7 +236,7 @@ public static class MidiText
 
     public const string LearnRow = "Learn a button…";
 
-    public const string LearnRowFooter = "Press a pedal, pad or button, then pick the command it runs.";
+    public const string LearnRowFooter = "Press a pedal, pad or button, then pick what it does: an action or a command.";
 
     public const string BindingsKeys = "Enter = edit · l = learn · r = relearn · o = MIDI input on/off · Del = remove · ←/→ = tabs · Esc = close";
 
@@ -200,22 +276,22 @@ public static class MidiText
     public const string LearnCancelled = "Learn canceled.";
 
     /// <summary>The picker's title once a button is heard.</summary>
-    public static string PickTitle(MidiTrigger trigger) => Glyph + " " + Describe(trigger) + ": pick its command";
+    public static string PickTitle(MidiTrigger trigger) => Glyph + " " + Describe(trigger) + ": pick what it does";
 
     /// <summary>The argument edit's title.</summary>
     public static string ArgsTitle(MidiTrigger trigger) => Glyph + " " + Describe(trigger) + ": the command and its arguments";
 
     /// <summary>The button is bound already: replace?</summary>
-    public static string Replace(MidiBinding binding) => Describe(binding.Trigger) + " runs " + binding.Command + " now. Replace it?";
+    public static string Replace(MidiBinding binding) => Describe(binding.Trigger) + " runs " + Runs(binding) + " now. Replace it?";
 
     /// <summary>The button another binding holds, on a relearn.</summary>
-    public static string TakenBy(MidiBinding binding) => Describe(binding.Trigger) + " already runs " + binding.Command + "; that binding is replaced.";
+    public static string TakenBy(MidiBinding binding) => Describe(binding.Trigger) + " already runs " + Runs(binding) + "; that binding is replaced.";
 
-    public static string Bound(MidiBinding binding) => Glyph + " " + Describe(binding.Trigger) + " → " + binding.Command;
+    public static string Bound(MidiBinding binding) => Glyph + " " + Describe(binding.Trigger) + " → " + Runs(binding);
 
-    public static string Removed(MidiBinding binding) => "Removed " + Describe(binding.Trigger) + " → " + binding.Command + ".";
+    public static string Removed(MidiBinding binding) => "Removed " + Describe(binding.Trigger) + " → " + Runs(binding) + ".";
 
-    public static string RemoveQuestion(MidiBinding binding) => "Remove " + Describe(binding.Trigger) + " → " + binding.Command + "?";
+    public static string RemoveQuestion(MidiBinding binding) => "Remove " + Describe(binding.Trigger) + " → " + Runs(binding) + "?";
 
     /// <summary>A typed command that isn't one.</summary>
     public static string NotCommand(string typed) => "\"" + typed + "\" isn't a command: start with / and name one /help lists.";
@@ -225,7 +301,7 @@ public static class MidiText
     /// <summary>The verbs' completion notes.</summary>
     public static string VerbHint(string verb) => verb switch
     {
-        MidiCommand.LearnWord => "press a button, then pick its command",
+        MidiCommand.LearnWord => "press a button, then pick what it does",
         MidiCommand.ListWord => "the bindings",
         MidiCommand.OnWord => "listen to the bound devices",
         MidiCommand.OffWord => "let the devices go",

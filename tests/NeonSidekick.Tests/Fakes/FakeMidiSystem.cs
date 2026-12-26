@@ -25,6 +25,9 @@ internal sealed class FakeMidiSystem : IMidiSystem
     /// <summary>Every close, by name, in order.</summary>
     public List<string> Closed { get; } = [];
 
+    /// <summary>Run as an input's handle closes, before it is gone (2026-12-26): a press still on the pump as the board closes it.</summary>
+    public Action<string>? Closing { get; set; }
+
     /// <summary>How many times the inputs were listed.</summary>
     public int Listed { get; private set; }
 
@@ -121,6 +124,7 @@ internal sealed class FakeMidiSystem : IMidiSystem
 
     private void Close(FakeInput input)
     {
+        Closing?.Invoke(input.Info.Name);
         lock (_gate)
         {
             if (_open.Remove(input))
