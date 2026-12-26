@@ -21,8 +21,7 @@ For developers, modes are provided for planning, building and auditing code proj
 
 - With an embedded model, your entire conversation stays self-contained within the app; only tools you turn on can reach outside it.
 - With a local OpenAI-compatible endpoint like LM Studio, Ollama or Unsloth the conversation can also remain on your computer or network.
-- Frontier models all have their own policies for what they store, but every attempt has been made to maintain maximum privacy within their respective frameworks.
-- Robust session management allows tangent, rewind, restore, export, search and purge operations.
+- Frontier models all have their own policies for what they keep, but every attempt has been made to maintain maximum privacy within their respective frameworks.
 - `/usage` shows **everything** the model is sent: the entire system prompt, every tool and every skill.
 - `/bench` provides benchmark tests to quickly validate model responses and reasoning levels.
 - `/private` allows unlogged sessions with deletes handled discreetly.
@@ -46,8 +45,9 @@ On Windows or an Apple Silicon Mac, the app can run a model itself, privately, o
 - Browse Hugging Face (`/hf`) with simple filters, see which quants fit your computer, and install more into your own catalog.
 - GPU layers, KV cache and context adjust automatically to fit your VRAM and quality preferences.
 - Selectable vision projectors and drafters.
-- Independent sampling settings for thinking and non-thinking modes.
-- Simple name aliasing for local models with extremely long names.
+- Reasoning levels automatically adjust per model.
+- Independent sampling settings automatically adjust for thinking and non-thinking modes.
+- Simple name aliasing for local models with extremely long or complex names.
 - Support for optimized NVFP4 quants on NVIDIA Blackwell GPUs, RTX 50 series or newer (Windows only).
 
 ## Local servers
@@ -75,7 +75,7 @@ Connect a frontier model as your main model, an advisor or both; an advisor gets
 
 ## Shell safety
 
-The file tools are restricted to the working directory by design, so they police themselves. Every other tool has safety built in relative to the  job it does, but the shell can do almost **anything**. So the shell must be held by three tiers which you can set to fit your needs from completely locked down, to the **wild west!**
+The file tools are restricted to the working directory by design, so they police themselves. Every other tool has file and network safety built-in relative to the  job it does, but the shell can do almost **anything**. So, the shell must be held by three tiers which you can set to fit your needs from completely **locked down** to the **wild west!**
 
 **Tier 1 - Policy:** the main policy decides whether the model gets a shell at all, and whether a command not on your allowed list asks first.
 
