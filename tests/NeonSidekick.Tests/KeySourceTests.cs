@@ -1355,6 +1355,27 @@ public partial class KeySourceTests
         Assert.Equal('b', Assert.IsType<InputEvent.Key>(await waiting).Info.KeyChar);
     }
 
+    /// <summary>The idle line's hook gets a posted resize with no overlay open (2026-12-26), one that throws included; the read waits on either way.</summary>
+    [Fact]
+    public async Task APostedResize_WithNoOverlayOpen_RunsTheIdleHook_AndTheReadWaitsOn()
+    {
+        int resized = 0;
+        var input = new ScriptedInput();
+        var keys = new KeySource(input, FastPoll) { IdleResize = () => { Interlocked.Increment(ref resized); throw new InvalidOperationException("no"); } };
+        var waiting = keys.ReadInputAsync(CancellationToken.None);
+        keys.Post(new InputEvent.Resize());
+        keys.Post(new InputEvent.Resize());
+        for (int i = 0; i < 500 && Volatile.Read(ref resized) < 2; i++)
+        {
+            await Task.Delay(10);
+        }
+
+        Assert.False(waiting.IsCompleted);
+        input.Push(Keys.Char('b'));
+        Assert.Equal('b', Assert.IsType<InputEvent.Key>(await waiting).Info.KeyChar);
+        Assert.Equal(2, resized);
+    }
+
     /// <summary>
     /// A watch with no live row inside one with it (the load's wait under a turn) hides the ☺ at its start; its end hands the outer live row back,
     /// and the ☺ with it (2026-12-05, review #4: the buttons stayed hidden for the rest of the turn).

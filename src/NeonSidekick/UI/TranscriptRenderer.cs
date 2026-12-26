@@ -350,18 +350,20 @@ public sealed class TranscriptRenderer : INoticeSink
     /// One picture on its own, centred in the transcript's width (<c>/view</c>, 2026-09-17): the
     /// canvas under Spectre's <see cref="Align"/>, which pads its rows to the render width — the
     /// console's, so the picture sits in the middle of the window as it is now. The strip under a
-    /// sent line (<see cref="Images"/>) stays at the left, under the line it belongs to.
+    /// sent line (<see cref="Images"/>) stays at the left, under the line it belongs to. The welcome splash (<paramref name="splash"/>)
+    /// stands under <paramref name="above"/> blank rows and ends its last row (2026-12-26, <see cref="CenteredPicture"/>); fitted again to a
+    /// resized window it keeps the Web UI's entry it has (<paramref name="feed"/> false, null returned).
     /// </summary>
-    public long? Picture(ImageThumbnail thumbnail, int? id = null, bool splash = false)
+    public long? Picture(ImageThumbnail thumbnail, int? id = null, bool splash = false, int above = 0, bool feed = true)
     {
         ArgumentNullException.ThrowIfNull(thumbnail);
-        long? seq = FeedPictures(id is { } web ? [web] : [], 1, splash);
+        long? seq = feed ? FeedPictures(id is { } web ? [web] : [], 1, splash) : null;
         EndRun();
         BreakIfMidText();
         if (id is { } key && _pane is { Enabled: true } pane)
         {
             // Where it landed kept (later on 2026-09-24): a double-click opens it.
-            pane.WritePictures(new CenteredPicture(thumbnail, key));
+            pane.WritePictures(new CenteredPicture(thumbnail, key, above, closed: splash));
         }
         else
         {

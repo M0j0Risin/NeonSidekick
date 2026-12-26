@@ -722,6 +722,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             _lastHeight = Height;
             _builtWidth = _lastWidth;
             _builtHeight = _lastHeight;
+            _seenWidth = _lastWidth;
+            _seenHeight = _lastHeight;
             _store.Render = RenderSource;
             _store.Relaying = OnRelaying;
             _store.Relaid = OnRelaid;
@@ -4164,6 +4166,29 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         lock (_gate)
         {
             return _store.Since(mark, Width);
+        }
+    }
+
+    /// <summary>
+    /// What stands above and under the flow between <paramref name="start"/> and <paramref name="end"/> (<see cref="StoreMark"/>s taken
+    /// around the welcome splash's picture), copied at the window's width so the picture can be drawn again at another size (2026-12-26).
+    /// False when either side can't be put back as it is: a fold, a picture, a line with a copy or an action of its own, a mark that is
+    /// gone. Null for a side with nothing (<see cref="Scrollback.TryCopyBefore"/>, <see cref="Scrollback.TryCopySince"/>).
+    /// </summary>
+    public bool TryCopyAround(Scrollback.Place start, Scrollback.Place end, out Scrollback.Copied? above, out Scrollback.Copied? under)
+    {
+        above = null;
+        under = null;
+        if (!Enabled)
+        {
+            return false;
+        }
+
+        lock (_gate)
+        {
+            int width = Width;
+            return _store.TryCopyBefore(start, width, out above) && above is not { LosesMarks: true }
+                && _store.TryCopySince(end, width, out under) && under is not { LosesMarks: true };
         }
     }
 
@@ -10022,6 +10047,56 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         if (Interlocked.Exchange(ref _overlayResized, 0) == 1)
         {
             OverlayResized?.Invoke();   // outside the lock: the reader lays its pane out on its own task (2026-11-02, review P7-3)
+        }
+
+        if (SizeSettled())
+        {
+            WindowSettled?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Told once the window changed size and has held the new one for a tick (2026-12-26, the user's ask: the welcome splash fitted again
+    /// on a resize), so a drag is one call, not one per step; while an overlay, a batch or a prompt holds the pane it waits for a later
+    /// tick. Outside the lock; must not block.
+    /// </summary>
+    public Action? WindowSettled { get; set; }
+
+    // The window's size as the last tick saw it, and a change of it WindowSettled was not told of yet (2026-12-26).
+    private int _seenWidth;
+    private int _seenHeight;
+    private bool _sizeMoved;
+
+    /// <summary>
+    /// Whether <see cref="WindowSettled"/> is due now, taken. By the sizes this tick and the last saw, not the resize branch of
+    /// <see cref="TickLockedOnce"/>: a draw ahead of the tick can take the resize (<see cref="MarkBuilt"/>), and that branch never runs.
+    /// </summary>
+    private bool SizeSettled()
+    {
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return false;
+            }
+
+            int w = Width;
+            int h = Height;
+            if (w != _seenWidth || h != _seenHeight)
+            {
+                _seenWidth = w;
+                _seenHeight = h;
+                _sizeMoved = true;
+                return false;
+            }
+
+            if (!_sizeMoved || !_drawn || _batch > 0 || _modal > 0 || _overlay is not null)
+            {
+                return false;
+            }
+
+            _sizeMoved = false;
+            return true;
         }
     }
 

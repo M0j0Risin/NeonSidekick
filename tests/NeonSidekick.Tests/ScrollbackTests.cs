@@ -1507,8 +1507,8 @@ public class ScrollbackTests
     }
 
     /// <summary>
-    /// A write the store renders again is copied at another width with its renderable and the width it was written at (2026-11-02,
-    /// review P6-1: refused, so a resize at startup left the splash unrefit).
+    /// A write the store renders again is copied at another width with its renderable (2026-11-02, review P6-1: refused, so a resize at
+    /// startup left the splash unrefit), as rendered there and with that width (2026-12-26: at its old one it wrapped once put back).
     /// </summary>
     [Fact]
     public void Since_ASourceLaidOutAtAnotherWidth_IsCopiedWithItsRenderable()
@@ -1521,7 +1521,62 @@ public class ScrollbackTests
         var copied = Assert.IsType<Scrollback.Copied>(store.Since(mark, 6));
         var chunk = Assert.Single(copied.Chunks);
         Assert.Same(source, chunk.Source);
-        Assert.Equal(20, chunk.Born);
+        Assert.Equal(6, chunk.Born);
+
+        var again = Reflowing();
+        again.Append(chunk.Segments, 6, member: false, null, null, chunk.Source, chunk.Born);
+        Assert.Equal(Texts(store.Rows(6)), Texts(again.Rows(6)));
+        Assert.Equal(Texts(store.Rows(20)), Texts(again.Rows(20)));   // still follows a resize
+    }
+
+    /// <summary>What stands before a place (2026-12-26, the lines over the welcome splash), blank lines too, puts itself back; nothing before it is no refusal.</summary>
+    [Fact]
+    public void TryCopyBefore_CopiesUpToThePlace_AndTellsNothingFromCannot()
+    {
+        var store = new Scrollback();
+        Assert.True(store.TryCopyBefore(store.Mark, 10, out var none));
+        Assert.Null(none);
+
+        store.Append(Segments("banner\n", "\n"), 10);
+        var place = store.Mark;
+        store.Append(Segments("after\n"), 10);
+        Assert.True(store.TryCopyBefore(place, 10, out var copied));
+        Assert.Equal(2, copied!.Rows);
+        var again = new Scrollback();
+        again.Append(copied.Segments, 10);
+        Assert.Equal(new[] { "banner", "" }, Texts(again.Rows(10)));
+
+        store.Append(Segments("open"), 10);
+        Assert.False(store.TryCopyBefore(store.Mark, 10, out _));   // a place inside an open line
+        store.Clear();
+        Assert.False(store.TryCopyBefore(place, 10, out _));        // gone
+
+        store.BeginGroup(1);
+        store.Append(Segments("tool line\n"), 10, member: true);
+        store.EndGroup();
+        Assert.False(store.TryCopyBefore(store.Mark, 10, out _));   // a tool run's line
+    }
+
+    /// <summary><see cref="Scrollback.Since"/>'s two nulls told apart (2026-12-26): nothing after the mark, and lines that can't be copied; a line's own copy is named.</summary>
+    [Fact]
+    public void TryCopySince_TellsNothingFromCannot_AndNamesLostMarks()
+    {
+        var store = new Scrollback();
+        store.Append(Segments("a\n"), 10);
+        var mark = store.Mark;
+        Assert.True(store.TryCopySince(mark, 10, out var copied));
+        Assert.Null(copied);
+
+        store.Append(Segments("path\n"), 10);
+        Assert.True(store.TryCopySince(mark, 10, out copied));
+        Assert.False(copied!.LosesMarks);
+        store.SetLastLineRowCopy("D:\\path");
+        Assert.True(store.TryCopySince(mark, 10, out copied));
+        Assert.True(copied!.LosesMarks);
+
+        store.BeginGroup(1);
+        store.Append(Segments("tool line\n"), 10, member: true);
+        Assert.False(store.TryCopySince(mark, 10, out _));
     }
 
     /// <summary>

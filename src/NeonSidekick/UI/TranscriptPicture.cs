@@ -22,18 +22,24 @@ public interface IPictureLayout
 /// <summary>
 /// One picture centred in the transcript's width (<c>/view</c>, <c>/comfy imagine</c>, the splash): <see cref="Align.Center"/>
 /// over the canvas, as <see cref="TranscriptRenderer.Picture"/> drew it before, with its span on every line — the
-/// canvas's column is <c>(width − picture) / 2</c>, Spectre's own centring.
+/// canvas's column is <c>(width − picture) / 2</c>, Spectre's own centring. The welcome splash (2026-12-26, the user's ask: centered in
+/// the window top to bottom too) puts <c>above</c> blank rows over it, which hold no picture, and is <c>closed</c>: its last row ends
+/// with a line break, so what is written next starts a line of its own and a resize can copy it (<see cref="Scrollback.Since"/>).
 /// </summary>
 public sealed class CenteredPicture : IRenderable, IPictureLayout
 {
     private readonly ImageThumbnail _thumbnail;
     private readonly int _id;
+    private readonly int _above;
+    private readonly bool _closed;
     private List<IReadOnlyList<PictureSpan>> _spans = [];
 
-    public CenteredPicture(ImageThumbnail thumbnail, int id)
+    public CenteredPicture(ImageThumbnail thumbnail, int id, int above = 0, bool closed = false)
     {
         _thumbnail = thumbnail ?? throw new ArgumentNullException(nameof(thumbnail));
         _id = id;
+        _above = Math.Max(0, above);
+        _closed = closed;
     }
 
     public IReadOnlyList<IReadOnlyList<PictureSpan>> Spans => _spans;
@@ -46,7 +52,13 @@ public sealed class CenteredPicture : IRenderable, IPictureLayout
         int lines = Segment.SplitLines(segments).Count;
         int width = Math.Min(_thumbnail.Width, maxWidth);
         var span = new PictureSpan(Math.Max(0, (maxWidth - width) / 2), width, _id);
-        _spans = Enumerable.Range(0, lines).Select(_ => (IReadOnlyList<PictureSpan>)[span]).ToList();
+        _spans = [.. Enumerable.Repeat<IReadOnlyList<PictureSpan>>([], _above), .. Enumerable.Repeat<IReadOnlyList<PictureSpan>>([span], lines)];
+        segments.InsertRange(0, Enumerable.Repeat(Segment.LineBreak, _above));
+        if (_closed)
+        {
+            segments.Add(Segment.LineBreak);
+        }
+
         return segments;
     }
 }

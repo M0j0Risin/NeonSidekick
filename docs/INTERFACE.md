@@ -541,6 +541,7 @@ The *Status bar*, *Tool bar* (`/toolbar edit`) and *Performance bar* (`/perfbar 
 ## The welcome splash
 
 * *Welcome splash* `image`: one picture; ←/→ step through them. Del twice on an empty line moves one of the profile's pictures to the folder's `.trash`.
+* The whole picture shows, never cropped, centered in the room above the draft line, and it is fitted again when you resize the window.
 * *Welcome splash* `robot`: a robot above the draft line follows the mouse (where the terminal reports it) and your typing; your first line takes it away. Short of room it shows just its head, or nothing.
 * **Your own pictures** in the profile's `images\splash\` replace the built-in ones; the [picture menu](#the-picture-menu) adds one, `/splash browse`, `view` or `thumbs` opens the folder, `/splash purge` empties it.
 * `/splash` shows the splash whatever *Welcome splash* says (the picture when it's `off`).

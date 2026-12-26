@@ -893,6 +893,12 @@ public sealed class Scrollback
         public int HeadBorn { get; init; }
 
         /// <summary>
+        /// A line of it carries a copy or an action of its own (2026-12-26: <c>/shell doctor</c>'s rows, a code block's label), which the
+        /// chunks don't hold: put back, it would lose it.
+        /// </summary>
+        public bool LosesMarks { get; init; }
+
+        /// <summary>
         /// The rows the chunks add put back at <paramref name="width"/> (2026-11-02, review P8-3: <see cref="Rows"/> is at the width they
         /// were read at, and a resize between the read and the splash's fit reserved the old width's rows): each laid out as the store lays
         /// a write out, narrower by its cut, at its own width otherwise, after the open line's <see cref="Head"/> the first one joins.
@@ -926,30 +932,90 @@ public sealed class Scrollback
     /// A narrowed text line, and a write the store renders again, are copied with the width they were written at (<see cref="Chunk.Born"/>;
     /// the write's renderable with it, 2026-11-02, review P6-1: a startup notice rendered at another width was refused, so a resize at
     /// startup left the splash unrefit), and the splash picture's open row narrowed under the mark when nothing after the mark shows.
+    /// Since 2026-12-26 a write the store shows rendered again at <paramref name="width"/> is copied as rendered there, that width its
+    /// <see cref="Chunk.Born"/>: put back at its old width, a banner's rule wrapped onto more rows until the next tick, and the splash was
+    /// sized against those.
     /// </summary>
-    public Copied? Since(Place mark, int width)
+    public Copied? Since(Place mark, int width) => TryCopySince(mark, width, out var copied) ? copied : null;
+
+    /// <summary>
+    /// <see cref="Since"/> with its two nulls told apart (2026-12-26, the splash fitted again on a resize): false when what stands after
+    /// <paramref name="mark"/> can't be copied, or the mark is gone; true with a null <paramref name="copied"/> when nothing visible does.
+    /// </summary>
+    public bool TryCopySince(Place mark, int width, out Copied? copied)
     {
+        copied = null;
         Layout(width);
         int first = mark.Lines - _frontDropped;
-        if (first < 0 || first >= _lines.Count || mark.Segments > _lines[first].Segments.Count)
+        if (!Holds(mark, first))
         {
-            return null;
+            return false;
+        }
+
+        if (first == _lines.Count)
+        {
+            return true;
+        }
+
+        if (Copy(first, _lines.Count, mark) is not { } all)
+        {
+            return false;
+        }
+
+        // Nothing to see (the break that closed a picture's open row, a blank line): nothing worth drawing the picture again for.
+        copied = all.Chunks.Any(chunk => Shows(chunk.Segments)) ? all : null;
+        return true;
+    }
+
+    /// <summary>
+    /// <see cref="TryCopySince"/>'s partner (2026-12-26): every line before <paramref name="place"/>, blank ones too, for what stands above
+    /// the welcome splash. False when they can't be copied, or the place is gone or inside an open
+    /// line; true with a null <paramref name="copied"/> when nothing is before it.
+    /// </summary>
+    public bool TryCopyBefore(Place place, int width, out Copied? copied)
+    {
+        copied = null;
+        Layout(width);
+        int end = place.Lines - _frontDropped;
+        if (!Holds(place, end) || place.Segments > 0 || place.Rows > 0)
+        {
+            return false;
+        }
+
+        if (end == 0)
+        {
+            return true;
+        }
+
+        copied = Copy(0, end, default);
+        return copied is not null;
+    }
+
+    /// <summary>Whether the store still holds <paramref name="place"/>, its line now at <paramref name="at"/> (one past the last line for a place at the end).</summary>
+    private bool Holds(Place place, int at)
+    {
+        if (at < 0 || at > _lines.Count || (at < _lines.Count ? place.Segments > _lines[at].Segments.Count : place.Segments > 0))
+        {
+            return false;
         }
 
         // A merge since that took in the mark's line, or ran at or before it, moved or replaced it (2026-10-30, review F27): gone, as a
         // dropped mark is. One wholly after it leaves it be.
-        int anchorAt = mark.AnchorAt - _frontDropped;
-        if (mark.Anchor is not null && (anchorAt < 0 || anchorAt >= _lines.Count || !ReferenceEquals(_lines[anchorAt], mark.Anchor)))
-        {
-            return null;
-        }
+        int anchorAt = place.AnchorAt - _frontDropped;
+        return place.Anchor is null || (anchorAt >= 0 && anchorAt < _lines.Count && ReferenceEquals(_lines[anchorAt], place.Anchor));
+    }
 
+    /// <summary>Lines <paramref name="first"/> up to <paramref name="end"/> as the writes that put them back, the first from <paramref name="mark"/> on when it sits inside it; null when one can't be copied (<see cref="Since"/>).</summary>
+    private Copied? Copy(int first, int end, Place mark)
+    {
         var chunks = new List<Chunk>();
         int rows = 0;
-        for (int i = first; i < _lines.Count; i++)
+        bool marks = false;
+        for (int i = first; i < end; i++)
         {
             var line = _lines[i];
             bool joined = i == first && (mark.Segments > 0 || mark.Rows > 0);
+            marks |= line.RowCopy is not null || line.RowAction is not null || line.CopyText is not null;
             // A narrowed text line is copied with the width it was written at (2026-10-30, review F26: refusing it skipped the splash's
             // refit after any narrowing at startup): put back at that width, it goes the narrower path on the screen and in the store.
             if (line.Group is not null || line.Fold is not null || (!joined && line.Pictures is not null)
@@ -959,8 +1025,16 @@ public sealed class Scrollback
             }
 
             var segments = new List<Segment>();
+            int born = line.BornWidth;
             if (line.Parts is { } parts)
             {
+                // As the store shows it at this width (2026-12-26, Since): the rows rendered there, when they are kept.
+                if (born != _width && line.Reflow is { Cached: { } rendered } source && source.CachedWidth == _width)
+                {
+                    parts = rendered;
+                    born = _width;
+                }
+
                 foreach (var part in parts)
                 {
                     segments.AddRange(part);
@@ -976,17 +1050,18 @@ public sealed class Scrollback
                 }
             }
 
-            chunks.Add(new Chunk(segments, line.Reflow?.Renderable, line.BornWidth));
+            chunks.Add(new Chunk(segments, line.Reflow?.Renderable, born));
             rows += joined ? line.Rows - mark.Rows : line.Rows;
         }
 
-        // Nothing to see (the break that closed a picture's open row, a blank line): nothing worth drawing the picture again for.
-        bool visible = chunks.Any(chunk => Shows(chunk.Segments));
         var open = _lines[first];
         bool joins = mark.Segments > 0 || mark.Rows > 0;
-        return visible
-            ? new Copied(chunks, Math.Max(0, rows)) { Head = joins ? [.. open.Segments.Take(mark.Segments)] : [], HeadBorn = open.BornWidth }
-            : null;
+        return new Copied(chunks, Math.Max(0, rows))
+        {
+            Head = joins ? [.. open.Segments.Take(mark.Segments)] : [],
+            HeadBorn = open.BornWidth,
+            LosesMarks = marks,
+        };
     }
 
     /// <summary>Whether <paramref name="segments"/> show any text: not line breaks, not white space alone.</summary>

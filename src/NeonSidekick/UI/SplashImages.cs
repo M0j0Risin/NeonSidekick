@@ -178,6 +178,14 @@ public static class SplashImages
         }, directory);
     }
 
+    /// <summary><c>Splash fitted to a 120 × 40 window.</c>: the Debug line of a resize the picture on show was fitted to (2026-12-26). Pinned.</summary>
+    public static string FittedLogLine(int width, int height) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Splash fitted to a {width} × {height} window.");
+
+    /// <summary><c>Splash left as it is in a 120 × 40 window.</c>: the Debug line of a resize it was not fitted to (no row for it, a turn, lines that can't be copied; 2026-12-26). Pinned.</summary>
+    public static string LeftLogLine(int width, int height) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Splash left as it is in a {width} × {height} window.");
+
     /// <summary><c>Splash: 3 pictures from D:\…\profiles\neon\splash</c> — the Debug line when the profile's folder stands in for the embedded set. Pinned.</summary>
     public static string FolderLogLine(int count, string directory)
     {

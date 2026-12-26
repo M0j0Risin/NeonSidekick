@@ -2801,6 +2801,85 @@ public partial class ScreenPaneTests : IDisposable
         Assert.Equal("plain", rows[^1]);
     }
 
+    // ── The welcome splash fitted again on a resize (2026-12-26) ────────────
+
+    /// <summary>A drag is told once, when the size holds; one a draw took ahead of the tick is told too; a batch or an overlay holds it back.</summary>
+    [Fact]
+    public void WindowSettled_IsToldOnce_WhenTheSizeHolds_AndNothingHoldsThePane()
+    {
+        using var pane = Pane();
+        int told = 0;
+        pane.WindowSettled = () => told++;
+        pane.Open();
+        pane.Show();
+        _time.Advance(ScreenPane.Tick * 3);
+        Assert.Equal(0, told);
+
+        for (int width = 39; width >= 35; width--)
+        {
+            _console.Profile.Width = width;
+            _time.Advance(ScreenPane.Tick);
+        }
+
+        Assert.Equal(0, told);   // the drag still moves
+        _time.Advance(ScreenPane.Tick * 5);
+        Assert.Equal(1, told);
+
+        _console.Profile.Width = 30;
+        pane.Clear(home: true);   // built at the new size before any tick saw it
+        pane.Show();
+        _time.Advance(ScreenPane.Tick * 3);
+        Assert.Equal(2, told);
+
+        _console.Profile.Width = 32;
+        using (pane.Batch())
+        {
+            _time.Advance(ScreenPane.Tick * 3);
+            Assert.Equal(2, told);
+        }
+
+        _time.Advance(ScreenPane.Tick);
+        Assert.Equal(3, told);
+    }
+
+    /// <summary>The splash's blank rows hold no picture, the rows under them do, and its last row is ended: the next line is its own.</summary>
+    [Fact]
+    public void ACenteredPicture_WithRowsAbove_TagsOnlyItsOwn_AndEndsItsLastRow()
+    {
+        var store = new Scrollback();
+        var picture = new CenteredPicture(new ImageThumbnail(4, 4, Enumerable.Repeat(Color.Red, 16).ToArray()), 9, above: 2, closed: true);
+        var segments = ((IRenderable)picture).Render(RenderOptions.Create(_console, _console.Profile.Capabilities), 40).ToList();
+        store.Append(segments, 40, member: false, picture.Spans);
+        int rows = store.Rows(40).Count;
+        Assert.False(store.LastLineOpen);
+        Assert.Equal(rows, picture.Spans.Count);
+        Assert.Equal([null, null], new[] { store.PictureAt(0, 20), store.PictureAt(1, 20) });
+        Assert.All(Enumerable.Range(2, rows - 2), row => Assert.Equal(9, store.PictureAt(row, 20)));
+    }
+
+    /// <summary>The lines around a picture are copied apart; one with a copy of its own (the shell doctor's) refuses, as it would lose it.</summary>
+    [Fact]
+    public void TryCopyAround_CopiesBothSides_AndRefusesALineWithItsOwnCopy()
+    {
+        using var pane = Pane();
+        pane.Open();
+        pane.Show();
+        pane.Write(new Markup("above" + Environment.NewLine));
+        var start = pane.StoreMark;
+        pane.WritePictures(new CenteredPicture(new ImageThumbnail(4, 4, Enumerable.Repeat(Color.Red, 16).ToArray()), 9, above: 1, closed: true));
+        var end = pane.StoreMark;
+        Assert.True(pane.TryCopyAround(start, end, out var above, out var under));
+        Assert.Equal(1, above!.Rows);
+        Assert.Null(under);
+
+        pane.Write(new Markup("under" + Environment.NewLine));
+        Assert.True(pane.TryCopyAround(start, end, out _, out under));
+        Assert.Equal(1, under!.Rows);
+        pane.MarkLastLineRowCopy("under");
+        Assert.False(pane.TryCopyAround(start, end, out _, out _));
+        Assert.False(pane.TryCopyAround(end, end, out _, out _));   // a picture above
+    }
+
     // ── The review of 2026-10-30 ────────────────────────────────────────────
 
     /// <summary>

@@ -306,6 +306,13 @@ public sealed class KeySource : IAnsiConsoleInput
     public Action? LearnCancel { get; set; }
 
     /// <summary>
+    /// A posted <see cref="InputEvent.Resize"/> read with no overlay open (2026-12-26, the welcome splash fitted again to a resized window):
+    /// run on the reading task, then the event is dropped as ever. Set around the idle line's read alone, so it never runs inside a
+    /// Spectre prompt. Never throws (<see cref="RunHook"/>). Null (the default): dropped.
+    /// </summary>
+    public Action? IdleResize { get; set; }
+
+    /// <summary>
     /// The emoji picker over a reply (2026-12-05, the user's ask): run in a phase when the live row's ☺ is clicked or Ctrl+J pressed
     /// (<see cref="EditOutcome.EmojiPick"/>), the reply streaming on under it; the pick (null: none) lands at the live draft's cursor.
     /// The screen picks the token it closes on. Null (the default, headless): the click and the key do nothing under a reply.
@@ -349,6 +356,13 @@ public sealed class KeySource : IAnsiConsoleInput
             return false;
         }
 
+        RunHook(hook, name);
+        return true;
+    }
+
+    /// <summary>A hook run on the reading task: one that throws is a Debug line, never the read's end.</summary>
+    private static void RunHook(Action hook, string name)
+    {
         try
         {
             hook();
@@ -357,8 +371,6 @@ public sealed class KeySource : IAnsiConsoleInput
         {
             DiagnosticLog.Debug("Keys", "The " + name + " failed: " + ex.Message);
         }
-
-        return true;
     }
 
     /// <summary>
@@ -606,6 +618,11 @@ public sealed class KeySource : IAnsiConsoleInput
 
             if (e is InputEvent.Resize && Mirror?.OverlayOpen != true)
             {
+                if (IdleResize is { } resized)
+                {
+                    RunHook(resized, "idle resize");
+                }
+
                 continue;   // a resize for an overlay that closed meanwhile (2026-11-02, review P7-3): the chat line never sees one
             }
 

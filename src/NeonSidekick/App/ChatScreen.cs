@@ -844,6 +844,13 @@ internal sealed partial class ChatScreen
     // them (SplashArea).
     private Scrollback.Place? _splashMark;
 
+    // What fits the picture on show again to a resized window (2026-12-26, the user's ask): the picture as loaded and its id, so a resize
+    // registers no second copy and reads nothing from disk; the place in the store its blank rows start at; the window it was fitted to, or
+    // last looked at and left alone. Null for the robot and once the splash is gone (ForgetSplash).
+    private SplashPicture? _splashPicture;
+
+    private sealed record SplashPicture(ImageAttachment Image, int Id, Scrollback.Place Start, (int Width, int Height) Window);
+
     /// <summary>
     /// The Web UI's entry for the splash drawn last (later on 2026-10-14): a cycle or a refit takes it out once the new one is in, so the page
     /// shows one splash, not every one walked past (<see cref="ReplaceSplashEntry"/>).
@@ -1301,6 +1308,9 @@ internal sealed partial class ChatScreen
 
     /// <summary>Whether the welcome splash's robot is on the pane (2026-10-20; tests).</summary>
     public bool RobotSplashStanding => _pane.HasCompanion;
+
+    /// <summary>The transcript as the pane lays it out now, and the picture on show in the splash by its id (2026-12-26; tests).</summary>
+    internal (IReadOnlyList<SegmentLine> Rows, int? SplashId) SplashForTests => (_pane.TranscriptRows(), _splashPicture?.Id);
 
     // The console input's mouse hooks (WindowsConsoleInput.Capture / HoldWheel; null without a real console).
     private readonly Action<bool>? _mouse;
@@ -1951,6 +1961,14 @@ internal sealed partial class ChatScreen
         _keys.TakeRowWork = TakeRowWork;   // a window's attach or ComfyUI input under a reply, onto the live row (2026-12-07)
         // A resize with an overlay open (2026-11-02, review P7-3): the pane's reader lays it out again with no key.
         _pane.OverlayResized = () => _keys.Post(new InputEvent.Resize());
+        // A resize over the welcome splash (2026-12-26): the idle read wakes and fits the picture again (IdleResize, set around that read).
+        _pane.WindowSettled = () =>
+        {
+            if (Volatile.Read(ref _splashPicture) is not null)
+            {
+                _keys.Post(new InputEvent.Resize());
+            }
+        };
         _pane.ChordInPlace = ChordInPlace;
         // Ctrl+Alt+X (2026-10-01): the embedded model's kill switch, wherever the key is read.
         _keys.KillSwitch = KillSwitch;
@@ -14629,6 +14647,7 @@ internal sealed partial class ChatScreen
                     ThemeLines();
                 }
 
+                FitSplashToWindow();   // a resize during the connects or under a pane had no idle read to wake (2026-12-26)
                 DrainDiagnostics();
                 // The Web UI's notices (a sign-in, the server's start) and, as a backstop, its server as the settings now say (2026-10-14).
                 PrintWebNotices();
@@ -15348,6 +15367,7 @@ internal sealed partial class ChatScreen
 
         WakeHit? hit = null;
         InputResult result;
+        _keys.IdleResize = FitSplashToWindow;
         try
         {
             result = await _input.ReadAsync(
@@ -15381,6 +15401,7 @@ internal sealed partial class ChatScreen
         }
         finally
         {
+            _keys.IdleResize = null;
             Volatile.Write(ref _alertSignal, null);
             if (armed)
             {
@@ -15814,6 +15835,7 @@ internal sealed partial class ChatScreen
         _splashFolder = null;
         _splashRobot = false;
         _splashMark = null;
+        Volatile.Write(ref _splashPicture, null);
         Volatile.Write(ref _splashDeleteArmedUntil, 0);
     }
 
@@ -15968,18 +15990,88 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        var box = SplashArea();
+        var window = SplashWindow();
+        var box = SplashArea(window);
         if (ImageThumbnail.Read(image, box.Columns, box.MaxRows) is not { } picture)
         {
             return;
         }
 
-        _splashFeedSeq = _transcript.Picture(picture, RegisterPicture(image, sandbox: false), splash: true);
+        int id = RegisterPicture(image, sandbox: false);
+        var start = _pane.StoreMark;
+        _splashFeedSeq = _transcript.Picture(picture, id, splash: true, above: SplashRowsAbove(picture, box));
         _splashShown = true;
         _splashName = name;
         _splashCount = source.Names.Count;
         _splashFolder = source.Directory;
         _splashMark = _pane.StoreMark;
+        Volatile.Write(ref _splashPicture, new SplashPicture(image, id, start, window));
+    }
+
+    /// <summary>The window's size, for the splash: what it is fitted to, noted with it (<see cref="FitSplashToWindow"/>).</summary>
+    private (int Width, int Height) SplashWindow() => (_pane.Profile.Width, _pane.Profile.Height);
+
+    /// <summary>The blank rows over the picture (2026-12-26, the user's ask: the spare rows split above and below, never all under it), the odd one below.</summary>
+    private static int SplashRowsAbove(ImageThumbnail picture, ThumbnailBox box) => Math.Max(0, (box.MaxRows - (picture.Height + 1) / 2) / 2);
+
+    /// <summary>
+    /// The picture on show fitted again when the window is no longer the size it was fitted to (2026-12-26, the user's ask: a wider window left
+    /// it small, a narrower one cut its sides). Run at the idle loop's top and, once a resize settles (<see cref="ScreenPane.WindowSettled"/>),
+    /// by the idle read (<see cref="KeySource.IdleResize"/>). The same picture and id between the lines that stand above and under it, copied
+    /// from the store: a switch, a theme or an arrow key each leave other lines there, so none are made again. The Web UI's entry, the draft,
+    /// <c>/splash</c>'s forced walk and a waiting second Del stay. Left as it is, until the next size, when a copy would lose something
+    /// (<see cref="ScreenPane.TryCopyAround"/>), the conversation has a turn (a MIDI button's command leaves the splash up), or the lines
+    /// leave the picture no row. <see cref="RefitSplash"/> stays the startup's and the profile switch's.
+    /// </summary>
+    private void FitSplashToWindow()
+    {
+        var window = SplashWindow();
+        if (!_splashShown || _splashPicture is not { } shown || _splashMark is not { } mark || shown.Window == window)
+        {
+            return;
+        }
+
+        Volatile.Write(ref _splashPicture, shown with { Window = window });
+        if (_session.History.TurnCount > 0 || !_pane.TryCopyAround(shown.Start, mark, out var above, out var under)
+            || SplashFreeRows(window, (above?.RowsAt(window.Width) ?? 0) + (under?.RowsAt(window.Width) ?? 0)) < 1)
+        {
+            DiagnosticLog.Debug("Splash", SplashImages.LeftLogLine(window.Width, window.Height));
+            return;
+        }
+
+        using (_pane.Batch())
+        {
+            _pane.Clear(home: true);
+            if (above is not null)
+            {
+                _pane.Rewrite(above);
+            }
+
+            _splashReserve = under;
+            try
+            {
+                var box = SplashArea(window);
+                var start = _pane.StoreMark;
+                if (ImageThumbnail.Read(shown.Image, box.Columns, box.MaxRows) is { } picture)
+                {
+                    _transcript.Picture(picture, shown.Id, splash: true, above: SplashRowsAbove(picture, box), feed: false);
+                }
+
+                _splashMark = _pane.StoreMark;
+                Volatile.Write(ref _splashPicture, shown with { Start = start, Window = window });
+            }
+            finally
+            {
+                _splashReserve = null;
+            }
+
+            if (under is not null)
+            {
+                _pane.Rewrite(under);
+            }
+        }
+
+        DiagnosticLog.Debug("Splash", SplashImages.FittedLogLine(window.Width, window.Height));
     }
 
     /// <summary>
@@ -15987,14 +16079,24 @@ internal sealed partial class ChatScreen
     /// picture's, and the robot's block — and, while <see cref="RefitSplash"/> draws it again, the rows of the lines it
     /// puts back under it.
     /// </summary>
-    private ThumbnailBox SplashArea()
+    private ThumbnailBox SplashArea((int Width, int Height) window)
     {
         // The lines put back measured at the width the box is fitted at (2026-11-02, review P8-3: their rows at the width they were read at,
         // before the folder scan and the decode, reserved a resize's old rows: the picture too tall, the banner off the top).
-        int width = _pane.Profile.Width;
-        int reserve = _splashReserve?.RowsAt(width) ?? 0;
-        return ThumbnailSize.Fit(width, _pane.Profile.Height, _pane.FlowRow + reserve + ScreenPane.PaneRows + _pane.InputRows + _pane.ReservedBarRows);   // the Hints bar counted: the arrows' hint brings it (2026-10-14)
+        int reserve = _splashReserve?.RowsAt(window.Width) ?? 0;
+        return ThumbnailSize.Fit(window.Width, window.Height, _pane.FlowRow + reserve + SplashPaneRows());
     }
+
+    /// <summary>The rows a window of <paramref name="window"/> leaves the picture over <paramref name="lines"/> rows of transcript: <see cref="SplashArea"/>'s sum before its floor of one.</summary>
+    private int SplashFreeRows((int Width, int Height) window, int lines) => window.Height - lines - SplashPaneRows() - 1;
+
+    /// <summary>
+    /// The pane's rows under the splash: the Hints bar counted, the arrows' hint brings it (2026-10-14), and the picture strip's while it holds
+    /// one (2026-12-26: a theme change before the first message redraws the splash over the strip a <c>/comfy imagine</c> left; the rows are the
+    /// last draw's, so a strip a profile switch just emptied counts none).
+    /// </summary>
+    private int SplashPaneRows() =>
+        ScreenPane.PaneRows + _pane.InputRows + _pane.ReservedBarRows + (PictureStripOffered() ? _pane.StripRows : 0);
 
     /// <summary>
     /// The robot splash (2026-10-20, the user's ask: <c>Welcome splash</c> <c>robot</c>, the AnimationTrials proof of concept moved in):
@@ -16020,6 +16122,7 @@ internal sealed partial class ChatScreen
         _splashCount = 0;
         _splashFolder = null;
         _splashMark = null;
+        Volatile.Write(ref _splashPicture, null);
     }
 
     /// <summary>
