@@ -52,7 +52,7 @@ On Windows or an Apple Silicon Mac, the app can run a model itself, privately, o
 
 ## Local servers
 
-Full support for common OpenAI-compatible LLM servers on your machine or network; add one by URL, or let the app scan for it.
+Full support for most OpenAI-compatible LLM servers on your machine or network; add one by URL, or let the app scan for it.
 
 - LM Studio
 - Ollama
