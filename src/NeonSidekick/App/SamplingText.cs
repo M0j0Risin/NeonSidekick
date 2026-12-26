@@ -14,8 +14,20 @@ public static class SamplingText
     /// <summary>The pane's title and the crumb of its edits. Pinned.</summary>
     public const string Label = "🎲 Sampling";
 
-    /// <summary>The <c>*</c> entry's tab title. Pinned.</summary>
-    public const string AnyModelTabTitle = "any model (*)";
+    /// <summary>The current model's tab title (2026-12-26, the user's ask: which tab is active wasn't plain when each was a model's id). Pinned.</summary>
+    public const string ThisModelTabTitle = "This model";
+
+    /// <summary>The <c>*</c> entry's tab title, <c>any model (*)</c> until 2026-12-26: the strip names roles, and nothing on it explained the star. Pinned.</summary>
+    public const string AnyModelTabTitle = "Any model";
+
+    /// <summary>The title of the tab listing the other models that hold something (2026-12-26, the user's pick: in a list, not a tab each). Pinned.</summary>
+    public static string OthersTabTitle(int count) => $"Other models ({count})";
+
+    /// <summary>
+    /// The key as a notice or a question names it (2026-12-26): a model's id, or <c>the Any model tab</c> for <c>*</c>. Never plain "any model":
+    /// "Clear every sampling override for any model?" reads as all of them. A name already made stays as it is. Pinned.
+    /// </summary>
+    public static string KeyName(string key) => key == LlmSampling.AnyModel ? "the " + AnyModelTabTitle + " tab" : key;
 
     /// <summary>A field no layer sets: the server's own default stands. Pinned.</summary>
     public const string ServerDefault = "(server default)";
@@ -32,11 +44,26 @@ public static class SamplingText
     /// <summary>The hint of the pane, which edits every row by typing. Pinned.</summary>
     public const string Keys = "Enter = edit · Space = on/off · blank = server default · ←/→ = tabs · Esc = close";   // ←/→ walk the sub-tabs too since 2026-12-07, as /settings' hint says
 
+    /// <summary>The hint of the <see cref="OthersTabTitle"/> tab (2026-12-26). Pinned.</summary>
+    public const string OthersKeys = "Enter = open · Space = on/off · Del = clear · ←/→ = tabs · Esc = close";
+
+    /// <summary>The hint of another model's own page (2026-12-26): <see cref="Keys"/>, going back to the list. Pinned.</summary>
+    public const string ModelKeys = "Enter = edit · Space = on/off · blank = server default · ←/→ = tabs · Esc = back";
+
     /// <summary>The toggle row of an on tab (2026-11-27, the off switch), above the clear row. Pinned.</summary>
     public const string TurnOffRowName = "Turn this tab off";
 
     /// <summary>The toggle row of an off tab. Pinned.</summary>
     public const string TurnOnRowName = "Turn this tab on";
+
+    /// <summary>The toggle row on another model's own page (2026-12-26), whose tabs are the sets: "this tab" would read as one of them. Pinned.</summary>
+    public const string TurnModelOffRowName = "Turn this model off";
+
+    /// <summary>See <see cref="TurnModelOffRowName"/>. Pinned.</summary>
+    public const string TurnModelOnRowName = "Turn this model on";
+
+    /// <summary>The clear row on another model's own page, on Both (2026-12-26): the whole entry. Pinned.</summary>
+    public const string ClearModelRowName = "Clear all for this model";
 
     /// <summary>An off tab's title ends with this, and so does its key in <see cref="Summary"/>. Pinned.</summary>
     public const string OffMark = " (off)";
@@ -50,10 +77,10 @@ public static class SamplingText
         : "Off: this model gets the server's own defaults; your values are kept.";
 
     /// <summary>The status line after a tab is switched off. Pinned.</summary>
-    public static string OffNotice(string key) => $"{NoticeGlyphs.Llm}Sampling: {key} off";
+    public static string OffNotice(string key) => $"{NoticeGlyphs.Llm}Sampling: {KeyName(key)} off";
 
     /// <summary>The status line after a tab is switched back on. Pinned.</summary>
-    public static string OnNotice(string key) => $"{NoticeGlyphs.Llm}Sampling: {key} on";
+    public static string OnNotice(string key) => $"{NoticeGlyphs.Llm}Sampling: {KeyName(key)} on";
 
     /// <summary><c>/sampling off</c>: the connected model's tab off (2026-11-27). Pinned.</summary>
     public const string OffWord = "off";
@@ -76,24 +103,76 @@ public static class SamplingText
     /// <summary>The caption while Gemini's own API is the server (2026-12-11): its client sends none of these. Pinned.</summary>
     public const string GeminiCaption = "Google Gemini ignores sampling; these apply to local servers.";
 
-    /// <summary>The all-models tab's caption while OpenRouter is the server (2026-12-11): only a model's own tab is sent there. Pinned.</summary>
-    public const string OpenRouterAnyCaption = "OpenRouter takes only a model's own tab; this one isn't sent there.";
+    /// <summary>The caption while the Claude Code server is the server (2026-12-26): <c>claude</c> takes none of these, and the pane never said so. Pinned.</summary>
+    public const string ClaudeCodeCaption = "Claude Code ignores sampling; these apply to local servers.";
+
+    /// <summary>The <see cref="AnyModelTabTitle"/> tab's caption while OpenRouter is the server (2026-12-11): only a model's own values are sent there. Pinned.</summary>
+    public const string OpenRouterAnyCaption = "OpenRouter takes only This model's values; these aren't sent there.";
+
+    /// <summary>The <see cref="AnyModelTabTitle"/> tab's caption (2026-12-26). Pinned.</summary>
+    public const string AnyModelCaption = "Fills in what a model's own tab leaves blank.";
+
+    /// <summary>The <see cref="OthersTabTitle"/> tab's caption, whatever the server (2026-12-26). Pinned.</summary>
+    public const string OthersCaption = "Saved for other models; each applies when you switch to it.";
+
+    /// <summary>
+    /// What leads the <see cref="ThisModelTabTitle"/> tab's caption (2026-12-26): the whole id. Not "connected": the session keeps its model while
+    /// the server doesn't answer. Pinned.
+    /// </summary>
+    public static string CurrentModel(string id) => $"{id}, the current model.";
+
+    /// <summary>What leads the caption of another model's own page (2026-12-26). Pinned.</summary>
+    public static string NotCurrentModel(string id) => $"{id}, not the current model; applies when you switch to it.";
 
     /// <summary>The label column: the longest row name plus two cells.</summary>
     public static readonly int LabelWidth = SamplingField.All.Select(f => f.Wire.Length).Append(ExtraRowName.Length).Max() + 2;
 
-    /// <summary>A tab's title: the model id, or <see cref="AnyModelTabTitle"/> for <c>*</c>; a long id cut to 32 cells with an ellipsis.</summary>
-    public static string TabTitle(string key) =>
-        key == LlmSampling.AnyModel ? AnyModelTabTitle : key.Length <= 32 ? key : key[..31] + "…";
+    /// <summary>The title of another model's own page (2026-12-26): the pane's, then the id, a long one cut to 32 cells with an ellipsis. Pinned.</summary>
+    public static string ModelTitle(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return Label + " › " + (key.Length <= 32 ? key : key[..31] + "…");
+    }
+
+    /// <summary>A part's heading in the plain lines (2026-12-26): <c>This model: qwen3-8b</c>, <c>Any model</c>, <c>Other model: gemma</c>. Pinned.</summary>
+    internal static string LinesHeading(SamplingMenu.SamplingTab role, string key) => role switch
+    {
+        SamplingMenu.SamplingTab.This => ThisModelTabTitle + ": " + key,
+        SamplingMenu.SamplingTab.Any => AnyModelTabTitle,
+        _ => "Other model: " + key,
+    };
+
+    /// <summary>
+    /// What an entry holds, for its row on the <see cref="OthersTabTitle"/> tab (2026-12-26): Both's fields, then each mode set's under its name,
+    /// <c>top_k 20 · Thinking: temperature 1</c>, an extra body's by name alone, as <see cref="LlmSampling.Describe"/> says them. Empty for an entry
+    /// that is only off. Pinned.
+    /// </summary>
+    public static string EntryWords(LlmSamplingEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var sets = new List<string>();
+        foreach (var mode in SubModes)
+        {
+            var set = entry.Set(mode);
+            var parts = SamplingField.All.Where(f => f.Get(set) is not null).Select(f => f.Wire + " " + SamplingField.Format(f.Get(set)!.Value))
+                .Concat(set?.Extra?.Keys.Order(StringComparer.Ordinal) ?? Enumerable.Empty<string>()).ToList();
+            if (parts.Count > 0)
+            {
+                sets.Add((mode == SamplingMode.Both ? "" : SubTitle(mode) + ": ") + string.Join(LlmSampling.DescribeSeparator, parts));
+            }
+        }
+
+        return string.Join(LlmSampling.DescribeSeparator, sets);
+    }
 
     /// <summary>
     /// What a named field's row shows for <paramref name="key"/>'s tab: its own value; else, on a model's tab, the
-    /// <c>*</c> value it inherits (<c>0.7 (from *)</c>); else, on the connected model's tab, what the server said it
+    /// <c>*</c> value it inherits (<c>0.7 (from Any model)</c>, <see cref="FromAny"/>); else, on the connected model's tab, what the server said it
     /// applies (<paramref name="server"/>, 2026-09-28: <see cref="ServerValue"/>); else <see cref="ServerDefault"/>.
     /// Since 2026-12-07 (the user's asks: sampling by <c>/reasoning</c>) on the sub-tab <paramref name="sub"/>: its own set's value, else
     /// what would be sent in that mode (on Both, the mode in force, <paramref name="inForce"/>) with where it comes from, in
     /// <see cref="LlmSampling.Resolve(AppSettingsData, string?, bool)"/>'s order: the mode set (<c>(from Thinking)</c>, on Both), Both (<see cref="FromBoth"/>, on a mode sub-tab),
-    /// <c>*</c>'s mode set and Both (<c>(from *)</c>), the card's (<see cref="FromCard"/>, <paramref name="card"/>), the server's.
+    /// <c>*</c>'s mode set and Both (<see cref="FromAny"/>), the card's (<see cref="FromCard"/>, <paramref name="card"/>), the server's.
     /// </summary>
     public static string FieldValue(SamplingField field, LlmSamplingEntry? entry, LlmSamplingEntry? any, bool anyTab, ServerSampling? server = null,
         SamplingMode sub = SamplingMode.Both, SamplingMode inForce = SamplingMode.Thinking, SamplingCard? card = null)
@@ -117,7 +196,7 @@ public static class SamplingText
 
         if (!anyTab && (field.Get(any?.Set(mode)) ?? field.Get(any)) is { } inherited)
         {
-            return SamplingField.Format(inherited) + " (from *)";
+            return SamplingField.Format(inherited) + " " + FromAny;
         }
 
         if (field.Get(card?.For(mode)) is { } carded)
@@ -127,6 +206,9 @@ public static class SamplingText
 
         return server?.Value(field.Key) is { } reported ? ServerValue(reported) : ServerDefault;
     }
+
+    /// <summary>A value a model's tab takes from the <c>*</c> entry: <c>(from *)</c> until 2026-12-26, when the strip stopped explaining the star. Pinned.</summary>
+    public const string FromAny = "(from " + AnyModelTabTitle + ")";
 
     /// <summary>A value a mode sub-tab takes from Both (2026-12-07). Pinned.</summary>
     public const string FromBoth = "(from Both)";
@@ -148,12 +230,15 @@ public static class SamplingText
         _ => "Both",
     };
 
+    /// <summary>What the mode in use wears on the strip (2026-12-26): the reasoning glyph before it read as a level, not as "active". Pinned.</summary>
+    public const string InUseMark = " ● in use";
+
     /// <summary>
-    /// A sub-tab's title on the strip: the mode in force wears the reasoning glyph (<c>Thinking ◔</c>, <c>No thinking ○</c>;
-    /// <see cref="ReasoningLevel.Glyph"/>). Pinned.
+    /// A sub-tab's title on the strip: <c>Thinking ● in use</c> for the mode in force (<see cref="InUseMark"/>), while the tab's values are sent
+    /// (<paramref name="sent"/>). Pinned.
     /// </summary>
-    public static string SubTitleShown(SamplingMode mode, SamplingMode inForce, string reasoning) =>
-        mode == inForce && mode != SamplingMode.Both ? SubTitle(mode) + " " + ReasoningLevel.Glyph(mode == SamplingMode.NoThinking ? "none" : reasoning) : SubTitle(mode);
+    public static string SubTitleShown(SamplingMode mode, SamplingMode inForce, bool sent) =>
+        sent && mode == inForce && mode != SamplingMode.Both ? SubTitle(mode) + InUseMark : SubTitle(mode);
 
     /// <summary>
     /// The card part of a model tab's caption (2026-12-07), ahead of <see cref="SourceCaption"/>: <c>Card: Qwen3.8, thinking in use.</c>,
@@ -168,11 +253,21 @@ public static class SamplingText
             : $"Card: {card.Name}, {SamplingModes.Words(inForce)} in use.";
     }
 
-    /// <summary>The key as a notice names a set (2026-12-07): <c>qwen3-8b (thinking)</c>, or the key alone for Both.</summary>
-    public static string Named(string key, SamplingMode sub) => sub == SamplingMode.Both ? key : $"{key} ({SamplingModes.Words(sub)})";
+    /// <summary>
+    /// The card part of another model's caption (2026-12-26): <c>Card: Qwen3.</c>, or <c>Card: Qwen3, off in Settings.</c>; never "in use", nor what the
+    /// connected server takes, which is the current model's. Pinned.
+    /// </summary>
+    public static string OtherCardCaption(SamplingCard card, bool on)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        return on ? $"Card: {card.Name}." : $"Card: {card.Name}, off in Settings.";
+    }
 
-    /// <summary>The clear row on a mode sub-tab (2026-12-07): <c>Clear all on Thinking</c>; Both keeps <see cref="ClearRowName"/>. Pinned.</summary>
-    public static string ClearRowNameFor(SamplingMode sub) => sub == SamplingMode.Both ? ClearRowName : "Clear all on " + SubTitle(sub);
+    /// <summary>The key as a notice names a set (2026-12-07): <c>qwen3-8b (thinking)</c>, or the key alone for Both.</summary>
+    public static string Named(string key, SamplingMode sub) => sub == SamplingMode.Both ? KeyName(key) : $"{KeyName(key)} ({SamplingModes.Words(sub)})";
+
+    /// <summary>The clear row on a mode sub-tab (2026-12-07): <c>Clear all on Thinking</c>; Both keeps <see cref="ClearRowName"/>, or <see cref="ClearModelRowName"/> on another model's page. Pinned.</summary>
+    public static string ClearRowNameFor(SamplingMode sub, bool ownPage = false) => sub == SamplingMode.Both ? ownPage ? ClearModelRowName : ClearRowName : "Clear all on " + SubTitle(sub);
 
     /// <summary>
     /// The row that copies the card's values into the model's sets (2026-12-07), under the rule before the toggle row, on a model tab with
@@ -204,14 +299,14 @@ public static class SamplingText
     public static string CardAppliedNotice(string key, string source, IReadOnlyList<string> replaced)
     {
         ArgumentNullException.ThrowIfNull(replaced);
-        return $"{NoticeGlyphs.Llm}Sampling for {key}: {source} values set" + (replaced.Count > 0 ? "; replaced " + string.Join(", ", replaced) : "");
+        return $"{NoticeGlyphs.Llm}Sampling for {KeyName(key)}: {source} values set" + (replaced.Count > 0 ? "; replaced " + string.Join(", ", replaced) : "");
     }
 
     /// <summary><c>/sampling card</c> for a model the card table doesn't know (2026-12-07). Pinned.</summary>
     public static string NoCardError(string model) => $"No built-in card knows {model}; set its values on /sampling.";
 
     /// <summary>The yes/no before Both is cleared while the entry also holds mode sets (2026-12-07): they go with it. Pinned.</summary>
-    public static string ClearWithSetsQuestion(string key) => $"Clear every sampling override for {key}, its Thinking and No thinking sets too?";
+    public static string ClearWithSetsQuestion(string key) => $"Clear every sampling override for {KeyName(key)}, its Thinking and No thinking sets too?";
 
     /// <summary>The mode words <c>/sampling</c> takes first (2026-12-07): <c>thinking</c>, <c>nothinking</c>. Pinned.</summary>
     public const string ThinkingWord = "thinking";
@@ -273,12 +368,12 @@ public static class SamplingText
         return entry?.Set(sub)?.Extra is { Count: > 0 } own ? ExtraJson(own) + (inForceSet is null ? "" : LlmSampling.DescribeSeparator + inForceSet)
             : inForceSet is not null ? inForceSet
             : sub != SamplingMode.Both && entry?.Extra is { Count: > 0 } both ? ExtraJson(both) + " " + FromBoth
-            : !anyTab && (any?.Set(sub == SamplingMode.Both ? inForce : sub)?.Extra is { Count: > 0 } anySet ? anySet : any?.Extra) is { Count: > 0 } inherited ? ExtraJson(inherited) + " (from *)"
+            : !anyTab && (any?.Set(sub == SamplingMode.Both ? inForce : sub)?.Extra is { Count: > 0 } anySet ? anySet : any?.Extra) is { Count: > 0 } inherited ? ExtraJson(inherited) + " " + FromAny
             : "(none)";
     }
 
     /// <summary>
-    /// The <c>Common › Sampling</c> settings row: the keys that have an entry (<c>*</c> first), an off one marked <see cref="OffMark"/>
+    /// The <c>Common › Sampling</c> settings row: the keys that have an entry (<see cref="AnyModelTabTitle"/> first, for <c>*</c>), an off one marked <see cref="OffMark"/>
     /// (2026-11-27), or <see cref="ServerDefaults"/>. Pinned.
     /// </summary>
     public static string Summary(Dictionary<string, LlmSamplingEntry>? map)
@@ -290,20 +385,20 @@ public static class SamplingText
         }
 
         return string.Join(", ", keys.OrderBy(p => p.Key == LlmSampling.AnyModel ? 0 : 1).ThenBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
-            .Select(p => p.Key + (p.Value.Off ? OffMark : "")));
+            .Select(p => (p.Key == LlmSampling.AnyModel ? AnyModelTabTitle : p.Key) + (p.Value.Off ? OffMark : "")));
     }
 
     /// <summary>The status line after a save: <c>🖥️ Sampling for qwen3-8b: temperature 0.6</c>. Pinned.</summary>
-    public static string SavedNotice(string key, string name, string value) => $"{NoticeGlyphs.Llm}Sampling for {key}: {name} {value}";
+    public static string SavedNotice(string key, string name, string value) => $"{NoticeGlyphs.Llm}Sampling for {KeyName(key)}: {name} {value}";
 
     /// <summary>The status line after a field is cleared. Pinned.</summary>
-    public static string ClearedNotice(string key, string name) => $"{NoticeGlyphs.Llm}Sampling for {key}: {name} back to the server's default";
+    public static string ClearedNotice(string key, string name) => $"{NoticeGlyphs.Llm}Sampling for {KeyName(key)}: {name} back to the server's default";
 
     /// <summary>The status line after a whole tab is cleared. Pinned.</summary>
-    public static string ClearedAllNotice(string key) => $"{NoticeGlyphs.Llm}Sampling for {key}: every override cleared";
+    public static string ClearedAllNotice(string key) => $"{NoticeGlyphs.Llm}Sampling for {KeyName(key)}: every override cleared";
 
     /// <summary>The yes/no before a tab is cleared. Pinned.</summary>
-    public static string ClearQuestion(string key) => $"Clear every sampling override for {key}?";
+    public static string ClearQuestion(string key) => $"Clear every sampling override for {KeyName(key)}?";
 
     /// <summary>The refusal of a value out of range, the saved one kept. Pinned.</summary>
     public static string RangeError(SamplingField field, string keeping)
@@ -316,7 +411,7 @@ public static class SamplingText
     public static string ExtraError(string problem, string keeping) => $"The {ExtraRowName} {problem}; keeping {keeping}.";
 
     /// <summary>What <c>/sampling</c> with arguments answers when nothing is connected to set them for. Pinned.</summary>
-    public const string NoModelError = "No model is connected, so there is nothing to set; use /sampling alone to edit any model (*).";
+    public const string NoModelError = "No model is connected, so there is nothing to set; use /sampling alone to edit the " + AnyModelTabTitle + " tab.";
 
     /// <summary>What <c>/sampling</c> answers to arguments it cannot read. Pinned.</summary>
     public static readonly string UsageError =

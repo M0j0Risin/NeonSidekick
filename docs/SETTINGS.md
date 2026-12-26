@@ -259,7 +259,7 @@ Your own LLM containers (vLLM, SGLang, anything serving an OpenAI-compatible API
 
 #### Common
 
-What every local server reads: the embedded model, your endpoints and Docker containers. The Anthropic, OpenAI and Gemini APIs and Claude Code ignore them; OpenRouter takes only a model's own *Sampling* tab.
+What every local server reads: the embedded model, your endpoints and Docker containers. The Anthropic, OpenAI and Gemini APIs and Claude Code ignore them; OpenRouter takes only the *This model* values of `/sampling`.
 
 | Setting | What it does | Default |
 |---|---|---|
@@ -272,17 +272,20 @@ What every local server reads: the embedded model, your endpoints and Docker con
 
 Until you set something, sampling is left to the server and the model.
 
-* `/sampling` (or *Common › Sampling*) has a tab per model: the connected one, **any model (`*`)**, then each model you've set something for.
-* **Both · Thinking · No thinking:** each tab's sub-tabs. Thinking is used while the model thinks, No thinking while it doesn't, and Both in either. The mode in use wears the reasoning glyph.
+* `/sampling` (or *Common › Sampling*) has up to three tabs:
+  * **This model:** the current model's values, its name in the line under the tabs.
+  * **Any model:** fills in what a model's own tab leaves blank.
+  * **Other models:** the rest you've set something for, a row each. Enter opens one; its values apply when you switch to it.
+* **Both · Thinking · No thinking:** each model's three sets. Thinking is used while the model thinks, No thinking while it doesn't, and Both in either. The mode being sent now reads **● in use**.
 * **Each field** comes from the first of these that sets it, else isn't sent:
   1. the model's set for the mode in use
   2. the model's Both
-  3. `*`'s set for the mode
-  4. `*`'s Both
+  3. *Any model*'s set for the mode
+  4. *Any model*'s Both
   5. the model card's values for the mode, while *Common › Sampling cards* is on and the server is local (embedded, Docker or llama.cpp)
-* A blank row shows dim what would be sent and where from (`(from Both)`, `(from *)`, `(card)`). Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
+* A blank row shows dim what would be sent and where from (`(from Both)`, `(from Any model)`, `(card)`). Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
 * **Model cards:** Qwen3, Qwen3.5, Qwen3.6, Qwen3.8, Qwen4, Gemma 4 and Muse Glimmer are known. *apply card values* copies the card into Thinking and No thinking, asking first when it replaces yours.
-* **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults (no card either), an off `*` lends nothing, and your values are kept.
+* **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults (no card either), an off *Any model* lends nothing, and your values are kept.
 
 | Field | Accepts | Sent as | Servers that honor it |
 |---|---|---|---|
@@ -295,7 +298,7 @@ Until you set something, sampling is left to the server and the model.
 | repetition_penalty | above 0, up to 2 (1 is none) | `repetition_penalty` **and** `repeat_penalty` | vLLM and SGLang read the first, llama.cpp and LM Studio the second |
 | extra body | a JSON object | its fields, at the top level | whatever the server knows: `{"typical_p":0.9,"dry_multiplier":0.8,"seed":42}` |
 
-* **Server defaults** show dim on the connected model's tab (`0.8 (server)`) where the server reports them (llama.cpp, Ollama).
+* **Server defaults** show dim on *This model* (`0.8 (server)`) where the server reports them (llama.cpp, Ollama).
 * **The extra body** may not set fields the app writes (`model`, `messages`, `tools`…) or the named fields above.
 * **Without the pane:** `/sampling temperature 0.6`, `/sampling thinking top_k 20`, `/sampling top_k clear`, `/sampling extra {"seed":42}`, `/sampling card`, `/sampling clear`. `NEONSIDEKICK_LLM_SAMPLING` overrides every model for one run.
 * The Anthropic API, OpenAI API and Claude Code server are not affected.
@@ -377,7 +380,7 @@ OpenRouter as a `/server` choice: one key for many providers' models.
 **OpenRouter** is the **OpenRouter** row in `/server`, with the models that take tools; `openrouter/auto` first. `/model` shows each model's price and window, with buttons to narrow the list.
 * Every message is billed to the key's account; the key goes only to openrouter.ai. OpenRouter keeps no prompt or reply unless your account turns logging on; the model's provider gets the messages.
 * While private, only providers that keep no data are used. *Model › Reasoning* is sent as the reasoning effort.
-* *Common › Sampling* sends only the model's own `/sampling` tab, never the all-models one. `/usage`'s *Cost* row is the account's own figure.
+* *Common › Sampling* sends only `/sampling`'s *This model* values, never *Any model*'s. `/usage`'s *Cost* row is the account's own figure.
 
 ### Agents
 

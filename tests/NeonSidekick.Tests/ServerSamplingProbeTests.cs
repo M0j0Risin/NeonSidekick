@@ -260,19 +260,20 @@ public class ServerSamplingProbeTests
             ["*"] = new() { TopP = 0.9 },
         };
 
-        var lines = SamplingMenu.Lines(map, "mistral-7b", server).ToList();
+        var lines = SamplingMenu.Lines(map, new("mistral-7b", server)).ToList();
         int w = SamplingText.LabelWidth;
-        Assert.Equal("mistral-7b", lines[0]);
-        Assert.Equal("  " + SamplingText.SourceCaption(server), lines[1]);
+        string caption = "mistral-7b, the current model. " + SamplingText.SourceCaption(server);
+        Assert.Equal("This model: mistral-7b", lines[0]);
+        Assert.Equal("  " + caption, lines[1]);
         Assert.Equal("  " + "temperature".PadRight(w) + "0.6", lines[2]);            // its own wins
-        Assert.Equal("  " + "top_p".PadRight(w) + "0.9 (from *)", lines[3]);         // then *
+        Assert.Equal("  " + "top_p".PadRight(w) + "0.9 (from Any model)", lines[3]);   // then any model's
         Assert.Equal("  " + "top_k".PadRight(w) + "40 (server)", lines[4]);          // then the server
         int anyTab = lines.IndexOf(SamplingText.AnyModelTabTitle);
-        Assert.Equal("  " + "top_k".PadRight(w) + SamplingText.ServerDefault, lines[anyTab + 3]);   // * is no one model: no server values
+        Assert.Equal("  " + "top_k".PadRight(w) + SamplingText.ServerDefault, lines[anyTab + 4]);   // * is no one model: no server values
 
-        var page = SamplingMenu.Page(map, SamplingMenu.TabKeys(map, "mistral-7b"), 0, claudeApi: false, server);
-        Assert.Equal(SamplingText.SourceCaption(server), page.Tabs![0].Caption);
-        Assert.Null(page.Tabs[1].Caption);
+        var page = SamplingMenu.Page(map, new("mistral-7b", server));
+        Assert.Equal(caption, page.Tabs![0].Caption);
+        Assert.Equal(SamplingText.AnyModelCaption, page.Tabs[1].Caption);
         Assert.Contains("40 (server)", page.Rows[2]);
     }
 

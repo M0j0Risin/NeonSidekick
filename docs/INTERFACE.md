@@ -167,7 +167,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/usage` › Bench | ↑/↓ the grid's rows and the recent runs · Alt+R or ▷ run picks what `/bench` runs (every test, a group or one test) and runs it · Enter or Space on a test under About the tests opens or closes what it checks · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
 | *Shell › Isolation hosts* | Enter add or edit, or switch *Beyond this list* · Del remove (asks) · s **🛡️ set firewall rules** (while hosts are listed) · r **🛡️ remove firewall rules** (while there are any) · c **⧉ copy command** · Esc back; while it waits for the administrator prompt, Esc stops waiting |
 | Advisor list | Enter add or change · Space on/off · Del remove (asks) · Esc back |
-| `/sampling` | Enter edits · Space switches the tab off or on · ←/→ tabs · Esc closes |
+| `/sampling` | Enter edits · Space switches the tab off or on · ←/→ tabs · Esc closes. On *Other models*: Enter opens a model (Esc back), Space switches it, Del clears it (asks). |
 | `/update` | `i` install · `l` later · ↑/↓, PgUp/PgDn scroll · a double-click on the release link opens it · Esc is later. Typing finds nothing here. |
 | `/update`, with one under way | `c` cancel update · `k` keep · Esc keeps. Typing finds nothing here. |
 | `/update` or `/update rollback` checking, under a reply | Esc stops it. |

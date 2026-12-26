@@ -10,9 +10,9 @@ namespace NeonSidekick.App;
 /// The <c>/sampling</c> pane (2026-09-28, the user's ask: temperature, top_p, top_k, min_p, presence_penalty and
 /// repetition_penalty over the model's defaults, per model, with a free-form extra body — the user's calls): a tabbed
 /// <see cref="MenuPane"/> in the <see cref="ToolsMenu"/> shape over <see cref="AppSettingsData.LlmSampling"/>. The first tab
-/// is the connected model's (there even before it has an entry), then <see cref="SamplingText.AnyModelTabTitle"/> — the
-/// <c>*</c> entry every model without a value of its own falls back to — then every other model with an entry, A to Z. Each
-/// tab's rows are the seven fields (<see cref="SamplingField.All"/>), the extra body and <see cref="SamplingText.ClearRowName"/>;
+/// is the current model's (there even before it has an entry), then <see cref="SamplingText.AnyModelTabTitle"/> — the
+/// <c>*</c> entry every model without a value of its own falls back to — then the other models with an entry. Each
+/// value tab's rows are the seven fields (<see cref="SamplingField.All"/>), the extra body and <see cref="SamplingText.ClearRowName"/>;
 /// a field shows its own value, the one it inherits from <c>*</c>, or <see cref="SamplingText.ServerDefault"/>. Enter edits
 /// a row as typed text (blank clears it; a value out of range is refused, never clamped); the clear row asks first. An
 /// entry left empty is removed. Nothing reconnects: every save is read at the next turn, so the pane opens mid-turn too.
@@ -24,6 +24,10 @@ namespace NeonSidekick.App;
 /// mode sub-tab its set (<see cref="LlmSamplingEntry.Thinking"/>, <see cref="LlmSamplingEntry.NoThinking"/>). A blank row shows, dim,
 /// what would be sent and where it comes from (<see cref="SamplingText.FieldValue"/>); a model tab with a card has
 /// <see cref="SamplingText.ApplyCardRowName"/> over the toggle row.</para>
+///
+/// <para>Since 2026-12-26 (the user's ask: a tab per model ever set, all equal, said nothing about which one is active) the tabs are roles,
+/// <see cref="SamplingTab"/>, and the caption names the current model. The other models are rows of one tab (the user's pick, over hiding
+/// them), each opening its own page (<see cref="ModelPage"/>).</para>
 /// </summary>
 internal sealed class SamplingMenu
 {
@@ -98,12 +102,12 @@ internal sealed class SamplingMenu
         key != LlmSampling.AnyModel && SamplingCards.For(key) is not null;
 
     /// <summary>
-    /// What a page shows beyond the map (2026-12-07): the mode in force (<see cref="SamplingModes.For"/>), the <c>/reasoning</c> word for its
-    /// glyph, and whether the cards' values are sent (<c>Common › Sampling cards</c>).
+    /// What a page shows beyond the map (2026-12-07): the mode in force (<see cref="SamplingModes.For"/>) and whether the cards' values are
+    /// sent (<c>Common › Sampling cards</c>).
     /// </summary>
     /// <param name="Local">Whether the connected server takes the cards (2026-12-08, review fix #13: local servers only); false shows no card
     /// value and says why in the caption.</param>
-    public sealed record View(SamplingMode InForce, string Reasoning, bool Cards, bool Local = true)
+    public sealed record View(SamplingMode InForce, bool Cards, bool Local = true)
     {
         /// <summary>Whether a card's values are shown as sent: the setting on and a server that takes them.</summary>
         public bool CardsSent => Cards && Local;
@@ -112,11 +116,49 @@ internal sealed class SamplingMenu
         public static View Of(AppSettingsData effective, bool local = true, ReasoningChoices? choices = null)
         {
             ArgumentNullException.ThrowIfNull(effective);
-            return new View(SamplingModes.For(effective, choices), choices?.InForce(effective.LlmReasoning).Word ?? effective.LlmReasoning, effective.LlmSamplingCards, local);
+            return new View(SamplingModes.For(effective, choices), effective.LlmSamplingCards, local);
         }
 
         /// <summary>Thinking in force, no card shown: a page as it read before the cards, for the callers that pass none.</summary>
-        public static View Plain { get; } = new(SamplingMode.Thinking, "medium", false);
+        public static View Plain { get; } = new(SamplingMode.Thinking, false);
+    }
+
+    /// <summary>
+    /// The current model and what its server does with sampling (2026-12-26): what <see cref="SamplingTab.This"/> is about and what the tabs
+    /// may say is in use.
+    /// </summary>
+    /// <param name="Model">The session's model, or null while there is none.</param>
+    /// <param name="Server">What its server says it applies, or null.</param>
+    /// <param name="Ignored">The caption of a server that ignores sampling, or null: then nothing on the pane is in use.</param>
+    /// <param name="OwnOnly">Whether the server is sent the model's own values alone (OpenRouter: <see cref="LlmSampling.Resolve(AppSettingsData, string?, bool, bool, ReasoningChoices?)"/>'s <c>ownOnly</c>).</param>
+    public sealed record Current(string? Model, ServerSampling? Server = null, string? Ignored = null, bool OwnOnly = false)
+    {
+        /// <summary>The current model of <paramref name="endpoint"/>, by its address.</summary>
+        public static Current Of(LlmEndpoint? endpoint, ServerSampling? server)
+        {
+            var hosted = Llm.Hosted.HostedProviders.For(endpoint?.BaseUrl);
+            bool gemini = hosted is { Wire: Llm.Hosted.HostedWire.Gemini };
+            string? ignored = endpoint is null ? null
+                : ClaudeApi.IsClaudeApi(endpoint.BaseUrl) ? SamplingText.ClaudeApiCaption
+                : Llm.OpenAIPlatform.OpenAIApi.IsOpenAIApi(endpoint.BaseUrl) ? SamplingText.OpenAIApiCaption
+                : Claude.ClaudeCliEndpoint.IsClaudeCli(endpoint.BaseUrl) ? SamplingText.ClaudeCodeCaption
+                : gemini ? SamplingText.GeminiCaption
+                : null;
+            return new Current(endpoint?.ModelId, server, ignored, hosted is not null && !gemini);
+        }
+    }
+
+    /// <summary>The strip's tabs, by role (2026-12-26).</summary>
+    public enum SamplingTab
+    {
+        /// <summary>The current model's values; there only while there is one.</summary>
+        This,
+
+        /// <summary>The <c>*</c> entry's.</summary>
+        Any,
+
+        /// <summary>The list of the other models that hold something; there only while one does.</summary>
+        Others,
     }
 
     /// <summary>
@@ -126,25 +168,31 @@ internal sealed class SamplingMenu
     private static LlmSamplingEntry? Inherited(Dictionary<string, LlmSamplingEntry>? map, string key, LlmSamplingEntry? entry) =>
         key == LlmSampling.AnyModel || entry is { Off: true } ? null : Entry(map, LlmSampling.AnyModel) is { Off: false } any ? any : null;
 
-    /// <summary>
-    /// The tabs' keys in order: <paramref name="connectedModel"/> (as the map stores it, when it does), <c>*</c>, then every
-    /// other key with an entry, ignoring case A to Z.
-    /// </summary>
-    public static IReadOnlyList<string> TabKeys(Dictionary<string, LlmSamplingEntry>? map, string? connectedModel)
+    /// <summary>The key <paramref name="model"/>'s tab is for, as the map stores it when it does; null without a model.</summary>
+    private static string? ThisKey(Dictionary<string, LlmSamplingEntry>? map, string? model) =>
+        string.IsNullOrWhiteSpace(model) || model == LlmSampling.AnyModel ? null : LlmSampling.KeyFor(map, model) ?? model;
+
+    /// <summary>The keys of the other models that hold something (2026-12-26), ignoring case A to Z: neither <paramref name="model"/>'s nor <c>*</c>.</summary>
+    public static IReadOnlyList<string> OtherKeys(Dictionary<string, LlmSamplingEntry>? map, string? model) =>
+        [.. (map ?? []).Where(p => p.Value is { IsEmpty: false } && p.Key != LlmSampling.AnyModel && !string.Equals(p.Key, model, StringComparison.OrdinalIgnoreCase))
+            .Select(p => p.Key).Order(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>The strip's tabs in order (2026-12-26): this model's while there is one, any model's, the others' while there are some.</summary>
+    public static IReadOnlyList<SamplingTab> Tabs(Dictionary<string, LlmSamplingEntry>? map, string? model)
     {
-        var keys = new List<string>();
-        if (!string.IsNullOrWhiteSpace(connectedModel) && connectedModel != LlmSampling.AnyModel)
+        var tabs = new List<SamplingTab>(3);
+        if (ThisKey(map, model) is not null)
         {
-            keys.Add(LlmSampling.KeyFor(map, connectedModel) ?? connectedModel);
+            tabs.Add(SamplingTab.This);
         }
 
-        keys.Add(LlmSampling.KeyFor(map, LlmSampling.AnyModel) ?? LlmSampling.AnyModel);
-        if (map is not null)
+        tabs.Add(SamplingTab.Any);
+        if (OtherKeys(map, model).Count > 0)
         {
-            keys.AddRange(map.Keys.Where(k => !keys.Contains(k, StringComparer.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase));
+            tabs.Add(SamplingTab.Others);
         }
 
-        return keys;
+        return tabs;
     }
 
     /// <summary>
@@ -153,13 +201,15 @@ internal sealed class SamplingMenu
     /// <paramref name="sub"/> (2026-12-07): its set's own values in ink, the rest what would be sent (<paramref name="view"/>'s mode on Both), dim
     /// with its source; the card's only while <paramref name="view"/> sends cards and the tab is a model's and on.
     /// </summary>
-    public static IReadOnlyList<string> Rows(Dictionary<string, LlmSamplingEntry>? map, string key, ServerSampling? server = null, SamplingMode sub = SamplingMode.Both, View? view = null)
+    /// <param name="ownOnly">The server is sent the model's own values alone (2026-12-26, OpenRouter): no <c>*</c> value is shown as if it went out.</param>
+    /// <param name="ownPage">Another model's own page (2026-12-26), whose last rows name the model, not the tab.</param>
+    public static IReadOnlyList<string> Rows(Dictionary<string, LlmSamplingEntry>? map, string key, ServerSampling? server = null, SamplingMode sub = SamplingMode.Both, View? view = null, bool ownOnly = false, bool ownPage = false)
     {
         ArgumentNullException.ThrowIfNull(key);
         view ??= View.Plain;
         bool anyTab = key == LlmSampling.AnyModel;
         var entry = Entry(map, key);
-        var any = Inherited(map, key, entry);
+        var any = ownOnly ? null : Inherited(map, key, entry);
         bool off = entry is { Off: true };   // its own values dim, as the inherited ones are (2026-11-27)
         var card = !anyTab && !off && view.CardsSent ? SamplingCards.For(key) : null;   // an off tab sends no card either
         var set = entry?.Set(sub);
@@ -176,8 +226,10 @@ internal sealed class SamplingMenu
             rows.Add(Markup.Escape(SamplingText.ApplyCardRowName));
         }
 
-        rows.Add(Markup.Escape(off ? SamplingText.TurnOnRowName : SamplingText.TurnOffRowName));
-        rows.Add(Markup.Escape(SamplingText.ClearRowNameFor(sub)));
+        rows.Add(Markup.Escape(ownPage
+            ? off ? SamplingText.TurnModelOnRowName : SamplingText.TurnModelOffRowName
+            : off ? SamplingText.TurnOnRowName : SamplingText.TurnOffRowName));
+        rows.Add(Markup.Escape(SamplingText.ClearRowNameFor(sub, ownPage)));
         return rows;
     }
 
@@ -185,76 +237,139 @@ internal sealed class SamplingMenu
         Markup.Escape(name.PadRight(SamplingText.LabelWidth)) + (own ? Theme.ColorMarkup(Theme.Ink, value) : Theme.DimMarkup(value));
 
     /// <summary>
-    /// The tabbed page over <paramref name="keys"/>, on <paramref name="tab"/>; every tab captioned
-    /// <see cref="SamplingText.ClaudeApiCaption"/> while <paramref name="claudeApi"/>, else the connected model's tab (the
-    /// first, when <paramref name="server"/> is known) captioned with where the server's values came from. Each tab holds the three
-    /// sub-tabs (2026-12-07), on <paramref name="subs"/>' index for it (Both when null); a model tab the card table knows leads its caption
-    /// with <see cref="SamplingText.CardCaption"/>, one run of text (a caption reads a line break as a space), set on each sub-tab since a
-    /// group shows its shown sub-tab's caption.
+    /// A caption (2026-12-26): on <see cref="SamplingTab.This"/> the current model's whole id, then what its server does, the off switch, or
+    /// its card and where the server's values came from; on <see cref="SamplingTab.Any"/> what the tab is for; on
+    /// <see cref="SamplingTab.Others"/>, for one of them, that it isn't the current one, then its card. One run of text (a caption reads a
+    /// line break as a space).
     /// </summary>
-    public static MenuPage Page(Dictionary<string, LlmSamplingEntry>? map, IReadOnlyList<string> keys, int tab, bool claudeApi, ServerSampling? server = null, bool openAIApi = false, IReadOnlyList<int>? subs = null, View? view = null,
-        Llm.Hosted.HostedProvider? hosted = null)
+    private static string CaptionOf(Dictionary<string, LlmSamplingEntry>? map, SamplingTab role, string key, Current current, View view)
     {
-        ArgumentNullException.ThrowIfNull(keys);
-        view ??= View.Plain;
-        var tabs = keys.Select((k, i) =>
+        bool off = Entry(map, key) is { Off: true };
+        if (role == SamplingTab.Any)
         {
-            var reported = i == 0 && k != LlmSampling.AnyModel ? server : null;
-            bool off = Entry(map, k) is { Off: true };
-            var card = k == LlmSampling.AnyModel ? null : SamplingCards.For(k);
-            string? said = string.Join(" ", new[] { card is null ? null : SamplingText.CardCaption(card, view.InForce, view.Cards, view.Local), reported is null ? null : SamplingText.SourceCaption(reported) }.OfType<string>());
-            string? caption = claudeApi ? SamplingText.ClaudeApiCaption : openAIApi ? SamplingText.OpenAIApiCaption
-                : hosted is { Wire: Llm.Hosted.HostedWire.Gemini } ? SamplingText.GeminiCaption
-                : hosted is not null && k == LlmSampling.AnyModel ? SamplingText.OpenRouterAnyCaption
-                : off ? SamplingText.OffCaption(k == LlmSampling.AnyModel)
-                : said.Length == 0 ? null : said;
+            return current.Ignored ?? (current.OwnOnly ? SamplingText.OpenRouterAnyCaption : off ? SamplingText.OffCaption(anyTab: true) : SamplingText.AnyModelCaption);
+        }
+
+        var card = SamplingCards.For(key);
+        if (role == SamplingTab.Others)
+        {
+            return Joined(SamplingText.NotCurrentModel(key), off ? SamplingText.OffCaption(anyTab: false) : card is null ? null : SamplingText.OtherCardCaption(card, view.Cards));
+        }
+
+        return current.Ignored is { } ignored ? Joined(SamplingText.CurrentModel(key), ignored)
+            : off ? Joined(SamplingText.CurrentModel(key), SamplingText.OffCaption(anyTab: false))
+            : Joined(SamplingText.CurrentModel(key),
+                card is null ? null : SamplingText.CardCaption(card, view.InForce, view.Cards, view.Local),
+                current.Server is null ? null : SamplingText.SourceCaption(current.Server));
+    }
+
+    private static string Joined(params string?[] parts) => string.Join(" ", parts.OfType<string>());
+
+    /// <summary>
+    /// Whether <paramref name="role"/>'s values are sent now, so its mode in force may say so (2026-12-26): a model there whose server takes
+    /// sampling and whose tab isn't off; for <c>*</c>, itself not off either, and a server sent more than the model's own.
+    /// </summary>
+    private static bool Sent(Dictionary<string, LlmSamplingEntry>? map, SamplingTab role, Current current) =>
+        ThisKey(map, current.Model) is { } model && current.Ignored is null && Entry(map, model) is not { Off: true }
+        && (role == SamplingTab.This || (role == SamplingTab.Any && !current.OwnOnly && Entry(map, LlmSampling.AnyModel) is not { Off: true }));
+
+    /// <summary>
+    /// The tabbed page on <paramref name="tab"/> (<see cref="SamplingTab.Any"/> when that one isn't there). This model's tab and any model's
+    /// hold the three sub-tabs (2026-12-07), on <paramref name="subs"/>' index for each (Both when absent), the caption set on each sub-tab
+    /// since a group shows its shown sub-tab's; the others' is a list, a row each.
+    /// </summary>
+    public static MenuPage Page(Dictionary<string, LlmSamplingEntry>? map, Current current, SamplingTab tab = SamplingTab.This, IReadOnlyDictionary<SamplingTab, int>? subs = null, View? view = null)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        view ??= View.Plain;
+        var roles = Tabs(map, current.Model);
+        var tabs = roles.Select(role =>
+        {
+            if (role == SamplingTab.Others)
+            {
+                var others = OtherKeys(map, current.Model);
+                return new MenuTab(SamplingText.OthersTabTitle(others.Count), OtherRows(map, others))
+                {
+                    Caption = SamplingText.OthersCaption,
+                    Hint = SamplingText.OthersKeys,
+                    Removes = true,
+                };
+            }
+
+            string key = KeyOf(map, role, current.Model);
+            var reported = role == SamplingTab.This ? current.Server : null;
+            string caption = CaptionOf(map, role, key, current, view);
+            bool sent = Sent(map, role, current);
             var headings = new HashSet<int> { ClearRuleRow };
             var subTabs = SamplingText.SubModes
-                .Select(m => new MenuTab(SamplingText.SubTitleShown(m, view.InForce, view.Reasoning), Rows(map, k, reported, m, view)) { Caption = caption, Headings = headings })
+                .Select(m => new MenuTab(SamplingText.SubTitleShown(m, view.InForce, sent), Rows(map, key, reported, m, view, current.OwnOnly)) { Caption = caption, Headings = headings })
                 .ToList();
-            int sub = Math.Clamp(subs is not null && i < subs.Count ? subs[i] : 0, 0, subTabs.Count - 1);
-            return new MenuTab(SamplingText.TabTitle(k) + (off ? SamplingText.OffMark : ""), subTabs[sub].Rows) { Caption = caption, Headings = headings, SubTabs = subTabs, Sub = sub };
+            int sub = Math.Clamp(subs?.GetValueOrDefault(role) ?? 0, 0, subTabs.Count - 1);
+            string title = role == SamplingTab.This ? SamplingText.ThisModelTabTitle : SamplingText.AnyModelTabTitle;
+            return new MenuTab(title + (Entry(map, key) is { Off: true } ? SamplingText.OffMark : ""), subTabs[sub].Rows) { Caption = caption, Headings = headings, SubTabs = subTabs, Sub = sub };
         }).ToList();
-        return MenuPage.Tabbed(SamplingText.Label, tabs, tab, SamplingText.Keys) with { SpaceToggles = true };
+        return MenuPage.Tabbed(SamplingText.Label, tabs, IndexOf(roles, tab), SamplingText.Keys) with { SpaceToggles = true };
+    }
+
+    /// <summary>The map key of a value tab: the current model's, or <c>*</c>'s as stored.</summary>
+    private static string KeyOf(Dictionary<string, LlmSamplingEntry>? map, SamplingTab role, string? model) =>
+        role == SamplingTab.This && ThisKey(map, model) is { } key ? key : LlmSampling.AnyModel;
+
+    /// <summary><paramref name="tab"/>'s place on the strip, or any model's when it isn't there (the last other model cleared).</summary>
+    private static int IndexOf(IReadOnlyList<SamplingTab> roles, SamplingTab tab)
+    {
+        int at = roles.ToList().IndexOf(tab);
+        return at >= 0 ? at : roles.ToList().IndexOf(SamplingTab.Any);
+    }
+
+    /// <summary>The rows of <see cref="SamplingTab.Others"/> as markup: each id, <see cref="SamplingText.OffMark"/> when it is off, then what it holds, dim, in one column.</summary>
+    private static List<string> OtherRows(Dictionary<string, LlmSamplingEntry>? map, IReadOnlyList<string> keys)
+    {
+        var names = keys.Select(k => k + (Entry(map, k) is { Off: true } ? SamplingText.OffMark : "")).ToList();
+        int width = names.Count == 0 ? 0 : names.Max(n => n.Length) + 3;
+        return keys.Select((k, i) => Entry(map, k) is { } entry && SamplingText.EntryWords(entry) is { Length: > 0 } words
+            ? Markup.Escape(names[i].PadRight(width)) + Theme.DimMarkup(words)
+            : Markup.Escape(names[i])).ToList();
     }
 
     /// <summary>
-    /// The tabs as plain lines, for a console without the pane: each tab's title as a heading, its rows indented; the connected model's with
-    /// the server's values and their source. Since 2026-12-07 a model the card table knows says its card, and after the Both rows comes each
-    /// mode set that holds something, or that the card fills, under its sub-tab's title.
+    /// Another model's own page (2026-12-26): the sets as its plain tabs (a second strip needs a tab over it, and there is none here), the same
+    /// rows, its card shown by the setting alone, since the server that would take it is the one it will be used on.
     /// </summary>
-    public static IEnumerable<string> Lines(Dictionary<string, LlmSamplingEntry>? map, string? connectedModel, ServerSampling? server = null, View? view = null)
+    public static MenuPage ModelPage(Dictionary<string, LlmSamplingEntry>? map, string key, int sub, View view)
     {
+        ArgumentNullException.ThrowIfNull(view);
+        var own = view with { Local = true };
+        string caption = CaptionOf(map, SamplingTab.Others, key, new Current(null), own);
+        var headings = new HashSet<int> { ClearRuleRow };
+        var tabs = SamplingText.SubModes
+            .Select(m => new MenuTab(SamplingText.SubTitle(m), Rows(map, key, null, m, own, ownPage: true)) { Caption = caption, Headings = headings })
+            .ToList();
+        return MenuPage.Tabbed(SamplingText.ModelTitle(key), tabs, sub, SamplingText.ModelKeys) with { SpaceToggles = true };
+    }
+
+    /// <summary>
+    /// The tabs as plain lines, for a console without the pane: each part's title as a heading (<c>This model: qwen3-8b</c>, <c>Any model</c>,
+    /// <c>Other model: gemma</c>), its caption and its rows indented, by the pane's rules; the current model's with the server's values. Since
+    /// 2026-12-07 after the Both rows comes each mode set that holds something, or that the card fills, under its sub-tab's title.
+    /// </summary>
+    public static IEnumerable<string> Lines(Dictionary<string, LlmSamplingEntry>? map, Current current, View? view = null)
+    {
+        ArgumentNullException.ThrowIfNull(current);
         view ??= View.Plain;
-        var keys = TabKeys(map, connectedModel);
-        for (int i = 0; i < keys.Count; i++)
+        var parts = Tabs(map, current.Model).Where(t => t != SamplingTab.Others).Select(t => (Role: t, Key: KeyOf(map, t, current.Model)))
+            .Concat(OtherKeys(map, current.Model).Select(k => (Role: SamplingTab.Others, Key: k)));
+        foreach (var (role, key) in parts)
         {
-            string key = keys[i];
-            bool anyTab = key == LlmSampling.AnyModel;
-            var reported = i == 0 && !anyTab ? server : null;
+            bool anyTab = role == SamplingTab.Any;
+            var shown = role == SamplingTab.Others ? view with { Local = true } : view;
+            var reported = role == SamplingTab.This ? current.Server : null;
             var entry = Entry(map, key);
-            var any = Inherited(map, key, entry);
+            var any = role == SamplingTab.This && current.OwnOnly ? null : Inherited(map, key, entry);
             bool off = entry is { Off: true };
-            var known = anyTab ? null : SamplingCards.For(key);
-            var card = !off && view.CardsSent ? known : null;
-            yield return SamplingText.TabTitle(key) + (off ? SamplingText.OffMark : "");
-            if (off)
-            {
-                yield return "  " + SamplingText.OffCaption(anyTab);
-            }
-            else
-            {
-                if (known is not null)
-                {
-                    yield return "  " + SamplingText.CardCaption(known, view.InForce, view.Cards, view.Local);
-                }
-
-                if (reported is not null)
-                {
-                    yield return "  " + SamplingText.SourceCaption(reported);
-                }
-            }
-
+            var card = !anyTab && !off && shown.CardsSent ? SamplingCards.For(key) : null;
+            yield return SamplingText.LinesHeading(role, key) + (off ? SamplingText.OffMark : "");
+            yield return "  " + CaptionOf(map, role, key, current, shown);
             foreach (var field in SamplingField.All)
             {
                 yield return "  " + field.Wire.PadRight(SamplingText.LabelWidth) + SamplingText.FieldValue(field, entry, any, anyTab, reported, SamplingMode.Both, view.InForce, card);
@@ -593,15 +708,17 @@ internal sealed class SamplingMenu
         return split < 0 ? (trimmed, "") : (trimmed[..split], trimmed[(split + 1)..].Trim());
     }
 
-    /// <summary>The pane: the tabs until ESC, each Enter an edit of the row under the cursor.</summary>
+    /// <summary>
+    /// The pane: the tabs until ESC, each Enter an edit of the row under the cursor; on the others' tab (2026-12-26) Enter opens the row's
+    /// model, Space switches it and Delete clears it, asking.
+    /// </summary>
     public async Task ShowAsync(CancellationToken cancellationToken)
     {
         var endpoint = _endpoint();
-        string? model = endpoint?.ModelId;
-        var server = await _serverDefaults(cancellationToken).ConfigureAwait(false);
+        var current = Current.Of(endpoint, await _serverDefaults(cancellationToken).ConfigureAwait(false));
         if (!_pane.Enabled)
         {
-            foreach (var line in Lines(_settings.Current.LlmSampling, model, server, View.Of(_effective(), _cardsApply(), _menu.MainReasoningChoices())))
+            foreach (var line in Lines(_settings.Current.LlmSampling, current, ViewNow()))
             {
                 _transcript.Notice(line);
             }
@@ -609,117 +726,154 @@ internal sealed class SamplingMenu
             return;
         }
 
-        bool claudeApi = endpoint is not null && ClaudeApi.IsClaudeApi(endpoint.BaseUrl);
-        bool openAIApi = endpoint is not null && Llm.OpenAIPlatform.OpenAIApi.IsOpenAIApi(endpoint.BaseUrl);
-        var hosted = Llm.Hosted.HostedProviders.For(endpoint?.BaseUrl);
-        int tab = 0;
+        var tab = SamplingTab.This;
         int cursor = 0;
-        string? tabKey = null;   // the tab's model, found again by name after each rebuild (2026-12-08, review #43)
-        var subs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);   // each tab's sub-tab, kept across the visit (2026-12-07)
+        var subs = new Dictionary<SamplingTab, int>();   // each tab's sub-tab, kept across the visit (2026-12-07)
         try
         {
             while (true)
             {
                 var map = _settings.Current.LlmSampling;
-                var view = View.Of(_effective(), _cardsApply(), _menu.MainReasoningChoices());
-                var keys = TabKeys(map, model);
-                // A clear that took an extra model's tab away left the index on the next one's tab with the old cursor: the model's tab by name,
-                // else the nearest tab from its top.
-                int found = tabKey is null ? -1 : keys.ToList().IndexOf(tabKey);
-                if (found >= 0)
+                var roles = Tabs(map, current.Model);
+                if (!roles.Contains(tab))
                 {
-                    tab = found;
-                }
-                else
-                {
-                    tab = Math.Clamp(tab, 0, keys.Count - 1);
-                    if (tabKey is not null)
-                    {
-                        cursor = 0;
-                    }
+                    tab = SamplingTab.Any;   // no model, or the last other one cleared: from its top
+                    cursor = 0;
                 }
 
-                var subList = keys.Select(k => subs.GetValueOrDefault(k)).ToList();
-                var page = Page(map, keys, tab, claudeApi, server, openAIApi, subList, view, hosted);
-                if (await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is not { } pick)
+                if (await _pane.PickAsync(Page(map, current, tab, subs, ViewNow()), cursor, cancellationToken).ConfigureAwait(false) is not { } pick)
                 {
                     return;
                 }
 
-                tab = pick.Tab;
+                tab = roles[pick.Tab];
                 cursor = pick.Row;
-                string key = keys[tab];
-                tabKey = key;
-                int subIndex = Math.Max(0, pick.Sub);
-                subs[key] = subIndex;
-                var sub = SamplingText.SubModes[Math.Clamp(subIndex, 0, SamplingText.SubModes.Count - 1)];
-                var reported = tab == 0 && key != LlmSampling.AnyModel ? server : null;
-                bool apply = HasApply(key);
-                subList[tab] = subIndex;
-                var shown = Page(map, keys, tab, claudeApi, server, openAIApi, subList, view, hosted);
-                if (pick.Toggle || cursor == ToggleRowOf(apply))
+                if (tab == SamplingTab.Others)
                 {
-                    // Space on any row of the tab, or Enter on its toggle row (2026-11-27); an edit while off leaves it off. The whole tab, from any sub-tab.
-                    SetOff(key, Entry(map, key) is not { Off: true });
-                    continue;
-                }
-
-                if (apply && cursor == ApplyRow)
-                {
-                    var entry = Entry(map, key);
-                    if (PlanCard(entry, SamplingCards.For(key)) is { } plan
-                        && (plan.Changes.Count + plan.Shadowed.Count == 0
-                            || await _menu.ConfirmAsync(SamplingText.ApplyCardQuestion(key, plan.Changes, plan.Shadowed), cancellationToken, close: false).ConfigureAwait(false)))
+                    var others = OtherKeys(map, current.Model);
+                    if (cursor < 0 || cursor >= others.Count)
                     {
-                        ApplyCard(key, plan);
+                        continue;
+                    }
+
+                    string other = others[cursor];
+                    if (pick.Remove)
+                    {
+                        await ClearAskedAsync(other, SamplingMode.Both, cancellationToken).ConfigureAwait(false);
+                    }
+                    else if (pick.Toggle)
+                    {
+                        SetOff(other, Entry(map, other) is not { Off: true });
+                    }
+                    else
+                    {
+                        await ShowModelAsync(other, cancellationToken).ConfigureAwait(false);
                     }
 
                     continue;
                 }
 
-                if (cursor == ClearRowOf(apply))
-                {
-                    var entry = Entry(map, key);
-                    bool something = sub == SamplingMode.Both ? entry is { IsEmpty: false } : entry?.Set(sub) is { OwnEmpty: false };
-                    string question = sub != SamplingMode.Both ? SamplingText.ClearQuestion(SamplingText.Named(key, sub))
-                        : entry is { Thinking: not null } or { NoThinking: not null } ? SamplingText.ClearWithSetsQuestion(key)
-                        : SamplingText.ClearQuestion(key);
-                    if (something && await _menu.ConfirmAsync(question, cancellationToken, close: false).ConfigureAwait(false))
-                    {
-                        ClearAll(key, sub);
-                    }
-
-                    continue;
-                }
-
-                if (cursor > ExtraRow)
-                {
-                    continue;   // the rule before Clear (never a stop): never a field past the last
-                }
-
-                var set = Entry(map, key)?.Set(sub);
-                string initial = cursor == ExtraRow
-                    ? SamplingText.ExtraJson(set?.Extra)
-                    : SamplingField.All[cursor].Get(set) is { } own ? SamplingField.Format(own) : "";
-                var result = await _pane.EditAsync(shown with { Hint = SettingsMenu.EditKeys }, cursor, _input, initial, allowEmpty: true, cancellationToken).ConfigureAwait(false);
-                if (result is not InputResult.Submitted submitted)
-                {
-                    continue;
-                }
-
-                if (cursor == ExtraRow)
-                {
-                    SetExtra(key, submitted.Text, sub);
-                }
-                else
-                {
-                    SetField(key, SamplingField.All[cursor], submitted.Text, sub);
-                }
+                subs[tab] = Math.Clamp(pick.Sub, 0, SamplingText.SubModes.Count - 1);
+                await ActAsync(KeyOf(map, tab, current.Model), SamplingText.SubModes[subs[tab]], pick, Page(map, current, tab, subs, ViewNow()), cancellationToken).ConfigureAwait(false);
             }
         }
         finally
         {
             _pane.Close();
+        }
+    }
+
+    /// <summary>What the pages show beyond the map, read again for each draw: the pane may stay open over a <c>/reasoning</c> change.</summary>
+    private View ViewNow() => View.Of(_effective(), _cardsApply(), _menu.MainReasoningChoices());
+
+    /// <summary>Another model's own page until ESC (2026-12-26). It stays open once cleared, so a new value can be typed.</summary>
+    private async Task ShowModelAsync(string key, CancellationToken cancellationToken)
+    {
+        int sub = 0;
+        int cursor = 0;
+        while (true)
+        {
+            var map = _settings.Current.LlmSampling;
+            if (await _pane.PickAsync(ModelPage(map, key, sub, ViewNow()), cursor, cancellationToken).ConfigureAwait(false) is not { } pick)
+            {
+                return;
+            }
+
+            sub = pick.Tab;
+            cursor = pick.Row;
+            await ActAsync(key, SamplingText.SubModes[sub], pick, ModelPage(map, key, sub, ViewNow()), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// What a pick on <paramref name="key"/>'s rows does, on a tab of the strip or on the model's own page (<paramref name="shown"/>, the page
+    /// an edit's slot goes under): the toggle, the card, the clear, or the edit of a value in the set <paramref name="sub"/>.
+    /// </summary>
+    private async Task ActAsync(string key, SamplingMode sub, MenuPick pick, MenuPage shown, CancellationToken cancellationToken)
+    {
+        var entry = Entry(_settings.Current.LlmSampling, key);
+        bool apply = HasApply(key);
+        if (pick.Toggle || pick.Row == ToggleRowOf(apply))
+        {
+            // Space on any row of the tab, or Enter on its toggle row (2026-11-27); an edit while off leaves it off. The whole tab, from any sub-tab.
+            SetOff(key, entry is not { Off: true });
+            return;
+        }
+
+        if (apply && pick.Row == ApplyRow)
+        {
+            if (PlanCard(entry, SamplingCards.For(key)) is { } plan
+                && (plan.Changes.Count + plan.Shadowed.Count == 0
+                    || await _menu.ConfirmAsync(SamplingText.ApplyCardQuestion(key, plan.Changes, plan.Shadowed), cancellationToken, close: false).ConfigureAwait(false)))
+            {
+                ApplyCard(key, plan);
+            }
+
+            return;
+        }
+
+        if (pick.Row == ClearRowOf(apply))
+        {
+            await ClearAskedAsync(key, sub, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (pick.Row > ExtraRow)
+        {
+            return;   // the rule before Clear (never a stop): never a field past the last
+        }
+
+        var set = entry?.Set(sub);
+        string initial = pick.Row == ExtraRow
+            ? SamplingText.ExtraJson(set?.Extra)
+            : SamplingField.All[pick.Row].Get(set) is { } own ? SamplingField.Format(own) : "";
+        var result = await _pane.EditAsync(shown with { Hint = SettingsMenu.EditKeys }, pick.Row, _input, initial, allowEmpty: true, cancellationToken).ConfigureAwait(false);
+        if (result is not InputResult.Submitted submitted)
+        {
+            return;
+        }
+
+        if (pick.Row == ExtraRow)
+        {
+            SetExtra(key, submitted.Text, sub);
+        }
+        else
+        {
+            SetField(key, SamplingField.All[pick.Row], submitted.Text, sub);
+        }
+    }
+
+    /// <summary>Clears <paramref name="key"/>'s entry, or its set <paramref name="sub"/>, after a yes; nothing to ask when it holds nothing.</summary>
+    private async Task ClearAskedAsync(string key, SamplingMode sub, CancellationToken cancellationToken)
+    {
+        var entry = Entry(_settings.Current.LlmSampling, key);
+        bool something = sub == SamplingMode.Both ? entry is { IsEmpty: false } : entry?.Set(sub) is { OwnEmpty: false };
+        string question = sub != SamplingMode.Both ? SamplingText.ClearQuestion(SamplingText.Named(key, sub))
+            : entry is { Thinking: not null } or { NoThinking: not null } ? SamplingText.ClearWithSetsQuestion(key)
+            : SamplingText.ClearQuestion(key);
+        if (something && await _menu.ConfirmAsync(question, cancellationToken, close: false).ConfigureAwait(false))
+        {
+            ClearAll(key, sub);
         }
     }
 }

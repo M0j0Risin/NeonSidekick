@@ -63,6 +63,7 @@ public class ConsistencyPassTests
         CustomCommandsMenu.Keys,   // /commands' list
         ThemeText.EditHint, ThemeText.PickerHint,   // the theme editor and its picker (2026-11-26)
         SamplingText.Keys,   // /sampling, with its Space = on/off (2026-11-27)
+        SamplingText.OthersKeys, SamplingText.ModelKeys,   // its list of the other models and one's own page (2026-12-26)
         InfoPane.StopsHintText,   // /usage › Context with its row cursor (2026-11-27), the fallback for a tab without StopKeys since 2026-11-28
         // Every row kind's hint on /usage › Context (2026-11-28, Item #3 of the /usage cleanup): the widest shown, collapse-all included where it fits.
         .. new[] { "Space = on/off · Enter = expand", "Space = on/off · Enter = collapse", "Enter = expand · - = collapse all", "Enter = collapse · - = collapse all",
