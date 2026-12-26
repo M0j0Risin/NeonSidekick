@@ -46,7 +46,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Message history | Saves the ↑/↓ history (newest 100 lines, the Web UI's too) in `sessions.db`, except a private conversation's. Off deletes it at the next profile load; `/clear history` empties it. | on |
 | Command typo intercept | A command typed without its slash (`clear`), or with extra ones, asks *Did you mean /clear?* first. | on |
 | Show /exit in autocomplete | Lists `/exit` in the `/` list; typed in full it works either way. | off |
-| Input ghost | Dim text on the empty input row: `/help`, `/settings` and a few more commands, others each time it shows (plan mode's line in plan mode). Off keeps the row clean. | on |
+| Input ghost | Dim text on the empty input row: `/help`, `/settings` and a few more commands, others each time it shows (plan mode's line in plan mode). The Web UI's message box has its own, with the commands it can run. Off keeps both clean. | on |
 | Clear button | A dim ✕ before the ☺ while there's a draft; a click clears it, as Esc does (↑ brings it back). While a reply runs it clears the draft and the reply runs on. | on |
 | Emoji picker | A dim ☺ at the input row's right end; a click opens the emoji picker, while a reply runs too. Ctrl+J opens it too, shown or not (not on a Mac). | off |
 | MIDI input | Runs the commands and actions your MIDI buttons are bound to ([the MIDI pane](INTERFACE.md#the-midi-pane)), even with the terminal in the background. Only bound devices are opened. | off |
@@ -94,7 +94,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Save thinking | Saves each reply's thinking, so a resumed session can send it back under *Common › Preserve thinking*. | off |
 | Retention | Deletes older sessions at startup (0–3650; 0 keeps them forever), with their file checkpoints, so those turns can't be undone. A profile.json that can't be read keeps every session. | 365 days |
 | Naming mode | `model-written` asks the model for a title after the first turn; `first-line` uses your first line. | `model-written` |
-| Show name | Titles shown above the input row: `all`, `model-written` (written by the model or you) or `none`. | `model-written` |
+| Show name | Titles shown above the input row and the Web UI's message box: `all`, `model-written` (written by the model or you) or `none`. | `model-written` |
 | Tab title | What the terminal tab names: `profile`, `profile-session` (`🤖 neon · HELLO`) or `session` (`🤖 HELLO`). Without a name above the input row, the profile. | `profile` |
 | Private at start | Every conversation starts [private](INTERFACE.md#private-conversations). `--private` and `NEONSIDEKICK_PRIVATE` set it for one run. | off |
 | Private pictures | At a private conversation's end: `ask` whether to keep or delete its pictures and phone PDFs, `keep` them, or `delete` them for good (favorites stay). After a crash, at the next start ([INTERFACE](INTERFACE.md#private-conversations)). | `ask` |

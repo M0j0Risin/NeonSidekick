@@ -22,6 +22,8 @@ const resumeBtn = document.getElementById('queue-resume');
 const completeEl = document.getElementById('complete');
 const profileEl = document.getElementById('profile');
 const modelEl = document.getElementById('model');
+const folderEl = document.getElementById('folder');
+const sessionNameEl = document.getElementById('session-name');
 
 const overlayEl = document.getElementById('overlay');
 const overlayImg = document.getElementById('overlay-img');
@@ -939,6 +941,7 @@ function privateSeen(id) {
   try { kept = sessionStorage.getItem('neon.private'); } catch { /* private mode */ }
   if (kept && kept !== id) {
     draft.value = '';
+    grow();   // one row again, its ✕ gone (2026-12-26: both stood until the next key)
     try { sessionStorage.removeItem('neon.draft'); sessionStorage.removeItem('neon.stripSeen'); } catch { /* private mode */ }
     try {
       msgHistory.lines = [];
@@ -964,9 +967,16 @@ function applyState(s) {
   document.body.dataset.userLine = s.userLine || 'bold';
   profileEl.textContent = (s.modelAvatar ? s.modelAvatar + ' ' : '') + s.profile + (s.planMode ? ' · plan' : '');
   // A private conversation (2026-11-25): 🕶️ beside the model; a page that kept another stretch's id drops its draft and its ↑ list.
-  modelEl.textContent = (s.private ? '🕶️ ' : '') + s.model + (s.title ? ' · ' + s.title : '');
+  modelEl.textContent = (s.private ? '🕶️ ' : '') + s.model;
   modelEl.title = s.private ? (words.privateTitle || 'Private conversation') : '';
+  folderEl.title = s.folder || '';
+  fitFolder();
+  // The session's name on the draft's upper rule (2026-12-26, the user's ask, as at the terminal; beside the model until then).
+  sessionNameEl.textContent = s.title || '';
+  sessionNameEl.title = s.title || '';
+  sessionNameEl.classList.toggle('hidden', !s.title);
   privateSeen(s.private || '');
+  paintGhost();
   drawStop();   // ■ while busy or this page owes audio (2026-11-13)
   if (sentSpoken && !s.busy && Date.now() - sentSpoken > 3000) sentSpoken = 0;
   holdWake();
@@ -987,11 +997,36 @@ function applyState(s) {
   updateTitle();
 }
 
+// ── The working directory (2026-12-26, the user's ask) ────────────────
+// At the right end of the model's line, as the PC's bars show it (~ for the user's folder). As the page narrows it gives up its front, a folder
+// at a time, and goes when its last folder doesn't fit, all before the model's name loses a letter.
+
+// The whole path, then … and what follows each separator; a drive, a ~ or a leading separator is never all that is cut.
+function folderForms(path) {
+  const forms = [path];
+  for (let i = 3; i < path.length - 1; i++) if (path[i] === '\\' || path[i] === '/') forms.push('…' + path.slice(i));
+  return forms;
+}
+
+function fitFolder() {
+  const path = (state && state.folder) || '';
+  folderEl.classList.toggle('hidden', !path);
+  if (!path) return;
+  for (const text of folderForms(path)) {
+    folderEl.textContent = text;
+    if (folderEl.clientWidth > 0 && folderEl.scrollWidth <= folderEl.clientWidth) return;
+  }
+  folderEl.textContent = '';
+  folderEl.classList.add('hidden');   // out of the row, its gap too: the model has all of it
+}
+
+if ('ResizeObserver' in window) new ResizeObserver(fitFolder).observe(folderEl.parentElement);
+
 // ── The status row (2026-10-15) ───────────────────────────────────────
 // The PC's spinner as its busy row shows it (the turn's stage, a fun verb, a tool, a model's load) with its clocks; hidden while there is nothing
 // to show. The app sends the elapsed times when the label changes; the page runs the clocks from there. The usage is on the draft's bar since
-// 2026-12-26 (the user's pick, the pane like the terminal's), fitted by measuring: a narrow bar drops the speed, then the percent, and keeps the
-// tokens (until then the row's right end, a narrow phone keeping the percent). A tap on it opens the full /usage figures, on the page alone.
+// 2026-12-26 (the user's pick, the pane like the terminal's), always whole: a narrow page gives it a row of its own (app.css). A tap on it opens the
+// full /usage figures, on the page alone.
 
 const statusEl = document.getElementById('status');
 const spinEl = statusEl.querySelector('.spin');
@@ -1032,24 +1067,9 @@ function applyStatus(s) {
   usageChanged(status);
 }
 
-// The usage's figures, whole first, then without the speed, then the tokens alone (the percent when there are none).
-function usageForms(u) {
-  if (!u) return [];
-  const join = parts => parts.filter(x => x).join(' · ');
-  return [...new Set([join([u.tokens, u.percent, u.speed]), join([u.tokens, u.percent]), u.tokens || u.percent || ''])].filter(x => x);
+function usageText(u) {
+  return u ? [u.tokens, u.percent, u.speed].filter(x => x).join(' · ') : '';
 }
-
-// The longest form the bar has room for; the last one ends in an ellipsis when even it doesn't fit.
-let usageForm = [];
-function fitUsage() {
-  for (const text of usageForm) {
-    usageBtn.textContent = text;
-    if (usageBtn.scrollWidth <= usageBtn.clientWidth) return;
-  }
-}
-
-// Again when its room changes: the window, or 🎤, ■, 📎 coming or going.
-if ('ResizeObserver' in window) new ResizeObserver(fitUsage).observe(usageBtn.parentElement);
 
 resumeBtn.addEventListener('click', async () => {
   resumeBtn.disabled = true;
@@ -1123,12 +1143,11 @@ function drawStatus() {
       clockEl.textContent = '';
     }
   }
-  // Fitted only when the figures change: this runs ten times a second while the spinner turns.
-  const usage = usageForms(status && status.usage);
-  if (usage.join('\n') !== usageForm.join('\n')) {
-    usageForm = usage;
-    usageBtn.classList.toggle('hidden', !usage.length);
-    if (usage.length) fitUsage(); else usageBtn.textContent = '';
+  // Set only when the figures change: this runs ten times a second while the spinner turns.
+  const usage = usageText(status && status.usage);
+  if (usage !== usageBtn.textContent) {
+    usageBtn.textContent = usage;
+    usageBtn.classList.toggle('hidden', !usage);
   }
   statusEl.classList.toggle('hidden', !spinning && !learning && !loop && !resumable);
   if (spinning && !spinTimer) {
@@ -2070,10 +2089,64 @@ function saveDraft() {
   try { sessionStorage.setItem('neon.draft', draft.value); } catch { /* private mode */ }
 }
 
+// ── The ghost text (2026-12-26, the user's pick) ──────────────────────
+// The empty box's words, the terminal's: a lead, then commands this page can run (the app sends both; plan mode has its own), as many whole ones
+// as the one line holds, six at most. Others each time the box empties, going on from the last ones shown; a list that fits whole keeps its
+// order. Never two rows: a ghost that wrapped would make the empty box two high.
+
+const MaxGhostCommands = 6;
+const ghost = { start: -1, shown: 0, empty: false };   // start: the first command's place in the list, picked at random as the first list comes
+const ghostPen = document.createElement('canvas').getContext('2d');
+
+function ghostText(lead, commands) {
+  return lead + (commands.length ? ', or ' + commands.join(' · ') : '');
+}
+
+function paintGhost() {
+  const lead = (state && state.ghost) || '';
+  const pool = (lead && state.ghostCommands) || [];
+  const style = getComputedStyle(draft);
+  ghostPen.font = style.fontStyle + ' ' + style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+  const room = draft.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 2;
+  const fits = text => ghostPen.measureText(text).width <= room;
+  let text = lead;
+  ghost.shown = 0;
+  if (!fits(lead)) {
+    while (text && !fits(text + '…')) text = text.slice(0, -1);
+    if (text) text = text.trimEnd() + '…';
+  } else if (pool.length) {
+    if (ghost.start < 0) ghost.start = Math.floor(Math.random() * pool.length);
+    const whole = pool.length <= MaxGhostCommands && fits(ghostText(lead, pool));
+    const from = whole ? 0 : ghost.start % pool.length;
+    const picked = [];
+    while (picked.length < Math.min(pool.length, MaxGhostCommands)) {
+      const next = picked.concat(pool[(from + picked.length) % pool.length]);
+      if (!fits(ghostText(lead, next))) break;
+      picked.push(next[next.length - 1]);
+    }
+    ghost.shown = picked.length;
+    text = ghostText(lead, picked);
+  }
+  if (draft.placeholder !== text) draft.placeholder = text;
+}
+
+// Every change to the box passes grow(): as it empties, the commands after the ones that stood there last.
+function ghostTurn() {
+  const empty = !draft.value;
+  if (empty && !ghost.empty) {
+    if (ghost.start >= 0) ghost.start += ghost.shown;
+    paintGhost();
+  }
+  ghost.empty = empty;
+}
+
+if ('ResizeObserver' in window) new ResizeObserver(paintGhost).observe(draft);
+
 // The box's height to its text (2026-10-16, the user's screenshot: a one-line draft showed a scrollbar under the ✕): the page sizes boxes by
 // their border, so the border goes on top of scrollHeight, which leaves it out; the box scrolls only past its cap, and the ✕ keeps clear of
 // the scrollbar then.
 function grow() {
+  ghostTurn();
   draft.style.height = 'auto';
   const border = draft.offsetHeight - draft.clientHeight;
   const cap = window.innerHeight * 0.4;
@@ -3461,8 +3534,31 @@ async function walkKey(up) {
 }
 draft.addEventListener('blur', () => setTimeout(hideList, 150));
 
+// ── The keyboard in the box (2026-12-26, the user's ask: come to the window, and type) ──
+// On a desktop the box takes the keyboard as the page loads, as the window gains it with nothing on the page holding it, and on a click that
+// acts on nothing: the transcript, the empty space, the header's bare parts. Never on a phone (its keyboard would come up on every tap), over
+// selected text, or with anything open over the chat.
+
+const Acts = 'a, button, input, textarea, select, label, summary, audio, video, iframe, [tabindex], [role="button"], [role="option"]';
+const tabMenuBtn = document.querySelector('.tab-menu-button');
+
+function focusDraft() {
+  if (!desktop || !getSelection().isCollapsed) return;
+  if (asks.length || shown || drawerOpen || manageOpen() || !usageCard.classList.contains('hidden') || !favoritesEl.classList.contains('hidden')) return;
+  if (tabMenuBtn.getAttribute('aria-expanded') === 'true') return;
+  draft.focus({ preventScroll: true });
+}
+
+window.addEventListener('focus', () => { if (!document.activeElement || document.activeElement === document.body) focusDraft(); });
+// After main's own click handler, which closes the sheet and the strip.
+document.addEventListener('click', ev => {
+  if (ev.defaultPrevented || ev.pointerType === 'touch' || ev.target.closest(Acts)) return;
+  focusDraft();
+});
+
 sendBtn.addEventListener('click', () => send(false));
 stopBtn.addEventListener('click', stop);
 applyWords();
 measure();
 connect();
+focusDraft();

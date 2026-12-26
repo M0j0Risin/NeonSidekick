@@ -69,11 +69,17 @@ public static class PlanText
     /// </summary>
     public const string OpenChatNotice = Glyph + " Talking it through: nothing was sent. Say what should change; /plan ready asks for the plan, /plan approve starts it as it stands.";
 
+    /// <summary>The input row's placeholder while planning, less its commands: the Web UI's ghost fits those to its box (2026-12-26).</summary>
+    public const string PlaceholderLead = "Planning — add detail";
+
     /// <summary>The input row's placeholder while planning.</summary>
-    public const string Placeholder = "Planning — add detail, or /plan approve · /plan cancel";
+    public const string Placeholder = PlaceholderLead + ", or /plan approve · /plan cancel";
+
+    /// <summary><see cref="PlaceholderLead"/> while talking a plan through.</summary>
+    public const string TalkingPlaceholderLead = "Planning — talk it through";
 
     /// <summary>The placeholder while talking a plan through (2026-10-17, <c>/plan chat</c>).</summary>
-    public const string TalkingPlaceholder = "Planning — talk it through; /plan ready for the plan · /plan cancel";
+    public const string TalkingPlaceholder = TalkingPlaceholderLead + "; /plan ready for the plan · /plan cancel";
 
     public const string UsageError = "Usage: /plan <what you want done>, or /plan chat to talk it through first — the model plans it with you and nothing is changed until you approve";
 

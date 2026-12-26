@@ -3,6 +3,8 @@ using System.Text.Json;
 using Microsoft.Extensions.AI;
 using NeonSidekick.App;
 using NeonSidekick.Llm.Tools;
+using NeonSidekick.Plans;
+using NeonSidekick.Sessions;
 using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 using NeonSidekick.WebUi;
@@ -558,6 +560,108 @@ public partial class ChatScreenTests
         await RunAsync();
 
         Assert.Equal(sent, Web.Snapshot().State.UserLine);
+    }
+
+    /// <summary>
+    /// The page's session name is what the PC's upper rule shows (2026-12-26): a model-written slug as words, a first line only under <c>all</c>,
+    /// nothing under <c>none</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("model-written", TitleSource.Model, "Vosk model wiring")]
+    [InlineData("model-written", TitleSource.FirstLine, "")]
+    [InlineData("all", TitleSource.FirstLine, "How do I wire the Vosk model?")]
+    [InlineData("none", TitleSource.Model, "")]
+    public async Task ThePagesState_CarriesTheSessionsName_AsTheUpperRuleShowsIt(string shown, TitleSource source, string expected)
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.WebUiCommands = true; d.SessionShowName = shown; });
+        long id = SeedSession();
+        if (source == TitleSource.Model)
+        {
+            using var seeded = OpenSessions();
+            Assert.True(seeded.SetTitle(id, "vosk-model-wiring", TitleSource.Model));
+        }
+
+        string? title = null;
+        StepsWhenIdle(
+            _ => Web.ResumeSession(new WebSessionResume(id, _settings.ProfileName), null),
+            i =>
+            {
+                title = Web.Snapshot().State.Title;
+                PushLine(i, "/exit");
+            });
+
+        await RunAsync();
+
+        Assert.Equal(expected, title);
+    }
+
+    /// <summary>The working directory on the page (2026-12-26), as the PC's bars show it: the user's folder as <c>~</c>, following <c>/cwd</c>.</summary>
+    [Fact]
+    public async Task ThePagesState_CarriesTheFolderInForce_TheUsersOwnAsATilde()
+    {
+        _userProfile = _dir;
+        string away = Directory.CreateDirectory(Path.Combine(_dir, "work", "site")).FullName;
+        _settings.Update(d => d.TtsOutput = false);
+        string? before = null, after = null;
+        StepsWhenIdle(
+            i =>
+            {
+                before = Web.Snapshot().State.Folder;
+                PushLine(i, "/cwd " + away);
+            },
+            i =>
+            {
+                after = Web.Snapshot().State.Folder;
+                PushLine(i, "/exit");
+            });
+
+        await RunAsync();
+
+        Assert.StartsWith("~", before, StringComparison.Ordinal);
+        Assert.Equal(Path.Combine("~", "work", "site"), after);
+    }
+
+    /// <summary>
+    /// The page's ghost text (2026-12-26): the lead and what the page can run; the lead alone with commands off; plan mode's own two; nothing
+    /// with Input ghost off.
+    /// </summary>
+    [Fact]
+    public async Task ThePagesState_CarriesTheGhost_ByTheSettings_AndPlanMode()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.WebUiCommands = true; });
+        var seen = new List<(string Lead, string Commands)>();
+        void Note() => seen.Add((Web.Snapshot().State.Ghost, string.Join(' ', Web.Snapshot().State.GhostCommands ?? [])));
+        StepsWhenIdle(
+            i =>
+            {
+                Note();
+                _settings.Update(d => d.WebUiCommands = false);
+                Note();
+                _settings.Update(d => { d.WebUiCommands = true; d.InputGhost = false; });
+                Note();
+                _settings.Update(d => d.InputGhost = true);
+                PushLine(i, "/plan chat");
+            },
+            i =>
+            {
+                Note();
+                _settings.Update(d => d.WebUiCommands = false);
+                Note();
+                PushLine(i, "/exit");
+            });
+
+        await RunAsync();
+
+        var effective = _settings.Current;
+        string pool = string.Join(' ', WebCommands.GhostPool(new WebCommandSettings(true, effective.FileTools, effective.ObsidianTools)));
+        Assert.Equal(
+        [
+            (WebUiText.GhostLead, pool),
+            (WebUiText.GhostLead, ""),
+            ("", ""),
+            (PlanText.TalkingPlaceholderLead, "/plan ready /plan cancel"),
+            (PlanText.TalkingPlaceholderLead, ""),
+        ], seen);
     }
 
     // ── Pictures on the page (later on 2026-10-14) ──────────────────────────

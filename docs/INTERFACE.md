@@ -802,6 +802,7 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 
 * **Drafts:** the page and the PC never see each other's drafts (one set aside with Esc at the PC included). Sent lines share the profile's message history, so ↑/↓ on either side bring them back.
 * **Sending:** Enter sends on a desktop; on a phone it adds a line (tap ➤). ✕ clears the box and *Undo* puts it back. Stop (■) shows while a reply runs or this page's voice plays on.
+* **On a desktop** the message box takes the keyboard when the page opens, when you come to its window and when you click an empty spot; selected text stays selected.
 * **📎 Attach:** up to 4 pictures or PDFs go with your next message: 20 MB each, 60 MB in all, counting waiting messages'.
 * **Attachments are saved** in the profile's `images\pasted` folder, a picture's location data stripped. An iPhone's HEIC photo needs Windows' HEIF extension, or *Most Compatible* in its camera settings (Windows only; [MAC.md](MAC.md#what-works)).
 * **The dropdown** completes the `@ # $ % ^ *` mentions and, with *Web UI › Commands* on, the commands the page may run. `@` lists files only while *File tools* is on. *Web UI › Connection notes* adds a `%` or `*` connection's server and database.
@@ -815,15 +816,17 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 * **The transcript** as the terminal shows it: your lines, the replies (Markdown), pictures, tool lines, notices, thinking (*Chat › Show thinking*), diffs and folded tool runs; not the panes you open at the PC.
 * **Folds** follow *Options › Edit diff max lines*, *Diff collapse count* and *Tool collapse count*; a tap opens one. ↕ opens or closes every fold, as Ctrl+O does; ⤒ and ⤓ go to the top and bottom.
 * It starts afresh when the screen does (`/clear`, a rewind, a resume, a theme change, a profile switch).
+* **The conversation's name** sits on the line above the message box, as at the terminal (*Sessions › Show name*); a narrow window shortens it, a tiny one hides it.
+* **The working directory** is at the right under the menu, beside the model's name (`~` is your user folder). A narrow window drops its first folders, then all of it.
 * **The status row** over the message box shows the PC's spinner and clock while it works.
-* **The usage** under the message box is live under *Model › Mid-turn usage*; a narrow screen drops its speed, then its percent. A tap on it opens the `/usage` figures in a card (typed `/usage` stays refused).
+* **The usage** under the message box is live under *Model › Mid-turn usage*; a phone shows it on a row above the buttons. A tap on it opens the `/usage` figures in a card (typed `/usage` stays refused).
 * **🧠** leads the row while a reflection runs; two taps cancel it, as Ctrl+L does.
 * **⏭️** shows during a botchat and does what Esc does at the PC: stops the voice, then the bot, then the chat. Over a picture's spinner it skips the picture.
 * **👥** shows after a botchat stops, as at the PC; a tap carries it on as Ctrl+Alt+B does, its voices on this page under 🔊.
 
 #### The page's sheet
 
-**🗂️** at the top opens a sheet with six tabs, on the last one used; Back, ✕ or Esc closes it. It opens with *Web UI › Commands* off too.
+**🗂️** under the message box opens a sheet with six tabs, on the last one used; Back, ✕ or Esc closes it. It opens with *Web UI › Commands* off too.
 
 * **💬 Sessions:** the newest 50, the one on screen marked; the filter searches titles, and from three letters what was said. Two taps on another resume it, as `/sessions <id>` does; it needs *Web UI › Commands* and an idle PC.
 * **📄 Files:** what the model made in this conversation with the file tools, newest first; a tap opens it. It lists what `/undo` covers ([not covered](TOOLS.md#undoing-file-changes)), and `/clear` or `/new` empties it.

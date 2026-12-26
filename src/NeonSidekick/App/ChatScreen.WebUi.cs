@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Plans;
 using NeonSidekick.Settings;
 using NeonSidekick.UI;
 using NeonSidekick.WebUi;
@@ -843,6 +844,7 @@ internal sealed partial class ChatScreen
     {
         var effective = _effective();
         var (working, loading) = ScopesNow();
+        var ghost = WebGhostNow(effective);
         return new WebState(
             _settings.ProfileName,
             effective.ModelAvatar ?? "",
@@ -851,7 +853,9 @@ internal sealed partial class ChatScreen
             working,
             loading,
             _plan.Active,
-            PasteBlocks.WithoutSavedPaths(_sessionTitle?.Title ?? ""),   // an older title may hold a saved picture's path (2026-11-16)
+            // What the PC's upper rule shows (2026-12-26, the user's ask: the name on the page's upper rule too; the raw title until then), a
+            // slug as words, under Show name, a botchat's cast. An older title may hold a saved picture's path (2026-11-16).
+            PasteBlocks.WithoutSavedPaths(UpperRuleTitle(_botChatCast, _sessionTitle, ShowNameDisplay(effective))),
             _webUi.Waiting,
             WaitingAtPc(working),
             WebUiText.Version,
@@ -885,8 +889,54 @@ internal sealed partial class ChatScreen
             // The private stretch's id (2026-11-25): the header's 🕶️, and a page that kept another drops its draft and its ↑ list.
             Private: _private.StretchId,
             // A message held behind a pane that only shows something (2026-12-18): which to close.
-            ClosePane: ClosePaneAtPc());
+            ClosePane: ClosePaneAtPc(),
+            // The working directory (2026-12-26, the user's ask: it had no place on the page), as the PC's own bars show it.
+            Folder: WorkingDirectoryLabel(effective),
+            Ghost: ghost.Lead,
+            GhostCommands: ghost.Commands);
     }
+
+    /// <summary>
+    /// The page's ghost text (2026-12-26, the user's pick: the terminal's, made of what the page can run): the lead, and the commands the page
+    /// shows as many of as fit; plan mode's own while planning, nothing with <i>Chat › Input ghost</i> off, no commands with <i>Web UI ›
+    /// Commands</i> off. Any thread.
+    /// </summary>
+    private (string Lead, IReadOnlyList<string> Commands) WebGhostNow(AppSettingsData effective)
+    {
+        if (!effective.InputGhost)
+        {
+            return ("", []);
+        }
+
+        if (_plan.Active)
+        {
+            bool talking = _plan.Talking;
+            return (talking ? PlanText.TalkingPlaceholderLead : PlanText.PlaceholderLead,
+                !effective.WebUiCommands ? [] : talking ? ["/plan ready", "/plan cancel"] : ["/plan approve", "/plan cancel"]);
+        }
+
+        return (WebUiText.GhostLead, WebGhostCommands(effective));
+    }
+
+    // WebCommands.GhostPool over the settings it hangs on, kept until one of them moves: the state is read every second. The custom commands' and
+    // the advisor templates' names are left out (a folder listing each): the pool's words are the app's own, bare.
+    private IReadOnlyList<string> WebGhostCommands(AppSettingsData effective)
+    {
+        var settings = new WebCommandSettings(effective.WebUiCommands, effective.FileTools, effective.ObsidianTools, effective.WebUiShoppingControls,
+            WebTabsNow().YouTube, HomeTab: effective.WebUiHomeControls);
+        if (_webGhost is { } kept && kept.Settings == settings)
+        {
+            return kept.Commands;
+        }
+
+        var commands = WebCommands.GhostPool(settings);
+        _webGhost = new WebGhostCache(settings, commands);
+        return commands;
+    }
+
+    private sealed record WebGhostCache(WebCommandSettings Settings, IReadOnlyList<string> Commands);
+
+    private volatile WebGhostCache? _webGhost;
 
     /// <summary>
     /// The Web UI's tabs on now (later on 2026-10-15, the user's call: a tab exists only while its controls are on): <i>Web UI › Chat</i>,

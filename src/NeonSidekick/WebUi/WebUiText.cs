@@ -1073,7 +1073,7 @@ public static class WebUiText
     /// <summary>The current session's mark.</summary>
     public const string SessionsCurrent = "this conversation";
 
-    /// <summary>The mark of a session of the PC's folder in force (2026-11-21, feature idea #4): the page never sees the path.</summary>
+    /// <summary>The mark of a session of the PC's folder in force (2026-11-21, feature idea #4): no other folder's path reaches the page.</summary>
     public const string SessionsHere = Sessions.SessionText.HereMark;
 
     /// <summary>The Sessions tab showing this folder's rows alone, with none (#52).</summary>
@@ -1525,6 +1525,9 @@ public static class WebUiText
         "api" => "the Web UI's Video tab could not load YouTube's player (no internet on the phone, or a blocker stopped it).",
         _ => "the Web UI's Video tab could not start YouTube's player.",
     };
+
+    /// <summary>The empty message box's ghost text (2026-12-26, the user's pick), the terminal's lead; the commands the page can run follow it.</summary>
+    public const string GhostLead = "Type a message";
 
     /// <summary>The banner a page shows instead of leaving for a waiting video: a link to the tab.</summary>
     public const string WatchBanner = "▶ A video is waiting — Watch";

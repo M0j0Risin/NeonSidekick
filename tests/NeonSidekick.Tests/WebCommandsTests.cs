@@ -30,6 +30,27 @@ public sealed class WebCommandsTests
         _ => SlashCommands.Completions.FirstOrDefault(c => SlashCommands.Parse(c.Text).Command == command)?.Text ?? "/" + command.ToString().ToLowerInvariant(),
     };
 
+    /// <summary>The page's ghost text (2026-12-26) names nothing the page would refuse, and follows the settings as the check does.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheGhostsCommands_AreTheBasicOnesThePageRuns(bool files)
+    {
+        var settings = On with { FileTools = files };
+
+        var pool = WebCommands.GhostPool(settings);
+
+        Assert.All(pool, word => Assert.NotEqual(WebCommandKind.Refused, WebCommands.Check(word, settings).Kind));
+        Assert.All(SlashCommands.BasicCommands.Except(pool), word => Assert.True(word == SlashCommands.ExportWord || WebCommands.Check(word, settings).Kind == WebCommandKind.Refused, word));
+        Assert.Equal(pool.Order(StringComparer.Ordinal), pool);
+        Assert.Contains("/model", pool);
+        Assert.Contains("/queue", pool);   // opens on the page itself
+        Assert.DoesNotContain("/settings", pool);
+        Assert.DoesNotContain("/exit", pool);
+        Assert.Empty(WebCommands.GhostPool(settings with { Commands = false }));
+        Assert.All((string[])["/plan approve", "/plan cancel", "/plan ready"], line => Assert.True(WebCommands.Check(line, settings).Allowed, line));   // plan mode's own
+    }
+
     [Theory]
     [MemberData(nameof(Commands))]
     public void EveryCommand_HasAVerdict_AndARefusalSaysWhy(SlashCommand command)

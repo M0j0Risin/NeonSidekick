@@ -19,11 +19,10 @@
 </head>
 <body data-tab="chat">
 <header class="top">
-  <div class="who"><span id="profile">NeonSidekick</span><span class="model" id="model"></span></div>
+  <div class="who"><span id="profile">NeonSidekick</span></div>
   <nav><a href="/" class="here">Chat</a><div class="tab-menu"><button type="button" class="tab-menu-button" aria-haspopup="menu" aria-expanded="false" aria-controls="tab-menu-list">☰</button><div class="tab-menu-list hidden" role="menu" id="tab-menu-list"><a href="/home" role="menuitem">🏠 Home</a><a href="/shopping" role="menuitem">🛒 Shopping</a><a href="/video" role="menuitem" class="hidden">▶️ Video</a><a href="/about" role="menuitem">ℹ️ About</a></div></div></nav>
-  <button type="button" class="manage-button" id="manage-button">🗂️</button>
-  <button type="button" class="speak hidden" id="speak" aria-pressed="false">🔈</button>
   <span class="dot" id="dot" title="connection"></span>
+  <div class="under"><span class="model" id="model"></span><span class="folder hidden" id="folder"></span></div>
 </header>
 <main>
   <div id="log" aria-live="polite"></div>
@@ -94,13 +93,17 @@
     <div class="compose">
       <div class="draft-box">
         <span class="draft-mark" aria-hidden="true">›</span>
-        <textarea id="draft" rows="1" placeholder="Message…" enterkeyhint="send" autocomplete="off"></textarea>
+        <textarea id="draft" rows="1" aria-label="Message" enterkeyhint="send" autocomplete="off"></textarea>
         <button type="button" class="clear-draft hidden" id="clear-draft">✕</button>
+        <span class="session-name hidden" id="session-name"></span>
       </div>
       <div class="draft-bar">
+        <button type="button" class="manage-button" id="manage-button">🗂️</button>
         <button type="button" class="attach-button" id="attach">📎</button>
         <input type="file" class="hidden" id="attach-input" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,image/bmp" multiple>
+        <button type="button" class="speak hidden" id="speak" aria-pressed="false">🔈</button>
         <button type="button" class="mic hidden" id="mic" aria-pressed="false">🎤</button>
+        <span class="bar-gap"></span>
         <span class="voice-live" id="voice-live" role="status" aria-live="polite"></span>
         <div class="usage-slot"><button type="button" class="usage hidden" id="usage"></button></div>
         <button class="stop hidden" id="stop" title="Stop">■</button>

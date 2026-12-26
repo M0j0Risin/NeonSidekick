@@ -128,6 +128,7 @@ public partial class ChatScreenTests
         var flashed = new ConcurrentQueue<string>();
         var tap = new WebBotResume();
         bool offeredBefore = true, offeredOff = true, offeredRunning = true, offeredAfter = false;
+        string? titled = null;
         WebReply before = default, refused = default, first = default, second = default;
         var skips = Task.Run(async () =>
         {
@@ -137,6 +138,7 @@ public partial class ChatScreenTests
             int resumed = await WaitForOutputAsync(BotChat.ResumeNotice(["neon", "ada"], "pizza", 1));
             await WaitForOutputAsync("Two.", Math.Max(resumed, 0));
             offeredRunning = Web.Snapshot().State.BotResume;
+            titled = Web.Snapshot().State.Title;
             await Task.Delay(300);
             SkipWhenTaken();   // and the resumed one in its
         });
@@ -179,6 +181,7 @@ public partial class ChatScreenTests
         Assert.Equal(WebOutcome.Refused, refused.Outcome);
         Assert.Equal((WebOutcome.Ok, WebOutcome.Ok), (first.Outcome, second.Outcome));
         Assert.False(offeredRunning);
+        Assert.Equal(BotChat.SessionTitle(["neon", "ada"]), titled);   // the cast on the page's upper rule, as on the PC's (2026-12-26)
         Assert.True(offeredAfter);
 
         // The resumed chat went on with ada, once: the second tap queued nothing.

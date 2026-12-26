@@ -116,6 +116,16 @@ public static class WebCommands
     /// <summary>Whether any form of <paramref name="command"/> may run from the page (the dropdown's commands).</summary>
     public static bool Offers(SlashCommand command) => Offered.Contains(command);
 
+    /// <summary>
+    /// The commands the page's ghost text names (2026-12-26, the user's pick: the terminal's ghost, made of what the page can run): <c>/help</c>'s
+    /// Basic list (<see cref="SlashCommands.BasicCommands"/>), as <see cref="ChatScreen.PlaceholderPool"/> is, less <c>/export</c> and every one
+    /// refused bare under <paramref name="settings"/>, so nothing it suggests is turned down when typed. A to Z; none with commands off.
+    /// </summary>
+    public static IReadOnlyList<string> GhostPool(WebCommandSettings settings) =>
+        [.. SlashCommands.BasicCommands
+            .Where(word => word != SlashCommands.ExportWord && Check(word, settings).Kind != WebCommandKind.Refused)
+            .Order(StringComparer.Ordinal)];
+
     /// <summary>The verdict on <paramref name="line"/>, a line that parses as a command.</summary>
     public static WebCommandVerdict Check(string line, WebCommandSettings settings)
     {

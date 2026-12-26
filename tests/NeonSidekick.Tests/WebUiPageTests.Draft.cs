@@ -7,8 +7,8 @@ namespace NeonSidekick.Tests;
 /// <summary>
 /// The draft pane like the terminal's (2026-12-26, the user's pick: the box was 146 px wide on a 390 px phone with the buttons beside it) in
 /// headless Edge: the line has the pane's whole width between two rules, its buttons in a bar under it, none under another at any width; the text
-/// never runs under the ✕; ➤ keeps its place as ■ shows, the listen's ✕ standing there while it listens; the usage beside them drops the speed,
-/// then the percent, and keeps the tokens. And the top bar over it: the open tab in the accent, no pill.
+/// never runs under the ✕; ➤ keeps its place as ■ shows, the listen's ✕ standing there while it listens; the usage is whole at any width, beside
+/// them on a wide page and on a row above them on a narrow one. And the top bar over it: the open tab in the accent, no pill.
 /// </summary>
 public sealed partial class WebUiPageTests
 {
@@ -29,12 +29,13 @@ public sealed partial class WebUiPageTests
             return;
         }
 
-        await page.WaitAsync(BarButtons + ".map(b => b.id).join() === 'attach,mic,usage,stop,send'", "📎, 🎤, the usage, ■ and ➤");
+        await page.WaitAsync(BarButtons + ".map(b => b.id).join() === 'manage-button,attach,mic,usage,stop,send'", "🗂️, 📎, 🎤 (no 🔈: speech isn't offered), the usage, ■ and ➤");
         await SetDraftAsync(page, "Can you check the tests too, and then say what is left to do before the end of the day?");
         const string Clear = "(() => { const box = document.querySelector('.draft-box').getBoundingClientRect(), bar = document.querySelector('.draft-bar').getBoundingClientRect();"
-            + " const shown = " + BarButtons + ".map(b => b.getBoundingClientRect());"
-            + " return shown.every((r, i) => i === 0 || r.left >= shown[i - 1].right - 0.5) && shown.every(r => r.height >= 44 && r.left >= 0 && r.right <= innerWidth)"
-            + " && bar.top >= box.bottom - 0.5 && document.documentElement.scrollWidth <= innerWidth; })()";
+            + " const usage = document.getElementById('usage').getBoundingClientRect(), above = usage.bottom <= document.getElementById('send').getBoundingClientRect().top + 0.5;"
+            + " const shown = " + BarButtons + ".filter(b => !above || b.id !== 'usage').map(b => b.getBoundingClientRect());"
+            + " return above === (innerWidth <= 560) && shown.every((r, i) => i === 0 || r.left >= shown[i - 1].right - 0.5) && shown.every(r => r.height >= 44 && r.left >= 0 && r.right <= innerWidth)"
+            + " && usage.height >= 32 && usage.left >= 0 && usage.right <= innerWidth && bar.top >= box.bottom - 0.5 && document.documentElement.scrollWidth <= innerWidth; })()";
         await page.WaitAsync(Clear, "no button under another at " + width + " px",
             show: BarButtons + ".map(b => b.id + ' ' + Math.round(b.getBoundingClientRect().left) + '-' + Math.round(b.getBoundingClientRect().right)).join(', ')");
         int pane = Math.Min(width - 32, 868);   // main's text column
@@ -42,34 +43,74 @@ public sealed partial class WebUiPageTests
         Assert.True((await page.EvalAsync(Draft + ".getBoundingClientRect().width")).GetDouble() >= pane - 20, "the box beside › alone");
         Assert.True((await page.EvalAsync("parseFloat(getComputedStyle(" + Draft + ").paddingRight) >= document.getElementById('clear-draft').getBoundingClientRect().width")).GetBoolean(), "no text under the ✕");
         Assert.True((await page.EvalAsync(Draft + ".scrollHeight <= " + Draft + ".clientHeight")).GetBoolean(), "every wrapped row shown");
-        // The tokens at any width, whole.
-        Assert.StartsWith("46.0k / 135.2k", await page.TextAsync("document.getElementById('usage').textContent"));
+        // The usage at any width, whole.
+        Assert.Equal("46.0k / 135.2k · 34% · 42 tok/s", await page.TextAsync("document.getElementById('usage').textContent"));
         Assert.True((await page.EvalAsync("document.getElementById('usage').scrollWidth <= document.getElementById('usage').clientWidth")).GetBoolean());
     }
 
-    [WindowsFact]
-    public async Task TheUsage_DropsTheSpeed_ThenThePercent_AsItsRoomShrinks_AndTakesThemBack()
+    /// <summary>
+    /// ■ coming up as a reply starts, and the first figure of its speed, move nothing: the usage keeps its row, over the buttons on a narrow page
+    /// and beside them on a wide one, and the pane its height, right where the two layouts meet too.
+    /// </summary>
+    [WindowsTheory]
+    [InlineData(390, true)]
+    [InlineData(560, true)]
+    [InlineData(561, false)]
+    [InlineData(900, false)]
+    public async Task TheUsage_KeepsItsRow_AndThePaneItsHeight_AsAReplyStarts(int width, bool above)
     {
-        _backend.Snap = new WebSnapshot([], [], State(), WebUiText.Words, null, new WebStatus(null, null, null, new WebUsage("46.0k / 135.2k", "34%", "42 tok/s")));
-        if (await SignedInAsync("/", width: 600) is not { } page)
+        _backend.Snap = new WebSnapshot([], [], State() with { VoiceListen = "", VoiceSpeak = "" }, WebUiText.Words, null, new WebStatus(null, null, null, new WebUsage("1,046.0k / 1,048.6k", "100%", null)));
+        if (await SignedInAsync("/", width) is not { } page)
         {
             return;
         }
 
-        const string Usage = "document.getElementById('usage').textContent";
-        await page.WaitAsync(Usage + " === '46.0k / 135.2k · 34% · 42 tok/s'", "all of it");
+        const string Compose = "document.querySelector('.compose').offsetHeight";
+        const string Above = "document.getElementById('usage').getBoundingClientRect().bottom <= document.getElementById('send').getBoundingClientRect().top + 0.5";
+        await page.WaitAsync("document.getElementById('usage').textContent !== ''", "the usage");
         Assert.True(await HiddenAsync(page, "status"));   // the usage alone shows no status row
-        var seen = new List<string>();
-        foreach (int room in (int[])[600, 200, 150, 110, 60, 600])
+        double height = (await page.EvalAsync(Compose)).GetDouble();
+        Assert.Equal(above, (await page.EvalAsync(Above)).GetBoolean());
+        double send = (await page.EvalAsync(LeftOf("send"))).GetDouble();
+
+        Publish("state", Json(State(busy: true) with { VoiceListen = "", VoiceSpeak = "" }));
+        PublishWhenStreaming(new WebEvent("status", () => JsonSerializer.Serialize(new WebStatus("pondering", 1_000, null, new WebUsage("1,046.0k / 1,048.6k", "100%", "1,110 tok/s")), WebUiJsonContext.Default.WebStatus)));
+        await page.WaitAsync("!document.getElementById('stop').classList.contains('hidden') && document.getElementById('usage').textContent.endsWith('tok/s')", "■ and the speed");
+        Assert.Equal(height, (await page.EvalAsync(Compose)).GetDouble());
+        Assert.Equal(above, (await page.EvalAsync(Above)).GetBoolean());
+        Assert.Equal(send, (await page.EvalAsync(LeftOf("send"))).GetDouble(), 1);
+        Assert.True((await page.EvalAsync("(u => u.scrollWidth <= u.clientWidth)(document.getElementById('usage'))")).GetBoolean(), "whole");
+        if (above)
         {
-            // The room itself set, whatever this machine's font makes of a page's width.
-            await page.EvalAsync("(() => { const s = document.querySelector('.usage-slot'); s.style.flex = 'none'; s.style.width = '" + room.ToString(System.Globalization.CultureInfo.InvariantCulture) + "px'; })()");
-            await page.EvalAsync("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))).then(() => true)");
-            await Task.Delay(100);
-            seen.Add(await page.TextAsync(Usage));
+            // Its end on the rule's.
+            Assert.Equal(0, (await page.EvalAsync("document.getElementById('usage').getBoundingClientRect().right - document.querySelector('.draft-box').getBoundingClientRect().right")).GetDouble(), 1);
+        }
+    }
+
+    /// <summary>The smallest window: the six buttons narrow, so ➤ never drops to a row of its own; 🔊 on stands on a circle, 🔈 off on none.</summary>
+    [WindowsTheory]
+    [InlineData(240, 32)]
+    [InlineData(390, 36)]
+    public async Task TheSixButtons_StandOnOneRow_WithTheSpeakerOnItsCircle(int width, int circle)
+    {
+        _backend.Voice = new FakeWebVoice();   // 🔊's tap is told to the app
+        _backend.Snap = new WebSnapshot([], [], State(busy: true) with { VoiceListen = "", VoiceSpeak = "" }, WebUiText.Words, null, new WebStatus("pondering", 12_000, null, new WebUsage("46.0k / 135.2k", "34%", "42 tok/s")));
+        if (await SignedInAsync("/", width) is not { } page)
+        {
+            return;
         }
 
-        Assert.Equal(["46.0k / 135.2k · 34% · 42 tok/s", "46.0k / 135.2k · 34%", "46.0k / 135.2k", "46.0k / 135.2k · 34% · 42 tok/s"], seen.Where((s, i) => i == 0 || s != seen[i - 1]));
+        await page.WaitAsync(BarButtons + ".map(b => b.id).join() === 'manage-button,attach,speak,mic,usage,stop,send'", "the whole bar");
+        Assert.Equal(1, (await page.EvalAsync("new Set(" + BarButtons + ".filter(b => b.id !== 'usage').map(b => Math.round(b.getBoundingClientRect().top))).size")).GetInt32());
+        Assert.True((await page.EvalAsync(BarButtons + ".every(b => b.getBoundingClientRect().left >= 0 && b.getBoundingClientRect().right <= innerWidth) && document.documentElement.scrollWidth <= innerWidth")).GetBoolean());
+
+        Assert.Equal("rgba(0, 0, 0, 0)", await ComputedAsync(page, "#speak", "backgroundColor"));
+        await page.EvalAsync("document.getElementById('speak').click()");
+        await page.WaitAsync("document.getElementById('speak').textContent === '🔊'", "🔊 on");
+        Assert.NotEqual("rgba(0, 0, 0, 0)", await ComputedAsync(page, "#speak", "backgroundColor"));
+        Assert.Equal("content-box", await ComputedAsync(page, "#speak", "backgroundClip"));
+        string size = circle.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(size + "x" + size, await page.TextAsync("(e => { const s = getComputedStyle(e); return Math.round(e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)) + 'x' + Math.round(e.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)); })(document.getElementById('speak'))"));
     }
 
     [WindowsFact]

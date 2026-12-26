@@ -33,7 +33,7 @@ public static partial class HelpSettings
         SettingsField.CommandTypoIntercept => "Asks \"Did you mean /clear?\" when you type a command without its slash, or with extra slashes, instead of sending it to the model.",
         SettingsField.HideExitAutocomplete => "Lists /exit in the / autocomplete. Off leaves it out, so a stray pick can't close the app; typing /exit in full still works.",
         SettingsField.EmojiPicker => "Shows a ☺ at the right end of the input line. Clicking it opens the emoji picker and puts the emoji you pick at the cursor.",
-        SettingsField.InputGhost => "Shows dim ghost text on the empty input line: a few commands to try, others each time. Off keeps the line clean.",
+        SettingsField.InputGhost => "Shows dim ghost text on the empty input line, here and in the Web UI: a few commands to try, others each time.",
         SettingsField.ClearButton => "Shows a ✕ at the right end of the input line while you have a draft. Clicking it clears the draft, as Esc does; ↑ brings it back.",
         SettingsField.MidiInput => "Listens to the MIDI devices your bindings name, so a learned pedal or pad button runs its command or action. /midi learns them.",
         SettingsField.UserLineStyle => "The look of your sent lines in the transcript and the Web UI: quiet (only the › in your color), slab (the line on a faint fill) or bold (all of it bold).",
@@ -55,7 +55,7 @@ public static partial class HelpSettings
         SettingsField.PrivatePictures => "A private conversation's pictures at its end: ask, keep or delete.",
         SettingsField.PrivateDeletes => "What the model's deletes do in a private conversation: ask first, go to the " + Files.FileText.RecycleBinName + ", or go for good.",
         SettingsField.PrivateLearning => "Lets a private conversation learn skills and save memories.",
-        SettingsField.SessionShowName => "Which session titles show above the input row: all, model-written (only names the model wrote or you typed) or none.",
+        SettingsField.SessionShowName => "Which session titles show above the input row, here and in the Web UI: all, model-written (only names the model wrote or you typed) or none.",
         SettingsField.SessionTabTitle => "The terminal tab's title: the profile, the profile and the session's name, or the session's name.",
 
         // /settings › Agents › Botchat (a root tab from 2026-12-07 until 2026-12-12)

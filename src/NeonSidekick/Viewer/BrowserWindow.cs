@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using NeonSidekick.Diagnostics;
 using NeonSidekick.Web;
+using static NeonSidekick.Viewer.BrowserBarNative;
 using static NeonSidekick.Viewer.ViewerNative;
 
 namespace NeonSidekick.Viewer;
@@ -958,11 +959,15 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
             case WmActivate:
                 if (((long)wParam & 0xFFFF) == 0)
                 {
+                    LeaveKeyboard();
                     _menu?.Close();   // another window took the keyboard: the menu goes, as Windows' own does
                 }
 
                 ApplyStyle();   // a /theme change reaches the window the next time it is focused
                 break;
+            case WmSetFocus:
+                TakeKeyboard();
+                return IntPtr.Zero;
             case WmClose:
                 _closing = true;
                 _menu?.Close();
@@ -1018,6 +1023,11 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
     private void OnCreated()
     {
         _created = true;
+        if (GetFocus() == _hwnd)
+        {
+            TakeKeyboard();   // activated before there was a page to pass the keyboard to
+        }
+
         if (_drive is not null)
         {
             StartRecord();   // the drive began before the view was there: ahead of its first page

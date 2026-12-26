@@ -99,7 +99,7 @@ public static class SessionText
     /// <summary>The resume's notice under <c>--cwd</c> or its variable: the flag holds the folder for this launch.</summary>
     public static string FolderHeld(string folder, string overriddenBy) => $"This session worked in {folder}; {overriddenBy} holds the folder for this launch.";
 
-    /// <summary>The PC's notice when the page resumed a session from another folder: the page never sees paths, and <c>/cwd</c> is the PC's.</summary>
+    /// <summary>The PC's notice when the page resumed a session from another folder: the page is sent the folder in force alone, and a move is asked at the PC.</summary>
     public static string FolderDiffers(string folder) => $"This session worked in {folder}; /cwd switches to it.";
 
     /// <summary><c>/sessions here</c>'s word and its completion note.</summary>

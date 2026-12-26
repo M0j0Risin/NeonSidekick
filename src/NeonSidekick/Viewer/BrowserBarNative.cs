@@ -20,6 +20,7 @@ internal static unsafe partial class BrowserBarNative
     public const uint WmSetFont = 0x0030;
     public const uint WmCommand = 0x0111;
     public const uint WmCtlColorEdit = 0x0133;
+    public const uint EmGetSel = 0x00B0;
     public const uint EmSetSel = 0x00B1;
     public const uint EnSetFocus = 0x0100;
     public const uint EnChange = 0x0300;

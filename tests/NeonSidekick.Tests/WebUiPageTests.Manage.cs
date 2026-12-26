@@ -103,22 +103,20 @@ public sealed partial class WebUiPageTests
     }
 
     /// <summary>
-    /// At a phone's width the chat page's header holds 🗂️ whole beside 🔈 and the nav, the profile's name keeping 40% of it (its ellipsis gives
-    /// the rest), and nothing overflows.
+    /// At a phone's width the profile's name keeps 40% of the chat page's header (its ellipsis gives the rest), and nothing overflows.
     /// </summary>
     [WindowsFact]
-    public async Task TheChatHeader_At360Pixels_Keeps_TheManageButtonWhole_AndTheProfileItsRoom()
+    public async Task TheChatHeader_At360Pixels_KeepsTheProfileItsRoom()
     {
-        _backend.Snap = new WebSnapshot([], [], State() with { VoiceSpeak = "" } with { Profile = "a rather long profile name for a phone" }, WebUiText.Words);
+        _backend.Snap = new WebSnapshot([], [], State() with { Profile = "a rather long profile name for a phone" }, WebUiText.Words);
         if (await SignedInAsync("/", width: 360) is not { } page)
         {
             return;
         }
 
-        await page.WaitAsync("document.querySelector('header.top nav').classList.contains('ready') && !document.getElementById('speak').classList.contains('hidden')", "the nav and 🔈");
+        await page.WaitAsync("document.querySelector('header.top nav').classList.contains('ready') && document.getElementById('model').textContent === 'm'", "the nav and the state");
         double share = (await page.EvalAsync("document.querySelector('header.top .who').getBoundingClientRect().width / document.querySelector('header.top').getBoundingClientRect().width")).GetDouble();
         Assert.True(share >= 0.4, $"the profile's name keeps {share:P0} of the header");
-        Assert.True((await page.EvalAsync("(() => { const b = document.getElementById('manage-button'); return b.scrollWidth <= b.clientWidth && b.getBoundingClientRect().width >= 30; })()")).GetBoolean(), "🗂️ whole");
         Assert.True((await page.EvalAsync("document.querySelector('header.top').scrollWidth <= document.querySelector('header.top').clientWidth")).GetBoolean(), "no overflow");
     }
 }

@@ -224,6 +224,14 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] `/midi learn line-down`: held, it scrolls on and stops at once on release, during a long reply too.
 - [ ] `esc` on a pedal closes `/settings`, and leaves a shell approval pane open; the same with the terminal in the background.
 
+## The Web UI's chat page: header, bar, ghost text and keyboard (2026-12-26, webui-chat-polish)
+
+- [ ] The Browser window on the page: type straight after a click on the transcript, on its title bar, and after Cmd+Tab; each lands in the message box.
+- [ ] Leave the Browser window with an address half typed and come back to it: the address box still has the keyboard and what was typed.
+- [ ] The working directory under the menu reads from `~`; as the window narrows it loses whole folders at `/`, then goes, before the model's name is cut.
+- [ ] Safari on an iPhone: 🗂️ 📎 🔈 🎤 at the left under the message box, the usage on its own row above them; no keyboard until the box is tapped.
+- [ ] Safari on the Mac and on an iPhone: the ghost text stays on one row, in the theme's dim, and changes after each message; the conversation's name breaks the upper line cleanly.
+
 ## Later, out of this pass (2026-12-18, the user's call)
 
 Design work, not checks: plain bullets, counted by no tally.

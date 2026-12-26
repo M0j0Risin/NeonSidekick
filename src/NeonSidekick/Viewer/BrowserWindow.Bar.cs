@@ -34,6 +34,7 @@ internal sealed unsafe partial class BrowserWindowThread
     private BrowserBarLayout? _layout;
     private ViewerStyle? _barStyle;
     private IntPtr _edit;
+    private (int From, int To)? _addressLeft;   // the address box's selection as the window was left with the keyboard in it (LeaveKeyboard)
     private IntPtr _tooltip;
     private IntPtr _glyphFont;
     private IntPtr _textFont;
@@ -561,6 +562,34 @@ internal sealed unsafe partial class BrowserWindowThread
             SetFocus(_edit);
             SendMessageW(_edit, EmSetSel, IntPtr.Zero, -1);
         }
+    }
+
+    // Another window takes the keyboard (WM_ACTIVATE, before Windows moves it): whether the address box had it, and what was selected there.
+    private void LeaveKeyboard()
+    {
+        _addressLeft = null;
+        if (_edit != IntPtr.Zero && GetFocus() == _edit)
+        {
+            int from = 0, to = 0;
+            SendMessageW(_edit, EmGetSel, (IntPtr)(&from), (IntPtr)(&to));
+            _addressLeft = (from, to);
+        }
+    }
+
+    // The keyboard is on the window's frame (WM_SETFOCUS: the title bar, the taskbar, Alt+Tab), where no key does anything (2026-12-26, the
+    // user's ask: come to the window, and type): on to the page, which has its own idea of what holds it, or back to an address half typed.
+    private void TakeKeyboard()
+    {
+        if (_addressLeft is var (from, to) && _edit != IntPtr.Zero && _full.BarShown)
+        {
+            _addressLeft = null;
+            SetFocus(_edit);
+            PostMessageW(_edit, EmSetSel, from, to);   // after EN_SETFOCUS' own, which selects it all
+            return;
+        }
+
+        _addressLeft = null;
+        _host?.Focus();
     }
 
     /// <summary>

@@ -617,6 +617,10 @@ public sealed record WebAskView(
 /// be carried on from the page, so it offers 👥 in that spot (the PC's 👥, the page's own resume not yet on its way). <see cref="VoiceListen"/> and <see cref="VoiceSpeak"/>
 /// (2026-11-13, the webui-voice plan): 🎤's and 🔊's flag and words in one, as <see cref="Watch"/> is: null hides the button, <c>""</c> is ready, a
 /// sentence dims it and says why. <see cref="ClosePane"/> (2026-12-18): the sentence naming the PC's open pane a message waits behind, null for none.
+/// <see cref="Title"/> is what the PC's upper rule shows since 2026-12-26 (<i>Show name</i>, a slug as words, a botchat's cast), on the page's own.
+/// <see cref="Folder"/> (2026-12-26, the user's ask): the working directory in force as the PC's bars show it, <c>~</c> for the user's folder; the
+/// one path the page is sent. <see cref="Ghost"/> and <see cref="GhostCommands"/> (2026-12-26): the empty message box's text and the commands after
+/// it, the page showing as many as fit; empty with <i>Input ghost</i> off.
 /// </summary>
 public sealed record WebState(
     string Profile,
@@ -647,7 +651,10 @@ public sealed record WebState(
     string FilesTag = "",
     string SessionsTag = "",
     string Private = "",
-    string? ClosePane = null);
+    string? ClosePane = null,
+    string Folder = "",
+    string Ghost = "",
+    IReadOnlyList<string>? GhostCommands = null);
 
 /// <summary>
 /// What a page gets on (re)connecting: the transcript, the open asks, the state, the app's words the page shows of its own, the drafts held for
@@ -813,8 +820,8 @@ public sealed record WebMemories(IReadOnlyList<WebMemory> Items, bool ModeOff, i
 
 /// <summary>
 /// One memory on the page: its text, and whether it is turned off (kept, but the model doesn't see it). <paramref name="Scoped"/> and
-/// <paramref name="Here"/> (2026-11-21, feature idea #6): saved for one folder, and that folder the PC's current one; never the path, which the
-/// page never sees.
+/// <paramref name="Here"/> (2026-11-21, feature idea #6): saved for one folder, and that folder the PC's current one; never another folder's path,
+/// which the page isn't sent.
 /// </summary>
 public sealed record WebMemory(string Text, bool Off, bool Scoped = false, bool Here = false);
 

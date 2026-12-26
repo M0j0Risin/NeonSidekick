@@ -84,7 +84,7 @@ public sealed partial class WebUiPageTests : IAsyncLifetime
     }
 
     [WindowsFact]
-    public async Task Chat_TheStatusRow_ShowsTheLabelAndItsClock_TheUsageOnTheDraftsBar_TheTokensAtAnyWidth()
+    public async Task Chat_TheStatusRow_ShowsTheLabelAndItsClock_TheUsageOnTheDraftsBar_WholeAtAnyWidth()
     {
         _backend.Snap = new WebSnapshot([], [], State(busy: true), WebUiText.Words, null, new WebStatus("pondering", 12_000, null, new WebUsage("4.6k / 151.4k", "3%", "42 tok/s")));
         if (await SignedInAsync("/", width: 480) is not { } page)
@@ -97,7 +97,7 @@ public sealed partial class WebUiPageTests : IAsyncLifetime
         Assert.Equal("4.6k / 151.4k · 3% · 42 tok/s", await page.TextAsync("document.getElementById('usage').textContent"));
 
         await page.ViewportAsync(320);
-        await page.WaitAsync("innerWidth === 320 && document.getElementById('usage').textContent.startsWith('4.6k / 151.4k')", "the tokens at 320 px");
+        await page.WaitAsync("innerWidth === 320 && document.getElementById('usage').textContent === '4.6k / 151.4k · 3% · 42 tok/s' && (u => u.scrollWidth <= u.clientWidth)(document.getElementById('usage'))", "the whole usage at 320 px");
         Assert.Equal(0, (await page.EvalAsync("document.querySelectorAll('#loading').length")).GetInt32());   // no Loading banner any more
 
         // A busy PC with no label still spins ("working", the fallback); the turn's end clears both. The usage card opens on a tap.

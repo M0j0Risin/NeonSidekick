@@ -12105,7 +12105,7 @@ internal sealed partial class ChatScreen
     /// exists (a yes saved through <see cref="SettingsMenu.TrySaveWorkingDirectory"/>, the profile's own <c>files</c> folder as <c>""</c>, as the
     /// picker saves it); a notice when it is gone or written for the other system, can't be reached in time, when a loop, a review or a queued line is in play,
     /// when <c>--cwd</c> holds the folder (a yes would save a value not in force),
-    /// or when the page resumed it (the page never sees PC paths, and <c>/cwd</c> is the PC's). A session with no folder, or this one's, asks nothing.
+    /// or when the page resumed it (the page is sent the folder in force alone, never a session's own). A session with no folder, or this one's, asks nothing.
     /// </summary>
     private async Task OfferSessionFolderAsync(long id, CancellationToken cancellationToken)
     {

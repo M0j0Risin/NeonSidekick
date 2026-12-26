@@ -110,6 +110,38 @@ public sealed class HeadlessPage : IAsyncDisposable
     public Task ViewportAsync(int width, int height = 800, bool mobile = true) =>
         SendAsync("Emulation.setDeviceMetricsOverride", w => { w.WriteNumber("width", width); w.WriteNumber("height", height); w.WriteNumber("deviceScaleFactor", 1); w.WriteBoolean("mobile", mobile); });
 
+    /// <summary>A real mouse click at a place in the view, press and release: what a script's <c>click()</c> leaves out is where the focus goes
+    /// (2026-12-26). <paramref name="count"/> is 2 for a double-click's second.</summary>
+    public async Task ClickAsync(double x, double y, int count = 1)
+    {
+        foreach (string type in (string[])["mousePressed", "mouseReleased"])
+        {
+            await SendAsync("Input.dispatchMouseEvent", w =>
+            {
+                w.WriteString("type", type);
+                w.WriteNumber("x", x);
+                w.WriteNumber("y", y);
+                w.WriteString("button", "left");
+                w.WriteNumber("clickCount", count);
+            });
+        }
+    }
+
+    /// <summary>A real key, down and up, with what the browser does for it (2026-12-26): a <c>KeyboardEvent</c> of a script's scrolls nothing.</summary>
+    public async Task PressAsync(string key, int virtualKey)
+    {
+        foreach (string type in (string[])["rawKeyDown", "keyUp"])
+        {
+            await SendAsync("Input.dispatchKeyEvent", w =>
+            {
+                w.WriteString("type", type);
+                w.WriteString("key", key);
+                w.WriteString("code", key);
+                w.WriteNumber("windowsVirtualKeyCode", virtualKey);
+            });
+        }
+    }
+
     /// <summary>
     /// Starts going to <paramref name="url"/> and waits for nothing: for a page that leaves on its own as it loads (2026-10-19, the first CI-like
     /// run: <c>GoAsync</c> to a Shopping page the watch pulse sends straight on to YouTube waited for a URL it never stayed at, 2 runs in 5).
