@@ -70,20 +70,27 @@ internal sealed partial class ChatScreen
     private WebQueueView WebQueueNow()
     {
         var saved = _settings.Current;
-        var pc = _queue.Snapshot().Select((m, i) => new WebQueuePcLine(i, m.Label, m.Line.Images.Count)).ToList();
+        // The pages' messages Queue mode manual put there among them (2026-12-26), in the order Send now takes them.
+        var pc = _queue.Snapshot().Select((m, i) => new WebQueuePcLine(i, m.Label, m.Line.Images.Count, FromPage: m.Line.FromWeb)).ToList();
         return new WebQueueView(
             [.. PendedPcLines(), .. pc],
             _webUi.WaitingLines,
             QueueMode.Name(SavedQueueMode(saved)),
             QueueCancelMode.Name(SavedQueueCancel(saved)),
-            _queue.Held,
+            QueueHoldShown,
             SendOffered(underReply: _turnRunning) && pc.Count > 0,
             QueueMode.Names,
             QueueCancelMode.Names);
     }
 
     /// <summary>
-    /// A ✕ on the Queue tab: a PC line by its index and label, checked against the queue now as the pane's Enter is; a page's line by its key,
+    /// Whether the page says a cancel holds something back and offers <i>Resume</i>: never for the queue under <c>Queue mode</c> manual
+    /// (2026-12-26), where a line waits for its send and Resume would send nothing.
+    /// </summary>
+    private bool QueueHoldShown => _queue.Held && (QueueModeNow() != Queueing.Manual || _webUi.CancelHeldCount > 0);
+
+    /// <summary>
+    /// A ✕ on the Queue tab: a PC line by its index and label (a page's in the PC's queue goes back to the draft, <see cref="GiveBackWebLine"/>), checked against the queue now as the pane's Enter is; a page's line by its key,
     /// from the session's lists or the screen's pended ones, back to the page's draft. Conflict when it is no longer there.
     /// </summary>
     private WebReply WebRemoveQueued(WebQueueRemoveRequest request, IPAddress? remote)
@@ -101,6 +108,12 @@ internal sealed partial class ChatScreen
             _webUi.FlashPc(WebUiText.QueueRemovedFlash(label));
             _webUi.PublishState();
             return WebReply.Ok;
+        }
+
+        // Moved into the PC's queue since the page drew it (Queue mode manual, 2026-12-26): still waiting, so found there by its key.
+        if (key > 0 && _queue.Snapshot().Select((m, i) => (Message: m, Index: i)).FirstOrDefault(e => e.Message.Line.WebKey == key) is { Message: { } moved } at)
+        {
+            return WebRemoveQueued(new WebQueueRemoveRequest(at.Index, moved.Label), remote);
         }
 
         string? text = null;

@@ -155,6 +155,7 @@ internal sealed partial class ChatScreen
             Nudge = WebNudge,
             CommandSettings = WebCommandSettingsNow,
             HeldForPc = HeldWebLines,
+            QueuedAtPc = QueuedWebLoad,
             // What the page did, on the hint row for a moment (2026-10-15): handed over on a pool thread, never a request's.
             FlashOnPc = text => _pane.Flash(text),
             // The page's status row (2026-10-15): the PC's spinner and usage, read without waiting on the pane's lock.
@@ -856,7 +857,7 @@ internal sealed partial class ChatScreen
             // What the PC's upper rule shows (2026-12-26, the user's ask: the name on the page's upper rule too; the raw title until then), a
             // slug as words, under Show name, a botchat's cast. An older title may hold a saved picture's path (2026-11-16).
             PasteBlocks.WithoutSavedPaths(UpperRuleTitle(_botChatCast, _sessionTitle, ShowNameDisplay(effective))),
-            _webUi.Waiting,
+            [.. QueuedWebLabels(), .. _webUi.Waiting],   // the page's in the PC's queue first (2026-12-26): they came before
             WaitingAtPc(working),
             WebUiText.Version,
             WebUiAssets.Current,
@@ -871,7 +872,7 @@ internal sealed partial class ChatScreen
             YouTubeTab: WebTabsNow().YouTube,
             Watch: _webVideo?.Waiting == true ? WebUiText.WatchBanner : null,
             // The held queue's banner (2026-10-17): while the hold stands and something waits behind it, the PC's queue or the page's held lines.
-            QueueHeld: _queue.Held && (_queue.Count > 0 || _webUi.CancelHeldCount > 0) ? WebUiText.QueueHeld : null,
+            QueueHeld: QueueHoldShown && (_queue.Count > 0 || _webUi.CancelHeldCount > 0) ? WebUiText.QueueHeld : null,
             // User line style (2026-10-21): the page draws the user's lines as the transcript does.
             UserLine: UserLineStyle.Resolve(effective.UserLineStyle),
             // A botchat's ladder stands (2026-11-12): the status row offers ⏭️. Volatile, as the kill switch reads it off the screen's task.
@@ -1239,7 +1240,7 @@ internal sealed partial class ChatScreen
             return null;
         }
 
-        var built = WebLine(line.Text, line.AsText, line.Remote, line.Page is { } page ? new WebPageRef(page, line.Speak) : null, line.Chord) with { WebKey = line.Key, WebProfile = line.Profile };
+        var built = WebLine(line.Text, line.AsText, line.Remote, line.Page is { } page ? new WebPageRef(page, line.Speak) : null, line.Chord) with { WebKey = line.Key, WebProfile = line.Profile, Spoken = line.Spoken };
         // The phone's pictures and PDFs (2026-11-16, plan lucid-roaming-lantern #39): saved and attached as the line goes; nothing left, the next line.
         return line.Attachments is { Count: > 0 } attachments ? PhoneLine(built, attachments, line.Page) ?? TakeWebLine() : built;
     }

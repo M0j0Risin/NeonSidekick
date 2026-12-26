@@ -266,7 +266,8 @@ public sealed partial class WebUiSession
         : null;
 
     private long HeldBytesLocked() =>
-        _held.Sum(h => h.Bytes.LongLength) + _cancelHeld.Concat(_lines).Sum(l => l.Attachments?.Sum(a => a.Bytes.LongLength) ?? 0);
+        _held.Sum(h => h.Bytes.LongLength) + _cancelHeld.Concat(_lines).Sum(l => l.Attachments?.Sum(a => a.Bytes.LongLength) ?? 0)
+        + (QueuedAtPc?.Invoke().Bytes ?? 0);   // under _linesGate, over the queue's own leaf lock
 
     private long Later() => _time.GetTimestamp() + (long)(HeldFor.TotalSeconds * _time.TimestampFrequency);
 

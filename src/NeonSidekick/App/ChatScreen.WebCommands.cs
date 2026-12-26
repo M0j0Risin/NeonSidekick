@@ -434,10 +434,12 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The lines a queue send left for the idle line and not yet sent (<see cref="SubmittedLine.FromQueue"/>), dropped; their count (2026-12-14,
     /// the user's ask: a clear drops what was sent under a reply too, as it was still the queue's). Every other pended line stays, in order.
+    /// A page's goes back to its draft (2026-12-26), as <see cref="DropPendingWebLines"/>' do.
     /// </summary>
-    private int DropSentQueueLines()
+    private int DropSentQueueLines(bool giveBack = true)
     {
         int dropped = 0;
+        List<SubmittedLine> fromPages = [];
         lock (_pendingGate)
         {
             int count = _pendingLines.Count;
@@ -445,7 +447,13 @@ internal sealed partial class ChatScreen
             {
                 if (line.FromQueue)
                 {
+                    if (line.WebKey != 0 && !_claimedWebKeys.TryAdd(line.WebKey, false))
+                    {
+                        continue;   // the Queue tab took it back already
+                    }
+
                     dropped++;
+                    fromPages.Add(line);
                 }
                 else
                 {
@@ -460,7 +468,34 @@ internal sealed partial class ChatScreen
             DiagnosticLog.Debug(MessageQueue.Category, MessageQueue.DroppedSentLogLine(dropped));
         }
 
+        foreach (var line in fromPages)
+        {
+            GiveBackWebLine(line, giveBack);
+        }
+
         return dropped;
+    }
+
+    /// <summary>
+    /// A page's message that left the queue unsent, back to the page's draft (2026-12-26, <see cref="MessageQueue.GivenUp"/>); a PC line, and a
+    /// button's line, which was never a draft, are left. Any thread.
+    /// </summary>
+    private void GiveBackWebLine(SubmittedLine line, bool giveBack)
+    {
+        if (line.FromWeb && !line.Chord)
+        {
+            _webUi.Dropped(line.Draft, giveBack ? line.WebAttachments : null);
+        }
+    }
+
+    /// <summary>The pages' messages in the PC's queue (<c>Queue mode</c> manual, 2026-12-26), as the page lists them waiting. Any thread.</summary>
+    private IEnumerable<string> QueuedWebLabels() => _queue.Snapshot().Where(m => m.Line.FromWeb).Select(m => m.Label);
+
+    /// <summary>How many messages of the pages wait in the PC's queue and their uploads' bytes, for the session's caps (2026-12-26). Any thread.</summary>
+    private (int Count, long Bytes) QueuedWebLoad()
+    {
+        var lines = _queue.Snapshot().Where(m => m.Line.FromWeb).ToList();
+        return (lines.Count, lines.Sum(m => m.Line.WebAttachments?.Sum(a => a.Bytes.LongLength) ?? 0));
     }
 
     /// <summary>

@@ -9,7 +9,7 @@ public enum Queueing
     /// <summary>A message sent while a reply runs is queued and sent when the reply ends (what <c>Queue messages</c> on did).</summary>
     Automatic,
 
-    /// <summary>Every typed message is queued, at the idle line too, and goes only on the <c>/queue</c> pane's send, one per press.</summary>
+    /// <summary>Every typed message is queued, at the idle line too, and goes only on the <c>/queue</c> pane's send, one per press; the Web UI's page's too since 2026-12-26.</summary>
     Manual,
 
     /// <summary>No queue: a line typed under a reply waits for the idle line unlisted and is sent as the reply ends (what <c>Queue messages</c> off did).</summary>

@@ -39,6 +39,22 @@ public sealed partial class WebUiPageTests
         await page.WaitAsync(ManageShown + " && " + OnQueue + " && " + QueueRows + ".length > 0", "the sheet on its Queue tab");
     }
 
+    /// <summary>A page's message in the PC's queue (Queue mode manual, 2026-12-26) is marked 📱 on its row alone: its ✕ names it by its label as queued.</summary>
+    [WindowsFact]
+    public async Task TheQueueTab_MarksAPagesMessageInThePcsQueue()
+    {
+        var view = new WebQueueView([new WebQueuePcLine(0, "from here", 0, FromPage: true), new WebQueuePcLine(1, "typed there", 0)], [], "manual", "empty", false, true, QueueMode.Names, QueueCancelMode.Names);
+        if (await QueuePageAsync(view) is not { } page)
+        {
+            return;
+        }
+
+        await OpenQueueAsync(page);
+        Assert.Equal("📱 from here|typed there", await page.TextAsync("[...document.querySelectorAll('#manage-list .manage-text')].map(t => t.textContent).join('|')"));
+        await page.EvalAsync(QueueRemoves + "[0].click(); " + QueueRemoves + "[0].click()");
+        await UntilAsync(() => _backend.QueueActions.Contains("remove 0 from here"), "its remove");
+    }
+
     [WindowsFact]
     public async Task TheQueueTab_IsTheThird_DrawsBothSides_AndItsXTakesTwoTaps()
     {

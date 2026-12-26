@@ -10,7 +10,7 @@ namespace NeonSidekick.Tests;
 /// The 🗂️ sheet's Queue tab (a 📣 sheet's from 2026-11-21 to 2026-12-26) on the screen (2026-11-16, plan lucid-roaming-lantern #42): the view lists the PC's queue and the page's lines;
 /// a ✕ takes a PC line out (a stale label refused) with the PC's notice, or a page line back to the page's draft; ➤ Send now sends the front
 /// PC line from the idle line (refused when the queue sends itself); a mode set from the page is saved with the settings row's notice; the
-/// page's own lines still go under manual; the queue tag moves with each change.
+/// page's messages wait for a send under manual too (2026-12-26), its commands and spoken ones go; the queue tag moves with each change.
 /// </summary>
 public partial class ChatScreenTests
 {
@@ -110,9 +110,157 @@ public partial class ChatScreenTests
     }
 
     [Fact]
-    public async Task APageLine_UnderManual_StillGoesFromTheIdleLine_AndATakenBackOne_GoesToTheDraft()
+    public async Task APageLine_UnderManual_JoinsThePcsQueue_AndSendNowSendsIt()
+    {
+        // 2026-12-26, the user's report: under manual a page's message went at once.
+        ManualQueueFixture();
+        _chat.EnqueueText("Phone.");
+        WebQueueView? view = null;
+        IReadOnlyList<string>? waiting = null;
+        int asked = -1;
+        WebReply sent = default;
+        StepsWhenIdle(
+            _ => SendFromPage("from the phone"),
+            Line("typed after"),
+            _ =>
+            {
+                asked = _chat.Requests.Count;
+                view = Web.Queue();
+                waiting = Web.Snapshot().State!.Queued;
+                sent = Web.SendQueued(null);
+            },
+            Line("/exit"));
+
+        await RunAsync();
+
+        Assert.Equal(0, asked);
+        Assert.Equal([new WebQueuePcLine(0, "from the phone", 0, FromPage: true), new WebQueuePcLine(1, "typed after", 0)], view!.Pc);
+        Assert.Empty(view.Page);
+        Assert.True(view.SendOffered);
+        Assert.Equal(["from the phone"], waiting);
+        Assert.Equal(WebOutcome.Ok, sent.Outcome);
+        Assert.Equal("from the phone", UserText(Assert.Single(_chat.Requests)));
+        Assert.Equal(1, _running!.QueuedCount);
+    }
+
+    [Fact]
+    public async Task APageLine_SentUnderAReply_UnderManual_WaitsAfterItToo_HoldOrNot()
     {
         ManualQueueFixture();
+        _settings.Update(d => d.QueueCancelMode = "hold");
+        _chat.EnqueueText("One. ", "Two.");
+        _chat.BeforeUpdate = async (i, ct) =>
+        {
+            if (i == 1)
+            {
+                SendFromPage("behind it");
+                Assert.Equal(WebOutcome.Ok, Web.Stop(null).Outcome);
+                await Task.Delay(TimeSpan.FromSeconds(30), ct);
+            }
+        };
+        WebQueueView? view = null;
+        string? banner = "unread";
+        StepsWhenIdle(
+            Line("hi"),
+            Line("/queue send"),
+            i =>
+            {
+                view = Web.Queue();
+                banner = Web.Snapshot().State!.QueueHeld;
+                PushLine(i, "/exit");
+            });
+
+        await RunAsync();
+
+        Assert.Equal([new WebQueuePcLine(0, "behind it", 0, FromPage: true)], view!.Pc);
+        Assert.False(view.Held);   // Resume would send nothing
+        Assert.Null(banner);
+        Assert.Single(_chat.Requests);
+    }
+
+    [Fact]
+    public async Task Manual_APagesCommand_AndASpokenMessage_GoAtOnce()
+    {
+        ManualQueueFixture();
+        _settings.Update(d => { d.WebUiCommands = true; d.MemoryMode = "read-write"; });
+        _chat.EnqueueText("Heard.");
+        StepsWhenIdle(
+            _ => SendFromPage("/memory read-only"),
+            _ => Assert.Equal(WebOutcome.Ok, Web.Send(new WebSendRequest { Text = "said aloud", AsText = true }, null, spoken: true).Outcome),
+            Line("/exit"));
+
+        await RunAsync();
+
+        Assert.Equal("read-only", _settings.Current.MemoryMode);
+        Assert.Equal("said aloud", UserText(Assert.Single(_chat.Requests)));
+        Assert.Equal(0, _running!.QueuedCount);
+    }
+
+    /// <summary>A page's message in the PC's queue that leaves unsent goes back to the page's draft: by its ✕ (its place, or the key it had before it moved) and by a clear at the PC.</summary>
+    [Theory]
+    [InlineData("place")]
+    [InlineData("key")]
+    [InlineData("/queue clear")]
+    [InlineData("/clear")]
+    public async Task Manual_APagesQueuedMessage_LeavingUnsent_GoesBackToTheDraft(string way)
+    {
+        ManualQueueFixture();
+        WebEventHub.Subscription? page = null;
+        long key = 0;
+        StepsWhenIdle(
+            _ =>
+            {
+                page = Web.Events.Subscribe();
+                SendFromPage("not yet");
+                key = Web.WaitingLines.FirstOrDefault()?.Key ?? 1;   // the first line's, unless the idle line took it already
+            },
+            i =>
+            {
+                Assert.Equal(1, _running!.QueuedCount);
+                if (way.StartsWith('/'))
+                {
+                    PushLine(i, way);
+                    return;
+                }
+
+                Assert.Equal(WebOutcome.Ok, Web.RemoveQueued(way == "key" ? new WebQueueRemoveRequest(Key: key) : new WebQueueRemoveRequest(0, "not yet"), null).Outcome);
+            },
+            Line("/exit"));
+
+        await RunAsync();
+        using var subscription = page!;
+
+        Assert.Equal([("dropped", "not yet")], TextBacks(subscription));
+        Assert.Equal(0, _running!.QueuedCount);
+        Assert.Empty(_chat.Requests);
+    }
+
+    [Fact]
+    public async Task Manual_ThePagesQueuedMessages_CountTowardItsCap()
+    {
+        ManualQueueFixture();
+        WebReply over = default;
+        StepsWhenIdle(
+            input =>
+            {
+                for (int i = 0; i < WebUiSession.MaxWaiting; i++)
+                {
+                    _running!.EnqueueForTests(new SubmittedLine("m", "m", [], "m") { FromWeb = true });
+                }
+
+                over = Web.Send(new WebSendRequest { Text = "one more" }, null);
+                PushLine(input, "/exit");   // a refusal wakes nothing
+            });
+
+        await RunAsync();
+
+        Assert.Equal((WebOutcome.TooMany, WebUiText.QueueFull(WebUiSession.MaxWaiting)), (over.Outcome, over.Message));
+    }
+
+    [Fact]
+    public async Task APageLine_TakenBackUnderAReply_GoesToTheDraft()
+    {
+        _settings.Update(d => d.TtsOutput = false);
         _chat.EnqueueText("Phone.");
         WebEventHub.Subscription? page = null;
         WebReply back = default;

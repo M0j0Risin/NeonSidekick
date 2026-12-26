@@ -249,7 +249,7 @@ internal sealed partial class ChatScreen
     /// the PC the line is built as the editor would (a private-use character becomes its literal token, <see cref="PasteBlocks.Literals"/>);
     /// from the page (its <c>/prompts &lt;n&gt;</c>) as a page's line (<see cref="WebLine"/>), so <c>HandleOnceAsync</c>'s guard holds a
     /// slash prompt to the page's rules and a withdraw goes back to the page. Either way into the message history, as an Enter puts a line.
-    /// At the idle line a PC message joins the queue under <c>Queue mode</c> <c>manual</c> (<see cref="TakeIntoQueue"/> with
+    /// At the idle line a message joins the queue under <c>Queue mode</c> <c>manual</c> (<see cref="TakeIntoQueue"/> with
     /// <c>fromDraft</c> false, which leaves a command to run), else it is left for the idle line (<see cref="Pend"/>), which sends it
     /// next; under a reply (<paramref name="onWatcher"/>) it is queued as a typed line is (<see cref="QueueLine(SubmittedLine)"/>), so a slash
     /// prompt waits for the reply's end as a deferred command does.
@@ -297,8 +297,8 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        // A page's line never meets manual mode: the page has no /queue to send it with (TakeWebLine's rule).
-        if (!web && TakeIntoQueue(line, fromDraft: false))
+        // A page's line too since 2026-12-26: its Queue tab sends it.
+        if (TakeIntoQueue(line, fromDraft: false))
         {
             return;
         }

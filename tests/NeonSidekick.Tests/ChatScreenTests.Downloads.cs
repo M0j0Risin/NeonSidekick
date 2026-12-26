@@ -238,7 +238,7 @@ public partial class ChatScreenTests
                     input.Push(Keys.Char(DownloadText.StartNowKey));
                     break;
                 case 5:
-                    _time.Advance(ScreenPane.Tick);            // the pane's ticks, no Esc
+                    _time.Advance(DownloadsMenu.Tick);         // the pane's own tick, no Esc: each read ends and the next one advances again
                     if (embedded.Installs.Count >= 2)
                     {
                         step++;

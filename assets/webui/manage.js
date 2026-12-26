@@ -154,6 +154,8 @@
     const was = nearBottom();
     open = on;
     sheet.classList.toggle('hidden', !on);
+    button.classList.toggle('on', on);   // on a circle, as 🔊 is (2026-12-26, the user's ask)
+    button.setAttribute('aria-expanded', on ? 'true' : 'false');
     if (!on) {
       Neon.disarm();
       closeMemoryEditor(false);
@@ -566,9 +568,10 @@
     if (pc.length) {
       parts.push(el('div', 'manage-head', words.queueAtPc || 'At the PC'));
       for (const line of pc) {
+        // 📱 marks a page's message Queue mode manual put in the PC's queue (2026-12-26).
         // A line already sent now waits behind the reply: listed, no ✕ (the review's #114).
         const removable = line.removable !== false;
-        parts.push(queueRow(line.label, line.pictures || 0, removable ? () => queueAct('/api/queue/remove', { index: line.index, label: line.label }) : null, false));
+        parts.push(queueRow((line.fromPage ? '📱 ' : '') + line.label, line.pictures || 0, removable ? () => queueAct('/api/queue/remove', { index: line.index, label: line.label }) : null, false));
       }
     }
     if (page.length) {

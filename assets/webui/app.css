@@ -531,19 +531,20 @@ footer.bottom .inner { max-width: 868px; margin: 0 auto; display: flex; flex-dir
    until later that day, the user's pick). ➤ is last, so it never moves when ■ shows, and Cancel stands in its place while listening. The bar reaches 12 px into the footer's padding, so the outer glyphs, not their targets,
    line up with the rules' ends. */
 .draft-bar { display: flex; align-items: center; margin: 0 -12px; }
-.draft-bar button { flex: none; width: 44px; min-height: 44px; padding: 0; background: none; border: 0; }
+/* No selecting a glyph (2026-12-26): a double-click on one left a blue block under it. */
+.draft-bar button { flex: none; width: 44px; min-height: 44px; padding: 0; background: none; border: 0; user-select: none; -webkit-user-select: none; }
 .draft-bar button.primary { background: none; color: var(--accent); font-size: 20px; }
 .draft-bar button.stop { background: none; color: var(--error); font-size: 20px; }
 .draft-bar button.listen-cancel { color: var(--dim); }
 /* 🔊 (2026-11-13, the webui-voice plan): replies spoken on this page; on shows by the glyph and a 36 px circle, not color alone. Dimmed with
-   aria-disabled while the PC can't speak here, so the tap still says why. */
-.draft-bar .speak.on { padding: 4px; border-radius: 50%; background: var(--panel-2) content-box; }
+   aria-disabled while the PC can't speak here, so the tap still says why. 🎤 stands on the same circle from its tap until its words are in
+   (2026-12-26, the user's ask; a pulsing accent block until then), and 🗂️ while its sheet is open. */
+.draft-bar .manage-button.on, .draft-bar .speak.on, .draft-bar .mic.listening, .draft-bar .mic.transcribing { padding: 4px; border-radius: 50%; background: var(--panel-2) content-box; }
 .draft-bar .speak.speak-dim { opacity: 0.45; cursor: default; }
-/* 🎤 (2026-11-13, the webui-voice plan): dimmed with aria-disabled, never the disabled property, so the tap still says why. Listening pulses (and
-   says so in its label); transcribing dims in the accent's outline. */
+/* 🎤 (2026-11-13, the webui-voice plan): dimmed with aria-disabled, never the disabled property, so the tap still says why. Listening stands on
+   🔊's circle (and says so in its label); transcribing dims on it. */
 .draft-bar .mic.mic-dim { opacity: 0.45; cursor: default; }
-.draft-bar .mic.listening { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
-.draft-bar .mic.transcribing { border: 1px solid var(--accent); opacity: 0.7; }
+.draft-bar .mic.transcribing { opacity: 0.7; }
 .draft-bar .voice-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* The usage (the status row's until 2026-12-26): the room the buttons leave, right-aligned, always whole; the ellipsis is for a freak figure. */
 .usage-slot { flex: 1; min-width: 0; display: flex; justify-content: flex-end; }
@@ -571,7 +572,7 @@ footer.bottom .inner { max-width: 868px; margin: 0 auto; display: flex; flex-dir
 /* Six buttons at 44 px need 264: a tiny window narrows them all, so ➤ never drops to a row of its own. */
 @media (max-width: 289px) {
   .draft-bar button:not(.usage) { width: 36px; }
-  .draft-bar .speak.on { padding: 6px 2px; }
+  .draft-bar .manage-button.on, .draft-bar .speak.on, .draft-bar .mic.listening, .draft-bar .mic.transcribing { padding: 6px 2px; }
 }
 /* The 🗂️ sheet's Prompts, History and Memory rows (later on 2026-10-15; a second sheet's until 2026-12-26): a saved prompt's text sends it and
    its ✎ fills the draft (2026-10-16), a history line's text fills the draft and its ➤ sends it. */
@@ -1052,7 +1053,7 @@ main.home { display: flex; flex-direction: column; gap: 12px; }
 
 /* Reduced motion (2026-10-15, E9): nothing pulses, shakes or slides; the spinner stands still (chat.js draws ⏳). */
 @media (prefers-reduced-motion: reduce) {
-  .tile.pending, .tile.failed, .sheet, .room-row.pending .room-row-text, .room-switch.pending i, .learn-button, .draft-bar .mic.listening { animation: none; }
+  .tile.pending, .tile.failed, .sheet, .room-row.pending .room-row-text, .room-switch.pending i, .learn-button { animation: none; }
   .room-switch i { transition: none; }
 }
 

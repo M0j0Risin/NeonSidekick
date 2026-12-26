@@ -2112,7 +2112,8 @@ internal sealed partial class ChatScreen
 
         _menu.PurgeIsolation = (ask, ct) => PurgeIsolationAsync(ask, _flow, spinner: false, ct);
         // The mode buttons (2026-10-13, the user's ask): after the settings menu, whose rows save them; the saved words, read without the turn's warning; set through the rows' own save.
-        _queueMenu = new QueueMenu(_queue, _flow, _menuPane, () => SavedQueueMode(_settings.Current), mode => _menu.SetQueueMode(mode), () => SavedQueueCancel(_settings.Current), mode => _menu.SetQueueCancelMode(mode), DropSentQueueLines, SentQueueLines, PendRefusal);
+        _queueMenu = new QueueMenu(_queue, _flow, _menuPane, () => SavedQueueMode(_settings.Current), mode => _menu.SetQueueMode(mode), () => SavedQueueCancel(_settings.Current), mode => _menu.SetQueueCancelMode(mode), () => DropSentQueueLines(), SentQueueLines, PendRefusal);
+        _queue.GivenUp = GiveBackWebLine;
         // Built once: the roots ride the facts, so a profile switch needs no rebind; the Options rows through the settings menu (2026-09-19).
         // The custom commands (2026-10-30): the roots read at each scan, so a profile switch needs no rebuild; the pane's lines through the flow
         // sink, its deletes to the bin while File › Delete to Recycle bin is on.
@@ -4561,7 +4562,12 @@ internal sealed partial class ChatScreen
             case QueueCancel.Hold:
                 _queue.Held = true;
                 // The page's lines that waited behind the reply are held with the PC's (2026-10-17); one it sends from now on goes at once.
-                _webUi.HoldForCancel();
+                // Not under Queue mode manual (2026-12-26): they join the queue at the idle line and wait there for a send, whatever the hold.
+                if (QueueModeNow() != Queueing.Manual)
+                {
+                    _webUi.HoldForCancel();
+                }
+
                 break;
             case QueueCancel.Empty:
                 DropQueue(sent: false);
@@ -4650,7 +4656,7 @@ internal sealed partial class ChatScreen
     {
         // The Web UI's waiting messages go with the PC's (2026-10-14), back to the page's draft — but not for /queue clear, which empties
         // the queue its pane shows (web: false). Without giveBack (a profile switch, 2026-11-16, #39) the phone's attachments are let go.
-        int dropped = _queue.Clear(keepHold: !web) + (sent ? DropSentQueueLines() : 0) + (web ? _webUi.DropLines(giveBack) + DropPendingWebLines(giveBack, sent) : 0);
+        int dropped = _queue.Clear(keepHold: !web, giveBack) + (sent ? DropSentQueueLines(giveBack) : 0) + (web ? _webUi.DropLines(giveBack) + DropPendingWebLines(giveBack, sent) : 0);
         if (dropped > 0)
         {
             _transcript.Notice(QueueDroppedNotice(dropped));
@@ -14779,7 +14785,15 @@ internal sealed partial class ChatScreen
                 else if (TakeWebLine() is { } webLine)
                 {
                     // A message from the Web UI's page (2026-10-14): after the PC's queue, sent as a queued line is; not under a held queue.
-                    // Queue mode manual never holds it: the page's own lines are sent from the page; the Queue tab can still take one back.
+                    // Under Queue mode manual a message joins the queue as the PC's typed one does (2026-12-26, the user's report: it went at once,
+                    // a rule from before the page had its Queue tab and Send now), its uploads saved already; a command, a button's line and a
+                    // spoken message go, as at the PC.
+                    if (!webLine.Chord && !webLine.Spoken && TakeIntoQueue(webLine, fromDraft: webLine.AsText))
+                    {
+                        _webUi.PublishState();
+                        continue;
+                    }
+
                     send = webLine;
                 }
 

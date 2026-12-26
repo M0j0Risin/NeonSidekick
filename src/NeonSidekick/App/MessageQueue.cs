@@ -65,6 +65,13 @@ public sealed class MessageQueue
         }
     }
 
+    /// <summary>
+    /// Told each message that left unsent (<see cref="Remove"/>, <see cref="Clear"/>; 2026-12-26, the user's report: <c>Queue mode</c> manual holds the
+    /// Web UI's messages here too), so the screen hands a page's back to its draft; false: its attachments are let go (a profile switch).
+    /// Called outside the lock, on the remover's thread.
+    /// </summary>
+    public Action<SubmittedLine, bool>? GivenUp { get; set; }
+
     private long _added;
 
     /// <summary>
@@ -165,6 +172,7 @@ public sealed class MessageQueue
     /// </summary>
     public bool Remove(int index, string label)
     {
+        SubmittedLine line;
         lock (_gate)
         {
             if (index < 0 || index >= _entries.Count || !string.Equals(_entries[index].Label, label, StringComparison.Ordinal))
@@ -172,11 +180,13 @@ public sealed class MessageQueue
                 return false;
             }
 
+            line = _entries[index].Line;
             _entries.RemoveAt(index);
             _version++;
         }
 
         DiagnosticLog.Debug(Category, RemovedLogLine(label));
+        GivenUp?.Invoke(line, true);
         return true;
     }
 
@@ -193,13 +203,16 @@ public sealed class MessageQueue
     /// Drops every entry and, unless <paramref name="keepHold"/>, the hold; returns how many were dropped. <c>/queue clear</c> and its
     /// pane's button keep it (2026-10-19, the code review): the Web UI's lines held after a cancel are not theirs to drop, and lifting
     /// the hold sent them at the next idle read. Inert with nothing queued, so keeping it costs the PC nothing.
+    /// <paramref name="giveBack"/> goes to <see cref="GivenUp"/>.
     /// </summary>
-    public int Clear(bool keepHold = false)
+    public int Clear(bool keepHold = false, bool giveBack = true)
     {
         int dropped;
+        QueuedMessage[] gone;
         lock (_gate)
         {
-            dropped = _entries.Count;
+            gone = [.. _entries];
+            dropped = gone.Length;
             _version += dropped > 0 || (_held && !keepHold) ? 1 : 0;
             _entries.Clear();
             _held &= keepHold;
@@ -208,6 +221,11 @@ public sealed class MessageQueue
         if (dropped > 0)
         {
             DiagnosticLog.Debug(Category, DroppedLogLine(dropped));
+        }
+
+        foreach (var message in gone)
+        {
+            GivenUp?.Invoke(message.Line, giveBack);
         }
 
         return dropped;

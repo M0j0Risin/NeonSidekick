@@ -113,6 +113,40 @@ public sealed partial class WebUiPageTests
         Assert.Equal(size + "x" + size, await page.TextAsync("(e => { const s = getComputedStyle(e); return Math.round(e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)) + 'x' + Math.round(e.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)); })(document.getElementById('speak'))"));
     }
 
+    /// <summary>
+    /// 🎤 while it listens stands on 🔊's own circle, still, and while its words are read too, and 🗂️ while its sheet is open (2026-12-26, the
+    /// user's asks); idle both are bare.
+    /// </summary>
+    [WindowsFact]
+    public async Task TheMicrophoneAndTheSheetsButton_StandOnTheSpeakersCircle_WhileOn()
+    {
+        var voice = new FakeWebVoice();
+        if (await ListeningPageAsync(voice) is not var (page, _))
+        {
+            return;
+        }
+
+        const string Look = "(id => { const s = getComputedStyle(document.getElementById(id)); return [s.backgroundColor, s.backgroundClip, s.borderRadius, s.padding, s.borderTopWidth, s.animationName].join(); })";
+        await page.EvalAsync("document.getElementById('speak').click()");
+        await page.WaitAsync("document.getElementById('speak').textContent === '🔊'", "🔊 on");
+        string circle = await page.TextAsync(Look + "('speak')");
+        Assert.Equal("rgba(0, 0, 0, 0)", await ComputedAsync(page, "#mic", "backgroundColor"));
+
+        // 🗂️ too, while its sheet is open.
+        Assert.Equal("rgba(0, 0, 0, 0) false", await page.TextAsync("getComputedStyle(document.getElementById('manage-button')).backgroundColor + ' ' + document.getElementById('manage-button').getAttribute('aria-expanded')"));
+        await OpenSheetAsync(page, onPrompts: false);
+        Assert.Equal(circle, await page.TextAsync(Look + "('manage-button')"));
+        Assert.Equal("true", await page.TextAsync("document.getElementById('manage-button').getAttribute('aria-expanded')"));
+        await page.EvalAsync("document.getElementById('manage-button').click()");
+        await page.WaitAsync(ManageHidden, "the sheet closed");
+        Assert.Equal("rgba(0, 0, 0, 0)", await ComputedAsync(page, "#manage-button", "backgroundColor"));
+
+        await StartedListenAsync(page, voice);
+        Assert.Equal(circle, await page.TextAsync(Look + "('mic')"));
+        await page.EvalAsync("listen.phase = 'transcribing'; paintVoice()");
+        Assert.Equal(circle, await page.TextAsync(Look + "('mic')"));
+    }
+
     [WindowsFact]
     public async Task Send_KeepsItsPlaceAsStopShows_AndTheListensCancelStandsThere()
     {

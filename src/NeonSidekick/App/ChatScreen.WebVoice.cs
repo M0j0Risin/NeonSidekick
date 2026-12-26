@@ -338,7 +338,7 @@ internal sealed partial class ChatScreen : IWebVoice
                 attachments = listen.Attachments;
             }
 
-            var sent = _webUi.Send(new WebSendRequest { Id = listen.Id, Text = text, AsText = true, Page = page, Speak = speak, Attachments = attachments }, listen.Remote);
+            var sent = _webUi.Send(new WebSendRequest { Id = listen.Id, Text = text, AsText = true, Page = page, Speak = speak, Attachments = attachments }, listen.Remote, spoken: true);
             if (sent.Outcome == WebOutcome.Ok)
             {
                 // Its word too (2026-11-16, the review's #51): a send that went with a chip left off says so, as a typed one's does.

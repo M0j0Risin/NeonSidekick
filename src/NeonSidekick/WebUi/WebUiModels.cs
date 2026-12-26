@@ -751,8 +751,9 @@ public sealed record WebQueueView(IReadOnlyList<WebQueuePcLine> Pc, IReadOnlyLis
 /// <summary>
 /// A line of the PC's queue: its place now, its label (what a remove names with it, so a shifted queue refuses), its pictures, PDFs included;
 /// <see cref="Removable"/> false for one already sent now and waiting behind the reply (2026-11-16, the review's #114: listed, no ✕).
+/// <see cref="FromPage"/> true for a page's message waiting there under <i>Queue mode</i> manual (2026-12-26), marked 📱; its ✕ gives it back.
 /// </summary>
-public sealed record WebQueuePcLine(int Index, string Label, int Pictures, bool Removable = true);
+public sealed record WebQueuePcLine(int Index, string Label, int Pictures, bool Removable = true, bool FromPage = false);
 
 /// <summary>
 /// A page's line waiting (2026-11-16, #42): the session's own key for it (never reused, so a stale ✕ names nothing), its text, whether it is a

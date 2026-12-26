@@ -806,9 +806,10 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 * **📎 Attach:** up to 4 pictures or PDFs go with your next message: 20 MB each, 60 MB in all, counting waiting messages'.
 * **Attachments are saved** in the profile's `images\pasted` folder, a picture's location data stripped. An iPhone's HEIC photo needs Windows' HEIF extension, or *Most Compatible* in its camera settings (Windows only; [MAC.md](MAC.md#what-works)).
 * **The dropdown** completes the `@ # $ % ^ *` mentions and, with *Web UI › Commands* on, the commands the page may run. `@` lists files only while *File tools* is on. *Web UI › Connection notes* adds a `%` or `*` connection's server and database.
-* **Queued:** a message goes after the PC's queue. During a reply it waits (in Queued and on the [Queue tab](#the-pages-sheet), not in `/queue`) and goes when the reply ends, even under *Queue mode* `manual`. At most 20 wait, 48 KB each.
+* **Queued:** a message goes after the PC's queue. During a reply it waits (in Queued and on the [Queue tab](#the-pages-sheet), not in `/queue`) and goes when the reply ends. At most 20 wait, 48 KB each.
+* **Under *Queue mode* `manual`** a message joins the PC's `/queue`, after the reply if one runs, until *Send now* on the Queue tab or `/queue send`. Commands and spoken messages still go at once.
 * **After a cancel** under *Queue cancel mode* `hold`, waiting messages are held under a **Resume** banner; a new message runs first.
-* **Dropped** by `/clear`, `/new`, a resume, a rewind, a profile switch or *Queue cancel mode* `empty`. Their text and attachments go back to the page, except on a profile switch; `/queue clear` leaves them.
+* **Dropped** by `/clear`, `/new`, a resume, a rewind, a profile switch or *Queue cancel mode* `empty`. Their text and attachments go back to the page, except on a profile switch. `/queue clear` drops only those in the PC's queue.
 * **Stop** ends a reply, a compact, a botchat, an advisor, `/comfy imagine`, `/bench` or a `/loop`, and stops speech (after the reply, only this page's voice); before the reply's first word it takes the message back. It never stops a model loading (Esc or Ctrl+C at the PC) or your editor under `/draft`.
 
 #### What the page shows
@@ -826,12 +827,12 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 
 #### The page's sheet
 
-**🗂️** under the message box opens a sheet with six tabs, on the last one used; Back, ✕ or Esc closes it. It opens with *Web UI › Commands* off too.
+**🗂️** under the message box opens a sheet with six tabs, on the last one used; Back, ✕, Esc or 🗂️ again (on a circle while it is open) closes it. It opens with *Web UI › Commands* off too.
 
 * **💬 Sessions:** the newest 50, the one on screen marked; the filter searches titles, and from three letters what was said. Two taps on another resume it, as `/sessions <id>` does; it needs *Web UI › Commands* and an idle PC.
 * **📄 Files:** what the model made in this conversation with the file tools, newest first; a tap opens it. It lists what `/undo` covers ([not covered](TOOLS.md#undoing-file-changes)), and `/clear` or `/new` empties it.
 * **What a file opens as:** PDFs, pictures and text show in the browser; Office files download for Word or Excel; anything else downloads as is.
-* **⏳ Queue:** the PC's waiting messages and the page's. Two taps on ✕ take one back (a page's goes to the draft); *Send now* and *Resume* show when they apply, and both queue modes can be set, the one in force marked.
+* **⏳ Queue:** the PC's waiting messages and the page's. 📱 marks a page's in the PC's queue. Two taps on ✕ take one back (a page's goes to the draft); *Send now* and *Resume* show when they apply, and both queue modes can be set, the one in force marked.
 * A tap on the ⏳ lines over the message box opens the Queue tab.
 * **📣 Prompts:** a tap sends a prompt as if typed; ✎ puts it on the message line; ⇪ saves the message line as a new one.
 * **🕘 History:** a tap puts an earlier line on the message line. *Clear all* empties the history, stored and at the PC, as `/clear history` does.
@@ -864,7 +865,7 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 
 With *Web UI › Voice* on, the Chat tab talks both ways. While the tab is on, the PC readies its voice models for the page, whatever *TTS output* and *STT input* say.
 
-* **🎤** listens until you stop talking; a second tap sends at once, and Cancel (or Esc on a desktop) drops it. It needs the HTTPS address ([HTTPS through Tailscale Serve](#https-through-tailscale-serve)).
+* **🎤** listens, on a circle as 🔊 is while on, until you stop talking; a second tap sends at once, and Cancel (or Esc on a desktop) drops it. It needs the HTTPS address ([HTTPS through Tailscale Serve](#https-through-tailscale-serve)).
 * **What you said** goes where *STT destination* says: sent as a message (never a command), or put in this page's box.
 * **🔊** speaks the replies to this page's messages here. It starts off, and each browser and address keeps its own (a home-screen app too).
 * **Where a reply speaks:** where its message came from. A PC line speaks at the PC under *TTS output*; a page's line with 🔊 off stays silent.

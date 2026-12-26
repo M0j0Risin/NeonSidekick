@@ -16,10 +16,10 @@ namespace NeonSidekick.WebUi;
 /// page's button (the status row's 👥), run as the PC's chord runs its line — no › row, never in the history, never handed back to a draft.
 /// <see cref="Key"/> (2026-11-16, plan lucid-roaming-lantern #42): the session's own serial for it, from 1, never reused — what the Queue tab's ✕
 /// names (the page's <see cref="Id"/> is its retry id, and optional). <see cref="Attachments"/> (2026-11-16, #39): the page's uploads it took, moved
-/// out of the held list so a line waiting behind a reply never expires them.
+/// out of the held list so a line waiting behind a reply never expires them. <see cref="Spoken"/> (2026-12-26): said into the page's 🎤.
 /// </summary>
 public sealed record WebLine(string Text, string? Id, IPAddress? Remote = null, bool AsText = false, string? Page = null, bool Speak = false, bool Chord = false, long Key = 0, string? Profile = null,
-    IReadOnlyList<WebHeldAttachment>? Attachments = null);
+    IReadOnlyList<WebHeldAttachment>? Attachments = null, bool Spoken = false);
 
 /// <summary>
 /// The app's side of the Web UI (2026-10-14), one per screen and outliving the server's restarts: the transcript as the pages see it
@@ -166,6 +166,9 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     /// 2026-11-16 (#42), so the Queue tab's ✕ reaches them.
     /// </summary>
     public Func<IReadOnlyList<WebQueueLine>>? HeldForPc { get; set; }
+
+    /// <summary>The pages' messages waiting in the PC's own queue (<i>Queue mode</i> manual, 2026-12-26) and their uploads' bytes: both caps count them.</summary>
+    public Func<(int Count, long Bytes)>? QueuedAtPc { get; set; }
 
     /// <summary>The screen's picture by id (under its own lock), asked only for an id the feed holds; null for none.</summary>
     public Func<int, WebPictureSource?>? PictureSource { get; set; }
@@ -947,7 +950,10 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
         Notice(WebUiText.SignedInNotice(origin));
     }
 
-    public WebReply Send(WebSendRequest request, IPAddress? remote)
+    public WebReply Send(WebSendRequest request, IPAddress? remote) => Send(request, remote, spoken: false);
+
+    /// <summary><see cref="Send(WebSendRequest, IPAddress?)"/>, <paramref name="spoken"/> for what the page's 🎤 heard (2026-12-26): the app's word, never the request's.</summary>
+    public WebReply Send(WebSendRequest request, IPAddress? remote, bool spoken)
     {
         ArgumentNullException.ThrowIfNull(request);
         string? page = WebVideoPlayer.IsId(request.Page) ? request.Page : null;
@@ -1012,7 +1018,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
             return WebReply.Ok;
         }
 
-        if (WaitingCount >= MaxWaiting)
+        if (WaitingCount + (QueuedAtPc?.Invoke().Count ?? 0) >= MaxWaiting)
         {
             Forget(request.Id);
             return new WebReply(WebOutcome.TooMany, WebUiText.QueueFull(MaxWaiting));
@@ -1033,7 +1039,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
             added = text.Trim().Length > 0 || taken.Count > 0;
             if (added)
             {
-                AddLocked(new WebLine(text, request.Id, remote, request.AsText, page, page is not null && request.Speak == true, Attachments: taken.Count > 0 ? taken : null));
+                AddLocked(new WebLine(text, request.Id, remote, request.AsText, page, page is not null && request.Speak == true, Attachments: taken.Count > 0 ? taken : null, Spoken: spoken));
             }
         }
 
