@@ -120,7 +120,7 @@ internal sealed partial class ChatScreen
             {
                 // The model and reasoning asked only when the saved URL is the one in force (review #53), as /server does.
                 await _menu.PickModelFromListAsync(picked.Result, _settings.Current.LlmModel, cancellationToken, picked.BaseUrl, close: false).ConfigureAwait(false);
-                await _menu.PickReasoningAsync("", _effective().LlmReasoning, cancellationToken, close: false).ConfigureAwait(false);   // the pane stays (review #1)
+                await AskAndPickReasoningAsync(picked, cancellationToken, close: false).ConfigureAwait(false);   // the pane stays (review #1)
             }
 
             return Done(true);

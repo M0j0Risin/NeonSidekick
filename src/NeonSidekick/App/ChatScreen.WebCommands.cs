@@ -593,6 +593,7 @@ internal sealed partial class ChatScreen
             Prompts: argText => PromptsCommand.Complete(argText, () => promptList),
             BrowserLinks: argText => BrowserCommand.Complete(argText, () => linkList, unsaveOnly: true),
             Favorites: argText => Favorites.FavoritesCommand.Complete(argText, () => FavoritesSnapshotNow().Categories.Select(c => c.Name).ToList(), Favorites.FavoritesCommand.PageWords),   // review #81
+            Reasoning: _menu.MainReasoningChoices(),   // 2026-12-25: the model's own levels
             Commands: () => commands);   // /timer … -- /<command> (2026-11-29): only the page's own words
         var sources = new CompletionSources(
             () => commands,

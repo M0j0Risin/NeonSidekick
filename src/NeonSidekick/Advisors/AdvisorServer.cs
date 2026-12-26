@@ -4,7 +4,8 @@ namespace NeonSidekick.Advisors;
 
 /// <summary>
 /// What an advisor's saved profile answers on: its server's kind (<see cref="AdvisorServer.Kind"/>), its model, and since 2026-11-23
-/// (the user's ask: the reasoning shown in the Advisor list) the reasoning level it answers with (<see cref="AdvisorServer.Reasoning"/>).
+/// (the user's ask: the reasoning shown in the Advisor list) the reasoning level it answers with (<see cref="AdvisorServer.Reasoning"/>),
+/// the one in force on its model where that model's levels are known (2026-12-25).
 /// </summary>
 public sealed record AdvisorServerFacts(string Kind, string Model, string Reasoning = Llm.ReasoningLevel.Default);
 
@@ -72,11 +73,13 @@ public static class AdvisorServer
     /// knows it without asking a server, else the saved one; either by its short name (<see cref="Llm.ModelNames.Short"/>), as the
     /// status bar names a model. <see cref="DefaultModel"/> stays only where only the server could say.
     /// </summary>
-    public static AdvisorServerFacts Of(AppSettingsData saved, Func<AppSettingsData, string?>? linkedModel = null)
+    /// <param name="choices">The levels of the model it answers on (<c>LlmSession.ReasoningChoicesFor</c>, 2026-12-25); null, or a null answer: not known, the saved level.</param>
+    public static AdvisorServerFacts Of(AppSettingsData saved, Func<AppSettingsData, string?>? linkedModel = null, Func<AppSettingsData, Llm.ReasoningChoices?>? choices = null)
     {
         ArgumentNullException.ThrowIfNull(saved);
         string model = linkedModel?.Invoke(saved) is { Length: > 0 } linked ? linked.Trim() : Model(saved);
-        return new AdvisorServerFacts(Kind(saved.LlmUrl), Llm.ModelNames.Short(model), Reasoning(saved).Level);
+        string level = Reasoning(saved).Level;
+        return new AdvisorServerFacts(Kind(saved.LlmUrl), Llm.ModelNames.Short(model), choices?.Invoke(saved)?.InForce(level).Word ?? level);
     }
 
     /// <summary>
@@ -94,8 +97,8 @@ public static class AdvisorServer
     /// <paramref name="profile"/>'s facts as saved under <paramref name="home"/>: null when it is not there or its <c>profile.json</c>
     /// cannot be read (a corrupt one is never overwritten here, only not described).
     /// </summary>
-    public static AdvisorServerFacts? Read(string home, string profile, Func<AppSettingsData, string?>? linkedModel = null) =>
-        ReadSaved(home, profile) is { } saved ? Of(saved, linkedModel) : null;
+    public static AdvisorServerFacts? Read(string home, string profile, Func<AppSettingsData, string?>? linkedModel = null, Func<AppSettingsData, Llm.ReasoningChoices?>? choices = null) =>
+        ReadSaved(home, profile) is { } saved ? Of(saved, linkedModel, choices) : null;
 
     /// <summary><paramref name="profile"/>'s saved settings under <paramref name="home"/>: null when it is not there or cannot be read.</summary>
     public static AppSettingsData? ReadSaved(string home, string profile)

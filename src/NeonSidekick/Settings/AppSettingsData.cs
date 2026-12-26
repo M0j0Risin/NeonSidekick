@@ -1267,14 +1267,14 @@ public sealed class AppSettingsData
     /// <summary>
     /// What <c>NEONSIDEKICK_LLM_SAMPLING</c> said for this launch (2026-12-11, the hosted-providers plan's section 6), set only on the effective
     /// copy and never saved: a hosted provider takes only the model's own entry, never <c>*</c>, so the variable that <c>*</c> carries is kept
-    /// here for a model with no entry (<see cref="Llm.LlmSampling.Resolve(AppSettingsData, string?, bool, bool)"/>).
+    /// here for a model with no entry (<see cref="Llm.LlmSampling.Resolve(AppSettingsData, string?, bool, bool, Llm.ReasoningChoices?)"/>).
     /// </summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public LlmSamplingEntry? LlmSamplingVariable { get; set; }
 
     /// <summary>
     /// Whether a model the built-in card table knows (<see cref="Llm.SamplingCards"/>) gets its card's sampling for the mode in force each
-    /// turn (2026-12-07, the user's pick: "card by default"): the thinking set while <c>/reasoning</c> is low to xhigh, the no-thinking set
+    /// turn (2026-12-07, the user's pick: "card by default"): the thinking set while the model thinks (<c>/reasoning</c>), the no-thinking set
     /// under none, field by field below your own values (<see cref="Llm.LlmSampling.Resolve(AppSettingsData, string?, bool)"/>). On by default; a <c>profile.json</c>
     /// without it reads as on. Off, no card value is ever sent (the embedded launch keeps its card defaults). No reconnect, no variable.
     /// </summary>

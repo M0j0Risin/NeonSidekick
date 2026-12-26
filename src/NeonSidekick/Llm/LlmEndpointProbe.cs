@@ -577,7 +577,7 @@ public sealed class LlmEndpointProbe
         }
 
         var published = server.Result.ModelsJson is { } json ? ContextLengthProbe.ParseModelsWindow(json, modelId) : null;
-        return new LlmEndpoint(server.BaseUrl, modelId, NormalizeKey(apiKey), source, published) { NeedsKey = server.Result.NeedsKey };
+        return new LlmEndpoint(server.BaseUrl, modelId, NormalizeKey(apiKey), source, published) { NeedsKey = server.Result.NeedsKey, OwnedBy = server.Result.OwnedBy };
     }
 
     /// <summary>

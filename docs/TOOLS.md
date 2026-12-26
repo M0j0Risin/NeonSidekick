@@ -1382,6 +1382,7 @@ Under *MCP servers enabled*. An MCP (Model Context Protocol) server is an outsid
 * **Remote `runas`** (event logs, services, scheduled tasks) is untried against a real second machine; the app's own computer and `localhost` work.
 * **A remote task's times:** `task_list`'s last and next run are the remote computer's clock, unlabeled; whether in its zone or UTC is unchecked on a second machine.
 * **A wrong `runas` password on a remote event log** may come back as access denied; the answer names both.
+* **Gemma 4 on vLLM or SGLang:** its reasoning choices (`none` and `on`) come from its template; untried on a running server.
 * **YouTube:** `seek` and `volume` on a paused video answer with the old value; the change happens, and the next answer shows it.
 * **YouTube search without a key** reads YouTube's results page, and can stop working when YouTube changes it; a key makes it dependable.
 * **Bot-checked downloads:** a site that ties its clearance to the browser's connection may still refuse a download after the Browser window passed its check.

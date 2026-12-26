@@ -501,7 +501,7 @@ public static class HelpCommands
         ]),
         new("/reasoning",
         [
-            new("/reasoning [none|low|medium|high|xhigh]", "Pick or set the reasoning effort (*Model › Reasoning*). Ctrl+R runs it too."),
+            new("/reasoning [none|low|medium|high|xhigh]", "Pick or set the reasoning effort (*Model › Reasoning*), from the levels the model has; `/reasoning on` where thinking is only on or off. An embedded model or a Docker server not seen before asks after its first load, the next times before. Ctrl+R runs it too."),
         ]),
         new("/rename",
         [
@@ -522,7 +522,7 @@ public static class HelpCommands
         new("/sampling",
         [
             new("/sampling", "Edit the per-model sampling overrides on a pane (*Common › Sampling*)."),
-            new("/sampling [thinking|nothinking] <field> <value>|clear", "Set or clear one of the connected model's values: `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `frequency_penalty` or `repetition_penalty` (`repeat_penalty` too). `thinking` sets the values used while `/reasoning` is low to xhigh, `nothinking` those under `none`; neither sets Both."),
+            new("/sampling [thinking|nothinking] <field> <value>|clear", "Set or clear one of the connected model's values: `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `frequency_penalty` or `repetition_penalty` (`repeat_penalty` too). `thinking` sets the values used while the model thinks, `nothinking` those used while it doesn't; neither sets Both."),
             new("/sampling [thinking|nothinking] extra <json>|clear", "Set the extra request body as a JSON object, or clear it (`{}` clears it too)."),
             new("/sampling [thinking|nothinking] clear", "Clear every override of the connected model, or of that set alone."),
             new("/sampling card", "Copy the model card's values into the connected model's Thinking and No thinking sets; the notice says what they replaced."),
@@ -682,7 +682,7 @@ public static class HelpCommands
         ]),
         new("/usage",
         [
-            new("/usage", "Open the Context tab: the model in use with its server (and an embedded model's KV precision), what fills the window, with Space and Enter on its rows, then the replies' trend, the token table with its cache split, records and the side runs (skill learning, compaction, the reviewer, suggestions, skill drafts, `/claude`, and the bots and advisors by name, model and reasoning); a `~` marks an estimate (*Common › Thinking estimate*). Its Sessions tab lists the stored conversations, its Database tab the session database and each model's use, its Bench tab each model's `/bench` results, and its System tab holds the prompt, the tools, the skills, the memory and the project notes; `/usage sysprompt` writes the system prompt to a file. Ctrl+U runs it too."),
+            new("/usage", "Open the Context tab: the model in use with its server (and an embedded model's KV precision), what fills the window, with Space and Enter on its rows, then the replies' trend, the token table with its cache split, records and the side runs (skill learning, compaction, the reviewer, suggestions, skill drafts, `/claude`, and the bots and advisors by name, model and reasoning); a `~` marks an estimate (*Common › Thinking estimate*), and before a first reply the embedded LLM, llama.cpp, vLLM or SGLang counts the prompt itself. Its Sessions tab lists the stored conversations, its Database tab the session database and each model's use, its Bench tab each model's `/bench` results, and its System tab holds the prompt, the tools, the skills, the memory and the project notes; `/usage sysprompt` writes the system prompt to a file. Ctrl+U runs it too."),
             new("/usage context", "Open the same tab as `/usage`: what fills the context window (the system prompt, each tool group, the history, pictures and thinking), each row's share of it. Enter on a group lists its tools under it, Space switches one; the groups switched off sit under one Off row. Space on Thinking switches *Common › Preserve thinking*, Enter opens its page. Enter on the system prompt lists its sections, on Skills each skill's share (Space turns one off or on), and on a skill with files what loading it and reading each file would cost. Enter on History opens its parts: the messages, tool calls and results (each opens by tool; Space prunes what the row counts: a tool's results or its long arguments, or every tool's, in the older turns), and each turn (Enter rewinds to it); Space on History compacts. Enter on Pictures lists each picture: Space there prunes the older turns' pictures, on one picture takes it out. Space on the 📌 pinned row unpins it."),
             new("/usage bench", "Open it on the Bench tab: each model's latest `/bench` verdict per test at each reasoning level with its input and output speed, your setup in the accent color, and the recent runs with their tokens and speeds."),
             new("/usage sessions [here]", "Open it on the Sessions tab: the stored conversations, newest first (type to filter; the cursor's session in full under the list). Enter opens a session's page (restore, rename, export, purge), Del purges it after a yes; 📁 here (Alt+H) keeps to the working folder's. `/sessions` is its shortcut, every form."),

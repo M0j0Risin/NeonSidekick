@@ -328,7 +328,7 @@ public class ReasoningEstimateTests
         Assert.Equal(ReasoningEstimate.Tokenize, mode);
         Assert.Equal(ReasoningEstimate.Tokenize, ReasoningEstimates.Resolve(new AppSettingsData { LlmReasoningEstimate = "exact" }));
         Assert.All(ReasoningEstimates.Names, n => Assert.False(string.IsNullOrEmpty(ReasoningEstimates.Describe(n))));
-        Assert.Equal("tokenize  [#9A8BB8]llama.cpp's /tokenize counts it exactly (one short request); other servers ÷ 4[/]", SettingsMenu.ReasoningEstimateLabel("tokenize"));
+        Assert.Equal("tokenize  [#9A8BB8]llama.cpp, vLLM or SGLang counts it exactly (one short request); other servers ÷ 4[/]", SettingsMenu.ReasoningEstimateLabel("tokenize"));
         Assert.Equal("Thinking estimate", SettingsMenu.FieldName(SettingsField.LlmReasoningEstimate));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.LlmReasoningEstimate));   // read at each request: no reconnect
         Assert.False(SettingsMenu.IsToggle(SettingsField.LlmReasoningEstimate));

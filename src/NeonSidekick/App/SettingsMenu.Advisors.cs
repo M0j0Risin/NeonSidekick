@@ -245,7 +245,7 @@ internal sealed partial class SettingsMenu
             }
         }
 
-        return (read.Exists, read.Saved is { } saved ? AdvisorServer.Of(saved, AdvisorLinkedModel) : null);
+        return (read.Exists, read.Saved is { } saved ? AdvisorServer.Of(saved, AdvisorLinkedModel, AdvisorReasoningChoices) : null);
     }
 
     /// <summary>The listed advisors' lines' columns (2026-11-22, <see cref="AdvisorText.Columns"/>), with each one's facts.</summary>

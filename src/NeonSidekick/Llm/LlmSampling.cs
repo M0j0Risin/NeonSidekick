@@ -123,10 +123,11 @@ public sealed record LlmSampling
     /// </remarks>
     /// <param name="ownOnly">A hosted provider (2026-12-11, the hosted-providers plan's section 6): only the model's own entry, none when it is
     /// off, never <see cref="AnyModel"/>'s or a card's; <c>NEONSIDEKICK_LLM_SAMPLING</c> still applies (<see cref="AppSettingsData.LlmSamplingVariable"/>).</param>
-    public static LlmSampling Resolve(AppSettingsData effective, string? modelId, bool local, bool ownOnly = false)
+    /// <param name="choices">The model's reasoning levels (2026-12-25), so the mode follows the level in force; null while they aren't known.</param>
+    public static LlmSampling Resolve(AppSettingsData effective, string? modelId, bool local, bool ownOnly = false, ReasoningChoices? choices = null)
     {
         ArgumentNullException.ThrowIfNull(effective);
-        var mode = SamplingModes.For(effective);
+        var mode = SamplingModes.For(effective, choices);
         var inForce = Resolve(effective, modelId, local, mode, ownOnly);
         if (mode == SamplingMode.NoThinking)
         {
@@ -139,7 +140,7 @@ public sealed record LlmSampling
 
     /// <summary>
     /// The sampling for <paramref name="modelId"/> in <paramref name="mode"/>, whatever <c>/reasoning</c> says (2026-12-08, review fix #38):
-    /// <see cref="Resolve(AppSettingsData, string?, bool, bool)"/>'s rules for that one mode, with no <see cref="WhenNoThinking"/>.
+    /// <see cref="Resolve(AppSettingsData, string?, bool, bool, ReasoningChoices?)"/>'s rules for that one mode, with no <see cref="WhenNoThinking"/>.
     /// </summary>
     public static LlmSampling Resolve(AppSettingsData effective, string? modelId, bool local, SamplingMode mode, bool ownOnly = false)
     {

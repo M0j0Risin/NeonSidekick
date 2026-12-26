@@ -108,11 +108,11 @@ internal sealed class SamplingMenu
         /// <summary>Whether a card's values are shown as sent: the setting on and a server that takes them.</summary>
         public bool CardsSent => Cards && Local;
 
-        /// <summary>The view of <paramref name="effective"/>, on a server that takes the cards when <paramref name="local"/>.</summary>
-        public static View Of(AppSettingsData effective, bool local = true)
+        /// <summary>The view of <paramref name="effective"/>, on a server that takes the cards when <paramref name="local"/>; <paramref name="choices"/> are the model's reasoning levels, when known (2026-12-25).</summary>
+        public static View Of(AppSettingsData effective, bool local = true, ReasoningChoices? choices = null)
         {
             ArgumentNullException.ThrowIfNull(effective);
-            return new View(SamplingModes.For(effective), effective.LlmReasoning, effective.LlmSamplingCards, local);
+            return new View(SamplingModes.For(effective, choices), choices?.InForce(effective.LlmReasoning).Word ?? effective.LlmReasoning, effective.LlmSamplingCards, local);
         }
 
         /// <summary>Thinking in force, no card shown: a page as it read before the cards, for the callers that pass none.</summary>
@@ -601,7 +601,7 @@ internal sealed class SamplingMenu
         var server = await _serverDefaults(cancellationToken).ConfigureAwait(false);
         if (!_pane.Enabled)
         {
-            foreach (var line in Lines(_settings.Current.LlmSampling, model, server, View.Of(_effective(), _cardsApply())))
+            foreach (var line in Lines(_settings.Current.LlmSampling, model, server, View.Of(_effective(), _cardsApply(), _menu.MainReasoningChoices())))
             {
                 _transcript.Notice(line);
             }
@@ -621,7 +621,7 @@ internal sealed class SamplingMenu
             while (true)
             {
                 var map = _settings.Current.LlmSampling;
-                var view = View.Of(_effective(), _cardsApply());
+                var view = View.Of(_effective(), _cardsApply(), _menu.MainReasoningChoices());
                 var keys = TabKeys(map, model);
                 // A clear that took an extra model's tab away left the index on the next one's tab with the old cursor: the model's tab by name,
                 // else the nearest tab from its top.

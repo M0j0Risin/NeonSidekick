@@ -428,7 +428,7 @@ The row under the hints bar (*Status bar*); [Bar checklists](#bar-checklists) mo
 | Double-click | Does |
 |---|---|
 | the model name (an embedded model's alias, as an id) | `/server` |
-| the reasoning icon | `/reasoning` |
+| the reasoning icon (the level the model gets) | `/reasoning` |
 | the KV cache's precision, like `8-bit` | `/server kv` |
 | the working directory | `/cwd browse` |
 | the tokens or spinner | `/usage` |

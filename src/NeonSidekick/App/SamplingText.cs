@@ -223,7 +223,7 @@ public static class SamplingText
     public const string CardWord = "card";
 
     /// <summary>The note beside <see cref="ThinkingWord"/> in the completion.</summary>
-    public const string ThinkingCompletionNote = "set the values used while /reasoning is low to xhigh";
+    public const string ThinkingCompletionNote = "set the values used while the model thinks";
 
     /// <summary>The note beside <see cref="NoThinkingWord"/> in the completion.</summary>
     public const string NoThinkingCompletionNote = "set the values used under /reasoning none";

@@ -618,7 +618,7 @@ internal sealed partial class LlmSession : IDisposable
         string model = saved is not null && (listed.Count == 0 || listed.Contains(saved, StringComparer.Ordinal)) ? saved
             : listed.Count > 0 ? listed[0] : saved ?? LlmEndpoint.FallbackModelId;
         var window = result.Models.ModelsJson is { } json ? ContextLengthProbe.ParseModelsWindow(json, model) : null;
-        var live = new LlmEndpoint(DockerEndpoint.BaseUrl(name), model, KeyAt(DockerEndpoint.BaseUrl(name)), DockerServerText.Source(name, result.Port), window) { LiveUrl = result.LiveUrl };
+        var live = new LlmEndpoint(DockerEndpoint.BaseUrl(name), model, KeyAt(DockerEndpoint.BaseUrl(name)), DockerServerText.Source(name, result.Port), window) { LiveUrl = result.LiveUrl, OwnedBy = result.Models.OwnedBy };
         KeepRun(new DockerRun(name, effective, live));
         return live;
     }
@@ -1227,6 +1227,7 @@ internal sealed partial class LlmSession : IDisposable
         }
 
         await DetectLlamaCppAsync(effective, endpoint, cancellationToken).ConfigureAwait(false);
+        await LearnReasoningAsync(effective, endpoint, cancellationToken).ConfigureAwait(false);   // 2026-12-25: every server that can say, Docker, vLLM and SGLang too
 
         DiagnosticLog.Info(Category, ContextLength is { } window
             ? $"Context window: {window.Tokens.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} tokens ({window.Source})."
@@ -1655,7 +1656,10 @@ internal sealed partial class LlmSession : IDisposable
                 linkClient.LlamaCpp = true;   // review fix #7: its reasoning estimate may ask /tokenize too
             }
 
-            return (new BotLink(client, endpoint, timeouts, ReasoningLevel.Resolve(profile), LlmSampling.Resolve(profile, endpoint.ModelId, CardsApplyTo(endpoint.BaseUrl, llama), ownOnly: Llm.Hosted.HostedProviders.For(endpoint.BaseUrl) is not null)) { SharedEmbedded = shared }, null);
+            // The model's levels too (2026-12-25): the link's sampling mode, and the notices, go by the level in force.
+            var levels = await LearnOnAsync(client, endpoint, cancellationToken).ConfigureAwait(false);
+            return (new BotLink(client, endpoint, timeouts, ReasoningLevel.Resolve(profile),
+                LlmSampling.Resolve(profile, endpoint.ModelId, CardsApplyTo(endpoint.BaseUrl, llama), ownOnly: Llm.Hosted.HostedProviders.For(endpoint.BaseUrl) is not null, levels)) { SharedEmbedded = shared }, null);
         }
         catch (Exception ex)
         {
@@ -2074,7 +2078,7 @@ internal sealed partial class LlmSession : IDisposable
 
     /// <summary>The connected model's sampling under <paramref name="effective"/>, the cards only where <see cref="CardsApply"/> (2026-12-08, review fix #13).</summary>
     public LlmSampling ResolveSampling(AppSettingsData effective) =>
-        LlmSampling.Resolve(effective, Endpoint?.ModelId, CardsApply, ownOnly: Llm.Hosted.HostedProviders.For(Endpoint?.BaseUrl) is not null);
+        LlmSampling.Resolve(effective, Endpoint?.ModelId, CardsApply, ownOnly: Llm.Hosted.HostedProviders.For(Endpoint?.BaseUrl) is not null, Assistant?.ReasoningChoices);
 
     // The llama.cpp check of a connect (2026-12-08, review fixes #13 and #7): a self-hosted server whose context window came from /props
     // is llama.cpp already; else /props is asked once (the sampling probe's tier). A hit re-resolves the sampling, so the card goes out
@@ -2271,6 +2275,10 @@ internal sealed class BotLink(IChatClient client, LlmEndpoint endpoint, LlmTimeo
     public LlmTimeouts Timeouts { get; } = timeouts;
 
     public ReasoningEffort Reasoning { get; } = reasoning;
+
+    /// <summary>The level in force on the link's model, for its notice: <c>on</c> for a <c>medium</c> on Gemma 4 (2026-12-25).</summary>
+    public string ReasoningInForce => ReasoningLevel.Name(Reasoning) is var level && (Client.GetService(typeof(IReasoningClient)) as IReasoningClient)?.ReasoningChoices is { } choices
+        ? choices.InForce(level).Word : level;
 
     public LlmSampling? Sampling { get; } = sampling;
 

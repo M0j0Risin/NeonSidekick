@@ -42,6 +42,16 @@ public sealed record LlmServer(Uri BaseUrl, string Name, ProbeResult Result)
         ["library"] = "Ollama",
     };
 
+    /// <summary>SGLang's <c>owned_by</c>: its <c>/tokenize</c> counts a picture short (2026-12-25, 18 tokens for 81).</summary>
+    public const string SgLangOwner = "sglang";
+
+    /// <summary>Whether <paramref name="ownedBy"/> is vLLM's or SGLang's (2026-12-25): both tokenize a whole conversation at <c>/tokenize</c>.</summary>
+    public static bool TokenizesMessages(string? ownedBy) =>
+        ownedBy?.Trim() is { } owner && (owner.Equals("vllm", StringComparison.OrdinalIgnoreCase) || owner.Equals(SgLangOwner, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether <paramref name="ownedBy"/> is llama.cpp's (2026-12-25).</summary>
+    public static bool IsLlamaCpp(string? ownedBy) => string.Equals(ownedBy?.Trim(), "llamacpp", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// The server's own <c>owned_by</c> when it is one we recognise, else the port's conventional
     /// owner, else <c>host:port</c>. A saved name (<paramref name="savedName"/>, its <c>Saved servers</c> entry's, 2026-12-09, Item #6) wins for a

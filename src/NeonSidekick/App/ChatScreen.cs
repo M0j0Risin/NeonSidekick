@@ -1877,7 +1877,7 @@ internal sealed partial class ChatScreen
             LowerRuleItems = LowerRuleItemsNow,
             // The model and its mark while the Hint bar's Model is checked (2026-10-12).
             Trailer = () => HintOn(StatusBarItems.Model) ? ShownModelName() : "",   // an embedded model's alias as an id (2026-12-13)
-            TrailerMark = () => HintOn(StatusBarItems.Model) ? ModelMark(_session.ShownModelId, EffectiveView().LlmReasoning, _session.ShownUnloaded) : "",
+            TrailerMark = () => HintOn(StatusBarItems.Model) ? ModelMark(_session.ShownModelId, _session.ReasoningInForce(EffectiveView().LlmReasoning), _session.ShownUnloaded) : "",
             // The KV cache item (2026-12-05, the user's ask: a section of its own, checked by default; it led the model's name from 2026-12-04
             // under Embedded show KV on tool bars): the embedded server's precision, nothing on any other server.
             StatusKv = () => HintOn(StatusBarItems.Kv) ? EmbeddedKvWord() ?? "" : "",
@@ -2146,6 +2146,9 @@ internal sealed partial class ChatScreen
         // An advisor's Change the model and the real model on its line (2026-11-22, the user's asks): its link's own list and model.
         _menu.AdvisorModelLister = _session.ListModelsForAsync;
         _menu.AdvisorLinkedModel = _session.LinkedModelOf;
+        // The reasoning levels a model really has (2026-12-25), and the question to a picked server that runs already.
+        _menu.ReasoningChoicesOf = _session.ReasoningChoicesFor;
+        _menu.AskReasoning = _session.AskReasoningAsync;
         // The Docker tools page's manage button (2026-10-11, the user's ask): the bare /docker's list, ESC back to the page.
         _menu.ManageDocker = ct => DockerMenuFor(closeWhenDone: false).ShowAsync(ct);
         _menu.Cameras = _camera.Available ? _camera.List : null;
@@ -3076,7 +3079,7 @@ internal sealed partial class ChatScreen
         string path = WorkingDirectoryLabel(shown);
         // The model's name (2026-10-12, the user's ask: Model name), its reasoning glyph after it since later that day (the user's ask), as on the hint row.
         string model = ShownModelName();
-        string mark = model.Length == 0 ? "" : ModelMark(_session.ShownModelId, shown.LlmReasoning, _session.ShownUnloaded);
+        string mark = model.Length == 0 ? "" : ModelMark(_session.ShownModelId, _session.ReasoningInForce(shown.LlmReasoning), _session.ShownUnloaded);
         // The items this system shows (2026-10-22): a Mac's checked 🧩 or 📅 (a profile from Windows) never draws.
         var items = ToolbarItems.Resolve(shown.ToolbarItems).Where(ToolbarItemHere).ToHashSet(StringComparer.Ordinal);
         // The KV cache item (2026-12-05, the user's ask: an item of its own; it led the name from 2026-12-04): null off the embedded server.
@@ -3405,7 +3408,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The mark after the trailer: the reasoning level's glyph (<see cref="ReasoningLevel.Glyph"/>,
     /// the empty circle for <c>none</c> since 2026-09-21) — <c>Qwen3-30B ◕</c> in place of
-    /// <c>(high)</c>, the user's call 2026-09-15; empty while no server is connected, like the label.
+    /// <c>(high)</c>, the user's call 2026-09-15; the level in force on the model since 2026-12-25, not the one saved; empty while no server is connected, like the label.
     /// A double-click on it opens <c>/reasoning</c>, one on the name <c>/model</c>. Pinned. <paramref name="unloaded"/> (2026-11-16, plan
     /// lucid-roaming-lantern #44): the embedded model unloaded while idle, <see cref="UnloadedGlyph"/> after the glyph, in the mark's cells.
     /// </summary>
@@ -4062,6 +4065,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
+        await CountUsageAheadAsync(cancellationToken).ConfigureAwait(false);
         IEnumerable<string> lines = tab switch
         {
             // system with no pane (2026-11-28, Item #19 of the /usage cleanup, review 11's pass 6): every sub-tab's lines in strip order, each under its title.
@@ -4074,7 +4078,7 @@ internal sealed partial class ChatScreen
             UsageText.BenchTabIndex => UsageText.BenchLines(BenchRuns(), BenchCurrent(), UsageBodyWidth()),
             UsageText.DatabaseTabIndex => UsageDatabaseLines(),   // 2026-12-06
             UsageText.SessionsTabIndex => UsageSessionsLines(sessionsHere),
-            _ when contextOnly => UsageText.ContextLines(ContextFacts()),
+            _ when contextOnly => UsageText.ContextLines(ContextFacts()),   // the count asked just above, asked again at the next /usage
             _ => UsageLinesInOrder(),
         };
         foreach (var line in lines)
@@ -6316,7 +6320,8 @@ internal sealed partial class ChatScreen
          bool ComfyTry = true,   // 2026-12-13: /comfy doctor --try offered after doctor, never on the page (it refuses it)
          string? PushToTalkKey = null,   // 2026-12-19: /stt pttkey's key in use; null reads as the default
          Func<IReadOnlyList<CompletionItem>>? AuditBranches = null,   // 2026-12-23 (#29): /code audit branch's local branches
-         Func<string, string?>? AuditExisting = null);   // 2026-12-23 (#14): a /code audit word's path, so the brief's start is the parse's
+         Func<string, string?>? AuditExisting = null,   // 2026-12-23 (#14): a /code audit word's path, so the brief's start is the parse's
+         ReasoningChoices? Reasoning = null);   // 2026-12-25: the model's own levels for /reasoning; null offers all five
 
     /// <summary>The note beside <c>on</c> / <c>off</c> on a switch's list: what the switch is. Pinned.</summary>
     public static string SwitchSubject(SlashCommand command) => command switch
@@ -6667,7 +6672,7 @@ internal sealed partial class ChatScreen
             }
 
             case SlashCommand.Reasoning:
-                return MentionCompleter.Matches(ReasoningLevel.Levels.Select(level => new CompletionItem(level, ReasoningLevel.Describe(level))).ToList(), argText);
+                return MentionCompleter.Matches(ReasoningItems(sources.Reasoning), argText);
 
             case SlashCommand.Sampling:
             {
@@ -7898,6 +7903,7 @@ internal sealed partial class ChatScreen
             Screen: ScreenChoices,
             Server: ServerChoices,
             Models: EmbeddedModelChoices,
+            Reasoning: _menu.MainReasoningChoices(),
             LogFile: _logFile is not null,
             Processes: ProcessChoices,
             MachineFolders: prefix => FolderCompleter.Complete(prefix, FileBrowserMode.Resolve(_effective())),
@@ -16442,7 +16448,7 @@ internal sealed partial class ChatScreen
                 // discovery already holds, then the reasoning level — one connect after, no second request.
                 _menu.SaveServer(picked.BaseUrl);
                 await _menu.PickModelFromListAsync(picked.Result, _settings.Current.LlmModel, cancellationToken, picked.BaseUrl).ConfigureAwait(false);
-                await _menu.PickReasoningAsync("", _effective().LlmReasoning, cancellationToken).ConfigureAwait(false);
+                await AskAndPickReasoningAsync(picked, cancellationToken).ConfigureAwait(false);
                 effective = _effective();
                 endpoint = LlmEndpointProbe.Endpoint(picked, Llm.ApiKeys.For(effective, picked.BaseUrl), ConfiguredModel(effective), configured: true);
             }
@@ -16690,8 +16696,8 @@ internal sealed partial class ChatScreen
     /// settings' catalog): installed first when it is not — before anything is saved, so a paused download never leaves
     /// the profile pointing at a model that is not there — then saved as the LLM URL and model in one write, the
     /// reasoning picker offered (<paramref name="reasoning"/>, <c>/server</c>'s walk), and one connect. The download runs
-    /// behind the input line since later that day (<see cref="StartEmbeddedDownloadAsync"/>): the reasoning picker comes
-    /// first, while the walk is still on screen, and the save and the connect wait for the download's end.
+    /// behind the input line since later that day (<see cref="StartEmbeddedDownloadAsync"/>): the save, the connect and, since 2026-12-25, the
+    /// reasoning picker (first, while the walk was on screen, until then) wait for the download's end.
     /// </summary>
     private async Task UseEmbeddedModelAsync(EmbeddedLlm.EmbeddedModel model, bool reasoning, CancellationToken cancellationToken)
     {
@@ -16719,12 +16725,6 @@ internal sealed partial class ChatScreen
                 return;
             }
 
-            if (!(_jobs.Running(BackgroundJobKind.EmbeddedDownload) && string.Equals(_downloading?.Id, model.Id, StringComparison.Ordinal))
-                && reasoning && _overriddenBy(SettingsField.LlmUrl) is null)
-            {
-                await _menu.PickReasoningAsync("", _effective().LlmReasoning, cancellationToken).ConfigureAwait(false);
-            }
-
             // The Connect page's download turns the switch on as it starts (2026-12-18, the user's call after the Mac pass: on at its end until then, a
             // paused one's row had no ▶ while the switch was off, a dead key in /downloads); a cancelled or failed download leaves it on.
             if (switchOn && !_settings.Current.EmbeddedLlmServer)
@@ -16732,7 +16732,7 @@ internal sealed partial class ChatScreen
                 _settings.Update(d => d.EmbeddedLlmServer = true);
             }
 
-            await StartEmbeddedDownloadAsync(model, () => SwitchToEmbeddedAsync(model, reasoning: false, cancellationToken, switchOn), cancellationToken).ConfigureAwait(false);
+            await StartEmbeddedDownloadAsync(model, () => SwitchToEmbeddedAsync(model, reasoning, cancellationToken, switchOn, downloaded: true), cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -16741,9 +16741,10 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// <see cref="UseEmbeddedModelAsync"/>'s tail for an installed model: <c>Embedded servers enabled</c> on when <paramref name="switchOn"/> (a pick from
-    /// the Connect a model page, 2026-10-22), the save, the reasoning picker when asked, the connect.
+    /// the Connect a model page, 2026-10-22), the save, the reasoning picker when asked, the connect; a model never loaded before
+    /// (<see cref="LlmSession.ReasoningKnown(EmbeddedLlm.EmbeddedModel)"/>), or <paramref name="downloaded"/> just now, is asked about after its load (2026-12-25).
     /// </summary>
-    private async Task SwitchToEmbeddedAsync(EmbeddedLlm.EmbeddedModel model, bool reasoning, CancellationToken cancellationToken, bool switchOn = false)
+    private async Task SwitchToEmbeddedAsync(EmbeddedLlm.EmbeddedModel model, bool reasoning, CancellationToken cancellationToken, bool switchOn = false, bool downloaded = false)
     {
         if (switchOn && !_settings.Current.EmbeddedLlmServer)
         {
@@ -16756,12 +16757,17 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        if (reasoning)
+        bool before = reasoning && !downloaded && _session.ReasoningKnown(model);
+        if (before)
         {
             await _menu.PickReasoningAsync("", _effective().LlmReasoning, cancellationToken).ConfigureAwait(false);
         }
 
         await ConnectLlmAsync(cancellationToken).ConfigureAwait(false);
+        if (reasoning && !before)
+        {
+            await AskReasoningAfterLoadAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -17199,7 +17205,7 @@ internal sealed partial class ChatScreen
         }
 
         await _menu.PickModelFromListAsync(picked.Result, _settings.Current.LlmModel, cancellationToken, picked.BaseUrl).ConfigureAwait(false);
-        await _menu.PickReasoningAsync("", _effective().LlmReasoning, cancellationToken).ConfigureAwait(false);
+        await AskAndPickReasoningAsync(picked, cancellationToken).ConfigureAwait(false);
         await ConnectLlmAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -17514,7 +17520,8 @@ internal sealed partial class ChatScreen
         {
             // From the Web UI's page (later on 2026-10-14): the levels as a card there and the picker here, the first answer saved.
             string current = _effective().LlmReasoning;
-            var options = Llm.ReasoningLevel.Levels.Select(level => new PickOption(level, level, Llm.ReasoningLevel.Describe(level))).ToList();
+            var choices = _menu.MainReasoningChoices() ?? ReasoningChoices.All;   // the model's own (2026-12-25), each row the level it saves
+            var options = choices.Rows.Select(row => new PickOption(choices.LevelFor(row, current), row.Word, Llm.ReasoningLevel.Describe(row.Word))).ToList();
             string? level = await PickBothAsync(SettingsMenu.ReasoningTitle, options, current, token => _menu.ChooseReasoningAsync(current, token), cancellationToken).ConfigureAwait(false);
             if (_menu.SaveReasoningChoice(level))
             {
@@ -19881,7 +19888,7 @@ internal sealed partial class ChatScreen
 
                 if (link is not null)
                 {
-                    _transcript.Notice(BotChat.LinkNotice(cast[i].Name, link.Endpoint.BaseUrl, link.Endpoint.ModelId, ReasoningLevel.Name(link.Reasoning)));
+                    _transcript.Notice(BotChat.LinkNotice(cast[i].Name, link.Endpoint.BaseUrl, link.Endpoint.ModelId, link.ReasoningInForce));
                     if (link.SharedEmbedded is { } shared)
                     {
                         _transcript.Warning(BotChat.SharedEmbeddedWarning(cast[i].Name, shared.Wanted, shared.Running));

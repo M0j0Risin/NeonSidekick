@@ -30,7 +30,7 @@ namespace NeonSidekick.Llm.Anthropic;
 /// answering the stripped resend failed the turn. Each now happens at most once whichever comes first, three requests at
 /// most.</para>
 /// </summary>
-public sealed class AnthropicChatClient : IChatClient
+public sealed class AnthropicChatClient : IChatClient, IReasoningClient
 {
     private const string Category = "Llm";
 
@@ -258,6 +258,12 @@ public sealed class AnthropicChatClient : IChatClient
 
     /// <summary>The <c>error.type</c> of an error body, or <c>error</c> (the shared reader, <see cref="ErrorBody"/>, 2026-11-10).</summary>
     private static string ErrorType(string body) => ErrorBody.Parse(body)?.Type ?? "error";
+
+    /// <summary>The model's levels, by its rules (2026-12-25).</summary>
+    public ReasoningChoices? ReasoningChoices => Llm.ReasoningChoices.Of(ClaudeModelRules.For(Endpoint.ModelId));
+
+    /// <inheritdoc/>
+    public Task<ReasoningChoices?> LearnReasoningAsync(CancellationToken cancellationToken) => Task.FromResult(ReasoningChoices);
 
     /// <inheritdoc/>
     public object? GetService(Type serviceType, object? serviceKey = null)

@@ -446,6 +446,35 @@ public class EmbeddedLlmLiveTests
     }
 
     /// <summary>
+    /// The count <c>/usage</c> shows before a first reply is the prompt the server then reads (2026-12-25), tools and a picture among it. By hand
+    /// on the CPU that day, Inkling 2 Mini and Qwen3.8 27B matched to the token.
+    /// </summary>
+    [EmbeddedLlmFact]
+    [Trait("Category", EmbeddedLlmTestModels.LoadsModelCategory)]
+    public async Task TheRequestsCount_IsThePromptTheServerReads()
+    {
+        var model = EmbeddedLlmTestModels.Model!;
+        await using var service = Service(out _);
+        var info = await service.StartAsync(model, new AppSettingsData { EmbeddedContextSize = 8192 }, null, CancellationToken.None);
+        using var client = Client(info);
+        var request = new List<ChatMessage> { new(ChatRole.System, "You are a helpful assistant."), new(ChatRole.User, "Hello.") };
+        var options = new ChatOptions { MaxOutputTokens = 1, Tools = [new Fakes.EchoTool()], Reasoning = new ReasoningOptions { Effort = ReasoningEffort.Low } };
+        foreach (bool pictured in (bool[])[false, info.Vision])
+        {
+            if (pictured)
+            {
+                var picture = ImageFile.Load(SmokeChecks.SolidBmp(64, 64), "red.bmp", out string? error);
+                Assert.True(picture is not null, error);
+                request.Add(new ChatMessage(ChatRole.User, [new TextContent("Look."), new DataContent(picture.Bytes, picture.MediaType)]));
+            }
+
+            var counted = await client.CountRequestAsync(request, options, CancellationToken.None);
+            var reply = await client.GetResponseAsync(request, options);
+            Assert.Equal((reply.Usage!.InputTokenCount!.Value, true), counted);
+        }
+    }
+
+    /// <summary>
     /// Embedded VRAM only for real (2026-10-01, the user's ask), on the model the spike that day measured: Qwen3.8 27B NVFP4
     /// on a 32 GB card does not fit with 262144 tokens and every layer on the GPU, and does with the context left to fit
     /// (137984 tokens). Runs where that model and CUDA are installed and the card is at most 32 GB; else returns.

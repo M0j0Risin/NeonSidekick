@@ -107,7 +107,7 @@ public static partial class HelpSettings
         SettingsField.LlmUrl => "The LLM server: an OpenAI-compatible base URL, embedded for the built-in model, or docker:<container>. Enter opens the server picker. Empty asks your saved servers and lets you pick one at startup.",
         SettingsField.LlmModel => "The model the server runs. Enter picks from the server's list; (first listed) takes its first. /model <id> sets one by name.",
         SettingsField.LlmOneLocalModel => "Stops the chosen Docker containers before an embedded load or a local server's connect; another pick unloads the embedded model. Off, both keep running and the VRAM is yours.",
-        SettingsField.LlmReasoning => "The model's thinking effort, sent with every request: none (thinking off), low, medium, high or xhigh.",
+        SettingsField.LlmReasoning => "The model's thinking effort, sent with every request: none (thinking off) to xhigh, or only the levels the model has.",
         SettingsField.LlmOfferTools => "Gives the model its tools. Turn it off for chat templates with no tool role. Changing it starts a new conversation.",
         SettingsField.LlmMaxToolIterations => "The most tool round trips one message may make before the turn stops (1–10,000).",
         SettingsField.LlmRequestTimeoutSeconds => "The longest one HTTP request to the server may take (up to 3,600 s).",
@@ -143,7 +143,7 @@ public static partial class HelpSettings
         // /settings › Local › Endpoints, then Common's four (2026-12-18)
         SettingsField.LlmServers => "LM Studio, llama.cpp, vLLM, SGLang, Ollama or any other OpenAI-compatible server, on this PC or your network. Each can have a name and its own key, saved encrypted. Add one by URL or scan for one.",
         SettingsField.LlmPreserveThinking => "Sends the model's thinking from earlier turns back to a local server and asks the chat template to keep it. It costs context.",
-        SettingsField.LlmReasoningEstimate => "Fills in /usage's Thinking count when the server doesn't count thinking: tokenize asks llama.cpp for the exact count, chars estimates from its length, off shows —.",
+        SettingsField.LlmReasoningEstimate => "Fills in /usage's Thinking count when the server doesn't count thinking: tokenize asks llama.cpp, vLLM or SGLang for the exact count, chars estimates from its length, off shows —.",
         SettingsField.LlmSampling => "Sampling overrides per model (temperature, top_p, top_k and more). The row lists the models that have some; Enter opens the /sampling pane, where Space switches a model's off, keeping its values.",
         SettingsField.LlmSamplingCards => "Sends a known model's card sampling, the thinking or no-thinking values by /reasoning, where you set none, to local servers only.",
 

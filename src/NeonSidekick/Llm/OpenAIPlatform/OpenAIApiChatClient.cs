@@ -25,7 +25,7 @@ namespace NeonSidekick.Llm.OpenAIPlatform;
 /// encrypted reasoning sent back (another organization's key, an edited turn). Every other failure is an
 /// <see cref="OpenAIApiException"/> with the API's own message.</para>
 /// </summary>
-public sealed class OpenAIApiChatClient : IChatClient
+public sealed class OpenAIApiChatClient : IChatClient, IReasoningClient
 {
     private const string Category = "Llm";
 
@@ -217,6 +217,12 @@ public sealed class OpenAIApiChatClient : IChatClient
     /// 2026-11-10, review P10-3).
     /// </summary>
     internal static string ErrorCode(string body) => ErrorBody.Parse(body) is { } read && (read.Code ?? read.Type) is { } word ? word : "error";
+
+    /// <summary>The model's levels, by its rules (2026-12-25).</summary>
+    public ReasoningChoices? ReasoningChoices => Llm.ReasoningChoices.Of(OpenAIModelRules.For(Endpoint.ModelId));
+
+    /// <inheritdoc/>
+    public Task<ReasoningChoices?> LearnReasoningAsync(CancellationToken cancellationToken) => Task.FromResult(ReasoningChoices);
 
     /// <inheritdoc/>
     public object? GetService(Type serviceType, object? serviceKey = null)

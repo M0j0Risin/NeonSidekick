@@ -91,7 +91,7 @@ public sealed record EmbeddedModel(
 
     /// <summary>
     /// The model card's sampling (2026-12-07, the user's asks): both sets, the thinking and the non-thinking, sent by the mode in force
-    /// unless you set your own (<see cref="LlmSampling.Resolve(Settings.AppSettingsData, string?, bool)"/>); set by the catalog, never by the name rules
+    /// unless you set your own (<see cref="LlmSampling.Resolve(Settings.AppSettingsData, string?, bool, bool, ReasoningChoices?)"/>); set by the catalog, never by the name rules
     /// (<see cref="SamplingCards.For"/>), since Gemma 4 and Muse Glimmer share a triple (HauhauCS Balanced shared Gemma 4's <c>gemma-4-…</c> ids until
     /// 2026-12-12, when the uncensored builds left the built-in catalog). Null only for a model built outside the catalog (a test's).
     /// </summary>

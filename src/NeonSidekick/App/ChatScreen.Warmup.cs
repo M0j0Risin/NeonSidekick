@@ -59,13 +59,7 @@ internal sealed partial class ChatScreen
         }
 
         _warmClaimed = assistant;
-        // The turn's own inputs, a line typed at the PC assumed: its speech as BeginTurn would decide it, no speaker started; no process
-        // registry, so the exits noted since the last turn stay for the real turn's polls.
-        bool speaks = effective.TtsOutput && _speech.WouldSpeak;
-        bool markdown = MarkdownTurn(effective.TranscriptMarkdown, _pane.Enabled, speaks);
-        PrepareTurn(assistant, TurnInputs(effective), _memory, _persona, _operata, _vocalia, speaks, effective.LlmMaxToolIterations,
-            ContextGuardFor(effective, _session.ContextLength, replyFloor: TurnReplyFloor()), SkillsFor(effective), markdown, processes: null,
-            effective.LlmPreserveThinking, _session.ResolveSampling(effective));
+        PrepareTurnAhead(assistant, effective);
         long started = _time.GetTimestamp();
         await _jobs.StartAsync(
             BackgroundJobKind.Warmup,
@@ -90,6 +84,20 @@ internal sealed partial class ChatScreen
                 return Task.CompletedTask;
             },
             cancellationToken, grace: TimeSpan.Zero).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The next turn's prompt and tools with no turn begun, for the warm-up and <c>/usage</c>'s count (2026-12-25): a line typed at the PC assumed, its
+    /// speech as BeginTurn would decide it, no speaker started; no process registry, so the exits noted since the last turn stay for the real
+    /// turn's polls.
+    /// </summary>
+    private void PrepareTurnAhead(Assistant assistant, Settings.AppSettingsData effective)
+    {
+        bool speaks = effective.TtsOutput && _speech.WouldSpeak;
+        bool markdown = MarkdownTurn(effective.TranscriptMarkdown, _pane.Enabled, speaks);
+        PrepareTurn(assistant, TurnInputs(effective), _memory, _persona, _operata, _vocalia, speaks, effective.LlmMaxToolIterations,
+            ContextGuardFor(effective, _session.ContextLength, replyFloor: TurnReplyFloor()), SkillsFor(effective), markdown, processes: null,
+            effective.LlmPreserveThinking, _session.ResolveSampling(effective));
     }
 
     /// <summary>The warm-up's log line: <c>44,112 tokens read in 14.8 s</c>, or the time alone when the server reported no usage. Pinned.</summary>

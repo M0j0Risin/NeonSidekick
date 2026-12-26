@@ -212,6 +212,9 @@ public sealed class FakeEmbeddedLlm : IEmbeddedLlm
     /// <summary>The profile's measurements the screen binds (2026-12-11, plan Items #3 and #7).</summary>
     public EmbeddedFitMemory? FitMemory { get; set; }
 
+    /// <summary>Null, no model's levels known, unless a test sets one (2026-12-25).</summary>
+    public EmbeddedReasoningLevels? ReasoningLevels { get; set; }
+
     /// <summary>The weights' header and table read from <see cref="Headers"/>' bytes (2026-12-11: the whole layout, past the tokenizer).</summary>
     public NeonSidekick.Gguf.GgufData? Gguf(EmbeddedModel model)
     {

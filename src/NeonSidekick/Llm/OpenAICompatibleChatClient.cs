@@ -20,7 +20,7 @@ namespace NeonSidekick.Llm;
 /// into <see cref="FunctionCallContent"/> — fully reassembled, one final update per call — so the
 /// turn loop never sees a fragment.</para>
 /// </summary>
-public sealed partial class OpenAICompatibleChatClient : IChatClient
+public sealed partial class OpenAICompatibleChatClient : IChatClient, IReasoningClient
 {
     /// <summary>Non-null only when this instance created its own transport, and must dispose it.</summary>
     private readonly HttpClient? _ownedHttpClient;
@@ -259,8 +259,8 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
     }
 
     /// <summary>
-    /// The token count of <paramref name="thinking"/>: under <see cref="ReasoningEstimate.Tokenize"/>, on the embedded server or one
-    /// detected as llama.cpp (<see cref="LlamaCpp"/>), llama.cpp's <c>POST /tokenize</c> on the server's root (the live URL for the embedded
+    /// The token count of <paramref name="thinking"/>: under <see cref="ReasoningEstimate.Tokenize"/>, on a server whose tokenizer the app may ask
+    /// (<see cref="OwnTokenizer"/>), its <c>POST /tokenize</c> on the server's root (the live URL for the embedded
     /// LLM, with the endpoint's key), without the special tokens; else, or when that does not answer, the characters over
     /// <see cref="ConversationCompactor.CharsPerToken"/>, rounded up. A <c>/tokenize</c> the server doesn't have (404, 405, 501, or a 2xx
     /// without tokens) is not asked again by this client; a transient failure only this once. <c>Exact</c> says the count is the tokenizer's
@@ -268,13 +268,12 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
     /// </summary>
     internal async Task<(long Count, bool Exact)> EstimateReasoningAsync(string thinking, ReasoningEstimate mode, CancellationToken cancellationToken)
     {
-        // 2026-12-08, review fix #7 (the user's call: embedded and llama.cpp only): the thinking and the key go to /tokenize only on
-        // the embedded server or one detected as llama.cpp (LlamaCpp, set by the session from /props); any other server, hosted ones
-        // above all, gets the characters' guess and is never sent the text.
-        if (mode == ReasoningEstimate.Tokenize && !_tokenizeUnavailable && (EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(Endpoint.BaseUrl) || LlamaCpp))
+        // 2026-12-08, review fix #7: the thinking and the key go to /tokenize only on a server known to be the user's own kind; any other,
+        // hosted ones above all, gets the characters' guess and is never sent the text. vLLM and SGLang too since 2026-12-25 (the user's call).
+        if (mode == ReasoningEstimate.Tokenize && !_tokenizeUnavailable && OwnTokenizer)
         {
             var url = ContextLengthProbe.Under(LlmEndpoint.RootUrl(Endpoint.WireUrl), "tokenize");
-            var reply = await NativeRequest.ReadAsync(_http, url, Endpoint.ApiKey, TokenizeTimeout, "Llm", cancellationToken, TokenizeBody(thinking)).ConfigureAwait(false);
+            var reply = await NativeRequest.ReadAsync(_http, url, Endpoint.ApiKey, TokenizeTimeout, "Llm", cancellationToken, LlamaServer ? TokenizeBody(thinking) : CountBody(Endpoint.ModelId, thinking)).ConfigureAwait(false);
             if (TokenCount(reply.Text) is { } counted)
             {
                 return (counted, true);
@@ -282,7 +281,7 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
 
             // 2026-12-08, review fix #99: only a server that says it has no /tokenize (404, 405, 501) or answers a 2xx without tokens
             // is never asked again; a timeout, a reset or a 503 is this call's characters alone, and the next asks again.
-            if (!cancellationToken.IsCancellationRequested && (reply.Status is 404 or 405 or 501 || reply.Status is >= 200 and < 300))
+            if (!cancellationToken.IsCancellationRequested && HasNoRoute(reply))
             {
                 _tokenizeUnavailable = true;
                 DiagnosticLog.Debug("Llm", $"{url} did not count the thinking; estimating it by its characters from now on.");
@@ -291,6 +290,75 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
 
         return (CharacterEstimate(thinking), false);
     }
+
+    /// <summary>A server that says it has no such route (404, 405, 501), or answers a 2xx the caller couldn't read: never asked again.</summary>
+    private static bool HasNoRoute(NativeRequest.NativeReply reply) => reply.Status is 404 or 405 or 501 or (>= 200 and < 300);
+
+    /// <summary>The embedded server, or one detected as llama.cpp (<see cref="LlamaCpp"/>): <c>/props</c> lists its template's levels.</summary>
+    private bool LlamaServer => EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(Endpoint.BaseUrl) || LlamaCpp;
+
+    /// <summary>
+    /// A vLLM or SGLang server (2026-12-25): one of the app's Docker servers, or one whose model list says so (<see cref="LlmEndpoint.OwnedBy"/>).
+    /// Its <c>/tokenize</c> takes a conversation, so it says what its template does with each level (<see cref="TokenizedEfforts"/>).
+    /// </summary>
+    private bool TokenizesMessages => !LlamaServer && !ApiKeys.IsHostedApi(Endpoint.BaseUrl)
+        && (Docker.DockerEndpoint.IsDocker(Endpoint.BaseUrl) || LlmServer.TokenizesMessages(Endpoint.OwnedBy));
+
+    /// <summary>
+    /// Whether the conversation's own text may go to this server's tokenizer (2026-12-25, one rule for the thinking estimate, the mid-turn guard and
+    /// <c>/usage</c>): the embedded server, a detected llama.cpp, a Docker server, vLLM or SGLang. LM Studio, Ollama, hosted APIs and servers the app
+    /// doesn't recognize are never asked.
+    /// </summary>
+    internal bool OwnTokenizer => LlamaServer || TokenizesMessages;
+
+    /// <summary>
+    /// <see cref="CountTokensAsync"/> for a turn's own text (2026-12-25, the mid-turn guard): only where <see cref="OwnTokenizer"/>, and never again
+    /// once the server said it has no <c>/tokenize</c>.
+    /// </summary>
+    internal Task<long?> CountOwnTokensAsync(string text, CancellationToken cancellationToken) =>
+        OwnTokenizer && !_tokenizeUnavailable ? CountTokensAsync(text, cancellationToken) : Task.FromResult<long?>(null);
+
+    /// <summary>
+    /// The tokens of the whole request <paramref name="messages"/> and <paramref name="options"/> make, counted by the server and nothing generated
+    /// (2026-12-25, <c>/usage</c> before a first reply; <see cref="RequestCount"/>), or null: not <see cref="OwnTokenizer"/>, no such route (not asked
+    /// again by this client), or no answer. <c>Exact</c> is false where a picture's part is the app's own estimate: SGLang's <c>/tokenize</c> leaves
+    /// pictures out (18 tokens against 81, the user's server).
+    /// </summary>
+    internal async Task<(long Count, bool Exact)?> CountRequestAsync(IReadOnlyList<ChatMessage> messages, ChatOptions? options, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        if (!OwnTokenizer || _hosted is not null || Volatile.Read(ref _requestCountUnavailable))
+        {
+            return null;
+        }
+
+        options = await WithTemplateEffortAsync(options, cancellationToken).ConfigureAwait(false);
+        string? body = await RequestCount.BodyAsync(Endpoint.ModelId, WithReasoningBack(WithCallArguments(ConversationHistory.DocumentsAsText(messages)), PreservesThinking(options)),
+            WithRawFields(options), cancellationToken).ConfigureAwait(false);
+        if (body is null)
+        {
+            return null;
+        }
+
+        bool llama = LlamaServer;
+        var url = llama ? ContextLengthProbe.Under(LlmEndpoint.NormalizeBaseUrl(Endpoint.WireUrl), RequestCount.LlamaRoute) : ContextLengthProbe.Under(LlmEndpoint.RootUrl(Endpoint.WireUrl), "tokenize");
+        var reply = await NativeRequest.ReadAsync(_http, url, Endpoint.ApiKey, TokenizeTimeout, "Llm", cancellationToken, llama ? body : RequestCount.TokenizeBody(body)).ConfigureAwait(false);
+        if ((llama ? RequestCount.InputTokens(reply.Text) : TokenCount(reply.Text)) is not (> 0 and { } counted))
+        {
+            if (!cancellationToken.IsCancellationRequested && HasNoRoute(reply))
+            {
+                Volatile.Write(ref _requestCountUnavailable, true);
+            }
+
+            return null;
+        }
+
+        long pictures = string.Equals(Endpoint.OwnedBy?.Trim(), LlmServer.SgLangOwner, StringComparison.OrdinalIgnoreCase)
+            ? ConversationCompactor.Estimate(messages, messages.Count).PictureTokenCount : 0;
+        return (counted + pictures, pictures == 0);
+    }
+
+    private bool _requestCountUnavailable;
 
     /// <summary>
     /// The tokens this server's own tokenizer makes of <paramref name="text"/> (2026-12-24, <c>/bench saturation</c> sizing its prompt before it is
@@ -309,7 +377,17 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
 
         var url = ContextLengthProbe.Under(LlmEndpoint.RootUrl(Endpoint.WireUrl), "tokenize");
         var reply = await NativeRequest.ReadAsync(_http, url, Endpoint.ApiKey, TokenizeTimeout, "Llm", cancellationToken, CountBody(Endpoint.ModelId, text)).ConfigureAwait(false);
-        return TokenCount(reply.Text) is > 0 and { } counted ? counted : null;
+        if (TokenCount(reply.Text) is > 0 and { } counted)
+        {
+            return counted;
+        }
+
+        if (OwnTokenizer && !cancellationToken.IsCancellationRequested && HasNoRoute(reply))
+        {
+            _tokenizeUnavailable = true;
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -345,7 +423,7 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
 
     private bool _llamaCpp;
 
-    /// <summary>The template's efforts from <c>/props</c>, asked once per client (<see cref="TemplateEffortsAsync"/>).</summary>
+    /// <summary>The template's efforts, from <c>/props</c> or <c>/tokenize</c>, asked once per client (<see cref="TemplateEffortsAsync"/>).</summary>
     private Task<TemplateEfforts?>? _efforts;
 
     /// <summary>The efforts whose snap was logged, so each says so once per client.</summary>
@@ -353,39 +431,83 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
 
     /// <summary>
     /// <paramref name="options"/> with its reasoning effort as the chat template takes it (2026-12-10, the user's Qwen4 35B A3B on b13146 refused
-    /// <c>medium</c> with a 400 on every turn): on the embedded server or one detected as llama.cpp (<see cref="LlamaCpp"/>), a level its
-    /// <c>/props</c> lists as rejected goes out as the nearest it takes (<see cref="TemplateEfforts.Snap"/>), logged once. Thinking off, no
-    /// effort, any other server, or a <c>/props</c> that doesn't say: as they came.
+    /// <c>medium</c> with a 400 on every turn): on the embedded server, a llama.cpp, and since 2026-12-25 a vLLM or SGLang (whose Qwen3.8 refused
+    /// <c>high</c> the same way), a level the template doesn't take goes out as the nearest it does (<see cref="TemplateEfforts.Snap"/>), logged once.
+    /// vLLM and SGLang also get thinking off without the word where the template refuses <c>none</c>, and <c>enable_thinking=true</c> where thinking is
+    /// off by default. No effort, any other server, or one that doesn't say: as they came.
     /// </summary>
     internal async Task<ChatOptions?> WithTemplateEffortAsync(ChatOptions? options, CancellationToken cancellationToken)
     {
-        if (options?.Reasoning is not { Effort: { } asked } reasoning || asked == ReasoningEffort.None
-            || !(EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(Endpoint.BaseUrl) || LlamaCpp))
+        if (options?.Reasoning is not { Effort: { } asked } reasoning || !(LlamaServer ? asked != ReasoningEffort.None : TokenizesMessages))
         {
             return options;
         }
 
-        var efforts = await TemplateEffortsAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
-        if (efforts is null || efforts.Snap(asked) is var sent && sent == asked)
+        if (await TemplateEffortsAsync().WaitAsync(cancellationToken).ConfigureAwait(false) is not { } efforts)
         {
             return options;
         }
 
-        lock (_snapsSaid)
+        var sent = efforts.Snap(asked);
+        bool? thinking = sent == ReasoningEffort.None ? (efforts.OffWithoutWord ? false : null) : efforts.OnNeedsSwitch ? true : null;
+        if (sent == asked && thinking is null)
         {
-            if (_snapsSaid.Add(asked))
+            return options;
+        }
+
+        if (sent != asked)
+        {
+            lock (_snapsSaid)
             {
-                DiagnosticLog.Info("Llm", TurnText.EffortSnapped(TemplateEfforts.Word(asked)!, efforts.Levels, TemplateEfforts.Word(sent)!));
+                if (_snapsSaid.Add(asked))
+                {
+                    DiagnosticLog.Info("Llm", TurnText.EffortSnapped(TemplateEfforts.Word(asked)!, efforts.Levels, ReasoningLevel.Name(sent)));
+                }
             }
         }
 
         var shaped = options.Clone();
-        shaped.Reasoning = new ReasoningOptions { Effort = sent, Output = reasoning.Output };
+        shaped.Reasoning = sent == ReasoningEffort.None && efforts.OffWithoutWord ? null : new ReasoningOptions { Effort = sent, Output = reasoning.Output };
+        if (thinking is { } on)
+        {
+            shaped.AdditionalProperties = options.AdditionalProperties is { } own ? new AdditionalPropertiesDictionary(own) : [];
+            shaped.AdditionalProperties[ThinkingSwitchKey] = on;
+        }
+
         return shaped;
     }
 
     /// <summary>
-    /// The template's efforts, the first caller's <c>/props</c> read shared by the rest. Kept for the client's life only when the server answered
+    /// The levels as known now (2026-12-25): a hosted provider's by its model's facts, a refused <c>none</c> counted; else the template's once
+    /// something asked for them (<see cref="LearnReasoningAsync"/>, or a turn). Null while they aren't known, and always for LM Studio, Ollama and
+    /// servers the app doesn't recognize.
+    /// </summary>
+    public ReasoningChoices? ReasoningChoices
+    {
+        get
+        {
+            if (_hosted is not null)
+            {
+                return Llm.ReasoningChoices.OfOpenRouter(Endpoint.HostedFacts, _hosted.NoneRefused);
+            }
+
+            return Volatile.Read(ref _efforts) is { IsCompletedSuccessfully: true, Result: { } efforts } ? efforts.Choices() : null;
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task<ReasoningChoices?> LearnReasoningAsync(CancellationToken cancellationToken)
+    {
+        if (_hosted is null && OwnTokenizer)
+        {
+            _ = await TemplateEffortsAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return ReasoningChoices;
+    }
+
+    /// <summary>
+    /// The template's efforts, the first caller's read shared by the rest (llama.cpp's <c>/props</c>, or vLLM's and SGLang's <c>/tokenize</c>). Kept for the client's life only when the server answered
     /// for good: a 2xx (read or not), or a 404, 405 or 501 (no <c>/props</c> there); a timeout, a refused connection or another status is let
     /// go, so the next turn asks again (2026-12-11, review #6: one slow answer at the start snapped no effort for the whole connection).
     /// </summary>
@@ -412,10 +534,17 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
         bool keep = false;
         try
         {
-            var url = ContextLengthProbe.Under(LlmEndpoint.RootUrl(Endpoint.WireUrl), "props");
-            var reply = await NativeRequest.ReadAsync(_http, url, Endpoint.ApiKey, TokenizeTimeout, "Llm", CancellationToken.None).ConfigureAwait(false);
-            keep = reply.Status is >= 200 and < 300 or 404 or 405 or 501;
-            efforts = TemplateEfforts.Parse(reply.Text);
+            if (LlamaServer)
+            {
+                var url = ContextLengthProbe.Under(LlmEndpoint.RootUrl(Endpoint.WireUrl), "props");
+                var reply = await NativeRequest.ReadAsync(_http, url, Endpoint.ApiKey, TokenizeTimeout, "Llm", CancellationToken.None).ConfigureAwait(false);
+                keep = reply.Status is >= 200 and < 300 or 404 or 405 or 501;
+                efforts = TemplateEfforts.Parse(reply.Text);
+            }
+            else
+            {
+                (efforts, keep) = await ReadTokenizedEffortsAsync().ConfigureAwait(false);
+            }
         }
         finally
         {
@@ -426,6 +555,29 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
 
             source.TrySetResult(efforts);
         }
+    }
+
+    // The plain prompt first: a server with no /tokenize for a conversation is asked that one thing only. The rest go together.
+    private async Task<(TemplateEfforts? Efforts, bool Keep)> ReadTokenizedEffortsAsync()
+    {
+        var url = ContextLengthProbe.Under(LlmEndpoint.RootUrl(Endpoint.WireUrl), "tokenize");
+        async Task<TokenizedEfforts.Answer> AskAsync(bool? thinking, string? effort) => TokenizedEfforts.Read(await NativeRequest.ReadAsync(
+            _http, url, Endpoint.ApiKey, TokenizeTimeout, "Llm", CancellationToken.None, TokenizedEfforts.Body(Endpoint.ModelId, thinking, effort)).ConfigureAwait(false));
+
+        var plain = await AskAsync(null, null).ConfigureAwait(false);
+        if (plain.Tokens is null)
+        {
+            return (null, plain.Final);
+        }
+
+        var offAsk = AskAsync(false, "none");
+        var onAsk = AskAsync(true, null);
+        var levels = await Task.WhenAll(TokenizedEfforts.Asked.Select(level => AskAsync(null, level))).ConfigureAwait(false);
+        var off = await offAsk.ConfigureAwait(false);
+        var on = await onAsk.ConfigureAwait(false);
+        var offAlone = off.Refused ? await AskAsync(false, null).ConfigureAwait(false) : null;
+        var efforts = TokenizedEfforts.Efforts(plain, off, offAlone, on, levels);
+        return (efforts, efforts is not null || (off.Final && on.Final && offAlone is null or { Final: true } && levels.All(l => l.Final)));
     }
 
     /// <summary>The characters' estimate: the length over <see cref="ConversationCompactor.CharsPerToken"/>, rounded up.</summary>
@@ -591,6 +743,12 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
     /// </summary>
     public const string SamplingKey = "neonsidekick.sampling";
 
+    /// <summary>
+    /// The <see cref="ChatOptions.AdditionalProperties"/> key <see cref="WithTemplateEffortAsync"/> sets (2026-12-25): <c>enable_thinking</c> as this
+    /// template needs it, true beside a level or false in place of the word <c>none</c>. Taken off the options before the adapter sees them.
+    /// </summary>
+    internal const string ThinkingSwitchKey = "neonsidekick.enable_thinking";
+
     /// <summary>The request field a JSON-schema <see cref="ChatOptions.ResponseFormat"/> is written under (<see cref="RawFieldsJson"/>, 2026-09-28).</summary>
     public const string ResponseFormatField = "response_format";
 
@@ -625,11 +783,14 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
         }
 
         bool preserve = PreservesThinking(options);
-        bool off = options.Reasoning?.Effort == ReasoningEffort.None;
+        bool? switched = options.AdditionalProperties is { } own && own.TryGetValue(ThinkingSwitchKey, out object? value) ? value as bool? : null;
+        bool off = options.Reasoning?.Effort == ReasoningEffort.None || switched == false;
+        bool on = !off && switched == true;
         var sampling = SamplingOf(options);
-        bool keyed = options.AdditionalProperties is { } properties && (properties.ContainsKey(PreserveThinkingKey) || properties.ContainsKey(SamplingKey));
+        bool keyed = options.AdditionalProperties is { } properties
+            && (properties.ContainsKey(PreserveThinkingKey) || properties.ContainsKey(SamplingKey) || properties.ContainsKey(ThinkingSwitchKey));
         var schema = options.ResponseFormat is ChatResponseFormatJson { Schema: not null } requested ? requested : null;
-        bool raw = (off || preserve || sampling is { HasRawFields: true } || schema is not null) && options.RawRepresentationFactory is null;
+        bool raw = (off || on || preserve || sampling is { HasRawFields: true } || schema is not null) && options.RawRepresentationFactory is null;
         if (!keyed && !raw)
         {
             return options;
@@ -639,11 +800,11 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
         if (keyed)
         {
             var rest = new AdditionalPropertiesDictionary();
-            foreach (var (key, value) in options.AdditionalProperties!)
+            foreach (var (key, kept) in options.AdditionalProperties!)
             {
-                if (key is not PreserveThinkingKey and not SamplingKey)
+                if (key is not PreserveThinkingKey and not SamplingKey and not ThinkingSwitchKey)
                 {
-                    rest[key] = value;
+                    rest[key] = kept;
                 }
             }
 
@@ -652,7 +813,7 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
 
         if (raw)
         {
-            byte[] json = RawFieldsJson(off, preserve, sampling, schema);
+            byte[] json = RawFieldsJson(off, preserve, sampling, schema, on);
             if (schema is not null)
             {
                 shaped.ResponseFormat = null;   // written above as it came; the adapter would reshape it
@@ -673,13 +834,13 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
     /// repetition penalty under both its names (<c>repetition_penalty</c> for vLLM and SGLang, <c>repeat_penalty</c> for
     /// llama.cpp and LM Studio: each server ignores the name it does not know, so no server is told apart); then
     /// <c>{"chat_template_kwargs":{…}}</c> with the extra body's own kwargs, then <c>enable_thinking=false</c> for
-    /// <paramref name="thinkingOff"/> and <c>preserve_thinking=true, clear_thinking=false</c> for <paramref name="preserve"/>
+    /// <paramref name="thinkingOff"/> (<c>true</c> for <paramref name="thinkingOn"/>, 2026-12-25) and <c>preserve_thinking=true, clear_thinking=false</c> for <paramref name="preserve"/>
     /// — the app's switches win a key the extra body names too. Read through the SDK's own <see cref="IJsonModel{T}"/>
     /// contract: a property the model does not know is kept and written back on the request. The SDK's <c>Patch</c>
     /// accessor would say the same thing, but it is gated behind an experimental diagnostic and this project suppresses
     /// nothing. Pinned by the wire tests.
     /// </summary>
-    internal static byte[] RawFieldsJson(bool thinkingOff, bool preserve, LlmSampling? sampling, ChatResponseFormatJson? format = null)
+    internal static byte[] RawFieldsJson(bool thinkingOff, bool preserve, LlmSampling? sampling, ChatResponseFormatJson? format = null, bool thinkingOn = false)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))
@@ -741,14 +902,14 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
                 writer.WriteEndObject();
             }
 
-            if (thinkingOff || preserve || extraKwargs is not null)
+            if (thinkingOff || thinkingOn || preserve || extraKwargs is not null)
             {
                 writer.WriteStartObject(TemplateKwargsField);
                 if (extraKwargs is { } kwargs)
                 {
                     foreach (var property in kwargs.EnumerateObject())
                     {
-                        bool ours = (thinkingOff && property.NameEquals("enable_thinking"u8))
+                        bool ours = ((thinkingOff || thinkingOn) && property.NameEquals("enable_thinking"u8))
                             || (preserve && (property.NameEquals("preserve_thinking"u8) || property.NameEquals("clear_thinking"u8)));
                         if (!ours)
                         {
@@ -757,9 +918,9 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
                     }
                 }
 
-                if (thinkingOff)
+                if (thinkingOff || thinkingOn)
                 {
-                    writer.WriteBoolean("enable_thinking"u8, false);
+                    writer.WriteBoolean("enable_thinking"u8, !thinkingOff);
                 }
 
                 if (preserve)
@@ -917,7 +1078,7 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient
     public object? GetService(Type serviceType, object? serviceKey = null)
     {
         // Its own type too (2026-12-24): a caller holding a wrapper (UseTracker) reaches CountTokensAsync through it.
-        if (serviceKey is null && (serviceType == typeof(IChatClient) || serviceType == typeof(OpenAICompatibleChatClient)))
+        if (serviceKey is null && (serviceType == typeof(IChatClient) || serviceType == typeof(OpenAICompatibleChatClient) || serviceType == typeof(IReasoningClient)))
         {
             return this;
         }

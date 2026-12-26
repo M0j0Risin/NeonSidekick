@@ -39,6 +39,9 @@ public sealed record LlmEndpoint(Uri BaseUrl, string ModelId, string ApiKey, str
     /// </summary>
     public Hosted.HostedModelFacts? HostedFacts { get; init; }
 
+    /// <summary>The server's own <c>owned_by</c> from its model list (2026-12-25), or null: what tells a vLLM or SGLang, whose tokenizer may be asked.</summary>
+    public string? OwnedBy { get; init; }
+
     /// <summary>The base URL requests are posted to: <see cref="LiveUrl"/> when set, else <see cref="BaseUrl"/>.</summary>
     public Uri WireUrl => LiveUrl ?? BaseUrl;
 

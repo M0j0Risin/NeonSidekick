@@ -769,7 +769,7 @@ public static partial class UsageText
         string head = facts.Window is { } w
             ? EstimateMark + N0(estimate) + " of " + N0(w.Tokens) + Sep + PercentText(Percent(estimate, w) ?? 0)
             : EstimateMark + N0(estimate) + " tokens; window " + WindowUnknown;
-        return facts.Calibrated ? head + Sep + NextRequest(facts.LastCounted) : head;
+        return facts is { Calibrated: true, Ahead: false } ? head + Sep + NextRequest(facts.LastCounted) : head;
     }
 
     /// <summary>What the headline adds when the estimate differs from the last count (2026-11-28): something changed since. Pinned.</summary>
@@ -783,7 +783,8 @@ public static partial class UsageText
     public static string? ContextReference(ContextFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        return facts.LastCounted > 0 ? facts.PreviousModel ? PreviousModelCounted(facts.LastCounted) : facts.Calibrated ? null : ServerCounted(facts.LastCounted)
+        return facts.Ahead ? null   // counted before it is sent (2026-12-25): no request behind it to speak of
+            : facts.LastCounted > 0 ? facts.PreviousModel ? PreviousModelCounted(facts.LastCounted) : facts.Calibrated ? null : ServerCounted(facts.LastCounted)
             : facts.Sent ? CountedAgain
             : NothingSentYet;
     }
@@ -819,6 +820,33 @@ public static partial class UsageText
         long gap = (long)Math.Round(Math.Max(0, thinkingGap) * scale);
         bool matches = Math.Abs(shown + gap - facts.LastCounted) <= facts.LastCounted * MatchShare;
         return facts with { Scale = matches ? (double)facts.LastCounted / facts.Estimate : scale, Calibrated = true, CountMatches = matches };
+    }
+
+    /// <summary>
+    /// <paramref name="facts"/> scaled to the server's own count of the next request, asked before it is sent (2026-12-25): <paramref name="count"/> over
+    /// <paramref name="basis"/>, what the app estimates the same request at, with no bounds, since both are of one request. Within
+    /// <see cref="MatchShare"/> the headline shows the count itself; not <paramref name="exact"/> (a picture's part guessed), or with something
+    /// switched off since, the scaled estimate and its <c>~</c>. Whatever was counted before (the previous model's, say) no longer shows.
+    /// </summary>
+    public static ContextFacts CountedAhead(ContextFacts facts, long count, long basis, bool exact)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        if (count <= 0 || basis <= 0 || facts.Estimate <= 0)
+        {
+            return facts;
+        }
+
+        double scale = (double)count / basis;
+        bool matches = Math.Abs(facts.Estimate * scale - count) <= count * MatchShare;
+        return facts with
+        {
+            LastCounted = count,
+            PreviousModel = false,
+            Ahead = true,
+            Scale = matches ? (double)count / facts.Estimate : scale,
+            Calibrated = true,
+            CountMatches = matches && exact,
+        };
     }
 
     private static string Approx(long tokens) => tokens > 0 ? EstimateMark + CompactNumber(tokens) : "0";
@@ -1658,7 +1686,7 @@ public static partial class UsageText
         // The count itself when nothing changed since (2026-11-28), else the scaled estimate and the next-request note.
         long figure = facts.CountMatches ? facts.LastCounted : facts.ShownEstimate;
         string mark = facts.CountMatches ? "" : EstimateMark.ToString();
-        string next = !facts.CountMatches && facts.Calibrated ? "; " + NextRequest(facts.LastCounted) : "";
+        string next = facts is { CountMatches: false, Calibrated: true, Ahead: false } ? "; " + NextRequest(facts.LastCounted) : "";
         var lines = new List<string>(13);
         lines.AddRange(model);
         lines.AddRange(
@@ -2373,6 +2401,9 @@ public sealed record ContextFacts(
 
     /// <summary>Whether a count scaled <see cref="Scale"/> (2026-11-28, <see cref="UsageText.Calibrated"/>).</summary>
     public bool Calibrated { get; init; }
+
+    /// <summary>Whether the count is of the next request, asked before it is sent (2026-12-25, <see cref="UsageText.CountedAhead"/>): no "last" to name.</summary>
+    public bool Ahead { get; init; }
 
     /// <summary>Whether the estimate now is the last count's (2026-11-28): nothing changed since, so the headline shows the count itself.</summary>
     public bool CountMatches { get; init; }

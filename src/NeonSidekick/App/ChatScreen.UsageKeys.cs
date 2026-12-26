@@ -236,6 +236,7 @@ internal sealed partial class ChatScreen
         _usagePromptEdit = null;
         _benchOpen.Clear();
         _usageStartOff = ToolsText.DisabledSet(_effective().ToolsDisabled);
+        await CountUsageAheadAsync(cancellationToken).ConfigureAwait(false);   // before the pane, so nothing redraws under the reader (2026-12-25)
         // One held visit (2026-11-29, the user's ask): History's yes/no, Thinking's page and Bench's delete questions open at the Usage
         // pane's height, and the pane comes back at it, with no frame of the bare input line between.
         using var held = _pane.HoldVisit();
@@ -323,6 +324,7 @@ internal sealed partial class ChatScreen
         finally
         {
             UsageSessionsReset();
+            _usageAhead = null;
             _usageFacts = null;
             _usageModelStats = null;
             _usageDatabaseStats = null;

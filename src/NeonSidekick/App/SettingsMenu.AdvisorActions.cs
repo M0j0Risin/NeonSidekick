@@ -242,7 +242,16 @@ internal sealed partial class SettingsMenu
                 }
             }
 
-            reasoning = await ChooseReasoningAsync(AdvisorReasoningOf(saved).Level, cancellationToken, crumb + AdvisorText.ReasoningCrumb, close: false).ConfigureAwait(false);
+            // The levels of the server and model just picked (2026-12-25), a running one asked for them.
+            var next = AppSettings.Copy(saved);
+            (next.LlmUrl, next.LlmModel) = (url, model ?? saved.LlmModel ?? "");
+            if (AskReasoning is { } ask)
+            {
+                await ask(next, choice, cancellationToken).ConfigureAwait(false);
+            }
+
+            reasoning = await ChooseReasoningAsync(AdvisorReasoningOf(saved).Level, cancellationToken, crumb + AdvisorText.ReasoningCrumb, close: false,
+                choices: AdvisorReasoningChoices(next) ?? ReasoningChoices.All).ConfigureAwait(false);
         }
 
         if (WriteAdvisorProfile(entry, fresh =>
@@ -262,7 +271,7 @@ internal sealed partial class SettingsMenu
             return false;
         }
 
-        Sink.Notice(AdvisorServerNotice(entry, AdvisorServer.Of(written, AdvisorLinkedModel)) + SharedModelNoteFor(written));
+        Sink.Notice(AdvisorServerNotice(entry, AdvisorServer.Of(written, AdvisorLinkedModel, AdvisorReasoningChoices)) + SharedModelNoteFor(written));
         return true;
     }
 
@@ -334,7 +343,7 @@ internal sealed partial class SettingsMenu
             return false;
         }
 
-        Sink.Notice(AdvisorServerNotice(entry, AdvisorServer.Of(written, AdvisorLinkedModel)) + SharedModelNoteFor(written));
+        Sink.Notice(AdvisorServerNotice(entry, AdvisorServer.Of(written, AdvisorLinkedModel, AdvisorReasoningChoices)) + SharedModelNoteFor(written));
         return true;
     }
 
@@ -351,7 +360,8 @@ internal sealed partial class SettingsMenu
         }
 
         var (level, known) = AdvisorReasoningOf(saved);
-        if (await ChooseReasoningAsync(level, cancellationToken, AdvisorActionCrumb(entry, ChangeAdvisorReasoningChoice), close: false).ConfigureAwait(false) is not { } picked
+        var choices = AdvisorReasoningChoices(saved) ?? ReasoningChoices.All;
+        if (await ChooseReasoningAsync(level, cancellationToken, AdvisorActionCrumb(entry, ChangeAdvisorReasoningChoice), close: false, choices).ConfigureAwait(false) is not { } picked
             || (known && picked == level))
         {
             return false;
@@ -362,7 +372,7 @@ internal sealed partial class SettingsMenu
             return false;
         }
 
-        Sink.Notice(AdvisorReasoningNotice(entry.Profile, picked));
+        Sink.Notice(AdvisorReasoningNotice(entry.Profile, choices.InForce(picked).Word));
         return true;
     }
 
@@ -376,6 +386,9 @@ internal sealed partial class SettingsMenu
     /// <see cref="AdvisorServer.Reasoning"/> since 2026-11-23, the rows' disc read the same way.
     /// </summary>
     private static (string Level, bool Known) AdvisorReasoningOf(AppSettingsData saved) => AdvisorServer.Reasoning(saved);
+
+    /// <summary>The levels of the model an advisor's settings answer on (2026-12-25), or null when they aren't known.</summary>
+    private ReasoningChoices? AdvisorReasoningChoices(AppSettingsData saved) => ReasoningChoicesOf?.Invoke(saved, true);
 
     /// <summary>
     /// The advisor's saved settings for a change, or null with why said: a profile that is gone, the profile in use (its file written

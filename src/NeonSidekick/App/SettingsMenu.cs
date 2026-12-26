@@ -5753,7 +5753,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>A row as a plain line, for a console without the pane: <c>Web › Browser mode: chromium</c> (the <see cref="SavedNotice"/> shape). The seam <see cref="ToolsMenu"/> prints its settings tabs through.</summary>
     internal string PlainRow(SettingsField field, AppSettingsData saved) =>
-        FieldName(field) + ": " + (EmbeddedValue(field, saved) is { } embedded ? Markup.Remove(embedded) : FieldValue(field, saved, _settings.ProfileDirectory, field == SettingsField.WebBrowserPath ? _locateBrowser("") : null))
+        FieldName(field) + ": " + (EmbeddedValue(field, saved) is { } embedded ? Markup.Remove(embedded) : FieldValue(field, AsShown(field, saved), _settings.ProfileDirectory, field == SettingsField.WebBrowserPath ? _locateBrowser("") : null))
         + (IsolationRowState(field, saved) is { } state ? Shell.ShellText.Separator + state : "");
 
     /// <summary>
@@ -5765,7 +5765,7 @@ internal sealed partial class SettingsMenu
     {
         if (EmbeddedValue(field, saved) is not { } embedded)
         {
-            string label = FieldLabel(field, saved, _settings.ProfileDirectory, _overriddenBy(field), width, located, name, IsChanged(field, saved, _settings.ProfileDirectory));
+            string label = FieldLabel(field, AsShown(field, saved), _settings.ProfileDirectory, _overriddenBy(field), width, located, name, IsChanged(field, saved, _settings.ProfileDirectory));
             return LiveNote(field, saved) is { } note ? label + Theme.DimMarkup("  " + note)
                 : IsolationRowState(field, saved) is { } state ? label + Theme.DimMarkup(Shell.ShellText.Separator + state) : label;
         }
@@ -9079,18 +9079,20 @@ internal sealed partial class SettingsMenu
         }
     }
 
-    /// <summary>The settings row's reasoning picker: the five levels as a second level of the pane, opened on the saved one. Never falls back to typing.</summary>
+    /// <summary>The settings row's reasoning picker: the model's levels (all five when they aren't known) as a second level of the pane, opened on the one in force. Never falls back to typing.</summary>
     private async Task<bool> PickReasoningAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(QualifiedName(SettingsField.LlmReasoning)), ReasoningRows(), PickKeys);
-        int? picked = await PickAsync(page, ReasoningCursor(saved.LlmReasoning), cancellationToken).ConfigureAwait(false);
-        return picked is { } index ? SaveReasoning(Llm.ReasoningLevel.Levels[index]) : LeftAsIs();
+        var choices = MainReasoningChoices() ?? Llm.ReasoningChoices.All;
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.LlmReasoning)), ReasoningRows(choices), PickKeys);
+        int? picked = await PickAsync(page, ReasoningCursor(choices, saved.LlmReasoning), cancellationToken).ConfigureAwait(false);
+        return picked is { } index ? SaveReasoning(choices.LevelFor(choices.Rows[index], saved.LlmReasoning)) : LeftAsIs();
     }
 
     /// <summary>
     /// <c>/reasoning</c>: saves <paramref name="requestedLevel"/> directly when given (one of
-    /// <see cref="Llm.ReasoningLevel.Levels"/>, any case; anything else is <see cref="ReasoningLevelError"/>),
-    /// otherwise the five levels as a one-level list opened on <paramref name="current"/> (the level in
+    /// <see cref="Llm.ReasoningLevel.Levels"/>, any case; anything else is <see cref="ReasoningLevelError"/>; since 2026-12-25 one of the model's own,
+    /// where they are known, <c>on</c> too, else <see cref="Llm.ReasoningChoices.TypedError"/>),
+    /// otherwise the levels as a one-level list opened on <paramref name="current"/> (the level in
     /// force, like <c>/model</c> opens on the model in use). Returns true when the saved level changed;
     /// ESC keeps it (<see cref="UnchangedNotice"/>). Without menus the guard prints.
     /// </summary>
@@ -9101,6 +9103,17 @@ internal sealed partial class SettingsMenu
         ArgumentNullException.ThrowIfNull(current);
         if (!string.IsNullOrWhiteSpace(requestedLevel))
         {
+            if (MainReasoningChoices() is { } known)
+            {
+                if (known.Find(requestedLevel) is not { } row)
+                {
+                    Flow.Error(known.TypedError);
+                    return false;
+                }
+
+                return SaveReasoning(known.LevelFor(row, current));
+            }
+
             if (!Llm.ReasoningLevel.TryParse(requestedLevel, out var effort))
             {
                 Flow.Error(ReasoningLevelError);
@@ -9122,21 +9135,20 @@ internal sealed partial class SettingsMenu
     /// <summary>The reasoning picker alone (later on 2026-10-14): the level chosen, or null on ESC. Saves nothing (<see cref="SaveReasoningChoice"/>).</summary>
     /// <param name="title">The page's title, <see cref="ReasoningTitle"/> when null (2026-11-22: an advisor's Change the server crumbs its own).</param>
     /// <param name="close">False keeps the pane open for the visit it came from (2026-11-22), as <see cref="ConfirmAsync"/>'s.</param>
-    public async Task<string?> ChooseReasoningAsync(string current, CancellationToken cancellationToken, string? title = null, bool close = true)
+    /// <param name="choices">Another model's levels (an advisor's, 2026-12-25); the chat's own when null.</param>
+    public async Task<string?> ChooseReasoningAsync(string current, CancellationToken cancellationToken, string? title = null, bool close = true, Llm.ReasoningChoices? choices = null)
     {
         ArgumentNullException.ThrowIfNull(current);
-        var page = new MenuPage(title ?? ReasoningTitle, ReasoningRows(), KeepKeys);
+        var levels = choices ?? MainReasoningChoices() ?? Llm.ReasoningChoices.All;
+        var page = new MenuPage(title ?? ReasoningTitle, ReasoningRows(levels), KeepKeys);
         int? picked = close
-            ? await PickOnceAsync(page, ReasoningCursor(current), cancellationToken).ConfigureAwait(false)
-            : await PickAsync(page, ReasoningCursor(current), cancellationToken).ConfigureAwait(false);
-        return picked is { } index ? Llm.ReasoningLevel.Levels[index] : null;
+            ? await PickOnceAsync(page, ReasoningCursor(levels, current), cancellationToken).ConfigureAwait(false)
+            : await PickAsync(page, ReasoningCursor(levels, current), cancellationToken).ConfigureAwait(false);
+        return picked is { } index ? levels.LevelFor(levels.Rows[index], current) : null;
     }
 
     /// <summary>A reasoning level chosen saved (true when it changed), nothing said for none.</summary>
     public bool SaveReasoningChoice(string? level) => level is not null ? SaveReasoning(level) : LeftAsIs();
-
-    /// <summary>One <see cref="ReasoningLabel"/> row per level, in <see cref="Llm.ReasoningLevel.Levels"/> order.</summary>
-    private static List<string> ReasoningRows() => Llm.ReasoningLevel.Levels.Select(ReasoningLabel).ToList();
 
     /// <summary>The Claude-permissions picker under the settings list: one <see cref="ClaudePermissionLabel"/> row per <see cref="Claude.ClaudePermission.Names"/> entry, the saved one under the cursor.</summary>
     private async Task<bool> PickClaudePermissionsAsync(AppSettingsData saved, CancellationToken cancellationToken)
@@ -9648,17 +9660,21 @@ internal sealed partial class SettingsMenu
         return true;
     }
 
-    /// <summary>The reflection-reasoning picker under the settings list: one <see cref="ReflectionReasoningLabel"/> row per <see cref="Skills.ReflectionReasoning.Names"/> entry, the saved one under the cursor.</summary>
+    /// <summary>The reflection-reasoning picker under the settings list: <c>profile</c>, then the levels of the model reflections run on (2026-12-25), the one in force under the cursor.</summary>
     private async Task<bool> PickReflectionReasoningAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ReflectionReasoning)), Skills.ReflectionReasoning.Names.Select(ReflectionReasoningLabel).ToList(), PickKeys);
-        int? picked = await PickAsync(page, Array.IndexOf(Skills.ReflectionReasoning.Names, saved.ReflectionReasoning), cancellationToken).ConfigureAwait(false);
+        var choices = ReflectionReasoningChoices(saved) ?? Llm.ReasoningChoices.All;
+        string[] rows = [Skills.ReflectionReasoning.Profile, .. choices.Rows.Select(row => row.Word)];
+        bool known = Skills.ReflectionReasoning.TryParse(saved.ReflectionReasoning, out var effort);
+        string? level = effort is { } own ? Llm.ReasoningLevel.Name(own) : null;
+        var page = new MenuPage(Crumb(QualifiedName(SettingsField.ReflectionReasoning)), rows.Select(ReflectionReasoningLabel).ToList(), PickKeys);
+        int? picked = await PickAsync(page, !known ? -1 : level is null ? 0 : choices.CursorOf(level) + 1, cancellationToken).ConfigureAwait(false);
         if (picked is not { } index)
         {
             return LeftAsIs();
         }
 
-        string name = Skills.ReflectionReasoning.Names[index];
+        string name = index == 0 ? Skills.ReflectionReasoning.Profile : level is null ? choices.Rows[index - 1].Saves : choices.LevelFor(choices.Rows[index - 1], level);
         Apply(SettingsField.ReflectionReasoning, d => d.ReflectionReasoning = name);
         return true;
     }
@@ -13615,9 +13631,6 @@ internal sealed partial class SettingsMenu
         return -1;
     }
 
-    /// <summary>The row of <paramref name="level"/> in <see cref="Llm.ReasoningLevel.Levels"/>, or -1 when it is not one.</summary>
-    private static int ReasoningCursor(string level) => Array.IndexOf(Llm.ReasoningLevel.Levels, level);
-
     private bool SaveReasoning(string level)
     {
         Apply(SettingsField.LlmReasoning, d => d.LlmReasoning = level);
@@ -13831,7 +13844,7 @@ internal sealed partial class SettingsMenu
     private void Apply(SettingsField field, Action<AppSettingsData> mutate)
     {
         _settings.Update(mutate);
-        Sink.Notice(SavedNotice(field, _settings.Current, _settings.ProfileDirectory, field == SettingsField.WebBrowserPath ? _locateBrowser("") : null));
+        Sink.Notice(SavedNotice(field, AsShown(field, _settings.Current), _settings.ProfileDirectory, field == SettingsField.WebBrowserPath ? _locateBrowser("") : null));
         WarnIfOverridden(field);
     }
 

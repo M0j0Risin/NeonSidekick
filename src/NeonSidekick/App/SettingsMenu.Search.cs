@@ -172,7 +172,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary><paramref name="row"/>'s value as its tab shows it, plain.</summary>
     private string FoundValue(HelpRow row, AppSettingsData saved, string? located) =>
-        FieldValue(row.Field, saved, _settings.ProfileDirectory, row.Field == SettingsField.WebBrowserPath ? located : null);
+        FieldValue(row.Field, AsShown(row.Field, saved), _settings.ProfileDirectory, row.Field == SettingsField.WebBrowserPath ? located : null);
 
     /// <summary>The widest a search or changed page pads its value and default columns to (2026-11-24, the last-7 review's #37), and cuts them to on the pane (2026-12-07). Pinned.</summary>
     internal const int FoundValueCap = 40;

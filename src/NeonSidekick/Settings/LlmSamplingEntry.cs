@@ -57,7 +57,7 @@ public sealed class LlmSamplingEntry
     public bool Off { get; set; }
 
     /// <summary>
-    /// The set used while <c>/reasoning</c> is low to xhigh (2026-12-07, the user's asks: a card's thinking line), over this entry's own
+    /// The set used while the model thinks (2026-12-07, the user's asks: a card's thinking line), over this entry's own
     /// fields, which are the Both set (<see cref="Llm.SamplingMode"/>). Its own <see cref="Off"/> and nested sets are unused. Written only
     /// when it holds something, so an older <c>profile.json</c> reads as Both alone.
     /// </summary>

@@ -19,7 +19,7 @@ namespace NeonSidekick.Llm.Gemini;
 /// past the cap. One resend without earlier thinking (its calls as text) when Google refuses the thinking sent back, and one without
 /// <c>thinking_level</c> when it refuses the level, none sent from then on. Every other failure is a <see cref="GeminiApiException"/>.</para>
 /// </summary>
-public sealed class GeminiChatClient : IChatClient
+public sealed class GeminiChatClient : IChatClient, IReasoningClient
 {
     private const string Category = "Llm";
 
@@ -262,6 +262,12 @@ public sealed class GeminiChatClient : IChatClient
 
         return new GeminiApiException(status, "error", Assistant.ServerMessage(text));
     }
+
+    /// <summary>The model's levels, by its rules (2026-12-25); not known once it refused its level and answers at its own default.</summary>
+    public ReasoningChoices? ReasoningChoices => _noLevel ? null : Llm.ReasoningChoices.Of(GeminiModelRules.For(Endpoint.ModelId));
+
+    /// <inheritdoc/>
+    public Task<ReasoningChoices?> LearnReasoningAsync(CancellationToken cancellationToken) => Task.FromResult(ReasoningChoices);
 
     /// <inheritdoc/>
     public object? GetService(Type serviceType, object? serviceKey = null)

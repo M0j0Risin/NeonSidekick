@@ -43,7 +43,7 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Equal("http://docker.localhost/vllm_b/v1", _settings.Current.LlmUrl);
-        Assert.Equal(["clear port 1234", "switch vllm_b"], docker.Calls);   // the launch's server is on this computer: cleared, nothing running to stop
+        Assert.Equal(["clear port 1234", "list", "switch vllm_b"], docker.Calls);   // the launch's server is on this computer: cleared, nothing running to stop; then whether it runs already (2026-12-25)
         Assert.Equal(FakeDockerServers.LiveUrl, _endpoints[^1].LiveUrl);
         Assert.Contains("LLM: http://docker.localhost/vllm_b/v1 model=sglang-model (docker vllm_b :30000)", output);
         Assert.Equal("vllm_b", _session.DockerInUse);
@@ -80,7 +80,7 @@ public partial class ChatScreenTests
         var docker = UseDockerServers();
         LoadOnThePane();
         var input = WhenIdle(
-            i => { PushLine(i, "/server docker:vllm_b"); i.Push(Keys.Escape); },   // the Esc keeps the reasoning
+            i => { PushLine(i, "/server docker:vllm_b"); },   // never seen before: the reasoning is asked after the load (2026-12-25)
             i => PushLine(i, "/exit"));
         docker.Gate = async ct =>
         {
@@ -91,7 +91,7 @@ public partial class ChatScreenTests
         string output = await RunAsync(input);
 
         Assert.Contains(ChatScreen.ConnectCancelledNotice(NoticeGlyphs.Llm), output);
-        Assert.Equal(["clear port 1234", "switch vllm_b"], docker.Calls);   // the launch's clear: nothing running to stop
+        Assert.Equal(["clear port 1234", "list", "switch vllm_b"], docker.Calls);   // the launch's clear: nothing running to stop; then whether it runs already (2026-12-25)
         Assert.Null(_session.Assistant);
     }
 
@@ -173,7 +173,7 @@ public partial class ChatScreenTests
 
         Assert.Contains("exited · lmsysorg/sglang:latest", output);
         Assert.Contains("exited · vllm/vllm-openai:latest", output);
-        Assert.Equal(["clear port 1234", "list", "switch sglang_a", "clear together"], docker.Calls);   // the launch's clear (nothing running to stop), then /server docker's, then the exit's clear (every stop together)
+        Assert.Equal(["clear port 1234", "list", "list", "switch sglang_a", "clear together"], docker.Calls);   // the launch's clear (nothing running to stop), then /server docker's, whether the pick runs already (2026-12-25), then the exit's clear (every stop together)
         Assert.Equal("http://docker.localhost/sglang_a/v1", _settings.Current.LlmUrl);
         Assert.Null(_session.DockerInUse);   // stopped at the exit
     }

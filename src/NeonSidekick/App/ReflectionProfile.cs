@@ -235,8 +235,9 @@ internal static class ReflectionProfile
         && a.FrequencyPenalty == b.FrequencyPenalty && a.RepetitionPenalty == b.RepetitionPenalty
         && a.Extra.Count == b.Extra.Count && a.Extra.All(e => b.Extra.TryGetValue(e.Key, out var other) && e.Value.GetRawText() == other.GetRawText());
 
-    /// <summary>The <c>Reflection › Reasoning</c> row's note under <c>profile</c> while one is set: <c>ada's: low</c>. Pinned.</summary>
-    public static string ReasoningNote(string name, AppSettingsData saved) => $"{name}'s: {AdvisorServer.Reasoning(saved).Level}";
+    /// <summary>The <c>Reflection › Reasoning</c> row's note under <c>profile</c> while one is set: <c>ada's: low</c>, the level in force on its model where <paramref name="choices"/> are known. Pinned.</summary>
+    public static string ReasoningNote(string name, AppSettingsData saved, ReasoningChoices? choices = null) =>
+        $"{name}'s: {(AdvisorServer.Reasoning(saved).Level is var level && choices is not null ? choices.InForce(level).Word : level)}";
 
     /// <summary>The <c>Reflection › Yield to turns</c> row's note when the profile runs elsewhere. Pinned.</summary>
     public static string YieldNote(string name) => $"not needed: {name} runs on another server";

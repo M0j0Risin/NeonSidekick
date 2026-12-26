@@ -1048,7 +1048,7 @@ public class EmbeddedModelsTests : IDisposable
         var memory = EmbeddedFitMemory.Load(profile);
         long? answer = 381_440;
         var host = new FakeLlamaServerHost();
-        await using var service = new EmbeddedLlmService(_files, host, Cuda, () => Gpu5090, readContext: (_, _) => Task.FromResult(answer)) { FitMemory = memory };
+        await using var service = new EmbeddedLlmService(_files, host, Cuda, () => Gpu5090, readProps: (_, _) => Task.FromResult(answer is { } n ? new EmbeddedPropsFacts(n, null) : null)) { FitMemory = memory };
 
         var settings = new AppSettingsData { EmbeddedVramOnly = true, EmbeddedVramBudget = 97 };
         await service.StartAsync(_model, settings, null, CancellationToken.None);
@@ -1072,6 +1072,28 @@ public class EmbeddedModelsTests : IDisposable
         Assert.Null(memory.Context(setup, 97, 97));
     }
 
+    /// <summary>The same read's reasoning levels (2026-12-25): saved with no fit memory at all, by a clean start alone, and gone with the model.</summary>
+    [Fact]
+    public async Task ACleanStart_LearnsTheModelsReasoningLevels_AndARemovalForgetsThem()
+    {
+        InstallByHand();
+        var host = new FakeLlamaServerHost();
+        await using var service = new EmbeddedLlmService(_files, host, Cuda, () => Gpu5090,
+            readProps: (_, _) => Task.FromResult<EmbeddedPropsFacts?>(new(null, new NeonSidekick.Llm.TemplateEfforts(["low", "high"], [], NeonSidekick.Llm.TemplateThinking.Switch))));
+        host.Fail = _ => new EmbeddedLlmException("no");
+        await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(_model, new AppSettingsData(), null, CancellationToken.None));
+        Assert.False(service.ReasoningLevels!.Loaded(_model));
+
+        host.Fail = null;
+        await service.StartAsync(_model, new AppSettingsData(), null, CancellationToken.None);
+        Assert.Equal("none, low or high", service.ReasoningLevels.Get(_model)!.Choices()!.Words);
+        Assert.True(new EmbeddedReasoningLevels(_files.ModelsDirectory).Loaded(_model));   // on disk
+
+        service.Stop();
+        Assert.Null(service.Remove(_model));
+        Assert.False(service.ReasoningLevels.Loaded(_model));
+    }
+
     /// <summary>A cancel during the /props read (2026-12-12 review #14): the running server is still handed back, its context unsaved.</summary>
     [Fact]
     public async Task ACancelDuringTheContextRead_StillHandsBackTheRunningServer()
@@ -1080,11 +1102,11 @@ public class EmbeddedModelsTests : IDisposable
         var memory = EmbeddedFitMemory.Load(Path.Combine(_home, "profiles", "ctx-cancel"));
         using var cancel = new CancellationTokenSource();
         var host = new FakeLlamaServerHost();
-        await using var service = new EmbeddedLlmService(_files, host, Cuda, () => Gpu5090, readContext: (_, token) =>
+        await using var service = new EmbeddedLlmService(_files, host, Cuda, () => Gpu5090, readProps: (_, token) =>
         {
             cancel.Cancel();
             token.ThrowIfCancellationRequested();
-            return Task.FromResult<long?>(381_440);
+            return Task.FromResult<EmbeddedPropsFacts?>(new(381_440, null));
         }) { FitMemory = memory };
 
         var settings = new AppSettingsData { EmbeddedVramOnly = true, EmbeddedVramBudget = 97 };

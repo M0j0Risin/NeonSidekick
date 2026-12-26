@@ -49,7 +49,7 @@ public static class ReasoningLevel
         _ => effort.ToString().ToLowerInvariant(),
     };
 
-    /// <summary>The menu hint next to a level. Pinned.</summary>
+    /// <summary>The menu hint next to a level, or next to one of <see cref="ReasoningChoices"/>' display words (2026-12-25). Pinned.</summary>
     public static string Describe(string level) => level switch
     {
         "none" => "thinking off",
@@ -57,6 +57,8 @@ public static class ReasoningLevel
         "medium" => "balanced",
         "high" => "extensive thinking",
         "xhigh" => "maximum thinking, slowest",
+        ReasoningChoices.On => "thinking on",
+        ReasoningChoices.Minimal => "the least thinking",
         _ => "",
     };
 
@@ -65,14 +67,14 @@ public static class ReasoningLevel
     /// (○ ◔ ◑ ◕ ●) — the empty circle for <c>none</c> and for an unknown word (which
     /// <see cref="Resolve"/> treats as <c>none</c>). The user's call, 2026-09-15; <c>none</c> drew
     /// nothing until 2026-09-21, when the user asked for the circle, always shown, as the place a
-    /// double-click opens <c>/reasoning</c> from. Pinned.
+    /// double-click opens <c>/reasoning</c> from. <see cref="ReasoningChoices"/>' display words since 2026-12-25: <c>minimal</c> as low, <c>on</c> full. Pinned.
     /// </summary>
     public static string Glyph(string level) => level switch
     {
-        "low" => "◔",
+        "low" or ReasoningChoices.Minimal => "◔",
         "medium" => "◑",
         "high" => "◕",
-        "xhigh" => "●",
+        "xhigh" or ReasoningChoices.On => "●",
         _ => "○",
     };
 

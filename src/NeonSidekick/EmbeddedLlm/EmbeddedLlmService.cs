@@ -85,6 +85,9 @@ public interface IEmbeddedLlm : IAsyncDisposable
     /// </summary>
     EmbeddedFitMemory? FitMemory { get; set; }
 
+    /// <summary>Each model's reasoning levels as its loads taught them (2026-12-25), home-wide; null (a bare fake) knows none.</summary>
+    EmbeddedReasoningLevels? ReasoningLevels => null;
+
     /// <summary>What a start under <paramref name="effective"/> would download for the llama.cpp runtime first: 0 when it is installed.</summary>
     long RuntimeBytesToDownload(AppSettingsData effective);
 
@@ -208,7 +211,7 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
     private readonly Func<long?> _totalVram;
     private readonly Func<ILlamaServerHost> _extraHost;
     private readonly Func<string, bool>? _vcLoads;
-    private readonly Func<EmbeddedServerInfo, CancellationToken, Task<long?>>? _readContext;
+    private readonly Func<EmbeddedServerInfo, CancellationToken, Task<EmbeddedPropsFacts?>>? _readProps;
     private readonly List<ExtraServer> _extras = [];
     private readonly Lock _extrasLock = new();
     private readonly SemaphoreSlim _extrasGate = new(1, 1);
@@ -248,14 +251,15 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
     /// <param name="totalVram">The biggest GPU's dedicated memory in bytes, for the VRAM budget (later on 2026-09-29); <see cref="Perf.GpuMemory.DedicatedBytes"/> when null.</param>
     /// <param name="extraHost">A host for an extra server (later on 2026-09-29, multi-server botchats); a new <see cref="LlamaServerHost"/> when null.</param>
     /// <param name="vcLoads">Stands in for the Visual C++ runtime's loader in a test (<see cref="App.VcRuntime"/>, 2026-11-04).</param>
-    /// <param name="readContext">
-    /// The context a started server reports (2026-12-11, plan Item #7: <c>/props</c>' <c>n_ctx</c>), saved in <see cref="FitMemory"/> for the rows; null reads
-    /// nothing and saves no context. <see cref="Create"/> passes a <see cref="Llm.ContextLengthProbe"/> over its own loopback client; tests pass a stub.
+    /// <param name="readProps">
+    /// What a started server's <c>/props</c> reports: its context (2026-12-11, plan Item #7: <c>n_ctx</c>), saved in <see cref="FitMemory"/> for the rows,
+    /// and its template's reasoning levels (2026-12-25), saved in <see cref="ReasoningLevels"/>; null reads nothing and saves neither. <see cref="Create"/> passes a <see cref="Llm.ContextLengthProbe"/> over its own loopback client; tests pass a stub.
     /// </param>
-    public EmbeddedLlmService(EmbeddedModels files, ILlamaServerHost host, Func<string?, BackendChoice>? choose = null, Func<long?>? totalVram = null, Func<ILlamaServerHost>? extraHost = null, Func<string, bool>? vcLoads = null, Func<EmbeddedServerInfo, CancellationToken, Task<long?>>? readContext = null)
+    public EmbeddedLlmService(EmbeddedModels files, ILlamaServerHost host, Func<string?, BackendChoice>? choose = null, Func<long?>? totalVram = null, Func<ILlamaServerHost>? extraHost = null, Func<string, bool>? vcLoads = null, Func<EmbeddedServerInfo, CancellationToken, Task<EmbeddedPropsFacts?>>? readProps = null)
     {
-        _readContext = readContext;
+        _readProps = readProps;
         _files = files ?? throw new ArgumentNullException(nameof(files));
+        ReasoningLevels = new EmbeddedReasoningLevels(files.ModelsDirectory);
         _host = host ?? throw new ArgumentNullException(nameof(host));
         _choose = choose ?? LlamaBackendDetect.Choose;
         _totalVram = totalVram ?? Perf.GpuMemory.DedicatedBytes;
@@ -286,11 +290,16 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
         return new(
             new EmbeddedModels(embeddedModelsDirectory, llamaDirectory, new HttpClient { Timeout = Timeout.InfiniteTimeSpan }),
             new LlamaServerHost(),
-            readContext: async (info, cancellationToken) => (await probe.LlamaPropsAsync(info.BaseUrl, info.ApiKey, cancellationToken).ConfigureAwait(false))?.Tokens);
+            readProps: async (info, cancellationToken) => await probe.LlamaPropsAsync(info.BaseUrl, info.ApiKey, cancellationToken).ConfigureAwait(false) is { } props
+                ? new EmbeddedPropsFacts(props.Window?.Tokens, props.Template)
+                : null);
     }
 
     /// <inheritdoc/>
     public EmbeddedFitMemory? FitMemory { get; set; }
+
+    /// <inheritdoc/>
+    public EmbeddedReasoningLevels? ReasoningLevels { get; }
 
     public IReadOnlyList<EmbeddedModel> Catalog => _files.Catalog;
 
@@ -717,6 +726,7 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
         if (failed is null)
         {
             FitMemory?.Forget(model.Id);   // its measured budgets and contexts (2026-12-11, Items #3 and #7)
+            ReasoningLevels?.Forget(model.Id);   // and its reasoning levels (2026-12-25)
         }
 
         return failed;
@@ -915,33 +925,40 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
                 info = info with { FitNote = string.Join("\n", notes) };
             }
 
-            await RememberContextAsync(memory, info, setup, setting, percent, cancellationToken).ConfigureAwait(false);
+            await RememberPropsAsync(memory, model, info, setup, setting, percent, cancellationToken).ConfigureAwait(false);
             return info;
         }
     }
 
     /// <summary>
-    /// A clean start's context, saved for its setup (2026-12-11, plan Item #7): <c>/props</c>' <c>n_ctx</c> through <c>readContext</c>, with the KV
-    /// precision the host used; nothing when there is no memory, no reader or no answer. Never fails the start: a cancel during the read
+    /// A clean start's context, saved for its setup (2026-12-11, plan Item #7): <c>/props</c>' <c>n_ctx</c> through <c>readProps</c>, with the KV
+    /// precision the host used; and since 2026-12-25 the model's reasoning levels from the same body. Nothing when there is no reader or no answer. Never fails the start: a cancel during the read
     /// (2026-12-12 review #14) leaves the running server handed back, its context unsaved.
     /// </summary>
-    private async Task RememberContextAsync(EmbeddedFitMemory? memory, EmbeddedServerInfo info, EmbeddedFitSetup setup, int setting, int percent, CancellationToken cancellationToken)
+    private async Task RememberPropsAsync(EmbeddedFitMemory? memory, EmbeddedModel model, EmbeddedServerInfo info, EmbeddedFitSetup setup, int setting, int percent, CancellationToken cancellationToken)
     {
-        if (memory is null || _readContext is null)
+        if (_readProps is null)
         {
             return;
         }
 
         try
         {
-            if (await _readContext(info, cancellationToken).ConfigureAwait(false) is { } context and > 0)
+            if (await _readProps(info, cancellationToken).ConfigureAwait(false) is not { } props)
             {
-                memory.SaveContext(setup, setting, percent, context, info.Kv?.Precision);
+                return;
             }
+
+            if (props.Context is { } context and > 0)
+            {
+                memory?.SaveContext(setup, setting, percent, context, info.Kv?.Precision);
+            }
+
+            ReasoningLevels?.Save(model, props.Template);
         }
         catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException)
         {
-            DiagnosticLog.Debug(Category, $"{info.ModelId}'s context wasn't read: {e.Message}");
+            DiagnosticLog.Debug(Category, $"{info.ModelId}'s /props wasn't read: {e.Message}");
         }
     }
 

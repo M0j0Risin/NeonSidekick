@@ -69,7 +69,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | One local model | An embedded load or a local server's connect stops the chosen Docker containers (Windows only); picking another server unloads the embedded model. Off: both keep running; on again, the next connect stops them. | on |
 | Server | The server in use: an endpoint's URL (`http://127.0.0.1:1234/v1`), `embedded` or `docker:<container>`. Enter opens the `/server` picker. Empty: the app asks your saved servers, then you pick at startup. | empty |
 | Model ID | The model the server runs. Enter picks from the server's list; *(first listed)* clears it, taking the first the server lists. `/model <id>` sets one by name. | empty (first listed) |
-| Reasoning | How hard the model thinks: `none`, `low`, `medium`, `high` or `xhigh` (`/reasoning`). On llama.cpp, a level the model's template refuses goes out as the nearest it takes. | `none` |
+| Reasoning | How hard the model thinks (`/reasoning`): `none`, `low`, `medium`, `high`, `xhigh`, or only what the model has, such as `none` and `on`. A saved level it lacks goes out as the nearest one. | `none` |
 | Offer tools | Whether the model gets any tools; off for chat templates with no tool role. A change starts a new conversation. | on |
 | Max tool iterations | Tool round trips one message may make (1–10000). | 10000 |
 | Request timeout | The longest one HTTP request may take (up to 3600). | 3,600 seconds |
@@ -264,7 +264,7 @@ What every local server reads: the embedded model, your endpoints and Docker con
 | Setting | What it does | Default |
 |---|---|---|
 | Preserve thinking | Sends earlier turns' thinking back to a local server and asks the template to keep it; costs context. | off |
-| Thinking estimate | How `/usage` counts thinking a server streams but doesn't count: `tokenize` (llama.cpp's exact count; other servers fall back to `chars` on their own), `chars` (characters ÷ 4, shown as `~`) or `off`. | `tokenize` |
+| Thinking estimate | How `/usage` counts thinking a server streams but doesn't count: `tokenize` (the exact count, on llama.cpp, vLLM and SGLang; others fall back to `chars`), `chars` (characters ÷ 4, shown as `~`) or `off`. | `tokenize` |
 | Sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
 | Sampling cards | Sends a known model's card values (Qwen, Gemma 4, Muse Glimmer) to a local server (embedded, Docker or llama.cpp): thinking or no thinking, by `/reasoning`. Your own values win. | on |
 
@@ -273,7 +273,7 @@ What every local server reads: the embedded model, your endpoints and Docker con
 Until you set something, sampling is left to the server and the model.
 
 * `/sampling` (or *Common › Sampling*) has a tab per model: the connected one, **any model (`*`)**, then each model you've set something for.
-* **Both · Thinking · No thinking:** each tab's sub-tabs. Thinking is used while `/reasoning` is low to xhigh, No thinking under `none`, and Both in either. The mode in use wears the reasoning glyph.
+* **Both · Thinking · No thinking:** each tab's sub-tabs. Thinking is used while the model thinks, No thinking while it doesn't, and Both in either. The mode in use wears the reasoning glyph.
 * **Each field** comes from the first of these that sets it, else isn't sent:
   1. the model's set for the mode in use
   2. the model's Both
@@ -484,7 +484,7 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 | Window | Recent turns a reflection reads (1–5). | 3 |
 | Include sessions | Starts from earlier sessions matching the turn, and can search them. | on |
 | Profile | Runs reflections on another profile's server, model, key and reasoning, never its persona. A missing profile, a failed link or another server on this PC means no reflection; on the chat's own local server it uses the loaded model. | this profile |
-| Reasoning | Its reasoning effort: `none`, `low`, `medium`, `high`, `xhigh`, or `profile` (the profile's level, or *Profile*'s when set). | `profile` |
+| Reasoning | Its reasoning effort: a level its model has, or `profile` (the profile's level, or *Profile*'s when set). | `profile` |
 | Max requests | Model requests one reflection may spend (1–20). | 4 |
 | Writes | `create-update`: a new skill or an improvement. `update-only`: improvements only; with none to improve, no reflection runs and `/learn` says so. | `create-update` |
 | Confirm mode | When a reflection asks before writing: `none`, `all`, `new` (a new skill) or `edit`, as **Keep**, **Always allow**, **View** or **Discard** at the idle line or a Web UI page. **Always allow** changes this setting for that kind of write. With no bottom pane, `all` runs no reflection. | `all` |

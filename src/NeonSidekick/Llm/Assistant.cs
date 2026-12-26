@@ -1471,11 +1471,20 @@ public sealed class Assistant
     /// <summary>
     /// The sampling every request of this assistant carries (2026-09-28, the setting <c>Common › Sampling</c>): the turn's, the
     /// summariser's and a side request's (<see cref="RequestAsync"/>: the session's title, the skill learner), resolved for
-    /// the connected model (<see cref="LlmSampling.Resolve(Settings.AppSettingsData, string?, bool)"/>) at the connect and again before each
+    /// the connected model (<see cref="LlmSampling.Resolve(Settings.AppSettingsData, string?, bool, bool, ReasoningChoices?)"/>) at the connect and again before each
     /// turn, so an edit lands at the next turn. Null or <see cref="LlmSampling.None"/> sends nothing and leaves the server's defaults. A request
     /// sent with thinking off takes its <see cref="LlmSampling.WhenNoThinking"/> (2026-12-08, review fix #38).
     /// </summary>
     public LlmSampling? Sampling { get; set; }
+
+    /// <summary>The connected model's reasoning levels as its client knows them now (<see cref="IReasoningClient"/>, 2026-12-25), or null.</summary>
+    public ReasoningChoices? ReasoningChoices => (_client.GetService(typeof(IReasoningClient)) as IReasoningClient)?.ReasoningChoices;
+
+    /// <summary>
+    /// <see cref="Sampling"/> for a request at <paramref name="effort"/>, by the level in force (2026-12-25): a model that can't stop thinking keeps
+    /// Thinking's values under <c>none</c>, one that never thinks takes No thinking's under any level.
+    /// </summary>
+    private LlmSampling? SamplingFor(ReasoningEffort? effort) => Sampling?.For(ReasoningChoices is { } choices ? choices.EffortInForce(effort) : effort);
 
     /// <summary>
     /// Counts each request as it streams (2026-09-25): begun when the request goes out, a chunk per update with
@@ -1659,10 +1668,11 @@ public sealed class Assistant
     /// The mid-turn guard's estimate of the round just appended (2026-11-09): the results' characters at
     /// <see cref="ConversationCompactor.GuardCharsPerToken"/>, and each new picture by its size (<see cref="ConversationCompactor.PictureTokensFor"/>),
     /// apart (2026-11-10, review P3-2: one figure for the projection and the cut, which counts the same way).
+    /// <paramref name="charsPerToken"/>: the server's own figure for the round (2026-12-25, <see cref="MeasuredCharsPerTokenAsync"/>).
     /// </summary>
-    internal static (long Text, long Pictures) RoundTokens(IReadOnlyList<FunctionResultContent> results, IReadOnlyList<ImageAttachment> pictures)
+    internal static (long Text, long Pictures) RoundTokens(IReadOnlyList<FunctionResultContent> results, IReadOnlyList<ImageAttachment> pictures, double charsPerToken = ConversationCompactor.GuardCharsPerToken)
     {
-        long text = ConversationCompactor.Estimate([new ChatMessage(ChatRole.Tool, [.. results])], 0).CharsTokens(ConversationCompactor.GuardCharsPerToken);
+        long text = (long)(RoundChars(results) / charsPerToken);
         long tokens = 0;
         foreach (var picture in pictures)
         {
@@ -1671,6 +1681,37 @@ public sealed class Assistant
 
         return (text, tokens);
     }
+
+    private static long RoundChars(IReadOnlyList<FunctionResultContent> results) =>
+        ConversationCompactor.Estimate([new ChatMessage(ChatRole.Tool, [.. results])], 0).CharsTokens(1);
+
+    /// <summary>
+    /// The round's characters a token by the server's own tokenizer (2026-12-25, the user's ask: put it to use), <see cref="CountMargin"/> less, so the
+    /// guard compacts neither early on prose (3.7 a token) nor late on JSON and numbers (1.7 and 1). Asked only when the round could trip the guard at
+    /// one character a token, the worst case, and only of a server whose tokenizer the app may ask
+    /// (<see cref="OpenAICompatibleChatClient.CountOwnTokensAsync"/>); no answer: <see cref="ConversationCompactor.GuardCharsPerToken"/>.
+    /// </summary>
+    private async Task<double> MeasuredCharsPerTokenAsync(TurnContextGuard? guard, long used, long reserve, IReadOnlyList<FunctionResultContent> results, IReadOnlyList<ImageAttachment> pictures, CancellationToken cancellationToken)
+    {
+        if (guard is null || used <= 0 || _client.GetService(typeof(OpenAICompatibleChatClient)) is not OpenAICompatibleChatClient client
+            || RoundTokens(results, pictures, 1) is not { Text: > 0 } most || !guard.Tripped(used + most.Text + most.Pictures + reserve))
+        {
+            return ConversationCompactor.GuardCharsPerToken;
+        }
+
+        string text = string.Join('\n', results.Select(r => r.Result as string).Where(r => !string.IsNullOrEmpty(r)));
+        if (text.Length == 0 || await client.CountOwnTokensAsync(text, cancellationToken).ConfigureAwait(false) is not { } counted)
+        {
+            return ConversationCompactor.GuardCharsPerToken;
+        }
+
+        double measured = text.Length / (counted * (1 + CountMargin));
+        DiagnosticLog.Debug(Category, string.Create(CultureInfo.InvariantCulture, $"The round's results are {counted:N0} tokens by the server's tokenizer ({text.Length:N0} characters)."));
+        return measured;
+    }
+
+    /// <summary>What <see cref="MeasuredCharsPerTokenAsync"/> adds to the server's count, for the chat template's words around each result.</summary>
+    internal const double CountMargin = 0.02;
 
     /// <summary>
     /// The mid-turn guard's measure of <paramref name="messages"/>, what each stage's savings are counted in (2026-11-10, review
@@ -2251,7 +2292,7 @@ public sealed class Assistant
             // The stateful server's conversation (2026-09-30), when the shell named one.
             ConversationId = ConversationId,
         };
-        Sampling?.For(_reasoning).ApplyTo(options);
+        SamplingFor(_reasoning)?.ApplyTo(options);
         return options;
     }
 
@@ -2286,6 +2327,35 @@ public sealed class Assistant
         }
 
         return read;
+    }
+
+    /// <summary>Whether the server may be asked to count a request (<see cref="OpenAICompatibleChatClient.OwnTokenizer"/>).</summary>
+    internal bool CanCountRequests => _client.GetService(typeof(OpenAICompatibleChatClient)) is OpenAICompatibleChatClient { OwnTokenizer: true };
+
+    /// <summary>
+    /// The next request counted by the server before anything is sent (2026-12-25, <c>/usage</c>'s total before a first reply): the system prompt, the
+    /// tools, the history, the pin and <see cref="WarmUserText"/> as the user line (a template may refuse a request with none), over
+    /// <see cref="TurnOptions"/> as the caller's <c>PrepareTurn</c> set it up. <c>Basis</c> is what the app estimates the same request at, so the two
+    /// scale the parts as a counted request does. Null where the server isn't asked or doesn't answer; touches no history and no tally.
+    /// </summary>
+    internal async Task<(long Count, long Basis, bool Exact)?> CountNextRequestAsync(CancellationToken cancellationToken)
+    {
+        if (!CanCountRequests || _client.GetService(typeof(OpenAICompatibleChatClient)) is not OpenAICompatibleChatClient client)
+        {
+            return null;
+        }
+
+        var options = TurnOptions();
+        var built = _history.BuildRequest();
+        var pinnedIn = WithPinned(built);
+        List<ChatMessage> request = [.. pinnedIn, new ChatMessage(ChatRole.User, WarmUserText)];
+        List<ChatMessage> history = [.. _history.Messages, request[^1]];
+        long basis = ConversationCompactor.FrameTokens(_history.SystemPrompt, _tools.Sum(ConversationCompactor.ToolTokens))
+            + ConversationCompactor.Estimate(history, ConversationCompactor.ThinkingFrom(history, EarlierThinkingSent)).Total
+            + (!ReferenceEquals(pinnedIn, built) && Pinned is { Count: > 0 } pinned ? PinnedTokens(pinned) : 0);
+        return await client.CountRequestAsync(request, options, cancellationToken).ConfigureAwait(false) is { } counted
+            ? (counted.Count, basis, counted.Exact)
+            : null;
     }
 
     /// <summary>
@@ -2993,7 +3063,8 @@ public sealed class Assistant
             // token than four) and each new picture by its size (PictureTokensFor), so the estimate errs toward compacting. Since
             // 2026-11-10 the round's figures are kept for the cut and the overflow path (GuardState), and what the picture budget takes
             // out of the next request anyway is credited first (PictureBudgetCredit, review P12-1).
-            var round = RoundTokens(results, fetched);
+            guardState.CharsPerToken = await MeasuredCharsPerTokenAsync(turnGuard, usage.IsEmpty ? 0 : usage.Total, reserve, results, fetched, cancellationToken).ConfigureAwait(false);
+            var round = RoundTokens(results, fetched, guardState.CharsPerToken);
             guardState.RoundTokens = round.Text + round.Pictures;
             guardState.RoundPictures = fetched.Count == 0 ? null : [.. fetched.Select(p => ConversationCompactor.PictureTokensFor(p.Width, p.Height))];
             guardState.RoundPictureKeys = pictureKeys;
@@ -3051,6 +3122,9 @@ public sealed class Assistant
 
         /// <summary>The newest round's estimate as the guard counts it (<see cref="RoundTokens"/>, the cut's figure after a cut).</summary>
         public long RoundTokens { get; set; }
+
+        /// <summary>The characters a token <see cref="RoundTokens"/> was counted at (2026-12-25): the server's own figure where it was asked.</summary>
+        public double CharsPerToken { get; set; } = ConversationCompactor.GuardCharsPerToken;
 
         /// <summary>The newest round's pictures by their size, in the carrier's order (2026-11-10, review P5-2); null for none known.</summary>
         public IReadOnlyList<long>? RoundPictures { get; set; }
@@ -3253,7 +3327,7 @@ public sealed class Assistant
                 int cutAt = Percent();
                 var keys = state.CutKeys;
                 var cut = ConversationCompactor.CutLatestResults(_history.Messages, budget, guard.ProtectSkills, state.RoundPictures,
-                    call => keys.Contains(CutKey(call)), state.RoundPictureKeys.Any(keys.Contains));
+                    call => keys.Contains(CutKey(call)), state.RoundPictureKeys.Any(keys.Contains), state.CharsPerToken);
                 if (cut.Cuts.Count + cut.PicturesStubbed > 0)
                 {
                     run.Projected -= cut.Before - cut.After;
@@ -3514,7 +3588,7 @@ public sealed class Assistant
     private async Task<SummaryAttempt> RequestSummaryAsync(List<ChatMessage> request, CancellationToken cancellationToken)
     {
         var options = new ChatOptions { Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None } };
-        Sampling?.For(ReasoningEffort.None).ApplyTo(options);   // thinking off: No thinking's values (2026-12-08, review fix #38)
+        SamplingFor(ReasoningEffort.None)?.ApplyTo(options);   // thinking off: No thinking's values (2026-12-08, review fix #38)
         var filter = new ThinkTagFilter();
         var text = new StringBuilder();
         var usage = TokenUsage.Zero;
@@ -3622,7 +3696,7 @@ public sealed class Assistant
         };
 
         // 2026-12-08, review fix #38: a side request sent with thinking off (a title, the skill learner) carries No thinking's values.
-        Sampling?.For(effort).ApplyTo(options);
+        SamplingFor(effort)?.ApplyTo(options);
 
         var updates = new List<ChatResponseUpdate>();
         var filter = new ThinkTagFilter();

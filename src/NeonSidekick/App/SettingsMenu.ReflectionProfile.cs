@@ -47,7 +47,7 @@ internal sealed partial class SettingsMenu
         {
             SettingsField.ReflectionProfile => ReflectionProfile.Note(target.Name, profile, facts?.Chat, facts?.ChatSettings ?? saved, facts?.LinkedModel ?? (_ => null)),
             SettingsField.ReflectionReasoning when Skills.ReflectionReasoning.TryParse(saved.ReflectionReasoning, out var effort) && effort is null
-                => ReflectionProfile.ReasoningNote(target.Name, profile),
+                => ReflectionProfile.ReasoningNote(target.Name, profile, ReflectionReasoningChoices(saved)),
             SettingsField.ReflectionYieldsToTurns when !ReflectionProfile.SameServer(profile.LlmUrl, facts?.Chat) => ReflectionProfile.YieldNote(target.Name),
             _ => null,
         };

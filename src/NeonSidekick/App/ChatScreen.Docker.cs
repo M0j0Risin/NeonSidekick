@@ -281,14 +281,20 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        if (reasoning)
+        // Asked before the load where its levels are known (the container runs, or ran earlier this run), as for the embedded model: the walk is still
+        // on screen. Else after it, and after its key (2026-12-25).
+        bool before = reasoning && await _session.ReasoningKnownAsync(_effective(), name, cancellationToken).ConfigureAwait(false);
+        if (before)
         {
-            // Asked before the load, as for the embedded model: the walk is still on screen.
             await _menu.PickReasoningAsync("", _effective().LlmReasoning, cancellationToken).ConfigureAwait(false);
         }
 
         await ConnectLlmAsync(cancellationToken).ConfigureAwait(false);
         await AskDockerKeyAsync(name, cancellationToken).ConfigureAwait(false);   // a container started with a key asks for it (2026-12-09, Item #6)
+        if (reasoning && !before)
+        {
+            await AskReasoningAfterLoadAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>

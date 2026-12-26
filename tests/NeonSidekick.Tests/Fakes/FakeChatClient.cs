@@ -7,8 +7,13 @@ namespace NeonSidekick.Tests.Fakes;
 /// A scripted <see cref="IChatClient"/>: each call dequeues one response, a list of updates
 /// streamed in order. Records every request so tests can assert what the model was sent.
 /// </summary>
-public sealed class FakeChatClient : IChatClient
+public sealed class FakeChatClient : IChatClient, NeonSidekick.Llm.IReasoningClient
 {
+    /// <summary>The levels this "model" takes (2026-12-25); null, the default, for a server that doesn't say: all five.</summary>
+    public NeonSidekick.Llm.ReasoningChoices? ReasoningChoices { get; set; }
+
+    public Task<NeonSidekick.Llm.ReasoningChoices?> LearnReasoningAsync(CancellationToken cancellationToken) => Task.FromResult(ReasoningChoices);
+
     private readonly Queue<IReadOnlyList<ChatResponseUpdate>> _scripts = new();
 
     /// <summary>What the scripts of <see cref="EnqueueFailure"/> throw, by the script itself.</summary>

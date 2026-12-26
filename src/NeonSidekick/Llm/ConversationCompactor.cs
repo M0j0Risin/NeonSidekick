@@ -207,7 +207,8 @@ public static partial class ConversationCompactor
     /// The characters one token is estimated at when the mid-turn guard projects the round just appended (2026-11-09, a turn that ran
     /// the window out before the guard fired): tool results are mostly JSON, code and logs, which run nearer three characters a token than
     /// four, and a low estimate lets a request past the window. Used only there and in <see cref="CutLatestResults"/>' budget;
-    /// <see cref="CharsPerToken"/> stays the figure for <c>/usage</c> and the compactor's other estimates.
+    /// <see cref="CharsPerToken"/> stays the figure for <c>/usage</c> and the compactor's other estimates. Since 2026-12-25 the guess only where the
+    /// server's own tokenizer wasn't asked or didn't answer (<c>Assistant.MeasuredCharsPerTokenAsync</c>).
     /// </summary>
     public const int GuardCharsPerToken = 3;
 
@@ -1314,12 +1315,14 @@ public static partial class ConversationCompactor
     /// <see cref="PictureBudget.LeftOutPart"/>'s line in a clone of the carrier, its text and tags kept, with
     /// <see cref="TurnText.PicturesCutAgainNote"/> when <paramref name="picturesCutBefore"/>. Only the tool message and the carrier change,
     /// rebuilt (the held ones untouched, no raw representation); the calls' message, with the Anthropic API's signed thinking, goes back as
-    /// it was. Pure: the list is copied only once something is cut.
+    /// it was. Pure: the list is copied only once something is cut. <paramref name="charsPerToken"/>: the round's own figure where the server counted it
+    /// (2026-12-25), else <see cref="GuardCharsPerToken"/>.
     /// </summary>
     public static CutRound CutLatestResults(IReadOnlyList<ChatMessage> messages, long budgetTokens, bool protectSkills, IReadOnlyList<long>? pictureTokens = null,
-        Func<FunctionCallContent, bool>? cutBefore = null, bool picturesCutBefore = false)
+        Func<FunctionCallContent, bool>? cutBefore = null, bool picturesCutBefore = false, double charsPerToken = GuardCharsPerToken)
     {
         ArgumentNullException.ThrowIfNull(messages);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(charsPerToken);
         var (start, tool, carrier) = LatestRound(messages);
         if (tool < 0)
         {
@@ -1328,7 +1331,7 @@ public static partial class ConversationCompactor
 
         var message = messages[tool];
         long[] sizes = PictureSizes(carrier < 0 ? null : messages[carrier], pictureTokens);
-        long before = RoundTokens(message, sizes);
+        long before = RoundTokens(message, sizes, charsPerToken);
         long over = before - Math.Max(budgetTokens, 0);
         if (over <= 0)
         {
@@ -1373,7 +1376,7 @@ public static partial class ConversationCompactor
         int floor = candidates.Count == 0 ? CutFloorChars : Math.Max(CutLeastChars, CutFloorChars / candidates.Count);
         candidates.RemoveAll(c => c.Text.Length <= floor);
         candidates.Sort((a, b) => b.Text.Length.CompareTo(a.Text.Length));
-        long excess = over * GuardCharsPerToken;
+        long excess = (long)Math.Ceiling(over * charsPerToken);
         var cuts = new List<CutEntry>();
         List<AIContent>? rebuilt = null;
         foreach (var (i, text) in candidates)
@@ -1409,14 +1412,14 @@ public static partial class ConversationCompactor
             kept.RawRepresentation = null;
             result = [.. messages];
             result[tool] = kept;
-            after = RoundTokens(kept, sizes);
+            after = RoundTokens(kept, sizes, charsPerToken);
         }
 
         // The pictures, oldest first, only until the excess left is covered (P5-2); each keeps its file name (P6-1).
         int stubbed = 0;
         if (excess > 0 && sizes.Length > 0)
         {
-            long need = (excess + GuardCharsPerToken - 1) / GuardCharsPerToken;
+            long need = (long)Math.Ceiling(excess / charsPerToken);
             var source = messages[carrier];
             var contents = new List<AIContent>(source.Contents.Count + 1);
             int picture = 0;
@@ -1468,8 +1471,8 @@ public static partial class ConversationCompactor
         return sizes;
     }
 
-    /// <summary>A tool message's results at <see cref="GuardCharsPerToken"/> plus its carrier's <paramref name="pictures"/>: the round as the guard counts it.</summary>
-    private static long RoundTokens(ChatMessage tool, long[] pictures)
+    /// <summary>A tool message's results at <paramref name="charsPerToken"/> plus its carrier's <paramref name="pictures"/>: the round as the guard counts it.</summary>
+    private static long RoundTokens(ChatMessage tool, long[] pictures, double charsPerToken)
     {
         long chars = 0;
         foreach (var content in tool.Contents)
@@ -1480,7 +1483,7 @@ public static partial class ConversationCompactor
             }
         }
 
-        return chars / GuardCharsPerToken + pictures.Sum();
+        return (long)(chars / charsPerToken) + pictures.Sum();
     }
 
     /// <summary>

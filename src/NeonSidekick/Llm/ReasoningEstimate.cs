@@ -12,7 +12,7 @@ public enum ReasoningEstimate
     /// <summary>The streamed thinking's characters over <see cref="ConversationCompactor.CharsPerToken"/>.</summary>
     Chars,
 
-    /// <summary>The server's own tokenizer through llama.cpp's <c>POST /tokenize</c>; <see cref="Chars"/> where that does not answer. The default since 2026-12-07.</summary>
+    /// <summary>The server's own tokenizer through <c>POST /tokenize</c> (llama.cpp's; vLLM's and SGLang's too since 2026-12-25); <see cref="Chars"/> where that does not answer. The default since 2026-12-07.</summary>
     Tokenize,
 }
 
@@ -53,7 +53,7 @@ public static class ReasoningEstimates
     {
         "off" => "a server that doesn't count its thinking shows —",
         "chars" => "the streamed thinking's characters ÷ 4, a quick guess",
-        "tokenize" => "llama.cpp's /tokenize counts it exactly (one short request); other servers ÷ 4",
+        "tokenize" => "llama.cpp, vLLM or SGLang counts it exactly (one short request); other servers ÷ 4",
         _ => "",
     };
 

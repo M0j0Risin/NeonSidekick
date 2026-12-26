@@ -1,5 +1,6 @@
 using Microsoft.Extensions.AI;
 using NeonSidekick.Claude;
+using NeonSidekick.Diagnostics;
 using NeonSidekick.Llm;
 using NeonSidekick.Llm.Tools;
 
@@ -125,10 +126,44 @@ internal sealed partial class ChatScreen
         // since drops the scale).
         if (counted <= 0 || _session.Assistant?.LastCounted is not { } last || last.Usage != usage.LastRequest)
         {
-            return facts;
+            // No count to scale by: the server's count of the next request, asked as /usage opened (2026-12-25), else the estimate.
+            return _usageAhead is { } ahead ? UsageText.CountedAhead(facts, ahead.Count, ahead.Basis, ahead.Exact) : facts;
         }
 
         return UsageText.Calibrated(facts, last.Usage.Input, last.Frame + last.History.Total, thinkingGap);
+    }
+
+    /// <summary>The next request as the server counted it when <c>/usage</c> opened (2026-12-25), with the app's estimate of the same request; null: not asked or no answer.</summary>
+    private (long Count, long Basis, bool Exact)? _usageAhead;
+
+    /// <summary>The longest <c>/usage</c> waits for that count; the pane never redraws under the reader.</summary>
+    internal static readonly TimeSpan UsageAheadWait = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Asks the server to count the next request (2026-12-25, the user's ask: put its tokenizer to use), once as <c>/usage</c> opens and only when no
+    /// counted request is there to scale by: a new or resumed conversation, after <c>/model</c>, <c>/compact</c> or <c>/rewind</c>. Never under a reply,
+    /// on the Claude Code server, or with the model unloaded. The count goes to <c>/usage</c> alone, never into the tally.
+    /// </summary>
+    private async Task CountUsageAheadAsync(CancellationToken cancellationToken)
+    {
+        _usageAhead = null;
+        if (_session.Assistant is not { } assistant || _replyRunning || _turnRunning || _session.ShownUnloaded || ClaudeCliEndpoint.IsClaudeCli(_session.Endpoint?.BaseUrl)
+            || !assistant.CanCountRequests || (_session.Usage.LastRequest is { Total: > 0 } counted && assistant.LastCounted is { } last && last.Usage == counted))
+        {
+            return;
+        }
+
+        try
+        {
+            using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            wait.CancelAfter(UsageAheadWait);
+            PrepareTurnAhead(assistant, _effective());
+            _usageAhead = await assistant.CountNextRequestAsync(wait.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
+        {
+            DiagnosticLog.Debug(UsageCategory, "The next request couldn't be counted: " + ex.Message);
+        }
     }
 
     /// <summary>The Claude Code plan's limits as <c>/usage</c>'s rows (2026-12-11, the user's ask), in this PC's time; none before any process reported them.</summary>
