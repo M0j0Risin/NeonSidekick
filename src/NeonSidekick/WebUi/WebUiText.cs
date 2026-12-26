@@ -833,9 +833,6 @@ public static class WebUiText
     /// <summary>A Page line that reached the PC (never by the page's own path): what it is.</summary>
     public const string OpensOnThePage = "That opens on the page itself.";
 
-    /// <summary>The 📣 button's label, and the sheet's (2026-10-16: its tabs named; in their order since 2026-10-17, History before Memory; Queue first since 2026-11-21).</summary>
-    public const string PromptsButton = "Queue, prompts, history and memory";
-
     /// <summary>The sheet's prompts tab with nothing saved (2026-10-16: the page saves them too).</summary>
     public const string PromptsNone = "No prompts yet. ⇪ saves the draft as one.";
 
@@ -848,12 +845,9 @@ public static class WebUiText
     /// <summary>A long list's filter.</summary>
     public const string Filter = "Filter";
 
-    /// <summary>The sheet's ✕.</summary>
-    public const string ClosePrompts = "Close the sheet";
-
     // ── The sheet's tabs, its ⇪ and its 🗑️ (2026-10-16, the user's ask) ──
 
-    /// <summary>The sheet's first tab (the 🗂️ sheet's third until 2026-11-21); the other three follow.</summary>
+    /// <summary>The 🗂️ sheet's third tab (the 📣 sheet's first from 2026-11-21 until the two became one on 2026-12-26); the other three follow.</summary>
     public const string QueueTab = "⏳ Queue";
 
     /// <summary>The sheet's other three tabs, after <see cref="QueueTab"/>.</summary>
@@ -983,15 +977,15 @@ public static class WebUiText
     /// <summary>The audit line.</summary>
     public static string QueueResumedLogLine(IPAddress? remote) => "Web UI resumed the held queue from " + Where(remote) + ".";
 
-    // ── The 🗂️ sheet (2026-11-16, plan lucid-roaming-lantern: #40 sessions, #41 made files, #42 the queue, on the 📣 sheet since 2026-11-21) ──
+    // ── The 🗂️ sheet (2026-11-16, plan lucid-roaming-lantern: #40 sessions, #41 made files, #42 the queue; one sheet with the 📣 sheet since 2026-12-26) ──
 
-    /// <summary>🗂️'s name, and its sheet's.</summary>
-    public const string ManageButton = "Sessions and files";
+    /// <summary>🗂️'s name, and its sheet's: its six tabs in their order (2026-12-26, the 📣 sheet's four behind it too, the user's ask).</summary>
+    public const string ManageButton = "Sessions, files, queue, prompts, history and memory";
 
     /// <summary>The sheet's ✕.</summary>
     public const string CloseManage = "Close the sheet";
 
-    /// <summary>The 🗂️ sheet's two tabs, in their order (the Queue tab, the third until 2026-11-21, now the 📣 sheet's first, <see cref="QueueTab"/>); the Sessions tab wears the PC's Sessions glyph.</summary>
+    /// <summary>The 🗂️ sheet's first two tabs, in their order, <see cref="QueueTab"/> after them; the Sessions tab wears the PC's Sessions glyph.</summary>
     public const string SessionsTab = "💬 Sessions";
 
     public const string FilesTab = "📄 Files";
@@ -1006,8 +1000,7 @@ public static class WebUiText
     public const string OpenSessionsHere = "sessionsHere";
 
     /// <summary>
-    /// <c>/queue send|mode|cancel …</c> typed on the page: the tab has them, named by its own label (a review, 2026-11-21: "the 📣 sheet", while
-    /// the button shows ⏳).
+    /// <c>/queue send|mode|cancel …</c> typed on the page: the tab has them, named by its own label (a review, 2026-11-21).
     /// </summary>
     public const string UseQueueTab = "The queue's send and modes are on the " + QueueTab + " tab here: bare /queue opens it.";
 
@@ -1315,7 +1308,7 @@ public static class WebUiText
     /// <summary>The page's own words, sent with every snapshot.</summary>
     public static readonly WebWords Words = new(PictureGone, PictureTooLarge, OpenOriginal, SendAsMessage, UseLine, DraftFilled, Undo, Working, CloseChoice,
         UI.TranscriptRenderer.NoReplyText, UI.ThinkingFoldText.LiveBare, EntryGone,
-        ClearDraft, DraftCleared, ExpandAll, CollapseAll, ToTop, ToBottom, StripButton, StripOne, StripMany, CloseStrip, Live, LiveLabel, DeletePicture, DeleteArmed, PromptsButton, PromptsNone, PromptsSend, PromptsToDraft, Filter, ClosePrompts,
+        ClearDraft, DraftCleared, ExpandAll, CollapseAll, ToTop, ToBottom, StripButton, StripOne, StripMany, CloseStrip, Live, LiveLabel, DeletePicture, DeleteArmed, PromptsNone, PromptsSend, PromptsToDraft, Filter,
         PromptsTab, MemoryTab, HistoryTab, MemoryNone, HistoryNone, SaveDraft, DraftEmpty, DeleteRow, DeleteRowArmed, ClearAll, ClearAllArmed, MemoryOff,
         MemoryModeOff,
         BotCheckHint, BotCheckPicture, BotCheckZoom, BotCheckScrollUp, BotCheckScrollDown, BotCheckTypeHere, BotCheckSend, BotCheckEnter, BotCheckBackspace, BotCheckTab,

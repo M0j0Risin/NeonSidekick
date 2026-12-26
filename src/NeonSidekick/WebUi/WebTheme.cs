@@ -41,31 +41,35 @@ public static class WebTheme
     /// <summary>The page's own accent (<c>app.css</c>'s <c>--accent</c>).</summary>
     public const string PageAccent = "#ff4fd8";
 
-    private sealed record KeyCache(ThemePalette Palette, string Key);
+    private sealed record KeyCache(ThemePalette Palette, bool GradientRules, string Key);
 
     private static KeyCache? s_key;
 
     /// <summary>
     /// The pulse's theme value (2026-11-16, plan sharded-hugging-puppy): the name, <c>~</c>, and a short hash of the sheet <see cref="Css"/> writes,
     /// so a theme edited under the same name (<c>/theme edit</c>) re-links the page's sheet too. The pages only compare it and put it in
-    /// <c>?v=</c>. Worked out once per palette (the pulse runs often; <see cref="Theme.Use"/> swaps the palette whole).
+    /// <c>?v=</c>. Worked out once per palette (the pulse runs often; <see cref="Theme.Use"/> swaps the palette whole) and per
+    /// <paramref name="gradientRules"/> (<i>Gradient rules</i>, 2026-12-26: a flip changes <c>--rule-image</c>, so it re-links the sheet too).
     /// </summary>
-    public static string Key(ThemePalette palette)
+    public static string Key(ThemePalette palette, bool gradientRules)
     {
         ArgumentNullException.ThrowIfNull(palette);
-        if (s_key is { } cached && ReferenceEquals(cached.Palette, palette))
+        if (s_key is { } cached && ReferenceEquals(cached.Palette, palette) && cached.GradientRules == gradientRules)
         {
             return cached.Key;
         }
 
-        uint hash = Platform.Fnv1a.Hash(Css(palette, on: true));   // stable across runs, unlike string.GetHashCode
+        uint hash = Platform.Fnv1a.Hash(Css(palette, on: true, gradientRules));   // stable across runs, unlike string.GetHashCode
         string key = palette.Name + "~" + hash.ToString("x8", CultureInfo.InvariantCulture);
-        s_key = new KeyCache(palette, key);
+        s_key = new KeyCache(palette, gradientRules, key);
         return key;
     }
 
-    /// <summary><c>/theme.css</c> for <paramref name="palette"/>; empty while <paramref name="on"/> is off.</summary>
-    public static string Css(ThemePalette palette, bool on)
+    /// <summary>
+    /// <c>/theme.css</c> for <paramref name="palette"/>; empty while <paramref name="on"/> is off. <paramref name="gradientRules"/> is <i>Gradient
+    /// rules</i>, handed in so this stays pure (<see cref="RuleImage"/>).
+    /// </summary>
+    public static string Css(ThemePalette palette, bool on, bool gradientRules = true)
     {
         ArgumentNullException.ThrowIfNull(palette);
         if (!on)
@@ -108,6 +112,7 @@ public static class WebTheme
             Token("--line", Theme.Mix(palette.PanelBg, palette.Dim, 0.35));
             Token("--text", palette.Ink);
             Token("--dim", palette.Dim);
+            css.Append("  --rule-image: ").Append(RuleImage(palette, gradientRules, styles(ThemeStyleSlot.PaneRule).Foreground)).Append(";\n");
 
             // The diff slabs and the code block's ground as the terminal draws them, the text on the accent and on the error, and the code
             // colors through the export's map: for any readable theme (2026-11-17, #123, #39: app.css's own were tuned for its own ground, not
@@ -135,6 +140,18 @@ public static class WebTheme
         }
 
         return css.Append("}\n").ToString();
+    }
+
+    /// <summary>
+    /// The page's rules as the terminal draws its own (2026-12-26, the user's pick, the draft pane like the terminal's): the theme's quiet
+    /// gradient (<see cref="Theme.QuietStops"/>, tuned to the theme's ground, so only a <see cref="Readable"/> theme sends it), or the flat
+    /// <c>paneRule</c> color for a solid theme, a theme with its own <c>paneRule</c>, and while <i>Gradient rules</i> is off.
+    /// </summary>
+    private static string RuleImage(ThemePalette palette, bool gradientRules, Color flat)
+    {
+        var stops = gradientRules ? Theme.QuietStops(palette) : null;
+        var line = stops is { Length: > 1 } ? stops : [flat, flat];
+        return "linear-gradient(90deg, " + string.Join(", ", line.Select(Hex)) + ")";
     }
 
     /// <summary>
@@ -205,8 +222,8 @@ public static class WebTheme
     public static string Hex(Color color) => "#" + color.ToHex().ToLowerInvariant();
 
     /// <summary>
-    /// The manifest an installed page reads (E8): the app's name, the chat as its start, standalone, its two icons, and the theme's ground and accent
-    /// (the page's own while the theme is off or does not read).
+    /// The manifest an installed page reads (E8): the app's name, the chat as its start, standalone, its two icons, and the theme's ground (the
+    /// page's own while the theme is off or does not read), its status bar's color too since 2026-12-26: the header sits on the page's ground.
     /// </summary>
     public static string Manifest(ThemePalette palette, bool on)
     {
@@ -222,7 +239,7 @@ public static class WebTheme
             json.WriteString("scope", "/");
             json.WriteString("display", "standalone");
             json.WriteString("background_color", theme ? Hex(palette.Bg) : PageGround);
-            json.WriteString("theme_color", theme ? Hex(palette.PanelBg) : PageGround);
+            json.WriteString("theme_color", theme ? Hex(palette.Bg) : PageGround);
             json.WriteStartArray("icons");
             foreach (int size in new[] { 192, 512 })
             {

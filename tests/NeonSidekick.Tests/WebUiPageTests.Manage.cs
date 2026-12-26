@@ -5,9 +5,8 @@ using NeonSidekick.WebUi;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// The 🗂️ sheet itself in the browser (2026-11-16, plan lucid-roaming-lantern; driven through its Sessions tab since 2026-11-21, when the Queue
-/// tab that drove these moved to the 📣 sheet): 🗂️ named, its two tabs, ←/→ wrapping between them; the 📣 sheet's swap with it leaves no stale
-/// entry, and a reload with one opens nothing; a sheet sent away while it reads never shows; the chat header at a phone's width keeps 🗂️ whole.
+/// The 🗂️ sheet itself in the browser (2026-11-16, plan lucid-roaming-lantern; one sheet with the 📣 sheet since 2026-12-26, the user's ask): 🗂️
+/// named, its six tabs, ←/→ wrapping between them; one history entry whatever the tab, and a reload with one opens nothing; a sheet sent away while it reads never shows; the chat header at a phone's width keeps 🗂️ whole.
 /// </summary>
 public sealed partial class WebUiPageTests
 {
@@ -32,7 +31,7 @@ public sealed partial class WebUiPageTests
     }
 
     [WindowsFact]
-    public async Task TheManageSheet_IsNamedForItsTwoTabs_AndTheArrowsWrapBetweenThem()
+    public async Task TheManageSheet_IsNamedForItsTabs_AndTheArrowsWrapBetweenThem()
     {
         if (await ManagePageAsync() is not { } page)
         {
@@ -41,16 +40,19 @@ public sealed partial class WebUiPageTests
 
         await page.WaitAsync("document.getElementById('manage-button').getAttribute('aria-label') === " + JsonSerializer.Serialize(WebUiText.ManageButton), "🗂️'s name");
         await OpenManageAsync(page);
-        Assert.Equal("sessions,files", await page.TextAsync("[...document.querySelectorAll('#manage .manage-tab')].map(t => t.dataset.tab).join()"));
         Assert.Equal("sessions", await page.TextAsync("document.activeElement.dataset.tab"));
         await KeyAsync(page, "ArrowRight", "document.querySelector('.manage-tab[data-tab=\"sessions\"]')");
         await page.WaitAsync("document.activeElement.dataset.tab === 'files'", "→ on to Files");
-        await KeyAsync(page, "ArrowRight", "document.querySelector('.manage-tab[data-tab=\"files\"]')");
+        await KeyAsync(page, "ArrowLeft", "document.querySelector('.manage-tab[data-tab=\"files\"]')");
+        await page.WaitAsync("document.activeElement.dataset.tab === 'sessions'", "← back to Sessions");
+        await KeyAsync(page, "ArrowLeft", "document.querySelector('.manage-tab[data-tab=\"sessions\"]')");
+        await page.WaitAsync("document.activeElement.dataset.tab === 'memory'", "← wraps to Memory");
+        await KeyAsync(page, "ArrowRight", "document.querySelector('.manage-tab[data-tab=\"memory\"]')");
         await page.WaitAsync("document.activeElement.dataset.tab === 'sessions'", "→ wraps back to Sessions");
     }
 
     [WindowsFact]
-    public async Task ThePromptsSheetAndTheManageSheet_SwapPlaces_AndAReloadLeavesNoEntry()
+    public async Task EveryTab_SharesOneHistoryEntry_AndAReloadLeavesNone()
     {
         if (await ManagePageAsync() is not { } page)
         {
@@ -58,10 +60,14 @@ public sealed partial class WebUiPageTests
         }
 
         await OpenManageAsync(page);
-        await OpenSheetAsync(page);
-        Assert.True((await page.EvalAsync(ManageHidden + " && history.state.prompts === true")).GetBoolean());
-        await page.EvalAsync("document.getElementById('manage-button').click()");
-        await page.WaitAsync(ManageShown + " && " + SheetHidden + " && history.state.manage === true", "the 🗂️ sheet in its place");
+        int entries = (await page.EvalAsync("history.length")).GetInt32();
+        foreach (string tab in (string[])["files", "queue", "prompts", "history", "memory"])
+        {
+            await ClickTabAsync(page, tab);
+            await page.WaitAsync("document.querySelector('#manage .manage-tab.on').dataset.tab === '" + tab + "' && history.state.manage === true", "on " + tab);
+        }
+
+        Assert.Equal(entries, (await page.EvalAsync("history.length")).GetInt32());
         await page.EvalAsync("history.back()");
         await page.WaitAsync(ManageHidden + " && history.state === null", "one Back: the page's own entry");
 
@@ -69,6 +75,10 @@ public sealed partial class WebUiPageTests
         await page.EvalAsync("location.reload()");
         await page.WaitAsync("document.getElementById('manage-button') !== null && history.state === null", "a reload's own entry");
         Assert.True((await page.EvalAsync(ManageHidden)).GetBoolean());
+
+        // An entry the second sheet left on a page that reloads into this version (2026-12-26): cleared, no dead Back.
+        await page.EvalAsync("history.pushState({ prompts: true }, ''); location.reload()");
+        await page.WaitAsync("window.NeonManage !== undefined && history.state === null", "the old sheet's entry cleared");
     }
 
     /// <summary>

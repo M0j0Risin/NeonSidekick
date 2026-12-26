@@ -54,16 +54,29 @@ html { height: 100%; }
 /* The gradient (2026-10-20, the user's screenshot of Chrome on a Mac): a tile Chrome finds a single color is filled as one, unconverted, and a
    tile with text in it is drawn and converted to the display's profile, so an empty stretch of transcript showed as a darker band (#04050a
    among #06070a). Ends one step apart, so no tile is a single color (a gradient whose ends match folds back into one, and the band stayed);
-   Windows draws both alike. body.yt-windowed's shorthand resets it. */
-body {
+   Windows draws both alike. body.yt-windowed's shorthand resets it. The header and the footer wear the same since 2026-12-26: they lie on the
+   page's own ground, and a flat one would be that band. */
+body, header.top, footer.bottom {
   background: var(--bg);
   background-image: linear-gradient(var(--bg), color-mix(in srgb, var(--bg) 99.6%, var(--bg-mix, #fff)));
+}
+body {
   color: var(--text);
   font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
 }
+
+/* The rules, as the terminal draws its own (2026-12-26, the user's pick): --rule-image is the theme's quiet gradient, or its flat rule, from
+   /theme.css (WebTheme.RuleImage); a plain line otherwise. Under the header, around the draft line, over an open sheet or picture strip. */
+header.top::after, .draft-box::before, .draft-box::after, .manage::before, .strip::before {
+  content: "";
+  height: 1px;
+  background: var(--rule-image, linear-gradient(var(--line), var(--line)));
+  pointer-events: none;
+}
+header.top::after { position: absolute; left: 16px; right: 16px; bottom: 0; }
 
 header.top {
   position: sticky;
@@ -73,8 +86,6 @@ header.top {
   align-items: center;
   gap: 10px;
   padding: 10px 16px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
 }
 
 header.top .who { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
@@ -88,7 +99,8 @@ header.top nav a {
   padding: 6px 10px;
   border-radius: 999px;
 }
-header.top nav a.here { color: var(--text); background: var(--panel-2); }
+/* The open tab: the accent alone since 2026-12-26, no pill. */
+header.top nav a.here { color: var(--accent); }
 /* The tab menu (2026-10-16): Chat stays a link; Home, Shopping and YouTube behind one button (☰ on Chat, the open tab's name on the others),
    its list under it, right-aligned, over the sticky header. Its links are still nav links (Neon.tabs hides a tab that is off), squared here. */
 header.top .tab-menu { position: relative; }
@@ -101,7 +113,7 @@ header.top .tab-menu-button {
   color: var(--dim);
   white-space: nowrap;
 }
-header.top .tab-menu-button.here { color: var(--text); background: var(--panel-2); }
+header.top .tab-menu-button.here { color: var(--accent); }
 /* 🔊 (2026-11-13, the webui-voice plan): replies spoken on this page, left of the dot; on shows by the glyph and the panel, not color
    alone. Dimmed with aria-disabled while the PC can't speak here, so the tap still says why. */
 header.top .speak, header.top .manage-button { flex: none; min-height: 36px; min-width: 36px; padding: 4px 8px; border: none; border-radius: 999px; background: none; }
@@ -123,7 +135,7 @@ header.top .tab-menu-list {
 header.top nav .tab-menu-list a { display: flex; align-items: center; min-height: 44px; padding: 8px 12px; border-radius: 6px; color: var(--text); white-space: nowrap; }
 header.top nav .tab-menu-list a.here { background: var(--panel); }
 header.top nav .tab-menu-list a.here::after { content: "✓"; margin-left: auto; padding-left: 16px; color: var(--accent-2); }
-/* A phone's header (2026-10-16): the pills a little tighter, so the profile's name keeps its room beside Chat and the menu; 🗂️ and 🔈
+/* A phone's header (2026-10-16): the links a little tighter, so the profile's name keeps its room beside Chat and the menu; 🗂️ and 🔈
    too since 2026-11-16 (the 🗂️ sheet's button), 32 px with 7 px sides. */
 @media (max-width: 420px) {
   header.top { gap: 6px; }
@@ -367,14 +379,25 @@ body[data-user-line="slab"] .entry.user { color: var(--text); background: var(--
 .tk-deleted { color: var(--tk-deleted, #ff6b6b); background: var(--diff-del); }
 
 /* ── The bottom: banners, asks, the composer ─────────────────────── */
+/* On the page's own ground like the terminal's (2026-12-26, the user's pick; a bordered panel until then), the transcript fading out over it:
+   16 px at most, main's bottom padding, so the last line is never dimmed. */
 footer.bottom {
   position: sticky;
   bottom: 0;
-  background: var(--panel);
-  border-top: 1px solid var(--line);
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  padding: 4px 16px calc(4px + env(safe-area-inset-bottom));
 }
-footer.bottom .inner { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+footer.bottom::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 16px;
+  background: linear-gradient(to top, var(--bg), transparent);
+  pointer-events: none;
+}
+/* 868 px: the transcript's text, main's 900 less its padding, so the rules and › line up with it. */
+footer.bottom .inner { max-width: 868px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
 .banner { font-size: 14px; color: var(--dim); }
 .banner.waiting { color: var(--warn); }
 .banner.message { color: var(--warn); }
@@ -386,15 +409,37 @@ footer.bottom .inner { max-width: 900px; margin: 0 auto; display: flex; flex-dir
 .queued div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hidden { display: none !important; }
 
-.compose { display: flex; gap: 8px; align-items: flex-end; }
-/* The ✕ that clears the draft (later on 2026-10-15), inside the box at its right; the box keeps its text clear of it. */
-.draft-box { position: relative; flex: 1; min-width: 0; display: flex; }
-.draft-box textarea { padding-right: 44px; }
-/* Inset from the box's border and its corner, and left of its scrollbar while it scrolls (--sb, set by grow(); 2026-10-16, the user's screenshot). */
+/* The draft line between two rules, › before it as at the terminal, its buttons in a bar under it (2026-12-26, the user's pick: the box was
+   146 px wide on a 390 px phone, with the buttons beside it). */
+.compose { display: flex; flex-direction: column; }
+.draft-box { position: relative; min-width: 0; display: flex; }
+.draft-box::before, .draft-box::after { position: absolute; left: 0; right: 0; }
+.draft-box::before { top: 0; }
+.draft-box::after { bottom: 0; }
+.draft-mark { flex: none; padding: 11px 0; color: var(--user); font-weight: 700; }
+/* The text keeps clear of the ✕ (the 44 px; its own rule lost to a later padding until 2026-12-26, and the ✕ covered the text's end). */
+.draft-box textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  max-height: 40vh;
+  overflow-y: hidden;   /* grow() turns it on past the cap */
+  resize: none;
+  background: none;
+  color: var(--text);
+  caret-color: var(--accent-2);
+  border: 0;
+  outline: none;   /* the caret says it */
+  border-radius: 0;
+  padding: 11px 44px 11px 8px;
+  font: inherit;
+}
+/* The ✕ that clears the draft (later on 2026-10-15), at the line's right, left of the scrollbar while the box scrolls (--sb, set by grow();
+   2026-10-16, the user's screenshot). */
 .clear-draft {
   position: absolute;
-  top: 1px;
-  right: calc(4px + var(--sb, 0px));
+  top: 2px;
+  right: var(--sb, 0px);
   width: 40px;
   min-height: 42px;
   padding: 0;
@@ -439,12 +484,9 @@ footer.bottom .inner { max-width: 900px; margin: 0 auto; display: flex; flex-dir
 
 /* The picture strip (later on 2026-10-15): the PC's ComfyUI strip in a drawer over the status row, newest left, the PC's pick outlined. */
 .strip { display: flex; flex-direction: column; gap: 6px; }
-/* The saved prompts (later on 2026-10-15): 📣 at the box's left, its sheet a footer panel; a saved prompt's text sends it and its ✎ fills the
-   draft (2026-10-16), a history line's text fills the draft and its ➤ sends it. */
-.prompts-button { flex: none; width: 44px; min-height: 44px; padding: 0; }
-/* The 📎 and its chips (2026-11-16, plan lucid-roaming-lantern #39): a row of its own above the compose row, so the draft box and its ✕ are as
-   they were; each chip the live pill's shape in the theme's own colors (a waiting one's border the warning's), its bar the accent. */
-.attach-button { flex: none; width: 44px; min-height: 44px; padding: 0; }
+.strip::before, .manage::before { flex: none; }
+/* The 📎's chips (2026-11-16, plan lucid-roaming-lantern #39): a row of their own above the draft line; each chip the live pill's shape in the
+   theme's own colors (a waiting one's border the warning's), its bar the accent. */
 .draft-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .draft-chip {
   display: inline-flex;
@@ -464,17 +506,36 @@ footer.bottom .inner { max-width: 900px; margin: 0 auto; display: flex; flex-dir
 .draft-chip .chip-glyph { font-size: 16px; }
 .draft-chip progress { width: 48px; height: 6px; accent-color: var(--accent); }
 .draft-chip .chip-remove { min-width: 32px; min-height: 32px; padding: 0; border: none; background: transparent; color: var(--dim); }
-/* 🎤 and the listen's Cancel (2026-11-13, the webui-voice plan): 44 px like 📣, Cancel in ➤'s place while listening. Dimmed with
-   aria-disabled, never the disabled property, so the tap still says why. Listening pulses (and says so in its label); transcribing dims. */
-.compose .mic, .compose .listen-cancel { flex: none; width: 44px; min-height: 44px; padding: 0; }
-.compose .mic.mic-dim { opacity: 0.45; cursor: default; }
-.compose .mic.listening { background: var(--accent); border-color: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
-.compose .mic.transcribing { border-color: var(--accent); opacity: 0.7; }
-.compose .voice-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.prompts { display: flex; flex-direction: column; gap: 6px; }
-.prompts-list { display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; }
-/* Each row its own height, the list scrolling (2026-11-21): the Queue tab's rows and mode rows, as the 🗂️ sheet's .manage-list > *. */
-.prompts-list > * { flex: none; }
+/* The draft's bar (2026-12-26): 📎 🎤, the usage, then ■, the listen's Cancel and ➤, each bare on 44 px. ➤ is last, so it never moves when ■
+   shows, and Cancel stands in its place while listening. The bar reaches 12 px into the footer's padding, so the outer glyphs, not their targets,
+   line up with the rules' ends. */
+.draft-bar { display: flex; align-items: center; margin: 0 -12px; }
+.draft-bar button { flex: none; width: 44px; min-height: 44px; padding: 0; background: none; border: 0; }
+.draft-bar button.primary { background: none; color: var(--accent); font-size: 20px; }
+.draft-bar button.stop { background: none; color: var(--error); font-size: 20px; }
+.draft-bar button.listen-cancel { color: var(--dim); }
+/* 🎤 (2026-11-13, the webui-voice plan): dimmed with aria-disabled, never the disabled property, so the tap still says why. Listening pulses (and
+   says so in its label); transcribing dims in the accent's outline. */
+.draft-bar .mic.mic-dim { opacity: 0.45; cursor: default; }
+.draft-bar .mic.listening { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+.draft-bar .mic.transcribing { border: 1px solid var(--accent); opacity: 0.7; }
+.draft-bar .voice-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* The usage (the status row's until 2026-12-26): the room the buttons leave, right-aligned; chat.js's fitUsage picks the words that fit it. */
+.usage-slot { flex: 1; min-width: 0; display: flex; justify-content: flex-end; }
+.draft-bar .usage {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  padding: 0 6px;
+  color: var(--dim);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+/* The 🗂️ sheet's Prompts, History and Memory rows (later on 2026-10-15; a second sheet's until 2026-12-26): a saved prompt's text sends it and
+   its ✎ fills the draft (2026-10-16), a history line's text fills the draft and its ➤ sends it. */
 .prompt-row { display: flex; gap: 6px; align-items: stretch; }
 .prompt-row .prompt-text {
   flex: 1;
@@ -490,10 +551,9 @@ footer.bottom .inner { max-width: 900px; margin: 0 auto; display: flex; flex-dir
 }
 .prompt-row .prompt-text .num { color: var(--dim); margin-right: 6px; }
 .prompt-row .prompt-send, .prompt-row .prompt-draft { flex: none; width: 44px; min-height: 44px; padding: 0; }
-.prompts-none { color: var(--dim); font-size: 14px; }
 /* The sheet's tabs, its ⇪ or clear all, and a row's 🗑️ (2026-10-16): the tabs in the nav's look, the 🗑️ red while armed, as the overlay's. */
 .strip-bar.sheet-bar { flex-wrap: nowrap; }
-.sheet-tabs, .manage-tabs { display: flex; gap: 4px; flex: 1; min-width: 0; }
+.manage-tabs { display: flex; gap: 4px; flex: 1; min-width: 0; }
 .strip-bar .sheet-tab, .strip-bar .manage-tab { min-height: 36px; padding: 2px 10px; background: none; border-color: transparent; color: var(--dim); white-space: nowrap; }
 .strip-bar .sheet-tab.on, .strip-bar .manage-tab.on { color: var(--text); background: var(--panel-2); }
 .sheet-bar .tab-glyph:not(:empty) { margin-right: 4px; }
@@ -501,12 +561,12 @@ footer.bottom .inner { max-width: 900px; margin: 0 auto; display: flex; flex-dir
 .sheet-action.armed, .row-delete.armed, .manage-remove.armed, .session-row.armed, .yt-delete.armed, .yt-clear.armed { background: var(--error, #c0392b); color: var(--on-error, #1a0b22); border-color: transparent; }
 .prompt-row .row-delete { flex: none; width: 44px; min-height: 44px; padding: 0; }
 .prompt-row .row-delete.armed { width: auto; padding: 0 10px; font-size: 13px; }
-.prompts-note { color: var(--warn); font-size: 14px; }
-/* The 🗂️ sheet (2026-11-16, manage.js): the 📣 sheet's look under its own classes. The Queue tab's classes below draw on the 📣 sheet since
-   2026-11-21 (chat.js): a head over each side, a row's text and its 🖼️ count beside a two-tap ✕, a chord's line dimmed without one; ➤ Send now
+/* The 🗂️ sheet (2026-11-16, manage.js; the one sheet since 2026-12-26). Its Queue tab: a head over each side, a row's text and its 🖼️ count beside a two-tap ✕, a chord's line dimmed without one; ➤ Send now
    and Resume; the two modes' one-tap choices, the one in force on. */
 .manage { display: flex; flex-direction: column; gap: 6px; }
 .manage-note { color: var(--warn); font-size: 14px; }
+/* The filter as the page's other boxes (2026-12-26: the browser's own thin one until then); 16 px, or an iPhone zooms in on it. */
+.manage input[type="search"] { width: 100%; min-height: 44px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; font: inherit; }
 .manage-list { display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; }
 /* Each row its own height, the list scrolling (2026-11-20, the user's screenshot: with dozens of sessions every title showed a sliver of its
    glyphs). Before it scrolls a flex column shrinks its children, down to a row's 44 px min-height, and a two-line session row lost its title. */
@@ -561,15 +621,19 @@ footer.bottom .inner { max-width: 900px; margin: 0 auto; display: flex; flex-dir
   .manage-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .manage-choices .manage-choice-label { grid-column: 1 / -1; margin-right: 0; }
 }
-/* The ⏳ sheet's bar where its words don't fit (fitSheetBar in chat.js, 2026-12-17): the action's word goes first, then the tabs'. The
-   420 px line below stays for a first paint and a browser with no ResizeObserver. */
-.sheet-bar.tight-action .sheet-action.has-glyph .tab-word, .sheet-bar.tight-tabs .sheet-tab .tab-word { display: none; }
-.sheet-bar.tight-action .sheet-action .tab-glyph:not(:empty), .sheet-bar.tight-tabs .sheet-tab .tab-glyph:not(:empty) { margin-right: 0; }
-.strip-bar.sheet-bar.tight-tabs .sheet-tab { padding: 2px 8px; }
+/* The 🗂️ sheet's bar where its words don't fit (fitBar in manage.js, 2026-12-17): the action's word goes first, then the tabs', then (2026-12-26,
+   six tabs at 320 px) half the tabs' side padding, and last, under History's armed "Clear all?" alone, the tabs scroll. The 420 px lines below
+   stay for a first paint and a browser with no ResizeObserver; .sheet-tab is the Favorites sheet's. */
+.sheet-bar.tight-action .sheet-action.has-glyph .tab-word, .sheet-bar.tight-tabs .manage-tab .tab-word { display: none; }
+.sheet-bar.tight-action .sheet-action .tab-glyph:not(:empty), .sheet-bar.tight-tabs .manage-tab .tab-glyph:not(:empty) { margin-right: 0; }
+.strip-bar.sheet-bar.tight-tabs .manage-tab { padding: 2px 8px; }
+.strip-bar.sheet-bar.tight-pads .manage-tab { padding: 2px 4px; }
+.sheet-bar.tight-scroll .manage-tabs { overflow-x: auto; scrollbar-width: none; }
+.sheet-bar.tight-scroll .manage-tab { flex: none; }
 @media (max-width: 420px) {
-  .sheet-tab .tab-word, .sheet-action.has-glyph .tab-word { display: none; }
+  .sheet-tab .tab-word, .manage-tab .tab-word, .sheet-action.has-glyph .tab-word { display: none; }
   .sheet-bar .tab-glyph:not(:empty) { margin-right: 0; }
-  .strip-bar .sheet-tab { padding: 2px 8px; }
+  .strip-bar .sheet-tab, .strip-bar .manage-tab { padding: 2px 8px; }
 }
 .strip-bar { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--dim); }
 .strip-bar span { flex: 1; min-width: 0; }
@@ -591,27 +655,13 @@ footer.bottom .inner { max-width: 900px; margin: 0 auto; display: flex; flex-dir
 .strip-tile.selected { box-shadow: 0 0 0 3px var(--accent); }
 .strip-tile.fallback { padding: 4px 8px; font-size: 12px; color: var(--dim); white-space: normal; text-align: left; }
 
-/* The status row (2026-10-15): the PC's spinner, its label and clocks on the left, the usage on the right, one slim line. */
+/* The status row (2026-10-15): the PC's spinner, its label and clocks, one slim line over the draft's upper rule while there is something to
+   show (the usage was its right end until 2026-12-26: the draft's bar has it). */
 .status { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 20px; color: var(--dim); min-height: 20px; }
 .status .spin { flex: 1; min-width: 0; display: flex; gap: 6px; align-items: center; white-space: nowrap; }
 .status .spin .frame { color: var(--accent); flex: none; width: 1.2em; text-align: center; }
 .status .spin .label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .status .spin .clock { flex: none; font-variant-numeric: tabular-nums; }
-.status .usage {
-  flex-shrink: 0;
-  margin-left: auto;
-  min-height: 0;
-  padding: 0;
-  background: none;
-  border: 0;
-  color: var(--dim);
-  font-size: 13px;
-  line-height: 20px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  position: relative;
-}
-.status .usage::after { content: ""; position: absolute; inset: -12px -6px; }   /* a finger-sized target on a 20px row */
 /* The reflection's 🧠 (2026-10-17, the user's ask): first on the status row while one runs, pulsing; two taps cancel it, as the PC's
    double-click does. Armed, it stands still on the error colour until the second tap or three seconds. */
 /* A Ralph loop's place on the status row (2026-10-18). */
@@ -659,19 +709,6 @@ footer.bottom .inner { max-width: 900px; margin: 0 auto; display: flex; flex-dir
 .complete .option .note { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .complete .option.on { background: var(--panel-2); }
 .complete .more { color: var(--dim); padding: 4px 10px; }
-.compose textarea {
-  flex: 1;
-  min-height: 44px;
-  max-height: 40vh;
-  overflow-y: hidden;   /* grow() turns it on past the cap */
-  resize: none;
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 10px 12px;
-  font: inherit;
-}
 button {
   font: inherit;
   color: var(--text);
@@ -976,7 +1013,7 @@ main.home { display: flex; flex-direction: column; gap: 12px; }
 
 /* Reduced motion (2026-10-15, E9): nothing pulses, shakes or slides; the spinner stands still (chat.js draws ⏳). */
 @media (prefers-reduced-motion: reduce) {
-  .tile.pending, .tile.failed, .sheet, .room-row.pending .room-row-text, .room-switch.pending i, .learn-button, .compose .mic.listening { animation: none; }
+  .tile.pending, .tile.failed, .sheet, .room-row.pending .room-row-text, .room-switch.pending i, .learn-button, .draft-bar .mic.listening { animation: none; }
   .room-switch i { transition: none; }
 }
 
@@ -1069,9 +1106,3 @@ body.yt-windowed .yt-frame {
 
 /* The banner a page shows instead of jumping to a waiting video (2026-10-16): a link to the Video tab under the header. */
 .watch-banner { display: block; padding: 10px 16px; background: var(--panel-2); color: var(--accent); font-weight: 600; text-decoration: none; text-align: center; }
-/* The compose row at a small phone's width with the 📎 (2026-11-16, #39): narrower buttons and gaps, so the draft keeps its room beside ➤ and ■. */
-@media (max-width: 360px) {
-  .compose { gap: 4px; }
-  .compose .prompts-button, .compose .attach-button { width: 36px; }
-  .compose button.primary, .compose button.stop { padding-left: 10px; padding-right: 10px; }
-}

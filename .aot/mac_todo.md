@@ -208,6 +208,14 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] Take over a driven page, then have the model fetch a page behind a bot check: yes to the question, then Give up before the window leaves your page. The next open there still asks about the page you took over; after a check that loads, it doesn't.
 - [ ] **Take over** clicked just as the model starts to act (2026-12-25): the page is yours at once and stays so; the model is refused until the reply ends, never back in the window.
 
+## The Web UI's draft pane, one 🗂️ sheet and the top bar (2026-12-26, webui-draft-pane)
+
+- [ ] The Web UI's page tests pass on the Mac (`WebUiPageTests`, in the full build).
+- [ ] Safari and Chrome on the Mac: no darker band behind the message line's pane or the top bar; the gradient lines draw thin and whole at 2x.
+- [ ] An iPhone: the same at 3x; the home bar never covers ➤; with the keyboard up the message line and its buttons stay above it, and 📎 🎤 ■ ➤ each take a tap.
+- [ ] An iPhone: 🎤, then ✕ where ➤ stood; the 🗂️ sheet's six tabs fit without scrolling, a tap on its filter doesn't zoom the page, and Back closes it.
+- [ ] A page added to the Home Screen: the status bar is the top bar's color.
+
 ## Later, out of this pass (2026-12-18, the user's call)
 
 Design work, not checks: plain bullets, counted by no tally.

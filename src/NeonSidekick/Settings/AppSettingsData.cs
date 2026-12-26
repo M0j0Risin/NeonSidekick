@@ -142,7 +142,8 @@ public sealed class AppSettingsData
     /// (2026-11-01, the user's usability and looks pass; plan memoized-dancing-horizon): on (the default), each stop is quieted to the
     /// flat rule's contrast with the page (<see cref="UI.Theme.QuietStops"/>), so only the hue changes along the line; off, flat in
     /// <c>deep</c> as before. A solid theme and a theme's own <c>paneRule</c> stay flat either way. The banner's rule and <c>/new</c>'s
-    /// separator are smooth either way. Put in force at once (<see cref="UI.Theme.UseRuleGradient"/>), no reconnect. No variable.
+    /// separator are smooth either way. The Web UI's rules follow it since 2026-12-26 (<see cref="WebUi.WebTheme"/>, while <i>Web UI › Theme</i>
+    /// is on). Put in force at once (<see cref="UI.Theme.UseRuleGradient"/>), no reconnect. No variable.
     /// </summary>
     public bool GradientRules { get; set; } = true;
 

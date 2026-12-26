@@ -867,6 +867,43 @@ public sealed partial class WebUiTests : IDisposable
         Assert.Equal(WebTheme.Readable(palette), css.Contains("--bg: ", StringComparison.Ordinal));
         Assert.Contains("\"background_color\": \"" + WebTheme.PageGround + "\"", WebTheme.Manifest(palette, on: false), StringComparison.Ordinal);
         Assert.Contains("/icon-512.png", WebTheme.Manifest(palette, on: true), StringComparison.Ordinal);
+        // An installed page's status bar matches the header, which sits on the page's ground since 2026-12-26.
+        Assert.True(WebTheme.Readable(palette));
+        Assert.Contains("\"theme_color\": \"" + WebTheme.Hex(palette.Bg) + "\"", WebTheme.Manifest(palette, on: true), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The page's rules (2026-12-26, the user's pick: the draft pane like the terminal's): the theme's quiet gradient, its stops as the terminal
+    /// draws them; the flat pane rule for a solid theme and with <i>Gradient rules</i> off; none from a theme that doesn't lend its grounds.
+    /// </summary>
+    [Fact]
+    public void TheRuleImage_IsTheQuietGradient_OrTheFlatRule_AndNoneWhenUnreadable()
+    {
+        static string Flat(UI.ThemePalette p)
+        {
+            string line = WebTheme.Hex(UI.Theme.StylesBuilt(p)(UI.ThemeStyleSlot.PaneRule).Foreground);
+            return "  --rule-image: linear-gradient(90deg, " + line + ", " + line + ");\n";
+        }
+
+        var synthwave = UI.ThemeLibrary.All.Single(p => p.Name == "synthwave");
+        var stops = UI.Theme.QuietStops(synthwave)!;
+        Assert.Contains("  --rule-image: linear-gradient(90deg, " + string.Join(", ", stops.Select(WebTheme.Hex)) + ");\n", WebTheme.Css(synthwave, on: true), StringComparison.Ordinal);
+        Assert.Contains(Flat(synthwave), WebTheme.Css(synthwave, on: true, gradientRules: false), StringComparison.Ordinal);
+
+        var solid = UI.ThemeLibrary.All.First(p => WebTheme.Readable(p) && UI.Theme.QuietStops(p) is null);
+        Assert.Contains(Flat(solid), WebTheme.Css(solid, on: true), StringComparison.Ordinal);
+
+        Assert.DoesNotContain("--rule-image", WebTheme.Css(synthwave with { Ink = synthwave.Bg }, on: true), StringComparison.Ordinal);
+    }
+
+    /// <summary>The open tab is the accent on the page's ground (2026-12-26, no pill under it): it reads in every built-in theme.</summary>
+    [Fact]
+    public void EveryBuiltInThemesAccent_ReadsOnItsGround()
+    {
+        foreach (var palette in UI.ThemeLibrary.All.Where(WebTheme.Readable))
+        {
+            Assert.True(ColorContrast.Contrast(palette.Primary, palette.Bg) >= WebTheme.MinContrast, palette.Name);
+        }
     }
 
     /// <summary>
@@ -903,13 +940,15 @@ public sealed partial class WebUiTests : IDisposable
     public void TheThemeKey_IsTheNameAndTheSheetsHash_NewWhenAColorChanges()
     {
         var blossom = UI.ThemeLibrary.All.Single(p => p.Name == "blossom");
-        string key = WebTheme.Key(blossom);
+        string key = WebTheme.Key(blossom, gradientRules: true);
         Assert.Matches("^blossom~[0-9a-f]{8}$", key);
-        Assert.Equal(key, WebTheme.Key(blossom));
+        Assert.Equal(key, WebTheme.Key(blossom, gradientRules: true));
+        Assert.NotEqual(key, WebTheme.Key(blossom, gradientRules: false));   // a flip of Gradient rules re-links the page's sheet (2026-12-26)
+        Assert.Equal(key, WebTheme.Key(blossom, gradientRules: true));
 
         var colors = blossom.Colors().ToArray();
         colors[0] = new Spectre.Console.Color(0x11, 0x22, 0x33);
-        string edited = WebTheme.Key(App.SettingsMenu.WithColors(blossom, colors));
+        string edited = WebTheme.Key(App.SettingsMenu.WithColors(blossom, colors), gradientRules: true);
         Assert.StartsWith("blossom~", edited, StringComparison.Ordinal);
         Assert.NotEqual(key, edited);
     }

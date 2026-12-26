@@ -560,7 +560,7 @@ placeFilter.addEventListener('input', drawPlaces);
 
 // ── The past items' sheet ────────────────────────────────────────────
 // What was bought before and is not on the list now, the PC's add page: a tap adds one again at its last quantity (the row leaves, the sheet
-// stays for the next), a two-tap 🗑️ forgets it. A filter over 8 rows, as the prompts sheet's.
+// stays for the next), a two-tap 🗑️ forgets it. A filter over 8 rows, as the 🗂️ sheet's.
 
 async function openPast() {
   if (!words) return;

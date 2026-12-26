@@ -34,7 +34,7 @@ public sealed record WebCommandVerdict(WebCommandKind Kind, string? Reason = nul
 
     public static readonly WebCommandVerdict List = new(WebCommandKind.List);
 
-    /// <summary>Bare <c>/prompts</c> from the page (later on 2026-10-15): the page's own saved prompts sheet; refused with its reason if it ever reached the PC.</summary>
+    /// <summary>Bare <c>/prompts</c> from the page (later on 2026-10-15): the 🗂️ sheet's Prompts tab; refused with its reason if it ever reached the PC.</summary>
     public static readonly WebCommandVerdict PromptsSheet = new(WebCommandKind.Page, WebUiText.OpensOnThePage) { Open = WebUiText.OpenPrompts };
 
     /// <summary>Bare <c>/favorites</c> and <c>attach</c> from the page (2026-11-29, G13): the page's own Favorites sheet.</summary>
@@ -46,7 +46,7 @@ public sealed record WebCommandVerdict(WebCommandKind Kind, string? Reason = nul
     /// <summary><c>/sessions here</c> from the page (2026-11-22, the review's #52): the Sessions tab with this folder's rows alone.</summary>
     public static readonly WebCommandVerdict SessionsTabHere = new(WebCommandKind.Page, WebUiText.OpensOnThePage) { Open = WebUiText.OpenSessionsHere };
 
-    /// <summary>Bare <c>/queue</c> from the page (2026-11-16, #42): the 📣 sheet's Queue tab (the 🗂️ sheet's until 2026-11-21).</summary>
+    /// <summary>Bare <c>/queue</c> from the page (2026-11-16, #42): the 🗂️ sheet's Queue tab (a 📣 sheet's from 2026-11-21 to 2026-12-26).</summary>
     public static readonly WebCommandVerdict QueueTab = new(WebCommandKind.Page, WebUiText.OpensOnThePage) { Open = WebUiText.OpenQueue };
 }
 
@@ -109,7 +109,7 @@ public static class WebCommands
         SlashCommand.Custom,   // 2026-10-30: the user's own commands, a message once expanded
         SlashCommand.Update,   // 2026-11-04, self-update: /update notes alone
         SlashCommand.BotChat,   // 2026-11-12, the user's ask: every form, the chat shown on the page (no webcam from the page)
-        SlashCommand.Queue,   // 2026-11-16 (#42): the bare word opens the 📣 sheet's Queue tab (the 🗂️ sheet's until 2026-11-21)
+        SlashCommand.Queue,   // 2026-11-16 (#42): the bare word opens the 🗂️ sheet's Queue tab (a 📣 sheet's from 2026-11-21 to 2026-12-26)
         SlashCommand.Session,   // 2026-11-16 (#40): its Sessions tab; a restore and a title run
     };
 

@@ -450,7 +450,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     /// <summary>Whether the pages wear the profile's theme (2026-10-15, <i>Web UI › Theme</i>, read per request); null: they do.</summary>
     public Func<bool>? ProfileTheme { get; set; }
 
-    public string ThemeCss() => WebTheme.Css(UI.Theme.Current, ProfileTheme?.Invoke() ?? true);
+    public string ThemeCss() => WebTheme.Css(UI.Theme.Current, ProfileTheme?.Invoke() ?? true, UI.Theme.RuleGradientOn);
 
     public string Manifest() => WebTheme.Manifest(UI.Theme.Current, ProfileTheme?.Invoke() ?? true);
 
@@ -1097,7 +1097,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
 
     public WebReply Stop(IPAddress? remote) => _stop(remote);
 
-    // ── The 📣 sheet's Queue tab (the 🗂️ sheet's until 2026-11-21) (2026-11-16, plan lucid-roaming-lantern #42): the screen's hooks, on Kestrel threads, never printing ──
+    // ── The 🗂️ sheet's Queue tab (a 📣 sheet's from 2026-11-21 to 2026-12-26) (2026-11-16, plan lucid-roaming-lantern #42): the screen's hooks, on Kestrel threads, never printing ──
 
     /// <summary>The Queue tab's view, built by the screen (its queue, the pages' lines, the modes); null: no queue.</summary>
     public Func<WebQueueView>? QueueNow { get; set; }

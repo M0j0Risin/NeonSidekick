@@ -6,19 +6,19 @@ using NeonSidekick.WebUi;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// The Queue tab in the browser (2026-11-16, plan lucid-roaming-lantern #42; the 📣 sheet's first tab since 2026-11-21, the user's ask, the 🗂️
-/// sheet's third until then): a fresh page's button reads ⏳ and opens on it, focus on its tab; the tabs read Queue, Prompts, History, Memory;
+/// The 🗂️ sheet's Queue tab in the browser (2026-11-16, plan lucid-roaming-lantern #42; a second sheet's first tab from 2026-11-21 until the two
+/// became one on 2026-12-26, the user's ask): the third of the six tabs, focus on its tab as it opens;
 /// both sides drawn, a chord's line without ✕; ✕ arms on the first tap and posts on the second; Send now and Resume only when offered; no bar
 /// action on it; a mode tap posts, its message kept in the note, and the re-read on the queue tag marks the new one; the ⏳ lines and bare
 /// <c>/queue</c> open the tab, or switch to it; Back and Esc close it; an open still reading never shows once sent away; a 304 keeps an armed ✕.
 /// </summary>
 public sealed partial class WebUiPageTests
 {
-    private const string QueueRows = "document.querySelectorAll('#prompts-list .manage-row')";
+    private const string QueueRows = "document.querySelectorAll('#manage-list .manage-row')";
 
-    private const string QueueRemoves = "document.querySelectorAll('#prompts-list .manage-remove')";
+    private const string QueueRemoves = "document.querySelectorAll('#manage-list .manage-remove')";
 
-    private const string OnQueue = "document.querySelector('#prompts .sheet-tab.on').dataset.tab === 'queue'";
+    private const string OnQueue = "document.querySelector('#manage .manage-tab.on').dataset.tab === 'queue'";
 
     private static WebQueueView QueueView(bool sendOffered = false, bool held = false, string mode = "automatic") =>
         new([new WebQueuePcLine(0, "at the pc", 2)], [new WebQueueLine(4, "from the phone", false), new WebQueueLine(5, App.BotChat.ResumeLine, true)],
@@ -31,36 +31,34 @@ public sealed partial class WebUiPageTests
         return await SignedInAsync("/", width);
     }
 
-    // The sheet on its Queue tab, through the button a fresh page shows ⏳ on, its rows drawn.
+    // The sheet on its Queue tab, as the ⏳ lines open it, its rows drawn.
     private static async Task OpenQueueAsync(HeadlessPage page)
     {
-        await page.EvalAsync("document.getElementById('prompts-button').click()");
-        await page.WaitAsync(SheetShown + " && " + OnQueue + " && " + QueueRows + ".length > 0", "the sheet on its Queue tab");
+        await page.WaitAsync("window.NeonManage !== undefined", "manage.js");
+        await page.EvalAsync("window.NeonManage.open('queue')");
+        await page.WaitAsync(ManageShown + " && " + OnQueue + " && " + QueueRows + ".length > 0", "the sheet on its Queue tab");
     }
 
     [WindowsFact]
-    public async Task TheQueueTab_IsTheFirst_DrawsBothSides_AndItsXTakesTwoTaps()
+    public async Task TheQueueTab_IsTheThird_DrawsBothSides_AndItsXTakesTwoTaps()
     {
         if (await QueuePageAsync(QueueView()) is not { } page)
         {
             return;
         }
 
-        Assert.Equal("queue,prompts,history,memory", await page.TextAsync("[...document.querySelectorAll('#prompts .sheet-tab')].map(t => t.dataset.tab).join()"));
-        Assert.Equal("sessions,files", await page.TextAsync("[...document.querySelectorAll('#manage .manage-tab')].map(t => t.dataset.tab).join()"));
-        await page.WaitAsync("document.getElementById('prompts-button').getAttribute('aria-label') === " + JsonSerializer.Serialize(WebUiText.PromptsButton), "the button's name");
-        Assert.Equal(WebUiText.QueueTab.Split(' ')[0], await page.TextAsync("document.getElementById('prompts-button').textContent"));   // ⏳ on a fresh page
-        Assert.Equal("polite", await page.TextAsync("document.getElementById('prompts-note').getAttribute('aria-live')"));   // its messages read out
+        Assert.Equal("sessions,files,queue,prompts,history,memory", await page.TextAsync("[...document.querySelectorAll('#manage .manage-tab')].map(t => t.dataset.tab).join()"));
+        Assert.Equal("polite", await page.TextAsync("document.getElementById('manage-note').getAttribute('aria-live')"));   // its messages read out
 
         await OpenQueueAsync(page);
         Assert.Equal("queue", await page.TextAsync("document.activeElement.dataset.tab"));   // focus on the tab, never a ✕ an Enter would arm
-        Assert.True((await page.EvalAsync("document.getElementById('prompts-action').classList.contains('hidden') && document.getElementById('prompts-filter').classList.contains('hidden')")).GetBoolean());
-        Assert.Equal("at the pc|from the phone|" + App.BotChat.ResumeLine, await page.TextAsync("[...document.querySelectorAll('#prompts-list .manage-text')].map(t => t.textContent).join('|')"));
-        Assert.Equal("🖼️ 2", await page.TextAsync("document.querySelector('#prompts-list .manage-pictures').textContent"));
+        Assert.True((await page.EvalAsync("document.getElementById('manage-action').classList.contains('hidden') && document.getElementById('manage-filter').classList.contains('hidden')")).GetBoolean());
+        Assert.Equal("at the pc|from the phone|" + App.BotChat.ResumeLine, await page.TextAsync("[...document.querySelectorAll('#manage-list .manage-text')].map(t => t.textContent).join('|')"));
+        Assert.Equal("🖼️ 2", await page.TextAsync("document.querySelector('#manage-list .manage-pictures').textContent"));
         // Each row keeps its 44 px (2026-11-20, the list's rows no longer shrink: flex none).
         Assert.True((await page.EvalAsync("Math.min(...[..." + QueueRows + "].map(r => r.getBoundingClientRect().height))")).GetDouble() >= 44);
         Assert.Equal(2, (await page.EvalAsync(QueueRemoves + ".length")).GetInt32());   // none on the chord's line
-        Assert.True((await page.EvalAsync("document.querySelector('#prompts-list .manage-row.chord') !== null")).GetBoolean());
+        Assert.True((await page.EvalAsync("document.querySelector('#manage-list .manage-row.chord') !== null")).GetBoolean());
         Assert.True((await page.EvalAsync("document.querySelector('.manage-send') === null && document.querySelector('.manage-resume') === null")).GetBoolean());
 
         await page.EvalAsync(QueueRemoves + "[1].click()");
@@ -72,10 +70,9 @@ public sealed partial class WebUiPageTests
         await page.EvalAsync(QueueRemoves + "[0].click(); " + QueueRemoves + "[0].click()");
         await UntilAsync(() => _backend.QueueActions.Contains("remove 0 at the pc"), "the PC line's remove");
 
-        // On to Prompts: the bar's action back, the button its glyph.
+        // On to Prompts: the bar's action back.
         await ClickTabAsync(page, "prompts");
-        await page.WaitAsync("!document.getElementById('prompts-action').classList.contains('hidden') && document.getElementById('prompts-button').textContent === "
-            + JsonSerializer.Serialize(WebUiText.PromptsTab.Split(' ')[0]), "the action back on Prompts");
+        await page.WaitAsync("!document.getElementById('manage-action').classList.contains('hidden')", "the action back on Prompts");
     }
 
     [WindowsFact]
@@ -101,7 +98,7 @@ public sealed partial class WebUiPageTests
         _backend.QueueView = QueueView(sendOffered: true, held: true, mode: "manual");
         Publish("state", Json(State() with { QueueTag = "moved" }));
         await page.WaitAsync(Pressed + " === 'manual'", "manual marked after the re-read");
-        Assert.Equal("Queue mode: manual", await page.TextAsync("document.getElementById('prompts-note').textContent"));   // the redraws left it
+        Assert.Equal("Queue mode: manual", await page.TextAsync("document.getElementById('manage-note').textContent"));   // the redraws left it
     }
 
     [WindowsFact]
@@ -115,19 +112,19 @@ public sealed partial class WebUiPageTests
 
         await page.WaitAsync("!document.getElementById('queued').classList.contains('hidden')", "the ⏳ line");
         await page.EvalAsync("document.getElementById('queued').click()");
-        await page.WaitAsync(SheetShown + " && " + OnQueue + " && history.state && history.state.prompts", "the Queue tab by a tap");
+        await page.WaitAsync(ManageShown + " && " + OnQueue + " && history.state && history.state.manage", "the Queue tab by a tap");
         await page.EvalAsync("history.back()");
-        await page.WaitAsync(SheetHidden + " && history.state === null", "Back: the page's own entry");
+        await page.WaitAsync(ManageHidden + " && history.state === null", "Back: the page's own entry");
 
         await KeyAsync(page, "Enter", "document.getElementById('queued')");
-        await page.WaitAsync(SheetShown + " && " + OnQueue, "the Queue tab by Enter");
+        await page.WaitAsync(ManageShown + " && " + OnQueue, "the Queue tab by Enter");
         await KeyAsync(page, "Escape", "document.body");
-        await page.WaitAsync(SheetHidden + " && history.state === null", "Esc closes it and its entry");
+        await page.WaitAsync(ManageHidden + " && history.state === null", "Esc closes it and its entry");
 
         // Open on another tab: a tap on the ⏳ lines switches to Queue, the entry kept.
         await OpenSheetAsync(page);
         await page.EvalAsync("document.getElementById('queued').click()");
-        await page.WaitAsync(SheetShown + " && " + OnQueue + " && " + QueueRows + ".length > 0 && history.state.prompts === true", "switched to Queue");
+        await page.WaitAsync(ManageShown + " && " + OnQueue + " && " + QueueRows + ".length > 0 && history.state.manage === true", "switched to Queue");
     }
 
     [WindowsFact]
@@ -139,15 +136,16 @@ public sealed partial class WebUiPageTests
             return;
         }
 
-        await page.EvalAsync("setSheetTab('memory')");   // whatever tab was last
+        await OpenSheetAsync(page);   // whatever tab was last
+        await page.EvalAsync("window.NeonManage.close(false)");
+        await page.WaitAsync(ManageHidden + " && history.state === null", "closed on Prompts");
         await page.EvalAsync("document.getElementById('draft').value = '/queue'");
         await page.EvalAsync("document.getElementById('send').click()");
-        await page.WaitAsync(SheetShown + " && " + OnQueue + " && " + QueueRows + ".length > 0", "bare /queue on the Queue tab");
-        Assert.True((await page.EvalAsync(ManageHidden)).GetBoolean());
+        await page.WaitAsync(ManageShown + " && " + OnQueue + " && " + QueueRows + ".length > 0", "bare /queue on the Queue tab");
     }
 
     /// <summary>
-    /// An open still reading counts as open (the 🗂️ sheet's #132, the 📣 sheet's since 2026-11-21): sent away by Esc, a question or a tap on
+    /// An open still reading counts as open (the 🗂️ sheet's #132): sent away by Esc, a question or a tap on
     /// the transcript before its read answers, it never shows and leaves no history entry.
     /// </summary>
     [WindowsTheory]
@@ -161,10 +159,10 @@ public sealed partial class WebUiPageTests
             return;
         }
 
-        await page.WaitAsync("typeof openPrompts === 'function'", "chat.js");
+        await page.WaitAsync("window.NeonManage !== undefined", "manage.js");
         await page.EvalAsync("(() => { const real = Neon.get; window.__release = null; Neon.get = (p, e) => new Promise(r => { window.__release = () => real(p, e).then(r); }); })()");
-        await page.EvalAsync("setTimeout(() => document.getElementById('prompts-button').click(), 0)");   // its promise waits on the held read
-        await page.WaitAsync("window.__release !== null && promptsOpenOrOpening() && " + SheetHidden, "open while it reads, not shown");
+        await page.EvalAsync("setTimeout(() => document.getElementById('manage-button').click(), 0)");   // its promise waits on the held read
+        await page.WaitAsync("window.__release !== null && manageOpen() && " + ManageHidden, "open while it reads, not shown");
         switch (how)
         {
             case "esc":
@@ -172,7 +170,7 @@ public sealed partial class WebUiPageTests
                 break;
             case "ask":
                 PublishAsks(new WebAskView("a2", "yesno", "Allow?", null, null, null, [new WebChoice("y", "Yes"), new WebChoice("n", "No")], null, null, null));
-                await page.WaitAsync("!promptsOpenOrOpening()", "the question called it off");
+                await page.WaitAsync("!manageOpen()", "the question called it off");
                 break;
             default:
                 await page.EvalAsync("document.querySelector('main').click()");
@@ -180,9 +178,9 @@ public sealed partial class WebUiPageTests
         }
 
         await page.EvalAsync("window.__release(); window.__released = true");
-        await page.WaitAsync("window.__released === true && !promptsOpenOrOpening()", "called off");
+        await page.WaitAsync("window.__released === true && !manageOpen()", "called off");
         await Task.Delay(300);
-        Assert.True((await page.EvalAsync(SheetHidden + " && (history.state === null || !history.state.prompts)")).GetBoolean(), "it never showed");
+        Assert.True((await page.EvalAsync(ManageHidden + " && (history.state === null || !history.state.manage)")).GetBoolean(), "it never showed");
     }
 
     /// <summary>A re-read the PC answers with a 304 draws nothing (the review's #91): an armed ✕ stays armed through the feed's reset.</summary>
@@ -203,9 +201,9 @@ public sealed partial class WebUiPageTests
         Assert.True((await page.EvalAsync(QueueRemoves + "[0].classList.contains('armed')")).GetBoolean(), "still armed");
     }
 
-    private const string ModeGroup = "document.querySelector('#prompts-list .manage-choices[data-field=\"mode\"]')";
+    private const string ModeGroup = "document.querySelector('#manage-list .manage-choices[data-field=\"mode\"]')";
 
-    private const string CancelGroup = "document.querySelector('#prompts-list .manage-choices[data-field=\"cancel\"]')";
+    private const string CancelGroup = "document.querySelector('#manage-list .manage-choices[data-field=\"cancel\"]')";
 
     /// <summary>
     /// The two modes as radio groups (2026-11-21, the user's ask): named by their labels, each choice a radio with the checked one alone in the
@@ -269,17 +267,17 @@ public sealed partial class WebUiPageTests
         }
 
         await OpenQueueAsync(page);
-        const string Shadows = "[...document.querySelectorAll('#prompts-list .manage-choice')].map(b => getComputedStyle(b).boxShadow)";
+        const string Shadows = "[...document.querySelectorAll('#manage-list .manage-choice')].map(b => getComputedStyle(b).boxShadow)";
         Assert.Equal(2, (await page.EvalAsync(Shadows + ".filter(s => s && s !== 'none').length")).GetInt32());   // one ring a group
-        Assert.True((await page.EvalAsync("[...document.querySelectorAll('#prompts-list .manage-choice.on')].every(b => getComputedStyle(b).boxShadow !== 'none' && getComputedStyle(b).borderColor !== getComputedStyle(document.querySelector('#prompts-list .manage-choice:not(.on)')).borderColor)")).GetBoolean());
+        Assert.True((await page.EvalAsync("[...document.querySelectorAll('#manage-list .manage-choice.on')].every(b => getComputedStyle(b).boxShadow !== 'none' && getComputedStyle(b).borderColor !== getComputedStyle(document.querySelector('#manage-list .manage-choice:not(.on)')).borderColor)")).GetBoolean());
 
         string lines = await page.TextAsync("(() => { const a = [..." + ModeGroup + ".querySelectorAll('.manage-choice')].map(b => b.getBoundingClientRect()); const c = [..." + CancelGroup + ".querySelectorAll('.manage-choice')].map(b => b.getBoundingClientRect());"
             + " return a.map((r, i) => Math.abs(r.left - c[i].left) < 1 && Math.abs(r.width - c[i].width) < 1).join(); })()");
         Assert.Equal("true,true,true", lines);
-        Assert.True((await page.EvalAsync("Math.min(...[...document.querySelectorAll('#prompts-list .manage-choice')].map(b => b.getBoundingClientRect().height))")).GetDouble() >= 44);
-        Assert.True((await page.EvalAsync("(() => { const list = document.getElementById('prompts-list'); return list.scrollWidth <= list.clientWidth && document.documentElement.scrollWidth <= innerWidth; })()")).GetBoolean(), "no row wider than the list");
+        Assert.True((await page.EvalAsync("Math.min(...[...document.querySelectorAll('#manage-list .manage-choice')].map(b => b.getBoundingClientRect().height))")).GetDouble() >= 44);
+        Assert.True((await page.EvalAsync("(() => { const list = document.getElementById('manage-list'); return list.scrollWidth <= list.clientWidth && document.documentElement.scrollWidth <= innerWidth; })()")).GetBoolean(), "no row wider than the list");
         // Every choice's word whole, just over the narrow line too (a review, 2026-11-21: "automatic" cut below ~486 px).
-        Assert.Equal("", await page.TextAsync("[...document.querySelectorAll('#prompts-list .manage-choice-name')].filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.textContent).join()"));
+        Assert.Equal("", await page.TextAsync("[...document.querySelectorAll('#manage-list .manage-choice-name')].filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.textContent).join()"));
         if (width <= 520)
         {
             // The label on a row of its own, over its buttons.
@@ -297,11 +295,12 @@ public sealed partial class WebUiPageTests
             return;
         }
 
-        await page.EvalAsync("document.getElementById('prompts-button').click()");
-        await page.WaitAsync(SheetShown + " && " + OnQueue, "the sheet on Queue");
-        Assert.Equal(WebUiText.ManageReadFailed, await page.TextAsync("document.getElementById('prompts-note').textContent"));
+        await page.WaitAsync("window.NeonManage !== undefined", "manage.js");
+        await page.EvalAsync("window.NeonManage.open('queue')");
+        await page.WaitAsync(ManageShown + " && " + OnQueue, "the sheet on Queue");
+        Assert.Equal(WebUiText.ManageReadFailed, await page.TextAsync("document.getElementById('manage-note').textContent"));
         await ClickTabAsync(page, "prompts");
-        await page.WaitAsync(Rows + ".length === 1 && document.getElementById('prompts-note').textContent === ''", "Prompts read, the note cleared");
+        await page.WaitAsync(Rows + ".length === 1 && document.getElementById('manage-note').textContent === ''", "Prompts read, the note cleared");
     }
 
     // ── Races (the ctx-reset review, 2026-11-21) ──
@@ -316,7 +315,7 @@ public sealed partial class WebUiPageTests
         + " const got = real(p, e).then(r => { if (p === '/api/queue') window.__statuses.push(r.status); return r; });"
         + " if (window.__hold === p) { window.__hold = null; return new Promise(r => { window.__release = () => got.then(r); }); } return got; }; })()";
 
-    private const string NoteSays = "document.getElementById('prompts-note').textContent === ";
+    private const string NoteSays = "document.getElementById('manage-note').textContent === ";
 
     /// <summary>
     /// A switch to Queue superseded by a state push whose own read fails (#8): the tab is drawn empty, saying why, never with the Prompts
@@ -367,7 +366,7 @@ public sealed partial class WebUiPageTests
 
         // The tag moved while Prompts showed, then a push with it unchanged mid-switch: one read (the tag held was the last Queue draw's).
         Publish("state", Json(State() with { QueueTag = "t2" }));
-        await page.WaitAsync("queueTagNow() === 't2'", "the tag moved on Prompts");
+        await page.WaitAsync("state.queueTag === 't2'", "the tag moved on Prompts");
         await page.EvalAsync("window.__hold = '/api/queue'");
         await ClickTabAsync(page, "queue");
         await page.WaitAsync("window.__release !== null", "held");
@@ -407,15 +406,15 @@ public sealed partial class WebUiPageTests
         Publish("state", Json(State() with { QueueTag = "moved" }));
         await page.WaitAsync("window.__release !== null && window.__statuses.length === 1 && window.__statuses[0] === 200", "the refresh read the stale view, held");
         await KeyAsync(page, "Escape", "document.body");
-        await page.WaitAsync(SheetHidden, "closed");
+        await page.WaitAsync(ManageHidden, "closed");
 
         _backend.QueueView = new WebQueueView([new WebQueuePcLine(0, "the new one", 0)], [], "automatic", "empty", false, false, QueueMode.Names, QueueCancelMode.Names);
-        await page.EvalAsync("document.getElementById('prompts-button').click()");
-        await page.WaitAsync(SheetShown + " && " + OnQueue + " && [...document.querySelectorAll('#prompts-list .manage-text')].map(t => t.textContent).join('|') === 'the new one'", "the new view");
+        await page.EvalAsync("document.getElementById('manage-button').click()");
+        await page.WaitAsync(ManageShown + " && " + OnQueue + " && [...document.querySelectorAll('#manage-list .manage-text')].map(t => t.textContent).join('|') === 'the new one'", "the new view");
         await page.EvalAsync("window.__release(); window.__released = true");
         await page.WaitAsync("window.__released === true", "released");
         await Task.Delay(300);
-        Assert.Equal("the new one", await page.TextAsync("[...document.querySelectorAll('#prompts-list .manage-text')].map(t => t.textContent).join('|')"));
+        Assert.Equal("the new one", await page.TextAsync("[...document.querySelectorAll('#manage-list .manage-text')].map(t => t.textContent).join('|')"));
     }
 
     /// <summary>A ✕'s answer that lands after a switch to another tab (#9): said on the page's line, not on that tab's note.</summary>
@@ -437,7 +436,7 @@ public sealed partial class WebUiPageTests
         _backend.QueueReply = new WebReply(WebOutcome.Ok, "Taken back.");
         await page.EvalAsync("window.__held.forEach(f => f())");
         await page.WaitAsync("document.getElementById('message').textContent === 'Taken back.'", "said on the page's line");
-        Assert.Equal("", await page.TextAsync("document.getElementById('prompts-note').textContent"));
+        Assert.Equal("", await page.TextAsync("document.getElementById('manage-note').textContent"));
         Assert.Equal(1, (await page.EvalAsync(Rows + ".length")).GetInt32());   // the refresh never drew Queue over it
     }
 
@@ -458,12 +457,12 @@ public sealed partial class WebUiPageTests
             "automatic", "empty", false, false, QueueMode.Names, QueueCancelMode.Names);
         await page.EvalAsync(QueueRemoves + "[0].focus(); " + QueueRemoves + "[0].click(); " + QueueRemoves + "[0].click()");
         await UntilAsync(() => _backend.QueueActions.Contains("remove 0 at the pc"), "the PC line's remove");
-        await page.WaitAsync("[...document.querySelectorAll('#prompts-list .manage-text')].length === 2 && document.activeElement.classList.contains('manage-remove')", "focus on the ✕ left");
+        await page.WaitAsync("[...document.querySelectorAll('#manage-list .manage-text')].length === 2 && document.activeElement.classList.contains('manage-remove')", "focus on the ✕ left");
 
         await page.EvalAsync(ModeGroup + ".querySelector('[data-name=\"automatic\"]').focus({ preventScroll: true })");
         _backend.QueueView = new WebQueueView([], [new WebQueueLine(4, "from the phone", false)], "automatic", "empty", false, false, QueueMode.Names, QueueCancelMode.Names);
         Publish("state", Json(State() with { QueueTag = "moved" }));
-        await page.WaitAsync("[...document.querySelectorAll('#prompts-list .manage-text')].length === 1", "the push's redraw");
+        await page.WaitAsync("[...document.querySelectorAll('#manage-list .manage-text')].length === 1", "the push's redraw");
         Assert.Equal("automatic", await page.TextAsync(ModeGroup + ".contains(document.activeElement) && document.activeElement.dataset.name"));
 
         await page.EvalAsync("(() => { const real = window.fetch; window.fetch = (u, o) => String(u).includes('/api/queue/mode') ? Promise.resolve(new Response('', { status: 500 })) : real(u, o); })()");
@@ -472,30 +471,65 @@ public sealed partial class WebUiPageTests
         Assert.Equal("automatic", await page.TextAsync(ModeGroup + ".contains(document.activeElement) && document.activeElement.dataset.name"));
     }
 
-    /// <summary>An open called off, or one whose read fails, leaves the remembered tab and the button's glyph (#21).</summary>
+    /// <summary>
+    /// An open called off leaves the remembered tab (#21); one whose read fails opens all the same, saying why, and is remembered (2026-12-26:
+    /// Prompts, History and Memory did nothing until then, the other three opened).
+    /// </summary>
     [WindowsFact]
-    public async Task AnOpenCalledOffOrFailed_LeavesTheRememberedTab()
+    public async Task AnOpenCalledOff_LeavesTheRememberedTab_AndAFailedOne_OpensSayingWhy()
     {
         if (await QueuePageAsync(QueueView()) is not { } page)
         {
             return;
         }
 
-        await page.WaitAsync("typeof openPrompts === 'function'", "chat.js");
-        string glyph = await page.TextAsync("document.getElementById('prompts-button').textContent");
-        await page.EvalAsync(ReadsWrapped);
-        await page.EvalAsync("window.__hold = '/api/memory'; setTimeout(() => openPrompts('memory'), 0)");
-        await page.WaitAsync("window.__release !== null && promptsOpenOrOpening()", "opening on Memory");
+        const string Kept = "sessionStorage.getItem('neon.manageTab')";
+        await OpenQueueAsync(page);
         await KeyAsync(page, "Escape", "document.body");
-        await page.WaitAsync("!promptsOpenOrOpening()", "called off");
+        await page.WaitAsync(ManageHidden + " && " + Kept + " === 'queue'", "closed, Queue remembered");
+        await page.EvalAsync(ReadsWrapped);
+        await page.EvalAsync("window.__hold = '/api/memory'; setTimeout(() => window.NeonManage.open('memory'), 0)");
+        await page.WaitAsync("window.__release !== null && manageOpen()", "opening on Memory");
+        await KeyAsync(page, "Escape", "document.body");
+        await page.WaitAsync("!manageOpen()", "called off");
         await page.EvalAsync("window.__release()");
         await Task.Delay(300);
-        Assert.Equal("queue", await page.TextAsync("sheetTab"));
-        Assert.Equal(glyph, await page.TextAsync("document.getElementById('prompts-button').textContent"));
+        Assert.Equal("queue", await page.TextAsync(Kept));
 
-        await page.EvalAsync("window.__fail = '/api/history'; openPrompts('history')");
-        await Task.Delay(300);
-        Assert.True((await page.EvalAsync(SheetHidden + " && sheetTab === 'queue'")).GetBoolean());
-        Assert.Equal(glyph, await page.TextAsync("document.getElementById('prompts-button').textContent"));
+        await page.EvalAsync("window.__fail = '/api/history'; window.NeonManage.open('history')");
+        await page.WaitAsync(ManageShown + " && document.querySelector('#manage .manage-tab.on').dataset.tab === 'history' && " + NoteSays + JsonSerializer.Serialize(WebUiText.ManageReadFailed),
+            "open on History, saying why");
+        Assert.Equal("history", await page.TextAsync(Kept));
+        Assert.Equal(0, (await page.EvalAsync("document.getElementById('manage-list').childElementCount")).GetInt32());
+    }
+
+    /// <summary>
+    /// A re-read that fails keeps the rows it had and says why (2026-12-26), on each tab that re-reads on its own; the next that lands takes the
+    /// sentence away.
+    /// </summary>
+    [WindowsTheory]
+    [InlineData("queue", "/api/queue", ".manage-row")]
+    [InlineData("sessions", "/api/sessions", ".session-row")]
+    [InlineData("files", "/api/files", ".file-row")]
+    public async Task AFailedReRead_KeepsTheRows_SayingWhy(string tab, string path, string row)
+    {
+        _backend.SessionsFor = _ => SessionsView(rows: [OlderRow]);
+        _backend.FilesView = new WebFilesView([FileRowOf("report.csv")]);
+        if (await QueuePageAsync(QueueView()) is not { } page)
+        {
+            return;
+        }
+
+        string rows = "document.querySelectorAll('#manage-list " + row + "').length";
+        await page.WaitAsync("window.NeonManage !== undefined", "manage.js");
+        await page.EvalAsync("window.NeonManage.open(" + JsonSerializer.Serialize(tab) + ")");
+        await page.WaitAsync(ManageShown + " && " + rows + " > 0", "the rows");
+        int before = (await page.EvalAsync(rows)).GetInt32();
+        await page.EvalAsync(ReadsWrapped);
+        await page.EvalAsync("window.__fail = " + JsonSerializer.Serialize(path) + "; reset()");
+        await page.WaitAsync(NoteSays + JsonSerializer.Serialize(WebUiText.ManageReadFailed), "the failure said");
+        Assert.Equal(before, (await page.EvalAsync(rows)).GetInt32());
+        await page.EvalAsync("window.__fail = null; reset()");
+        await page.WaitAsync(NoteSays + "'' && " + rows + " === " + before.ToString(System.Globalization.CultureInfo.InvariantCulture), "read again, the sentence gone");
     }
 }

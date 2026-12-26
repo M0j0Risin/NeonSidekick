@@ -122,6 +122,27 @@ public sealed partial class WebUiPageTests
     }
 
     /// <summary>
+    /// A tab switched to right after typing in the filter (2026-12-26): the search still waiting to go never does, so it can't drop the new tab's
+    /// read and leave the old rows under its name.
+    /// </summary>
+    [WindowsFact]
+    public async Task ATabSwitch_RightAfterTyping_CancelsTheSearch_AndDrawsTheNewTab()
+    {
+        _backend.PromptList.Add("one");
+        if (await SessionsPageAsync(_ => SessionsView(rows: [OlderRow])) is not { } page)
+        {
+            return;
+        }
+
+        // The Prompts read answers only after the search's 300 ms would have passed.
+        await page.EvalAsync("(() => { const real = Neon.get; Neon.get = (p, e) => p === '/api/prompts' ? new Promise(r => setTimeout(() => real(p, e).then(r), 600)) : real(p, e); })()");
+        await page.EvalAsync("(() => { const f = document.getElementById('manage-filter'); f.value = 'trip'; f.dispatchEvent(new Event('input')); document.querySelector('.manage-tab[data-tab=\"prompts\"]').click(); })()");
+        await page.WaitAsync("document.querySelectorAll('#manage-list .prompt-row').length === 1 && " + SessionRows + ".length === 0", "the prompts");
+        Assert.DoesNotContain("trip", _backend.SessionQueries);
+        Assert.Equal("", await page.TextAsync("document.getElementById('manage-filter').value"));
+    }
+
+    /// <summary>
     /// A long list's rows keep their height and the list scrolls (2026-11-20, the user's screenshot: with dozens of sessions each title
     /// showed a sliver of its glyphs, the flex column shrinking every row to its 44 px floor). Thirty rows on the phone's 800 px high page
     /// (40vh: 320 px), then thirty hits with their snippets: no title or snippet is cut top or bottom, and the list overflows instead.

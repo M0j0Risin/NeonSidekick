@@ -7,8 +7,8 @@ using NeonSidekick.WebUi;
 namespace NeonSidekick.App;
 
 // ── The Web UI's sheet: prompts, memories and the message history (2026-10-16, the user's ask) ──
-// The page's 📣 sheet has three tabs: the saved prompts (save the draft, delete one), the memories (the same) and the message history (↑/↓
-// on the page walk it too, and a clear all). Every hook here runs on a Kestrel thread against state that is safe there — the prompts'
+// Three tabs of the page's 🗂️ sheet (a sheet of their own until 2026-12-26): the saved prompts (save the draft, delete one), the memories (the
+// same) and the message history (↑/↓ on the page walk it too, and a clear all). Every hook here runs on a Kestrel thread against state that is safe there — the prompts'
 // static lock, the memory store's own lock, the history's lock in InputLine, the session store's — and never writes the transcript: the
 // PC hears of a change on its hint row (FlashPc), and a cleared history's line is queued for the screen's task (_webUi.Notice).
 

@@ -67,7 +67,8 @@ let chatLoad = Neon.id();
 // The shared helpers (common.js, 2026-10-15): the element maker, the post, the sentence under the composer with its buttons.
 const { el, post } = Neon;
 const say = text => Neon.say(text);
-// The 🗂️ sheet (2026-11-16, manage.js, loaded after this script): reached through its hooks alone, at call time.
+// The 🗂️ sheet (2026-11-16, manage.js, loaded after this script; the prompts, history, memory and queue tabs too since 2026-12-26): reached
+// through its hooks alone, at call time.
 const manage = () => window.NeonManage || null;
 const manageOpen = () => !!(manage() && manage().isOpen());   // open or still reading (the review's #132)
 const manageShown = () => !!(manage() && (manage().isShown ? manage().isShown() : manage().isOpen()));   // on the screen, with its history entry
@@ -378,7 +379,6 @@ function reset() {
   entryQueue.length = 0;
   if (shown && !shown.fromStrip) closeOverlay();
   if (manage()) manage().reset();   // an open 🗂️ tab is the new conversation's
-  if (promptsOpen && sheetTab === 'queue') queueRefresh();   // and an open Queue tab
   floatSoon();
 }
 
@@ -527,7 +527,7 @@ function openOverlayOn(list, id, fromStrip) {
   shown = { list, at, fromStrip };
   showPicture();
   overlayEl.classList.remove('hidden');
-  if (!wasOpen) history.pushState({ overlay: true, drawer: drawerOpen, prompts: promptsOpen, manage: manageShown() }, '');
+  if (!wasOpen) history.pushState({ overlay: true, drawer: drawerOpen, manage: manageShown() }, '');
   floatSoon();
 }
 
@@ -890,15 +890,15 @@ overlayImg.addEventListener('error', () => {
 });
 
 // Back, and every close that goes through the history: the page set to what the entry says it holds (later on 2026-10-15). An entry whose
-// panel went meanwhile (a new chat, a question arriving, the strip gone) is stepped over, so the next Back leaves the page as it should.
+// panel went meanwhile (a new chat, a question arriving, the strip gone) is stepped over, so the next Back leaves the page as it should;
+// so is a {prompts} entry, the second sheet's that a page left before 2026-12-26.
 window.addEventListener('popstate', settleHistory);
 function settleHistory() {
   const st = history.state || {};
   if (!st.overlay && shown) hideOverlay();
   if (!st.drawer && drawerOpen) hideDrawer();
-  if (!st.prompts && promptsOpenOrOpening()) hidePrompts(false);
   if (!st.manage && manageOpen()) manage().hide(true);
-  if (!shown && (st.overlay || (st.drawer && !drawerOpen) || (st.prompts && !promptsOpen) || (st.manage && !manageOpen()))) history.back();
+  if (!shown && (st.overlay || (st.drawer && !drawerOpen) || st.prompts || (st.manage && !manageOpen()))) history.back();
 }
 overlayClose.addEventListener('click', closeOverlay);
 overlayPrev.addEventListener('click', ev => { ev.stopPropagation(); step(-1); });
@@ -982,16 +982,16 @@ function applyState(s) {
   queuedEl.replaceChildren();
   for (const line of s.queued || []) queuedEl.appendChild(el('div', null, '⏳ ' + line.replace(/\s+/g, ' ')));
   queuedEl.classList.toggle('hidden', !(s.queued || []).length);
-  if (manage()) manage().state(s);   // an open Files or Sessions tab re-reads when its tag moved
-  if (promptsOpen && sheetTab === 'queue' && s && s.queueTag !== queueTag) { queueTag = s.queueTag; queueRefresh(); }   // and the Queue tab
+  if (manage()) manage().state();   // an open Sessions, Files or Queue tab re-reads when its tag moved
   paintVoice();   // 🎤 as the PC's voice stands (2026-11-13)
   updateTitle();
 }
 
 // ── The status row (2026-10-15) ───────────────────────────────────────
-// The PC's spinner as its busy row shows it (the turn's stage, a fun verb, a tool, a model's load) with its clocks, and the usage on the right.
-// The app sends the elapsed times when the label changes; the page runs the clocks from there. A narrow phone drops the token count, then the
-// speed. A tap on the usage opens the full /usage figures, on the page alone.
+// The PC's spinner as its busy row shows it (the turn's stage, a fun verb, a tool, a model's load) with its clocks; hidden while there is nothing
+// to show. The app sends the elapsed times when the label changes; the page runs the clocks from there. The usage is on the draft's bar since
+// 2026-12-26 (the user's pick, the pane like the terminal's), fitted by measuring: a narrow bar drops the speed, then the percent, and keeps the
+// tokens (until then the row's right end, a narrow phone keeping the percent). A tap on it opens the full /usage figures, on the page alone.
 
 const statusEl = document.getElementById('status');
 const spinEl = statusEl.querySelector('.spin');
@@ -1006,8 +1006,6 @@ const loopEl = document.getElementById('loop');
 const usageCard = document.getElementById('usage-card');
 const Frames = ['⠋', '⠙', '⠸', '⠴', '⠧', '⠇', '⠏'];   // the PC's (Theme.SpinnerFrames)
 const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-const narrow = window.matchMedia('(max-width: 420px)');
-const tiny = window.matchMedia('(max-width: 340px)');
 let status = null;
 let started = 0;
 let stepStarted = null;
@@ -1034,14 +1032,24 @@ function applyStatus(s) {
   usageChanged(status);
 }
 
-function usageText(u) {
-  if (!u) return '';
-  const parts = [];
-  if (u.tokens && !(narrow.matches && u.percent)) parts.push(u.tokens);
-  if (u.percent) parts.push(u.percent);
-  if (u.speed && !tiny.matches) parts.push(u.speed);
-  return parts.join(' · ');
+// The usage's figures, whole first, then without the speed, then the tokens alone (the percent when there are none).
+function usageForms(u) {
+  if (!u) return [];
+  const join = parts => parts.filter(x => x).join(' · ');
+  return [...new Set([join([u.tokens, u.percent, u.speed]), join([u.tokens, u.percent]), u.tokens || u.percent || ''])].filter(x => x);
 }
+
+// The longest form the bar has room for; the last one ends in an ellipsis when even it doesn't fit.
+let usageForm = [];
+function fitUsage() {
+  for (const text of usageForm) {
+    usageBtn.textContent = text;
+    if (usageBtn.scrollWidth <= usageBtn.clientWidth) return;
+  }
+}
+
+// Again when its room changes: the window, or 🎤, ■, 📎 coming or going.
+if ('ResizeObserver' in window) new ResizeObserver(fitUsage).observe(usageBtn.parentElement);
 
 resumeBtn.addEventListener('click', async () => {
   resumeBtn.disabled = true;
@@ -1115,10 +1123,14 @@ function drawStatus() {
       clockEl.textContent = '';
     }
   }
-  const usage = usageText(status && status.usage);
-  usageBtn.textContent = usage;
-  usageBtn.classList.toggle('hidden', !usage);
-  statusEl.classList.toggle('hidden', !spinning && !usage && !learning && !loop && !resumable);
+  // Fitted only when the figures change: this runs ten times a second while the spinner turns.
+  const usage = usageForms(status && status.usage);
+  if (usage.join('\n') !== usageForm.join('\n')) {
+    usageForm = usage;
+    usageBtn.classList.toggle('hidden', !usage.length);
+    if (usage.length) fitUsage(); else usageBtn.textContent = '';
+  }
+  statusEl.classList.toggle('hidden', !spinning && !learning && !loop && !resumable);
   if (spinning && !spinTimer) {
     spinTimer = setInterval(() => { frame++; drawStatus(); }, 100);
   } else if (!spinning && spinTimer) {
@@ -1127,8 +1139,6 @@ function drawStatus() {
   }
 }
 
-narrow.addEventListener('change', drawStatus);
-tiny.addEventListener('change', drawStatus);
 
 // The usage card (2026-10-15; a meter and tiles since 2026-10-16, the user's ask: the lines in a text box read as amateurish): the PC pane's
 // own sections, the Context one as a meter (amber past 80%, red past 95%; the fill capped at full while the number says past 100 after a
@@ -1218,7 +1228,6 @@ async function toggleUsage() {
   if (!await readUsage()) return;
   document.getElementById('usage-close').textContent = words.close || 'Close';
   closeDrawer();   // one footer panel at a time
-  closePrompts(false);
   if (manage()) manage().close(false);
   usageCard.classList.remove('hidden');
   floatSoon();
@@ -1259,7 +1268,6 @@ function renderAsks(list) {
     // One footer panel at a time (later on 2026-10-15): the question the PC waits on closes the drawer. Under the overlay the drawer goes at
     // once (it can't be seen) and its entry is stepped over when the overlay closes, so the picture isn't pulled away.
     if (drawerOpen) { if (shown) hideDrawer(); else closeDrawer(); }
-    if (promptsOpenOrOpening()) { if (shown) hidePrompts(false); else closePrompts(false); }
     if (manageOpen()) { if (shown) manage().hide(false); else manage().close(false); }
     if (navigator.vibrate) {
       try { navigator.vibrate(200); } catch { /* not allowed */ }
@@ -2124,11 +2132,9 @@ async function sendText(text, opts) {
       grow();
     }
     say(r.message || (leftOut ? words.attachLeftOut : ''));   // an attachment let go meanwhile, or one that didn't upload
-    if (r.json && r.json.open === 'prompts') openPrompts('prompts');   // bare /prompts: the page's own sheet, on its Prompts tab
-    else if (r.json && r.json.open === 'favorites') openFavorites();   // bare /favorites and attach (2026-11-29): the Favorites sheet
-    else if (r.json && r.json.open === 'queue') openQueue();   // bare /queue: the same sheet's Queue tab (the 🗂️ sheet's until 2026-11-21)
+    if (r.json && r.json.open === 'favorites') openFavorites();   // bare /favorites and attach (2026-11-29): the Favorites sheet
     else if (r.json && r.json.open === 'sessionsHere' && manage()) manage().openHere();   // /sessions here: this folder's rows alone (the review's #52)
-    else if (r.json && r.json.open && manage() && manage().has(r.json.open)) manage().open(r.json.open);
+    else if (r.json && r.json.open && manage() && manage().has(r.json.open)) manage().open(r.json.open);   // bare /prompts, /queue, /sessions
     return;
   }
   // A refused command (later on 2026-10-14): the app's reason, and what it offers instead.
@@ -2138,660 +2144,9 @@ async function sendText(text, opts) {
   sayWith(r.message || 'That message did not go through.', actions);
 }
 
-// ── The sheet: saved prompts, memories, the message history (later on 2026-10-15; three tabs since 2026-10-16, the user's ask) ──
-// 📣 at the box's left, and bare /prompts sent from the page, open the sheet as a footer panel, on the tab used last (bare /prompts on Prompts);
-// the button shows that tab's glyph, 📣, 🕘 or 💾 (2026-10-17, the user's ask). Each tab is read from the app as it shows, in the order
-// Prompts, History, Memory (2026-10-17; Memory second until then). 📣 Prompts: a tap on a row sends the prompt at once, as typed (a command
-// meets the page's command rules; 2026-10-16, the user's ask), its ✎ puts it on the draft (ahead of what's there, with Undo; the tap's until
-// then, ➤ sending), its 🗑️ deletes it; ⇪ saves the draft as one. 🕘 History: the message history, newest first, a row and its ➤ as a
-// prompt's; clear all empties it. 💾 Memory: the profile's memories, a turned-off one marked, each with its 🗑️; ⇪ saves the draft as one
-// (in every Memory mode; the tab says when it's off). A 🗑️ or clear all is two taps, the
-// picture 🗑️'s way: the first arms it for 3 s, the second acts; Esc disarms first. ⇪ keeps the draft. One footer panel at a time: the sheet,
-// the drawer and the usage card replace each other — the sheet and the drawer swap their history entry (replaceState), never back-then-push,
-// whose late pop would take the new entry with it. A tab change keeps the entry. Esc, Back, ✕, a tap on the transcript or a question arriving
-// close it; a picture tapped under it opens the overlay over it.
-// ⏳ Queue first (2026-11-21, the user's ask: it moved here from the 🗂️ sheet, whose third tab it was since 2026-11-16, plan lucid-roaming-lantern
-// #42): the PC's waiting lines and the pages' own, a ✕ that takes one back in two taps (a page's line goes to the draft), ➤ Send now and Resume
-// only when they apply, and the two queue modes, the one in force marked. No filter and no bar action; its messages go to the sheet's note,
-// which its redraws leave alone. It re-reads when the state's queue tag moves, and a never-chosen sheet opens on it, the first tab, so the
-// button reads ⏳ until another is picked. The ⏳ lines under the transcript and bare /queue open it. An open still reading never shows once
-// it's sent away (Esc, Back, a question, a tap on the transcript; the 🗂️ sheet's #132).
+// The ⏳ lines under the transcript open the 🗂️ sheet's Queue tab, by a tap or by Enter or Space.
+function openQueue() { if (manage()) manage().open('queue'); }
 
-const promptsBtn = document.getElementById('prompts-button');
-const promptsEl = document.getElementById('prompts');
-const promptsTabs = [...document.querySelectorAll('#prompts .sheet-tab')];
-const promptsAction = document.getElementById('prompts-action');
-const promptsClose = document.getElementById('prompts-close');
-const promptsNote = document.getElementById('prompts-note');
-const promptsFilter = document.getElementById('prompts-filter');
-const promptsList = document.getElementById('prompts-list');
-const SheetTabs = ['queue', 'prompts', 'history', 'memory'];   // index.html's order: ←/→ step through this and focus promptsTabs at the same index
-let promptsOpen = false;
-let promptsOpening = false;
-let promptsOpenSerial = 0;   // bumped when an open still reading is sent away: it never shows (the 🗂️ sheet's #132)
-let sheetTab = 'queue';   // the first tab until another is chosen (2026-11-21, the user's call)
-try { if (SheetTabs.includes(sessionStorage.getItem('neon.sheetTab'))) sheetTab = sessionStorage.getItem('neon.sheetTab'); } catch { /* private mode */ }
-let promptsActionNow = promptsAction;   // the bar's action button as it stands (each tab's is a fresh one)
-
-// A tab's label as the words give it ('📣 Prompts'), and its glyph alone, the label's first word.
-function tabLabel(tab) {
-  return { queue: words.queueTab || '⏳ Queue', prompts: words.promptsTab || '📣 Prompts', history: words.historyTab || '🕘 History', memory: words.memoryTab || '💾 Memory' }[tab];
-}
-
-function tabGlyph(tab) { return tabLabel(tab).split(' ')[0]; }
-
-// 📣 shows the glyph of the tab the sheet opens on (2026-10-17); its name stays the sheet's.
-function paintPromptsButton() { promptsBtn.textContent = tabGlyph(sheetTab); }
-
-// The tab chosen, remembered for this browser tab, and shown on the button.
-function setSheetTab(tab) {
-  sheetTab = tab;
-  try { sessionStorage.setItem('neon.sheetTab', tab); } catch { /* private mode */ }
-  paintPromptsButton();
-}
-
-paintPromptsButton();
-
-function showPrompts(on) {
-  const was = nearBottom();
-  promptsOpen = on;
-  promptsEl.classList.toggle('hidden', !on);
-  // A close orphans every Queue read still in flight (a review, 2026-11-21): a quick reopen never meets an older read's rows.
-  if (!on) { Neon.disarm(); closeMemoryEditor(false); queueReading++; }
-  keepBottom(was);
-  floatSoon();
-}
-
-// A 🗑️ or clear all: two taps (Neon.armTwice, common.js since later on 2026-10-16, shared with the Video tab's saved list).
-function rowDelete(onConfirm) {
-  const del = el('button', 'row-delete', '🗑️');
-  del.type = 'button';
-  Neon.armTwice(del, Neon.paintArmed(del, on => on ? (words.deleteRowArmed || 'Delete?') : (words.deleteRow || 'Delete')), onConfirm);
-  return del;
-}
-
-function paintTabs() {
-  for (const tab of promptsTabs) {
-    const on = tab.dataset.tab === sheetTab;
-    tab.setAttribute('aria-selected', on ? 'true' : 'false');
-    tab.tabIndex = on ? 0 : -1;
-    tab.classList.toggle('on', on);
-  }
-}
-
-// The bar's action: ⇪ from draft (the PC pane's words) on the prompts and memory tabs, a two-tap clear all on the history's, none on the queue's.
-function paintAction() {
-  Neon.disarm();
-  const fresh = promptsActionNow.cloneNode(false);   // its listeners gone with the old one
-  promptsActionNow.replaceWith(fresh);
-  promptsActionNow = fresh;
-  fresh.classList.toggle('hidden', sheetTab === 'queue');
-  if (sheetTab === 'queue') { fitSheetBar(); return; }
-  if (sheetTab === 'history') {
-    Neon.armTwice(fresh, on => {
-      fresh.classList.toggle('armed', on);
-      actionLabel(fresh, on ? (words.clearAllArmed || 'Clear all?') : (words.clearAll || '🗑️ clear all'));
-    }, clearHistoryNow);
-  } else {
-    actionLabel(fresh, words.saveDraft || '⇪ from draft');
-    fresh.addEventListener('click', saveDraftToSheet);
-  }
-  fitSheetBar();
-}
-
-// The action's label as its glyph and its words, so a narrow phone shows the glyph alone (the whole label kept for a screen reader).
-function actionLabel(button, text) {
-  const space = text.indexOf(' ');
-  const glyph = space > 0 && !/^[A-Za-z]/.test(text) ? text.slice(0, space) : '';
-  button.replaceChildren(el('span', 'tab-glyph', glyph), el('span', 'tab-word', glyph ? text.slice(space + 1) : text));
-  button.classList.toggle('has-glyph', !!glyph);
-  button.setAttribute('aria-label', text);
-  button.title = text;
-  fitSheetBar();
-}
-
-// The bar's words as far as they fit (2026-12-17, the Mac pass: from 425 px, where app.css's fixed line shows the words, the four tabs ran
-// under ⇪ from draft up to 560 px and under ✕ up to 445 px, in Safari and Chrome alike, the strip spilling over without a scroll). Measured, so
-// a phone's own font decides: every word first; if the bar or the tab strip overflows, the action's word goes (its glyph and aria-label stay),
-// then the tabs' words. Again at each resize (the observer below), each action label and each tab; a hidden sheet waits for its first size.
-const promptsBar = promptsEl.querySelector('.sheet-bar');
-const promptsStrip = promptsEl.querySelector('.sheet-tabs');
-
-function fitSheetBar() {
-  if (!promptsBar.clientWidth) return;
-  const over = () => promptsBar.scrollWidth > promptsBar.clientWidth + 1 || promptsStrip.scrollWidth > promptsStrip.clientWidth + 1;
-  promptsBar.classList.remove('tight-action', 'tight-tabs');
-  if (!over()) return;
-  promptsBar.classList.add('tight-action');
-  if (over()) promptsBar.classList.add('tight-tabs');
-}
-
-if ('ResizeObserver' in window) new ResizeObserver(fitSheetBar).observe(promptsBar);
-
-async function readSheet(tab) {
-  if (tab === 'queue') {
-    // {view, fresh} (fresh false: a 304's view the page held already), or null when the read failed.
-    const r = await Neon.get('/api/queue', true);
-    if (r.ok && r.json) { queueLast = r.json; return { view: queueLast, fresh: true }; }
-    return r.ok && queueLast ? { view: queueLast, fresh: false } : null;   // a 304 keeps the view the page holds
-  }
-  const path = tab === 'memory' ? '/api/memory' : tab === 'history' ? '/api/history' : '/api/prompts';
-  const r = await Neon.get(path, tab === 'history');
-  if (tab === 'history') {
-    if (r.ok && r.json) takeLines(r.json.lines || []);   // a 304 keeps the lines the page holds
-    return r.ok ? { lines: msgHistory.lines } : null;
-  }
-  return r.ok && r.json ? r.json : null;
-}
-
-function renderSheet(tab, sheet) {
-  memoryEditor = null;   // the list is drawn afresh, an open editor with it
-  queueDrawn = null;   // no Queue rows showing unless the Queue branch draws them (a review, 2026-11-21): a 304 then always draws
-  paintTabs();
-  paintAction();
-  promptsFilter.value = '';
-  promptsFilter.placeholder = words.filter || 'Filter';
-  promptsFilter.setAttribute('aria-label', words.filter || 'Filter');
-  if (tab === 'queue') {
-    // No filter; the note left alone, so a ✕'s, Send now's, Resume's or a mode's message outlives the redraw after its post.
-    promptsFilter.classList.add('hidden');
-    promptsFilter.oninput = null;
-    queueDrawn = sheet.view;
-    queueDraw(sheet.view);
-    return;
-  }
-  promptsNote.textContent = tab === 'memory' && sheet.modeOff ? (words.memoryModeOff || 'Memory is off.') : '';
-  promptsNote.classList.toggle('hidden', !promptsNote.textContent);
-  const rows = tab === 'memory' ? memoryRows(sheet) : tab === 'history' ? historyRows(sheet) : promptRows(sheet);
-  promptsFilter.classList.toggle('hidden', rows.length <= 8);
-  if (!rows.length) {
-    const none = tab === 'memory' ? words.memoryNone : tab === 'history' ? words.historyNone : words.promptsNone;
-    promptsList.replaceChildren(el('div', 'prompts-none', none || ''));
-    return;
-  }
-  promptsList.replaceChildren(...rows.map(r => r.row));
-  promptsFilter.oninput = () => {
-    const q = promptsFilter.value.trim().toLowerCase();
-    for (const r of rows) r.row.classList.toggle('hidden', q.length > 0 && !r.text.includes(q));
-  };
-}
-
-// A row of the sheet: a saved prompt's, a history line's. A history line's text fills the draft and its ➤ sends it. A saved prompt's
-// (tapSends, 2026-10-16, the user's ask) is the other way round: a tap on its text sends it, as typed (a command meets the page's command
-// rules, refused with sendText's own message), and its ✎ puts it on the draft ahead of what's there, with Undo.
-function sendableRow(text, number, extra, tapSends) {
-  const row = el('div', 'prompt-row');
-  const send = () => { closePrompts(false); sendText(text, { fromDraft: false }); };
-  const fill = () => { closePrompts(true); takeDraft(text); draft.focus(); };
-  const tap = el('button', 'prompt-text');
-  tap.type = 'button';
-  tap.title = text;
-  if (number) tap.appendChild(el('span', 'num', String(number)));
-  tap.appendChild(document.createTextNode(text));
-  const named = (number ? number + ' ' : '') + text;
-  tap.setAttribute('aria-label', tapSends ? (words.promptsSend || 'Send this prompt') + ': ' + named : named);
-  if (tapSends) tap.title = (words.promptsSend || 'Send this prompt') + ': ' + text;
-  tap.addEventListener('click', tapSends ? send : fill);
-  const other = tapSends ? el('button', 'prompt-draft', '✎') : el('button', 'prompt-send', '➤');
-  other.type = 'button';
-  const otherLabel = tapSends ? (words.promptsToDraft || 'Put on the message line') : (words.promptsSend || 'Send this prompt');
-  other.setAttribute('aria-label', otherLabel);
-  other.title = otherLabel;
-  other.addEventListener('click', tapSends ? fill : send);
-  row.appendChild(tap);
-  if (extra) row.appendChild(extra);
-  row.appendChild(other);
-  return { row, text: text.toLowerCase() };
-}
-
-function promptRows(sheet) {
-  return (sheet.items || []).map(item => sendableRow(item.text, item.number, rowDelete(() => sheetChange('/api/prompts/delete', { id: item.id })), true));
-}
-
-// A memory's row (2026-10-18, the user's ask: edit one from the page): a tap on its text opens its editor in its place, the 🗑️ beside it.
-function memoryRows(sheet) {
-  const max = sheet.maxChars || 0;
-  return (sheet.items || []).map(item => {
-    const row = el('div', 'prompt-row memory-row' + (item.off ? ' off' : ''));
-    const text = el('button', 'prompt-text');
-    text.type = 'button';
-    text.appendChild(document.createTextNode(item.text));
-    if (item.off) text.appendChild(el('span', 'off-mark', ' · ' + (words.memoryOff || 'off')));
-    // A memory for one folder (2026-11-21): this one, the PC's current, or another; the page never sees the path.
-    if (item.scoped) text.appendChild(el('span', 'off-mark', ' · ' + (item.here ? (words.memoryHere || 'this folder') : (words.memoryElsewhere || 'another folder'))));
-    const label = (words.memoryEdit || 'Edit this memory') + ': ' + item.text;
-    text.setAttribute('aria-label', label);
-    text.title = label;
-    text.addEventListener('click', () => openMemoryEditor(text, item, max));
-    row.appendChild(text);
-    row.appendChild(rowDelete(() => sheetChange('/api/memory/delete', { text: item.text })));
-    return { row, text: item.text.toLowerCase() };
-  });
-}
-
-// The open memory editor, one at a time: { box, text } — the editor and the text button it stands in for.
-let memoryEditor = null;
-
-function closeMemoryEditor(refocus) {
-  if (!memoryEditor) return;
-  const { box, text } = memoryEditor;
-  memoryEditor = null;
-  if (box.isConnected) box.replaceWith(text);
-  if (refocus) text.focus({ preventScroll: true });
-}
-
-function editorButton(label, cls) {
-  const b = el('button', cls, label);
-  b.type = 'button';
-  return b;
-}
-
-// A memory's editor (2026-10-18): its text to change (Enter or Save saves, Esc or Cancel keeps it), and Turn off / Turn on at once, as the
-// PC pane's Edit and Toggle. Saving re-reads the tab, which closes it.
-function openMemoryEditor(text, item, max) {
-  closeMemoryEditor(false);
-  Neon.disarm();
-  const box = el('div', 'memory-edit');
-  const area = el('textarea', 'memory-edit-text');
-  area.value = item.text;
-  area.rows = 3;
-  if (max > 0) area.maxLength = max;
-  area.setAttribute('aria-label', words.memoryEdit || 'Edit this memory');
-  const bar = el('div', 'memory-edit-bar');
-  const save = editorButton(words.memoryEditSave || 'Save', 'memory-edit-save');
-  const toggle = editorButton(item.off ? (words.memoryTurnOn || 'Turn on') : (words.memoryTurnOff || 'Turn off'), 'memory-edit-toggle');
-  const cancel = editorButton(words.memoryEditCancel || 'Cancel', 'memory-edit-cancel');
-  const paint = () => { const v = area.value.trim(); save.disabled = !v || v === item.text; };
-  area.addEventListener('input', paint);
-  area.addEventListener('keydown', ev => {
-    if (ev.key === 'Enter' && !ev.isComposing) {
-      ev.preventDefault();   // one line: a memory's whitespace runs into one space anyway
-      if (!save.disabled) save.click();
-    } else if (ev.key === 'Escape') {
-      ev.preventDefault();   // the editor alone: the sheet's Esc reads defaultPrevented
-      closeMemoryEditor(true);
-    }
-  });
-  save.addEventListener('click', () => { const value = area.value; memoryEditor = null; sheetChange('/api/memory/edit', { old: item.text, text: value }); });
-  toggle.addEventListener('click', () => { memoryEditor = null; sheetChange('/api/memory/toggle', { text: item.text, off: !item.off }); });
-  cancel.addEventListener('click', () => closeMemoryEditor(true));
-  bar.append(save, toggle, cancel);
-  box.append(area, bar);
-  text.replaceWith(box);
-  memoryEditor = { box, text };
-  paint();
-  area.focus({ preventScroll: true });
-  area.setSelectionRange(area.value.length, area.value.length);
-}
-
-function historyRows(sheet) {
-  return [...(sheet.lines || [])].reverse().map(line => sendableRow(line, 0, null));
-}
-
-// ── The Queue tab (2026-11-21; manage.js's from 2026-11-16 until then) ──
-// Every row text is user or model text, set with textContent through el().
-
-let queueLast = null;   // the view last read: a 304 draws it again
-let queueDrawn = null;   // the view last drawn: a 304 bringing it back draws nothing, so an armed ✕ survives (the review's #91)
-let queueTag = null;   // the state's queue tag the open Queue tab was drawn at
-let queueReading = 0;   // a read's serial: an older answer never draws over a newer one (the review's #112)
-
-function queueTagNow() { return state ? state.queueTag : null; }
-
-function queueNote(text) {
-  promptsNote.textContent = text || '';
-  promptsNote.classList.toggle('hidden', !text);
-}
-
-// A ✕: two taps, as a 🗑️ (its own class, so the other tabs' tests never meet it).
-function queueRemoveButton(onConfirm) {
-  const b = el('button', 'manage-remove', '✕');
-  b.type = 'button';
-  Neon.armTwice(b, on => {
-    b.classList.toggle('armed', on);
-    b.textContent = on ? (words.removeRowArmed || 'Take back?') : '✕';
-    const text = on ? (words.removeRowArmed || 'Take back?') : (words.removeRow || 'Take back');
-    b.setAttribute('aria-label', text);
-    b.title = text;
-  }, onConfirm);
-  return b;
-}
-
-function queueRow(text, pictures, remove, chord) {
-  const row = el('div', 'manage-row' + (chord ? ' chord' : ''));
-  const label = el('div', 'manage-text', text.replace(/\s+/g, ' '));
-  label.title = chord ? (words.queueChordLine || '') : text;
-  row.appendChild(label);
-  if (pictures > 0) row.appendChild(el('span', 'manage-pictures', '🖼️ ' + pictures));
-  if (remove) row.appendChild(queueRemoveButton(remove));
-  return row;
-}
-
-// A ✕'s, Send now's, Resume's or a mode's post: its sentence on the Queue tab's note while that tab shows, else on the page's line (a
-// review, 2026-11-21: it landed on whichever tab was open; an empty one never clears the line, which Neon.say('') would).
-async function queueAct(path, body) {
-  const r = await post(path, body);
-  if (promptsOpen && sheetTab === 'queue') queueNote(r.message || '');
-  else if (r.message) say(r.message);
-  await queueRefresh();
-  return r;
-}
-
-// A mode's post in flight (2026-11-21): both groups ignore taps and arrows until it answers, so held arrows can't fire a run of saves.
-let queueChoosing = false;
-
-// A queue mode as a radio group (2026-11-21, the user's ask: the one in force marked plainly, the two modes' buttons in columns): each choice
-// a radio, ◉ on the checked one and ○ on the others (hidden from a screen reader, which hears the name and the state), only the checked one
-// in the Tab order, ←/→ and ↑/↓ moving through and picking, as ARIA radios do. A tap on the checked one posts nothing. The pick re-reads
-// the tab, which redraws every row: focus goes back to the group's new checked radio when it was in the group.
-function queueChoiceRow(label, names, current, path, field) {
-  const row = el('div', 'manage-choices');
-  row.setAttribute('role', 'radiogroup');
-  row.setAttribute('aria-label', label);
-  row.dataset.field = field;
-  const caption = el('span', 'manage-choice-label', label);
-  caption.setAttribute('aria-hidden', 'true');   // the group's own name says it
-  row.appendChild(caption);
-  const buttons = [];
-  const pick = async name => {
-    if (queueChoosing || name === current) return;
-    const focused = row.contains(document.activeElement);
-    queueChoosing = true;
-    try {
-      await queueAct(path, { [field]: name });
-    } finally {
-      queueChoosing = false;
-    }
-    if (!focused) return;
-    const now = promptsList.querySelector('.manage-choices[data-field="' + field + '"] .manage-choice[aria-checked="true"]')
-      || promptsList.querySelector('.manage-choices[data-field="' + field + '"] .manage-choice[tabindex="0"]');
-    if (now) now.focus({ preventScroll: true });
-  };
-  for (const name of names) {
-    const on = name === current;
-    const b = el('button', 'manage-choice' + (on ? ' on' : ''));
-    b.type = 'button';
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', on ? 'true' : 'false');
-    b.dataset.name = name;
-    b.tabIndex = on ? 0 : -1;
-    const mark = el('span', 'manage-mark', on ? '◉' : '○');
-    mark.setAttribute('aria-hidden', 'true');
-    b.append(mark, el('span', 'manage-choice-name', name));
-    b.addEventListener('click', () => pick(name));
-    buttons.push(b);
-    row.appendChild(b);
-  }
-  if (buttons.length && !names.includes(current)) buttons[0].tabIndex = 0;   // none checked: the first takes Tab
-  row.addEventListener('keydown', ev => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key];
-    if (!step || !buttons.length) return;
-    ev.preventDefault();
-    if (queueChoosing) return;
-    const at = buttons.indexOf(document.activeElement);
-    const from = at >= 0 ? at : Math.max(0, names.indexOf(current));
-    const next = (from + step + buttons.length) % buttons.length;
-    buttons[next].focus({ preventScroll: true });
-    pick(names[next]);
-  });
-  return row;
-}
-
-function queueDraw(view) {
-  const parts = [];
-  const pc = view.pc || [];
-  const page = view.page || [];
-  if (!pc.length && !page.length) parts.push(el('div', 'manage-none', words.queueNone || 'Nothing waiting.'));
-  if (pc.length) {
-    parts.push(el('div', 'manage-head', words.queueAtPc || 'At the PC'));
-    for (const line of pc) {
-      // A line already sent now waits behind the reply: listed, no ✕ (the review's #114).
-      const removable = line.removable !== false;
-      parts.push(queueRow(line.label, line.pictures || 0, removable ? () => queueAct('/api/queue/remove', { index: line.index, label: line.label }) : null, false));
-    }
-  }
-  if (page.length) {
-    parts.push(el('div', 'manage-head', words.queueFromPage || 'From the pages'));
-    for (const line of page) {
-      const removable = !line.chord && line.key > 0;
-      parts.push(queueRow(line.text, line.pictures || 0, removable ? () => queueAct('/api/queue/remove', { key: line.key }) : null, line.chord));
-    }
-  }
-  const actions = el('div', 'manage-actions');
-  if (view.sendOffered) {
-    const send = el('button', 'manage-send', words.queueSendNow || '➤ Send now');
-    send.type = 'button';
-    send.addEventListener('click', () => queueAct('/api/queue/send', {}));
-    actions.appendChild(send);
-  }
-  if (view.held) {
-    const resume = el('button', 'manage-resume', words.resume || 'Resume');
-    resume.type = 'button';
-    resume.addEventListener('click', () => queueAct('/api/queue/resume', {}));
-    actions.appendChild(resume);
-  }
-  if (actions.childElementCount) parts.push(actions);
-  // The two groups in one grid, so their buttons share columns (app.css's .manage-modes).
-  const modes = el('div', 'manage-modes');
-  modes.append(
-    queueChoiceRow(words.queueModeLabel || 'Queue mode', view.modes || [], view.mode, '/api/queue/mode', 'mode'),
-    queueChoiceRow(words.queueCancelLabel || 'Queue cancel mode', view.cancelModes || [], view.cancelMode, '/api/queue/cancel', 'cancel'));
-  parts.push(modes);
-  const mark = queueFocusMark();
-  promptsList.replaceChildren(...parts);
-  if (mark) queueFocusBack(mark);
-}
-
-// Where focus sat in the Queue list before a redraw (a review, 2026-11-21: a ✕'s or a mode's redraw, or one a state push started, dropped
-// it on the page's body): a radio group by its field, a ✕ by its place among the ✕s, another button by its class.
-function queueFocusMark() {
-  const at = document.activeElement;
-  if (!at || !promptsList.contains(at)) return null;
-  const group = at.closest('.manage-choices');
-  if (group) return { field: group.dataset.field };
-  if (at.classList.contains('manage-remove')) return { remove: [...promptsList.querySelectorAll('.manage-remove')].indexOf(at) };
-  return { cls: at.className.split(' ')[0] };
-}
-
-// Focus put back after the redraw: the group's checked radio (or the one in the Tab order), the ✕ at the same place or the last one before
-// it, the button of the same class; the Queue tab when none is left. Never scrolls the list under the finger.
-function queueFocusBack(mark) {
-  let to = null;
-  if (mark.field) {
-    const group = '.manage-choices[data-field="' + mark.field + '"] ';
-    to = promptsList.querySelector(group + '.manage-choice[aria-checked="true"]') || promptsList.querySelector(group + '.manage-choice[tabindex="0"]');
-  } else if (mark.remove !== undefined) {
-    const removes = promptsList.querySelectorAll('.manage-remove');
-    to = removes.length ? removes[Math.min(Math.max(mark.remove, 0), removes.length - 1)] : null;
-  } else if (mark.cls) {
-    to = promptsList.querySelector('button.' + mark.cls);
-  }
-  (to || promptsTabs[SheetTabs.indexOf('queue')]).focus({ preventScroll: true });
-}
-
-// A failed read: the tab drawn empty, saying why (the review's #111); any tab's since 2026-11-21 (a review: a failed read on Prompts,
-// History or Memory left the tab before's rows, a Queue ✕ or History's armed clear all still live, under the new tab's name).
-function sheetEmpty(tag) {
-  const focused = promptsList.contains(document.activeElement);
-  memoryEditor = null;
-  queueDrawn = null;
-  paintTabs();
-  paintAction();
-  promptsFilter.value = '';
-  promptsFilter.classList.add('hidden');
-  promptsFilter.oninput = null;
-  promptsList.replaceChildren();
-  if (sheetTab === 'queue') queueTag = tag;
-  queueNote(words.manageReadFailed || '');
-  if (focused) focusSheet();   // its button went with the rows
-}
-
-// A read's answer shown: drawn unless a 304 brought back the view drawn already, stamped with the tag taken before the read, and read again
-// (once the caller is done) when the state's moved meanwhile (the review's #39).
-function queueLand(got, tag) {
-  if (got.fresh || got.view !== queueDrawn) renderSheet('queue', got);
-  queueTag = tag;
-  if (queueTagNow() !== queueTag) Promise.resolve().then(queueRefresh);
-}
-
-// The open Queue tab read again and drawn (a change made here, a new queue tag, the feed's reset); the Queue rows read last stay on a
-// failed read, but another tab's never do (a review, 2026-11-21: one superseding a switch to Queue left them, live): the tab drawn empty.
-async function queueRefresh() {
-  if (!promptsOpen || sheetTab !== 'queue') return;
-  const serial = ++queueReading;
-  const tag = queueTagNow();
-  const got = await readSheet('queue');
-  if (!promptsOpen || sheetTab !== 'queue' || serial !== queueReading) return;
-  if (!got) { if (queueDrawn === null) sheetEmpty(tag); else queueNote(words.manageReadFailed || ''); return; }
-  queueLand(got, tag);
-}
-
-// The ⏳ lines and bare /queue: the sheet on its Queue tab, opened, switched to, or an open still reading sent there (openPrompts).
-function openQueue() { openPrompts('queue'); }
-
-// A change made on the sheet: posted, its sentence said, the tab read again.
-async function sheetChange(path, body) {
-  const r = await post(path, body);
-  say(r.message || '');
-  await refreshSheet();
-  return r;
-}
-
-async function refreshSheet() {
-  const tab = sheetTab;
-  if (tab === 'queue') { await queueRefresh(); return; }
-  const sheet = await readSheet(tab);
-  if (sheet && promptsOpen && tab === sheetTab) renderSheet(tab, sheet);
-}
-
-function saveDraftToSheet() {
-  if (!draft.value.trim()) { say(words.draftEmpty || 'The draft is empty.'); return; }
-  sheetChange(sheetTab === 'memory' ? '/api/memory/save' : '/api/prompts/save', { text: draft.value });   // the draft stays
-}
-
-async function clearHistoryNow() {
-  const r = await sheetChange('/api/history/clear', {});
-  if (r.ok) { msgHistory.lines = []; msgHistory.cleared = []; historyReset(); }
-}
-
-function focusSheet() {
-  // On Queue its tab, as the 🗂️ sheet did: its first button is a ✕ that an Enter would arm.
-  if (sheetTab === 'queue') { promptsTabs[SheetTabs.indexOf('queue')].focus({ preventScroll: true }); return; }
-  const first = !promptsFilter.classList.contains('hidden') ? promptsFilter : promptsList.querySelector('button') || promptsActionNow;
-  if (first) first.focus({ preventScroll: true });
-}
-
-async function selectTab(tab) {
-  if (!SheetTabs.includes(tab)) return;
-  setSheetTab(tab);
-  paintTabs();
-  queueNote('');   // a tab change clears the note (each tab's draw sets its own)
-  const serial = tab === 'queue' ? ++queueReading : 0;
-  const tag = queueTagNow();
-  // Stamped now (a review, 2026-11-21): the tag held was the last Queue draw's, so any state while this read ran started a refresh that
-  // superseded it; now only a real move does, and that refresh draws (or empties) the tab itself.
-  if (tab === 'queue') queueTag = tag;
-  const sheet = await readSheet(tab);
-  if (!promptsOpen || tab !== sheetTab) return;
-  if (tab === 'queue') {
-    if (serial !== queueReading) { focusSheet(); return; }
-    if (sheet) queueLand({ view: sheet.view, fresh: true }, tag);   // another tab's rows are showing: always drawn
-    else sheetEmpty(tag);
-    focusSheet();
-    return;
-  }
-  if (sheet) renderSheet(tab, sheet);
-  else sheetEmpty(queueTagNow());   // never the tab before's rows under this one's name (a review, 2026-11-21)
-  focusSheet();
-}
-
-let promptsWant = null;   // the tab an open still reading lands on
-
-// The sheet on tab (its remembered one when none): switched to when open, an open still reading sent there instead, and the tab
-// remembered only once the open lands, so one called off or failed leaves the button's glyph (a review, 2026-11-21: bare /prompts did
-// nothing on the open sheet, a ⏳ tap mid-open landed on the other tab, and a called-off open still moved the glyph).
-async function openPrompts(tab) {
-  if (promptsOpen) { if (tab && tab !== sheetTab) selectTab(tab); return; }
-  if (promptsOpening) {
-    if (!tab || tab === promptsWant) return;
-    stopPromptsOpening();   // the one reading never shows; this one opens on the tab asked for
-  }
-  promptsOpening = true;
-  const serial = ++promptsOpenSerial;
-  const want = tab || sheetTab;
-  promptsWant = want;
-  const tag = queueTagNow();
-  const sheet = await readSheet(want);
-  if (serial !== promptsOpenSerial) return;   // sent away while it read (Esc, Back, a question, a tap on the transcript): it never shows
-  promptsOpening = false;
-  if (promptsOpen || (!sheet && want !== 'queue')) return;
-  setSheetTab(want);   // before the draw, which paints the tabs and the action from it
-  closeUsage();
-  if (want === 'queue') {
-    queueNote('');
-    if (sheet) queueLand({ view: sheet.view, fresh: true }, tag);
-    else sheetEmpty(tag);   // opened all the same, saying why it's empty (the review's #111)
-  } else {
-    renderSheet(want, sheet);
-  }
-  if (manage() && !manageShown()) manage().hide(false);   // one still reading is called off; it has no entry to hand over
-  if ((drawerOpen || manageShown()) && !shown) {
-    hideDrawer();
-    if (manage()) manage().hide(false);
-    history.replaceState({ prompts: true }, '');   // the drawer's or the 🗂️ sheet's entry becomes the sheet's
-  } else {
-    history.pushState({ prompts: true }, '');
-  }
-  showPrompts(true);
-  focusSheet();
-}
-
-// Open or still reading: one still reading counts, so an ask, Esc, Back or a tap sends it away before it shows.
-function promptsOpenOrOpening() { return promptsOpen || promptsOpening; }
-
-// An open still reading is called off: it pushed no history entry yet, so there is none to take back.
-function stopPromptsOpening() {
-  if (!promptsOpening) return;
-  promptsOpening = false;
-  promptsOpenSerial++;
-}
-
-function hidePrompts(toBox) {
-  stopPromptsOpening();
-  if (!promptsOpen) return;
-  const focused = promptsEl.contains(document.activeElement);
-  showPrompts(false);
-  if (focused && !toBox) promptsBtn.focus({ preventScroll: true });
-}
-
-// ✕, Esc, a tap on the transcript, a row's tap or ➤, a question arriving: the sheet goes now, and its own history entry with it.
-function closePrompts(toBox) {
-  stopPromptsOpening();
-  if (!promptsOpen) return;
-  hidePrompts(toBox);
-  if (history.state && history.state.prompts && !history.state.overlay) history.back();
-}
-
-promptsBtn.addEventListener('click', () => { if (promptsOpen) closePrompts(false); else openPrompts(); });
-promptsClose.addEventListener('click', () => closePrompts(false));
-for (const tab of promptsTabs) {
-  tab.addEventListener('click', () => { if (tab.dataset.tab !== sheetTab) selectTab(tab.dataset.tab); });
-  // The ARIA tabs' keys: ← and → move between them.
-  tab.addEventListener('keydown', ev => {
-    if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
-    ev.preventDefault();
-    const at = (SheetTabs.indexOf(sheetTab) + (ev.key === 'ArrowRight' ? 1 : SheetTabs.length - 1)) % SheetTabs.length;
-    selectTab(SheetTabs[at]).then(() => promptsTabs[at].focus({ preventScroll: true }));
-  });
-}
-document.addEventListener('keydown', ev => {
-  if (ev.key !== 'Escape' || ev.defaultPrevented || shown || !promptsOpenOrOpening() || !usageCard.classList.contains('hidden')) return;
-  ev.preventDefault();
-  if (Neon.armed()) { Neon.disarm(); return; }   // an armed 🗑️ or ✕ first, then the sheet
-  closePrompts(false);
-});
-
-// The ⏳ lines under the transcript open the Queue tab, by a tap or by Enter or Space (manage.js's until 2026-11-21).
 queuedEl.addEventListener('click', openQueue);
 queuedEl.addEventListener('keydown', ev => {
   if (ev.key !== 'Enter' && ev.key !== ' ') return;
@@ -2901,7 +2256,7 @@ function floatSoon() {
 }
 
 function updateFloaters() {
-  const blocked = !!shown || !usageCard.classList.contains('hidden') || promptsOpen || manageOpen();   // the 🗂️ sheet too (the review's #86)
+  const blocked = !!shown || !usageCard.classList.contains('hidden') || manageOpen();   // the 🗂️ sheet too (the review's #86)
   const any = entries.size > 0;
   const fits = document.body.scrollHeight <= window.innerHeight + 80;
   expandBtn.classList.toggle('hidden', blocked || !any || !(expandAll || anyFold()));
@@ -3083,12 +2438,10 @@ function showDrawer(on) {
 function openDrawer() {
   if (!strip || drawerOpen) return;
   closeUsage();
-  if (manage() && !manageShown()) manage().hide(false);   // one still reading is called off
-  stopPromptsOpening();   // and the 📣 sheet's too (a review, 2026-11-21: it showed over the drawer and took its entry)
-  if (promptsOpen || manageShown()) {
-    hidePrompts(true);
-    if (manage()) manage().hide(false);
-    history.replaceState({ drawer: true }, '');   // the sheet's (either) entry becomes the drawer's
+  if (manage() && !manageShown()) manage().hide(false);   // one still reading is called off (a review, 2026-11-21: it showed over the drawer)
+  if (manageShown()) {
+    manage().hide(false);
+    history.replaceState({ drawer: true }, '');   // the sheet's entry becomes the drawer's
   } else {
     history.pushState({ drawer: true }, '');
   }
@@ -3132,7 +2485,6 @@ stripBtn.addEventListener('click', openDrawer);
 stripClose.addEventListener('click', closeDrawer);
 document.querySelector('main').addEventListener('click', ev => {
   if (drawerOpen && !ev.target.closest('.tile')) closeDrawer();
-  if (promptsOpenOrOpening() && !ev.target.closest('.tile')) closePrompts(false);
   if (manageOpen() && !ev.target.closest('.tile')) manage().close(false);
 });
 stripRow.addEventListener('keydown', ev => {
@@ -3165,20 +2517,6 @@ function applyWords() {
   drawerEl.setAttribute('aria-label', words.stripButton);
   attachBtn.setAttribute('aria-label', words.attachButton || 'Attach a picture or PDF');
   attachBtn.title = words.attachButton || 'Attach a picture or PDF';
-  promptsBtn.setAttribute('aria-label', words.promptsButton || 'Queue, prompts, history and memory');
-  promptsBtn.title = words.promptsButton || 'Queue, prompts, history and memory';
-  promptsEl.setAttribute('aria-label', words.promptsButton || 'Queue, prompts, history and memory');
-  promptsClose.setAttribute('aria-label', words.closePrompts || 'Close');
-  promptsClose.title = words.closePrompts || 'Close';
-  paintPromptsButton();
-  for (const tab of promptsTabs) {
-    const label = tabLabel(tab.dataset.tab);
-    tab.querySelector('.tab-glyph').textContent = label.split(' ')[0];
-    tab.querySelector('.tab-word').textContent = label.split(' ').slice(1).join(' ');
-    tab.setAttribute('aria-label', label);
-    tab.title = label;
-  }
-  if (promptsOpen) paintAction();
   overlayLive.setAttribute('aria-label', words.liveLabel || 'following new pictures');
   overlayLive.title = words.liveLabel || 'following new pictures';
   paintExpand();
@@ -3530,7 +2868,7 @@ function heardText(text, detail) {
 // Esc on a desktop cancels a listen once none of Esc's other uses applies (the overlay, the sheet, the drawer, the usage card, the list).
 document.addEventListener('keydown', ev => {
   if (ev.key !== 'Escape' || ev.defaultPrevented || !listen || listen.phase !== 'listening') return;
-  if (shown || promptsOpen || drawerOpen || manageOpen() || !usageCard.classList.contains('hidden') || completion) return;   // the 🗂️ sheet's Esc first (#85)
+  if (shown || drawerOpen || manageOpen() || !usageCard.classList.contains('hidden') || completion) return;   // the 🗂️ sheet's Esc first (#85)
   ev.preventDefault();
   cancelListen();
 });
@@ -3917,12 +3255,12 @@ function reconnect() {
 try { draft.value = sessionStorage.getItem('neon.draft') || ''; } catch { /* private mode */ }
 grow();
 
-// Never jump to the Video tab mid-typing or over a question (2026-10-16): a draft with text, an ask card open, the 📣 sheet open (its filter
-// or a two-tap delete half done); the banner instead.
-Neon.watchBlocked = () => !!draft.value.trim() || asks.length > 0 || !promptsEl.classList.contains('hidden')
+// Never jump to the Video tab mid-typing or over a question (2026-10-16): a draft with text, an ask card open, the 🗂️ sheet open (its filter
+// or a two-tap delete half done; the review's #129); the banner instead.
+Neon.watchBlocked = () => !!draft.value.trim() || asks.length > 0
   || (document.activeElement && document.activeElement.tagName === 'INPUT')
   || !!listen || speechOwed()   // listening, or audio still owed (2026-11-13)
-  || chips.length > 0 || manageOpen();   // an upload held or in flight, the 🗂️ sheet open (the review's #129)
+  || chips.length > 0 || manageOpen();   // an upload held or in flight
 draft.addEventListener('input', () => { saveDraft(); grow(); });
 draft.addEventListener('keydown', ev => {
   if (ev.key === 'Enter' && desktop && !ev.shiftKey && !ev.isComposing && !completion) {

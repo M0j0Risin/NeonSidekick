@@ -30,7 +30,7 @@ public sealed partial class WebUiPageTests
 
     private static async Task OpenUsageAsync(HeadlessPage page)
     {
-        await page.WaitAsync("!document.getElementById('usage').classList.contains('hidden')", "the usage on the status row");
+        await page.WaitAsync("!document.getElementById('usage').classList.contains('hidden')", "the usage on the draft's bar");
         await page.EvalAsync("document.getElementById('usage').click()");
         await page.WaitAsync("!document.getElementById('usage-card').classList.contains('hidden')", "the usage card");
     }

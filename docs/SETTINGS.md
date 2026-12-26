@@ -39,7 +39,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Theme | One of sixty-eight built-in themes, dark and light, or your own ([Custom themes](COMMANDS.md#custom-themes)). A change redraws the latest turns in it (`/sessions` has the rest); a light one wants *Themed background* on, or a light terminal. | `cyberpunk` |
 | Themed background | The terminal takes the theme's background, text and cursor colors while the app runs. | on |
 | Themed external windows | The [app's own windows](INTERFACE.md#the-apps-windows) wear the theme; off, they stay black. | on |
-| Gradient rules | The rules around the input line and pane headings shade along the theme's gradient. Solid themes and a theme's own `paneRule` stay flat. | on |
+| Gradient rules | The rules around the input line and pane headings shade along the theme's gradient, and so do the Web UI's lines while *Web UI › Theme* is on. Solid themes and a theme's own `paneRule` stay flat. | on |
 | Welcome splash | What shows under the banner at startup until your first line: `image`, `robot` or `off` ([The welcome splash](INTERFACE.md#the-welcome-splash)). | `off` |
 | Model avatar | The profile's emoji, leading its replies, `/botchat` lines and the window title. Enter (or `/avatar`) opens the [avatar picker](INTERFACE.md#the-avatar-picker). | 🤖 |
 | User avatar | Your emoji, leading your lines in place of `›`. Enter opens the [picker](INTERFACE.md#the-avatar-picker); 🚫 goes back to `›`. | 🙊 |

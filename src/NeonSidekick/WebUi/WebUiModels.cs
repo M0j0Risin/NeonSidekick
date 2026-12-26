@@ -707,7 +707,7 @@ public sealed record WebUsageRow(string Label, string Value);
 public sealed record WebWords(string PictureGone, string PictureTooLarge, string OpenOriginal, string SendAsMessage = "", string UseLine = "", string DraftFilled = "", string Undo = "", string Working = "", string Close = "", string NoReply = "", string ThinkingLive = "", string Gone = "",
     string ClearDraft = "", string DraftCleared = "", string ExpandAll = "", string CollapseAll = "", string ToTop = "", string ToBottom = "", string StripButton = "", string StripOne = "", string StripMany = "", string CloseStrip = "",
     string Live = "", string LiveLabel = "", string DeletePicture = "", string DeleteArmed = "",
-    string PromptsButton = "", string PromptsNone = "", string PromptsSend = "", string PromptsToDraft = "", string Filter = "", string ClosePrompts = "",
+    string PromptsNone = "", string PromptsSend = "", string PromptsToDraft = "", string Filter = "",
     string PromptsTab = "", string MemoryTab = "", string HistoryTab = "", string MemoryNone = "", string HistoryNone = "", string SaveDraft = "",
     string DraftEmpty = "", string DeleteRow = "", string DeleteRowArmed = "", string ClearAll = "", string ClearAllArmed = "", string MemoryOff = "",
     string MemoryModeOff = "",
@@ -733,7 +733,7 @@ public sealed record WebWords(string PictureGone, string PictureTooLarge, string
     string PrivateTitle = "");
 
 /// <summary>
-/// The 📣 sheet's Queue tab (the 🗂️ sheet's until 2026-11-21) (2026-11-16, plan lucid-roaming-lantern #42): the PC's queued lines (<see cref="Pc"/>, the <c>/queue</c> pane's), the
+/// The 🗂️ sheet's Queue tab (a 📣 sheet's from 2026-11-21 to 2026-12-26) (2026-11-16, plan lucid-roaming-lantern #42): the PC's queued lines (<see cref="Pc"/>, the <c>/queue</c> pane's), the
 /// pages' own waiting lines (<see cref="Page"/>: the session's and the ones pended at the screen), the saved <i>Queue mode</i> and <i>Queue cancel
 /// mode</i> words as the PC pane's buttons show them, every word of each (<see cref="Modes"/>, <see cref="CancelModes"/>: spelled in one place, the
 /// app's), whether a cancel holds the queue (<i>Resume</i> offered) and whether ➤ <i>Send now</i> is (the mode in force's rule).

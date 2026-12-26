@@ -51,27 +51,17 @@
     <div class="queued hidden" id="queued" role="button" tabindex="0"></div>
     <div class="banner message hidden" id="message"></div>
     <div class="complete hidden" id="complete" role="listbox"></div>
-    <section class="prompts hidden" id="prompts" role="region">
-      <div class="strip-bar sheet-bar">
-        <div class="sheet-tabs" role="tablist">
-          <button type="button" class="sheet-tab" role="tab" data-tab="queue"><span class="tab-glyph">⏳</span><span class="tab-word">Queue</span></button>
-          <button type="button" class="sheet-tab" role="tab" data-tab="prompts"><span class="tab-glyph">📣</span><span class="tab-word">Prompts</span></button>
-          <button type="button" class="sheet-tab" role="tab" data-tab="history"><span class="tab-glyph">🕘</span><span class="tab-word">History</span></button>
-          <button type="button" class="sheet-tab" role="tab" data-tab="memory"><span class="tab-glyph">💾</span><span class="tab-word">Memory</span></button>
-        </div>
-        <button type="button" class="sheet-action" id="prompts-action"></button>
-        <button type="button" id="prompts-close">✕</button>
-      </div>
-      <div class="prompts-note hidden" id="prompts-note" role="status" aria-live="polite"></div>
-      <input type="search" id="prompts-filter" class="hidden" autocomplete="off">
-      <div class="prompts-list" id="prompts-list"></div>
-    </section>
     <section class="manage hidden" id="manage" role="region">
       <div class="strip-bar sheet-bar">
         <div class="manage-tabs" role="tablist">
           <button type="button" class="manage-tab" role="tab" data-tab="sessions"><span class="tab-glyph">💬</span><span class="tab-word">Sessions</span></button>
           <button type="button" class="manage-tab" role="tab" data-tab="files"><span class="tab-glyph">📄</span><span class="tab-word">Files</span></button>
+          <button type="button" class="manage-tab" role="tab" data-tab="queue"><span class="tab-glyph">⏳</span><span class="tab-word">Queue</span></button>
+          <button type="button" class="manage-tab" role="tab" data-tab="prompts"><span class="tab-glyph">📣</span><span class="tab-word">Prompts</span></button>
+          <button type="button" class="manage-tab" role="tab" data-tab="history"><span class="tab-glyph">🕘</span><span class="tab-word">History</span></button>
+          <button type="button" class="manage-tab" role="tab" data-tab="memory"><span class="tab-glyph">💾</span><span class="tab-word">Memory</span></button>
         </div>
+        <button type="button" class="sheet-action hidden" id="manage-action"></button>
         <button type="button" id="manage-close">✕</button>
       </div>
       <div class="manage-note hidden" id="manage-note" role="status" aria-live="polite"></div>
@@ -99,22 +89,24 @@
       <span class="spin hidden" role="status" aria-live="polite"><span class="frame" aria-hidden="true"></span><span class="label"></span><span class="clock" aria-hidden="true"></span></span>
       <button type="button" class="skip-button hidden" id="skip">⏭️</button>
       <button type="button" class="skip-button hidden" id="bot-resume">👥</button>
-      <button type="button" class="usage hidden" id="usage"></button>
     </div>
     <div class="draft-chips hidden" id="draft-chips"></div>
     <div class="compose">
-      <button type="button" class="prompts-button" id="prompts-button">⏳</button>
-      <button type="button" class="attach-button" id="attach">📎</button>
-      <input type="file" class="hidden" id="attach-input" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,image/bmp" multiple>
       <div class="draft-box">
+        <span class="draft-mark" aria-hidden="true">›</span>
         <textarea id="draft" rows="1" placeholder="Message…" enterkeyhint="send" autocomplete="off"></textarea>
         <button type="button" class="clear-draft hidden" id="clear-draft">✕</button>
       </div>
-      <button type="button" class="mic hidden" id="mic" aria-pressed="false">🎤</button>
-      <button type="button" class="listen-cancel hidden" id="listen-cancel">✕</button>
-      <span class="voice-live" id="voice-live" role="status" aria-live="polite"></span>
-      <button class="primary" id="send" title="Send">➤</button>
-      <button class="stop hidden" id="stop" title="Stop">■</button>
+      <div class="draft-bar">
+        <button type="button" class="attach-button" id="attach">📎</button>
+        <input type="file" class="hidden" id="attach-input" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,image/bmp" multiple>
+        <button type="button" class="mic hidden" id="mic" aria-pressed="false">🎤</button>
+        <span class="voice-live" id="voice-live" role="status" aria-live="polite"></span>
+        <div class="usage-slot"><button type="button" class="usage hidden" id="usage"></button></div>
+        <button class="stop hidden" id="stop" title="Stop">■</button>
+        <button type="button" class="listen-cancel hidden" id="listen-cancel">✕</button>
+        <button class="primary" id="send" title="Send">➤</button>
+      </div>
     </div>
   </div>
 </footer>

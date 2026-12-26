@@ -188,7 +188,7 @@ internal sealed partial class ChatScreen
             FavoritesAttachNow = WebAttachFavorites,
             FavoritesClearNow = WebClearFavorites,
             FavoriteMarksNow = WebFavoriteMarksNow,
-            // The page's saved prompts sheet (later on 2026-10-15): the loaded profile's, read at each opening; with their ids since 2026-10-16.
+            // The page's saved prompts, a tab of its 🗂️ sheet (later on 2026-10-15): the loaded profile's, read at each opening; with their ids since 2026-10-16.
             PromptsNow = () => SavedPromptsNow().List(),
             // The sheet's ⇪ and 🗑️, its 💾 and 🕘 tabs, and ↑/↓ on the page (2026-10-16): ChatScreen.WebLists.cs.
             PromptSave = WebSavePrompt,
@@ -211,7 +211,7 @@ internal sealed partial class ChatScreen
             // The queue held after a cancel (2026-10-17): the page's lines from before it wait for the hold to lift, its Resume lifts it.
             CancelHoldNow = () => _queue.Held,
             QueueResume = WebResumeQueue,
-            // The 📣 sheet's Queue tab (the 🗂️ sheet's until 2026-11-21) (2026-11-16, #42): ChatScreen.WebQueue.cs, on Kestrel threads, never printing.
+            // The 🗂️ sheet's Queue tab (a 📣 sheet's from 2026-11-21 to 2026-12-26) (2026-11-16, #42): ChatScreen.WebQueue.cs, on Kestrel threads, never printing.
             QueueNow = WebQueueNow,
             QueueRemove = WebRemoveQueued,
             QueueSend = WebSendQueued,
@@ -858,7 +858,7 @@ internal sealed partial class ChatScreen
             WebUiAssets.Current,
             // The theme's name (2026-10-15): a /theme at the PC re-links the page's sheet; empty while the pages keep their own look.
             // Its name and a hash of its sheet since 2026-11-16 (WebTheme.Key), so an edit under the same name re-links it too.
-            effective.WebUiProfileTheme ? WebTheme.Key(Theme.Current) : "",
+            effective.WebUiProfileTheme ? WebTheme.Key(Theme.Current, Theme.RuleGradientOn) : "",
             // The tabs on (later on 2026-10-15): the page hides the others' links, and leaves a tab that went off.
             effective.WebUiChatControls,
             effective.WebUiHomeControls,
@@ -877,7 +877,7 @@ internal sealed partial class ChatScreen
             // The Chat tab's 🎤 and 🔊 (2026-11-13, the webui-voice plan): null when not offered, "" when ready, else why not.
             VoiceListen: WebVoiceListenState(effective),
             VoiceSpeak: WebVoiceSpeakState(effective),
-            // The 📣 sheet's Queue tab (the 🗂️ sheet's until 2026-11-21) re-reads when this moves (2026-11-16, #42).
+            // The 🗂️ sheet's Queue tab (a 📣 sheet's from 2026-11-21 to 2026-12-26) re-reads when this moves (2026-11-16, #42).
             QueueTag: WebQueueTagNow(),
             // Its Files tab re-reads when this moves (2026-11-16, #41), and its Sessions tab when this one does (the review's #78).
             FilesTag: WebFilesTagNow(),
