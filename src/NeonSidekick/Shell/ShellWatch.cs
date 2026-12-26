@@ -66,6 +66,7 @@ public static class ShellWatch
     private static readonly Dictionary<long, Entry> s_entries = [];
     private static readonly Dictionary<nint, long> s_keys = [];
     private static long s_next;
+    private static readonly Dictionary<string, int> s_starts = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Raised when a container's last job has gone or emptied (an entry removed, or our job's count read zero), with the container id and the
@@ -167,6 +168,52 @@ public static class ShellWatch
         lock (s_table)
         {
             return [.. s_entries.Values.Where(entry => ContainerOf(entry) == containerId && EmbeddedLlm.ChildJob.HoldsProcesses(entry.Job)).Select(entry => entry.Job)];
+        }
+    }
+
+    /// <summary>
+    /// A start of the container <paramref name="containerId"/> under way, from before its last check until its process is in its job (2026-12-26, the
+    /// review's #1): <see cref="JobsOf"/> can't see it yet. Counted, as starts overlap; disposed once.
+    /// </summary>
+    internal static IDisposable Starting(string containerId)
+    {
+        ArgumentNullException.ThrowIfNull(containerId);
+        lock (s_table)
+        {
+            s_starts[containerId] = s_starts.GetValueOrDefault(containerId) + 1;
+        }
+
+        return new StartHold(containerId);
+    }
+
+    /// <summary>How many starts of <paramref name="containerId"/> are under way (<see cref="Starting"/>).</summary>
+    public static int StartsOf(string containerId)
+    {
+        ArgumentNullException.ThrowIfNull(containerId);
+        lock (s_table)
+        {
+            return s_starts.GetValueOrDefault(containerId);
+        }
+    }
+
+    private sealed class StartHold(string containerId) : IDisposable
+    {
+        private int _ended;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _ended, 1) != 0)
+            {
+                return;
+            }
+
+            lock (s_table)
+            {
+                if (--s_starts[containerId] == 0)
+                {
+                    s_starts.Remove(containerId);
+                }
+            }
         }
     }
 

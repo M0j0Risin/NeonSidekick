@@ -308,7 +308,14 @@ public sealed class ShellRunner
                         Token: token,
                         SecurityCapabilities: container?.Capabilities ?? 0,
                         ShellStarted: containment is null ? null : ShellWatch.SetShell);
-                var piped = EmbeddedLlm.ChildJob.StartPiped(launch.Executable, WindowsCommandLine(started), launch.WorkingDirectory, environment.Environment, killOnClose: true, options, out string error, out bool uncontained);
+                EmbeddedLlm.PipedChild? piped;
+                string error;
+                bool uncontained;
+                using (HoldStart(isolated ? containment!.Prepared : null))
+                {
+                    piped = EmbeddedLlm.ChildJob.StartPiped(launch.Executable, WindowsCommandLine(started), launch.WorkingDirectory, environment.Environment, killOnClose: true, options, out error, out uncontained);
+                }
+
                 if (piped is not null)
                 {
                     if (token != 0 && Interlocked.Exchange(ref _adminDropped, 1) == 0)
@@ -396,6 +403,30 @@ public sealed class ShellRunner
         }
 
         return new ProcessChild(process, keepUntilExit: !tiedToApp, containment, id);
+    }
+
+    /// <summary>
+    /// A container's start announced (<see cref="ShellWatch.Starting"/>; 2026-12-26, the review's #1) and then its last check asked
+    /// (<see cref="ShellPrepared.StartRefusal"/>, thrown as the refusal), in that order, so a removal of the firewall rules either sees this start or is
+    /// seen by it. Disposed once the process is in its job, where <see cref="ShellWatch.JobsOf"/> finds it. Null with no container.
+    /// </summary>
+    internal static IDisposable? HoldStart(ShellPrepared? prepared)
+    {
+        if (prepared is null)
+        {
+            return null;
+        }
+
+        var hold = ShellWatch.Starting(prepared.ContainerId);
+        try
+        {
+            return prepared.StartRefusal?.Invoke() is { } refusal ? throw new ShellStartException(refusal) : hold;
+        }
+        catch
+        {
+            hold.Dispose();
+            throw;
+        }
     }
 
     /// <summary>The command line <c>Process.Start</c> would give <paramref name="launch"/>: the executable quoted, then its argument list or its raw arguments.</summary>

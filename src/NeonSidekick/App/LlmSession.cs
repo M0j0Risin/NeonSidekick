@@ -1657,7 +1657,7 @@ internal sealed partial class LlmSession : IDisposable
             }
 
             // The model's levels too (2026-12-25): the link's sampling mode, and the notices, go by the level in force.
-            var levels = await LearnOnAsync(client, endpoint, cancellationToken).ConfigureAwait(false);
+            var levels = await LearnOnAsync(client, endpoint, named: !string.IsNullOrWhiteSpace(profile.LlmModel), cancellationToken).ConfigureAwait(false);
             return (new BotLink(client, endpoint, timeouts, ReasoningLevel.Resolve(profile),
                 LlmSampling.Resolve(profile, endpoint.ModelId, CardsApplyTo(endpoint.BaseUrl, llama), ownOnly: Llm.Hosted.HostedProviders.For(endpoint.BaseUrl) is not null, levels)) { SharedEmbedded = shared }, null);
         }

@@ -280,7 +280,7 @@ public sealed class ShellContainmentTests : IDisposable
     public void TheModelsSentence_NamesTheNetwork_AndWindowsLimits()
     {
         Assert.Equal(" " + ShellText.IsolatedSentence + " It has no network access." + ShellText.IsolatedLimitsSentence, ShellText.IsolatedDescription(true, IsolationNetwork.None));
-        Assert.Equal(" " + ShellText.IsolatedSentence + " It can reach the internet but not your local network." + ShellText.IsolatedLimitsSentence, ShellText.IsolatedDescription(true, IsolationNetwork.Internet));
+        Assert.Equal(" " + ShellText.IsolatedSentence + " It can reach the internet but not a local network Windows marks Private." + ShellText.IsolatedLimitsSentence, ShellText.IsolatedDescription(true, IsolationNetwork.Internet));
         Assert.Equal(" " + ShellText.IsolatedSentence + " It can reach your local network but not the internet." + ShellText.IsolatedLimitsSentence, ShellText.IsolatedDescription(true, IsolationNetwork.Lan));
         Assert.Equal(" " + ShellText.IsolatedSentence + ShellText.IsolatedLimitsSentence, ShellText.IsolatedDescription(true, IsolationNetwork.Both));
         Assert.Equal(" " + ShellText.IsolatedSentenceMac + " It has no network access.", ShellText.IsolatedDescription(false, IsolationNetwork.None));

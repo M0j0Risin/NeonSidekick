@@ -17,6 +17,12 @@ public interface IReasoningClient
 
     /// <summary>The levels, the server asked when it can say and hasn't yet; null when they can't be known. Never throws but for a cancel.</summary>
     Task<ReasoningChoices?> LearnReasoningAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether what <see cref="LearnReasoningAsync"/> just answered is the last word (2026-12-26, the review's #3): a null after a timeout isn't, and is
+    /// asked again rather than remembered. True for a client that goes by rules.
+    /// </summary>
+    bool ReasoningFinal => true;
 }
 
 /// <summary>
@@ -56,7 +62,8 @@ public sealed class ReasoningChoices
             _byLevel[i] = row;
         }
 
-        Rows = rows;
+        // By the level each saves, not by the first that leads there (2026-12-26): none leads to medium where thinking can't be switched off, and low is still less.
+        Rows = [.. rows.OrderBy(r => Array.IndexOf(ReasoningLevel.Levels, r.Saves))];
     }
 
     /// <summary>The rows, least thinking first.</summary>

@@ -622,6 +622,7 @@ The tools most profiles use, and the pane's own options.
 * **What a command may do:** write only under the working directory; read Windows' own folders, most of Program Files and *Isolation folders*; no local servers ([a Mac's differ](MAC.md#shell-isolation)), no Docker. The model is told, and each result says `isolated`.
 * **Your files' permissions:** isolation gives the shell its own permission entry on every file in the working directory, and takes it out when you turn it off or move away. While *Shell policy* is `off`, it adds and removes nothing. Turn it off before uninstalling or going back to an older version.
 * **The working directory:** must be local, and not a drive's root, your user folder or the app's own files. Nothing above it is reachable, so make it the project's root.
+* **What counts as the internet** (Windows): every network Windows doesn't mark Private, so WSL's, and one marked Public such as a café's Wi-Fi, are open under `internet`. `lan` opens only networks marked Private. A work domain's network counts as Private.
 * **Drives without permissions** (FAT32 or exFAT sticks and cards) are open to isolated commands, as to every program.
 * **Remote git and local servers** need isolation off; for an uncontained shell use `/terminal`. `NEONSIDEKICK_SHELL_ISOLATION` sets it for one launch. On a Mac it works differently: see [MAC.md](MAC.md#shell-isolation).
 
@@ -630,12 +631,12 @@ The tools most profiles use, and the pane's own options.
 *Isolation network* 📇 `hosts` opens single machines on your local network and, if you want it, the internet (Windows only).
 
 1. Add them to *Isolation hosts*. A port means TCP; without one, everything on that address is open.
-2. Choose *Beyond this list*: 🧱 `blocked` (nothing else, the default) or 🌍 `internet` (the internet too, but no other machine on your network).
+2. Choose *Beyond this list*: 🧱 `blocked` (nothing else, the default) or 🌍 `internet` (the internet too, but no other private address).
 3. Press `s` and approve Windows' administrator prompt. It sets Windows Firewall rules for the isolated shell alone.
 4. Set *Isolation network* to `hosts`.
 
 * **Checked before every command:** if the rules don't match the page, or Windows Firewall isn't in charge (or is switched off for a network connection), the command isn't run. It never falls back to `lan`.
-* **After any change on the page,** the switch included, press `s` again. An empty list needs no rules: it opens nothing, or only the internet.
+* **After any change on the page,** the switch included, press `s` again. An empty list needs no rules: it opens nothing, or [what `internet` opens](#shell-isolation).
 * **The prompt comes only from your key press.** Leaving the page never raises it, and the model can't. To run the command yourself, press `c` and paste it into a PowerShell started as administrator.
 * **Local IPv4 addresses only:** no names, and never this PC or its Docker ports. With `blocked`, name lookups still work, so a command can still send a little out through one.
 * **A listed machine can still receive your files:** list only ones you trust. With `internet`, what a command reads from one can also be sent out.

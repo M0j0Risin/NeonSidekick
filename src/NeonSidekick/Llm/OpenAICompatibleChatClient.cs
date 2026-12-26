@@ -461,7 +461,7 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient, IReasoning
             {
                 if (_snapsSaid.Add(asked))
                 {
-                    DiagnosticLog.Info("Llm", TurnText.EffortSnapped(TemplateEfforts.Word(asked)!, efforts.Levels, ReasoningLevel.Name(sent)));
+                    DiagnosticLog.Info("Llm", TurnText.EffortSnapped(ReasoningLevel.Name(asked), efforts.Levels, ReasoningLevel.Name(sent)));
                 }
             }
         }
@@ -494,6 +494,9 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient, IReasoning
             return Volatile.Read(ref _efforts) is { IsCompletedSuccessfully: true, Result: { } efforts } ? efforts.Choices() : null;
         }
     }
+
+    /// <summary>Whether the server's word on them was kept, or there is nothing to ask; not after a timeout or its own failure, asked again later.</summary>
+    public bool ReasoningFinal => _hosted is not null || !OwnTokenizer || Volatile.Read(ref _efforts) is { IsCompletedSuccessfully: true };
 
     /// <inheritdoc/>
     public async Task<ReasoningChoices?> LearnReasoningAsync(CancellationToken cancellationToken)
@@ -557,7 +560,8 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient, IReasoning
         }
     }
 
-    // The plain prompt first: a server with no /tokenize for a conversation is asked that one thing only. The rest go together.
+    // The plain prompt first: a server with no /tokenize for a conversation is asked that one thing only. Then the switch both ways, and the levels as a
+    // turn sends them, so with the switch on where thinking is off by default (2026-12-26, the review's #14).
     private async Task<(TemplateEfforts? Efforts, bool Keep)> ReadTokenizedEffortsAsync()
     {
         var url = ContextLengthProbe.Under(LlmEndpoint.RootUrl(Endpoint.WireUrl), "tokenize");
@@ -571,11 +575,17 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient, IReasoning
         }
 
         var offAsk = AskAsync(false, "none");
-        var onAsk = AskAsync(true, null);
-        var levels = await Task.WhenAll(TokenizedEfforts.Asked.Select(level => AskAsync(null, level))).ConfigureAwait(false);
+        var on = await AskAsync(true, null).ConfigureAwait(false);
         var off = await offAsk.ConfigureAwait(false);
-        var on = await onAsk.ConfigureAwait(false);
-        var offAlone = off.Refused ? await AskAsync(false, null).ConfigureAwait(false) : null;
+        if (TokenizedEfforts.Unanswered(on))
+        {
+            return (null, on.Final);
+        }
+
+        var offAloneAsk = off.Refused ? AskAsync(false, null) : null;
+        bool? switched = TokenizedEfforts.NeedsSwitch(plain, on) ? true : null;
+        var levels = await Task.WhenAll(TokenizedEfforts.Asked.Select(level => AskAsync(switched, level))).ConfigureAwait(false);
+        var offAlone = offAloneAsk is null ? null : await offAloneAsk.ConfigureAwait(false);
         var efforts = TokenizedEfforts.Efforts(plain, off, offAlone, on, levels);
         return (efforts, efforts is not null || (off.Final && on.Final && offAlone is null or { Final: true } && levels.All(l => l.Final)));
     }

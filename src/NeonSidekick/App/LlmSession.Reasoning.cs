@@ -21,6 +21,9 @@ internal sealed partial class LlmSession
     /// <summary>What each self-run server said of a model this run (a Docker container by its URL alone, it runs one); null: asked, and it couldn't say.</summary>
     private readonly ConcurrentDictionary<string, ReasoningChoices?> _levelsSeen = new(StringComparer.Ordinal);
 
+    /// <summary>The Docker id each container had at its last pick: made again under its name it can hold another model (2026-12-26, the review's #3).</summary>
+    private readonly ConcurrentDictionary<string, string> _containersPicked = new(StringComparer.Ordinal);
+
     /// <summary>
     /// The levels of the model <paramref name="saved"/>'s settings name, with its name on them, or null when they aren't known (all five then).
     /// <paramref name="linked"/>: an advisor's or a reflection's settings, which answer on the model <see cref="LinkedModelOf"/> says, not always the
@@ -44,18 +47,34 @@ internal sealed partial class LlmSession
     /// </summary>
     public bool ReasoningKnown(EmbeddedModel model) => _embedded?.ReasoningLevels is not { } levels || levels.Loaded(model);
 
-    /// <summary><see cref="ReasoningKnown(EmbeddedModel)"/> for a chosen container: seen this run, or running now and asked here.</summary>
+    /// <summary>
+    /// <see cref="ReasoningKnown(EmbeddedModel)"/> for a chosen container: seen this run, or running now and asked here. What was seen counts only for the
+    /// container it was seen on (2026-12-26, the review's #3), so its id is noted at every pick and levels learned under another, or before any pick, go;
+    /// a question that got no answer is asked again after the load.
+    /// </summary>
     public async Task<bool> ReasoningKnownAsync(AppSettingsData effective, string container, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(effective);
         var url = DockerEndpoint.BaseUrl(container);
-        if (_levelsSeen.ContainsKey(SeenKey(url, null)))
+        if (_docker is null || await _docker.ListAsync(effective, cancellationToken).ConfigureAwait(false) is not { Error: null } list
+            || list.Chosen.FirstOrDefault(c => string.Equals(c.Name, container, StringComparison.Ordinal)) is not { } listed)
+        {
+            return false;
+        }
+
+        string seen = SeenKey(url, null);
+        if (!_containersPicked.TryGetValue(seen, out string? picked) || picked != listed.Id)
+        {
+            _levelsSeen.TryRemove(seen, out _);
+            _containersPicked[seen] = listed.Id;
+        }
+
+        if (_levelsSeen.ContainsKey(seen))
         {
             return true;
         }
 
-        if (_docker is null || await _docker.ListAsync(effective, cancellationToken).ConfigureAwait(false) is not { Error: null } list
-            || list.Chosen.FirstOrDefault(c => string.Equals(c.Name, container, StringComparison.Ordinal)) is not { } listed || !DockerServerHost.Active(listed))
+        if (!DockerServerHost.Active(listed))
         {
             return false;
         }
@@ -67,8 +86,8 @@ internal sealed partial class LlmSession
             var result = await _probe.ProbeAsync(live, key, cancellationToken).ConfigureAwait(false);
             if (result.Exists && result.ModelIds.Count > 0)
             {
-                await LearnApartAsync(new LlmEndpoint(url, result.ModelIds[0], key, DockerEndpoint.ServerName) { LiveUrl = live, OwnedBy = result.OwnedBy }, cancellationToken).ConfigureAwait(false);
-                return true;
+                await LearnApartAsync(new LlmEndpoint(url, result.ModelIds[0], key, DockerEndpoint.ServerName) { LiveUrl = live, OwnedBy = result.OwnedBy }, named: true, cancellationToken).ConfigureAwait(false);
+                return _levelsSeen.ContainsKey(seen);
             }
         }
 
@@ -89,11 +108,11 @@ internal sealed partial class LlmSession
         }
 
         string? model = string.IsNullOrWhiteSpace(effective.LlmModel) ? null : effective.LlmModel.Trim();
-        await LearnApartAsync(LlmEndpointProbe.Endpoint(server, ApiKeys.For(effective, server.BaseUrl), model, configured: true), cancellationToken).ConfigureAwait(false);
+        await LearnApartAsync(LlmEndpointProbe.Endpoint(server, ApiKeys.For(effective, server.BaseUrl), model, configured: true), named: model is not null, cancellationToken).ConfigureAwait(false);
     }
 
     // A client of its own for the one question, over the session's own factory; gone right after.
-    private async Task LearnApartAsync(LlmEndpoint endpoint, CancellationToken cancellationToken)
+    private async Task LearnApartAsync(LlmEndpoint endpoint, bool named, CancellationToken cancellationToken)
     {
         try
         {
@@ -103,7 +122,7 @@ internal sealed partial class LlmSession
                 own.LlamaCpp = true;
             }
 
-            await LearnOnAsync(client, endpoint, cancellationToken).ConfigureAwait(false);
+            await LearnOnAsync(client, endpoint, named, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
@@ -111,8 +130,12 @@ internal sealed partial class LlmSession
         }
     }
 
-    /// <summary>A client's levels asked and remembered for the run; null when the client can't say.</summary>
-    private async Task<ReasoningChoices?> LearnOnAsync(IChatClient client, LlmEndpoint endpoint, CancellationToken cancellationToken)
+    /// <summary>
+    /// A client's levels asked and remembered for the run; null when the client can't say, remembered too unless asking again may tell
+    /// (<see cref="IReasoningClient.ReasoningFinal"/>). With the model not <paramref name="named"/> by the settings they are remembered for no name as well
+    /// (2026-12-26, the review's #13): the lookup before a connect has none to go by, only the server.
+    /// </summary>
+    private async Task<ReasoningChoices?> LearnOnAsync(IChatClient client, LlmEndpoint endpoint, bool named, CancellationToken cancellationToken)
     {
         if (client.GetService(typeof(IReasoningClient)) is not IReasoningClient reasoning)
         {
@@ -120,9 +143,13 @@ internal sealed partial class LlmSession
         }
 
         var choices = await reasoning.LearnReasoningAsync(cancellationToken).ConfigureAwait(false);
-        if (!ApiKeys.IsHostedApi(endpoint.BaseUrl) && !EmbeddedEndpoint.IsEmbedded(endpoint.BaseUrl))
+        if (!ApiKeys.IsHostedApi(endpoint.BaseUrl) && !EmbeddedEndpoint.IsEmbedded(endpoint.BaseUrl) && (choices is not null || reasoning.ReasoningFinal))
         {
             _levelsSeen[SeenKey(endpoint.BaseUrl, endpoint.ModelId)] = choices;
+            if (!named)
+            {
+                _levelsSeen[SeenKey(endpoint.BaseUrl, null)] = choices;
+            }
         }
 
         return choices;
@@ -134,7 +161,8 @@ internal sealed partial class LlmSession
     /// </summary>
     private async Task LearnReasoningAsync(AppSettingsData effective, LlmEndpoint endpoint, CancellationToken cancellationToken)
     {
-        if (_client is not { } client || await LearnOnAsync(client, endpoint, cancellationToken).ConfigureAwait(false) is not { } choices
+        if (_client is not { } client
+            || await LearnOnAsync(client, endpoint, named: !string.IsNullOrWhiteSpace(effective.LlmModel), cancellationToken).ConfigureAwait(false) is not { } choices
             || Endpoint != endpoint || Assistant is not { } assistant)
         {
             return;
@@ -155,6 +183,11 @@ internal sealed partial class LlmSession
             && (model is null || docker || string.Equals(model, at.ModelId, embedded ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)))
         {
             model = at.ModelId;
+            if (docker && _levelsSeen.TryGetValue(SeenKey(url, null), out var latest) && latest is not null)
+            {
+                return latest;   // as new as this connection's or newer: a container made again under its name was asked at its pick (2026-12-26)
+            }
+
             if (_client?.GetService(typeof(IReasoningClient)) is IReasoningClient client)
             {
                 var own = client.ReasoningChoices;

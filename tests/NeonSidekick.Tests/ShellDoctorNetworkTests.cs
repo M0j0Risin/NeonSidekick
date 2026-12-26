@@ -165,6 +165,28 @@ public class ShellDoctorNetworkTests
     }
 
     /// <summary>
+    /// A router reached (2026-12-26, the review's #15) says why where only Windows' mark keeps the network closed: <c>internet</c>, and <c>hosts</c> with
+    /// nothing listed and the internet on. With hosts listed the firewall rules close it, so there it is a leak, as under <c>none</c>.
+    /// </summary>
+    [Fact]
+    public void TheRouterReached_SaysTheNetworkIsNotPrivate_WhereThatIsWhy()
+    {
+        string Said(IsolationNetwork mode, bool internet, params string[] hosts)
+        {
+            var line = ShellDoctor.JudgeNetwork(ShellDoctor.RouterNetTarget(mode, "192.168.1.1", [true, true, true], IsolationHosts.Read(hosts).Hosts, internet), reached: true, failed: null);
+            Assert.Equal(ShellMark.Bad, line.Mark);
+            return line.Detail;
+        }
+
+        Assert.Equal(ShellText.ProbeNetNotPrivate, Said(IsolationNetwork.Internet, false));
+        Assert.Equal(ShellText.ProbeNetNotPrivate, Said(IsolationNetwork.Hosts, true));
+        Assert.Equal(ShellText.ProbeNetReachedBlocked, Said(IsolationNetwork.Hosts, true, "192.168.1.20"));
+        Assert.Equal(ShellText.ProbeNetReachedBlocked, Said(IsolationNetwork.Hosts, false));
+        Assert.Equal(ShellText.ProbeNetReachedBlocked, Said(IsolationNetwork.None, true));
+        Assert.Equal(ShellText.ProbeNetBlocked, ShellDoctor.JudgeNetwork(ShellDoctor.RouterNetTarget(IsolationNetwork.Internet, "192.168.1.1", [true, true, true], null), reached: false, failed: null).Detail);
+    }
+
+    /// <summary>
     /// The internet's row (2026-12-25): expected blocked under <c>hosts</c>, reached with the internet open beyond the list, there at the IPv4 address the
     /// app looked up, the row still naming the host; the switch means nothing under the other modes. No answer to the app is a skip.
     /// </summary>

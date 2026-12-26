@@ -4610,10 +4610,17 @@ internal sealed partial class SettingsMenu
     public static string HostsBeyondValue(bool internet) =>
         internet ? Shell.IsolationNetworks.InternetGlyph + " internet" : Shell.IsolationNetworks.NoneGlyph + " blocked";
 
-    /// <summary>Under <see cref="HostsBeyondRow"/>, a line a row. Pinned.</summary>
-    public static string HostsBeyondNote(bool internet) => HostsBeyondRow + "\n" + (internet
-        ? "isolated commands also reach the internet, but no other machine on your network\nwhat they read from a listed host can be sent out"
-        : "isolated commands reach the listed hosts and nothing else");
+    /// <summary>
+    /// Under <see cref="HostsBeyondRow"/>, a line a row. What the internet leaves closed depends on the list (2026-12-26, the review's #12 and #15): with
+    /// hosts <paramref name="listed"/> the firewall rules close every private address, with none it is Windows' own word, the networks marked Private.
+    /// </summary>
+    public static string HostsBeyondNote(bool internet, bool listed) => HostsBeyondRow + "\n" + (internet, listed) switch
+    {
+        (true, true) => "isolated commands also reach the internet, but no other private address\nwhat they read from a listed host can be sent out",
+        (true, false) => "isolated commands reach the internet, but no network Windows marks Private",
+        (false, true) => "isolated commands reach the listed hosts and nothing else",
+        _ => "isolated commands reach nothing: no hosts are listed",
+    };
 
     /// <summary>The notice after a flip. Pinned.</summary>
     public static string HostsBeyondNotice(bool internet) => FieldName(SettingsField.ShellIsolationHosts) + ": beyond this list, " + HostsBeyondValue(internet);
@@ -11852,7 +11859,7 @@ internal sealed partial class SettingsMenu
         Task<HostsPageRead>? read = null;
         bool refreshed = false;   // the page back for its own read's answer: that one, never another
         ForgetHostsRules();   // the row behind this page reads again when it is back
-        if (_rulesPrompt is { IsCompleted: true })
+        if (_rulesPrompt is { Run.IsCompleted: true })
         {
             _rulesPrompt = null;   // it ended after its page closed: the rules say how, and its words are old by now
         }
@@ -11945,12 +11952,12 @@ internal sealed partial class SettingsMenu
                     int at = item - FirstHost;
                     return at >= 0 && at < saved.Count
                         ? parsed[at].Host is { } host ? new MenuFooter(host.Target, HostNote(host)) : new MenuFooter(saved[at], parsed[at].Error!)
-                        : item == SwitchItem ? new MenuFooter(HostsBeyondNote(internet)) { KeepLines = true }
+                        : item == SwitchItem ? new MenuFooter(HostsBeyondNote(internet, saved.Count > 0)) { KeepLines = true }
                         : item == AddItem ? new MenuFooter(AddIsolationHostNote) { KeepLines = true } : null;
                 },
             };
             // The page comes back by itself when its slow read lands, or when a prompt left open ends (2026-12-25).
-            Task[] awaited = [.. checking ? [read!] : Array.Empty<Task>(), .. _rulesPrompt is { } open ? [open] : Array.Empty<Task>()];
+            Task[] awaited = [.. checking ? [read!] : Array.Empty<Task>(), .. _rulesPrompt is { } open ? [open.Run] : Array.Empty<Task>()];
             using var landed = awaited.Length > 0 ? FiresWhenDone(Task.WhenAny(awaited)) : null;
             if (await PickListAsync(page, ruled.RowOf(cursor), cancellationToken, buttons.Count > 0 ? buttons : null, landed?.Token ?? default).ConfigureAwait(false) is not { } pick)
             {

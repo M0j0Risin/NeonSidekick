@@ -103,7 +103,7 @@ public static partial class ShellText
             + (hosts.Count > HostsTold ? " and " + Count(hosts.Count - HostsTold) + " more" : "") + " (a port is TCP).",
         (IsolationNetwork.Hosts, true) when internet => IsolatedNetworkClause(IsolationNetwork.Internet, true),
         (IsolationNetwork.Hosts, _) => " It has no network access.",
-        (IsolationNetwork.Internet, true) => " It can reach the internet but not your local network.",
+        (IsolationNetwork.Internet, true) => " It can reach the internet but not a local network Windows marks Private.",   // 2026-12-26 (the review's #15): WSL's and a public Wi-Fi are open
         (IsolationNetwork.Lan, true) => " It can reach your local network but not the internet.",
         _ => "",
     };
@@ -281,14 +281,26 @@ public static partial class ShellText
     /// <summary>The same when the command was being made to run it (2026-12-25). Pinned.</summary>
     public const string HostsSetCanceled = "Canceled; nothing changed.";
 
-    /// <summary>While an administrator's PowerShell is asked for or runs (2026-12-25). Pinned.</summary>
-    public const string HostsPromptWaiting = "Waiting for the administrator prompt…";
+    /// <summary>What the administrator's prompt that <paramref name="removes"/> the rules, or sets them, is there for (2026-12-26, the review's #11).</summary>
+    private static string HostsPromptDoes(bool removes) => removes ? "removes the firewall rules" : "sets the firewall rules";
+
+    /// <summary>While an administrator's PowerShell is asked for or runs (2026-12-25), saying which of the two it is. Pinned.</summary>
+    public static string HostsPromptWaiting(bool removes) => $"Waiting for the administrator prompt that {HostsPromptDoes(removes)}…";
 
     /// <summary>The hint under <see cref="HostsPromptWaiting"/>: Esc can't take the prompt back. Pinned.</summary>
     public const string HostsPromptWaitingKeys = "Esc = stop waiting";
 
     /// <summary>After Esc over <see cref="HostsPromptWaiting"/>. Pinned.</summary>
-    public const string HostsPromptStillOpen = "The administrator prompt is still open; Yes there still changes the rules.";
+    public static string HostsPromptStillOpen(bool removes) =>
+        $"The administrator prompt that {HostsPromptDoes(removes)} is still open; Yes there still {(removes ? "removes" : "sets")} them.";
+
+    /// <summary>
+    /// A key of the hosts page while a prompt opened for something else is still up (2026-12-26, the review's #11): the page never waits on it as if it
+    /// were the one asked for. Pinned.
+    /// </summary>
+    public static string HostsPromptBusy(bool removes, bool earlierList, bool otherProfile) =>
+        "The administrator prompt that " + (otherProfile ? HostsPromptDoes(removes) + " of another profile"
+            : earlierList && !removes ? "sets the rules for the earlier list" : HostsPromptDoes(removes)) + " is still open; answer it first.";
 
     /// <summary>After the administrator prompt was declined. Pinned.</summary>
     public const string HostsPromptDeclined = "Not changed: the administrator prompt was declined.";

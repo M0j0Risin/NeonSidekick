@@ -11,7 +11,9 @@ namespace NeonSidekick.EmbeddedLlm;
 /// the next ones before): <c>&lt;home&gt;/models/llm/_catalog/reasoning.json</c>, beside <c>builds.json</c>, so every profile knows a model once
 /// one of them loaded it. Keyed by the model's id and its weights' hash, so new weights are learned afresh. The facts as llama.cpp's <c>/props</c> gave
 /// them, not the picker's rows, so a later rule reads the same file. Read once per run (the icon asks on every frame); a save reads the file again and
-/// changes its own entry alone, since profiles and a second copy of the app share it. Best effort both ways: a file that doesn't read is nothing learned yet.
+/// changes its own entry alone, since profiles and a second copy of the app share it. Broken JSON is nothing learned yet. A file that is there but can't
+/// be read, or can't be saved, is never taken for an empty one and written over (2026-12-26, the review's #8): what this run learned waits in memory and
+/// goes in with the next load's or removal's change.
 /// </summary>
 public sealed class EmbeddedReasoningLevels
 {
@@ -22,7 +24,9 @@ public sealed class EmbeddedReasoningLevels
 
     private readonly string _path;
     private readonly Lock _lock = new();
+    private readonly List<Func<Dictionary<string, EmbeddedReasoningEntry>, bool>> _held = [];   // the changes the file doesn't have yet, oldest first
     private Dictionary<string, EmbeddedReasoningEntry>? _models;
+    private bool _refused;   // the last read was
 
     /// <param name="modelsDirectory">The embedded models folder (<see cref="IEmbeddedLlm.ModelsDirectory"/>).</param>
     public EmbeddedReasoningLevels(string modelsDirectory) => _path = PathFor(modelsDirectory);
@@ -44,7 +48,7 @@ public sealed class EmbeddedReasoningLevels
         ArgumentNullException.ThrowIfNull(model);
         var entry = facts is null ? new EmbeddedReasoningEntry()
             : new EmbeddedReasoningEntry { Levels = [.. facts.Levels], Rejected = [.. facts.Rejected], Thinking = facts.Thinking.ToString().ToLowerInvariant() };
-        if (Entry(model) is { } had && Same(had, entry))
+        if (Entry(model) is { } had && Same(had, entry) && !Behind)
         {
             return;
         }
@@ -81,16 +85,31 @@ public sealed class EmbeddedReasoningLevels
         ArgumentNullException.ThrowIfNull(model);
         lock (_lock)
         {
-            return (_models ??= Read()).GetValueOrDefault(KeyOf(model));
+            // A refused first read stays empty here, not asked again by the icon's next frame: the next load or removal reads again.
+            return (_models ??= Read() ?? []).GetValueOrDefault(KeyOf(model));
         }
     }
 
-    private Dictionary<string, EmbeddedReasoningEntry> Read()
+    /// <summary>Whether the file and what is held in memory may differ, so the next change goes to the file even when it says nothing new.</summary>
+    private bool Behind
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _refused || _held.Count > 0;
+            }
+        }
+    }
+
+    /// <summary>The file's models, none for no file or broken JSON, or null when it is there and can't be read.</summary>
+    private Dictionary<string, EmbeddedReasoningEntry>? Read()
     {
         var models = new Dictionary<string, EmbeddedReasoningEntry>(StringComparer.Ordinal);
         try
         {
-            if (File.Exists(_path) && JsonSerializer.Deserialize(File.ReadAllText(_path), EmbeddedReasoningJsonContext.Default.EmbeddedReasoningFile) is { } file)
+            _refused = false;
+            if (Files.ContendedFile.ReadText(_path, _lock) is { } text && JsonSerializer.Deserialize(text, EmbeddedReasoningJsonContext.Default.EmbeddedReasoningFile) is { } file)
             {
                 foreach (var (key, entry) in file.Models ?? [])
                 {
@@ -106,9 +125,15 @@ public sealed class EmbeddedReasoningLevels
                 }
             }
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception e) when (e is JsonException or NotSupportedException)
         {
             DiagnosticLog.Warn(Category, $"{_path} could not be read, so each model's reasoning levels are learned again at its next load: {e.Message}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Warn(Category, $"{_path} could not be opened, so it is left as it is and read again at the next load: {e.Message}");
+            _refused = true;
+            return null;
         }
 
         return models;
@@ -118,11 +143,25 @@ public sealed class EmbeddedReasoningLevels
     {
         lock (_lock)
         {
-            var models = Read();
-            bool changed = change(models);
+            if (Read() is not { } models)
+            {
+                _models ??= [];
+                change(_models);
+                _held.Add(change);
+                return;
+            }
+
+            bool changed = false;
+            foreach (var held in _held)
+            {
+                changed |= held(models);
+            }
+
+            changed |= change(models);
             _models = models;
             if (!changed)
             {
+                _held.Clear();
                 return;
             }
 
@@ -131,10 +170,12 @@ public sealed class EmbeddedReasoningLevels
                 Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
                 var file = new EmbeddedReasoningFile { Models = new SortedDictionary<string, EmbeddedReasoningEntry>(models, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal) };
                 Files.WorkingDirectory.WriteAtomically(_path, new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(file, EmbeddedReasoningJsonContext.Default.EmbeddedReasoningFile)));
+                _held.Clear();
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 DiagnosticLog.Warn(Category, $"{_path} could not be saved: {e.Message}");
+                _held.Add(change);
             }
         }
     }

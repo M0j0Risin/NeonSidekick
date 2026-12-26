@@ -175,16 +175,29 @@ internal sealed partial class SettingsMenu
     /// The prompt that is open, or the PowerShell it started: one at a time, whatever page is up. Esc only stops waiting for it, so it can outlive the
     /// page; null once its end was seen.
     /// </summary>
-    private Task<Shell.ElevatedRun>? _rulesPrompt;
+    private RulesPrompt? _rulesPrompt;
+
+    /// <summary>
+    /// A prompt and what it was opened for (2026-12-26, the review's #11): whether it removes the rules, the list and switch it sets them for
+    /// (<see cref="HostsKey"/>) and the profile, since the menu outlives a switch. Without these a key waited on whatever prompt was open, so
+    /// <c>r</c>, Esc, <c>s</c> took the rules out as if it had set them.
+    /// </summary>
+    private sealed record RulesPrompt(Task<Shell.ElevatedRun> Run, bool Removes, string List, string Profile);
 
     private string HostsTitle => Crumb(QualifiedName(SettingsField.ShellIsolationHosts));
 
     /// <summary>
     /// The page's <c>s</c> (2026-12-25, the user's ask): the add command made as the copy makes it, then run as administrator. With a prompt already open
-    /// it goes back to waiting for that one.
+    /// for the same it goes back to waiting for that one.
     /// </summary>
     private async Task SetHostsRulesAsync(IReadOnlyList<Shell.IsolationHost> hosts, bool internet, CancellationToken cancellationToken)
     {
+        string list = HostsKey(_settings.Current);
+        if (await RulesPromptTakesKeyAsync(removes: false, list).ConfigureAwait(false))
+        {
+            return;
+        }
+
         if (_rulesPrompt is null)
         {
             var (done, made) = await BusyAsync(HostsTitle, Shell.ShellText.HostsCommandMaking, token => IsolationRulesCommand!(hosts, internet, token), cancellationToken).ConfigureAwait(false);
@@ -204,30 +217,64 @@ internal sealed partial class SettingsMenu
                 return;
             }
 
-            _rulesPrompt = RunIsolationRules!(command, false);
+            _rulesPrompt = new RulesPrompt(RunIsolationRules!(command, false), Removes: false, list, _settings.ProfileDirectory);
         }
 
         await WaitForRulesPromptAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The page's <c>r</c>: <paramref name="removal"/> run as administrator, or back to waiting for the prompt already open.</summary>
+    /// <summary>The page's <c>r</c>: <paramref name="removal"/> run as administrator, or back to waiting for the prompt already open for the same.</summary>
     private async Task RemoveHostsRulesAsync(string removal, CancellationToken cancellationToken)
     {
-        _rulesPrompt ??= RunIsolationRules!(removal, true);
+        string list = HostsKey(_settings.Current);
+        if (await RulesPromptTakesKeyAsync(removes: true, list).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        _rulesPrompt ??= new RulesPrompt(RunIsolationRules!(removal, true), Removes: true, list, _settings.ProfileDirectory);
         await WaitForRulesPromptAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Whether an earlier prompt ends this key (2026-12-26, the review's #11). One that ended after the page was drawn is said and let go of, and the
+    /// page draws the rules as they are now: the key was pressed on what it showed before. One open for the other key, for the list as it was or for
+    /// another profile is said, never waited for. A removal is the same whatever the list says.
+    /// </summary>
+    private async Task<bool> RulesPromptTakesKeyAsync(bool removes, string list)
+    {
+        if (await SayRulesPromptEndedAsync().ConfigureAwait(false))
+        {
+            return true;
+        }
+
+        if (_rulesPrompt is not { } open)
+        {
+            return false;
+        }
+
+        bool otherProfile = !string.Equals(open.Profile, _settings.ProfileDirectory, StringComparison.OrdinalIgnoreCase);
+        bool earlierList = !open.Removes && open.List != list;
+        if (open.Removes == removes && !otherProfile && !earlierList)
+        {
+            return false;
+        }
+
+        Sink.Warning(Shell.ShellText.HostsPromptBusy(open.Removes, earlierList, otherProfile));
+        return true;
     }
 
     private async Task WaitForRulesPromptAsync(CancellationToken cancellationToken)
     {
         var prompt = _rulesPrompt!;
-        var (done, _) = await BusyAsync(HostsTitle, Shell.ShellText.HostsPromptWaiting, token => prompt.WaitAsync(token), cancellationToken, Shell.ShellText.HostsPromptWaitingKeys).ConfigureAwait(false);
+        var (done, _) = await BusyAsync(HostsTitle, Shell.ShellText.HostsPromptWaiting(prompt.Removes), token => prompt.Run.WaitAsync(token), cancellationToken, Shell.ShellText.HostsPromptWaitingKeys).ConfigureAwait(false);
         if (done)
         {
             await SayRulesPromptEndedAsync().ConfigureAwait(false);
         }
         else if (!cancellationToken.IsCancellationRequested)
         {
-            Sink.Notice(Shell.ShellText.HostsPromptStillOpen);
+            Sink.Notice(Shell.ShellText.HostsPromptStillOpen(prompt.Removes));
         }
     }
 
@@ -237,7 +284,7 @@ internal sealed partial class SettingsMenu
     /// </summary>
     private async Task<bool> SayRulesPromptEndedAsync()
     {
-        if (_rulesPrompt is not { IsCompleted: true } ended)
+        if (_rulesPrompt is not { Run: { IsCompleted: true } ended })
         {
             return false;
         }

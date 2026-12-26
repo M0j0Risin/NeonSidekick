@@ -14,6 +14,13 @@ public sealed record ShellPrepared(string ContainerId, string Sid, string Contai
 
     /// <summary>The container's <c>Temp</c>, which <c>TEMP</c>/<c>TMP</c> point at and <c>execute_code</c>'s runs go under.</summary>
     public string TempFolder => Path.Combine(ContainerFolder, "Temp");
+
+    /// <summary>
+    /// Asked by <see cref="ShellRunner"/> as the last step before the process, once its hold is up (<see cref="ShellWatch.Starting"/>): the refusal, or
+    /// null to go on (2026-12-26, the review's #1). A removal of the <c>hosts</c> rules may have begun since the prepare, and <c>execute_code</c> writes its
+    /// files in between. Each prepare's own, never the cached one's; null where no rules hold the container.
+    /// </summary>
+    public Func<string?>? StartRefusal { get; init; }
 }
 
 /// <summary>The facts <see cref="ShellContainer"/> reads about processes, its lock and its time (2026-11-30): real ones by default, the tests' fakes otherwise.</summary>
@@ -27,6 +34,9 @@ public sealed record ShellContainerOptions
 
     /// <summary>How many of this copy's jobs of a container still hold a process (<see cref="ShellWatch.JobsOf"/>).</summary>
     public Func<string, int> LiveJobs { get; init; } = id => ShellWatch.JobsOf(id).Count;
+
+    /// <summary>How many starts of a container this copy is in the middle of (<see cref="ShellWatch.StartsOf"/>): not a job with a process yet.</summary>
+    public Func<string, int> Starts { get; init; } = ShellWatch.StartsOf;
 
     /// <summary>Ends a container's jobs before its profile is deleted (<see cref="ShellWatch.TerminateJobsOf"/>).</summary>
     public Func<string, int> TerminateJobs { get; init; } = ShellWatch.TerminateJobsOf;
@@ -141,6 +151,7 @@ public sealed partial class ShellContainer : IDisposable
     private (string Profile, ShellIsolationWant? Want, bool Hold)? _loaded;
     private readonly HashSet<string> _missingNoticed = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _rulesGoing = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> _removalsBegun = new(StringComparer.OrdinalIgnoreCase);
     private bool _disposed;
 
     public ShellContainer(IShellContainerSystem system, ShellContainerOptions? options = null)
@@ -223,7 +234,7 @@ public sealed partial class ShellContainer : IDisposable
 
         // The hosts mode's rules on every start, ahead of the cached answer (2026-12-24): an administrator's prompt can change them at any time, and the
         // container's capability opens the whole local network without them.
-        await RefuseUnlessHeldAsync(want, profile, cancellationToken).ConfigureAwait(false);
+        int removals = await RefuseUnlessHeldAsync(want, profile, cancellationToken).ConfigureAwait(false);
 
         Task pending;
         lock (_state)
@@ -255,31 +266,75 @@ public sealed partial class ShellContainer : IDisposable
         // in between. A cached start with nothing to wait on keeps its one read.
         if (waited)
         {
-            await RefuseUnlessHeldAsync(want, profile, cancellationToken).ConfigureAwait(false);
+            removals = await RefuseUnlessHeldAsync(want, profile, cancellationToken).ConfigureAwait(false);
         }
 
-        containment.Prepared = prepared;
+        // On a copy: the cached answer serves later starts, whose rules were read at another moment.
+        containment.Prepared = want.Hosts is { Count: > 0 } hosts
+            ? prepared with { StartRefusal = () => StartRefusal(profile, hosts, want.HostsInternet, removals) }
+            : prepared;
     }
 
     /// <summary>
     /// Throws the refusal unless the firewall holds <paramref name="want"/>'s hosts now; nothing to hold without any. While a prompt to remove the rules
-    /// is open (2026-12-25) they still match, but a command started now would be running when they go.
+    /// is open (2026-12-25) they still match, but a command started now would be running when they go. The read is slow enough for a whole removal to
+    /// begin and end inside it, its answer then a match that is over (2026-12-26, the review's #1), so one begun meanwhile has them read again. Answers
+    /// the removals begun before the read, which <see cref="StartRefusal"/> compares.
     /// </summary>
-    private async Task RefuseUnlessHeldAsync(ShellIsolationWant want, string profile, CancellationToken cancellationToken)
+    private async Task<int> RefuseUnlessHeldAsync(ShellIsolationWant want, string profile, CancellationToken cancellationToken)
     {
         if (want.Hosts is not { Count: > 0 } hosts)
         {
-            return;
+            return 0;
         }
 
-        if (RulesGoing(profile))
+        while (true)
         {
-            throw new ShellStartException(ShellText.IsolationRulesGoingRefusal);
+            var (going, begun) = Removals(profile);
+            if (going)
+            {
+                throw new ShellStartException(ShellText.IsolationRulesGoingRefusal);
+            }
+
+            var state = await RulesStateAsync(profile, hosts, want.HostsInternet, cancellationToken).ConfigureAwait(false);
+            var (goingNow, begunNow) = Removals(profile);
+            if (goingNow)
+            {
+                throw new ShellStartException(ShellText.IsolationRulesGoingRefusal);
+            }
+
+            if (begunNow != begun)
+            {
+                continue;
+            }
+
+            return state == FirewallState.Match ? begun : throw new ShellStartException(ShellText.IsolationFirewallRefusal(state));
+        }
+    }
+
+    /// <summary>
+    /// <see cref="ShellPrepared.StartRefusal"/>: refused while a removal's prompt is open, and after one that began since <paramref name="removals"/> was
+    /// counted unless the rules still match. The start's hold is up already, so a removal begun from here on finds it (<see cref="RulesInUse"/>): the
+    /// removal marks itself and then looks for starts, the start holds and then looks for the mark, and one of the two always sees the other.
+    /// </summary>
+    private string? StartRefusal(string profile, IReadOnlyList<IsolationHost> hosts, bool internet, int removals)
+    {
+        var (going, begun) = Removals(profile);
+        if (going)
+        {
+            return ShellText.IsolationRulesGoingRefusal;
         }
 
-        if (await RulesStateAsync(profile, hosts, want.HostsInternet, cancellationToken).ConfigureAwait(false) is not FirewallState.Match and var state)
+        return begun != removals && RulesState(profile, hosts, internet) is not FirewallState.Match and var state ? ShellText.IsolationFirewallRefusal(state) : null;
+    }
+
+    /// <summary>Whether a removal's prompt is open for <paramref name="profileFolder"/>, and how many removals have begun, read together.</summary>
+    private (bool Going, int Begun) Removals(string profileFolder)
+    {
+        string profile = Full(profileFolder);
+        lock (_state)
         {
-            throw new ShellStartException(ShellText.IsolationFirewallRefusal(state));
+            return (_rulesGoing.Contains(profile), _removalsBegun.GetValueOrDefault(profile));
         }
     }
 
@@ -441,7 +496,9 @@ public sealed partial class ShellContainer : IDisposable
 
     /// <summary>
     /// Why <c>hosts</c>'s rules can't be taken out now, as a clause, or null (2026-12-25): a command still running in its container keeps the local
-    /// network's capability, and without the rules all of it would be open to that command; another copy may be running one. Off the screen's thread.
+    /// network's capability, and without the rules all of it would be open to that command; another copy may be running one. Every container the removal
+    /// covers counts (2026-12-26, the review's #2), and a start still on its way (#1), looked for before the jobs, as it turns into one. A record whose
+    /// JSON broke forgets the other copies until each saves it again, so their commands go unseen meanwhile. Off the screen's thread.
     /// </summary>
     public string? RulesInUse(string profileFolder)
     {
@@ -450,7 +507,7 @@ public sealed partial class ShellContainer : IDisposable
         {
             var record = Read(profileFolder, forHosts: true);
             return record.Holders.Any(holder => !IsSelf(holder) && _options.IsAlive(holder.Pid, holder.Started)) ? ShellText.IsolationProfileInUse
-                : record.ContainerId is { } id && _options.LiveJobs(id) > 0 ? ShellText.HostsRulesJobRunning
+                : RuleIdsOf(record).Any(id => _options.Starts(id) > 0 || _options.LiveJobs(id) > 0) ? ShellText.HostsRulesJobRunning
                 : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -482,6 +539,7 @@ public sealed partial class ShellContainer : IDisposable
         lock (_state)
         {
             _rulesGoing.Add(profile);
+            _removalsBegun[profile] = _removalsBegun.GetValueOrDefault(profile) + 1;
         }
 
         try
@@ -503,18 +561,19 @@ public sealed partial class ShellContainer : IDisposable
     public bool RulesGoing(string profileFolder)
     {
         ArgumentNullException.ThrowIfNull(profileFolder);
-        lock (_state)
-        {
-            return _rulesGoing.Contains(Full(profileFolder));
-        }
+        return Removals(profileFolder).Going;
     }
 
     private static string? RulesIdOf(ShellIsolationRecord record) => record.ContainerId ?? record.RulesId;
 
+    /// <summary>Every id whose rules a removal takes out: the container's (or the one a purge kept for it) and those a broken record left.</summary>
+    private static List<string> RuleIdsOf(ShellIsolationRecord record) =>
+        [.. new[] { RulesIdOf(record) }.Concat(record.LeftRules ?? []).OfType<string>().Distinct(StringComparer.Ordinal)];
+
     /// <summary>One line taking out the rules of every id <paramref name="record"/> names that has any, or null.</summary>
     private string? RulesRemovalOf(ShellIsolationRecord record)
     {
-        var ids = new[] { RulesIdOf(record) }.Concat(record.LeftRules ?? []).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        var ids = RuleIdsOf(record);
         if (ids.Count == 0)
         {
             return null;
@@ -693,13 +752,15 @@ public sealed partial class ShellContainer : IDisposable
             {
                 using var held = Lock(profileFolder, () => null, CancellationToken.None);
                 var record = Read(profileFolder, forHosts);
-                var wanted = want is null || want.Refusal is not null ? [] : Wanted(want);
+                // 2026-12-26 (the review's #5): a copy whose drive keeps no permissions wants no folder at all and is still a holder, its isolated
+                // commands running under this record; only one with isolation off here, or refused, is leaving.
+                var wanted = want is null || want.Refusal is not null ? null : Wanted(want);
                 // 2026-12-25 (the review's #9): a copy that wants nothing here any more but still runs a job stays a holder until the job ends
                 // (OnContainerEmptied queues the reconcile that drops it), or another copy would revoke or purge under the job. Its own folders
                 // aren't kept for it: they read as pending.
                 bool ownJobs = record.ContainerId is { } id && _options.LiveJobs(id) > 0;
-                bool leaving = wanted.Count == 0;
-                SetSelf(record, profileFolder, want is null ? null : wanted, keepOwn: leaving && ownJobs);
+                bool leaving = wanted is null;
+                SetSelf(record, profileFolder, wanted, keepOwn: leaving && ownJobs);
                 // 2026-12-03 (the review's #43): another live copy may run jobs of the container too (SetSelf left only live holders), so an
                 // unheld entry stays pending while one runs; the copy that reconciles after it revokes.
                 bool liveJobs = record.ContainerId is not null && (ownJobs || record.Holders.Any(holder => !IsSelf(holder)));
@@ -726,7 +787,7 @@ public sealed partial class ShellContainer : IDisposable
                     Revoke(record, profileFolder, forHosts, entry);
                 }
 
-                if (want is not null && want.Refusal is null && record.ContainerId is not null && wanted.Count > 0)
+                if (record.ContainerId is not null && wanted is { Count: > 0 })
                 {
                     var (sid, _) = Container(record.ContainerId);
                     foreach (var (path, modify) in wanted)
@@ -908,7 +969,8 @@ public sealed partial class ShellContainer : IDisposable
 
     /// <summary>
     /// One record's container taken out: its jobs ended, its grants revoked, itself and its folder deleted; written back empty for a purge, but for the
-    /// folders <c>hosts</c>'s couldn't reach. With no container those are tried again (2026-12-25, the review's #3), true when one came out.
+    /// folders <c>hosts</c>'s couldn't reach. With no container those are tried again (2026-12-25, the review's #3), true when one came out. The jobs of
+    /// the containers a broken record left end too (2026-12-26, the review's #2): what the caller says last is how to take their firewall rules out.
     /// </summary>
     private (bool Removed, string? Leftover) ForgetContainer(ShellIsolationRecord record, string profileFolder, bool forHosts, bool writeBack)
     {
@@ -918,6 +980,11 @@ public sealed partial class ShellContainer : IDisposable
             {
                 Revoke(record, profileFolder, forHosts, entry, sayDrive: forHosts && writeBack);
             }
+        }
+
+        foreach (string left in record.LeftRules ?? [])
+        {
+            _options.TerminateJobs(left);
         }
 
         if (record.ContainerId is not { } id)
@@ -977,7 +1044,7 @@ public sealed partial class ShellContainer : IDisposable
     }
 
     /// <summary>
-    /// What the profile's isolation holds now (2026-12-01, the <c>/shell</c> item): read from the record without the lock file (<see cref="ReadText"/>),
+    /// What the profile's isolation holds now (2026-12-01, the <c>/shell</c> item): read from the record without the lock file (<see cref="ContendedFile.ReadText"/>),
     /// so the page never waits on another copy's grant; the container's folder from the cache, else found by name (the record says it exists);
     /// only live holders. Callers run it off the screen's thread, as the folder's lookup may call into Windows. The container is the one of the mode
     /// in use (<paramref name="hosts"/>), the other in <see cref="ShellIsolationStatus.Other"/> when it exists (2026-12-24).
@@ -1137,7 +1204,7 @@ public sealed partial class ShellContainer : IDisposable
     public static ShellIsolationRecord Read(string profileFolder, bool forHosts = false)
     {
         string path = RecordPath(profileFolder, forHosts);
-        if (ReadText(path) is not { } text)
+        if (ContendedFile.ReadText(path, RecordFile) is not { } text)
         {
             return new ShellIsolationRecord();
         }
@@ -1165,54 +1232,11 @@ public sealed partial class ShellContainer : IDisposable
     }
 
     /// <summary>
-    /// A record's text, null when there is none. The pages and the firewall's check read without the profile's lock, and a save's replace keeps the file
-    /// from every reader for a moment, or shows none at all (2026-12-25, the user's log: a switch to <c>hosts</c> read it 2 ms into the reconcile's
-    /// save, and the firewall rules read as not matching). So this copy's reads and saves take turns (<see cref="RecordFile"/>), and against another
-    /// copy's save a refused read is tried again, <see cref="ReadTries"/> times in all, and a missing file is looked for twice.
-    /// <paramref name="pause"/> is the wait in between, a test's own otherwise.
+    /// Held for one read or one save of a record file, never while anything else is waited for. The pages and the firewall's check read without the
+    /// profile's lock (2026-12-25, the user's log: a switch to <c>hosts</c> read the record 2 ms into the reconcile's save, and the firewall rules read as
+    /// not matching), so this copy's reads and saves take turns, and another copy's save is waited out (<see cref="ContendedFile.ReadText"/>).
     /// </summary>
-    internal static string? ReadText(string path, Action? pause = null)
-    {
-        pause ??= () => Thread.Sleep(ReadPause);
-        bool missing = false;
-        for (int attempt = 1; ; attempt++)
-        {
-            try
-            {
-                lock (RecordFile)
-                {
-                    using var reader = new StreamReader(OpenRecord(path));
-                    return reader.ReadToEnd();
-                }
-            }
-            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-            {
-                if (missing)
-                {
-                    return null;
-                }
-
-                missing = true;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < ReadTries)
-            {
-                // tried again below; the last one throws
-            }
-
-            pause();
-        }
-    }
-
-    /// <summary>A record opened so that another copy's save can replace it meanwhile: a plain read's sharing refused the replace.</summary>
-    internal static FileStream OpenRecord(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-
-    /// <summary>Held for one read or one save of a record file, never while anything else is waited for.</summary>
     private static readonly Lock RecordFile = new();
-
-    /// <summary>How often a refused read is tried: a replace takes a few milliseconds, so a file still refused after these is really kept.</summary>
-    internal const int ReadTries = 6;
-
-    private static readonly TimeSpan ReadPause = TimeSpan.FromMilliseconds(10);
 
     /// <summary>The container ids quoted in a broken record's text; null for none.</summary>
     private static List<string>? LeftIds(string text)
@@ -1270,12 +1294,12 @@ public sealed partial class ShellContainer : IDisposable
         return holder.Pid == self.Pid && holder.Started == self.Started;
     }
 
-    /// <summary>This copy's holder entry set to <paramref name="wanted"/> (null takes it out; left as it was with <paramref name="keepOwn"/>), and every dead holder dropped.</summary>
+    /// <summary>This copy's holder entry set to <paramref name="wanted"/>, which may be no folder at all (null takes it out; left as it was with <paramref name="keepOwn"/>), and every dead holder dropped.</summary>
     private void SetSelf(ShellIsolationRecord record, string profileFolder, List<(string Path, bool Modify)>? wanted, bool keepOwn = false)
     {
         var self = _options.Self();
         record.Holders.RemoveAll(holder => IsSelf(holder) ? !keepOwn : !_options.IsAlive(holder.Pid, holder.Started));
-        if (wanted is { Count: > 0 })
+        if (wanted is not null)
         {
             record.Holders.Add(new ShellHolder
             {

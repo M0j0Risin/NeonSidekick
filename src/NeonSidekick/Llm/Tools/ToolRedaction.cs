@@ -110,14 +110,38 @@ public static partial class ToolRedaction
     /// <c>false</c>, <c>null</c> and the punctuation left, so it is still JSON. Plain-looking values (<c>id</c>, <c>name</c>, <c>price</c>) go too, the
     /// user's call: harmless data under a name such as <c>passes</c> is the cost. Since 2026-12-25 (the review's #8, #11, #12, #15, #16) also a
     /// session's id, a cookie, a one-time code and a signature; JSON at any depth of strings; a tag's value and an object's <c>value</c> whose
-    /// <c>name</c> is a secret's; and an address written from its <c>?</c> on. Best-effort.
+    /// <c>name</c> is a secret's; and an address written from its <c>?</c> on. Since 2026-12-26 (the review's #6, #9, #10) also what is written with
+    /// <c>\u0022</c> and its kin (<see cref="Unescaped"/>), codes sent to sign in, and a tag's own attribute of a secret's name. Best-effort.
     /// </summary>
     public static string Data(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        string result = TextUrl().Replace(Fields(Tags(text)), m => TextQueryField().Replace(m.Value, Query));
+        string result = TextUrl().Replace(Fields(Tags(Unescaped(text))), m => TextQueryField().Replace(m.Value, Query));
         return Prose(result, DataKeyValue());
     }
+
+    /// <summary>
+    /// A quote, an apostrophe and a tag's brackets written <c>\u0022</c>, <c>\u0027</c>, <c>\u003c</c> and <c>\u003e</c> as the marks they stand for
+    /// (2026-12-26, the review's #6: .NET's JSON writes them so in every string, and <c>{"payload":"{\u0022password\u0022:…"}</c> showed its password),
+    /// at any depth of strings, so everything after this reads one spelling. The data is the same, and still JSON: a quote keeps the backslashes its
+    /// depth asks for, the others need none.
+    /// </summary>
+    private static string Unescaped(string text) => !text.Contains("\\u00", StringComparison.Ordinal) ? text : EscapedMark().Replace(text, m =>
+    {
+        int slashes = m.Groups["slashes"].Length;
+        return m.Groups["code"].Value switch
+        {
+            "22" => new string('\\', BeforeAQuote(slashes)) + '"',
+            "27" => new string('\\', BeforeAMark(slashes)) + '\'',
+            "3c" or "3C" => new string('\\', BeforeAMark(slashes)) + '<',
+            _ => new string('\\', BeforeAMark(slashes)) + '>',
+        };
+    });
+
+    // An odd run escapes the u here; an even one is that many backslashes in the string around it, half as many one string further in.
+    private static int BeforeAQuote(int slashes) => slashes % 2 == 1 ? slashes : (2 * BeforeAQuote(slashes / 2)) + 1;
+
+    private static int BeforeAMark(int slashes) => slashes % 2 == 1 ? slashes - 1 : 2 * BeforeAMark(slashes / 2);
 
     // Every JSON field of a secret's name with its value hidden. One pass: a body can be two million characters.
     private static string Fields(string text)
@@ -277,13 +301,14 @@ public static partial class ToolRedaction
     /// <summary>
     /// A page's own tags with the value a secret's name goes with hidden (2026-12-25, the review's #15): <c>&lt;meta name="csrf-token" content="x"&gt;</c>,
     /// <c>&lt;input type="hidden" name="state" value="x"&gt;</c>, whatever their order and quotes, and <c>\"</c> in HTML a string holds. A tag ends at a
-    /// <c>&lt;</c> outside its quotes, so one left open costs nothing.
+    /// <c>&lt;</c> outside its quotes, so one left open costs nothing. An attribute whose own name is a secret's goes in any tag (2026-12-26, the review's
+    /// #10): <c>&lt;div data-csrf-token="x"&gt;</c>.
     /// </summary>
     private static string Tags(string text)
     {
         StringBuilder? shown = null;
         int copied = 0;
-        var values = new List<(int Start, int End)>();
+        var values = new List<(int Start, int End, bool Own)>();
         for (int at = text.IndexOf('<'); at >= 0; at = at + 1 < text.Length ? text.IndexOf('<', at + 1) : -1)
         {
             values.Clear();
@@ -292,7 +317,7 @@ public static partial class ToolRedaction
                 continue;
             }
 
-            foreach (var (start, end) in values)
+            foreach (var (start, end, _) in values)
             {
                 shown ??= new StringBuilder(text.Length);
                 shown.Append(text, copied, start - copied).Append(Placeholder);
@@ -304,8 +329,8 @@ public static partial class ToolRedaction
         return shown is null ? text : shown.Append(text, copied, text.Length - copied).ToString();
     }
 
-    // Whether the tag at an index holds a secret, with where its value and content are.
-    private static bool SecretTag(string text, int at, List<(int Start, int End)> values)
+    // Whether the tag at an index holds a secret, with where: its value and content when a name or a type says so, and each attribute that says so itself.
+    private static bool SecretTag(string text, int at, List<(int Start, int End, bool Own)> values)
     {
         int last = Math.Min(text.Length, at + MostTag);
         int start = at;
@@ -388,11 +413,22 @@ public static partial class ToolRedaction
             }
             else if (to > from && (called.Equals("value", StringComparison.OrdinalIgnoreCase) || called.Equals("content", StringComparison.OrdinalIgnoreCase)))
             {
-                values.Add((from, to));
+                values.Add((from, to, false));
+            }
+            else if (to > from && called.Length <= 100 && SecretAttribute().IsMatch(called) && !HarmlessAttribute().IsMatch(called)
+                && !value.Equals("true", StringComparison.OrdinalIgnoreCase) && !value.Equals("false", StringComparison.OrdinalIgnoreCase)
+                && (!Number().IsMatch(value) || called.EndsWith("otp", StringComparison.OrdinalIgnoreCase)))   // a count or a conference's session; a one-time code is a number
+            {
+                values.Add((from, to, true));
             }
         }
 
-        return secret;
+        if (!secret)
+        {
+            values.RemoveAll(value => !value.Own);
+        }
+
+        return values.Count > 0;
     }
 
     private static bool AttributeName(char c) => !char.IsWhiteSpace(c) && c is not ('=' or '<' or '>' or '"' or '\'' or '/' or '\\');
@@ -645,9 +681,26 @@ public static partial class ToolRedaction
     private static partial Regex SecretWords();
 
     // A page's own secrets (2026-12-25, the review's #8 and #11), the short ones only whole: a spinner, an opinion and an inside aren't. Not Docker's, which
-    // asks SecretWords alone.
-    [GeneratedRegex(@"^(?:session[_\-]?id|sid|(?:set[_\-]?)?cookies?|otp|pin(?:[_\-]?code)?|cvv|cvc|sig)$|signature$|[cx]srf", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // asks SecretWords alone. Since 2026-12-26 (the review's #9) a session's id at the end of a longer name (JSESSIONID, userSessionId; not possessionId),
+    // otp and totp as a word of one, and the code or pin of a check (verification_code, mfaCode); a country's or an error's code stays.
+    [GeneratedRegex(@"^(?:sid|(?:set[_\-]?)?cookies?|pin(?:[_\-]?code)?|cvv|cvc|sig)$|signature$|[cx]srf|(?<!pos|ob)sess(?:ion)?[_\-]?id$"
+        + @"|(?:verification|one[_\-]?time|mfa|2fa|two[_\-]?factor|sms|login|security)[_\-]?(?:pass)?(?:code|pin)$"
+        + @"|(?:^|[_\-])t?otp(?:$|[_\-])|(?-i:^t?otp(?=[A-Z])|(?<=[a-z0-9])T?(?:Otp|OTP)(?=$|[A-Z_\-]))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PageSecret();
+
+    // A tag's own attribute that is a secret's, by the last word of its name (2026-12-26, the review's #10). Not SecretField: any "key" or "pass" satisfies
+    // that, and onkeydown, wire:key, data-hotkey and data-private are ordinary.
+    [GeneratedRegex(@"(?:^|[_\-:.])(?:token|secret|password|passwd|pwd|credentials?|otp|(?:api|private|secret|auth|client|shared|account|signing|encryption|access)[_\-]?key)$"
+        + @"|(?:csrf|xsrf|auth|access|refresh|bearer|api|id|session)token$|signature$|[cx]srf|(?<!pos|ob)sess(?:ion)?[_\-]?id$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SecretAttribute();
+
+    // HTML's own keyboard shortcut, and a list's page.
+    [GeneratedRegex(@"^accesskey$|page[_\-]?token$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex HarmlessAttribute();
+
+    // The whole run of backslashes, taken once from its start: a body of nothing else stays quick.
+    [GeneratedRegex(@"(?<slashes>(?<!\\)(?>\\+))u00(?<code>22|27|3[cCeE])", RegexOptions.CultureInvariant)]
+    private static partial Regex EscapedMark();
 
     // In an address alone: a sign-in's code (a JSON field's is usually an error's) and a session, which is a text there.
     [GeneratedRegex(@"^(?:code|session)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -746,8 +799,8 @@ public static partial class ToolRedaction
     private static partial Regex KeyValue();
 
     // KeyValue for a page's data (2026-12-24): a JSON key whose value opens a list or an object, or is true, false or null, is Fields' (its bracket went
-    // before), and so is what Fields hid in JSON a string holds.
-    [GeneratedRegex(@"(?<head>(?<![\w\-$/])" + SecretKey + @"[""']?\s*[=:]\s*)(?![\[\s]*\\*""<redacted>\\*"")(?!(?<=""\s*:\s*)(?:[\[{]|(?:true|false|null)(?=[\s,\]}]|\z)))" + Value,
+    // before), and so is what Fields hid in JSON a string holds. HTML's accesskey="n" is a keyboard shortcut, always one character (2026-12-26).
+    [GeneratedRegex(@"(?<head>(?<![\w\-$/])(?!accesskey\s*=\s*\\*[""']?[^\s""'\\]\\*[""'\s/>])" + SecretKey + @"[""']?\s*[=:]\s*)(?![\[\s]*\\*""<redacted>\\*"")(?!(?<=""\s*:\s*)(?:[\[{]|(?:true|false|null)(?=[\s,\]}]|\z)))" + Value,
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DataKeyValue();
 

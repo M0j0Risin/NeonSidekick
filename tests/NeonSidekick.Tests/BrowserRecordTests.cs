@@ -318,6 +318,19 @@ public sealed class BrowserRecordTests
     [InlineData("""[{"name":"csrf","value":"s3cret"},{"value":"s3cret","type":"text","on":[{"a":1}],"key":"apiKey"},{"name":"session","value":["s3cret"]}]""")]
     [InlineData("""{"a":"[{\"name\":\"Set-Cookie\",\"value\":\"s3cret\"}]","b":[{"name":"token","note":"}","value":"s3cret""")]
     [InlineData("""{"next":"/cb?code=s3cret&page=2","src":"/f?a=1\u0026key=s3cret","rel":"?token=s3cret"} GET /x?sig=s3cret failed""")]
+    // 2026-12-26 (the review's #6): the marks as .NET's JSON writes them, in HTML and in JSON a string holds, a header and a key=value there too.
+    [InlineData("""{"html":"\u003cinput type=\"hidden\" name=\"csrf\" value=\"s3cret\"\u003e","b":"\u003Cmeta name=\u0022csrf-token\u0022 content=\u0022s3cret\u0022\u003E\u003cinput type=\u0027password\u0027 value=\u0027s3cret\u0027\u003e"}""")]
+    [InlineData("""{"payload":"{\u0022password\u0022:\u0022s3cret\u0022,\u0022token\u0022:{\u0022v\u0022:[\u0022s3cret\u0022]}}"}""")]
+    [InlineData("""{"a":"{\u0022b\u0022:\u0022{\\u0022password\\u0022:\\u0022s3cret\\u0022}\u0022}"}""")]
+    [InlineData("""{"a":"[{\u0022name\u0022:\u0022csrf\u0022,\u0022value\u0022:\u0022s3cret\u0022}]"}""")]
+    [InlineData("""{"log":"{\u0022line\u0022:\u0022Authorization: Bearer s3cret\u0022,\u0022cmd\u0022:\u0022password=s3cret\u0022}"}""")]
+    // #9: a sign-in's codes and a session's id in a longer name.
+    [InlineData("""{"verification_code":"s3cret","otp_code":"s3cret","totp":"s3cret","mfaCode":"s3cret","userSessionId":"s3cret","JSESSIONID":"s3cret","PHPSESSID":"s3cret"}""")]
+    [InlineData("""{"oneTimeCode":"s3cret","twoFactorCode":"s3cret","2fa_code":"s3cret","smsCode":"s3cret","loginPin":"s3cret","security-code":"s3cret","one_time_passcode":"s3cret","userOtp":"s3cret","otpCode":"s3cret"}""")]
+    // #10: a tag's own attribute.
+    [InlineData("""<div data-csrf-token="s3cret" data-api-key='s3cret'><body data-session-id=s3cret id="x" value="7"><x-app :auth-token="s3cret" accessToken="s3cret" data-client-secret="s3cret" data-otp="s3cret">""")]
+    [InlineData("""<a accesskey="s3cret"> accesskey=s3cret""")]   // no shortcut
+    [InlineData("""{"html":"\u003cdiv data-csrf-token=\u0022s3cret\u0022\u003e"}""")]
     public void Data_HidesAPagesOwnSecrets(string body) => Assert.DoesNotContain("s3cret", Json(body), StringComparison.Ordinal);
 
     /// <summary>What stays beside them: words that only hold a short name, a JSON field's code, a conference's session, a tag's ordinary value.</summary>
@@ -327,6 +340,10 @@ public sealed class BrowserRecordTests
     [InlineData("""<meta name="author" content="Ann"><meta name="keywords" content="cats"><input type="text" name="q" value="cats"><option value="7">x</option>""")]
     [InlineData("""[{"name":"color","value":"red"},{"key":"ABC-1","value":4},{"name":"token","of":{"value":"kept"}}]""")]
     [InlineData("""a ? b : c, x?.y=1, "/list?page=2&sort=name", really? code=no""")]
+    [InlineData("""{"country_code":"US","error_code":"E1","postal_code":"98101","sessions":2,"laptop":"x","possessionId":"p7","obsessionId":"o","stopCode":"s","hotpink":"h"}""")]   // 2026-12-26, the review's #9
+    // The review's #10: names that only hold a secret's word, and a secret's name with a flag or a count; none is a value the tag's own name makes one.
+    [InlineData("""<div onkeydown="go()" wire:key="row-1" data-hotkey="s" data-private="yes" data-bypass="x" data-key="k1" data-author="Ann" data-max-tokens="100" data-page-token="p2" accesskey="n"><a accesskey=n>""")]
+    [InlineData("""<div data-has-token="true" data-session-id="42" data-possession-id="p7" keyboard-token-count="3" data-password=false value="7" content="c">""")]
     public void Data_KeepsWhatStandsBesideThem(string body) => Assert.Equal(body, ToolRedaction.Data(body));
 
     /// <summary>
@@ -339,9 +356,11 @@ public sealed class BrowserRecordTests
         const string Hidden = "\"" + ToolRedaction.Placeholder + "\"";
         string[] parts = ["s3cret", "\\", "\"", "\n", " ", ",", "}", ":", "'"];
         var random = new Random(7);
-        string Quoted(string text) => "\"" + System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping.Encode(text) + "\"";
-        for (int i = 0; i < 2000; i++)
+        for (int i = 0; i < 4000; i++)
         {
+            // Every second body as .NET writes one unasked (2026-12-26, the review's #6): each quote \u0022, at every depth.
+            System.Text.Encodings.Web.JavaScriptEncoder encoder = i % 8 < 4 ? System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping : System.Text.Encodings.Web.JavaScriptEncoder.Default;
+            string Quoted(string text) => "\"" + encoder.Encode(text) + "\"";
             string Text() => Quoted(string.Concat(Enumerable.Range(0, random.Next(7)).Select(_ => parts[random.Next(parts.Length)])));
             string kept = Quoted("keep \"x\" \\");
             string body = "{\"a\":" + kept + ",\"password\":" + Text() + ",\"token\":{\"b\":[" + Text() + ",true," + Text() + "]},\"z\":[1,\"y\"]}";
@@ -360,7 +379,7 @@ public sealed class BrowserRecordTests
                 got = outer.RootElement.GetProperty("p").GetString()!;
             }
 
-            Assert.Equal(want, got);
+            Assert.Equal(want.Replace("\\u0022", "\\\"", StringComparison.Ordinal), got);   // the same data, in the shorter spelling
         }
     }
 
@@ -370,7 +389,8 @@ public sealed class BrowserRecordTests
     {
         foreach (string piece in (string[])["\"token\":[\"a\",", "\"token\":\"a\\", "\\\"token\\\":[\\\"a", "https://a?", "[[\"keyx\":[",
             "\"token\":{\"a\":", "\"token\":{a:'", "\\\"token\\\":{\\\"a\\\":", "\"token\":    ", "{\"token\":{\"a\"   ", "\"password\":null,",
-            "\\", "\"token\":{\\", "\"token\":{\\\\\"", "<a ", "<a b=\"", "<input value=\\\"", "<input name=token value=x", "?a", "?a=", "{\"name\":\"token\",\"value\":", "{\"value\"", "\"value\"{"])
+            "\\", "\"token\":{\\", "\"token\":{\\\\\"", "<a ", "<a b=\"", "<input value=\\\"", "<input name=token value=x", "?a", "?a=", "{\"name\":\"token\",\"value\":", "{\"value\"", "\"value\"{",
+            "\\u003ca ", "\\u003cinput value=\\u0022", "\\u0022token\\u0022:", "\\\\u0022", "<a data-token=", "<a data-csrf-token=x "])
         {
             string body = string.Concat(Enumerable.Repeat(piece, BrowserRecord.MostBody / piece.Length));
             long begun = System.Diagnostics.Stopwatch.GetTimestamp();

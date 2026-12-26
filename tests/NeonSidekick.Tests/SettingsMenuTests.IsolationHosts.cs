@@ -205,7 +205,7 @@ public partial class SettingsMenuTests
         Assert.Contains("▸ Beyond this list            🧱 blocked", Output);
         Assert.Contains("▸ Beyond this list            🌍 internet", Output);
         Assert.Contains("isolated commands reach the listed hosts and nothing else", Output);
-        Assert.Contains("isolated commands also reach the internet, but no other machine on your network", Output);
+        Assert.All(SettingsMenu.HostsBeyondNote(internet: true, listed: true).Split('\n'), row => Assert.Contains(row, Output));
         Assert.Contains("what they read from a listed host can be sent out", Output);
         Assert.Contains("Isolation hosts: beyond this list, 🌍 internet", Output);
         Assert.Empty(ran);
@@ -324,8 +324,8 @@ public partial class SettingsMenuTests
     }
 
     /// <summary>
-    /// Esc stops waiting and can't take the prompt back: the page says so, <c>r</c> goes back to that prompt instead of raising another, and when it ends
-    /// the page draws the rules again by itself.
+    /// Esc stops waiting and can't take the prompt back: the page says so, <c>s</c> goes back to that prompt instead of raising another, <c>r</c> is told
+    /// it is open for the other thing (2026-12-26, the review's #11), and when it ends the page draws the rules again by itself.
     /// </summary>
     [Fact]
     public async Task IsolationHosts_EscStopsWaiting_AndThePromptStillCounts()
@@ -358,9 +358,10 @@ public partial class SettingsMenuTests
                     step = 2;
                     input.Push(Keys.Escape);
                     break;
-                case 2 when Count(ShellText.HostsPromptStillOpen) >= 1 && Output.LastIndexOf(ShellText.HostsSetHint, StringComparison.Ordinal) > Output.IndexOf(ShellText.HostsPromptWaitingKeys, StringComparison.Ordinal):
+                case 2 when Count(ShellText.HostsPromptStillOpen(removes: false)) >= 1 && Output.LastIndexOf(ShellText.HostsSetHint, StringComparison.Ordinal) > Output.IndexOf(ShellText.HostsPromptWaitingKeys, StringComparison.Ordinal):
                     step = 3;
                     input.Push(Keys.Char(SettingsMenu.HostsRemoveKey));
+                    input.Push(Keys.Char(SettingsMenu.HostsSetKey));
                     break;
                 case 3 when Output.LastIndexOf(ShellText.HostsPromptWaitingKeys, StringComparison.Ordinal) > Output.LastIndexOf(ShellText.HostsSetHint, StringComparison.Ordinal):
                     step = 4;
@@ -382,7 +383,56 @@ public partial class SettingsMenuTests
 
         Assert.Equal(6, step);
         Assert.Equal([("set them", false)], ran);
+        Assert.Contains(ShellText.HostsPromptBusy(removes: false, earlierList: false, otherProfile: false), Output);
+        Assert.Contains(ShellText.HostsPromptWaiting(removes: false), Output);
         Assert.DoesNotContain(SettingsMenu.BusyKeys + " ", Output);
+    }
+
+    /// <summary>
+    /// 2026-12-26 (the review's #11): a key pressed while a prompt for something else is open is refused with what that prompt does, never taken as
+    /// answered by it: <c>s</c> after an unanswered <c>r</c> waited on the removal and read as setting the rules.
+    /// </summary>
+    [Theory]
+    [InlineData("removes")]
+    [InlineData("earlier list")]
+    [InlineData("another profile")]
+    public async Task IsolationHosts_APromptOpenForSomethingElse_RefusesTheKey(string open)
+    {
+        _settings.Update(d => d.ShellIsolationHosts = ["192.168.1.20"]);
+        var (menu, _) = HostsMenu(() => FirewallState.RulesDiffer);
+        _console.Profile.Width = 250;
+        menu.IsolationRulesRemoval = () => "remove them";
+        var prompt = new TaskCompletionSource<ElevatedRun>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var grace = menu.BusyGrace;
+        var ran = Runs(menu, _ =>
+        {
+            menu.BusyGrace = TimeSpan.Zero;
+            return prompt.Task;
+        });
+        bool removes = open == "removes";
+        Push(Keys.Char(removes ? SettingsMenu.HostsRemoveKey : SettingsMenu.HostsSetKey), Keys.Escape, Keys.Escape);
+        Assert.False(await menu.EditIsolationHostsAsync(CancellationToken.None));
+        Assert.Contains(ShellText.HostsPromptStillOpen(removes), Output);
+
+        menu.BusyGrace = grace;
+        switch (open)
+        {
+            case "earlier list":
+                _settings.Update(d => d.ShellIsolationHosts = ["192.168.1.21"]);
+                break;
+            case "another profile":
+                Profiles.Create(_dir, "other", new AppSettingsData());
+                await _settings.SwitchProfileAsync("other");
+                _settings.Update(d => d.ShellIsolationHosts = ["192.168.1.20"]);
+                break;
+        }
+
+        Push(Keys.Char(SettingsMenu.HostsSetKey), Keys.Escape);
+        Assert.False(await menu.EditIsolationHostsAsync(CancellationToken.None));
+
+        Assert.Single(ran);
+        Assert.Contains(ShellText.HostsPromptBusy(removes, open == "earlier list", open == "another profile"), Output);
+        prompt.SetResult(new ElevatedRun(ElevatedOutcome.Declined));
     }
 
     /// <summary>A prompt that ended after its page closed has nothing to say the next time: the rules do.</summary>
@@ -399,7 +449,7 @@ public partial class SettingsMenuTests
         });
         Push(Keys.Char(SettingsMenu.HostsSetKey), Keys.Escape, Keys.Escape);
         Assert.False(await menu.EditIsolationHostsAsync(CancellationToken.None));
-        Assert.Contains(ShellText.HostsPromptStillOpen, Output);
+        Assert.Contains(ShellText.HostsPromptStillOpen(removes: false), Output);
         open.SetResult(new ElevatedRun(ElevatedOutcome.Declined));
 
         menu.BusyGrace = TimeSpan.FromSeconds(5);

@@ -105,7 +105,7 @@ The file tools are restricted to the working directory by design, so they police
 **Network:** under isolation, the container's network can be cut off or opened as needed.
 
 - 🧱 **none** (default): no network at all.
-- 🌍 **internet**: the internet, not your local network.
+- 🌍 **internet**: the internet, not a network Windows marks Private.
 - 🏡 **lan**: your local network, not the internet.
 - 🌉 **both**: the internet and your local network.
 - 📇 **hosts**: only the local machines and ports you list, plus the internet if you want it ([how](docs/SETTINGS.md#only-the-machines-you-list), Windows only).

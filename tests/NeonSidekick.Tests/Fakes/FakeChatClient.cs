@@ -12,6 +12,9 @@ public sealed class FakeChatClient : IChatClient, NeonSidekick.Llm.IReasoningCli
     /// <summary>The levels this "model" takes (2026-12-25); null, the default, for a server that doesn't say: all five.</summary>
     public NeonSidekick.Llm.ReasoningChoices? ReasoningChoices { get; set; }
 
+    /// <summary>False for a question that got no answer (2026-12-26): not remembered, asked again.</summary>
+    public bool ReasoningFinal { get; set; } = true;
+
     public Task<NeonSidekick.Llm.ReasoningChoices?> LearnReasoningAsync(CancellationToken cancellationToken) => Task.FromResult(ReasoningChoices);
 
     private readonly Queue<IReadOnlyList<ChatResponseUpdate>> _scripts = new();

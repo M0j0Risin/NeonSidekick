@@ -63,6 +63,31 @@ public class LlmSessionTests
         Assert.Equal("Bearer sk-var", Assert.Single(_http.Requests, r => r.Uri.AbsolutePath == "/v1/models").Authorization);
     }
 
+    /// <summary>
+    /// With no model named, a server's levels are found again by the server alone (2026-12-26, the review's #13): in <c>/server</c>'s picker, before the
+    /// connect, and for an advisor on that server once the chat has moved to another.
+    /// </summary>
+    [Fact]
+    public async Task ReasoningLevels_AskedWithNoModelNamed_AreKnownForTheServer()
+    {
+        ServerOn1234("llama");
+        _http.Map("http://127.0.0.1:8080/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("other"));
+        var blank = new AppSettingsData { LlmUrl = "http://127.0.0.1:1234/v1" };
+        var says = ReasoningChoices.OnOff;
+        using var session = new LlmSession(new LlmEndpointProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)), new ContextLengthProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)),
+            (_, _) => new FakeChatClient { ReasoningChoices = says });
+
+        var found = new ProbeResult(true, ["llama"], "1 model", "vllm");
+        await session.AskReasoningAsync(blank, LlmServer.From(new Uri(blank.LlmUrl), found, null), CancellationToken.None);
+        Assert.Equal("none or on", session.ReasoningChoicesFor(blank)!.Words);
+
+        says = ReasoningChoices.NoneOnly;   // the server has another model by the connect
+        Assert.True(await session.ConnectAsync(blank, CancellationToken.None));
+        says = ReasoningChoices.OnOff;
+        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmUrl = "http://127.0.0.1:8080/v1" }, CancellationToken.None));
+        Assert.Equal("none", session.ReasoningChoicesFor(blank, linked: true)!.Words);
+    }
+
     [Fact]
     public async Task Connect_HandsTheReasoningLevelToTheAssistant()
     {

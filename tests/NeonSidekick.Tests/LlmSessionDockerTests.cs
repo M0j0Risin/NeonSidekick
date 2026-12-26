@@ -18,6 +18,9 @@ public sealed class LlmSessionDockerTests
     private readonly List<LlmEndpoint> _endpoints = [];
     private readonly FakeDockerServers _docker = new();
 
+    /// <summary>Makes each client: a test's own says which reasoning levels its model takes.</summary>
+    private Func<FakeChatClient> _makes = () => new FakeChatClient();
+
     /// <summary>No spinner: typed, since a bare null would fit the endpoint overload too.</summary>
     private static readonly Action<string>? NoPhase = null;
 
@@ -27,7 +30,7 @@ public sealed class LlmSessionDockerTests
         (endpoint, _) =>
         {
             _endpoints.Add(endpoint);
-            return new FakeChatClient();
+            return _makes();
         },
         time: time,
         embedded: embedded,
@@ -399,6 +402,40 @@ public sealed class LlmSessionDockerTests
         Assert.Equal(["sglang_a"], await session.StopDockerAtExitAsync(on, CancellationToken.None));
         Assert.Equal("clear together", _docker.Calls[^1]);   // every stop asked at once (2026-11-10)
         Assert.Null(session.DockerInUse);
+    }
+
+    private static DockerServerList Running(string id) => new(
+        [new DockerContainer(id, "sglang_a", "lmsysorg/sglang:latest", "sha", "running", "Up", 0, [new DockerPort("0.0.0.0", 30000, 30000, "tcp")], new Dictionary<string, string>(), [], [])], [], null);
+
+    /// <summary>
+    /// A container's reasoning levels are its own (2026-12-26, the review's #3): one made again under the same name is asked, not answered for by the last,
+    /// and a question that got no answer counts as not known, so the pick asks after the load.
+    /// </summary>
+    [WindowsFact]
+    public async Task ReasoningLevels_AreTheContainersTheyWereSeenOn()
+    {
+        _http.Map("http://127.0.0.1:30000/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("sglang-model"));
+        var effective = Docker("sglang_a");
+        using var session = Session();
+        async Task<string?> Pick(string id, ReasoningChoices? says, bool final = true)
+        {
+            _docker.List = Running(id);
+            _makes = () => new FakeChatClient { ReasoningChoices = says, ReasoningFinal = final };
+            return await session.ReasoningKnownAsync(effective, "sglang_a", CancellationToken.None) ? session.ReasoningChoicesFor(effective)?.Words ?? "all" : null;
+        }
+
+        Assert.Null(await Pick("id-1", null, final: false));                       // a timeout: not known, and not remembered as such
+        Assert.Equal("none or on", await Pick("id-1", ReasoningChoices.OnOff));
+        Assert.Equal("none or on", await Pick("id-1", ReasoningChoices.NoneOnly));  // the same container: not asked again
+        Assert.Equal("none", await Pick("id-2", ReasoningChoices.NoneOnly));        // made again with another model
+        Assert.Null(await Pick("id-3", null, final: false));                        // and the old answer doesn't stand in for a failed one
+        Assert.Equal("all", await Pick("id-3", null));                              // a server that can't say is known not to
+
+        // Connected, then made again: the pick shows the new container's, not the connection's.
+        _makes = () => new FakeChatClient { ReasoningChoices = ReasoningChoices.OnOff };
+        Assert.True(await session.ConnectAsync(effective, NoPhase, CancellationToken.None));
+        Assert.Equal("none or on", session.ReasoningChoicesFor(effective)!.Words);
+        Assert.Equal("none", await Pick("id-4", ReasoningChoices.NoneOnly));
     }
 
     [WindowsFact]

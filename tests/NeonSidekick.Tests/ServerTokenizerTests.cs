@@ -82,6 +82,64 @@ public class ServerTokenizerTests
         Assert.Null(client.ReasoningChoices);
     }
 
+    /// <summary>
+    /// A template that doesn't think unless told to, with levels of its own (2026-12-26, the review's #14): each is asked with the switch on, as a turn sends
+    /// it, or they all render as off. A switch question that got no answer is no answer for the connection either: the next turn asks again.
+    /// </summary>
+    [Fact]
+    public async Task ATemplateOffByDefault_IsAskedItsLevelsWithTheSwitchOn_AndAFailedSwitchIsAskedAgain()
+    {
+        bool fails = true;
+        _http.Map(Root + "/tokenize", async (request, ct) =>
+        {
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            string? effort = null;
+            bool on = false;
+            if (body.RootElement.TryGetProperty("chat_template_kwargs", out var kwargs))
+            {
+                effort = kwargs.TryGetProperty("reasoning_effort", out var word) ? word.GetString() : null;
+                on = kwargs.TryGetProperty("enable_thinking", out var thinking) && thinking.GetBoolean();
+            }
+
+            return fails && on && effort is null ? StubHttpMessageHandler.Json(HttpStatusCode.ServiceUnavailable, "{}")
+                : StubHttpMessageHandler.Json(HttpStatusCode.OK, "{\"tokens\":[1," + (!on ? 2 : effort switch { "low" => 3, "high" or "xhigh" => 5, _ => 4 }) + "]}");
+        });
+        _http.Map(Root + "/v1/chat/completions", HttpStatusCode.OK, StubHttpMessageHandler.CompletionJson("pong", "my-model"));
+        using var client = Client("vllm");
+
+        Assert.Null(await client.LearnReasoningAsync(CancellationToken.None));
+        Assert.False(client.ReasoningFinal);
+
+        fails = false;
+        Assert.Equal("none, low, medium or xhigh", (await client.LearnReasoningAsync(CancellationToken.None))!.Words);
+        Assert.True(client.ReasoningFinal);
+        await client.GetResponseAsync([new ChatMessage(ChatRole.User, "ping")], new ChatOptions { Reasoning = new ReasoningOptions { Effort = ReasoningEffort.Low } });
+        string chat = Assert.Single(Bodies("/v1/chat/completions"));
+        Assert.Contains("\"reasoning_effort\":\"low\"", chat, StringComparison.Ordinal);
+        Assert.Contains("\"enable_thinking\":true", chat, StringComparison.Ordinal);
+    }
+
+    /// <summary>Thinking off asked of a template that can't (2026-12-26, the review's #7): the level it comes out as is what goes out.</summary>
+    [Fact]
+    public async Task OffOnATemplateThatAlwaysThinks_GoesOutAsTheLevelItIs()
+    {
+        _http.Map(Root + "/tokenize", async (request, ct) =>
+        {
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            string? effort = body.RootElement.TryGetProperty("chat_template_kwargs", out var kwargs) && kwargs.TryGetProperty("reasoning_effort", out var word) ? word.GetString() : null;
+            return StubHttpMessageHandler.Json(HttpStatusCode.OK, "{\"tokens\":[1," + (effort switch { "low" => 3, "high" or "xhigh" => 5, _ => 4 }) + "]}");
+        });
+        _http.Map(Root + "/v1/chat/completions", HttpStatusCode.OK, StubHttpMessageHandler.CompletionJson("pong", "my-model"));
+        using var client = Client("sglang");
+
+        await client.GetResponseAsync([new ChatMessage(ChatRole.User, "ping")], new ChatOptions { Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None } });
+
+        string chat = Assert.Single(Bodies("/v1/chat/completions"));
+        Assert.Contains("\"reasoning_effort\":\"medium\"", chat, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"enable_thinking\":false", chat, StringComparison.Ordinal);
+        Assert.Equal("low, medium or xhigh", client.ReasoningChoices!.Words);
+    }
+
     // ── The mid-turn guard ──────────────────────────────────────────────────
 
     private static string LongText(int length) => new('x', length);

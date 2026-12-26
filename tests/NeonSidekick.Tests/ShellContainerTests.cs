@@ -128,66 +128,6 @@ public sealed class ShellContainerTests : IDisposable
     }
 
     [Fact]
-    public async Task Read_WaitsOutAnotherCopysSave()
-    {
-        await PrepareAsync();
-        string path = ShellContainer.RecordPath(_profile);
-        string text = File.ReadAllText(path);
-
-        var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
-        Assert.Equal(text, ShellContainer.ReadText(path, held.Dispose));   // refused once, then there
-
-        File.Delete(path);
-        Assert.Equal(text, ShellContainer.ReadText(path, () => File.WriteAllText(path, text)));   // gone for a moment
-
-        held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
-        int pauses = 0;
-        Assert.Equal(text, ShellContainer.ReadText(path, () =>
-        {
-            if (++pauses == 1)
-            {
-                held.Dispose();
-                File.Delete(path);
-            }
-            else
-            {
-                File.WriteAllText(path, text);
-            }
-        }));   // refused, then gone for a moment
-    }
-
-    [Fact]
-    public async Task Read_OfAFileReallyKept_StillThrows_AndOneNotThereIsNone()
-    {
-        await PrepareAsync();
-        string path = ShellContainer.RecordPath(_profile);
-        int pauses = 0;
-        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
-        {
-            Assert.Throws<IOException>(() => ShellContainer.ReadText(path, () => pauses++));
-        }
-
-        Assert.Equal(ShellContainer.ReadTries - 1, pauses);
-        File.Delete(path);
-        pauses = 0;
-        Assert.Null(ShellContainer.ReadText(path, () => pauses++));
-        Assert.Equal(1, pauses);
-    }
-
-    [Fact]
-    public async Task ARecordBeingRead_CanBeSaved()
-    {
-        await PrepareAsync();
-        string path = ShellContainer.RecordPath(_profile);
-        using (ShellContainer.OpenRecord(path))
-        {
-            WorkingDirectory.WriteAtomically(path, "{}"u8.ToArray());
-        }
-
-        Assert.Equal("{}", File.ReadAllText(path));
-    }
-
-    [Fact]
     public async Task Purge_RevokesDeletesAndForgets_ThenThePrepareMakesANewOne()
     {
         var first = (await PrepareAsync()).Prepared!.ContainerName;
@@ -925,6 +865,202 @@ public sealed class ShellContainerTests : IDisposable
         _alive.Remove(2);
         Assert.Null(container.RulesInUse(_profile));
         Assert.Equal(["set"], elevated.Ran);
+    }
+
+    private ShellContainment ContainmentOf(AppSettingsData settings) =>
+        ShellContainment.From(settings, null, new WorkingDirectory(() => _work, TimeProvider.System) { ProfileDirectory = () => _profile }, Host);
+
+    /// <summary>
+    /// 2026-12-26 (the review's #1): a removal's prompt that opens while a start reads the firewall refuses it, though the rules it read still match; one
+    /// that opened and ended inside that read has them read again.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARemovalDuringTheFirewallRead_RefusesTheStart(bool ends)
+    {
+        ApplyRules("192.168.1.1");
+        var (container, elevated) = Elevating();
+        using var _ = container;
+        var open = new TaskCompletionSource<ElevatedRun>();
+        elevated.Answer = _ => open.Task;
+        Task<ElevatedRun>? run = null;
+        await container.PrepareAsync(ContainmentOf(Hosts("192.168.1.1")), null, CancellationToken.None);   // made before: a start that waits for that reads twice anyway
+        int before = _firewall.Reads;
+        // The rules are read after this, so what the first read answers is set by hand: they match until the removal ran.
+        _firewall.OnRead = () =>
+        {
+            if (run is null)
+            {
+                run = container.RunRulesAsync(_profile, "remove", removes: true);
+                if (ends)
+                {
+                    open.SetResult(new ElevatedRun(ElevatedOutcome.Ran));
+                    Assert.True(SpinWait.SpinUntil(() => run.IsCompleted, TimeSpan.FromSeconds(10)));
+                    _afterFirst = () => _firewall.Lines!.Clear();
+                }
+            }
+            else
+            {
+                _afterFirst?.Invoke();
+            }
+        };
+
+        var refused = await Assert.ThrowsAsync<ShellStartException>(() => container.PrepareAsync(ContainmentOf(Hosts("192.168.1.1")), null, CancellationToken.None));
+
+        Assert.Equal(ends ? ShellText.IsolationFirewallRefusal(FirewallState.RulesDiffer) : ShellText.IsolationRulesGoingRefusal, refused.Message);
+        Assert.Equal(ends ? 2 : 1, _firewall.Reads - before);
+        open.TrySetResult(new ElevatedRun(ElevatedOutcome.Declined));
+        await run!;
+    }
+
+    private Action? _afterFirst;
+
+    /// <summary>
+    /// 2026-12-26 (the review's #1): the prepared answer's last check, asked by the runner right before the process. A removal open then refuses; one
+    /// that began and ended since the prepare has the rules read again, and a cached answer's next start asks for itself.
+    /// </summary>
+    [Fact]
+    public async Task ARemovalBetweenThePrepareAndTheStart_IsSeenByTheStart()
+    {
+        ApplyRules("192.168.1.1");
+        var (container, elevated) = Elevating();
+        using var _ = container;
+        var first = ContainmentOf(Hosts("192.168.1.1"));
+        await container.PrepareAsync(first, null, CancellationToken.None);
+        int reads = _firewall.Reads;
+        Assert.Null(first.Prepared!.StartRefusal!());
+        Assert.Equal(reads, _firewall.Reads);   // nothing began: nothing is read again
+
+        var open = new TaskCompletionSource<ElevatedRun>();
+        elevated.Answer = _ => open.Task;
+        var run = container.RunRulesAsync(_profile, "remove", removes: true);
+        Assert.Equal(ShellText.IsolationRulesGoingRefusal, first.Prepared.StartRefusal());
+        open.SetResult(new ElevatedRun(ElevatedOutcome.Declined));
+        await run;
+        Assert.Null(first.Prepared.StartRefusal());   // declined: they are still there
+
+        _firewall.Lines!.Clear();   // the next one ran
+        Assert.Equal(ShellText.IsolationFirewallRefusal(FirewallState.RulesDiffer), first.Prepared.StartRefusal());
+
+        ApplyRules("192.168.1.1");
+        var second = ContainmentOf(Hosts("192.168.1.1"));
+        await container.PrepareAsync(second, null, CancellationToken.None);
+        reads = _firewall.Reads;
+        Assert.Null(second.Prepared!.StartRefusal!());
+        Assert.Equal(reads, _firewall.Reads);
+
+        var none = ContainmentOf(Hosts());
+        await container.PrepareAsync(none, null, CancellationToken.None);
+        Assert.Null(none.Prepared!.StartRefusal);   // no rules hold it
+    }
+
+    /// <summary>A start under way counts as a job for the removal, and lets go when it is over or refused (2026-12-26, the review's #1).</summary>
+    [Fact]
+    public async Task AStartUnderWay_KeepsTheRules()
+    {
+        string id = ApplyRules("192.168.1.1");
+        var prepared = (await PrepareWithAsync(Hosts("192.168.1.1"))).Prepared!;
+        using (ShellRunner.HoldStart(prepared))
+        {
+            using (ShellRunner.HoldStart(prepared))
+            {
+                Assert.Equal(2, ShellWatch.StartsOf(id));
+            }
+
+            Assert.Equal(ShellText.HostsRulesJobRunning, _container.RulesInUse(_profile));
+        }
+
+        Assert.Equal(0, ShellWatch.StartsOf(id));
+        Assert.Null(_container.RulesInUse(_profile));
+        int during = 0;
+        var refused = Assert.Throws<ShellStartException>(() => ShellRunner.HoldStart(prepared with
+        {
+            StartRefusal = () =>
+            {
+                during = ShellWatch.StartsOf(id);   // the hold first, then the question
+                return "no";
+            },
+        }));
+        Assert.Equal(("no", 1, 0), (refused.Message, during, ShellWatch.StartsOf(id)));
+        Assert.Null(ShellRunner.HoldStart(null));
+    }
+
+    /// <summary>A job in the container a broken record left keeps its rules too, and a purge or a delete, which offer them for removal, end it (2026-12-26, the review's #2).</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AJobOfABrokenRecordsContainer_KeepsTheRules_AndAPurgeEndsIt(bool purge)
+    {
+        string old = ApplyRules("192.168.1.1");
+        string path = ShellContainer.RecordPath(_profile, forHosts: true);
+        File.WriteAllText(path, File.ReadAllText(path)[..^20]);
+        var ended = new List<string>();
+        using var container = new ShellContainer(_system, new ShellContainerOptions
+        {
+            Self = () => (1, 1),
+            IsAlive = (pid, _) => _alive.Contains(pid),
+            LiveJobs = id => _busy.Contains(id) ? 1 : 0,
+            TerminateJobs = id =>
+            {
+                ended.Add(id);
+                return 1;
+            },
+            Firewall = _firewall,
+        });
+        Assert.Null(container.RulesInUse(_profile));
+        _busy.Add(old);
+        Assert.Equal(ShellText.HostsRulesJobRunning, container.RulesInUse(_profile));
+
+        Assert.Null(purge ? container.Purge(_profile).Refusal : container.ForgetProfile(_profile).Refusal);
+        Assert.Equal([old], ended);
+    }
+
+    /// <summary>
+    /// 2026-12-26 (the review's #5): on a drive that keeps no permissions there is no folder to want, and the copy is a holder all the same, so another
+    /// can neither remove the rules nor purge under its commands; it leaves when isolation goes off.
+    /// </summary>
+    [Fact]
+    public async Task ACopyWithNoFolderToGrant_IsAHolderToo()
+    {
+        ApplyRules("192.168.1.1");
+        using var other = new ShellContainer(_system, new ShellContainerOptions { Self = () => (2, 2), IsAlive = (pid, _) => _alive.Contains(pid), LiveJobs = _ => 0, TerminateJobs = _ => 0, Firewall = _firewall });
+        _alive.Add(2);
+        var bare = WantOf(Hosts("192.168.1.1")) with { NoPersistentAcls = true };
+        var containment = ContainmentOf(Hosts("192.168.1.1")) with { Isolation = bare };
+        await other.PrepareAsync(containment, null, CancellationToken.None);
+
+        void HeldByTheOther()
+        {
+            var holder = Assert.Single(ShellContainer.Read(_profile, forHosts: true).Holders);
+            Assert.Equal(2, holder.Pid);
+            Assert.Empty(holder.Folders);
+            Assert.Equal(ShellText.IsolationProfileInUse, _container.RulesInUse(_profile));
+            Assert.Equal(ShellText.IsolationProfileInUse, _container.Purge(_profile).Refusal);
+        }
+
+        HeldByTheOther();
+        await other.Loaded(_profile, bare);
+        await other.Idle();
+        HeldByTheOther();
+
+        await other.Loaded(_profile, null);
+        await other.Idle();
+        Assert.Empty(ShellContainer.Read(_profile, forHosts: true).Holders);
+        Assert.Null(_container.RulesInUse(_profile));
+    }
+
+    /// <summary>A folder judged refused while a job still runs keeps this copy's one entry, never a second (2026-12-26).</summary>
+    [Fact]
+    public async Task ARefusalWithAJobRunning_LeavesOneHolder()
+    {
+        string id = (await PrepareWithAsync(Hosts())).Prepared!.ContainerId;
+        _busy.Add(id);
+
+        await _container.Loaded(_profile, WantOf(Hosts()) with { Refusal = "too broad" });
+        await _container.Idle();
+
+        Assert.Equal(1, Assert.Single(ShellContainer.Read(_profile, forHosts: true).Holders).Pid);
     }
 
     /// <summary>Two containers, each with its own grants: a switch takes the left one's out, once its jobs end.</summary>

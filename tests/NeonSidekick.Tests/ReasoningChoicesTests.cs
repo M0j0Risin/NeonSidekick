@@ -169,13 +169,14 @@ public class ReasoningChoicesTests
         Assert.Equal("none on", Words(vllm.Choices()));
     }
 
-    /// <summary>Gemma 4's template (untested on either server): thinking off by default, so a level needs the switch; a template refusing the word <c>none</c> goes off without it.</summary>
+    /// <summary>Gemma 4's template (untested on either server): thinking off by default, so a level needs the switch and is asked with it; a template refusing the word <c>none</c> goes off without it.</summary>
     [Fact]
     public void Tokenized_OffByDefault_NeedsTheSwitch_AndARefusedNone_GoesWithoutTheWord()
     {
-        var gemma = TokenizedEfforts.Efforts(Said(1), Said(1), null, Said(1, 9), [Said(1), Said(1), Said(1), Said(1)])!;
+        var gemma = TokenizedEfforts.Efforts(Said(1), Said(1), null, Said(1, 9), [Said(1, 9), Said(1, 9), Said(1, 9), Said(1, 9)])!;
         Assert.Equal("none on", Words(gemma.Choices()));
         Assert.True(gemma.OnNeedsSwitch);
+        Assert.Null(gemma.OffIs);   // off is the plain prompt, and still off
 
         var qwen4 = TokenizedEfforts.Efforts(Said(1, 5), Refused, Said(1, 2), Said(1, 5), [Said(1, 3), Refused, Said(1, 4), Said(1, 5)])!;
         Assert.True(qwen4.OffWithoutWord);
@@ -189,9 +190,64 @@ public class ReasoningChoicesTests
         Assert.Null(TokenizedEfforts.Efforts(Refused, Said(1), null, Said(1), [Said(1), Said(1), Said(1), Said(1)]));            // the plain request refused
         var silent = TokenizedEfforts.Read(new NativeRequest.NativeReply(null, null, null));
         Assert.Null(TokenizedEfforts.Efforts(Said(1, 5), Said(1), null, Said(1, 5), [Said(1, 3), silent, Said(1, 4), Said(1, 5)]));   // one unanswered
+        Assert.Null(TokenizedEfforts.Efforts(Said(1), Said(1), null, silent, [Said(1, 3), Said(1, 4), Said(1, 5), Said(1, 6)]));      // whether the switch is needed (2026-12-26)
+        Assert.Null(TokenizedEfforts.Efforts(Said(1), Said(1), null, Said(1, 9), [Said(1), Said(1), Said(1), Said(1)]));              // every level still off, the switch beside it
+    }
+
+    /// <summary>Thinking that can't be switched off (2026-12-26, the review's #7): off renders as on and as a level do, so none is that level in the picker and on the wire.</summary>
+    [Fact]
+    public void Tokenized_ThinkingThatCantBeSwitchedOff_HasNoNone()
+    {
+        var efforts = TokenizedEfforts.Efforts(Said(1, 4), Said(1, 4), null, Said(1, 4), [Said(1, 3), Said(1, 4), Said(1, 5), Said(1, 5)])!;
+        Assert.Equal("low medium xhigh", Words(efforts.Choices()));
+        Assert.Equal("medium", efforts.Choices()!.InForce("none").Word);
+        Assert.Equal(ReasoningEffort.Medium, efforts.Snap(ReasoningEffort.None));
+
+        // Off the same as the plain prompt alone proves nothing: this one doesn't think unless told to.
+        var plain = TokenizedEfforts.Efforts(Said(1), Said(1), null, Said(1, 4), [Said(1, 3), Said(1, 4), Said(1, 5), Said(1, 5)])!;
+        Assert.Equal("none low medium xhigh", Words(plain.Choices()));
+        Assert.Equal(ReasoningEffort.None, plain.Snap(ReasoningEffort.None));
     }
 
     // ── The embedded models' file ───────────────────────────────────────────
+
+    /// <summary>
+    /// A file another program holds is no empty one (2026-12-26, the review's #8): a load meanwhile leaves it alone, its levels are there all the same,
+    /// and the next load, though it says nothing new, puts both in.
+    /// </summary>
+    [Fact]
+    public void EmbeddedLevels_AHeldFile_IsNeverWrittenOver_AndTheNextLoadSaves()
+    {
+        string home = Path.Combine(Path.GetTempPath(), "neon-levels-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var (first, second) = (EmbeddedModelCatalog.Models[0], EmbeddedModelCatalog.Models[1]);
+            string path = EmbeddedReasoningLevels.PathFor(home);
+            new EmbeddedReasoningLevels(home).Save(first, new TemplateEfforts(["low", "high"], [], TemplateThinking.Switch));
+            string before = File.ReadAllText(path);
+
+            var levels = new EmbeddedReasoningLevels(home);
+            var facts = new TemplateEfforts([], [], TemplateThinking.Switch);
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Assert.False(levels.Loaded(first));   // can't be told now
+                levels.Save(second, facts);
+                Assert.True(levels.Loaded(second));
+            }
+
+            Assert.Equal(before, File.ReadAllText(path));
+
+            levels.Save(second, facts);
+            Assert.True(levels.Loaded(first));
+            var read = new EmbeddedReasoningLevels(home);
+            Assert.Equal("none low high", Words(read.Get(first)!.Choices()));
+            Assert.Equal("none on", Words(read.Get(second)!.Choices()));
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
+    }
 
     [Fact]
     public void EmbeddedLevels_RoundTrip_AcrossCopies_AndAreForgotten()

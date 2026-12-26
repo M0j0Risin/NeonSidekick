@@ -9,7 +9,10 @@ public enum IsolationNetwork
     /// <summary>No network at all.</summary>
     None,
 
-    /// <summary>The internet, not the local network (Windows' <c>internetClient</c>).</summary>
+    /// <summary>
+    /// The internet, not a network Windows marks Private (its <c>internetClient</c>). WSL's network and one marked Public count as the internet
+    /// (2026-12-26, the review's #15, run in a real container: WSL's servers answered, the router on a Private network didn't).
+    /// </summary>
     Internet,
 
     /// <summary>The local network, not the internet (Windows' <c>privateNetworkClientServer</c>: client and server).</summary>
@@ -123,7 +126,7 @@ public static class IsolationNetworks
     public static string Describe(string name, bool windows) => (name, windows) switch
     {
         ("none", _) => "no network at all",
-        ("internet", true) => "the internet, not your local network",
+        ("internet", true) => "the internet, not a network Windows marks Private",
         ("lan", true) => "your local network, not the internet",
         ("both", true) => "the internet and your local network",
         (HostsWord, true) => "only what the Isolation hosts page opens, held by Windows Firewall",   // who holds it: 2026-12-24, the user's ask; the page, internet and all, 2026-12-25

@@ -38,6 +38,12 @@ public sealed record TemplateEfforts(IReadOnlyList<string> Levels, IReadOnlyList
     /// <summary>A thinking level needs <c>enable_thinking=true</c> beside it (2026-12-25): thinking is off by default, as in Gemma 4's template on vLLM and SGLang.</summary>
     public bool OnNeedsSwitch { get; init; }
 
+    /// <summary>
+    /// The level thinking off comes out as (2026-12-26, the review's #7), for a template that can't switch it off: <c>none</c> renders what
+    /// <c>enable_thinking=true</c> and that level do. Null, the usual case: off is off.
+    /// </summary>
+    public string? OffIs { get; init; }
+
     /// <summary>The wire word of <paramref name="effort"/>, as the OpenAI adapter writes it, or null for one it doesn't write.</summary>
     public static string? Word(ReasoningEffort effort) => Array.FindIndex(Sayable, s => s.Effort == effort) is int i and >= 0 ? Sayable[i].Word : null;
 
@@ -97,10 +103,16 @@ public sealed record TemplateEfforts(IReadOnlyList<string> Levels, IReadOnlyList
     /// The effort to send for <paramref name="asked"/>: itself when the template takes it; else the lowest level it takes at or above it, else the
     /// highest below, so <c>medium</c> with <c>low, high, xhigh</c> is <c>high</c> (2026-12-10: rounding up keeps the thinking the user asked for).
     /// Listed or rejected both count since 2026-12-25: Qwen3.8 lists no <c>high</c>, so it goes out as the <c>xhigh</c> it is. With no level listed,
-    /// itself, but <see cref="ReasoningEffort.None"/> for a template that never mentions thinking. Pure.
+    /// itself, but <see cref="ReasoningEffort.None"/> for a template that never mentions thinking. Thinking off is itself but where it can't be
+    /// (<see cref="OffIs"/>). Pure.
     /// </summary>
     public ReasoningEffort Snap(ReasoningEffort asked)
     {
+        if (asked == ReasoningEffort.None && Array.FindIndex(Sayable, s => s.Word == OffIs) is int off and >= 0)
+        {
+            return Sayable[off].Effort;
+        }
+
         int rank = Array.FindIndex(Sayable, s => s.Effort == asked);
         if (rank < 0)
         {
@@ -123,7 +135,7 @@ public sealed record TemplateEfforts(IReadOnlyList<string> Levels, IReadOnlyList
     /// and its request can't disagree.
     /// </summary>
     public ReasoningChoices? Choices() =>
-        Taken().Count > 0 ? ReasoningChoices.From(effort => effort == ReasoningEffort.None ? null : Word(Snap(effort)))
+        Taken().Count > 0 ? ReasoningChoices.From(effort => Word(Snap(effort)))   // off, which has no word, reads as none
         : Thinking switch
         {
             TemplateThinking.Switch => ReasoningChoices.OnOff,

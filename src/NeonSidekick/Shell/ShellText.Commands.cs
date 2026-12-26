@@ -170,7 +170,7 @@ public static partial class ShellText
 
     /// <summary>
     /// Completion's note for a word after <c>/shell isolation network</c> (2026-12-09, Item #1): its glyph and what it reaches on this system,
-    /// <c>🌍 the internet, not your local network</c>. Pure.
+    /// <c>🌍 the internet, not a network Windows marks Private</c>. Pure.
     /// </summary>
     public static string DescribeNetwork(string name, bool windows) => IsolationNetworks.Glyph(name) + " " + IsolationNetworks.Describe(name, windows);
 
@@ -696,6 +696,12 @@ public static partial class ShellText
 
     /// <summary>A network probe the mode should block, and it got through: isolation leaked. Pinned.</summary>
     public const string ProbeNetReachedBlocked = "reached, but Shell › Isolation network blocks it";
+
+    /// <summary>
+    /// The router reached where only a network marked Private is closed (2026-12-26, the review's #15): isolation did what Windows' own rule says, and the
+    /// network's mark is what to change. Pinned.
+    /// </summary>
+    public const string ProbeNetNotPrivate = "reached: Windows doesn't mark this network Private, so it counts as the internet";
 
     /// <summary>A network probe the mode blocks, and it was blocked. Pinned.</summary>
     public const string ProbeNetBlocked = "blocked";
