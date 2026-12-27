@@ -7,9 +7,9 @@
 
 Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, software development, smart home and creative projects.  
 
-A diverse set of tools is included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images using ComfyUI and many more. Voice and MIDI-device support add unique options for accessibility.
+A diverse set of tools is included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, export documents, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images using ComfyUI and many more. 
 
-Special tools are provided to help edit skills and commands for personalization with and without the model's help. Reflection automatically writes and improves skills as you work. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go.
+Special tools are provided to help edit skills and commands for personalization with and without the model's help. Reflection automatically writes and improves skills as you work. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add unique options for accessibility.
 
 For developers, modes are provided for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans to completion with or without a Ralph loop. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (or branches) and can feed its findings back into `Plan mode` for continuous integration.
 
