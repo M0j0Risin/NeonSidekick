@@ -4,8 +4,8 @@ namespace NeonSidekick.WebUi;
 
 /// <summary>
 /// The shopping list as the Web UI's page shows it (2026-10-14): <see cref="ShoppingList.View"/> through the active store, every word
-/// the app's own (<see cref="ShoppingText"/>) — the header is the first line <see cref="ShoppingText.List"/> gives the model, each
-/// group under <see cref="ShoppingText.Heading"/>, each line <see cref="ShoppingText.Line"/> with its note apart (the page dims it), a
+/// the app's own (<see cref="ShoppingText"/>) — the header is how much is left to get (2026-12-27, the user's ask; the first line
+/// <see cref="ShoppingText.List"/> gives the model until then, the store the picker's to name), each group under <see cref="ShoppingText.Heading"/>, each line <see cref="ShoppingText.Line"/> with its note apart (the page dims it), a
 /// guessed place marked <see cref="ShoppingText.GuessMark"/>, the ticked lines under <see cref="ShoppingText.TickedHeading"/>. Pure
 /// over the list it is given. 2026-10-16 (the user's ask and picks: the <c>/shopping</c> pane's list controls on the page, group A only): one
 /// helper per action the page posts — add typed items, re-add or forget a past item, a line's quantity, rename and remove, tick all or none,
@@ -32,14 +32,13 @@ public static class WebShoppingView
         }
 
         var view = list.View(list.Store.ActiveStore());
-        string summary = ShoppingText.List(view, withTicked: false);
-        int end = summary.IndexOf('\n', StringComparison.Ordinal);
-        string header = end < 0 ? summary : summary[..end];
         var groups = view.Groups
             .Select(g => new WebShopGroup(ShoppingText.Heading(g), g.Items.Select(p => Item(p.Item, p.Place.IsGuess)).ToList()))
             .ToList();
         var ticked = view.Ticked.Select(i => Item(i, guess: false)).ToList();
-        return new WebShopping(header, null, groups, ShoppingText.TickedHeading, ticked, ShoppingText.GuessMark, WebUiAssets.Current)
+        int open = groups.Sum(g => g.Items.Count);
+        bool empty = open == 0 && ticked.Count == 0;
+        return new WebShopping(empty ? "" : WebUiText.ToGet(open), empty ? WebUiText.ListEmpty : null, groups, ShoppingText.TickedHeading, ticked, ShoppingText.GuessMark, WebUiAssets.Current)
         {
             // The picker (2026-10-15): every store by name and the one walked now.
             Stores = list.Store.Stores().Select(s => new WebShopStore(s.Id, s.Name)).ToList(),
@@ -48,7 +47,7 @@ public static class WebShoppingView
             // The list's own controls (2026-10-16): an empty but available list keeps the add box and 🕘, an empty list being when adding
             // matters most; tick all while any line is open, else none.
             Writable = true,
-            AnyOpen = groups.Any(g => g.Items.Count > 0),
+            AnyOpen = open > 0,
             Words = WebUiText.ShopWords,
         };
     }

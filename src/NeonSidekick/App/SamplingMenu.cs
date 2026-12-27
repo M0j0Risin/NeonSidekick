@@ -324,7 +324,8 @@ internal sealed class SamplingMenu
             string title = role == SamplingTab.This ? SamplingText.ThisModelTabTitle : SamplingText.AnyModelTabTitle;
             return new MenuTab(title + (Entry(map, key) is { Off: true } ? SamplingText.OffMark : ""), subTabs[sub].Rows) { Caption = caption, Headings = headings, SubTabs = subTabs, Sub = sub };
         }).ToList();
-        return MenuPage.Tabbed(SamplingText.Label, tabs, IndexOf(roles, tab), SamplingText.Keys) with { SpaceToggles = true };
+        // CaptionGap (2026-12-27, the user's ask): a blank line between the tabs' second row and the caption, on every tab.
+        return MenuPage.Tabbed(SamplingText.Label, tabs, IndexOf(roles, tab), SamplingText.Keys) with { SpaceToggles = true, CaptionGap = true };
     }
 
     /// <summary>The map key of a value tab: the current model's, or <c>*</c>'s as stored.</summary>
@@ -363,7 +364,7 @@ internal sealed class SamplingMenu
         var tabs = SamplingText.SubModes
             .Select(m => new MenuTab(SamplingText.SubTitle(m), Rows(map, key, null, m, own, current.OwnOnly, ownPage: true)) { Caption = caption, Headings = headings })
             .ToList();
-        return MenuPage.Tabbed(SamplingText.ModelTitle(key), tabs, sub, SamplingText.ModelKeys) with { SpaceToggles = true };
+        return MenuPage.Tabbed(SamplingText.ModelTitle(key), tabs, sub, SamplingText.ModelKeys) with { SpaceToggles = true, CaptionGap = true };
     }
 
     /// <summary>

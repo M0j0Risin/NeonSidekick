@@ -19,7 +19,7 @@ public sealed partial class WebUiPageTests
     private async Task<HeadlessPage?> ShoppingPageAsync(bool withTicked = false)
     {
         IReadOnlyList<WebShopItem> ticked = withTicked ? [ShopLine(9, "Bread", ticked: true)] : [];
-        _backend.List = new WebShopping("Shopping list: 2 items to get.", null, [new WebShopGroup("Unplaced", [ShopLine(7, "Milk", 2), ShopLine(8, "Eggs")])], "Ticked", ticked, "(guess)", "tag")
+        _backend.List = new WebShopping(WebUiText.ToGet(2), null, [new WebShopGroup("Unplaced", [ShopLine(7, "Milk", 2), ShopLine(8, "Eggs")])], "Ticked", ticked, "(guess)", "tag")
         {
             Writable = true,
             AnyOpen = true,
@@ -38,7 +38,7 @@ public sealed partial class WebUiPageTests
     [WindowsFact]
     public async Task Shopping_TheHeader_StaysAtTheTopOfALongList()
     {
-        _backend.List = new WebShopping("Shopping list: 90 items to get.", null, [new WebShopGroup("Unplaced", [.. Enumerable.Range(1, 90).Select(i => ShopLine(i, "Item " + i))])], "Ticked", [], "(guess)", "tag")
+        _backend.List = new WebShopping(WebUiText.ToGet(90), null, [new WebShopGroup("Unplaced", [.. Enumerable.Range(1, 90).Select(i => ShopLine(i, "Item " + i))])], "Ticked", [], "(guess)", "tag")
         {
             Writable = true,
             AnyOpen = true,
@@ -53,6 +53,75 @@ public sealed partial class WebUiPageTests
         await page.EvalAsync("window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })");
         await page.WaitAsync("window.scrollY > 2 * window.innerHeight", "over two screens down");
         Assert.Equal(0, (await page.EvalAsync("Math.round(document.querySelector('header.top').getBoundingClientRect().top)")).GetInt32());
+        Assert.Equal(WebUiText.ToGet(90), await page.TextAsync("(r => document.elementFromPoint(r.left + 2, r.top + r.height / 2).textContent)(document.getElementById('count').getBoundingClientRect())"));   // the count in view with it
+    }
+
+    /// <summary>
+    /// The list gets the screen (2026-12-27, the user's asks): the count beside the page's name (alone on a phone), the add line between two of the
+    /// theme's rules, the first aisle right under it, › inside its row, and Clear ticked and Tick all in words under the list, the second tap where
+    /// the first was.
+    /// </summary>
+    [WindowsTheory]
+    [InlineData(320)]
+    [InlineData(390)]
+    [InlineData(900)]
+    public async Task Shopping_TheList_HasTheScreen_ItsControlsInItsRowsAndUnderIt(int width)
+    {
+        if (await ShoppingPageAsync(withTicked: true) is not { } page)
+        {
+            return;
+        }
+
+        await page.ViewportAsync(width);
+        await page.WaitAsync("innerWidth === " + width.ToString(System.Globalization.CultureInfo.InvariantCulture) + " && document.getElementById('count').textContent !== ''", "the width and the count");
+        Assert.Equal(WebUiText.ToGet(2), await page.TextAsync("document.getElementById('count').textContent"));
+        Assert.True((await page.EvalAsync("(c => c.scrollWidth <= c.clientWidth || c.clientWidth === 0)(document.getElementById('count')) && document.getElementById('count').getBoundingClientRect().right < document.querySelector('header.top nav').getBoundingClientRect().left")).GetBoolean(), "the count whole");
+        Assert.Equal(width <= 420, (await page.EvalAsync("document.getElementById('profile').getBoundingClientRect().width === 0")).GetBoolean());
+        Assert.True((await page.EvalAsync(NoSidewaysScroll)).GetBoolean());
+
+        Assert.True((await page.EvalAsync(LineOf("document.getElementById('add')", "document.getElementById('add-text')"))).GetBoolean(), "the add line");
+        Assert.Equal("›,add-text,past,add-go", await page.TextAsync("[...document.getElementById('add').children].map(c => c.id || c.textContent).join()"));
+        Assert.True((await page.EvalAsync("(document.getElementById('list').getBoundingClientRect().top - document.getElementById('add').getBoundingClientRect().bottom) <= 16.5")).GetBoolean(), "the first aisle right under it");
+
+        const string Bulk = "document.getElementById('bulk')";
+        Assert.True((await page.EvalAsync(Bulk + ".getBoundingClientRect().top >= [...document.querySelectorAll('.shop-row')].pop().getBoundingClientRect().bottom")).GetBoolean(), "under the list");
+        Assert.True((await page.EvalAsync("[...document.querySelectorAll('.shop-row')].every(r => { const m = r.querySelector('.shop-more').getBoundingClientRect(), b = r.getBoundingClientRect(); return m.right <= b.right && m.top >= b.top && m.bottom <= b.bottom && m.width >= 43.5 && m.height >= 43 && getComputedStyle(r).borderTopWidth === '1px' && getComputedStyle(r.querySelector('.shop-item')).borderTopWidth === '0px'; })")).GetBoolean(), "› in its row");
+
+        const string Clear = "document.getElementById('clear')";
+        await page.EvalAsync(Clear + ".scrollIntoView({ block: 'center' })");
+        double x = (await page.EvalAsync(Clear + ".getBoundingClientRect().left + 4")).GetDouble();
+        double y = (await page.EvalAsync("(r => r.top + r.height / 2)(" + Clear + ".getBoundingClientRect())")).GetDouble();
+        await page.ClickAsync(x, y);
+        Assert.Equal(WebUiText.ShopWords.ClearAgain, await page.TextAsync(Clear + ".textContent"));
+        Assert.Empty(_backend.ShopCalls);
+        await page.ClickAsync(x, y);
+        await WaitForAsync(() => !_backend.ShopCalls.IsEmpty);
+        Assert.Equal("clear", Assert.Single(_backend.ShopCalls));
+    }
+
+    /// <summary>A first tick brings Clear ticked under the list, and moves no row: it stood over the list until 2026-12-27.</summary>
+    [WindowsFact]
+    public async Task Shopping_TheFirstTick_MovesNoRow_AndTheEmptyListSaysSo()
+    {
+        if (await ShoppingPageAsync() is not { } page)
+        {
+            return;
+        }
+
+        const string FirstRow = "document.querySelector('.shop-row').getBoundingClientRect().top";
+        double before = (await page.EvalAsync(FirstRow)).GetDouble();
+        var list = _backend.List;
+        _backend.List = list with { Header = WebUiText.ToGet(1), Groups = [new WebShopGroup("Unplaced", [ShopLine(7, "Milk", 2)])], Ticked = [ShopLine(8, "Eggs", ticked: true)] };
+        await page.WaitAsync("!document.getElementById('clear').classList.contains('hidden')", "Clear ticked", 15);
+        Assert.Equal(before, (await page.EvalAsync(FirstRow)).GetDouble());
+
+        // Empty: a sentence, no count, the page's name back; an unavailable list the same with its own sentence, and no controls.
+        _backend.List = list with { Header = "", Note = WebUiText.ListEmpty, Groups = [], AnyOpen = false };
+        await page.WaitAsync("document.getElementById('header').textContent === " + JsonSerializer.Serialize(WebUiText.ListEmpty), "the empty list", 15);
+        Assert.Equal("", await page.TextAsync("document.getElementById('count').textContent"));
+        Assert.True((await page.EvalAsync("document.getElementById('profile').getBoundingClientRect().width > 0 && document.getElementById('header').getBoundingClientRect().height > 0")).GetBoolean());
+        _backend.List = list with { Header = "", Note = "Not now.", Groups = [], AnyOpen = false, Writable = false };
+        await page.WaitAsync("document.getElementById('header').textContent === 'Not now.' && document.getElementById('add').classList.contains('hidden')", "the unavailable list", 15);
     }
 
     private static async Task OpenMilkAsync(HeadlessPage page)
@@ -167,7 +236,8 @@ public sealed partial class WebUiPageTests
 
         await page.WaitAsync("!document.getElementById('clear').classList.contains('hidden')", "⊠ with a line ticked");
         await page.EvalAsync("document.getElementById('clear').click()");
-        Assert.Equal(WebUiText.ShopWords.ClearArmed, await page.TextAsync("document.getElementById('clear').textContent"));
+        Assert.Equal(WebUiText.ShopWords.ClearAgain, await page.TextAsync("document.getElementById('clear').textContent"));
+        Assert.Equal(WebUiText.ShopWords.ClearArmed, await page.TextAsync("document.getElementById('clear').getAttribute('aria-label')"));
         Assert.Empty(_backend.ShopCalls);
         await page.EvalAsync("document.getElementById('clear').click()");
         await WaitForAsync(() => !_backend.ShopCalls.IsEmpty);

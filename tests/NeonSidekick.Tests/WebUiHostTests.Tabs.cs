@@ -344,6 +344,31 @@ public sealed partial class WebUiHostTests
         Assert.Equal(WebTab.Chat, WebUiHost.TabOf(WebUiHost.BotResumePath));
     }
 
+    /// <summary>The header's model and reasoning level (2026-12-27): the 👥's shape, with what to open in the body.</summary>
+    [Fact]
+    public async Task ThePicker_NeedsTheCookieAndTheHeader_IsAnAct_AndAnswersTheBackend()
+    {
+        const string Body = "{\"what\":\"reasoning\",\"page\":\"page-0123456789abcdef\",\"speak\":true}";
+        using var unsigned = await _client.SendAsync(Post(WebUiHost.PickerPath, Body, signedIn: false));
+        using var crossSite = await _client.SendAsync(Post(WebUiHost.PickerPath, Body, csrf: false));
+        Assert.Equal((HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden), (unsigned.StatusCode, crossSite.StatusCode));
+        Assert.Empty(_backend.Pickers);
+
+        using var done = await _client.SendAsync(Post(WebUiHost.PickerPath, Body));
+        Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        var seen = Assert.Single(_backend.Pickers);
+        Assert.Equal((WebPickerRequest.Reasoning, "page-0123456789abcdef", (bool?)true), (seen.What, seen.Page, seen.Speak));
+
+        _backend.PickerReply = new WebReply(WebOutcome.Refused, WebUiText.NoSuchPicker);
+        using var none = await _client.SendAsync(Post(WebUiHost.PickerPath, "{\"what\":\"server\"}"));
+        Assert.False(none.IsSuccessStatusCode);
+        var body = JsonSerializer.Deserialize(await none.Content.ReadAsStringAsync(), WebUiJsonContext.Default.WebResult)!;
+        Assert.Equal(WebUiText.NoSuchPicker, body.Message);
+
+        Assert.Equal(WebRateBucket.Act, WebRateLimit.BucketOf(WebUiHost.PickerPath, post: true));
+        Assert.Equal(WebTab.Chat, WebUiHost.TabOf(WebUiHost.PickerPath));
+    }
+
     /// <summary>The held queue's Resume (2026-10-17): the same shape as the 🧠's cancel.</summary>
     [Fact]
     public async Task TheQueuesResume_NeedsTheCookieAndTheHeader_IsAnAct_AndAnswersTheBackend()

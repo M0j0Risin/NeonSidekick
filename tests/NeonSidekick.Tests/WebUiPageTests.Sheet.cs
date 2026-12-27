@@ -265,6 +265,63 @@ public sealed partial class WebUiPageTests
         Assert.Equal(1, _backend.HistoryClears);
     }
 
+    /// <summary>
+    /// The sheet in the pages' style (2026-12-27, the user's ask): the open tab the accent alone, ✕ and the action bare, each row one box with its
+    /// buttons inside, 44 px, and every kind of armed button red with no other row's buttons moved.
+    /// </summary>
+    [WindowsTheory]
+    [InlineData(390)]
+    [InlineData(900)]
+    public async Task TheSheet_HasBareButtons_EachRowOneBox_AndWhatIsArmedIsRed(int width)
+    {
+        _backend.QueueView = QueueView();
+        _backend.SessionsFor = _ => new WebSessionsView("p", [ManageRow], [], true);
+        _backend.HistoryLines.AddRange(["first", "second"]);
+        _backend.MemoryList.AddRange([new WebMemory("Likes tea.", false), new WebMemory("Uses Obsidian.", true)]);
+        if (await PromptsPageAsync(width, prompts: ["one", "two"]) is not { } page)
+        {
+            return;
+        }
+
+        const string Bare = "(e => { const s = getComputedStyle(e); return s.backgroundColor === 'rgba(0, 0, 0, 0)' && (s.borderTopWidth === '0px' || s.borderTopColor === 'rgba(0, 0, 0, 0)'); })";
+        const string Red = "getComputedStyle(document.body.appendChild(Object.assign(document.createElement('i'), { className: 'yt-delete armed' }))).backgroundColor";
+        await OpenSheetAsync(page);
+        string red = await page.TextAsync(Red);
+        foreach (var (tab, button, count) in new[] { ("sessions", ".session-row", 1), ("queue", ".manage-remove", 2), ("prompts", ".row-delete", 2), ("history", ".prompt-row > button", 4), ("memory", ".row-delete", 2) })
+        {
+            await ClickTabAsync(page, tab);
+            string buttons = "[...document.querySelectorAll('#manage-list " + button + "')]";
+            await page.WaitAsync(buttons + ".length === " + count.ToString(System.Globalization.CultureInfo.InvariantCulture), tab + "'s rows");
+            Assert.True((await page.EvalAsync(Bare + "(document.querySelector('.manage-tab.on'))")).GetBoolean(), tab + "'s tab");
+            Assert.Equal(await page.TextAsync("getComputedStyle(document.querySelector('header.top a.here')).color"), await page.TextAsync("getComputedStyle(document.querySelector('.manage-tab.on')).color"));
+            Assert.True((await page.EvalAsync(Bare + "(document.getElementById('manage-close')) && " + Bare + "(document.getElementById('manage-action'))")).GetBoolean(), tab + "'s bar");
+            if (tab != "sessions")
+            {
+                Assert.True((await page.EvalAsync(buttons + ".every(b => { const r = b.getBoundingClientRect(), box = b.parentNode.getBoundingClientRect(); return " + Bare
+                    + "(b) && r.height >= 43 && r.width >= 43.5 && r.top >= box.top && r.bottom <= box.bottom && r.right <= box.right && getComputedStyle(b.parentNode).borderTopWidth === '1px'; })")).GetBoolean(), tab + "'s buttons in their rows");
+            }
+
+            if (tab == "history")
+            {
+                buttons = "[document.getElementById('manage-action')]";   // its rows' ➤ and text arm nothing; the bar's clear all does
+            }
+
+            string others = "JSON.stringify([...document.querySelectorAll('#manage-list > *')].filter(r => !r.contains(" + buttons + "[0])).map(r => [...r.children].map(c => c.getBoundingClientRect().left)))";
+            string before = await page.TextAsync(others);
+            await page.EvalAsync(buttons + "[0].click()");
+            await page.WaitAsync(buttons + "[0].classList.contains('armed')", tab + "'s armed");
+            Assert.Equal(red, await page.TextAsync("getComputedStyle(" + buttons + "[0]).backgroundColor"));
+            Assert.True((await page.EvalAsync(buttons + "[0].getBoundingClientRect().width >= " + (tab == "history" ? "0" : "43.5"))).GetBoolean(), tab + "'s second tap as wide");
+            Assert.Equal(before, await page.TextAsync(others));
+        }
+
+        // The keyboard's ring: inside the button, so neither the list's edge nor the row cuts it.
+        await ClickTabAsync(page, "prompts");
+        await page.WaitAsync("document.querySelectorAll('#manage-list .row-delete').length === 2", "the prompts again");
+        Assert.True((await page.EvalAsync("[...document.querySelectorAll('#manage-list button')].every(b => parseFloat(getComputedStyle(b).outlineOffset) < 0 && getComputedStyle(b.parentNode).overflow === 'visible')")).GetBoolean());
+        Assert.True((await page.EvalAsync(NoSidewaysScroll)).GetBoolean());
+    }
+
     [WindowsFact]
     public async Task AtThreeHundredTwentyPixels_TheSheetsBarFits()
     {

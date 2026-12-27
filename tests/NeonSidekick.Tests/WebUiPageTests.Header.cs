@@ -106,6 +106,126 @@ public sealed partial class WebUiPageTests
         Assert.Equal(@"D:\Repo", await page.TextAsync(@"folderForms('D:\\Repo').join('|')"));
     }
 
+    /// <summary>What the header holds, and its rule, are as wide as the draft pane (2026-12-27, the user's ask); its ground is the page's.</summary>
+    [WindowsTheory]
+    [InlineData(390)]
+    [InlineData(900)]
+    [InlineData(1400)]
+    public async Task TheHeader_IsAsWideAsTheDraftPane(int width)
+    {
+        _backend.Snap = new WebSnapshot([], [], State() with { Folder = @"~\src\site" }, WebUiText.Words);
+        if (await SignedInAsync("/", width) is not { } page)
+        {
+            return;
+        }
+
+        await page.WaitAsync(FolderShown + " !== ''", "the folder");
+        const string Ends = "(r => Math.round(r.left) + ',' + Math.round(r.right))";
+        string box = await page.TextAsync(Ends + "(document.querySelector('.draft-box').getBoundingClientRect())");
+        Assert.Equal(box, await page.TextAsync("Math.round(document.querySelector('header.top .who').getBoundingClientRect().left) + ',' + Math.round(document.getElementById('folder').getBoundingClientRect().right)"));
+        Assert.Equal(box, await page.TextAsync("(s => Math.round(parseFloat(s.left)) + ',' + Math.round(document.documentElement.clientWidth - parseFloat(s.right)))(getComputedStyle(document.querySelector('header.top'), '::after'))"));
+        Assert.True((await page.EvalAsync("document.querySelector('header.top').offsetWidth === document.documentElement.clientWidth")).GetBoolean(), "its ground over the page's width");
+        Assert.True((await page.EvalAsync(NoSidewaysScroll)).GetBoolean());
+    }
+
+    private static WebState Leveled(bool commands = true, string level = "high", string mark = "◕") =>
+        State() with { Model = "qwen3.8-27b", Reasoning = level, ReasoningMark = mark, Commands = commands };
+
+    // A real click at the left end of an element, dy pixels off its middle.
+    private static async Task ClickAtAsync(HeadlessPage page, string id, string x, int dy)
+    {
+        string rect = "document.getElementById('" + id + "').getBoundingClientRect()";
+        double left = (await page.EvalAsync("(r => " + x + ")(" + rect + ")")).GetDouble();
+        double middle = (await page.EvalAsync("(r => r.top + r.height / 2)(" + rect + ")")).GetDouble();
+        await page.ClickAsync(left, middle + dy, 1);
+    }
+
+    /// <summary>The level beside the model (2026-12-27, the user's ask): the terminal's disc and the word, the disc alone on a phone, redrawn by a new state.</summary>
+    [WindowsFact]
+    public async Task TheReasoningLevel_StandsByTheModel_ItsDiscAloneOnAPhone()
+    {
+        _backend.Snap = new WebSnapshot([], [], Leveled(), WebUiText.Words);
+        if (await SignedInAsync("/", width: 900) is not { } page)
+        {
+            return;
+        }
+
+        const string Shown = "document.getElementById('level').innerText.replace(/\\s+/g, ' ').trim()";
+        await page.WaitAsync(Shown + " === '◕ high'", "the disc and the word");
+        Assert.True((await page.EvalAsync("(g => g > 0 && g < 24)(document.getElementById('level').getBoundingClientRect().left - document.getElementById('model').getBoundingClientRect().right)")).GetBoolean(), "right after the model");
+        Assert.Equal(WebUiText.ReasoningTitle.Replace("{0}", "high", StringComparison.Ordinal) + " · " + WebUiText.TapToChange, await page.TextAsync("document.getElementById('level').getAttribute('aria-label')"));
+        Assert.Equal("qwen3.8-27b · " + WebUiText.TapToChange, await page.TextAsync("document.getElementById('model-button').title"));
+
+        await page.ViewportAsync(390);
+        await page.WaitAsync("innerWidth === 390 && " + Shown + " === '◕'", "the disc alone");
+        Publish("state", Json(Leveled(level: "none", mark: "○")));
+        await page.WaitAsync(Shown + " === '○'", "a level changed at the PC");
+        Publish("state", Json(State() with { Model = "" }));
+        await page.WaitAsync("document.getElementById('level').classList.contains('hidden')", "nothing with no model");
+        Assert.True((await page.EvalAsync("document.getElementById('model-button').disabled")).GetBoolean());
+    }
+
+    /// <summary>A tap on either posts what it opens, a few pixels off its text too, and leaves the draft and ↑'s history; the level's reaches over the folder's room.</summary>
+    [WindowsTheory]
+    [InlineData(320)]
+    [InlineData(390)]
+    [InlineData(900)]
+    public async Task TheModelAndTheLevel_OpenTheirPickers_AlsoALittleOffTheirText(int width)
+    {
+        _backend.Snap = new WebSnapshot([], [], Leveled() with { Folder = @"~\src\site" }, WebUiText.Words);
+        if (await SignedInAsync("/", width) is not { } page)
+        {
+            return;
+        }
+
+        await page.WaitAsync("!document.getElementById('level').classList.contains('hidden') && " + FolderShown + " !== ''", "the level and the folder");
+        await SetDraftAsync(page, "half a thought");
+        string history = await page.TextAsync("JSON.stringify(msgHistory.lines)");
+        int taps = 0;
+        foreach (var (id, what, x, dy) in new[]
+        {
+            ("model", WebPickerRequest.Model, "r.left + 8", 0), ("model", WebPickerRequest.Model, "r.left + 8", -13), ("model", WebPickerRequest.Model, "r.right - 4", 13),
+            ("level", WebPickerRequest.Reasoning, "r.left + 4", 0), ("level", WebPickerRequest.Reasoning, "r.left + 4", -13), ("level", WebPickerRequest.Reasoning, "r.left + 30", 13),
+        })
+        {
+            await ClickAtAsync(page, id, x, dy);
+            taps++;
+            await UntilAsync(() => _backend.Pickers.Count == taps, id + " tapped at " + x + ", " + dy.ToString(CultureInfo.InvariantCulture));
+            Assert.Equal(what, _backend.Pickers.Last().What);
+            await page.WaitAsync("!document.getElementById('level').disabled && !document.getElementById('model-button').disabled", "the post answered");
+        }
+
+        Assert.Equal("half a thought", await page.TextAsync(Draft + ".value"));
+        Assert.Equal(history, await page.TextAsync("JSON.stringify(msgHistory.lines)"));
+        Assert.True((await page.EvalAsync(NoSidewaysScroll)).GetBoolean());
+        Assert.True((await page.EvalAsync("document.querySelector('header.top').offsetHeight")).GetDouble() <= 62);
+        await ClickAtAsync(page, "profile", "r.left + 8", 0);   // the name's line stays the header's
+        await Task.Delay(200);
+        Assert.Equal(taps, _backend.Pickers.Count);
+
+        _backend.PickerReply = new WebReply(WebOutcome.Refused, "Not now.");
+        await ClickAtAsync(page, "level", "r.left + 4", 0);
+        await page.WaitAsync("document.getElementById('message').textContent === 'Not now.'", "a refusal said");
+    }
+
+    [WindowsFact]
+    public async Task WithCommandsOff_TheModelAndTheLevel_OnlyShow_AndDontFade()
+    {
+        _backend.Snap = new WebSnapshot([], [], Leveled(commands: false), WebUiText.Words);
+        if (await SignedInAsync("/", width: 900) is not { } page)
+        {
+            return;
+        }
+
+        await page.WaitAsync("!document.getElementById('level').classList.contains('hidden')", "the level");
+        Assert.Equal("1,1", await page.TextAsync("[getComputedStyle(document.getElementById('level')).opacity, getComputedStyle(document.getElementById('model-button')).opacity].join()"));
+        Assert.Equal(WebUiText.ReasoningTitle.Replace("{0}", "high", StringComparison.Ordinal), await page.TextAsync("document.getElementById('level').title"));
+        await ClickAtAsync(page, "level", "r.left + 4", 0);
+        await ClickAtAsync(page, "model", "r.left + 8", 0);
+        await Task.Delay(200);
+        Assert.Empty(_backend.Pickers);
+    }
+
     /// <summary>The menu's links stay reachable over the second line, and the header is as high as the two lines alone.</summary>
     [WindowsFact]
     public async Task TheHeadersSecondLine_LeavesTheMenuItsTaps_AndTheHeaderItsHeight()

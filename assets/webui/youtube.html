@@ -30,6 +30,9 @@
     <p class="yt-hint" id="hint" aria-live="polite"></p>
     <button type="button" class="hidden" id="play-here"></button>
     <button type="button" class="primary hidden" id="resume"></button>
+    <!-- ☆ for the playing video and its playlist (over the saved list until 2026-12-27). -->
+    <button type="button" class="yt-save hidden" id="saved-save"></button>
+    <button type="button" class="yt-save hidden" id="saved-save-list"></button>
     <!-- The video filling the browser's window (2026-10-20, the user's ask): shown while this page plays a loaded player. -->
     <button type="button" class="hidden" id="fill"></button>
   </div>
@@ -43,16 +46,11 @@
     <ol class="yt-chapter-list" id="chapter-list"></ol>
   </section>
   <!-- The saved videos (later on 2026-10-16, the user's ask: /youtube list under the player). -->
-  <section class="yt-saved hidden" id="saved" aria-labelledby="saved-caption">
-    <div class="yt-saved-head">
-      <h2 class="yt-caption" id="saved-caption"></h2>
-      <button type="button" class="yt-save hidden" id="saved-save"></button>
-      <button type="button" class="yt-save hidden" id="saved-save-list"></button>
-      <button type="button" class="yt-clear hidden" id="saved-clear"></button>
-    </div>
-    <input type="search" class="yt-filter hidden" id="saved-filter" autocomplete="off" enterkeyhint="search">
+  <section class="yt-saved hidden" id="saved" aria-labelledby="saved-filter">
+    <input type="search" class="hidden" id="saved-filter" autocomplete="off" enterkeyhint="search">
     <p class="yt-note hidden" id="saved-note"></p>
     <ul class="yt-list" id="saved-list"></ul>
+    <button type="button" class="yt-clear hidden" id="saved-clear"></button>
   </section>
 </main>
 </body>

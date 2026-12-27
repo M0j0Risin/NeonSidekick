@@ -73,6 +73,25 @@ public sealed class WebBotResume
     public bool? Speak { get; set; }
 }
 
+/// <summary>
+/// The Chat header's model name or reasoning level tapped (2026-12-27, the user's ask): which picker, <see cref="Model"/> or <see cref="Reasoning"/>,
+/// the page's id and its 🔊. The command itself is the app's, never the page's.
+/// </summary>
+public sealed class WebPickerRequest
+{
+    /// <summary><c>/model</c>'s picker.</summary>
+    public const string Model = "model";
+
+    /// <summary><c>/reasoning</c>'s.</summary>
+    public const string Reasoning = "reasoning";
+
+    public string? What { get; set; }
+
+    public string? Page { get; set; }
+
+    public bool? Speak { get; set; }
+}
+
 /// <summary>A quarter second of a listen's audio (2026-11-13): 16 kHz mono 16-bit PCM in base64, numbered from 0.</summary>
 public sealed class WebVoiceChunk
 {
@@ -621,7 +640,9 @@ public sealed record WebAskView(
 /// <see cref="Title"/> is what the PC's upper rule shows since 2026-12-26 (<i>Show name</i>, a slug as words, a botchat's cast), on the page's own.
 /// <see cref="Folder"/> (2026-12-26, the user's ask): the working directory in force as the PC's bars show it, <c>~</c> for the user's folder; the
 /// one path the page is sent. <see cref="Ghost"/> and <see cref="GhostCommands"/> (2026-12-26): the empty message box's text and the commands after
-/// it, the page showing as many as fit; empty with <i>Input ghost</i> off.
+/// it, the page showing as many as fit; empty with <i>Input ghost</i> off. <see cref="Reasoning"/> and <see cref="ReasoningMark"/> (2026-12-27, the
+/// user's ask): the level in force on the model and its disc (○ ◔ ◑ ◕ ●), the terminal's own; empty with no model. <see cref="Commands"/>: <i>Web UI ›
+/// Commands</i> is on, so a tap on the level or the model's name opens its picker.
 /// </summary>
 public sealed record WebState(
     string Profile,
@@ -655,7 +676,10 @@ public sealed record WebState(
     string? ClosePane = null,
     string Folder = "",
     string Ghost = "",
-    IReadOnlyList<string>? GhostCommands = null);
+    IReadOnlyList<string>? GhostCommands = null,
+    string Reasoning = "",
+    string ReasoningMark = "",
+    bool Commands = false);
 
 /// <summary>
 /// What a page gets on (re)connecting: the transcript, the open asks, the state, the app's words the page shows of its own, the drafts held for
@@ -738,7 +762,8 @@ public sealed record WebWords(string PictureGone, string PictureTooLarge, string
     string AttachLeftOut = "", string AttachPdf = "", string ManageReadFailed = "",
     string MemoryHere = "", string MemoryElsewhere = "", string SessionsNoneHere = "",
     string AskRecommended = "", string AskTyped = "", string AskAnswered = "", string AskDecline = "", string AskDeclineNote = "", string AskSend = "",
-    string PrivateTitle = "");
+    string PrivateTitle = "",
+    string ReasoningTitle = "", string TapToChange = "");
 
 /// <summary>
 /// The 🗂️ sheet's Queue tab (a 📣 sheet's from 2026-11-21 to 2026-12-26) (2026-11-16, plan lucid-roaming-lantern #42): the PC's queued lines (<see cref="Pc"/>, the <c>/queue</c> pane's), the
@@ -846,8 +871,8 @@ public sealed record WebShopItem(long Id, string Text, string Note, bool Guess, 
 public sealed record WebShopGroup(string Heading, IReadOnlyList<WebShopItem> Items);
 
 /// <summary>
-/// The shopping list as the page shows it: the header (the store and the counts), a sentence instead of the list when there is none,
-/// the groups in the store's walk, then the ticked lines under <see cref="TickedHeading"/>. Every word the app's own. <see cref="Assets"/>
+/// The shopping list as the page shows it: how much is left to get for the page's header (2026-12-27, the user's ask: the store and the counts over
+/// the list until then), a sentence instead of the list when there is none, the groups in the store's walk, then the ticked lines under <see cref="TickedHeading"/>. Every word the app's own. <see cref="Assets"/>
 /// (2026-10-15) is the files' tag, so the shopping page reloads itself after an upgrade as the chat does.
 /// </summary>
 public sealed record WebShopping(string Header, string? Note, IReadOnlyList<WebShopGroup> Groups, string TickedHeading, IReadOnlyList<WebShopItem> Ticked, string GuessMark, string Assets = "")
@@ -862,12 +887,12 @@ public sealed record WebShopping(string Header, string? Note, IReadOnlyList<WebS
     public string? StoreLabel { get; init; }
 
     /// <summary>
-    /// The list can be changed (2026-10-16, the list's own controls): false on the unavailable list, when the page hides the add row, 🕘, ☑ and ⊠
-    /// and every post is refused. An empty but available list is writable: an empty list is when adding matters most.
+    /// The list can be changed (2026-10-16, the list's own controls): false on the unavailable list, when the page hides the add line, 🕘 and the
+    /// buttons under the list and every post is refused. An empty but available list is writable: an empty list is when adding matters most.
     /// </summary>
     public bool Writable { get; init; }
 
-    /// <summary>A line is still open (2026-10-16): the page offers ☑ all, else ☐ none.</summary>
+    /// <summary>A line is still open (2026-10-16): the page offers Tick all, else Untick all.</summary>
     public bool AnyOpen { get; init; }
 
     /// <summary>The page's words for the list's controls (2026-10-16), the page having none of its own.</summary>
@@ -878,13 +903,13 @@ public sealed record WebShopping(string Header, string? Note, IReadOnlyList<WebS
 public sealed record WebShopStore(long Id, string Name);
 
 /// <summary>
-/// The Shopping tab's words for the list's controls (2026-10-16, <see cref="WebUiText.ShopWords"/>): the add box's placeholder and its ⊕, the
-/// 🕘 past items and their sheet (title, filter, no-match line with <c>{0}</c> the filter, the forget 🗑️ and its armed words), ☑ all / ☐ none,
-/// ⊠ clear ticked and its armed form, a row's › (<c>{0}</c> the line's name), the line's sheet (− and + quantity labels, the quantity's
+/// The Shopping tab's words for the list's controls (2026-10-16, <see cref="WebUiText.ShopWords"/>): the add line's placeholder and its +, the
+/// 🕘 past items and their sheet (title, filter, no-match line with <c>{0}</c> the filter, the forget 🗑️ and its armed words), Tick all / Untick all,
+/// Clear ticked, its armed sentence for a screen reader and the two words it shows then (2026-12-27), a row's › (<c>{0}</c> the line's name), the line's sheet (− and + quantity labels, the quantity's
 /// name, rename and Save, the remove 🗑️ and its armed form, ⌖ place), the place sheet (its filter and the forget row's armed form; 2026-11-06), the
 /// sheets' close, the sentence for a line gone while its sheet was open (<see cref="WebUiText.NoSuchItem"/>), and those for places or past items that
-/// could not be read. <c>ShoppingText</c>'s button words where they exist, the
-/// spacing that Windows Terminal's two-cell glyphs need collapsed.
+/// could not be read. The sheets take <c>ShoppingText</c>'s button words, the spacing that Windows Terminal's two-cell glyphs need collapsed; the
+/// list's own are the page's, words alone (2026-12-27, the user's pick).
 /// </summary>
 public sealed record WebShopWords(
     string AddPlaceholder,
@@ -914,7 +939,8 @@ public sealed record WebShopWords(
     string ForgetPlace,
     string ForgetPlaceArmed,
     string PlaceFailed,
-    string PastFailed);
+    string PastFailed,
+    string ClearAgain);
 
 /// <summary>
 /// What was bought before and is not on the list now (2026-10-16, the 🕘 sheet), the most often first, and the caption the PC's add page
@@ -1021,13 +1047,13 @@ public sealed record WebVideoWords(string Waiting, string PlayHere, string TapFo
 public sealed record WebFileWords(string Tag, string Failed, string NoPicture, string Gone);
 
 /// <summary>
-/// The saved list's words on the Video tab (later on 2026-10-16): the filter's placeholder and its no-match line (<c>{0}</c> the filter), the
-/// row's details toggle, the moves, the two-tap delete and clear all (each with its armed words), the save button's two faces, the line
+/// The saved list's words on the Video tab (later on 2026-10-16): the filter's no-match line (<c>{0}</c> the filter; its placeholder comes with the
+/// list, counted, since 2026-12-27), the row's details toggle, the moves, the two-tap delete and clear all (each with its armed words, clear all's a
+/// sentence for a screen reader and the two words shown), the save button's two faces, the line
 /// while titles are looked up, the playlist's save button's two faces (2026-11-08), and the mark before a saved playlist's title (the PC's
 /// <c>YouTubeText.PlaylistMark</c>, one home for it; 2026-11-08, the review).
 /// </summary>
 public sealed record WebSavedWords(
-    string Filter,
     string NoMatch,
     string Details,
     string MoveUp,
@@ -1038,6 +1064,7 @@ public sealed record WebSavedWords(
     string DeleteArmed,
     string ClearAll,
     string ClearArmed,
+    string ClearAgain,
     string SavePlaying,
     string Saved,
     string Looking,
@@ -1047,9 +1074,9 @@ public sealed record WebSavedWords(
 
 /// <summary>
 /// The Video tab's saved list (later on 2026-10-16, the user's ask: <c>/youtube list</c> under the player): the videos in the user's order, the
-/// count's caption, the empty list's sentence, whether titles are being looked up, and the video the player has open (null for none).
+/// filter's words with their count (2026-12-27; a caption over the list until then), the empty list's sentence, whether titles are being looked up, and the video the player has open (null for none).
 /// </summary>
-public sealed record WebSavedVideos(IReadOnlyList<WebSavedVideo> Items, string Caption, string Empty, bool Looking, WebSavedPlaying? Playing);
+public sealed record WebSavedVideos(IReadOnlyList<WebSavedVideo> Items, string Filter, string Empty, bool Looking, WebSavedPlaying? Playing);
 
 /// <summary>
 /// One saved video: its id (every post names it; the page builds its thumbnail from it), title and channel (null until known), where it was
@@ -1247,6 +1274,7 @@ public sealed class WebVideoReport
 [JsonSerializable(typeof(WebVideoReport))]
 [JsonSerializable(typeof(WebVoiceStart))]
 [JsonSerializable(typeof(WebBotResume))]
+[JsonSerializable(typeof(WebPickerRequest))]
 [JsonSerializable(typeof(WebVoiceChunk))]
 [JsonSerializable(typeof(WebVoiceEnd))]
 [JsonSerializable(typeof(WebVoiceSpeak))]

@@ -230,34 +230,105 @@ public sealed partial class WebUiYouTubePageTests
         Assert.Equal("something else", await page.TextAsync("document.getElementById('message').textContent"));
     }
 
-    [WindowsFact]
-    public async Task TheCountLine_HidesWhileAVideoPlays_AndShowsWhenPausedOrClosed()
+    private const string SavedFilterBox = "document.getElementById('saved-filter')";
+
+    private const string ClearAll = "document.getElementById('saved-clear')";
+
+    private static readonly WebSavedVideo Movies = FakeWebUiBackend.SavedVideo("PLabcdefghijklmnopq", "Open Movies", "Blender") with { Playlist = true };
+
+    /// <summary>
+    /// No row between the player and the filter (2026-12-27, the user's ask): the count is the filter's own words, and Clear all is under the last row,
+    /// gone while the filter hides some of what it would take; armed it stays under the same point, where the second click clears.
+    /// </summary>
+    [WindowsTheory]
+    [InlineData(390)]
+    [InlineData(900)]
+    public async Task TheFilter_SaysHowManyThereAre_AndClearAllIsUnderTheRows(int width)
     {
-        // 2026-10-20, the user's ask: "N saved videos; …" hidden while playing (its room kept), shown paused, stopped or with nothing loaded.
-        Saved(Bunny, Zoo);
+        Saved(Bunny, Zoo, Movies);
         if (await SignedInAsync("/video") is not { } page)
         {
             return;
         }
 
-        const string Quiet = "document.getElementById('saved-caption').classList.contains('yt-caption-quiet')";
-        await page.WaitAsync("document.querySelectorAll('.yt-row').length === 2", "the rows");
-        Assert.NotEqual("", await page.TextAsync("document.getElementById('saved-caption').textContent"));
-        Assert.False((await page.EvalAsync(Quiet)).GetBoolean());
+        await page.ViewportAsync(width);
+        await page.WaitAsync("innerWidth === " + width.ToString(System.Globalization.CultureInfo.InvariantCulture) + " && document.querySelectorAll('.yt-row').length === 3", "the rows");
+        Assert.Equal(WebUiText.SavedFilter(3, 1), await page.TextAsync(SavedFilterBox + ".placeholder"));
+        Assert.Equal(WebUiText.SavedFilter(3, 1), await page.TextAsync(SavedFilterBox + ".getAttribute('aria-label')"));
+        Assert.True((await page.EvalAsync(ClearAll + ".getBoundingClientRect().top >= [...document.querySelectorAll('.yt-row')].pop().getBoundingClientRect().bottom")).GetBoolean());
 
-        await page.EvalAsync("send({ ev: 'state', id: 'aqz-KE-bpKQ', state: 1, position: 3, duration: 635 })");
-        await page.WaitAsync(Quiet, "hidden while it plays");
-        Assert.Equal("hidden", await page.TextAsync("getComputedStyle(document.getElementById('saved-caption')).visibility"));
-        await page.EvalAsync("send({ ev: 'state', id: 'aqz-KE-bpKQ', state: 3, position: 3, duration: 635 })");   // a buffer mid-play
-        Assert.True((await page.EvalAsync(Quiet)).GetBoolean());
+        await page.EvalAsync(ClearAll + ".click()");
+        Assert.True((await page.EvalAsync(ClearAll + ".classList.contains('armed')")).GetBoolean());
+        await page.EvalAsync("(f => { f.value = 'zoo'; f.dispatchEvent(new Event('input')); })(" + SavedFilterBox + ")");
+        Assert.True((await page.EvalAsync(ClearAll + ".classList.contains('hidden') && !" + ClearAll + ".classList.contains('armed')")).GetBoolean());
+        await page.EvalAsync("(f => { f.value = ''; f.dispatchEvent(new Event('input')); })(" + SavedFilterBox + ")");
+        Assert.Equal(WebUiText.VideoWords.Saved!.ClearAll, await page.TextAsync(ClearAll + ".textContent"));
 
-        await page.EvalAsync("send({ ev: 'state', id: 'aqz-KE-bpKQ', state: 2, position: 4, duration: 635 })");   // paused
-        await page.WaitAsync("!" + Quiet, "shown while paused");
+        await page.EvalAsync(ClearAll + ".scrollIntoView({ block: 'center' })");
+        double x = (await page.EvalAsync(ClearAll + ".getBoundingClientRect().left + 4")).GetDouble();
+        double y = (await page.EvalAsync("(r => r.top + r.height / 2)(" + ClearAll + ".getBoundingClientRect())")).GetDouble();
+        await page.ClickAsync(x, y);
+        Assert.Equal(WebUiText.VideoWords.Saved!.ClearAgain, await page.TextAsync(ClearAll + ".textContent"));
+        Assert.Equal(WebUiText.VideoWords.Saved!.ClearArmed, await page.TextAsync(ClearAll + ".getAttribute('aria-label')"));
+        Assert.DoesNotContain("clear", _backend.SavedChanges);
+        await page.ClickAsync(x, y);
+        await page.WaitAsync("document.querySelectorAll('.yt-row').length === 0", "the list cleared");
+        Assert.Contains("clear", _backend.SavedChanges);
+    }
 
-        await page.EvalAsync("send({ ev: 'state', id: 'aqz-KE-bpKQ', state: 1, position: 4, duration: 635 })");
-        await page.WaitAsync(Quiet, "hidden again");
-        await page.EvalAsync("source.dispatchEvent(new MessageEvent('close', { data: '{}' }))");   // the app closed the video
-        await page.WaitAsync("!" + Quiet, "shown once closed");
+    /// <summary>The filter's look and its ✕, as every page's (<see cref="WebUiPageTests"/>).</summary>
+    [WindowsTheory]
+    [InlineData(320)]
+    [InlineData(900)]
+    public async Task TheFilter_IsALine_WithItsOwnClear(int width)
+    {
+        Saved([.. Enumerable.Range(10, 12).Select(i => FakeWebUiBackend.SavedVideo("aqz-KE-bp" + i.ToString(System.Globalization.CultureInfo.InvariantCulture), i == 21 ? "zebra" : "A film"))]);
+        if (await SignedInAsync("/video") is not { } page)
+        {
+            return;
+        }
+
+        const string Shown = "document.querySelectorAll('.yt-row').length";
+        await page.ViewportAsync(width);
+        await page.WaitAsync("innerWidth === " + width.ToString(System.Globalization.CultureInfo.InvariantCulture) + " && " + Shown + " === 12", "the rows");
+        await WebUiPageTests.FilterIsALineAsync(page, SavedFilterBox, Shown, "zeb", 12, 1);
+    }
+
+    [Theory]
+    [InlineData(1, 0, "Filter 1 video")]
+    [InlineData(12, 0, "Filter 12 videos")]
+    [InlineData(2, 2, "Filter 2 playlists")]
+    [InlineData(2, 1, "Filter 1 video and 1 playlist")]
+    [InlineData(13, 1, "Filter 12 videos and 1 playlist")]
+    public void TheFiltersWords_CountVideosAndPlaylistsApart(int saved, int playlists, string words) =>
+        Assert.Equal(words, WebUiText.SavedFilter(saved, playlists));
+
+    /// <summary>☆ is over the player (2026-12-27): a video that starts moves nothing under it in a wide window, and filling the window hides it.</summary>
+    [WindowsFact]
+    public async Task TheStar_IsOverThePlayer_ComesWithNothingMoving_AndHidesWhileTheVideoFillsTheWindow()
+    {
+        Saved(Zoo);
+        if (await SignedInAsync("/video") is not { } page)
+        {
+            return;
+        }
+
+        await page.ViewportAsync(900);
+        await page.WaitAsync("innerWidth === 900 && document.querySelectorAll('.yt-row').length === 1", "the row");
+        const string Top = "Math.round(document.querySelector('.yt-row').getBoundingClientRect().top + scrollY)";
+        int before = (await page.EvalAsync(Top)).GetInt32();
+        lock (_backend.ListsGate)
+        {
+            _backend.SavedPlaying = new WebSavedPlaying("aqz-KE-bpKQ", "Big Buck Bunny", false);
+        }
+
+        await page.EvalAsync("send({ ev: 'state', id: 'aqz-KE-bpKQ', state: 1, position: 3, duration: 635 }); savedPoller.now()");
+        await page.WaitAsync("!document.getElementById('saved-save').classList.contains('hidden')", "the ☆");
+        Assert.True((await page.EvalAsync("document.getElementById('saved-save').getBoundingClientRect().bottom <= document.querySelector('.yt-frame').getBoundingClientRect().top")).GetBoolean());
+        Assert.Equal(before, (await page.EvalAsync(Top)).GetInt32());
+
+        await page.EvalAsync("document.body.classList.add('yt-windowed')");
+        Assert.Equal("none", await page.TextAsync("getComputedStyle(document.getElementById('saved-save')).display"));
     }
 
     [WindowsFact]

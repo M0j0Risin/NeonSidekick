@@ -428,13 +428,16 @@ public sealed partial class WebUiTests
         var milk = Assert.Single(Assert.Single(page.Groups).Items);
         Assert.Equal(("Milk", 2), (milk.Name, milk.Qty));
 
-        // The PC's button words, their Windows Terminal spacing collapsed.
-        Assert.Equal(("☑ all", "☐ none", "✎ rename"), (WebUiText.ShopWords.TickAll, WebUiText.ShopWords.UntickAll, WebUiText.ShopWords.Rename));
+        // The sheets' are the PC's button words, their Windows Terminal spacing collapsed; the list's own have no glyph (2026-12-27, the user's pick).
+        Assert.Equal("✎ rename", WebUiText.ShopWords.Rename);
+        Assert.All(new[] { WebUiText.ShopWords.TickAll, WebUiText.ShopWords.UntickAll, WebUiText.ShopWords.Clear, WebUiText.ShopWords.Add }, w => Assert.True(char.IsAsciiLetterUpper(w[0]), w));
         Assert.DoesNotContain(new[] { WebUiText.ShopWords.TickAll, WebUiText.ShopWords.Clear, WebUiText.ShopWords.Add, WebUiText.ShopWords.Less }, w => w.Contains("  ", StringComparison.Ordinal));
 
         // An empty but available list keeps its controls: an empty list is when adding matters most.
         _list.Remove(OnList("Milk"));
-        Assert.True(_session.Shopping().Writable);
+        var none = _session.Shopping();
+        Assert.True(none.Writable);
+        Assert.Equal(("", WebUiText.ListEmpty), (none.Header, none.Note));   // a sentence, and no count beside the page's name
     }
 
     [Fact]

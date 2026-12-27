@@ -1130,7 +1130,7 @@ public sealed partial class WebUiTests : IDisposable
 
         var page = _session.Shopping();
 
-        Assert.Equal(ShoppingText.List(_list.View(null), withTicked: false).Split('\n')[0], page.Header);
+        Assert.Equal((WebUiText.ToGet(1), null), (page.Header, page.Note));   // the open lines alone
         var milk = Assert.Single(Assert.Single(page.Groups).Items);
         Assert.Equal(("Milk ×2", "whole", false), (milk.Text, milk.Note, milk.Checked));
         Assert.Equal(ShoppingText.UnplacedHeading, page.Groups[0].Heading);

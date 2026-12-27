@@ -1254,6 +1254,23 @@ public static class WebUiText
     /// <summary>The audit line.</summary>
     public static string BotResumeLogLine(IPAddress? remote) => "Web UI resumed the botchat from " + Where(remote) + ".";
 
+    // ── The header's model and reasoning level (2026-12-27, the user's ask): a tap opens /model's or /reasoning's picker ──
+
+    /// <summary>The level's tooltip and label, <c>{0}</c> its word.</summary>
+    public const string ReasoningTitle = "Reasoning: {0}";
+
+    /// <summary>After the level's and the model's tooltips while a tap opens their pickers (<i>Web UI › Commands</i> on).</summary>
+    public const string TapToChange = "tap to change";
+
+    /// <summary>The PC's hint row after a tap: <paramref name="command"/> runs as a chord, with no row of its own.</summary>
+    public static string PickerFlash(string command) => Glyph + "opened " + command + " on the page";
+
+    /// <summary>The audit line.</summary>
+    public static string PickerLogLine(string command, IPAddress? remote) => "Web UI opened " + command + " from " + Where(remote) + ".";
+
+    /// <summary>A picker that is neither of the two; the page never asks for one.</summary>
+    public const string NoSuchPicker = "The header opens the model's picker or the reasoning level's.";
+
     // ── The page's 🗑️ (later on 2026-10-15) ──
 
     /// <summary>The overlay's 🗑️, and its label once armed.</summary>
@@ -1324,7 +1341,8 @@ public static class WebUiText
         AttachButton, AttachRemove, AttachWaiting, AttachTooBig, AttachRoom, AttachStopped, AttachLeftOut, AttachPdf, ManageReadFailed,
         MemoryHere, MemoryElsewhere, SessionsNoneHere,
         AskRecommended, AskTyped, AskAnswered, AskDecline, AskDeclineNote, AskSend,
-        App.PrivateText.PageTitle);   // the header's 🕶️ title (2026-11-25)
+        App.PrivateText.PageTitle,   // the header's 🕶️ title (2026-11-25)
+        ReasoningTitle, TapToChange);
 
     // ── A bot check's card (2026-10-17): the Browser window on the page while a check runs in it ──
 
@@ -1389,20 +1407,21 @@ public static class WebUiText
 
     /// <summary>
     /// The Shopping tab's words for the list's controls (2026-10-16, the user's ask), sent with the list: <see cref="Shopping.ShoppingText"/>'s
-    /// button words where they exist, their double spaces (there for Windows Terminal's two-cell ☑ and ☐) collapsed, since a page would show the gap.
+    /// button words in its sheets, their double spaces (there for Windows Terminal's two-cell glyphs) collapsed, since a page would show the gap.
+    /// The list's own are the page's since 2026-12-27 (the user's pick): words alone, the pane's ⊕, ☑, ☐ and ⊠ looking out of place there.
     /// </summary>
     public static WebShopWords ShopWords { get; } = new(
         AddPlaceholder: "Add items: 2 milk, eggs",
-        Add: Collapsed(Shopping.ShoppingText.AddButton),
+        Add: "Add",
         Past: "🕘 past items",
         PastTitle: "Bought before",
         Filter: "Filter the past items",
         NoMatch: UI.MenuFilter.NoMatchLine("{0}"),
         Forget: "Forget",
         ForgetArmed: "Tap again to forget",
-        TickAll: Collapsed(Shopping.ShoppingText.TickAllButton),
-        UntickAll: Collapsed(Shopping.ShoppingText.UntickAllButton),
-        Clear: Collapsed(Shopping.ShoppingText.ClearButton) + " ticked",
+        TickAll: "Tick all",
+        UntickAll: "Untick all",
+        Clear: "Clear ticked",
         ClearArmed: "Tap again to clear the ticked lines",
         Options: "{0}: options",
         Less: Collapsed(Shopping.ShoppingText.LessButton),
@@ -1419,7 +1438,17 @@ public static class WebUiText
         ForgetPlace: Shopping.ShoppingText.ForgetPlaceRow,
         ForgetPlaceArmed: "Tap again to forget where it is",
         PlaceFailed: PlacesNotRead,
-        PastFailed: PastNotRead);
+        PastFailed: PastNotRead,
+        ClearAgain: TapAgain);
+
+    /// <summary>What Shopping's <i>Clear ticked</i> and the Video tab's <i>Clear all</i> say while armed (2026-12-27): short, so the second tap finds them where the first did.</summary>
+    public const string TapAgain = "Tap again";
+
+    /// <summary>The Shopping tab's count in its header (2026-12-27, the user's ask: the list gets the screen): the lines still open.</summary>
+    public static string ToGet(int open) => open.ToString(CultureInfo.InvariantCulture) + " to get";
+
+    /// <summary>An empty list's sentence, <see cref="Shopping.ShoppingText.List"/>'s own.</summary>
+    public const string ListEmpty = "The list is empty.";
 
     /// <summary>The ⌖ place sheet's read failed (2026-11-07, the code review: the sheet stayed empty and said nothing). Close it and try again.</summary>
     public const string PlacesNotRead = "Couldn't read the places. Close this and try again.";
@@ -1430,7 +1459,7 @@ public static class WebUiText
     /// <summary>A button word with its runs of spaces made one.</summary>
     internal static string Collapsed(string text) => string.Join(' ', text.Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
-    /// <summary>The add box posted with no item in it (2026-10-16; the page keeps ⊕ disabled while it is blank).</summary>
+    /// <summary>The add box posted with no item in it (2026-10-16; the page keeps its + disabled while it is blank).</summary>
     public const string NothingToAdd = "Type an item to add: commas between several, a quantity before or after (2 milk, eggs).";
 
     /// <summary>One add with more than <paramref name="max"/> items, refused whole (2026-10-16).</summary>
@@ -1560,7 +1589,6 @@ public static class WebUiText
             Gone: "This video file is no longer on the PC: it was moved or deleted."),
         // The saved list under the player (later on 2026-10-16).
         Saved = new WebSavedWords(
-            Filter: "Filter the saved videos",
             NoMatch: UI.MenuFilter.NoMatchLine("{0}"),
             Details: "Details and moves",
             MoveUp: "Move up",
@@ -1571,6 +1599,7 @@ public static class WebUiText
             DeleteArmed: "Tap again to remove",
             ClearAll: "Clear all",
             ClearArmed: "Tap again to clear all",
+            ClearAgain: TapAgain,
             SavePlaying: "☆ Save the playing video",
             Saved: "★ Saved",
             Looking: YouTube.YouTubeText.LookingUpTitles,
@@ -1578,6 +1607,17 @@ public static class WebUiText
             ListSaved: "★ Playlist saved",
             PlaylistMark: YouTube.YouTubeText.PlaylistMark),
     };
+
+    /// <summary>
+    /// The saved list's filter, saying how many it goes over (2026-12-27, the user's ask: a line over the list until then), playlists apart as
+    /// <see cref="YouTube.YouTubeText.SavedCaption(int, int)"/> counts them: <c>Filter 12 videos and 1 playlist</c>.
+    /// </summary>
+    public static string SavedFilter(int count, int playlists = 0)
+    {
+        static string Of(int n, string word) => n.ToString(CultureInfo.InvariantCulture) + " " + word + (n == 1 ? "" : "s");
+        int videos = Math.Max(0, count - playlists);
+        return "Filter " + (playlists <= 0 ? Of(videos, "video") : videos == 0 ? Of(playlists, "playlist") : Of(videos, "video") + " and " + Of(playlists, "playlist"));
+    }
 
     /// <summary>A saved list's play from a page whose stream isn't open (later on 2026-10-16): it reconnects by itself.</summary>
     public const string YouTubePageNotConnected = "This page isn't connected to the app right now; try again in a moment.";

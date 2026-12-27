@@ -177,6 +177,36 @@ const Neon = (() => {
     };
   }
 
+  // An armed button whose words are shorter keeps the width it had (2026-12-27: Clear ticked, Clear all), so the second tap lands where the first did.
+  // Called before the words change. The CSSOM, as youtube.js's measureBar: the page's policy refuses a style attribute, not this.
+  function holdWidth(button, on) {
+    button.style.minWidth = on ? button.getBoundingClientRect().width + 'px' : '';
+  }
+
+  // ── The filters (2026-12-27, the user's pick: the draft line's look on all five) ──
+  // The input put between 🔍 and ✕ in a .filter-line (app.css), in its place when it is on the page; the line is returned. ✕ empties it as the user's
+  // own keys would (its input event, so the page's handler redraws) and leaves the keyboard in it: its pointerdown is stopped, or a phone's would go
+  // down and up. In place of the browser's own ✕, and like it no Tab stop and nothing a screen reader hears.
+  function filterLine(input) {
+    const line = el('div', 'filter-line');
+    if (!input.placeholder) input.placeholder = ' ';   // :placeholder-shown says it is empty, before its words are in too
+    if (input.parentNode) input.replaceWith(line);
+    const mark = el('span', 'filter-mark', '🔍');
+    mark.setAttribute('aria-hidden', 'true');
+    const clear = el('button', 'filter-clear', '✕');
+    clear.type = 'button';
+    clear.tabIndex = -1;
+    clear.setAttribute('aria-hidden', 'true');
+    clear.addEventListener('pointerdown', ev => ev.preventDefault());
+    clear.addEventListener('click', () => {
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus({ preventScroll: true });
+    });
+    line.append(mark, input, clear);
+    return line;
+  }
+
   // ── Typing (2026-12-26, the last-10 review) ──
   // A key an input method takes: Enter there accepts its word, the arrows walk its list. Safari ends the composition ahead of the key that
   // accepted it, so keyCode 229 alone marks that one (#49).
@@ -516,5 +546,5 @@ const Neon = (() => {
     return poll(async () => { const r = await get('/api/pulse', true); if (r.ok && r.json) pulse(r.json); }, 3000);
   }
 
-  return Object.assign(api, { el, say, post, get, picture, bytes, id, idShape, connected, poll, pollPulse, staleAssets, theme, pulse, tabs, leave, keyboardInset, watch, watchBlocked: null, armTwice, paintArmed, disarm, armed, enter, composingKey, sending, boxChanged, keepFocus });
+  return Object.assign(api, { el, say, post, get, picture, bytes, id, idShape, connected, poll, pollPulse, staleAssets, theme, pulse, tabs, leave, keyboardInset, watch, watchBlocked: null, armTwice, paintArmed, disarm, armed, holdWidth, filterLine, enter, composingKey, sending, boxChanged, keepFocus });
 })();

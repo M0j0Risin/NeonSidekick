@@ -476,6 +476,7 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal(["Both", "Thinking", "No thinking"], page.Tabs!.Select(t => t.Title));
         Assert.All(page.Tabs!, t => Assert.Null(t.SubTabs));
         Assert.Equal("qwen3-8b, not the current model; applies when you switch to it. Card: Qwen3.", page.Caption);
+        Assert.Equal(["", page.Caption!], MenuPane.CaptionLines(page, 119, MenuPane.CaptionMaxRows).Select(l => l.Text));   // set off from the tabs, as the pane's own
         Assert.Equal(SamplingText.ModelKeys, page.Hint);
         Assert.True(page.SpaceToggles);
         var rows = page.Rows.Select(Markup.Remove).ToList();
@@ -1129,6 +1130,7 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal("qwen3-8b, the current model. Card: Qwen3, off in Settings.", SamplingMenu.Page(null, new("qwen3-8b"), view: view with { Cards = false }).Tabs![0].Caption);
         Assert.Equal("mistral-7b, the current model.", SamplingMenu.Page(null, new("mistral-7b"), view: view).Tabs![0].Caption);   // no card, no server
         Assert.Equal(SamplingText.AnyModelCaption, page.Tabs[1].Caption);                                                              // * has no card
+        Assert.Equal("", MenuPane.CaptionLines(page, 119, MenuPane.CaptionMaxRows)[0].Text);                                                // a blank row over it (2026-12-27, the user's ask)
     }
 
     [Fact]

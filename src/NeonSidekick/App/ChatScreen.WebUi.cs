@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Llm;
 using NeonSidekick.Plans;
 using NeonSidekick.Settings;
 using NeonSidekick.UI;
@@ -211,6 +212,8 @@ internal sealed partial class ChatScreen
             BotSkip = WebSkip,
             // Its 👥 (2026-11-14): the last botchat carried on, as Ctrl+Alt+B does, its line run as a chord.
             BotResume = WebResumeBot,
+            // The header's model and reasoning level (2026-12-27): their pickers, as the typed commands open them, run as a chord.
+            PickerOpen = WebOpenPicker,
             // The queue held after a cancel (2026-10-17): the page's lines from before it wait for the hold to lift, its Resume lifts it.
             CancelHoldNow = () => _queue.Held,
             QueueResume = WebResumeQueue,
@@ -847,11 +850,14 @@ internal sealed partial class ChatScreen
         var effective = _effective();
         var (working, loading) = ScopesNow();
         var ghost = WebGhostNow(effective);
+        string model = PageModelLabel();
+        // The level in force on this model, not the one saved, as the terminal's mark after the name (2026-12-27, the user's ask).
+        string reasoning = string.IsNullOrEmpty(_session.ShownModelId) ? "" : _session.ReasoningInForce(effective.LlmReasoning);
         return new WebState(
             _settings.ProfileName,
             effective.ModelAvatar ?? "",
             effective.UserAvatar ?? "",
-            PageModelLabel(),
+            model,
             working,
             loading,
             _plan.Active,
@@ -895,7 +901,11 @@ internal sealed partial class ChatScreen
             // The working directory (2026-12-26, the user's ask: it had no place on the page), as the PC's own bars show it.
             Folder: WorkingDirectoryLabel(effective),
             Ghost: ghost.Lead,
-            GhostCommands: ghost.Commands);
+            GhostCommands: ghost.Commands,
+            Reasoning: reasoning,
+            ReasoningMark: reasoning.Length == 0 ? "" : ReasoningLevel.Glyph(reasoning),
+            // A tap on the level or the model's name opens its picker only then.
+            Commands: effective.WebUiCommands);
     }
 
     /// <summary>
@@ -1182,6 +1192,35 @@ internal sealed partial class ChatScreen
         // A tap on another thread that got there first is a quiet OK.
         return QueueWebChord(BotChat.ResumeLine, remote, request.Page, request.Speak, profile: null, busy: WebReply.Ok,
             WebUiText.BotResumeLogLine(remote), WebUiText.BotResumedFlash);
+    }
+
+    /// <summary>
+    /// The Chat header's model name or reasoning level tapped (2026-12-27, the user's ask; a Kestrel thread): <c>/model</c> or <c>/reasoning</c> queued
+    /// as a chord from the page, so its card opens there and at the PC with no › row and nothing in the history, as a double-click on the terminal's.
+    /// It waits behind a running reply as any command does; Ok and nothing queued while one is on its way or its picker is open; the page's
+    /// command rule.
+    /// </summary>
+    private WebReply WebOpenPicker(WebPickerRequest request, IPAddress? remote)
+    {
+        string? line = request.What switch
+        {
+            WebPickerRequest.Model => SlashCommands.ModelWord,
+            WebPickerRequest.Reasoning => SlashCommands.ReasoningWord,
+            _ => null,
+        };
+        if (line is null)
+        {
+            return new WebReply(WebOutcome.Refused, WebUiText.NoSuchPicker);
+        }
+
+        var verdict = WebCommands.Check(line, WebCommandSettingsNow());
+        if (!verdict.Allowed)
+        {
+            return new WebReply(WebOutcome.Refused, verdict.Reason);
+        }
+
+        return QueueWebChord(line, remote, request.Page, request.Speak, profile: null, busy: WebReply.Ok,
+            WebUiText.PickerLogLine(line, remote), WebUiText.PickerFlash(line));
     }
 
     /// <summary>

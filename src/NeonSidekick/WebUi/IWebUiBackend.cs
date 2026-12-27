@@ -210,6 +210,9 @@ public interface IWebUiBackend
     /// <summary>The status row's 👥 (2026-11-14): the last botchat carried on, as the PC's Ctrl+Alt+B does; NotFound without a screen.</summary>
     WebReply ResumeBot(WebBotResume request, IPAddress? remote) => new(WebOutcome.NotFound);
 
+    /// <summary>The Chat header's model name or reasoning level (2026-12-27): its picker opened, as the typed command opens it; NotFound without a screen.</summary>
+    WebReply OpenPicker(WebPickerRequest request, IPAddress? remote) => new(WebOutcome.NotFound);
+
     /// <summary>The queue held after a cancel released from the page's banner (2026-10-17); NotFound without a screen.</summary>
     WebReply ResumeQueue(IPAddress? remote) => new(WebOutcome.NotFound);
 

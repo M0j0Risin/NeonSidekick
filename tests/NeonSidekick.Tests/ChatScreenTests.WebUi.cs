@@ -1173,6 +1173,102 @@ public partial class ChatScreenTests
         Assert.Contains(WebUiText.AnsweredNotice("high"), output);
     }
 
+    /// <summary>
+    /// The header's level tapped (2026-12-27, the user's ask): <c>/reasoning</c>'s card on both screens as a chord opens it, with no › row and nothing in the
+    /// history; a second tap while it is open brings no second one; anything but the two is refused, and both with <i>Commands</i> off.
+    /// </summary>
+    [Fact]
+    public async Task TheHeadersLevel_OpensTheReasoningPicker_Once_WithNoRowAndNoHistory()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.WebUiCommands = true; d.LlmReasoning = "none"; });
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        var level = new WebPickerRequest { What = WebPickerRequest.Reasoning };
+        WebReply first = default, again = default, other = default, off = default, offModel = default;
+        bool may = false, mayOff = true;
+        var input = WebSteps(
+            ask =>
+            {
+                again = Web.OpenPicker(level, IPAddress.Loopback);
+                return ItemId(ask, "high");
+            },
+            _ =>
+            {
+                other = Web.OpenPicker(new WebPickerRequest { What = "server" }, IPAddress.Loopback);
+                may = Web.Snapshot().State.Commands;
+                _settings.Update(d => d.WebUiCommands = false);
+                mayOff = Web.Snapshot().State.Commands;
+                off = Web.OpenPicker(level, IPAddress.Loopback);
+                offModel = Web.OpenPicker(new WebPickerRequest { What = WebPickerRequest.Model }, IPAddress.Loopback);
+                _settings.Update(d => d.WebUiCommands = true);
+                first = Web.OpenPicker(level, IPAddress.Loopback);
+            },
+            i => PushLine(i, "/exit"));
+
+        await RunAsync(input);
+
+        Assert.Equal((WebOutcome.Refused, WebUiText.NoSuchPicker), (other.Outcome, other.Message));
+        Assert.Equal((true, false), (may, mayOff));
+        Assert.Equal((WebOutcome.Refused, WebOutcome.Refused), (off.Outcome, offModel.Outcome));
+        Assert.Equal((WebOutcome.Ok, WebOutcome.Ok), (first.Outcome, again.Outcome));
+        Assert.Equal("high", _settings.Current.LlmReasoning);
+        Assert.Equal(("pick", SettingsMenu.ReasoningTitle), (Assert.Single(_pageAsks).Kind, _pageAsks[0].Title));
+        Assert.DoesNotContain(Web.Feed.Snapshot(m => m), e => e.Kind == "user" && e.Text.Contains(SlashCommands.ReasoningWord, StringComparison.Ordinal));
+        Assert.DoesNotContain(SlashCommands.ReasoningWord, Web.History().Lines);
+        Assert.Empty(_pcOnlyPanes);
+    }
+
+    /// <summary>The model's name tapped: <c>/model</c>'s card, the pick the session's model.</summary>
+    [Fact]
+    public async Task TheHeadersModel_OpensTheModelPicker_AndThePickIsSaved()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.WebUiCommands = true; });
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        string picked = "";
+        WebReply tapped = default;
+        var input = WebSteps(
+            ask =>
+            {
+                picked = ask.Spec.Items![^1].Label;
+                return ask.Spec.Items[^1].Id;
+            },
+            _ => tapped = Web.OpenPicker(new WebPickerRequest { What = WebPickerRequest.Model }, IPAddress.Loopback),
+            i => PushLine(i, "/exit"));
+
+        await RunAsync(input);
+
+        Assert.Equal(WebOutcome.Ok, tapped.Outcome);
+        Assert.Equal("pick", Assert.Single(_pageAsks).Kind);
+        Assert.Equal(picked, _settings.Current.LlmModel);
+        Assert.DoesNotContain(SlashCommands.ModelWord, Web.History().Lines);
+    }
+
+    /// <summary>The page's level is the terminal's mark (2026-12-27): the word in force on this model, "on" for a saved high where it is all or nothing.</summary>
+    [Theory]
+    [InlineData(false, "high")]
+    [InlineData(true, "on")]
+    public async Task ThePagesState_CarriesTheReasoningInForce_WithTheTerminalsDisc(bool onOff, string word)
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.LlmReasoning = "high"; });
+        if (onOff)
+        {
+            _chat.ReasoningChoices = NeonSidekick.Llm.ReasoningChoices.OnOff;
+        }
+
+        WebState? state = null;
+        StepsWhenIdle(i =>
+        {
+            state = Web.Snapshot().State;
+            PushLine(i, "/exit");
+        });
+
+        await RunAsync();
+
+        Assert.Equal((word, NeonSidekick.Llm.ReasoningLevel.Glyph(word)), (state!.Reasoning, state.ReasoningMark));
+        Assert.EndsWith(state.ReasoningMark, ChatScreen.ModelMark(state.Model, word).TrimEnd(), StringComparison.Ordinal);
+    }
+
     private static string ItemIdOf(WebAskSpec spec, string label) => spec.Items!.First(i => i.Label == label).Id;
 
     [Fact]

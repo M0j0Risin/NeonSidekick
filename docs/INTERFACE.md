@@ -819,6 +819,7 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 * **Folds** follow *Options › Edit diff max lines*, *Diff collapse count* and *Tool collapse count*; a tap opens one. ↕ opens or closes every fold, as Ctrl+O does; ⤒ and ⤓ go to the top and bottom.
 * It starts afresh when the screen does (`/clear`, a rewind, a resume, a theme change, a profile switch).
 * **The conversation's name** sits on the line above the message box, as at the terminal (*Sessions › Show name*); a narrow window shortens it, a tiny one hides it.
+* **The model and its reasoning level** (the terminal's disc and the word; a phone shows the disc alone) are under the profile's name. With *Web UI › Commands* on, a tap opens the `/model` or `/reasoning` picker.
 * **The working directory** is at the right under the menu, beside the model's name (`~` is your user folder). A narrow window drops its first folders, then all of it.
 * **The status row** over the message box shows the PC's spinner and clock while it works.
 * **The usage** under the message box is live under *Model › Mid-turn usage*; a phone shows it on a row above the buttons. A tap on it opens the `/usage` figures in a card (typed `/usage` stays refused).
@@ -881,10 +882,10 @@ With *Web UI › Voice* on, the Chat tab talks both ways. While the tab is on, t
 
 ### The Shopping tab
 
-* **The list** in the active store's aisle order, as the model reads it; a tap ticks or unticks a line. With two or more stores, a *Store* picker switches the active one (as `/shopping store <name>`).
-* **Adding:** the *Add items* box takes what `/shopping add` does (`2 milk, eggs`), at most 100 at once. 🕘 lists past items, to add again or forget.
+* **The list** in the active store's aisle order, as the model reads it; a tap ticks or unticks a line. The count left to get is at the top. With two or more stores, a *Store* picker switches the active one (as `/shopping store <name>`).
+* **Adding:** the *Add items* line takes what `/shopping add` does (`2 milk, eggs`), at most 100 at once. 🕘 lists past items, to add again or forget.
 * **A line's sheet** (its ›, or a long-press): − and + change the quantity, rename (another line's name merges the two), ⌖ place picks where it is or forgets it, 🗑️ removes.
-* **The whole list:** ☑ all ticks every line (☐ none unticks them); ⊠ clear ticked takes the ticked lines off as bought. Removes and clears take two taps.
+* **The whole list:** under it, *Tick all* ticks every line (*Untick all* once they are); *Clear ticked* takes the ticked lines off as bought. Removes and clears take two taps.
 * **At the PC only:** adding, renaming or removing stores, the layout editor, a store's folder and reindex, and clearing the whole list.
 * **The PC follows:** its open `/shopping` pane shows the page's changes within a second.
 
@@ -918,7 +919,7 @@ With *Web UI › Voice* on, the Chat tab talks both ways. While the tab is on, t
 * **Video files** from the PC play here under *Video › Video player* `webui-window`, tagged *file on the PC*. Only that file is served, to a signed-in page, over Tailscale Funnel too.
 * **A file's keys:** Space or K pause and play, ← → go 5 s, M mutes, F full screen; a focused button keeps its own keys.
 * **On an iPhone** a file's volume is the phone's buttons: Home hides quieter and louder for it; mute works.
-* **Saved videos** (`/youtube list`'s) sit under the player: a tap plays one here, whatever the setting says; ⋯ moves or removes it; ☆ saves the playing video; while a playlist plays, ☆ Save the playlist saves it (▤, resumed at its entry).
+* **Saved videos** (`/youtube list`'s) sit under the player: a tap plays one here, whatever the setting says; ⋯ moves or removes it. Above the player, ☆ saves the playing video, or the playing playlist (▤, resumed at its entry).
 * **⛶ Fill window** fills the browser's window with the video under a slim bar (YouTube's own button is still full screen). ✕ Exit, Esc or Back leave (after a tap on the video, Esc is YouTube's).
 * **Limits:** on an iPhone *YouTube › While speaking* `duck` does nothing (`pause` works).
 * `/youtube` typed in Chat is refused, except bare `/youtube` and `/youtube list`, which point to this tab's saved videos; ask the model to play instead.

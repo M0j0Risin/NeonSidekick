@@ -22,6 +22,8 @@ const resumeBtn = document.getElementById('queue-resume');
 const completeEl = document.getElementById('complete');
 const profileEl = document.getElementById('profile');
 const modelEl = document.getElementById('model');
+const modelButton = document.getElementById('model-button');
+const levelButton = document.getElementById('level');
 const folderEl = document.getElementById('folder');
 const sessionNameEl = document.getElementById('session-name');
 
@@ -1068,7 +1070,7 @@ function applyState(s) {
   profileEl.textContent = (s.modelAvatar ? s.modelAvatar + ' ' : '') + s.profile + (s.planMode ? ' · plan' : '');
   // A private conversation (2026-11-25): 🕶️ beside the model; a page that kept another stretch's id drops its draft and its ↑ list.
   modelEl.textContent = (s.private ? '🕶️ ' : '') + s.model;
-  modelEl.title = s.private ? (words.privateTitle || 'Private conversation') : '';
+  paintPickers();
   folderEl.title = s.folder || '';
   fitFolder();
   // The session's name on the draft's upper rule (2026-12-26, the user's ask, as at the terminal; beside the model until then).
@@ -1096,6 +1098,43 @@ function applyState(s) {
   paintVoice();   // 🎤 as the PC's voice stands (2026-11-13)
   updateTitle();
 }
+
+// ── The model and its reasoning level (2026-12-27, the user's ask) ────
+// The terminal's disc after the model's name, and the level's word, which a phone leaves out: the level in force on this model, the app's to say. A tap on
+// either opens its picker (/model, /reasoning) as a card, after a running reply, with nothing on the transcript or the draft's history; Web UI ›
+// Commands off, they only show.
+const pickersOut = new Set();   // the posts under way, 'model' and 'reasoning'
+
+function paintPickers() {
+  const s = state;
+  if (!s) return;
+  const may = !!s.commands;
+  const label = (button, text) => {
+    button.title = text;
+    button.setAttribute('aria-label', text);
+  };
+  const tap = may ? ' · ' + (words.tapToChange || 'tap to change') : '';
+  modelButton.disabled = !may || !s.model || pickersOut.has('model');
+  label(modelButton, s.model ? (s.private ? (words.privateTitle || 'Private conversation') + ' · ' : '') + s.model + tap
+    : s.private ? (words.privateTitle || 'Private conversation') : '');
+  levelButton.classList.toggle('hidden', !s.reasoningMark);
+  levelButton.querySelector('.level-mark').textContent = s.reasoningMark || '';
+  levelButton.querySelector('.level-word').textContent = s.reasoning || '';
+  levelButton.disabled = !may || pickersOut.has('reasoning');
+  label(levelButton, (words.reasoningTitle || 'Reasoning: {0}').replace('{0}', () => s.reasoning || '') + tap);
+}
+
+async function openPicker(what) {
+  pickersOut.add(what);
+  paintPickers();
+  const r = await post('/api/picker', { what, page: chatPage, speak: speakOn() });
+  pickersOut.delete(what);
+  paintPickers();
+  if (!r.ok) say(r.message || '');
+}
+
+modelButton.addEventListener('click', () => openPicker('model'));
+levelButton.addEventListener('click', () => openPicker('reasoning'));
 
 // ── The working directory (2026-12-26, the user's ask) ────────────────
 // At the right end of the model's line, as the PC's bars show it (~ for the user's folder). As the page narrows it gives up its front, a folder
@@ -1738,7 +1777,7 @@ function pickList(card, ask) {
   filter.addEventListener('input', () => { pickFilters.set(ask.id, filter.value); narrow(); });
   filter.value = pickFilters.get(ask.id) || '';
   narrow();
-  if (ask.items.length > 8) box.appendChild(filter);
+  if (ask.items.length > 8) box.appendChild(Neon.filterLine(filter));
   box.appendChild(list);
   requestAnimationFrame(() => { const c = list.querySelector('.current'); if (c) c.scrollIntoView({ block: 'center' }); });
   return box;

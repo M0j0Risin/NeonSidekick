@@ -68,7 +68,7 @@ internal sealed partial class ChatScreen
             });
         }
 
-        return new WebSavedVideos(items, YouTubeText.SavedCaption(videos), YouTubeText.NoneSaved, looking, playing);
+        return new WebSavedVideos(items, WebUiText.SavedFilter(videos.Count, videos.Count(v => v.Playlist)), YouTubeText.NoneSaved, looking, playing);
     }
 
     /// <summary>

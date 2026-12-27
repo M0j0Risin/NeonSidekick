@@ -795,6 +795,7 @@ public static class SlashCommands
     /// <summary>The words the hint row's model name and reasoning mark send through the screen's dispatch at idle (later on 2026-09-21, so a double-click off the pane they open can switch panes); the name is <c>/server</c> since 2026-09-22 (the user's call: the click walks server, model, then reasoning, as the typed command does). Pinned.</summary>
     public const string ServerWord = "/server";
     public const string ReasoningWord = "/reasoning";
+    public const string ModelWord = "/model";         // 2026-12-27: the Web UI's header, a tap on the model's name
 
     /// <summary>
     /// Classifies <paramref name="line"/>; <c>Args</c> is the trimmed remainder — meaningful for the commands <see cref="TakesArgument"/> names, and carried by <see cref="SlashCommand.Overloaded"/> for the error line.

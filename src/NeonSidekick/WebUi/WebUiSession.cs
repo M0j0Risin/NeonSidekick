@@ -439,6 +439,15 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
         return BotResume is { } resume ? resume(request, remote) : new WebReply(WebOutcome.NotFound);
     }
 
+    /// <summary>The screen's <c>/model</c> or <c>/reasoning</c> picker (2026-12-27, the header's model and level); null: none.</summary>
+    public Func<WebPickerRequest, IPAddress?, WebReply>? PickerOpen { get; set; }
+
+    public WebReply OpenPicker(WebPickerRequest request, IPAddress? remote)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return PickerOpen is { } open ? open(request, remote) : new WebReply(WebOutcome.NotFound);
+    }
+
     /// <summary>The screen's release of its queue held after a cancel (2026-10-17, the banner's Resume); null: none.</summary>
     public Func<IPAddress?, WebReply>? QueueResume { get; set; }
 

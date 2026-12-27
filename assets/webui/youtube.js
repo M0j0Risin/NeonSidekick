@@ -59,24 +59,14 @@ const fileEl = document.getElementById('file');
 const fileHead = document.getElementById('file-head');
 
 // Playing or not (2026-10-20, the user's asks): this page's player as its state reports say, on for playing (1) and buffering (3, so a
-// mid-play buffer doesn't flash the caption), off for any other state, an error, a taken player or a closed video. While it is on, the saved
-// list's count line is hidden (visibility, so nothing under it moves); a saved play's message (the "Resumed …" sentence) is cleared
-// playNoteMs after the video first reports playing, unless something else has been said since.
+// mid-play buffer counts), off for any other state, an error, a taken player or a closed video. A saved play's message (the "Resumed …" sentence)
+// is cleared playNoteMs after the video first reports playing, unless something else has been said since.
 let playing = false;
 let playNote = '';
 let playNoteMs = 4000;
 let playNoteTimer = null;
 
-function setPlaying(on) {
-  if (on === playing) return;
-  playing = on;
-  drawCaption();
-}
-
-function drawCaption() {
-  const caption = document.getElementById('saved-caption');
-  if (caption) caption.classList.toggle('yt-caption-quiet', playing);
-}
+function setPlaying(on) { playing = on; }
 
 // The note's timer, once: started when the video plays (or at once when the reply came with it already playing).
 function notePlaying() {
@@ -542,11 +532,11 @@ resumeBtn.addEventListener('click', () => { if (offer) resume(offer); });
 // ── The saved videos (later on 2026-10-16, the user's ask: /youtube list under the player) ──
 
 const savedEl = document.getElementById('saved');
-const savedCaption = document.getElementById('saved-caption');
 const savedSave = document.getElementById('saved-save');
 const savedSaveList = document.getElementById('saved-save-list');
 const savedClear = document.getElementById('saved-clear');
 const savedFilter = document.getElementById('saved-filter');
+Neon.filterLine(savedFilter);
 const savedNote = document.getElementById('saved-note');
 const savedList = document.getElementById('saved-list');
 const openRows = new Set();   // the ids whose details are open, kept across redraws
@@ -682,13 +672,11 @@ function drawSaved() {
   if (!words || !words.saved || !saved) return;
   const sw = words.saved;
   savedEl.classList.remove('hidden');
-  savedCaption.textContent = saved.items.length > 0 ? saved.caption : '';
-  drawCaption();
-  savedFilter.placeholder = sw.filter;
-  savedFilter.setAttribute('aria-label', sw.filter);
+  savedFilter.placeholder = saved.filter;   // how many it goes over
+  savedFilter.setAttribute('aria-label', saved.filter);
   savedFilter.classList.toggle('hidden', saved.items.length === 0);
 
-  // ☆ for a playing video not saved, ★ Saved (disabled) once it is; nothing with none open.
+  // Over the player: ☆ for a playing video not saved, ★ Saved (disabled) once it is; nothing with none open.
   const p = saved.playing;
   savedSave.classList.toggle('hidden', !p);
   savedSave.textContent = p && p.saved ? sw.saved : sw.savePlaying;
@@ -704,14 +692,11 @@ function drawSaved() {
   savedSaveList.setAttribute('aria-label', savedSaveList.textContent);
   savedSaveList.title = savedSaveList.textContent;
 
-  savedClear.classList.toggle('hidden', saved.items.length === 0);
-  if (!savedClear.classList.contains('armed')) {
-    savedClear.textContent = '🗑️ ' + sw.clearAll;
-    savedClear.setAttribute('aria-label', sw.clearAll);
-    savedClear.title = sw.clearAll;
-  }
-
   const filter = savedFilter.value.trim();
+  // Clear all, under the rows; not while the filter hides some of what it would take.
+  savedClear.classList.toggle('hidden', saved.items.length === 0 || !!filter);
+  if (savedClear.classList.contains('armed')) { if (filter) Neon.disarm(); } else paintClear(false);
+
   const shown = saved.items.filter(v => matches(filter, v));
   Neon.keepFocus(savedList, () => placeRows(shown, sw, !filter));
   const note = saved.items.length === 0 ? saved.empty
@@ -722,13 +707,18 @@ function drawSaved() {
   savedNote.classList.toggle('hidden', !note);
 }
 
-Neon.armTwice(savedClear, on => {
+// As Shopping's Clear ticked: two short words while armed, the whole sentence for a screen reader, the button as wide as it was.
+function paintClear(on) {
+  Neon.holdWidth(savedClear, on);
   savedClear.classList.toggle('armed', on);
-  const text = words && words.saved ? (on ? words.saved.clearArmed : '🗑️ ' + words.saved.clearAll) : '🗑️';
-  savedClear.textContent = text;
+  const sw = words && words.saved;
+  const text = sw ? (on ? sw.clearArmed : sw.clearAll) : '';
+  savedClear.textContent = on && sw ? sw.clearAgain : text;
   savedClear.setAttribute('aria-label', text);
   savedClear.title = text;
-}, () => change('/api/youtube/saved/clear', {}));
+}
+
+Neon.armTwice(savedClear, paintClear, () => change('/api/youtube/saved/clear', {}));
 savedSave.addEventListener('click', () => change('/api/youtube/saved/save', {}));
 savedSaveList.addEventListener('click', () => change('/api/youtube/saved/save-list', {}));
 savedFilter.addEventListener('input', drawSaved);

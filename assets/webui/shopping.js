@@ -1,8 +1,8 @@
 // NeonSidekick's Web UI, the shopping page (2026-10-14): the loaded profile's list walked through its store; a tap ticks or unticks a
 // line. The list has no change event, so the page reads it again every five seconds while it is visible, and at once after a tap. The shared
 // helpers are common.js's (2026-10-15): the post, the sentence, the dot, the self-reload after an upgrade.
-// 2026-10-16 (the user's ask and picks): the /shopping pane's list controls. Over the list, the Add items box (Enter or ⊕), 🕘 for the past
-// items' sheet, ☑ all / ☐ none and ⊠ clear ticked (two taps); each row's › (or a long-press) opens the line's sheet: − qty + (shown at once,
+// 2026-10-16 (the user's ask and picks): the /shopping pane's list controls. Over the list, the Add items line (Enter or +) with 🕘 for the past
+// items' sheet; under it since 2026-12-27, Clear ticked (two taps) and Tick all / Untick all; the count is in the header; each row's › (or a long-press) opens the line's sheet: − qty + (shown at once,
 // posted once the taps stop), rename with Save, a two-tap 🗑️ remove. The sheets are the Home tab's (a back drop, a history entry, Back, ✕, Esc
 // or a tap outside closes one), written here after home.js's. The read is tagged (a 304 keeps what is shown), and every word comes with the list.
 // 2026-11-06 (the user's ask): ⌖ place on the line's sheet opens a third sheet, the PC's place picker: a tap places the line, the forget row takes two.
@@ -11,6 +11,7 @@
 const { el, say, post } = Neon;
 const listEl = document.getElementById('list');
 const headerEl = document.getElementById('header');
+const countEl = document.getElementById('count');
 const storeBox = document.getElementById('store');
 const storeLabel = storeBox.querySelector('span');
 const storePick = storeBox.querySelector('select');
@@ -42,6 +43,8 @@ const pastCaption = document.getElementById('past-caption');
 const pastFilter = document.getElementById('past-filter');
 const pastList = document.getElementById('past-list');
 const pastNone = document.getElementById('past-none');
+Neon.filterLine(placeFilter);
+Neon.filterLine(pastFilter);
 
 let working = 0;          // posts in flight: the 5 s read waits for them
 let pressing = false;     // a finger down on a row: a redraw would tear the long-press away
@@ -191,7 +194,7 @@ function allItems(l) {
   return items;
 }
 
-// The controls over the list: none on the unavailable list (writable false) or from a server that sends no words; ⊠ only while a line is ticked.
+// The list's controls: none on the unavailable list (writable false) or from a server that sends no words; Clear ticked only while a line is.
 function renderControls(l) {
   const on = !!(words && l.writable);
   addRow.classList.toggle('hidden', !on);
@@ -215,7 +218,8 @@ function render(l) {
   words = l.words || null;
   renderStores(l);
   renderControls(l);
-  headerEl.textContent = l.note || l.header || '';
+  countEl.textContent = l.header || '';
+  headerEl.textContent = l.note || '';
   // The keyboard stays on its line, one it just ticked included (2026-12-27, the last-10 review's #19).
   Neon.keepFocus(listEl, () => {
     listEl.replaceChildren();
@@ -289,10 +293,12 @@ addText.addEventListener('keydown', ev => {
 addGo.addEventListener('click', addItems);
 tickAll.addEventListener('click', () => { if (list) act('/api/shopping/checkall', { on: !!list.anyOpen }); });
 
+// Armed it shows two words, the whole sentence kept for a screen reader (2026-12-27: that sentence pushed the button out from under the second tap).
 function paintClear(on) {
+  Neon.holdWidth(clearButton, on);
   clearButton.classList.toggle('armed', on);
-  const text = words ? (on ? words.clearArmed : words.clear) : '⊠';
-  clearButton.textContent = text;
+  const text = words ? (on ? words.clearArmed : words.clear) : '';
+  clearButton.textContent = on && words ? words.clearAgain : text;
   clearButton.setAttribute('aria-label', text);
   clearButton.title = text;
 }

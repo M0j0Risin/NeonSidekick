@@ -163,7 +163,7 @@ public sealed partial class WebUiPageTests : IAsyncLifetime
     [WindowsFact]
     public async Task Shopping_ThePicker_ShowsWithTwoStores_PostsAChange_AndARefusalPutsTheOldOneBack()
     {
-        _backend.List = new WebShopping("Shopping list at Costco: 0 items to get.", null, [], "Ticked", [], "(guess)", "tag")
+        _backend.List = new WebShopping(WebUiText.ToGet(0), null, [], "Ticked", [], "(guess)", "tag")
         {
             Stores = [new WebShopStore(1, "Aldi"), new WebShopStore(2, "Costco")],
             Active = 2,

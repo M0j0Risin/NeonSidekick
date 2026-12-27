@@ -34,6 +34,7 @@
   const closeBtn = document.getElementById('manage-close');
   const note = document.getElementById('manage-note');
   const filter = document.getElementById('manage-filter');
+  Neon.filterLine(filter);
   const list = document.getElementById('manage-list');
   let action = document.getElementById('manage-action');   // the bar's action button as it stands (each tab's is a fresh one)
   let open = false;

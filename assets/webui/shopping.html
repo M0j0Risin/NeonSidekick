@@ -17,7 +17,7 @@
 </head>
 <body data-tab="shopping">
 <header class="top">
-  <div class="who"><span id="profile">Shopping</span></div>
+  <div class="who"><span id="profile">Shopping</span><span class="shop-count" id="count"></span></div>
   <nav><a href="/" id="chat-link">Chat</a><div class="tab-menu"><button type="button" class="tab-menu-button" aria-haspopup="menu" aria-expanded="false" aria-controls="tab-menu-list">☰</button><div class="tab-menu-list hidden" role="menu" id="tab-menu-list"><a href="/home" role="menuitem">🏠 Home</a><a href="/shopping" role="menuitem" class="here">🛒 Shopping</a><a href="/video" role="menuitem" class="hidden">▶️ Video</a><a href="/about" role="menuitem">ℹ️ About</a></div></div></nav>
   <span class="dot" id="dot" title="connection"></span>
 </header>
@@ -25,15 +25,16 @@
   <label class="store-pick hidden" id="store"><span></span><select></select></label>
   <p class="shop-header" id="header"></p>
   <div class="shop-add hidden" id="add">
+    <span class="shop-mark" aria-hidden="true">›</span>
     <input type="text" class="shop-input" id="add-text" autocomplete="off" enterkeyhint="done">
-    <button type="button" class="primary shop-go" id="add-go" disabled>⊕</button>
     <button type="button" class="shop-past" id="past">🕘</button>
-  </div>
-  <div class="shop-bulk hidden" id="bulk">
-    <button type="button" class="shop-all" id="tick-all"></button>
-    <button type="button" class="shop-clear hidden" id="clear"></button>
+    <button type="button" class="primary shop-go" id="add-go" disabled>+</button>
   </div>
   <div id="list"></div>
+  <div class="shop-bulk hidden" id="bulk">
+    <button type="button" class="shop-clear hidden" id="clear"></button>
+    <button type="button" class="shop-all" id="tick-all"></button>
+  </div>
   <div class="banner message hidden" id="message"></div>
 </main>
 <div class="sheet-back hidden" id="sheet-back">
@@ -53,13 +54,13 @@
       <div class="sheet-actions"><button type="button" id="place"></button><button type="button" class="shop-remove" id="remove"></button></div>
     </div>
     <div class="hidden" id="place-body">
-      <input type="search" class="shop-input shop-filter hidden" id="place-filter" autocomplete="off">
+      <input type="search" class="hidden" id="place-filter" autocomplete="off">
       <div class="shop-past-list" id="place-list"></div>
       <p class="shop-note hidden" id="place-none"></p>
     </div>
     <div class="hidden" id="past-body">
       <p class="shop-note" id="past-caption"></p>
-      <input type="search" class="shop-input shop-filter hidden" id="past-filter" autocomplete="off">
+      <input type="search" class="hidden" id="past-filter" autocomplete="off">
       <div class="shop-past-list" id="past-list"></div>
       <p class="shop-note hidden" id="past-none"></p>
     </div>

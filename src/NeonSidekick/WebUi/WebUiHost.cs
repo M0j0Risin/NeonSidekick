@@ -651,6 +651,7 @@ public sealed class WebUiHost : IWebUiHost
                     LearnCancelPath => _backend.CancelLearning(remote),   // the status row's 🧠 (2026-10-17); no body either
                     BotSkipPath => _backend.SkipBot(remote),   // the status row's ⏭️ (2026-11-12); no body either
                     BotResumePath => await ReadAsync(context, WebUiJsonContext.Default.WebBotResume).ConfigureAwait(false) is { } resume ? _backend.ResumeBot(resume, remote) : null,   // its 👥 (2026-11-14)
+                    PickerPath => await ReadAsync(context, WebUiJsonContext.Default.WebPickerRequest).ConfigureAwait(false) is { } picker ? _backend.OpenPicker(picker, remote) : null,   // the header's model and level (2026-12-27)
                     VoiceStartPath when _backend.Voice is { } voice => await ReadAsync(context, WebUiJsonContext.Default.WebVoiceStart).ConfigureAwait(false) is { } start ? voice.Start(start, remote) : null,
                     VoiceChunkPath when _backend.Voice is { } voice => await ReadAsync(context, WebUiJsonContext.Default.WebVoiceChunk).ConfigureAwait(false) is { } chunk ? voice.Chunk(chunk, remote) : null,
                     VoiceEndPath when _backend.Voice is { } voice => await ReadAsync(context, WebUiJsonContext.Default.WebVoiceEnd).ConfigureAwait(false) is { } end ? voice.End(end, remote) : null,
@@ -821,7 +822,7 @@ public sealed class WebUiHost : IWebUiHost
 
         return path is "/api/events" or "/api/send" or "/api/stop" or "/api/answer" or "/api/complete" or "/api/usage" or "/api/strip/select" or "/api/prompts"
                 or PromptSavePath or PromptDeletePath or MemoryPath or MemorySavePath or MemoryDeletePath or MemoryEditPath or MemoryTogglePath or HistoryPath or HistoryClearPath
-                or LearnCancelPath or QueueResumePath or QueuePath or QueueRemovePath or QueueSendPath or QueueModePath or QueueCancelPath or BotSkipPath or BotResumePath
+                or LearnCancelPath or QueueResumePath or QueuePath or QueueRemovePath or QueueSendPath or QueueModePath or QueueCancelPath or BotSkipPath or BotResumePath or PickerPath
                 or SessionsPath or SessionResumePath or FilesPath or AttachPath or AttachForgetPath
                 or FavoritesPath or FavoriteCategoryPath or FavoritesAttachPath or FavoritesClearPath   // the favorites (2026-11-29): the Chat tab's, as the overlay is
                 or BotCheckFramePath or BotCheckInputPath
@@ -1138,6 +1139,9 @@ public sealed class WebUiHost : IWebUiHost
 
     /// <summary>The status row's 👥 after a botchat stopped (2026-11-14): the chat carried on, as the PC's Ctrl+Alt+B does.</summary>
     public const string BotResumePath = "/api/botchat/resume";
+
+    /// <summary>The Chat header's model name or reasoning level tapped (2026-12-27): its picker, on the page and at the PC.</summary>
+    public const string PickerPath = "/api/picker";
 
     /// <summary>The Chat tab's 🎤 (2026-11-13, the webui-voice plan): a listen started.</summary>
     public const string VoiceStartPath = "/api/voice/start";

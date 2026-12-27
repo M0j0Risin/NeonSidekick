@@ -410,6 +410,17 @@ internal sealed class FakeWebUiBackend : IWebUiBackend
         return BotResumeReply ?? WebReply.Ok;
     }
 
+    /// <summary>The header's model and level (2026-12-27): each tap's body as it arrived; <see cref="PickerReply"/> answers them (Ok by default).</summary>
+    public ConcurrentQueue<WebPickerRequest> Pickers { get; } = new();
+
+    public WebReply? PickerReply { get; set; }
+
+    public WebReply OpenPicker(WebPickerRequest request, IPAddress? remote)
+    {
+        Pickers.Enqueue(request);
+        return PickerReply ?? WebReply.Ok;
+    }
+
     /// <summary>The held queue's Resume (2026-10-17): how many arrived; <see cref="ResumeReply"/> answers them (Ok by default).</summary>
     public int Resumes;
 
@@ -602,7 +613,7 @@ public IWebHome? Home { get; set; }
 
         lock (ListsGate)
         {
-            return new WebSavedVideos([.. SavedList], NeonSidekick.YouTube.YouTubeText.SavedCaption(SavedList.Count), NeonSidekick.YouTube.YouTubeText.NoneSaved, SavedLooking, SavedPlaying);
+            return new WebSavedVideos([.. SavedList], WebUiText.SavedFilter(SavedList.Count, SavedList.Count(v => v.Playlist)), NeonSidekick.YouTube.YouTubeText.NoneSaved, SavedLooking, SavedPlaying);
         }
     }
 

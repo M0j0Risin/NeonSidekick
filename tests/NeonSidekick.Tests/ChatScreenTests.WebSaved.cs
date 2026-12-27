@@ -75,7 +75,7 @@ public partial class ChatScreenTests
         }
 
         Assert.Equal([BunnyId, ZooId], before!.Items.Select(v => v.Id));
-        Assert.Equal(YouTubeText.SavedCaption(2), before.Caption);
+        Assert.Equal(WebUiText.SavedFilter(2), before.Filter);
         Assert.False(string.IsNullOrEmpty(before.Items[0].Details));
 
         Assert.Equal(WebOutcome.Conflict, notConnected.Outcome);
