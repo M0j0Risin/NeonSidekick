@@ -24776,6 +24776,7 @@ public partial class ChatScreenTests : IDisposable
         const string Details = "↑/↓ PgUp/PgDn = scroll";   // the details pane's hint (InfoPane.SingleTabHintText)
         int step = 0;
         int detailsAt = -1;
+        bool pedalOff = false;   // 2026-12-27, the last-10 review's #17: a MIDI button's press there was a Discard
         var input = Scripted();
         input.OnWait = () =>
         {
@@ -24796,6 +24797,7 @@ public partial class ChatScreenTests : IDisposable
                     {
                         step++;
                         detailsAt = at;
+                        pedalOff = _running!.PaneForTests.PedalOff;
                         input.Push(Keys.Escape);                                 // back to the question
                     }
 
@@ -24822,6 +24824,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.True(detailsAt >= 0);
+        Assert.True(pedalOff);
         string after = output[detailsAt..];
         int question = after.IndexOf(ChatScreen.LearnAskRows[2], StringComparison.Ordinal);
         int line = after.IndexOf("\n› ", StringComparison.Ordinal);

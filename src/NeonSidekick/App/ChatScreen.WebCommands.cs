@@ -503,7 +503,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The page's lines held for the idle line, handed back to the page's draft (a conversation cleared, a profile switch); their count. Without
-    /// <paramref name="giveBack"/> (a profile switch, 2026-11-16, #39) their attachments are let go, the text alone going back; null: nothing goes
+    /// <paramref name="giveBack"/> (a profile switch, 2026-11-16, #39) nothing of theirs goes to the new profile (the session's epoch); null: nothing goes
     /// back. The newest first (2026-12-26, the last-10 review's #7). Without <paramref name="sent"/> (a cancel's <c>empty</c>, 2026-12-15, review #5 of the series over 3135cec9^..cf93067a) a page's line a queue send
     /// took off the queue (<see cref="SubmittedLine.FromQueue"/>) stays and goes, as the PC's does: the user already sent it with ➤ send.
     /// </summary>

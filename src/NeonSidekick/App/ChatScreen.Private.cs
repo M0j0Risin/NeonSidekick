@@ -649,6 +649,9 @@ internal sealed partial class ChatScreen
 
         _private.Leave();
         Guard(() => _input.ForgetPrivate(), 0);
+        // A phone still listening, or its words being read (2026-12-27, the last-10 review's #4): before the drop, or what it heard here joined the queue
+        // after it and was sent into the next, saved conversation.
+        Guard(() => { CancelPageListens(); return 0; }, 0);
         // Here, not by the caller's own drop after it: that one hands the text back, and a page empties its box as it hears of this end, so the private
         // words would land in the next conversation's.
         if (Guard(() => DropWaiting(web: true, giveBack: null, sent: true), 0) is > 0 and var waiting)

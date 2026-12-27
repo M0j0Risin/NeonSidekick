@@ -81,7 +81,85 @@ public sealed partial class WebUiPageTests
 
         // A message handed back above it meanwhile stays too; one changed is left alone.
         Assert.Equal("back|other|x-first|", await page.TextAsync("(() => { const b = document.createElement('textarea'); return [['back\\nfirst', 'first'], ['other', 'first'], ['x-first', 'first'], ['first', 'first']]"
-            + ".map(([now, sent]) => { b.value = now; Neon.takeSent(b, sent); return b.value; }).join('|'); })()"));
+            + ".map(([now, sent]) => { b.value = sent; const went = Neon.sending(b, sent); b.value = now; b.dispatchEvent(new Event('input')); went(true); return b.value; }).join('|'); })()"));
+    }
+
+    [WindowsFact]
+    public async Task ANewMessage_StartingWithTheOneGoingOut_KeepsItsFirstWords()   // 2026-12-27, the last-10 review's #20
+    {
+        _backend.HistoryLines.Add("old");
+        if (await BoxPageAsync() is not { } page)
+        {
+            return;
+        }
+
+        async Task SendingAsync(string text)
+        {
+            await SetDraftAsync(page, text);
+            await page.EvalAsync("window.__held.length = 0; window.__hold = '/api/send'; send(false); window.__hold = null; 0");
+            await page.WaitAsync("window.__held.length === 1", "the post");
+        }
+
+        async Task AnsweredAsync()
+        {
+            await page.EvalAsync("window.__held[0].go(); 0");
+            await page.WaitAsync("!sendBtn.disabled", "its answer");
+        }
+
+        await SendingAsync("turn off the lights");
+        await SetDraftAsync(page, "");
+        await SetDraftAsync(page, "turn off the lights in the kitchen");
+        await AnsweredAsync();
+        Assert.Equal("turn off the lights in the kitchen", await BoxAsync(page));
+
+        // Emptied by the page's own ✕, no key of the user's: the same.
+        await SendingAsync("milk");
+        await page.EvalAsync("document.getElementById('clear-draft').click()");
+        await SetDraftAsync(page, "milkshake");
+        await AnsweredAsync();
+        Assert.Equal("milkshake", await BoxAsync(page));
+
+        // Walked away from and back to while it went: it is that message still, and goes.
+        await SendingAsync("the message");
+        await BoxKeyAsync(page, "ArrowUp");
+        await page.WaitAsync(Draft + ".value === 'milk'", "a line of the history", show: Draft + ".value");
+        await BoxKeyAsync(page, "ArrowDown");
+        await page.WaitAsync(Draft + ".value === 'the message'", "back");
+        await AnsweredAsync();
+        Assert.Equal("", await BoxAsync(page));
+
+        // One refused stays as it is.
+        _backend.Reply = new WebReply(WebOutcome.Refused, "No.");
+        await SendingAsync("another");
+        await AnsweredAsync();
+        Assert.Equal("another", await BoxAsync(page));
+    }
+
+    [WindowsTheory]   // 2026-12-27, the last-10 review's #5
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AMessageAnswered_AfterItsPrivateConversationEnded_LeavesNothingOfIt(bool refused)
+    {
+        if (await BoxPageAsync(State() with { Private = "one" }) is not { } page)
+        {
+            return;
+        }
+
+        if (refused)
+        {
+            _backend.Reply = new WebReply(WebOutcome.Refused, "Unknown command.") { Use = "/compact", AsText = true };
+        }
+
+        await SetDraftAsync(page, "/a secret");
+        await page.EvalAsync("window.__hold = '/api/send'; send(false); window.__hold = null; 0");
+        await page.WaitAsync("window.__held.length === 1", "the post");
+        Publish("state", Json(State()));
+        await page.WaitAsync("sessionStorage.getItem('neon.private') === null", "the end");
+        await page.EvalAsync("window.__held[0].go(); 0");
+        await page.WaitAsync("!sendBtn.disabled", "its answer");
+        Assert.Equal("[]", await page.TextAsync("JSON.stringify(msgHistory.lines)"));
+        Assert.Equal(0, (await page.EvalAsync("document.querySelectorAll('#message button').length")).GetInt32());
+        Assert.Equal(refused, (await page.EvalAsync(MessageLine + ".includes('Unknown command.')")).GetBoolean());
     }
 
     [WindowsFact]
@@ -170,6 +248,53 @@ public sealed partial class WebUiPageTests
         await page.WaitAsync(Draft + ".value === 'two'", "a new walk, from the newest");
         await BoxKeyAsync(page, "ArrowDown");
         await page.WaitAsync(Draft + ".value === " + JsonSerializer.Serialize(expected), "the box's text back", show: Draft + ".value");
+    }
+
+    [WindowsFact]
+    public async Task ARecalledLineChanged_OrCleared_LeavesTheDraftBeforeIt_ADownAway()   // 2026-12-27, the last-10 review's #10
+    {
+        _backend.HistoryLines.AddRange(["one", "two"]);
+        if (await BoxPageAsync() is not { } page)
+        {
+            return;
+        }
+
+        async Task WalkAsync(string key, string expected)
+        {
+            await page.EvalAsync(Draft + ".setSelectionRange(0, 0)");
+            await BoxKeyAsync(page, key);
+            await page.WaitAsync(Draft + ".value === " + JsonSerializer.Serialize(expected), expected, show: Draft + ".value");
+        }
+
+        await SetDraftAsync(page, "a long message");
+        await WalkAsync("ArrowUp", "two");
+        await SetDraftAsync(page, "two!");
+        await WalkAsync("ArrowDown", "a long message");
+        await WalkAsync("ArrowUp", "two!");
+        await WalkAsync("ArrowUp", "two");
+        await WalkAsync("ArrowDown", "two!");
+        await WalkAsync("ArrowDown", "a long message");
+
+        // The ✕ on the draft: ↑ is always what it took, the changed line a ↓ away.
+        await page.EvalAsync("document.getElementById('clear-draft').click()");
+        await WalkAsync("ArrowUp", "a long message");
+        await WalkAsync("ArrowDown", "");
+        await WalkAsync("ArrowDown", "two!");
+        await SetDraftAsync(page, "a long message");
+        await WalkAsync("ArrowUp", "a long message");
+        await WalkAsync("ArrowUp", "two");
+        await WalkAsync("ArrowDown", "a long message");
+        await WalkAsync("ArrowDown", "a long message");
+
+        // On a recalled line: past the blank it leaves.
+        await WalkAsync("ArrowUp", "a long message");
+        await page.EvalAsync("document.getElementById('clear-draft').click()");
+        await WalkAsync("ArrowDown", "a long message");
+
+        // Sent: nothing of the walk is left behind the empty box.
+        await page.EvalAsync("send(false)");
+        await page.WaitAsync(Draft + ".value === '' && !sendBtn.disabled", "sent");
+        Assert.Equal("0 0", await page.TextAsync("msgHistory.newer.length + ' ' + msgHistory.older.length"));
     }
 
     [WindowsFact]
@@ -295,5 +420,35 @@ public sealed partial class WebUiPageTests
         Assert.Equal("shorter, please 3 true", await page.TextAsync("(t => t.value + ' ' + t.selectionStart + ' ' + (document.activeElement === t))(document.querySelector('#asks textarea'))"));
         PublishAsks();
         await page.WaitAsync("document.querySelectorAll('#asks .ask').length === 0 && answerDrafts.size === 0", "forgotten with its question");
+    }
+
+    [WindowsFact]
+    public async Task AFormsBoxes_AndAPicksFilter_KeepTheKeyboard_AsTheCardsAreDrawnAgain()   // 2026-12-27, the last-10 review's #27
+    {
+        if (await BoxPageAsync() is not { } page)
+        {
+            return;
+        }
+
+        var pick = new WebAskView("m1", "pick", "Model", null, null, null, [new WebChoice("cancel", "Cancel")], null, null, null,
+            [.. Enumerable.Range(1, 12).Select(i => new WebPickItem(i.ToString(System.Globalization.CultureInfo.InvariantCulture), "model " + i))]);
+        PublishAsks(QuestionsAsk(), pick);
+        await page.WaitAsync("document.querySelectorAll('#asks .ask').length === 2", "the two cards");
+        const string Boxes = "[...document.querySelectorAll('#asks input[type=text], #asks input[type=search]')]";
+        await page.EvalAsync("[...document.querySelectorAll('#asks button')].find(b => b.textContent === '" + WebUiText.AskDecline + "').click()");   // the note's box too
+        Assert.Equal(5, (await page.EvalAsync(Boxes + ".length")).GetInt32());
+        for (int i = 0; i < 5; i++)
+        {
+            string box = Boxes + "[" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]";
+            await page.EvalAsync("(t => { t.focus(); t.value = 'del 1'; t.dispatchEvent(new Event('input', { bubbles: true })); t.setSelectionRange(3, 3); window.__was = t; })(" + box + ")");
+            PublishAsks(i % 2 == 0 ? [QuestionsAsk(), pick, new WebAskView("a2", "yesno", "Allow?", null, null, null, [new WebChoice("y", "Yes")], null, null, null)] : [QuestionsAsk(), pick]);
+            await page.WaitAsync("!window.__was.isConnected", "the cards drawn again");
+            Assert.Equal("del 1 3 true", await page.TextAsync("(t => t.value + ' ' + t.selectionStart + ' ' + (document.activeElement === t))(" + box + ")"));
+        }
+
+        // The filter still narrows what it did.
+        Assert.Equal("model 1,model 10,model 11,model 12", await page.TextAsync("[...document.querySelectorAll('#asks .pick-item:not(.hidden) .label')].map(b => b.textContent).join()"));
+        PublishAsks();
+        await page.WaitAsync("document.querySelectorAll('#asks .ask').length === 0 && pickFilters.size === 0", "forgotten with its question");
     }
 }

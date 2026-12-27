@@ -338,7 +338,7 @@ internal sealed partial class ChatScreen : IWebVoice
                 attachments = listen.Attachments;
             }
 
-            var sent = _webUi.Send(new WebSendRequest { Id = listen.Id, Text = text, AsText = true, Page = page, Speak = speak, Attachments = attachments }, listen.Remote, spoken: true);
+            var sent = _webUi.Send(new WebSendRequest { Id = listen.Id, Text = text, AsText = true, Page = page, Speak = speak, Attachments = attachments }, listen.Remote, spoken: true, listen.Cancel.Token);
             if (sent.Outcome == WebOutcome.Ok)
             {
                 // Its word too (2026-11-16, the review's #51): a send that went with a chip left off says so, as a typed one's does.
@@ -346,11 +346,27 @@ internal sealed partial class ChatScreen : IWebVoice
                 return;
             }
 
-            EndListen(page, listen, VoicePhases.Heard, text, sent.Message);
+            EndHeard(page, listen, text, sent.Message);
             return;
         }
 
-        EndListen(page, listen, VoicePhases.Heard, text);
+        EndHeard(page, listen, text);
+    }
+
+    // Heard text for the page's box, unless its listen was canceled meanwhile. Under the gate CancelPageListens passes: told before a private
+    // conversation's end is, the page empties its box of it; never after (2026-12-27, the last-10 review's #4).
+    private void EndHeard(string page, PageListen listen, string text, string? detail = null)
+    {
+        lock (_voiceGate)
+        {
+            if (!listen.Cancel.IsCancellationRequested)
+            {
+                EndListen(page, listen, VoicePhases.Heard, text, detail);
+                return;
+            }
+        }
+
+        EndListen(page, listen, VoicePhases.Canceled);
     }
 
     /// <summary>
@@ -554,7 +570,7 @@ internal sealed partial class ChatScreen : IWebVoice
         StopSpeakers(speakers);
     }
 
-    /// <summary>Cancels every page's listen (the models about to go), keeping the pages' entries and speech.</summary>
+    /// <summary>Cancels every page's listen (the models about to go, a private conversation ending), keeping the pages' entries and speech.</summary>
     private void CancelPageListens()
     {
         List<PageListen> listens;
@@ -566,6 +582,11 @@ internal sealed partial class ChatScreen : IWebVoice
         foreach (var listen in listens)
         {
             VoiceSession.SafeCancel(listen.Cancel);
+        }
+
+        lock (_voiceGate)
+        {
+            // One that was telling its page what it heard is done (EndHeard); none tells it from here on.
         }
     }
 

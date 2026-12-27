@@ -36,6 +36,21 @@ public sealed partial class WebUiPageTests
     }
 
     [WindowsFact]
+    public async Task AQuestion_ClosesTheUsageCard()   // 2026-12-27, the last-10 review's #23: the two pushed it off a phone's top
+    {
+        _backend.Card = UsageCard(30);
+        if (await UsagePageAsync() is not { } page)
+        {
+            return;
+        }
+
+        await OpenUsageAsync(page);
+        PublishAsks(new WebAskView("a1", "yesno", "Allow?", null, null, null, [new WebChoice("y", "Yes")], null, null, null));
+        await page.WaitAsync("document.querySelectorAll('#asks .ask').length === 1 && document.getElementById('usage-card').classList.contains('hidden')", "the question alone");
+        await page.WaitAsync("!history.state || !history.state.overlay", "its entry gone too: Back leaves the page");
+    }
+
+    [WindowsFact]
     public async Task TheUsageCard_IsAMeterAndTiles()
     {
         _backend.Card = UsageCard(30);

@@ -183,42 +183,69 @@ const Neon = (() => {
   function composingKey(ev) { return ev.isComposing || ev.keyCode === 229; }
   function enter(ev) { return ev.key === 'Enter' && !composingKey(ev); }
 
-  // The text sent taken out of its box, and only that (#40, #71, #82): what was typed after it meanwhile stays, as does a hand-back that landed
-  // above it, and a box that holds anything else is left alone. True when it was there. The caret keeps its place in what stays; set only while
-  // the box has the keyboard, since Safari focuses a box whose selection is set.
-  function takeSent(box, sent) {
-    const now = box.value;
-    let from = 0;
-    let to = sent.length;
-    if (!sent) return false;
-    if (now.startsWith(sent)) {
-      while (to < now.length && /\s/.test(now[to])) to++;
-    } else if (now.endsWith('\n' + sent)) {
-      from = now.length - sent.length - 1;
-      to = now.length;
-    } else {
-      return false;
+  // A box whose text goes out (#40, #71, #82). Called before the send's first wait; what it returns is called with whether the text went, and then
+  // takes it out of the box, and only it: what was typed after it meanwhile stays, as does a hand-back that landed above it. A box that stopped
+  // holding the text in between is left alone, another one that starts with the same words above all (2026-12-27, the last-10 review's #20: of "milk"
+  // sent and "milkshake" typed after it, "shake" was left), unless it holds just that text at the end: walked away from and back to with the
+  // arrows. True when it was taken. The caret keeps its place in what stays; set only while the box has the keyboard, since Safari focuses a box
+  // whose selection is set.
+  const goingOut = new Set();
+
+  function sending(box, sent) {
+    function place() {
+      const now = box.value;
+      if (!sent) return null;
+      if (now.startsWith(sent)) {
+        let to = sent.length;
+        while (to < now.length && /\s/.test(now[to])) to++;
+        return [0, to];
+      }
+      return now.endsWith('\n' + sent) ? [now.length - sent.length - 1, now.length] : null;
     }
-    const at = box.selectionStart;
-    const end = box.selectionEnd;
-    const moved = n => n <= from ? n : n >= to ? n - (to - from) : from;
-    box.value = now.slice(0, from) + now.slice(to);
-    if (document.activeElement === box) box.setSelectionRange(moved(at), moved(end));
-    return true;
+    let stood = !!place();
+    const one = { box, look() { if (!place()) stood = false; } };
+    box.addEventListener('input', one.look);
+    goingOut.add(one);
+    return went => {
+      box.removeEventListener('input', one.look);
+      goingOut.delete(one);
+      const cut = went && (stood || box.value === sent) ? place() : null;
+      if (!cut) return false;
+      const [from, to] = cut;
+      const now = box.value;
+      const at = box.selectionStart;
+      const end = box.selectionEnd;
+      const moved = n => n <= from ? n : n >= to ? n - (to - from) : from;
+      box.value = now.slice(0, from) + now.slice(to);
+      if (document.activeElement === box) box.setSelectionRange(moved(at), moved(end));
+      return true;
+    };
+  }
+
+  // The script changed the box: no input event tells sending of it.
+  function boxChanged(box) {
+    for (const one of goingOut) if (one.box === box) one.look();
   }
 
   // ── A redraw that keeps the keyboard (2026-12-26, the last-10 review's #46, #54, #61, #73 and #88) ──
   // redraw() replaces rows under root; the focus then goes to the element with the key of the one that had it (keyOf, else its data-focus), or to
   // what fallback(key) names. Nothing moves when the focused element lived through the redraw, or none was in root. Never scrolls under the finger.
+  // A text box holding the same words gets its caret back too (2026-12-27, the last-10 review's #27).
   function keepFocus(root, redraw, fallback, keyOf = e => e.dataset.focus) {
     const had = root.contains(document.activeElement) ? document.activeElement : null;
     const key = had ? keyOf(had) || null : null;
+    const typed = had && 'value' in had ? had.value : null;
+    const caret = had && typeof had.selectionStart === 'number' ? [had.selectionStart, had.selectionEnd] : null;   // null in a box that holds no text
     const result = redraw();
     const at = document.activeElement;
     if (!had || (at && at !== document.body)) return result;   // it lived through the redraw, or the redraw placed the focus itself
-    const again = key ? [...root.querySelectorAll('button, input, textarea, select, a, [tabindex]')].find(e => keyOf(e) === key && !e.disabled) : null;
+    const again = key ? [...root.querySelectorAll('button, input, textarea, select, a, summary, [tabindex]')].find(e => keyOf(e) === key && !e.disabled) : null;
     if (again) again.focus({ preventScroll: true });
-    if (again && document.activeElement === again) return result;   // one a filter hides takes no focus
+    if (again && document.activeElement === again) {
+      if (caret && again.value === typed) again.setSelectionRange(caret[0], caret[1]);
+      return result;
+    }
+    // One a filter hides takes no focus.
     const to = fallback ? fallback(key) : null;
     if (to) to.focus({ preventScroll: true });
     return result;
@@ -366,9 +393,12 @@ const Neon = (() => {
           again = false;
           await fn(() => again);
         } while (again && document.visibilityState === 'visible');
-      } finally { running = false; }
-      clearTimeout(timer);
-      timer = setTimeout(tick, pace);
+      } finally {
+        // Here, so a round that throws costs that round alone (2026-12-27, the last-10 review's #6: the page then never read again); the console has it.
+        running = false;
+        clearTimeout(timer);
+        timer = setTimeout(tick, pace);
+      }
     }
     function now() {
       if (running) again = true; else tick();
@@ -486,5 +516,5 @@ const Neon = (() => {
     return poll(async () => { const r = await get('/api/pulse', true); if (r.ok && r.json) pulse(r.json); }, 3000);
   }
 
-  return Object.assign(api, { el, say, post, get, picture, bytes, id, idShape, connected, poll, pollPulse, staleAssets, theme, pulse, tabs, leave, keyboardInset, watch, watchBlocked: null, armTwice, paintArmed, disarm, armed, enter, composingKey, takeSent, keepFocus });
+  return Object.assign(api, { el, say, post, get, picture, bytes, id, idShape, connected, poll, pollPulse, staleAssets, theme, pulse, tabs, leave, keyboardInset, watch, watchBlocked: null, armTwice, paintArmed, disarm, armed, enter, composingKey, sending, boxChanged, keepFocus });
 })();

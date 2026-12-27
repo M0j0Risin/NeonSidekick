@@ -36,6 +36,7 @@ public sealed class VaultInitMenu
     {
         ArgumentNullException.ThrowIfNull(view);
         var page = Page(caption);
+        using var pedal = _pane.SuppressPedal();   // the view too
         try
         {
             while (await _pane.PickAsync(page, ViewRow, cancellationToken).ConfigureAwait(false) is { Row: WriteRow or ViewRow } pick)

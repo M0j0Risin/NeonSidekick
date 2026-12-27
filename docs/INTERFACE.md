@@ -85,6 +85,7 @@ Over an open pane, 📥, 📤, ⚡ and 📦 close it and open their own (or only
 * **Empty line:** dim text names `/help`, `/settings`, `/tools`, `/usage`, `/about` and up to three more commands, others each time it shows.
 * **Editing**, even during a reply: ←/→, Home/End (again for the whole message), Ctrl+←/→ by word (Option+←/→ on a Mac, [MAC.md](MAC.md#keys--mouse)), Shift to select. Ctrl+Backspace and Ctrl+Delete delete a word. Ctrl+Z undoes the line's last edit, a word at a time, and Ctrl+Y redoes (not in a password field); `/undo` puts back files a turn changed.
 * **Enter** sends; Ctrl+Enter or Shift+Enter starts a new line (Ctrl+Enter alone on a Mac, [MAC.md](MAC.md#keys--mouse)). ↑/↓ step through earlier messages and move through a wrapped draft.
+  * An earlier message you change is kept: ↓ goes on to the draft you left, and ↑ comes back to the change.
 * **Copy and paste:** Ctrl+A or a drag selects, Ctrl+C copies, Ctrl+X cuts, Ctrl+V pastes text. A right-click on the line, or Alt+V, pastes pictures too.
 * **Ctrl+C** with nothing selected stops the speech, else cancels the reply; twice at an idle line, it exits.
 * **Lists:** `/` commands, `@` files, `#` skills, `$` tools, `%` database connections, `^` ComfyUI › Workflows, `*` UNC shares. They work inside a command's text too, except in `/read`, `/view`, `/print`, `/pdf` and `/docx` ([Completion lists](#completion-lists)).

@@ -56,6 +56,23 @@ public sealed partial class WebUiYouTubePageTests
         Assert.Equal(expected, await page.TextAsync(Now));
     }
 
+    /// <summary>A playlist that went on to its next video over the gap is the same play still (2026-12-27, the last-10 review's #7).</summary>
+    [WindowsTheory]
+    [InlineData("PLlist0000000000000", "true true true true 1")]
+    [InlineData("PLother000000000000", "false false true false 0")]
+    public async Task BackAfterAGap_APlaylistOnItsNextVideo_IsToldByItsList(string offered, string expected)
+    {
+        if (await PlayingPageAsync() is not { } page)
+        {
+            return;
+        }
+
+        await page.EvalAsync("dispatchLoad({ cmd: 'load', id: '" + Video + "', list: 'PLlist0000000000000', index: 2, start: 0, autoplay: true }); send({ ev: 'state', id: 'dQw4w9WgXcQ', state: 1, position: 3, duration: 212, volume: 100, muted: false })");
+        await page.WaitAsync("playingId === 'dQw4w9WgXcQ' && playing", "the next video");
+        await page.EvalAsync("source.dispatchEvent(new MessageEvent('hello', { data: JSON.stringify({ page, words, owner: true, open: false, apiWaitMs: 60000, resume: { videoId: '" + Video + "', playlistId: '" + offered + "', entry: 2, start: 57, label: 'Resume it' } }) }))");
+        Assert.Equal(expected, await page.TextAsync(Now));
+    }
+
     [WindowsFact]
     public async Task ADuplicatedTab_ReconnectsUnderItsOwnId()   // #92
     {

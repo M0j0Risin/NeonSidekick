@@ -67,7 +67,7 @@ function released(ms) {
 }
 
 document.addEventListener('pointerdown', ev => {
-  if (ev.button) return;   // a Mac's context menu takes the other button's pointerup
+  if (ev.button || ev.ctrlKey) return;   // a Mac's context menu takes the other button's pointerup, and a Ctrl+click's (2026-12-27, the last-10 review's #21)
   clearTimeout(releaseTimer);
   pressing = true;
 }, true);
@@ -139,7 +139,7 @@ function longPress(node, onLong, onTap) {
   let y = 0;
   node.addEventListener('pointerdown', ev => {
     fired = false;
-    if (ev.button) return;
+    if (ev.button || ev.ctrlKey) return;
     x = ev.clientX;
     y = ev.clientY;
     timer = setTimeout(() => { timer = null; fired = true; onLong(); }, 500);
@@ -175,8 +175,8 @@ async function tap(tile, confirmed) {
 async function showSheet(ref) {
   const wasOpen = openSheet !== null;
   if (openSheet) clearInterval(openSheet.timer);
-  openSheet = { ref, timer: setInterval(() => readSheet(ref), 1000) };
-  sheetJson = null;
+  openSheet = { ref, timer: setInterval(() => readSheet(ref, true), 1000), read: 0, drawn: 0, out: 0 };
+  emptySheet();
   sheetSay('');
   sheetBack.classList.remove('hidden');
   if (!wasOpen) history.pushState({ sheet: true }, '');
@@ -184,11 +184,34 @@ async function showSheet(ref) {
   document.getElementById('sheet-close').focus();
 }
 
-async function readSheet(ref) {
+// Nothing of the sheet before, a question's Yes and No included: until the first read lands its buttons would act on the other device (2026-12-27, the
+// last-10 review's #13: a tap on the lamp's sheet unlocked the door).
+function emptySheet() {
+  sheetJson = null;
+  sheetTitle.textContent = '';
+  sheetBody.replaceChildren();
+}
+
+// The reads are numbered, and an answer older than the one drawn is dropped (2026-12-27, the last-10 review's #25: a slow one drew the lamp off again
+// after the tap that turned it on). The timer's waits for the one out, never more than ReadWaitMs: one hung on a lost network stops nothing.
+const ReadWaitMs = 5000;
+
+async function readSheet(ref, timed) {
+  const sheet = openSheet;
+  if (timed && sheet.out && Date.now() - sheet.out < ReadWaitMs) return;
+  const n = ++sheet.read;
+  sheet.out = Date.now();
   const r = await Neon.get('/api/home/sheet?ref=' + encodeURIComponent(ref), false);
-  if (!openSheet || openSheet.ref !== ref || openSheet.asking) return;
-  if (!r.ok || !r.json) { if (r.status === 404) closeSheet(); return; }
+  if (n === sheet.read) sheet.out = 0;
+  if (openSheet !== sheet || sheet.asking || n < sheet.drawn) return;
+  if (!r.ok || !r.json) {
+    if (r.status === 404) closeSheet();
+    else if (!sheetJson) sheetSay(words.sheetNotRead);   // it would stand empty without a word
+    return;
+  }
   if (pressing && sheetJson) return;   // the next second's read draws it; one just opened by the press itself is drawn at once
+  sheet.drawn = n;
+  if (sheetNote.textContent === words.sheetNotRead) sheetSay('');
   const json = JSON.stringify(r.json);
   if (json === sheetJson) return;   // as drawn: a press on it and the keyboard's place stand (2026-12-26, the last-10 review's #54)
   sheetJson = json;
@@ -309,15 +332,20 @@ async function act(ref, entity, action, confirmed) {
 function askFirst(prompt, yes) {
   const opened = openSheet === null;
   if (opened) {
-    openSheet = { ref: null, timer: null };
+    openSheet = { ref: null, timer: null, read: 0, drawn: 0, out: 0 };
     sheetBack.classList.remove('hidden');
     history.pushState({ sheet: true }, '');
   }
   openSheet.asking = true;
-  sheetJson = null;   // the question is written over the sheet
-  const back = () => { openSheet.asking = false; if (opened) closeSheet(); else readSheet(openSheet.ref); };
+  emptySheet();   // the question is written over the sheet
+  const back = () => {
+    openSheet.asking = false;
+    emptySheet();
+    if (opened) { closeSheet(); return; }
+    document.getElementById('sheet-close').focus();
+    readSheet(openSheet.ref);
+  };
   sheetTitle.textContent = prompt;
-  sheetBody.replaceChildren();
   const choices = el('div', 'choices');
   const no = el('button', null, words.no);
   no.type = 'button';
@@ -385,22 +413,25 @@ function renderRooms() {
   roomsEl.querySelector(':scope > summary').textContent = words.rooms;
   const anyOnBar = rooms.some(r => r.onBar);
   const shown = new Set();
-  rooms.forEach((room, i) => {
-    shown.add(room.key);
-    const json = JSON.stringify([room, home.controls]);
-    const drawn = roomsDrawn.get(room.key);
-    let node = drawn ? drawn.node : null;
-    if (!drawn || drawn.json !== json) {
-      const fresh = roomBox(room, anyOnBar, node);
-      if (node) node.replaceWith(fresh);
-      node = fresh;
-      roomsDrawn.set(room.key, { json, node });
+  // The keyboard stays on its control, the switch just pressed included (2026-12-27, the last-10 review's #18): each has a data-focus of its own.
+  Neon.keepFocus(roomGroups, () => {
+    rooms.forEach((room, i) => {
+      shown.add(room.key);
+      const json = JSON.stringify([room, home.controls]);
+      const drawn = roomsDrawn.get(room.key);
+      let node = drawn ? drawn.node : null;
+      if (!drawn || drawn.json !== json) {
+        const fresh = roomBox(room, anyOnBar, node);
+        if (node) node.replaceWith(fresh);
+        node = fresh;
+        roomsDrawn.set(room.key, { json, node });
+      }
+      if (roomGroups.children[i] !== node) roomGroups.insertBefore(node, roomGroups.children[i] || null);
+    });
+    for (const [key, drawn] of roomsDrawn) {
+      if (!shown.has(key)) { drawn.node.remove(); roomsDrawn.delete(key); }
     }
-    if (roomGroups.children[i] !== node) roomGroups.insertBefore(node, roomGroups.children[i] || null);
   });
-  for (const [key, drawn] of roomsDrawn) {
-    if (!shown.has(key)) { drawn.node.remove(); roomsDrawn.delete(key); }
-  }
 }
 
 // One box. Its header switch is the box's sibling, never inside the <summary> (a button nested in the details' own button is flagged by
@@ -412,6 +443,7 @@ function roomBox(room, anyOnBar, old) {
   const oldBox = old && old.querySelector('details');
   box.open = oldBox ? oldBox.open : roomOpen(room, anyOnBar);
   const summary = el('summary', room.ref ? 'with-switch' : null);
+  summary.dataset.focus = room.key + ':fold';
   summary.appendChild(el('span', 'room-name', room.name));
   if (room.value) summary.appendChild(el('span', 'room-count', room.value));
   box.appendChild(summary);
@@ -421,7 +453,7 @@ function roomBox(room, anyOnBar, old) {
     all.appendChild(roomSwitch(room, words.allLights + ' · ' + room.name));
     box.appendChild(all);
   }
-  for (const device of room.devices) box.appendChild(deviceRow(device));
+  for (const device of room.devices) box.appendChild(deviceRow(room, device));
   if (room.scenes.length) {
     const scenes = el('div', 'room-scenes');
     scenes.appendChild(el('div', 'room-scenes-label', words.scenes));
@@ -432,6 +464,7 @@ function roomBox(room, anyOnBar, old) {
       b.title = scene.name;
       b.setAttribute('aria-label', scene.name);
       b.disabled = !home.controls;
+      b.dataset.focus = room.key + ':' + scene.id;
       b.addEventListener('click', async () => {
         const r = await post('/api/home/scene', { id: scene.id });
         say(r.ok ? '' : r.message || '');
@@ -460,6 +493,7 @@ function roomSwitch(room, label, extra) {
   b.setAttribute('role', 'switch');
   b.setAttribute('aria-checked', room.on ? 'true' : 'false');
   b.setAttribute('aria-label', label);
+  b.dataset.focus = room.key + ':' + (extra || 'all');
   if (room.color) b.style.setProperty('--tile', room.color);
   b.appendChild(el('i'));
   b.disabled = !home.controls;
@@ -468,8 +502,9 @@ function roomSwitch(room, label, extra) {
 }
 
 // A device's row: its quick control (a switch, or its first action as a button; none for a thermostat), › and a long-press for its sheet.
-function deviceRow(device) {
+function deviceRow(room, device) {
   const ref = 'entity:' + device.entity;
+  const focus = room.key + ':' + ref;   // a light in a zone stands in its own room's box too
   const row = el('div', 'room-row tone-' + device.tone + (device.mark ? ' ' + device.mark : ''));
   row.dataset.entity = device.entity;
   if (device.color) row.style.setProperty('--tile', device.color);
@@ -491,12 +526,14 @@ function deviceRow(device) {
     s.setAttribute('aria-label', device.name);
     s.appendChild(el('i'));
     s.disabled = !home.controls;
+    s.dataset.focus = focus + ':act';
     s.addEventListener('click', () => act(ref, device.entity, action));
     row.appendChild(s);
   } else if (device.control === 'button') {
     const b = el('button', 'room-act', device.label);
     b.type = 'button';
     b.disabled = !home.controls;
+    b.dataset.focus = focus + ':act';
     b.addEventListener('click', () => act(ref, device.entity, action));
     row.appendChild(b);
   }
@@ -504,6 +541,7 @@ function deviceRow(device) {
   more.type = 'button';
   more.setAttribute('aria-label', words.actions + ': ' + device.name);
   more.title = words.actions;
+  more.dataset.focus = focus + ':more';
   more.addEventListener('click', () => showSheet(ref));
   row.appendChild(more);
   longPress(text, () => showSheet(ref), () => {});
@@ -521,13 +559,14 @@ async function sendAsk() {
   const text = typed.trim();
   if (!text || askSend.disabled) return;   // one at a time: Enter twice sent it twice (2026-12-26, the last-10 review's #78)
   askSend.disabled = true;
+  const sent = Neon.sending(askText, typed);   // the next question typed meanwhile stays (2026-12-26, the last-10 review's #82)
   answerEl.classList.add('hidden');
   const r = await post('/api/home/say', { text });
   askSend.disabled = false;
   answerEl.textContent = r.message || '';
   answerEl.classList.toggle('hidden', !r.message);
   answerEl.classList.toggle('failed', !r.ok);
-  if (r.ok) Neon.takeSent(askText, typed);   // the next question typed meanwhile stays (2026-12-26, the last-10 review's #82)
+  sent(r.ok);
 }
 
 askSend.addEventListener('click', sendAsk);

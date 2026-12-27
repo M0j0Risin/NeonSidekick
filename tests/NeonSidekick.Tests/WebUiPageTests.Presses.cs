@@ -34,8 +34,8 @@ public sealed partial class WebUiPageTests
     }
 
     /// <summary>A pointer's press on <paramref name="element"/> with nothing after it: the caller lifts it, or takes it off.</summary>
-    private static Task PointerAsync(HeadlessPage page, string element, string type, int button = 0) =>
-        page.EvalAsync(element + ".dispatchEvent(new PointerEvent('" + type + "', { bubbles: " + (type == "pointerleave" ? "false" : "true") + ", button: " + button.ToString(System.Globalization.CultureInfo.InvariantCulture) + ", clientX: 5, clientY: 5 }))");
+    private static Task PointerAsync(HeadlessPage page, string element, string type, int button = 0, bool ctrl = false) =>
+        page.EvalAsync(element + ".dispatchEvent(new PointerEvent('" + type + "', { bubbles: " + (type == "pointerleave" ? "false" : "true") + ", button: " + button.ToString(System.Globalization.CultureInfo.InvariantCulture) + ", ctrlKey: " + (ctrl ? "true" : "false") + ", clientX: 5, clientY: 5 }))");
 
     [WindowsFact]
     public async Task Home_AnOpenSheet_KeepsItsButtons_OverTheSameRead_AndTheKeyboardOverANewOne()   // #54
@@ -86,6 +86,145 @@ public sealed partial class WebUiPageTests
         Assert.Equal(["entity:light.desk"], home.Taps);
         Assert.Equal(0, Volatile.Read(ref home.SheetReads));   // no long-press fired behind it
         Assert.True(reads > 0);
+    }
+
+    [WindowsFact]
+    public async Task ACtrlClickWhoseLiftNeverComes_StopsNoDrawing()   // 2026-12-27, the last-10 review's #21: a Mac's context menu takes it
+    {
+        var home = new Home();
+        if (await HomePageAsync(home) is not { } page)
+        {
+            return;
+        }
+
+        await PointerAsync(page, DeskTile, "pointerdown", ctrl: true);
+        home.DeskValue = "80%";
+        await page.EvalAsync("poller.now()");
+        await page.WaitAsync(DeskTile + ".querySelector('.value') !== null && " + DeskTile + ".querySelector('.value').textContent === '80%'", "drawn");
+        if (await ShoppingPageAsync() is null)
+        {
+            return;
+        }
+
+        await PointerAsync(page, "document.querySelector('.shop-item')", "pointerdown", ctrl: true);
+        Assert.False((await page.EvalAsync("held()")).GetBoolean());
+    }
+
+    /// <summary>A sheet opened on a slow or failing link shows nothing of the one before, and says why it stays empty (2026-12-27, the last-10 review's #13).</summary>
+    [WindowsFact]
+    public async Task Home_ASheetNotReadYet_HoldsNoOtherDevicesButtons()
+    {
+        var home = new Home { DeskEntity = "lock.den_door" };
+        if (await HomePageAsync(home) is not { } page)
+        {
+            return;
+        }
+
+        const string Stands = "document.getElementById('sheet-title').textContent + '|' + document.querySelectorAll('#sheet-body button').length";
+        const string Note = "document.getElementById('sheet-note').textContent";
+        await OpenDeskAsync(page);
+        await page.EvalAsync("document.getElementById('sheet-close').click()");
+        await page.WaitAsync("openSheet === null", "closed");
+        await page.EvalAsync("window.__hold = '/api/home/sheet'; document.querySelectorAll('.tile')[1].querySelector('.more').click(); 0");
+        await page.WaitAsync("openSheet !== null && window.__held.length === 1", "another's sheet");
+        Assert.Equal("|0", await page.TextAsync(Stands));
+        await page.EvalAsync("window.__held.shift().cut(); 0");
+        await page.WaitAsync(Note + " === " + JsonSerializer.Serialize(WebUiText.HomeSheetNotRead), "the failure said", show: Note);
+        await page.EvalAsync("window.__hold = null; for (const h of window.__held.splice(0)) h.go(); 0");
+        await page.WaitAsync(SheetAction + " !== null && " + Note + " === ''", "read, and the sentence gone");
+
+        // A question answered: its Yes is gone with it, not only once the next read lands; the keyboard is on ✕.
+        await page.EvalAsync(SheetAction + ".click()");
+        await page.WaitAsync("document.getElementById('sheet-title').textContent === 'Unlock Door?'", "the question");
+        await page.EvalAsync("window.__hold = '/api/home/sheet'; document.querySelector('#sheet-body .choices button').click(); 0");
+        Assert.Equal("|0 sheet-close", await page.TextAsync(Stands + " + ' ' + document.activeElement.id"));
+        await page.EvalAsync("window.__hold = null; for (const h of window.__held.splice(0)) h.go(); 0");
+        await page.WaitAsync(SheetAction + " !== null", "the sheet again");
+    }
+
+    [WindowsFact]
+    public async Task Home_ASlowRead_OlderThanTheOneDrawn_IsDropped_AndTheTimerWaitsForIt()   // 2026-12-27, the last-10 review's #25
+    {
+        var home = new Home();
+        if (await HomePageAsync(home) is not { } page)
+        {
+            return;
+        }
+
+        const string Title = "document.getElementById('sheet-title').textContent";
+        await OpenDeskAsync(page);
+        await page.EvalAsync("window.__hold = '/api/home/sheet'; 0");
+        await page.WaitAsync("window.__held.length === 1", "the timer's read");
+        await Task.Delay(2300);
+        Assert.Equal(1, (await page.EvalAsync("window.__held.length")).GetInt32());   // two ticks went by it
+
+        await page.EvalAsync("readSheet(openSheet.ref); window.__hold = null; 0");   // a tap's own read never waits
+        home.DeskState = "on";
+        await page.EvalAsync("clearInterval(openSheet.timer); window.__held[1].go(); 0");
+        await page.WaitAsync(Title + " === 'Desk · on'", "the newer one");
+        home.DeskState = "off";
+        int reads = Volatile.Read(ref home.SheetReads);
+        await page.EvalAsync("window.__held[0].go(); 0");
+        await WaitForAsync(() => Volatile.Read(ref home.SheetReads) > reads);
+        await Task.Delay(200);
+        Assert.Equal("Desk · on", await page.TextAsync(Title));
+    }
+
+    [WindowsFact]
+    public async Task Home_ARoomDrawnAgain_KeepsTheKeyboardOnItsControl()   // 2026-12-27, the last-10 review's #18
+    {
+        var home = new Home { Rooms = TestRooms() };
+        if (await HomePageAsync(home) is not { } page)
+        {
+            return;
+        }
+
+        const string Controls = "[...document.querySelectorAll('.room-box[data-key=\"den\"] :is(summary, button)')]";
+        await page.EvalAsync("document.getElementById('rooms').open = true");   // folded, nothing in it takes the keyboard
+        int count = (await page.EvalAsync(Controls + ".length")).GetInt32();
+        Assert.Equal(9, count);   // the fold, All lights, the lamp's two, the door's two, the thermostat's ›, the scene, the header's switch
+        for (int i = 0; i < count; i++)
+        {
+            string at = Controls + "[" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]";
+            await page.EvalAsync("window.__was = " + at + "; window.__was.focus()");
+            home.Rooms = TestRooms(i % 2 == 0 ? "2 of 2 on" : "1 of 2 on");
+            await page.EvalAsync("poller.now()");
+            await page.WaitAsync("!window.__was.isConnected", "Den drawn again");
+            Assert.True((await page.EvalAsync("document.activeElement === " + at)).GetBoolean(), at);
+        }
+
+        // A light that stands in its zone's box too: the keyboard stays in the box it is in.
+        var rooms = TestRooms();
+        home.Rooms = [.. rooms, rooms[0] with { Key = "zone", Name = "Zone" }];
+        const string Zone = "document.querySelector('.room-box[data-key=\"zone\"]')";
+        await page.WaitAsync(Zone + " !== null", "the zone");
+        await page.EvalAsync(Zone + ".querySelector('details').open = true; window.__was = " + Zone + ".querySelector('.room-more'); window.__was.focus()");
+        rooms = TestRooms("2 of 2 on");
+        home.Rooms = [.. rooms, rooms[0] with { Key = "zone", Name = "Zone" }];
+        await page.WaitAsync("!window.__was.isConnected", "both drawn again");
+        Assert.True((await page.EvalAsync("document.activeElement === " + Zone + ".querySelector('.room-more')")).GetBoolean());
+    }
+
+    [WindowsFact]
+    public async Task Shopping_ALineTicked_KeepsTheKeyboard()   // 2026-12-27, the last-10 review's #19
+    {
+        if (await ShoppingPageAsync() is not { } page)
+        {
+            return;
+        }
+
+        const string On = "document.activeElement.className + ' ' + (document.activeElement.closest('.shop-row') || document.body).querySelector('.name')?.textContent";
+        await page.EvalAsync("window.__was = document.querySelectorAll('.shop-item')[1]; window.__was.focus()");
+        _backend.List = _backend.List with { Groups = [new WebShopGroup("Unplaced", [ShopLine(7, "Milk", 2)])], Ticked = [ShopLine(8, "Eggs", ticked: true)] };
+        await page.EvalAsync("poller.now()");
+        await page.WaitAsync("!window.__was.isConnected", "drawn again");
+        Assert.Equal("shop-item checked Eggs", await page.TextAsync(On));
+
+        await page.EvalAsync("window.__was = document.querySelector('.shop-more'); window.__was.focus()");
+        _backend.List = _backend.List with { Groups = [new WebShopGroup("Unplaced", [ShopLine(6, "Tea"), ShopLine(7, "Milk", 2)])] };
+        await page.EvalAsync("poller.now()");
+        await page.WaitAsync("!window.__was.isConnected", "another line above it");
+        Assert.Equal("shop-more Milk ×2", await page.TextAsync(On));
     }
 
     [WindowsFact]
@@ -148,6 +287,16 @@ public sealed partial class WebUiPageTests
 
         await page.EvalAsync(HoldFetch);
         await SendAsync("add-text", "add-go", "/api/shopping/add", "eggs", "eggs milk", "milk");
+
+        // Another item that only starts as the one sent did (2026-12-27, the last-10 review's #20).
+        await SetInputAsync(page, "add-text", "milk");
+        await page.EvalAsync("window.__held.length = 0; window.__hold = '/api/shopping/add'; document.getElementById('add-go').click(); 0");
+        await page.WaitAsync("window.__held.length === 1", "the post");
+        await SetInputAsync(page, "add-text", "");
+        await SetInputAsync(page, "add-text", "milkshake");
+        await page.EvalAsync("window.__hold = null; window.__held[0].go(); 0");
+        await page.WaitAsync("!adding", "answered");
+        Assert.Equal("milkshake", await page.TextAsync("document.getElementById('add-text').value"));
     }
 
     [WindowsFact]
@@ -212,6 +361,7 @@ public sealed partial class WebUiPageTests
             await Task.Delay(700);
             Assert.True((await page.EvalAsync(Shut)).GetBoolean());
             await PointerAsync(page, row, "pointerdown", button: 2);
+            await PointerAsync(page, row, "pointerdown", ctrl: true);   // a Mac's other button (2026-12-27, the last-10 review's #21)
             await Task.Delay(700);
             Assert.True((await page.EvalAsync(Shut)).GetBoolean());
             await PointerAsync(page, row, "pointerdown");   // held where it is: still the long-press

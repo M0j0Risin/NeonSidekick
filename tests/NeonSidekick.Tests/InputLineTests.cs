@@ -888,6 +888,62 @@ public class InputLineTests : IDisposable
         Assert.Equal("second?", await SubmitAsync());
     }
 
+    /// <summary>
+    /// The draft typed before a recalled line was changed is still there (2026-12-27, the last-10 review's #10): Down from the change goes on to it,
+    /// Up brings the change back, and Esc on a recalled line loses neither.
+    /// </summary>
+    [Fact]
+    public async Task ARecalledLineEdited_LeavesTheDraftBeforeIt_ADownAway()
+    {
+        _line.Remember("first");
+        _line.Remember("second");
+        Type("draft");
+        Push(Keys.Up);
+        Type("!");
+        Push(Keys.Down);                                   // "draft"
+        Type("ed");
+        Push(Keys.Up, Keys.Up, Keys.Up);                   // "second!", "second", "first"
+        Push(Keys.Down, Keys.Down, Keys.Down, Keys.Down);  // "second", "second!", "drafted", (stays)
+        Push(Keys.Enter);
+        Assert.Equal("drafted", await SubmitAsync());
+
+        Type("again");
+        Push(Keys.Up);                                     // "drafted"
+        Type("?");
+        Push(Keys.Down, Keys.Up, Keys.Enter);
+        Assert.Equal("drafted?", await SubmitAsync());     // the change, back over the draft
+        Push(Keys.Down, Keys.Enter);                       // sent: nothing of that walk is left
+        Type("new");
+        Push(Keys.Down, Keys.Enter);
+        Assert.Equal("new", await SubmitAsync());
+    }
+
+    [Fact]
+    public async Task EscOnARecalledLine_LeavesTheDraftBeforeIt_ADownAway()
+    {
+        _line.Remember("old");
+        Type("draft");
+        Push(Keys.Up, Keys.Escape, Keys.Down, Keys.Enter);
+        Assert.Equal("draft", await SubmitAsync());
+
+        // Up is always the line just cleared, a changed one set aside or not; those are a Down away.
+        Type("mine");
+        Push(Keys.Up);
+        Type("!");
+        Push(Keys.Down, Keys.Escape, Keys.Up, Keys.Enter);
+        Assert.Equal("mine", await SubmitAsync());
+        Type("mine");
+        Push(Keys.Up);
+        Type("?");
+        Push(Keys.Down, Keys.Escape, Keys.Down, Keys.Enter);
+        Assert.Equal("mine?", await SubmitAsync());
+
+        // Past the blank left by the Esc, from the history too.
+        Type("another");
+        Push(Keys.Up, Keys.Escape, Keys.Up, Keys.Down, Keys.Down, Keys.Enter);
+        Assert.Equal("another", await SubmitAsync());
+    }
+
     [Fact]
     public async Task ALineRememberedMidRead_TheWalkStillSetsTheDraftAside()
     {

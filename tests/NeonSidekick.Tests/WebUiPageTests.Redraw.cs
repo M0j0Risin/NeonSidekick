@@ -365,6 +365,18 @@ public sealed partial class WebUiPageTests
     }
 
     [WindowsFact]
+    public async Task ARoundThatThrows_CostsThatRoundAlone()   // 2026-12-27, the last-10 review's #6
+    {
+        if (await BoxPageAsync() is not { } page)
+        {
+            return;
+        }
+
+        await page.EvalAsync("window.__rounds = 0; Neon.poll(async () => { window.__rounds++; if (window.__rounds === 1) throw new Error('a drawing that failed'); }, 50); 0");
+        await page.WaitAsync("window.__rounds >= 3", "read again after it", show: "String(window.__rounds)");
+    }
+
+    [WindowsFact]
     public async Task ATapDuringARead_DropsThatRead_AndAsksAgainAtOnce()   // #80
     {
         if (await BoxPageAsync() is not { } page)

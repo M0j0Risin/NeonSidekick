@@ -1231,19 +1231,22 @@ internal sealed partial class ChatScreen
 
     // ── The page's messages ───────────────────────────────────────────────
 
-    /// <summary>The next message from the page as the idle line sends it: its text alone, never through the PC's paste store.</summary>
-    private SubmittedLine? TakeWebLine()
+    /// <summary>
+    /// The next message from the page as the idle line sends it: its text alone, never through the PC's paste store. With <paramref name="named"/> the
+    /// next of those alone (<see cref="QueueWaitingWebLines"/>).
+    /// </summary>
+    private SubmittedLine? TakeWebLine(IReadOnlySet<long>? named = null)
     {
         // A hold after a cancel (Queue cancel mode hold) keeps the lines that waited behind the reply, never one sent since: the page's next
         // message goes as the PC's typed one does (2026-10-17, the user's question); the session sets the held ones apart.
-        if (!_webUi.TryTakeLine(out var line))
+        if (!_webUi.TryTakeLine(out var line, named))
         {
             return null;
         }
 
         var built = WebLine(line) with { WebKey = line.Key, WebProfile = line.Profile, WebEpoch = line.Epoch };
         // The phone's pictures and PDFs (2026-11-16, plan lucid-roaming-lantern #39): saved and attached as the line goes; nothing left, the next line.
-        return line.Attachments is { Count: > 0 } attachments ? PhoneLine(built, attachments, line.Page) ?? TakeWebLine() : built;
+        return line.Attachments is { Count: > 0 } attachments ? PhoneLine(built, attachments, line.Page) ?? TakeWebLine(named) : built;
     }
 
     /// <summary>A page's waiting line as the idle line would send it, its uploads aside.</summary>

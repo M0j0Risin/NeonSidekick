@@ -1720,9 +1720,12 @@ public static class WebUiText
     public static string RoomLightsOn(int on, int total) =>
         on.ToString(CultureInfo.InvariantCulture) + " of " + total.ToString(CultureInfo.InvariantCulture) + " on";
 
+    /// <summary>In a Home sheet whose first read failed (2026-12-27, the last-10 review's #13): it stands empty until one lands.</summary>
+    public const string HomeSheetNotRead = "Couldn't read this. Trying again…";
+
     /// <summary>The Home tab's own words.</summary>
     public static readonly WebHomeWords HomeWords = new(
-        HomeControlsOff, "Rooms", "Scenes", "All lights", "Actions", "Ask the house", "Ask", "Now playing", "The PC", "Model", "Yes", "No", CloseChoice, "loading", "busy", "window", "down", "up", "↻ Refresh", "Fetching…");
+        HomeControlsOff, "Rooms", "Scenes", "All lights", "Actions", "Ask the house", "Ask", "Now playing", "The PC", "Model", "Yes", "No", CloseChoice, "loading", "busy", "window", "down", "up", "↻ Refresh", "Fetching…", HomeSheetNotRead);
 
     /// <summary>A home action from the page, flashed on the PC's hint row: the device and the service.</summary>
     public static string HomeFlash(string name, string service) => Glyph + name + ": " + service.Replace('_', ' ');

@@ -510,7 +510,8 @@ public sealed record WebHomeWords(
     string Down,
     string Up,
     string CameraRefresh,
-    string CameraFetching);
+    string CameraFetching,
+    string SheetNotRead);
 
 /// <summary>
 /// A tile's sheet: a room's devices (its first row the room's all on and all off), or one device; the title and the state under it; and

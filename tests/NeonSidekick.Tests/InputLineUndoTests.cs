@@ -191,6 +191,25 @@ public sealed class InputLineUndoTests : IDisposable
         Assert.Equal("old", await SubmitAsync(line));
     }
 
+    /// <summary>Each draft set aside keeps an undo of its own (2026-12-27, the last-10 review's #10); one with none gets nobody else's.</summary>
+    [Fact]
+    public async Task AnEditedRecalledLine_AndTheDraftBeforeIt_KeepAnUndoEach()
+    {
+        var (line, keys, _) = PaneLine();
+        line.Remember("old");
+        keys.Push(Chars("draft one")).Push(Keys.Up).Push(Chars(" more")).Push(Keys.Down, Undo).Push(Keys.Enter);
+        Assert.Equal("draft", await SubmitAsync(line));
+
+        line.Remember("old");
+        keys.Push(Chars("mine")).Push(Keys.Up).Push(Chars(" more")).Push(Keys.Down, Keys.Up, Undo).Push(Keys.Enter);
+        Assert.Equal("old", await SubmitAsync(line));
+
+        line.Chat.Load("");
+        line.Remember("old");
+        keys.Push(Keys.Up).Push(Chars(" more")).Push(Keys.Up, Keys.Down, Keys.Down, Undo).Push(Keys.Enter);
+        Assert.Equal("old", await SubmitAsync(line));   // nothing but the blank it was recalled over: it stays, its undo too
+    }
+
     [Fact]
     public async Task AMaskedField_HasNoUndo()
     {

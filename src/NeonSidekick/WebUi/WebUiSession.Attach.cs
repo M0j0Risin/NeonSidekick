@@ -22,7 +22,7 @@ public sealed partial class WebUiSession
     /// <summary>How long an unsent upload is held.</summary>
     public static readonly TimeSpan HeldFor = TimeSpan.FromMinutes(15);
 
-    // Under _linesGate: the uploads held, oldest first, and the epoch a profile switch bumps.
+    // Under _linesGate: the uploads held, each page's in its chips' order, and the epoch a profile switch bumps.
     private readonly List<WebHeldAttachment> _held = [];
     private long _heldEpoch;
 
@@ -160,7 +160,8 @@ public sealed partial class WebUiSession
     /// Uploads handed back with a line (withdrawn, dropped, taken off the Queue tab): held again under their own page, each with a fresh
     /// <see cref="HeldFor"/>, their saved path kept; past the caps the oldest of the pages handed back go (2026-11-16, the review's #46: another
     /// page's uploads are never let go for them), which the page is told. One held before a profile switch is dropped (#5). The pages touched get
-    /// their rows.
+    /// their rows. They stand ahead of what the page holds, as their text is put above its box's (2026-12-27, the last-10 review's #9: several lines come
+    /// back newest first, and their photos read backwards), so the oldest is told by the line it went with: one never sent, then the first message's.
     /// </summary>
     public void Rehold(IReadOnlyList<WebHeldAttachment>? attachments)
     {
@@ -174,31 +175,28 @@ public sealed partial class WebUiSession
         long expires = Later();
         lock (_linesGate)
         {
-            foreach (var attachment in attachments)
+            var back = attachments.Where(a => a.Epoch == _heldEpoch).Select(a => a with { Expires = expires }).ToList();   // none held under the last profile
+            _held.RemoveAll(h => back.Exists(a => a.Id == h.Id));
+            foreach (var line in back.GroupBy(a => a.Page))
             {
-                if (attachment.Epoch != _heldEpoch)
-                {
-                    continue;   // held under the last profile
-                }
-
-                _held.RemoveAll(h => h.Id == attachment.Id);
-                _held.Add(attachment with { Expires = expires });
-                pages.Add(attachment.Page);
+                int first = _held.FindIndex(h => h.Page == line.Key);
+                _held.InsertRange(first < 0 ? _held.Count : first, line);
+                pages.Add(line.Key);
             }
 
             foreach (string page in pages)
             {
                 while (_held.Count(h => h.Page == page) > MaxHeldPerPage)
                 {
-                    _held.RemoveAt(_held.FindIndex(h => h.Page == page));
+                    _held.Remove(_held.Where(h => h.Page == page).MinBy(h => h.Line)!);
                     trimmedPages.Add(page);
                 }
             }
 
-            while (HeldBytesLocked() > MaxHeldBytes && _held.FindIndex(h => pages.Contains(h.Page)) is var at and >= 0)
+            while (HeldBytesLocked() > MaxHeldBytes && _held.Where(h => pages.Contains(h.Page)).MinBy(h => h.Line) is { } oldest)
             {
-                trimmedPages.Add(_held[at].Page);
-                _held.RemoveAt(at);
+                trimmedPages.Add(oldest.Page);
+                _held.Remove(oldest);
             }
         }
 

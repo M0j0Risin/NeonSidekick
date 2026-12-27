@@ -26,6 +26,9 @@ public sealed record WebHeldAttachment(string Id, WebAttachKind Kind, byte[] Byt
     /// </summary>
     public long Epoch { get; init; }
 
+    /// <summary>The key of the line it was last sent with (2026-12-27, the last-10 review's #9), 0 for one never sent: what a cap lets go first is the lowest.</summary>
+    public long Line { get; init; }
+
     /// <summary>The full path it was saved as under the <c>pasted</c> folder; null until then, or when the save failed.</summary>
     public string? Saved { get; init; }
 

@@ -1040,7 +1040,8 @@ function privateSeen(id) {
     try {
       msgHistory.lines = [];
       msgHistory.cleared = [];
-      msgHistory.saved = '';
+      msgHistory.newer = [];
+      msgHistory.older = [];
       historyReset();
       if (manage()) manage().lines();   // an open History tab shows none of them (the last-10 review's #21)
     } catch { /* not built yet */ }
@@ -1387,29 +1388,32 @@ const openDetails = new Set();
 const questionDrafts = new Map();
 // A text choice's open box as the user left it (2026-12-26, the last-10 review's #35), by ask id: the choice and the words (textAnswer).
 const answerDrafts = new Map();
+// What is typed in a pick card's filter (2026-12-27, the last-10 review's #27), by ask id (pickList).
+const pickFilters = new Map();
+
+// A card's control across the rebuilds: its ask and its place in the card (2026-12-27, the last-10 review's #27: the keyboard left ask_user's form in the
+// middle of a word whenever another question came).
+function askKey(control) {
+  const card = control.closest('.ask');
+  return card ? card.dataset.ask + ':' + [...card.querySelectorAll('button, input, textarea, summary, a')].indexOf(control) : null;
+}
 
 function renderAsks(list) {
   asks = list || [];
-  const typing = asksEl.contains(document.activeElement) && document.activeElement.dataset.answer ? document.activeElement : null;
-  const caret = typing && [typing.dataset.answer, typing.selectionStart, typing.selectionEnd];
-  asksEl.replaceChildren();
-  for (const ask of asks) asksEl.appendChild(askCard(ask));
-  const again = caret && [...asksEl.querySelectorAll('textarea')].find(t => t.dataset.answer === caret[0]);
-  if (again) {
-    again.focus({ preventScroll: true });
-    again.setSelectionRange(caret[1], caret[2]);
-  }
+  Neon.keepFocus(asksEl, () => asksEl.replaceChildren(...asks.map(askCard)), null, askKey);
   stopBotViews(new Set(asks.filter(a => a.live).map(a => a.id)));
   const live = new Set(asks.map(a => a.id));
   for (const id of [...openDetails]) if (!live.has(id)) openDetails.delete(id);
   for (const id of [...questionDrafts.keys()]) if (!live.has(id)) questionDrafts.delete(id);
   for (const id of [...answerDrafts.keys()]) if (!live.has(id)) answerDrafts.delete(id);
+  for (const id of [...pickFilters.keys()]) if (!live.has(id)) pickFilters.delete(id);
   if (asks.length > lastAskCount) {
     // One footer panel at a time (later on 2026-10-15): the question the PC waits on closes the drawer. Under the overlay the drawer goes at
     // once (it can't be seen) and its entry is stepped over when the overlay closes, so the picture isn't pulled away.
     if (drawerOpen) { if (shown) hideDrawer(); else closeDrawer(); }
     if (manageOpen()) { if (shown) manage().hide(false); else manage().close(false); }
     if (favoritesOpen()) { if (shown) hideFavorites(); else closeFavorites(); }   // it lies over the question (the last-10 review's #14)
+    if (usageOpen()) { if (shown) hideUsage(); else closeUsage(); }   // the two pushed the question off a phone's top (2026-12-27, the last-10 review's #23)
     if (navigator.vibrate) {
       try { navigator.vibrate(200); } catch { /* not allowed */ }
     }
@@ -1431,6 +1435,7 @@ async function answer(card, body) {
 
 function askCard(ask) {
   const card = el('section', 'ask');
+  card.dataset.ask = ask.id;
   card.appendChild(el('h2', null, ask.title));
   if (ask.body) card.appendChild(el('p', 'text', ask.body));
   if (ask.lines && ask.lines.length) card.appendChild(el('pre', null, ask.lines.join('\n')));
@@ -1726,10 +1731,13 @@ function pickList(card, ask) {
     list.appendChild(b);
     rows.push({ b, text: (item.label + ' ' + (item.note || '')).toLowerCase() });
   }
-  filter.addEventListener('input', () => {
+  function narrow() {
     const q = filter.value.trim().toLowerCase();
     for (const r of rows) r.b.classList.toggle('hidden', q.length > 0 && !r.text.includes(q));
-  });
+  }
+  filter.addEventListener('input', () => { pickFilters.set(ask.id, filter.value); narrow(); });
+  filter.value = pickFilters.get(ask.id) || '';
+  narrow();
   if (ask.items.length > 8) box.appendChild(filter);
   box.appendChild(list);
   requestAnimationFrame(() => { const c = list.querySelector('.current'); if (c) c.scrollIntoView({ block: 'center' }); });
@@ -1743,7 +1751,6 @@ function textAnswer(card, ask, choice) {
   answerDrafts.set(ask.id, kept);
   const box = el('textarea');
   box.placeholder = choice.label;
-  box.dataset.answer = ask.id;
   box.value = kept.text;
   box.addEventListener('input', () => { kept.text = box.value; });
   const go = el('button', 'primary', choice.label);
@@ -2288,6 +2295,7 @@ if ('ResizeObserver' in window) {
 // their border, so the border goes on top of scrollHeight, which leaves it out; the box scrolls only past its cap, and the ✕ keeps clear of
 // the scrollbar then.
 function grow() {
+  Neon.boxChanged(draft);   // a message on its way: is it still the box's? (2026-12-27, the last-10 review's #20)
   ghostTurn();
   draft.style.height = 'auto';
   const border = draft.offsetHeight - draft.clientHeight;
@@ -2355,14 +2363,15 @@ async function sendText(text, opts) {
   if (!text.trim() && !attaching) return;
   if (speakOn()) unlockPlayback();   // before any await: the reply plays from this gesture's unlock (2026-11-13)
   sendBtn.disabled = true;
+  const sent = fromDraft ? Neon.sending(draft, text) : () => false;   // what was typed meanwhile stays (2026-12-26, the last-10 review's #40)
+  const stretch = privateEnds;
   let attachments;
   let leftOut = false;
   if (attaching) {
-    const stretch = privateEnds;
     leftOut = await settleUploads();   // every chip landed or failed first
-    if (stretch !== privateEnds) { sendBtn.disabled = false; return; }   // written in a private conversation that is over
+    if (stretch !== privateEnds) { sent(false); sendBtn.disabled = false; return; }   // written in a private conversation that is over
     attachments = heldIds();
-    if (!text.trim() && attachments.length === 0) { sendBtn.disabled = false; return; }
+    if (!text.trim() && attachments.length === 0) { sent(false); sendBtn.disabled = false; return; }
   }
   // A retry is the same text with the same chips (the review's #6: new chips after a failed post are a new message, not a retry the app drops).
   const sending = text + '\u0001' + (attachments || []).join(',');
@@ -2372,8 +2381,11 @@ async function sendText(text, opts) {
   if (r.ok) {
     if (attachments && attachments.length) { chips = chips.filter(c => !attachments.includes(c.id)); drawChips(); }
     if (speakOn()) { sentSpoken = Date.now(); holdWake(); }
-    if (fromDraft) Neon.takeSent(draft, text);   // what was typed meanwhile stays (2026-12-26, the last-10 review's #40)
-    remembered(text);   // the app has it in the history now; the page's copy at once
+    const taken = sent(true);
+    // The app has it in the history now; the page's copy at once. Not one sent from a private conversation that ended meanwhile (2026-12-27, the
+    // last-10 review's #5): the app forgot it, and ↑ would bring it back.
+    if (stretch === privateEnds) remembered(text);
+    if (fromDraft) dropDrafts(text, taken);
     pendingIds.delete(sending);
     if (fromDraft) {
       hideList();
@@ -2386,8 +2398,11 @@ async function sendText(text, opts) {
     else if (r.json && r.json.open && manage() && manage().has(r.json.open)) manage().open(r.json.open);   // bare /prompts, /queue, /sessions
     return;
   }
-  // A refused command (later on 2026-10-14): the app's reason, and what it offers instead.
+  sent(false);
+  // A refused command (later on 2026-10-14): the app's reason, and what it offers instead. The reason alone once its private conversation is over:
+  // the buttons hold its words (2026-12-27, the last-10 review's #5).
   const actions = [];
+  if (stretch !== privateEnds) { say(r.message || 'That message did not go through.'); return; }
   if (r.use) actions.push({ label: words.useLine + ' ' + r.use, run: () => useInstead(r.use + ' ', text) });
   if (r.asText) actions.push({ label: words.sendAsMessage, run: () => sendText(text, { fromDraft: fromDraft, asText: true }) });
   sayWith(r.message || 'That message did not go through.', actions);
@@ -2444,6 +2459,7 @@ clearBtn.addEventListener('click', () => {
   draft.value = '';
   // To the walk's end, in this tab alone (2026-10-16), as ESC's draft at the PC: ↑ brings it back.
   if (before.trim() && !msgHistory.cleared.includes(before)) msgHistory.cleared.push(before);
+  msgHistory.newer.push(...msgHistory.older.splice(0));   // the older drafts would stand before it: a ↓ away now, as at the PC
   historyReset();
   saveDraft();
   grow();
@@ -3127,9 +3143,10 @@ document.addEventListener('keydown', ev => {
 });
 
 // The page away: a listen still listening ends. One already sent on its way, its transcription running at the PC, is a message all the same
-// (2026-12-26, the last-10 review's #27: a phone locked right after 🎤's second tap lost what was said).
+// (2026-12-26, the last-10 review's #27: a phone locked right after 🎤's second tap lost what was said). So is one the second tap ended before the app
+// had answered its start (2026-12-27, the last-10 review's #12); with the browser still asking for the microphone nothing was said yet.
 function dropListen() {
-  if (listen && listen.phase === 'listening') cancelListen(true);
+  if (listen && listen.phase === 'listening' && !(listen.finishWanted && listen.stream)) cancelListen(true);
 }
 
 // Hidden, the phone cuts the microphone: the listen ends. Shown again, the wake lock is asked for again if still wanted.
@@ -3693,8 +3710,11 @@ draft.addEventListener('input', () => {
 // box moving the caret first, as the PC's row does; a recalled line walks on until a key changes it. Read from the app as the box takes focus
 // and as a walk starts (a 304 keeps the lines held); a line sent here joins the page's copy at once. What the ✕ clears goes to the walk's end,
 // in this tab alone, as ESC's draft does at the PC: never sent, gone at a reload. With the completion list open its keys are the list's.
+// The drafts the walk sets aside stand in two stacks, newer and older than the box's, the nearest last (2026-12-27, the last-10 review's #10; one until
+// then, so a recalled line changed, or cleared, lost the draft typed before it): a recalled line changed since is a draft too, older than those it was
+// recalled over. ↑ goes older, then into the history; ↓ back. The same walk as the PC's (InputLine.Editor).
 
-const msgHistory = { lines: [], cleared: [], index: -1, saved: '', walking: false };
+const msgHistory = { lines: [], cleared: [], index: -1, newer: [], older: [], walking: false };
 
 function walkList() { return msgHistory.lines.concat(msgHistory.cleared); }
 
@@ -3731,6 +3751,24 @@ function remembered(text) {
   historyReset();
 }
 
+// The box's message went: the drafts behind it go too, as at the PC. With another text in the box by then they stay, all but the sent one.
+function dropDrafts(text, taken) {
+  for (const side of ['newer', 'older']) msgHistory[side] = taken ? [] : msgHistory[side].filter(t => t !== text);
+}
+
+// The box's draft set aside; of blank ones standing together only the last is kept.
+function setAside(drafts) {
+  const last = drafts[drafts.length - 1];
+  if (last !== undefined && !last.trim() && !draft.value.trim()) drafts.pop();
+  drafts.push(draft.value);
+}
+
+function bringBack(drafts) {
+  const text = drafts.pop() || '';
+  msgHistory.index = -1;   // at the bottom
+  recall(text);
+}
+
 function recall(text) {
   draft.value = text;   // no input event: the walk goes on
   hideList();           // and the dropdown stays shut, a list asked for just before included
@@ -3748,18 +3786,28 @@ function oneRow() {
 
 function walkStep(delta) {
   const list = walkList();
-  let at = msgHistory.index < 0 || msgHistory.index > list.length ? list.length : msgHistory.index;   // a list that shrank: clamped
-  if (delta < 0) {
+  const { newer, older } = msgHistory;
+  const at = msgHistory.index < 0 || msgHistory.index > list.length ? list.length : msgHistory.index;   // a list that shrank: clamped
+  const onDraft = at === list.length;
+  if (delta < 0 && onDraft && older.length) {
+    setAside(newer);
+    bringBack(older);
+  } else if (delta < 0) {
     if (at === 0) return;
-    if (at === list.length && !msgHistory.walking) msgHistory.saved = draft.value;   // walking, the draft is the one set aside already
-    at--;
-    recall(list[at]);
+    if (onDraft) setAside(newer);
+    msgHistory.index = at - 1;
+    recall(list[at - 1]);
+  } else if (at < list.length - 1) {
+    msgHistory.index = at + 1;
+    recall(list[at + 1]);
+  } else if (!onDraft) {
+    bringBack(newer);   // the draft the walk left from
   } else {
-    if (at >= list.length) return;
-    at++;
-    recall(at === list.length ? msgHistory.saved : list[at]);
+    while (newer.length && !newer[newer.length - 1].trim()) newer.pop();   // on to the draft set aside before this one, past the blank ones
+    if (!newer.length) return;
+    if (draft.value) setAside(older);
+    bringBack(newer);
   }
-  msgHistory.index = at;
   msgHistory.walking = true;
 }
 

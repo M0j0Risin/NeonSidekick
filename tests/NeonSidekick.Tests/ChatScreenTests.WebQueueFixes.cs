@@ -314,4 +314,227 @@ public partial class ChatScreenTests
 
         Assert.StartsWith(PasteBlocks.FileLabel(1, picture) + " what is this?", UserText(Assert.Single(_chat.Requests)));
     }
+
+    // ── The last-10 review of 2026-12-27 ──
+
+    /// <summary>Two bots, two turns: the first bot's reply runs <paramref name="under"/> as it begins, after <paramref name="before"/> earlier requests.</summary>
+    private void UnderTheFirstBot(int before, Action under)
+    {
+        BotChatFixture();
+        _chat.EnqueueText("Hello from Neon.");
+        _chat.EnqueueText("Hello from Ada.");
+        var earlier = _chat.BeforeUpdate;
+        _chat.BeforeUpdate = async (i, ct) =>
+        {
+            if (_chat.Requests.Count == before + 1 && i == 0)
+            {
+                under();
+            }
+            else if (_chat.Requests.Count <= before && earlier is not null)
+            {
+                await earlier(i, ct);
+            }
+        };
+    }
+
+    private string ToldTheBots(int before) =>
+        string.Join("\n", _chat.Requests.Skip(before).SelectMany(r => r).Select(m => m.Text));
+
+    private void EnqueueTyped(string text) => _running!.EnqueueForTests(new SubmittedLine(text, text, [], text));
+
+    /// <summary>
+    /// #11: a reply canceled with nothing waiting holds nothing, so what is typed under a later chat of bots reaches them; with a line held, that one
+    /// stays held and the new one still joins.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Hold_AfterACanceledReply_ABotChat_StillTakesWhatIsTypedUnderIt(bool waiting)
+    {
+        _webUiHost = _ => new RecordingHost();
+        _settings.Update(d => { d.TtsOutput = false; d.WebUi = true; d.WebUiReach = "local"; d.QueueCancelMode = "hold"; });
+        _chat.EnqueueText("One. ", "Two.");
+        _chat.BeforeUpdate = async (i, ct) =>
+        {
+            if (i == 1)
+            {
+                if (waiting)
+                {
+                    EnqueueTyped("waited behind the reply");
+                }
+
+                Assert.Equal(WebOutcome.Ok, Web.Stop(null).Outcome);
+                await Task.Delay(TimeSpan.FromSeconds(30), ct);
+            }
+        };
+        UnderTheFirstBot(before: 1, () => EnqueueTyped("what about anchovies"));
+        int left = -1;
+        StepsWhenIdle(
+            Line("hi"),
+            Line("/botchat --turns 2 the best pizza"),
+            i =>
+            {
+                left = _running!.QueuedCount;
+                PushLine(i, "/exit");
+            });
+
+        await RunAsync();
+
+        string told = ToldTheBots(1);
+        Assert.Contains("what about anchovies", told, StringComparison.Ordinal);
+        Assert.DoesNotContain("waited behind the reply", told, StringComparison.Ordinal);
+        Assert.Equal(waiting ? 1 : 0, left);
+    }
+
+    /// <summary>#22: a line of the PC's with a picture waits for the model, with what is behind it: the bots got its words alone and the picture was gone.</summary>
+    [Fact]
+    public async Task ABotChat_StopsAtAPicture_OfThePcs()
+    {
+        ManualQueueFixture();
+        UnderTheFirstBot(before: 0, () =>
+        {
+            EnqueueTyped("before the picture");
+            _running!.EnqueueForTests(new SubmittedLine("what is this", "what is this", [new Files.ImageAttachment("a.png", [1, 2, 3], Files.ImageFile.Png, 1, 1)], "what is this"));
+            EnqueueTyped("behind the picture");
+        });
+        int left = -1;
+        StepsWhenIdle(
+            Line("/botchat --turns 2 the best pizza"),
+            i =>
+            {
+                left = _running!.QueuedCount;
+                PushLine(i, "/exit");
+            });
+
+        await RunAsync();
+
+        string told = ToldTheBots(0);
+        Assert.Contains("before the picture", told, StringComparison.Ordinal);
+        Assert.DoesNotContain("what is this", told, StringComparison.Ordinal);
+        Assert.DoesNotContain("behind the picture", told, StringComparison.Ordinal);
+        Assert.Equal(2, left);
+    }
+
+    /// <summary>One sent before the chat of bots began was never theirs (the fixes' own review): it waits by itself, what is typed to them goes past it.</summary>
+    [Fact]
+    public async Task ABotChat_GoesPastAPicture_QueuedBeforeIt()
+    {
+        _webUiHost = _ => new RecordingHost();
+        _settings.Update(d => { d.TtsOutput = false; d.WebUi = true; d.WebUiReach = "local"; });
+        _chat.EnqueueText("One. ", "Two.");
+        _chat.BeforeUpdate = (i, _) =>
+        {
+            if (i == 1)
+            {
+                _running!.EnqueueForTests(new SubmittedLine("what is this", "what is this", [new Files.ImageAttachment("a.png", [1, 2, 3], Files.ImageFile.Png, 1, 1)], "what is this"));
+                _running!.PendForTests(new SubmittedLine("/botchat --turns 2 the best pizza", "/botchat --turns 2 the best pizza", [], "/botchat --turns 2 the best pizza"));
+            }
+
+            return Task.CompletedTask;
+        };
+        UnderTheFirstBot(before: 1, () =>
+        {
+            EnqueueTyped("what about anchovies");
+            SendFromPage("and olives");
+        });
+        StepsWhenIdle(Line("hi"), Line("/exit"));
+
+        await RunAsync();
+
+        int model = _chat.Requests.ToList().FindIndex(r => r[^1].Text.Contains("what is this", StringComparison.Ordinal));
+        string told = string.Join("\n", _chat.Requests.Skip(1).Take(model - 1).SelectMany(r => r).Select(m => m.Text));
+        Assert.Contains("what about anchovies", told, StringComparison.Ordinal);
+        Assert.Contains("and olives", told, StringComparison.Ordinal);
+        Assert.DoesNotContain("what is this", told, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// #28: under manual a page's message that waited behind the reply before a chat of bots joins the PC's queue, as at the idle line; one sent during
+    /// the chat reaches the bots, and a command waits where it was.
+    /// </summary>
+    [Fact]
+    public async Task Manual_ABotChat_RightAfterAReply_LeavesThePagesMessagesForTheModel()
+    {
+        ManualQueueFixture();
+        _settings.Update(d => { d.WebUiCommands = true; d.MemoryMode = "read-write"; });
+        _chat.EnqueueText("One. ", "Two.");
+        _chat.BeforeUpdate = (i, _) =>
+        {
+            if (i == 1)
+            {
+                SendFromPage("/memory read-only");
+                SendFromPage("summarize the report");
+                _running!.PendForTests(new SubmittedLine("/botchat --turns 2 the best pizza", "/botchat --turns 2 the best pizza", [], "/botchat --turns 2 the best pizza"));
+            }
+
+            return Task.CompletedTask;
+        };
+        UnderTheFirstBot(before: 1, () => SendFromPage("more cheese please"));
+        IReadOnlyList<WebQueuePcLine>? left = null;
+        StepsWhenIdle(
+            Line("hi"),
+            Line("/queue send"),
+            i =>
+            {
+                left = Web.Queue()!.Pc;
+                PushLine(i, "/exit");
+            });
+
+        await RunAsync();
+
+        string told = ToldTheBots(1);
+        Assert.Contains("more cheese please", told, StringComparison.Ordinal);
+        Assert.DoesNotContain("summarize the report", told, StringComparison.Ordinal);
+        Assert.Equal(("summarize the report", true), (Assert.Single(left!).Label, left![0].FromPage));
+        Assert.Equal("read-only", _settings.Current.MemoryMode);
+    }
+
+    /// <summary>#4: a phone still listening as its private conversation ends is canceled; what it heard was sent into the next, saved one.</summary>
+    [Fact]
+    public async Task APrivateEnd_CancelsAPhonesListen()
+    {
+        WebVoiceOn();
+        _recognizer.Text = "a private word";
+        _chat.EnqueueText("Heard you.");
+        WebEventHub.Subscription? stream = null;
+        WebReply finished = default;
+        StepsWhenIdle(
+            Line("/private"),
+            i =>
+            {
+                Assert.True(SpinWait.SpinUntil(() => Web.Snapshot().State.VoiceListen == "", TimeSpan.FromSeconds(20)), "the voice models never got ready");
+                _vad.EndAfterBuffers = int.MaxValue;
+                stream = Web.Events.Subscribe(PhonePage, PhoneLoad);
+                Assert.Equal(WebOutcome.Ok, Web.Voice!.Start(new WebVoiceStart { Page = PhonePage, Listen = PhoneListen }, IPAddress.Loopback).Outcome);
+                Assert.Equal(WebOutcome.Ok, Web.Voice!.Chunk(new WebVoiceChunk { Page = PhonePage, Listen = PhoneListen, Seq = 0, Pcm = Convert.ToBase64String(new byte[3200]) }, IPAddress.Loopback).Outcome);
+                Assert.True(SpinWait.SpinUntil(() => _vad.Fed > 0, TimeSpan.FromSeconds(10)), "the listen never started");
+                PushLine(i, "/private off");
+                i.Push(Keys.Down, Keys.Enter);
+            },
+            i =>
+            {
+                finished = Web.Voice!.End(new WebVoiceEnd { Page = PhonePage, Listen = PhoneListen, How = "finish" }, IPAddress.Loopback);
+                SpinWait.SpinUntil(() => Web.LinesReady, TimeSpan.FromMilliseconds(500));
+                PushLine(i, "/exit");
+            });
+
+        try
+        {
+            await RunAsync();
+            using var subscription = stream!;
+            List<WebEvent> seen = [];
+            while (subscription.Reader.TryRead(out var item))
+            {
+                seen.Add(item);
+            }
+
+            Assert.Equal("canceled", VoicePhasesOf(seen)[^1].Phase);
+            Assert.Empty(_recognizer.Received);
+            Assert.Empty(_chat.Requests);
+        }
+        finally
+        {
+            EndPrivateMode();
+        }
+    }
 }

@@ -501,7 +501,9 @@ public partial class SkillsMenuTests : IDisposable
     {
         string repo = UseRepo();
         PutProject(repo, "deploy", "Ships [it].");
-        var (menu, _) = PaneMenu();
+        var (menu, pane) = PaneMenu();
+        bool pedalOff = false;
+        _onView = _ => pedalOff = pane.PedalOff;    // 2026-12-27, the last-10 review's #17: a press there answered the question behind it
         Push(Keys.Right, Keys.Right, Keys.Right);   // profile, global, project (no external skills, so no external tab)
         Push(Keys.Enter);                           // the folder's trust row: the question, on the skill's View row
         Push(Keys.Enter);                           // View deploy
@@ -512,6 +514,8 @@ public partial class SkillsMenuTests : IDisposable
 
         Assert.Contains(SkillsText.TrustTitle, Output);
         Assert.Equal([SkillsText.ViewLabel("deploy")], _viewed);
+        Assert.True(pedalOff);
+        Assert.False(pane.PedalOff);
         Assert.Contains(SkillsText.TrustedNotice(SkillsText.ThisFolderLabel, 1), Output);
         Assert.NotNull(_projectTrust!.Trusted(repo));
         _catalog.Scan(new SkillScan(_external, _projectSource));

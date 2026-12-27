@@ -4545,7 +4545,8 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// A cancelled reply's effect on the queue (2026-09-18), on the turn task: <c>hold</c> sets the
-    /// hold the next normal end releases (inert with nothing queued), <c>drain</c> leaves the loop top
+    /// hold the next normal end releases, only when something waits (2026-12-27, the last-10 review's #11: one set over an empty queue kept every line
+    /// typed under a later <c>/botchat</c> from the bots, and held it after the chat too), <c>drain</c> leaves the loop top
     /// to send the next one, <c>empty</c> drops them all with the notice. A line a queue send already took off the queue still goes
     /// (2026-12-14, review #2 of the series over 906496a9^..ce6dae73, the user's call): only an explicit clear drops it.
     /// </summary>
@@ -4560,11 +4561,11 @@ internal sealed partial class ChatScreen
         switch (mode)
         {
             case QueueCancel.Hold:
-                _queue.Held = true;
                 // The page's lines that waited behind the reply are held with the PC's (2026-10-17); one it sends from now on goes at once.
                 // Under Queue mode manual (2026-12-26) a message joins the queue at the idle line and waits there for a send, whatever the hold; only
                 // what would go at once is held, a command, a spoken message or a button's line (later that day, the last-10 review's #1).
                 _webUi.HoldForCancel(QueueModeNow() == Queueing.Manual ? line => !PageLineJoinsQueue(line, line.Attachments is { Count: > 0 }) : null);
+                _queue.Held = _queue.Count > 0 || _webUi.CancelHeldCount > 0;
                 break;
             case QueueCancel.Empty:
                 DropQueue(sent: false);
@@ -4669,7 +4670,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <see cref="DropQueue"/>'s work, its notice the caller's; how many went. The Web UI's waiting messages go with the PC's (2026-10-14), back to
     /// the page's draft — but not for <c>/queue clear</c>, which empties the queue its pane shows (<paramref name="web"/> false). Without
-    /// <paramref name="giveBack"/> (a profile switch, 2026-11-16, #39) the phone's attachments are let go; null (a private conversation's end,
+    /// <paramref name="giveBack"/> (a profile switch, 2026-11-16, #39) the phone's attachments are let go, and its text goes nowhere; null (a private conversation's end,
     /// 2026-12-26) hands nothing back. The newest first across the four (the last-10 review's #7): what waited behind the reply, the PC's queue,
     /// what was left for the idle line, a page putting each text above the last.
     /// </summary>
@@ -19308,9 +19309,9 @@ internal sealed partial class ChatScreen
             SyncWindowTitleWithoutPane();
         }
         _session.History.Clear();
-        // The phone's uploads are the old profile's (2026-11-16, #39): the dropped lines' text goes back, their attachments and the held ones let go,
+        // The phone's uploads are the old profile's (2026-11-16, #39): the dropped lines go, their attachments and the held ones let go,
         // and an upload still arriving is refused (the session's epoch), never held under the new profile. The epoch first (2026-12-26, the last-10
-        // review's #16): with no page connected the old profile's text isn't kept for the new one's.
+        // review's #16): the old profile's text is neither kept for the new one's page nor put into its box (2026-12-27, the last-10 review's #1).
         _webUi.ForgetAttachments();
         DropQueue(giveBack: false);
         _lastTrace = null;
@@ -19950,6 +19951,7 @@ internal sealed partial class ChatScreen
             return false;
         }
 
+        QueueWaitingWebLines();
         _botQueueMark = _queue.Added;   // before the cast, the links and the models, which take a while
         string starter = _settings.ProfileName;
         var (resume, resumeLine) = BotChat.ParseResume(args);
@@ -21305,6 +21307,29 @@ internal sealed partial class ChatScreen
     private long _botQueueMark;
 
     /// <summary>
+    /// The page's messages that waited behind the reply before a <c>/botchat</c>, into the PC's queue under <c>Queue mode</c> manual, where the idle line
+    /// would have put them (2026-12-27, the last-10 review's #28: a pended <c>/botchat</c> goes ahead of them, and the bots answered what was meant for
+    /// the model). A command, a button's line and a spoken message stay where they are.
+    /// </summary>
+    private void QueueWaitingWebLines()
+    {
+        if (QueueModeNow() != Queueing.Manual || _webUi.KeysOf(line => PageLineJoinsQueue(line, line.Attachments is { Count: > 0 })) is not { Count: > 0 } keys)
+        {
+            return;
+        }
+
+        while (TakeWebLine(keys) is { } line)
+        {
+            if (!TakeIntoQueue(line, fromDraft: line.AsText))
+            {
+                Pend(line);   // the mode changed meanwhile, from the page
+            }
+        }
+
+        _webUi.PublishState();
+    }
+
+    /// <summary>
     /// The lines queued under a <c>/botchat</c> reply or its speech: each echoed as the user's row and added to the chat, in order.
     ///
     /// <para>A command is no interjection (2026-09-28, code review): one queued under the reply before the chat began — a
@@ -21317,11 +21342,34 @@ internal sealed partial class ChatScreen
     {
         bool joined = false;
         // Under Queue mode manual only what was queued since the chat began (2026-12-26, the last-10 review's #20): a message waiting for its ➤ send is
-        // for the model, not the bots. A page's with a picture or a PDF stops the take here too, and the page's lines behind it wait (its #2).
-        long after = QueueModeNow() == Queueing.Manual ? _botQueueMark : 0;
+        // for the model, not the bots. A page's with a picture or a PDF stops the take here too, and the page's lines behind it wait (its #2). Under a
+        // canceled reply's hold the same (2026-12-27, the last-10 review's #11): it keeps what waited behind that reply, not what is said to the bots
+        // now. A picture of the PC's stops the take as a page's does (its #22: the bots got the words alone, and it was gone), but one queued before the
+        // chat began was never said to the bots: it waits for the model by itself, and what is typed to them goes past it.
+        long after = _queue.Held || QueueModeNow() == Queueing.Manual ? _botQueueMark : 0;
         bool attached = false;
-        while (!_queue.Held && _queue.TryTakeAfter(after, m => attached = m.Line.WebAttachments is { Count: > 0 }, out var queued))
+        while (true)
         {
+            long passed = 0;
+            bool Stops(QueuedMessage m)
+            {
+                bool pictures = m.Line.WebAttachments is { Count: > 0 } || m.Line.Images.Count > 0;
+                passed = pictures && m.Id <= _botQueueMark ? m.Id : 0;
+                attached = pictures && passed == 0;
+                return pictures;
+            }
+
+            if (!_queue.TryTakeAfter(after, Stops, out var queued))
+            {
+                if (passed == 0)
+                {
+                    break;
+                }
+
+                after = passed;
+                continue;
+            }
+
             // One sent as a message is never a command, whatever it reads (its #17), as a page's line below.
             if (!queued.Line.AsText && queued.Line.CommandText is { } command && ParseLine(command).Command != SlashCommand.None)
             {

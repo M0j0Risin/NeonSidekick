@@ -170,7 +170,7 @@ internal sealed partial class CustomCommandsMenu
                     return false;   // a dismissed pane leaves without writing; nothing changed goes straight back
                 }
 
-                var leave = new MenuPage(SettingsMenu.LeaveQuestion(CustomCommandText.ArgumentsLeaveName(command.Word)), SettingsMenu.LeaveRows, SettingsMenu.LeaveKeys);
+                var leave = new MenuPage(SettingsMenu.LeaveQuestion(CustomCommandText.ArgumentsLeaveName(command.Word)), SettingsMenu.LeaveRows, SettingsMenu.LeaveKeys) { Question = true };
                 int? choice = (await _pane.PickAsync(leave, 0, cancellationToken).ConfigureAwait(false))?.Row;
                 if (_pane.Dismissed || choice == 2)
                 {

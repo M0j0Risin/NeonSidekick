@@ -626,18 +626,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     public void HoldForCancel(Func<WebLine, bool>? which = null)
     {
         bool moved;
-        HashSet<long>? named = null;
-        if (which is not null)
-        {
-            List<WebLine> waiting;
-            lock (_linesGate)
-            {
-                waiting = [.. _lines];
-            }
-
-            named = [.. waiting.Where(which).Select(l => l.Key)];   // the hook asked outside the lock: it reads the screen's settings
-        }
-
+        var named = which is null ? null : KeysOf(which);
         lock (_linesGate)
         {
             List<WebLine> held = [.. _lines.Where(l => named is null || named.Contains(l.Key))];
@@ -651,6 +640,19 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
         {
             PublishState();
         }
+    }
+
+    /// <summary>The keys of the lines waiting that <paramref name="which"/> names, held or not; it is asked outside the lock, as it reads the screen's settings.</summary>
+    public HashSet<long> KeysOf(Func<WebLine, bool> which)
+    {
+        ArgumentNullException.ThrowIfNull(which);
+        List<WebLine> waiting;
+        lock (_linesGate)
+        {
+            waiting = [.. _cancelHeld, .. _lines];
+        }
+
+        return [.. waiting.Where(which).Select(l => l.Key)];
     }
 
     private long _linesAdded;
@@ -737,13 +739,32 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
 
     /// <summary>
     /// The next message for the idle line, oldest first: once the screen's hold lifted, the ones held after a cancel first; while it holds, only a
-    /// line sent since (2026-10-17).
+    /// line sent since (2026-10-17). With <paramref name="named"/> (<see cref="KeysOf"/>) the next of those alone, wherever it stands (2026-12-27, the
+    /// last-10 review's #28: the lines that join the PC's queue, a command between them left where it is).
     /// </summary>
-    public bool TryTakeLine(out WebLine line)
+    public bool TryTakeLine(out WebLine line, IReadOnlySet<long>? named = null)
     {
         bool holding = CancelHolding;   // the screen's queue, read before the lock
         lock (_linesGate)
         {
+            if (named is not null)
+            {
+                foreach (var list in new[] { _cancelHeld, _lines })
+                {
+                    int at = list.FindIndex(l => named.Contains(l.Key));
+                    if (at >= 0)
+                    {
+                        line = list[at];
+                        list.RemoveAt(at);
+                        _version++;
+                        return true;
+                    }
+                }
+
+                line = null!;
+                return false;
+            }
+
             var from = !holding && _cancelHeld.Count > 0 ? _cancelHeld : _lines;
             if (from.Count == 0)
             {
@@ -786,7 +807,8 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     /// <summary>
     /// Every waiting message dropped and handed back to the pages' drafts (a conversation cleared), the newest first (2026-12-26, the last-10 review's
     /// #7: a page puts each above the last, and they read backwards); their count. Without <paramref name="giveBack"/> (a profile switch, 2026-11-16,
-    /// #39) their attachments are let go, the text alone going back; null: nothing goes back (a private conversation's end).
+    /// #39) their attachments are let go, and the text goes nowhere either once the epoch moved (<see cref="GiveBack"/>); null: nothing goes back (a
+    /// private conversation's end).
     /// </summary>
     public int DropLines(bool? giveBack = true)
     {
@@ -825,16 +847,21 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     /// <summary>
     /// A sent line's text and uploads back to the pages; with none connected (a phone locked) the text is kept for the next one, as <see cref="Draft"/>'s
     /// is (2026-12-26, the last-10 review's #16: it was published to nobody, and lost). Never one sent under an older <paramref name="epoch"/>: another
-    /// profile's, or a private conversation's that has ended.
+    /// profile's, or a private conversation's that has ended, a page connected or not (2026-12-27, the last-10 review's #1: with one connected, the old
+    /// profile's messages filled its box, a tap from being sent into the new one).
     /// </summary>
     private void GiveBack(string name, string text, IReadOnlyList<WebHeldAttachment>? attachments, long? epoch)
     {
-        bool current = epoch is not { } sent || sent == AttachEpoch;
+        if (epoch is { } sent && sent != AttachEpoch)
+        {
+            return;
+        }
+
         lock (_drafts)
         {
             if (Events.Count == 0)
             {
-                if (current && text.Length > 0)
+                if (text.Length > 0)
                 {
                     _drafts.Add(text);
                 }
@@ -1010,8 +1037,12 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
 
     public WebReply Send(WebSendRequest request, IPAddress? remote) => Send(request, remote, spoken: false);
 
-    /// <summary><see cref="Send(WebSendRequest, IPAddress?)"/>, <paramref name="spoken"/> for what the page's 🎤 heard (2026-12-26): the app's word, never the request's.</summary>
-    public WebReply Send(WebSendRequest request, IPAddress? remote, bool spoken)
+    /// <summary>
+    /// <see cref="Send(WebSendRequest, IPAddress?)"/>, <paramref name="spoken"/> for what the page's 🎤 heard (2026-12-26): the app's word, never the
+    /// request's. Its listen's <paramref name="canceled"/> is asked as the line is queued, under the lines' lock (2026-12-27, the last-10 review's #4): a
+    /// private conversation's end cancels, then empties the queue, and a message between the two went into the next conversation. Refused then, no words.
+    /// </summary>
+    public WebReply Send(WebSendRequest request, IPAddress? remote, bool spoken, CancellationToken canceled = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         string? page = WebVideoPlayer.IsId(request.Page) ? request.Page : null;
@@ -1094,14 +1125,22 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
 
         int missing = 0;
         bool added;
+        bool late;
         lock (_linesGate)
         {
-            var taken = ids.Count > 0 ? TakeHeldLocked(page!, ids, out missing) : [];
-            added = text.Trim().Length > 0 || taken.Count > 0;
+            late = canceled.IsCancellationRequested;
+            var taken = ids.Count > 0 && !late ? TakeHeldLocked(page!, ids, out missing) : [];
+            added = !late && (text.Trim().Length > 0 || taken.Count > 0);
             if (added)
             {
                 AddLocked(going with { Attachments = taken.Count > 0 ? taken : null });
             }
+        }
+
+        if (late)
+        {
+            Forget(request.Id);
+            return new WebReply(WebOutcome.Refused, null);
         }
 
         if (!added)
@@ -1158,7 +1197,9 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     /// <summary><see cref="Add"/>'s queueing, with <c>_linesGate</c> held (2026-11-16, #39: a send's take of its uploads and its enqueue are one step).</summary>
     private void AddLocked(WebLine line)
     {
-        _lines.Add(line with { Epoch = _heldEpoch, Key = ++_lineKey });
+        long key = ++_lineKey;
+        // Its uploads know it (2026-12-27, the last-10 review's #9): handed back past a cap, the oldest message's go first.
+        _lines.Add(line with { Epoch = _heldEpoch, Key = key, Attachments = line.Attachments?.Select(a => a with { Line = key }).ToList() });
         _version++;
     }
 

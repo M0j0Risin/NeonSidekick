@@ -80,6 +80,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task<KeepAnswer> KeepViewDiscardAsync(string title, string? caption, string detail, CancellationToken cancellationToken, string? always = null)
     {
+        using var pedal = _menuPane.SuppressPedal();   // View too
         try
         {
             IReadOnlyList<string> rows = always is null ? LearnAskRows : [LearnAskRows[0], always, LearnAskRows[1], LearnAskRows[2]];

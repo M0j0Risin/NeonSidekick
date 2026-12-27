@@ -2469,6 +2469,12 @@ public sealed class MenuPane : INoticeSink
         }
     }
 
+    /// <summary>
+    /// A MIDI button's Esc and commands set aside for a whole ask (2026-12-27, the last-10 review's #3 and #17): a <see cref="MenuPage.Question"/>'s own
+    /// scope ends with its page, so a press while a note was typed or a View stood open answered the question behind it.
+    /// </summary>
+    public IDisposable SuppressPedal() => _pane.SuppressPedal();
+
     /// <summary>The overlay closed and the status forgotten; nothing when no visit is open.</summary>
     public void Close()
     {

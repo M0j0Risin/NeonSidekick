@@ -361,6 +361,12 @@ public sealed class BrowserRecordTests
     [InlineData("""<div data-count="12" data-postal-code="98101" data-error-code="7" data-zip="98101" data-pin="x" data-pin-do="embedPin" data-token="3" data-secretary="Ann">""")]
     [InlineData("""{"postal_code":"98101","zip":"98101","codes":[1,2],"areaCode":"206","pins":3,"promoCodes":["A"]}""")]
     [InlineData("""<div data-page="{&quot;title&quot;:&quot;Cats&quot;,&quot;n&quot;:3}" data-q='&#34;x&#34;'>""")]
+    // The last-10 review of 2026-12-27: entities with nothing to hide, and words right after an escape that are no key's.
+    [InlineData("""<p title='a &quot;b&quot; "c"'>it&#39;s &apos;fine&apos; &amp; a='b &quot;c&quot;</p>""")]
+    [InlineData("""{"n":"\nauthor=Ann\ntokens: 3\n--port 80\nnetuser","p":"C:\\new\\pass\\readme","q":"\u0026quot;x\u0026quot; it\u0026#39;s"}""")]
+    [InlineData("""{"a":"C:\\src\\n/pass/readme https://h/n/pass:x a/b/password:keep see docs/RP guide"}""")]
+    [InlineData("""<a href='/list?page=2'>x</a> ['https://a.example/?q=1', 'https://b.example/?q=2'] 'https://c.example/?q=1'""")]
+    [InlineData("""var u='/list?page=2';key=data.items[3];if(u=='/x?page=3'&&key=='n')go();""")]
     public void Data_KeepsWhatStandsBesideThem(string body) => Assert.Equal(body, ToolRedaction.Data(body));
 
     /// <summary>
@@ -371,11 +377,133 @@ public sealed class BrowserRecordTests
     [InlineData("""<div data-password="12345678" data-verification-code="483920" data-session-id="42" class="a">""", """<div data-password="HID" data-verification-code="HID" data-session-id="42" class="a">""")]
     [InlineData("""{"r":"https://app.example/cb?name=O\u0027Brien\u0026code=483\u0027x\u0026page=2","s":"it\u0027s"}""", """{"r":"https://app.example/cb?name=O'Brien\u0026code=HID\u0026page=2","s":"it's"}""")]
     [InlineData("""{"r":"\u0027https://app.example/cb?code=483\u0027, \u0027next\u0027","s":"\u003ca href=/?key=k\u003e\u003cb\u003ehere"}""", """{"r":"'https://app.example/cb?code=HID', 'next'","s":"<a href=/?key=HID><b>here"}""")]
+    [InlineData("""{"s":"u=\u0027/list?page=2\u0027;key=data.items"}""", """{"s":"u='/list?page=2';key=data.items"}""")]
     [InlineData("""{"url":"https://app/cb?code\u003dabc\u0026state\u003dxyz"}""", """{"url":"https://app/cb?code=HID\u0026state=xyz"}""")]   // #63: hidden once
     [InlineData("""<div data-page="{&quot;csrfToken&quot;:&#34;abc&#34;,&quot;n&quot;:3}" id="x">""", """<div data-page="{&quot;csrfToken&quot;:&quot;HID&quot;,&quot;n&quot;:3}" id="x">""")]
     [InlineData("""{"h":"<p data-x=\"{&quot;token&quot;:&quot;abc\">","y":2}""", """{"h":"<p data-x=\"{&quot;token&quot;:&quot;HID&quot;\">","y":2}""")]
+    // 2026-12-27: the runs of EntityFields and the values in escaped quotes go back as they were written, and nothing is hidden twice.
+    [InlineData("""{"html":"\u003Cdiv data-page=\u0022{\u0026quot;password\u0026quot;:\u0026quot;ab\\\u0026quot;c\\u0026quot;d\u0026quot;,\u0026quot;n\u0026quot;:3}\u0022\u003E"}""", """{"html":"<div data-page=\"{\u0026quot;password\u0026quot;:\u0026quot;HID\u0026quot;,\u0026quot;n\u0026quot;:3}\">"}""")]
+    [InlineData("""<div x-data="{password: &#039;abc&#039;, a: 'b', n: 3}">""", """<div x-data="{password: &#39;HID&#39;, a: &#39;b&#39;, n: 3}">""")]
+    [InlineData("""<div x-data="{password: &quot;abc&quot;, a: 'b'}">""", """<div x-data="{password: &quot;HID&quot;, a: 'b'}">""")]
+    [InlineData("""<div data-page='{&quot;n&quot;:&quot;a"b&quot;,&quot;token&quot;:&quot;c"d&quot;,"x":1}'>""", """<div data-page='{&quot;n&quot;:&quot;a"b&quot;,&quot;token&quot;:&quot;HID&quot;,"x":1}'>""")]
+    [InlineData("""{"html":"<pre>{&quot;t&quot;:&quot;a\\&quot;b&quot;,&quot;password&quot;:&quot;ab\\&quot;c&quot;}</pre>"}""", """{"html":"<pre>{&quot;t&quot;:&quot;a\\&quot;b&quot;,&quot;password&quot;:&quot;HID&quot;}</pre>"}""")]
+    [InlineData("""{"content":"password: \"a, b\"\nport: 1","r":"https://a.example/i?f=(n,\u0027bob\u0027)\u0026code=1\u0026page=2"}""", """{"content":"password: \"HID\"\nport: 1","r":"https://a.example/i?f=(n,'bob')\u0026code=HID\u0026page=2"}""")]
+    [InlineData("""{"content":"var c = 'password: \\'abc\\', x'","a":"run\n--password \"abc\" -v"}""", """{"content":"var c = 'password: \\'HID\\', x'","a":"run\n--password \"HID\" -v"}""")]
+    [InlineData("""{password: \u0026#39;<redacted>\u0026#39;}""", """{password: \u0026#39;HID\u0026#39;}""")]
+    [InlineData("""{password: &#39;<redacted>&#39;}""", """{password: &#39;HID&#39;}""")]
+    [InlineData("""var c = 'password: \'<redacted>\''|""", """var c = 'password: \'HID\''|""")]
     public void Data_HidesTheValue_AndNothingBesideIt(string body, string shown) =>
         Assert.Equal(shown.Replace("HID", ToolRedaction.Placeholder, StringComparison.Ordinal), ToolRedaction.Data(body));
+
+    /// <summary>
+    /// What the last-10 review of 2026-12-27 found shown (#8, #14, #15, #16, #24, #26), each beside its plain twin; and JSON is still JSON after it, what
+    /// follows untouched.
+    /// </summary>
+    [Theory]
+    // #8: the entity's & as .NET's JSON writes it, one string deep and two.
+    [InlineData("""{"html":"\u003Cdiv data-page=\u0022{\u0026quot;password\u0026quot;:\u0026quot;s3cret\u0026quot;}\u0022\u003E","y":2}""")]
+    [InlineData("""{"html":"\u003cpre\u003e{\u0026quot;password\u0026quot;:\u0026quot;s3cret\u0026quot;}\u003c/pre\u003e\u003cpre\u003eok\u003c/pre\u003e","y":2}""")]
+    [InlineData("""{"a":"{\u0022html\u0022:\u0022\\u003Cdiv data-page=\\u0022{\\u0026quot;password\\u0026quot;:\\u0026quot;ab\\u003cs3cret\\u0026quot;}\\u0022\\u003E\u0022}","y":2}""")]
+    [InlineData("""{"html":"\u003cdiv data-page\u003d\"{\u0026quot;password\u0026quot;:\u0026quot;ab\\u003cs3cret\u0026quot;}\"\u003e","y":2}""")]
+    [InlineData("""<div data-page="{&quot;password&quot;:&quot;s3cret&quot;}">""")]
+    // #14: a mark before the next field, and what closes something between them.
+    [InlineData(""""
+    "https://api.example/items?$filter=owner%20eq%20\u0027bob\u0027\u0026sig=s3cret"
+    """")]
+    [InlineData(""""
+    "https://api.example/items?q=a\u003e\u0026sig=s3cret"
+    """")]
+    [InlineData(""""
+    "https://api.example/items?q=bob\u0026sig=s3cret"
+    """")]
+    [InlineData(""""
+    "https://a.example/i?$filter=startswith(n,\u0027bob\u0027)\u0026code=s3cret"
+    """")]
+    [InlineData(""""
+    "https://a.example/i?$filter=n%20eq%20\u0027\u0027\u0026code=s3cret"
+    """")]
+    [InlineData(""""
+    "https://a.example/i?$filter=n%20eq%20'bob'&code=s3cret"
+    """")]
+    [InlineData(""""
+    "https://a.example/i?$filter=startswith(n,'bob')\u0026code=s3cret"
+    """")]
+    [InlineData("""{"u":"https://a.example/?q=\u0026quot;x\u0026quot;\u0026code=s3cret","y":2}""")]
+    // #15: a key at a line's start in a string, or after a mark one is written with.
+    [InlineData("""{"content":"db_host=x\npassword=s3cret\nport=1","y":2}""")]
+    [InlineData("""{"grant":"user=bob\u0026password=s3cret","y":2}""")]
+    [InlineData("""{"content":"a\tpassword: s3cret","y":2}""")]
+    [InlineData("""{"content":"password=s3cret\nport=1 host=x","y":2}""")]
+    [InlineData("""{"a":"{\"content\":\"x=1\\npassword=s3cret\"}","y":2}""")]
+    [InlineData("""{"a":"x=1\npassword=ab\u0027s3cret","y":2}""")]
+    [InlineData("""{"a":"x=1\ntoken=s3cret\nb=2","y":2}""")]
+    [InlineData("""{"a":"run\n--password s3cret","y":2}""")]
+    [InlineData("""{"a":"GET /\nAuthorization: Bearer s3cret","y":2}""")]
+    [InlineData("""{"a":"GET /\neyJhbGci.s3cret.s3cret","y":2}""")]
+    [InlineData("""{"a":"x\n$password = 's3cret'","y":2}""")]
+    [InlineData("""{"a":"x\nnet user bob s3cret /add","y":2}""")]
+    [InlineData("""{"a":"x\nnet use z: \\\\srv\\d /user:bob s3cret","y":2}""")]
+    [InlineData("""{"a":"x\nConvertTo-SecureString s3cret -AsPlainText","y":2}""")]
+    [InlineData("""{"a":"x\n/password:s3cret","y":2}""")]
+    [InlineData("""{"a":"x\n/RP s3cret","y":2}""")]
+    [InlineData("""C:\token=s3cret""")]
+    // #16: a value in quotes the string escapes.
+    [InlineData("""{"content":"password: \"s3cret\"","y":2}""")]
+    [InlineData("""{"a":"schtasks /RU bob /RP \"s3cret\"","y":2}""")]
+    [InlineData("""{"a":"net user bob \"s3cret\" /add","y":2}""")]
+    [InlineData("""{"a":"net user \"bob b\" \"s3cret\"","y":2}""")]
+    [InlineData("""{"a":"net use z: \\\\srv\\d /user:bob \"s3cret\"","y":2}""")]
+    [InlineData("""{"a":"tool /password:\"s3cret\"","y":2}""")]
+    // A tag written by a script: the value's own escaped mark ends no attribute.
+    [InlineData("""el.innerHTML='<pre>{&quot;password&quot;:&quot;it\'s s3cret&quot;}</pre>';""")]
+    [InlineData("""el.innerHTML='<pre>{&quot;password&quot;:&quot;it\&quot;s \'s s3cret&quot;}</pre>';""")]
+    [InlineData("""{"a":"el.innerHTML='<pre>{&quot;password&quot;:&quot;it\\'s s3cret&quot;}</pre>';","y":2}""")]
+    [InlineData("""{"content":"password: \u0022s3cret\u0022 end","y":2}""")]
+    [InlineData("""{"content":"password: \"s3cret, x s3cret\"","y":2}""")]
+    [InlineData("""{"content":"password: 's3cret'","y":2}""")]
+    [InlineData("""{"content":"var c = 'password: \\'s3cret\\''","y":2}""")]
+    [InlineData("""{"a":"{\"content\":\"password: \\\"a s3cret\\\"\"}","y":2}""")]
+    [InlineData("""{"a":"$password = \"s3cret\"","y":2}""")]
+    [InlineData("""{"a":"mysql --password \"s3cret\"","y":2}""")]
+    [InlineData("""{"a":"ConvertTo-SecureString \"s3cret\" -AsPlainText","y":2}""")]
+    [InlineData("""{"a":"password: \\'s3cret","y":2}""")]
+    // #24: a tag's or a quote's mark inside a value, and a body cut inside the tag.
+    [InlineData("""<div data-page="{&quot;password&quot;:&quot;ab\u003cs3cret&quot;}">""")]
+    [InlineData("""<div data-page="{&quot;auth&quot;:{&quot;label&quot;:&quot;\u003cb&quot;,&quot;value&quot;:&quot;s3cret&quot;}}">""")]
+    [InlineData("""<div data-page="{&quot;password&quot;:&quot;ab<s3cret&quot;}">""")]
+    [InlineData("""<div data-page="{&quot;password&quot;:&quot;ab\u0022s3cret&quot;}">""")]
+    [InlineData("""<div data-page='{&quot;password&quot;:&quot;ab"s3cret&quot;}'>""")]
+    [InlineData("""<div data-page='{&quot;n&quot;:&quot;a"b&quot;,&quot;token&quot;:&quot;s3cret&quot;}' t='x"y'>""")]
+    [InlineData("""<div data-page="{&quot;password&quot;:&quot;ab\&quot;s3cret&quot;}">""")]
+    [InlineData("""<div data-page="{&quot;payload&quot;:&quot;{\u0022password\u0022:\u0022s3cret\u0022}&quot;}">""")]
+    [InlineData("""<pre>{&quot;password&quot;:&quot;ab\u003cs3cret&quot;}</pre>""")]
+    [InlineData("""{"html":"<div data-page=\"{&quot;password&quot;:&quot;ab\\&quot;s3cret&quot;}\">","y":2}""")]
+    [InlineData("""{"html":"<pre>{&quot;password&quot;:&quot;ab\\&quot;s3cret&quot;}</pre>","y":2}""")]
+    [InlineData("""{"h":"<p data-x=\"{&quot;token&quot;:&quot;s3cret","y":2}""")]
+    [InlineData("""{"b":"\u003cp data-x=\u0022{&quot;token&quot;:&quot;s3cret","y":2}""")]
+    [InlineData("""<a href="x">it's {&quot;password&quot;:&quot;s3cret&quot;}</a>""")]
+    [InlineData("""<div x-data="{a: 'b', &quot;password&quot;: &quot;s3cret&quot;}">""")]
+    [InlineData("""<pre>{&quot;password&quot;:&quot;s3cret&quot;}</pre>""")]
+    // #26: a script's object, its quotes written as the single quote's entities too.
+    [InlineData("""<div x-data="{password: &#039;s3cret&#039;}">""")]
+    [InlineData("""<div x-data="{password: &#39;s3cret&#39;}">""")]
+    [InlineData("""<div x-data="{password: &apos;s3cret&apos;}">""")]
+    [InlineData("""<div x-data="{password: &#x27;s3cret&#x27;}">""")]
+    [InlineData("""<div x-data="{password: &quot;s3cret&quot;}">""")]
+    [InlineData("""<div x-data="{password: 's3cret'}">""")]
+    [InlineData("""<div x-data="{&#39;password&#39;: &#39;s3cret&#39;}">""")]
+    [InlineData("""{"html":"<div x-data=\"{password: \u0026#39;s3cret\u0026#39;}\">","y":2}""")]
+    public void Data_HidesThem_AndStaysJson(string body)
+    {
+        string got = ToolRedaction.Data(body);
+        Assert.DoesNotContain("s3cret", got, StringComparison.Ordinal);
+        Assert.Contains(ToolRedaction.Placeholder, got, StringComparison.Ordinal);
+        if (body[0] is '{' or '"')
+        {
+            using var parsed = System.Text.Json.JsonDocument.Parse(got);
+            Assert.True(parsed.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object || parsed.RootElement.GetProperty("y").GetInt32() == 2, got);
+        }
+    }
 
     /// <summary>
     /// JSON up to four strings deep, whatever its texts hold (2026-12-25, the review's #12): the secret goes, and the rest reads back as it was at every
@@ -422,13 +550,30 @@ public sealed class BrowserRecordTests
             "\"token\":{\"a\":", "\"token\":{a:'", "\\\"token\\\":{\\\"a\\\":", "\"token\":    ", "{\"token\":{\"a\"   ", "\"password\":null,",
             "\\", "\"token\":{\\", "\"token\":{\\\\\"", "<a ", "<a b=\"", "<input value=\\\"", "<input name=token value=x", "?a", "?a=", "{\"name\":\"token\",\"value\":", "{\"value\"", "\"value\"{",
             "\\u003ca ", "\\u003cinput value=\\u0022", "\\u0022token\\u0022:", "\\\\u0022", "<a data-token=", "<a data-csrf-token=x ",
-            "&quot;", "&quot;token&quot;:", "&quot;\"", "?a\\u0027b", "password=a\\u0027", "password=", "password\\u003d", "https://a?\\u003c", "?a=\\u003ca", "\\u003ca\\"])
+            "&quot;", "&quot;token&quot;:", "&quot;\"", "?a\\u0027b", "password=a\\u0027", "password=", "password\\u003d", "https://a?\\u003c", "?a=\\u003ca", "\\u003ca\\",
+            // 2026-12-27: entities in every spelling, attributes left open, and marks in a row.
+            "\\u0026quot;", "\\u0026quot;token\\u0026quot;:", "\\\\&quot;", "&#39;", "a='&quot;", "a='&quot;\"", "a=\"&quot;", "a=\\\"&quot;", "a=\\u0022&quot;", "a=\\u0027&quot;",
+            "=\"='&#39;", "<&quot;", "\\u003c&quot;", "<&quot;\\u0022", "password: &quot;", "?a\\u0027", "?a'", "?a')", "password: \\\"", "password: \\'", "--password \\'a ", "$password=\\\"a",
+            "\\npassword=", "\\n", "='&quot;\\'", "\\'", "='&quot;\\'&quot;", "/user:", "net use /user:a ", "net use ", "net user \\\"", "/RP \\\"", "\\\"", "= ", "=          "])
         {
             string body = string.Concat(Enumerable.Repeat(piece, BrowserRecord.MostBody / piece.Length));
             long begun = System.Diagnostics.Stopwatch.GetTimestamp();
             ToolRedaction.Data(body);
             Assert.True(System.Diagnostics.Stopwatch.GetElapsedTime(begun) < TimeSpan.FromSeconds(20), piece);
         }
+    }
+
+    /// <summary>One address of nothing but marks, a field at its very end (2026-12-27, the last-10 review's #14): the look past them has an end.</summary>
+    [Fact]
+    public void Data_OnAnAddressOfMarks_IsQuick()
+    {
+        long begun = System.Diagnostics.Stopwatch.GetTimestamp();
+        foreach (string mark in (string[])["\\u0027", "'", ")", "\\u003e"])
+        {
+            ToolRedaction.Data("?a" + string.Concat(Enumerable.Repeat(mark, 240_000 / mark.Length)) + "\\u0026code=x");
+        }
+
+        Assert.True(System.Diagnostics.Stopwatch.GetElapsedTime(begun) < TimeSpan.FromSeconds(10));
     }
 
     /// <summary>The filter is held against what the model sees (the review's #16, #28): never a hidden value, always a kind, a reason, a long address's end.</summary>

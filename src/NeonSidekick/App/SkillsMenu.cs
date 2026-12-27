@@ -1741,6 +1741,7 @@ internal sealed partial class SkillsMenu
             return (false, null);
         }
 
+        using var pedal = _pane.SuppressPedal();   // each skill's view too
         string label = SkillsText.FolderLabel(facts, folder.Level);
         string bound = facts.RepoRoot ?? facts.WorkingFolder ?? folder.Level;
         var known = facts.Skills.Concat(facts.Shadowed).Concat(facts.ProjectPending.Select(p => p.Skill))

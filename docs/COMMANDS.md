@@ -551,6 +551,7 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 * **Tools:** pictures ([Botchat pictures](SETTINGS.md#botchat-pictures)), tools, skills and memory, per the Botchat settings. Never advisors. A Claude Code bot gets them under *Botchat servers* `multi`; on the chat's own Claude Code (`single`) it's text only.
 * **Length:** `--turns 20` ends after twenty replies, `--minutes 30` after half an hour; a speaking bot finishes first. *Botchat max turns* sets a default, and `--resume` keeps the chat's limits.
 * **Joining in:** a typed line joins before the next reply; with *STT input* on, push-to-talk cuts in. Esc stops the voice, then the bot, then the chat; `/botchat --resume` carries on.
+  * A line with a picture or a PDF waits for the model until the chat ends, and so do the lines you send after it.
 * **From the Web UI:** the chat shows on the page; its voices play there while *Web UI › Voice* and its 🔊 are on ([Voice](INTERFACE.md#voice)), at the PC with *Web UI › Voice* off. [⏭️](INTERFACE.md#what-the-page-shows) does what Esc does, Stop ends it and 👥 resumes it; the camera stays off ([Botchat camera](SETTINGS.md#botchat)).
 * **Saved** as its own session under *Session logging*, except in a [private conversation](INTERFACE.md#private-conversations).
 

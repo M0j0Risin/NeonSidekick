@@ -122,6 +122,7 @@ public sealed class PlanApprovalMenu
             return null;
         }
 
+        using var pedal = _pane.SuppressPedal();   // the feedback too
         try
         {
             var page = Page(plan, _checkLine(plan));

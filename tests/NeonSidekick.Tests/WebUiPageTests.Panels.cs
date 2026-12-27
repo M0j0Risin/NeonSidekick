@@ -348,6 +348,42 @@ public sealed partial class WebUiPageTests
         return page;
     }
 
+    private const string HidePage = "(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__hidden === true }); window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new PageTransitionEvent('pagehide')); window.__hidden = false; })()";
+
+    [WindowsTheory]   // 2026-12-27, the last-10 review's #12
+    [InlineData(true)]
+    [InlineData(false)]   // the browser still asks for the microphone: nothing was said
+    public async Task HidingThePage_AfterTheSecondTap_BeforeTheStartIsAnswered_SendsWhatWasSaid(bool allowed)
+    {
+        var voice = new FakeWebVoice();
+        if (await ListeningPageAsync(voice) is not var (page, _))
+        {
+            return;
+        }
+
+        await page.EvalAsync(HoldFetch);
+        await page.EvalAsync("window.__hold = '/api/voice/start'; document.getElementById('mic').click(); 0");
+        await page.WaitAsync("window.__mic.pending.length === 1", "the microphone asked for");
+        if (allowed)
+        {
+            await page.EvalAsync("window.__mic.allow()");
+            await page.WaitAsync("window.__held.length === 1", "the start on its way");
+        }
+
+        await page.EvalAsync("document.getElementById('mic').click()");
+        await page.WaitAsync("listen !== null && listen.finishWanted", "the second tap");
+        await page.EvalAsync(HidePage);
+        if (!allowed)
+        {
+            await page.WaitAsync("listen === null", "ended");
+            return;
+        }
+
+        await page.EvalAsync("window.__hold = null; window.__held[0].go(); 0");
+        await UntilAsync(() => voice.Ends.Any(e => e.How == "finish"), "sent");
+        Assert.DoesNotContain(voice.Ends, e => e.How == "cancel");
+    }
+
     [WindowsFact]
     public async Task HidingThePage_EndsAListenStillListening_NotOneOnItsWay()   // #27
     {
@@ -357,18 +393,17 @@ public sealed partial class WebUiPageTests
             return;
         }
 
-        const string Hide = "(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__hidden === true }); window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new PageTransitionEvent('pagehide')); window.__hidden = false; })()";
         string first = await StartedListenAsync(page, voice);
         await page.EvalAsync("document.getElementById('mic').click()");
         await UntilAsync(() => voice.Ends.Any(e => e.How == "finish"), "sent");
-        await page.EvalAsync(Hide);
+        await page.EvalAsync(HidePage);
         await Task.Delay(200);
         Assert.DoesNotContain(voice.Ends, e => e.How == "cancel");
         PublishVoicePhase(id, first, "sent");
         await page.WaitAsync("listen === null", "it went");
 
         await StartedListenAsyncAgain(page, voice);
-        await page.EvalAsync(Hide);
+        await page.EvalAsync(HidePage);
         await UntilAsync(() => voice.Ends.Any(e => e.How == "cancel"), "one still listening canceled");
     }
 

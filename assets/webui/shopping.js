@@ -103,7 +103,7 @@ function longPress(node, onLong) {
   };
   node.addEventListener('pointerdown', ev => {
     node.dataset.long = '';
-    if (ev.button) return;   // the mouse's first button alone
+    if (ev.button || ev.ctrlKey) return;   // the mouse's first button alone, and no Mac's Ctrl+click, whose menu takes the pointerup (2026-12-27, the last-10 review's #21)
     x = ev.clientX;
     y = ev.clientY;
     pressing = true;
@@ -121,6 +121,7 @@ function row(item, guessMark) {
   const b = el('button', 'shop-item' + (item.checked ? ' checked' : ''));
   b.type = 'button';
   b.dataset.id = String(item.id);
+  b.dataset.focus = 'item:' + item.id;
   b.appendChild(el('span', 'box', item.checked ? '☑' : '☐'));
   const text = el('span', 'text');
   text.appendChild(el('span', 'name', item.text));
@@ -139,6 +140,7 @@ function row(item, guessMark) {
     const label = words.options.replace('{0}', () => item.name || item.text);
     more.setAttribute('aria-label', label);
     more.title = label;
+    more.dataset.focus = 'more:' + item.id;
     more.addEventListener('click', () => openLine(item.id));
     r.appendChild(more);
   }
@@ -214,19 +216,22 @@ function render(l) {
   renderStores(l);
   renderControls(l);
   headerEl.textContent = l.note || l.header || '';
-  listEl.replaceChildren();
-  for (const group of l.groups || []) {
-    const g = el('section', 'shop-group');
-    g.appendChild(el('h2', null, group.heading));
-    for (const item of group.items) g.appendChild(row(item, l.guessMark));
-    listEl.appendChild(g);
-  }
-  if ((l.ticked || []).length > 0) {
-    const g = el('section', 'shop-group');
-    g.appendChild(el('h2', null, l.tickedHeading));
-    for (const item of l.ticked) g.appendChild(row(item, l.guessMark));
-    listEl.appendChild(g);
-  }
+  // The keyboard stays on its line, one it just ticked included (2026-12-27, the last-10 review's #19).
+  Neon.keepFocus(listEl, () => {
+    listEl.replaceChildren();
+    for (const group of l.groups || []) {
+      const g = el('section', 'shop-group');
+      g.appendChild(el('h2', null, group.heading));
+      for (const item of group.items) g.appendChild(row(item, l.guessMark));
+      listEl.appendChild(g);
+    }
+    if ((l.ticked || []).length > 0) {
+      const g = el('section', 'shop-group');
+      g.appendChild(el('h2', null, l.tickedHeading));
+      for (const item of l.ticked) g.appendChild(row(item, l.guessMark));
+      listEl.appendChild(g);
+    }
+  });
   followLine(l);
 }
 
@@ -263,10 +268,12 @@ async function addItems() {
   if (adding || text.trim() === '') return;
   adding = true;
   syncAdd();
+  const sent = Neon.sending(addText, text);   // a refusal keeps the text to fix, as what was typed meanwhile (2026-12-26, the last-10 review's #71)
+  let ok = false;
   try {
-    const r = await act('/api/shopping/add', { text });
-    if (r.ok) Neon.takeSent(addText, text);   // a refusal keeps the text to fix, as what was typed meanwhile (2026-12-26, the last-10 review's #71)
+    ok = (await act('/api/shopping/add', { text })).ok;
   } finally {
+    sent(ok);
     adding = false;
     syncAdd();
   }

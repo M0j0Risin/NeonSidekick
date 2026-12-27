@@ -201,6 +201,7 @@ function dispatchLoad(m) {
   if (m.file) {
     dropChapters();
     playingId = null;
+    playingList = null;
     core.onMessage({ cmd: 'forget' });
     currentToken = m.file;
     fileSrc = m.src || null;
@@ -215,6 +216,7 @@ function dispatchLoad(m) {
   fileSrc = null;
   showKind('youtube');
   playingId = m.id || null;   // a playlist's load names its first video in its reports
+  playingList = m.list || null;
   if (chapters && chapters.videoId !== playingId) dropChapters();
   core.onMessage(m);
 }
@@ -231,6 +233,7 @@ const chaptersEl = document.getElementById('chapters');
 const chapterListEl = document.getElementById('chapter-list');
 let chapters = null;      // { videoId, chapters: [{ number, start, title }] }
 let playingId = null;     // the YouTube video the last load or report named
+let playingList = null;   // the YouTube playlist the last load named, whichever of its videos plays now
 let litChapter = -1;
 // The last position the player reported (2026-12-08, review #51): chapters that land after it are lit at once, not at the next report.
 let lastPosition = -1;
@@ -419,10 +422,12 @@ async function resume(o) {
 
 // Back on a stream with a video still in the player (2026-12-26, the last-10 review's #77). The app follows it: nothing to do. It let go of it after a
 // long gap, its place the Resume offer: still playing that one, it goes on, the app told as a Resume tells it. Anything else (another page plays,
-// the video was closed or paused, another one's offer) stops here, with Play here or Resume where there is one.
+// the video was closed or paused, another one's offer) stops here, with Play here or Resume where there is one. A playlist is told by its own id
+// (2026-12-27, the last-10 review's #7): it may have gone on to its next video meanwhile, and the offer names the one before.
 function backAgain(open) {
   if (owner && open) return;
-  const same = !!offer && (active.isFile ? offer.file === currentToken : !offer.file && !!offer.videoId && offer.videoId === playingId);
+  const same = !!offer && (active.isFile ? offer.file === currentToken
+    : !offer.file && (offer.playlistId ? offer.playlistId === playingList : !!offer.videoId && offer.videoId === playingId));
   if (owner && playing && same) {
     offer = null;
     report({ ev: 'resumed' });

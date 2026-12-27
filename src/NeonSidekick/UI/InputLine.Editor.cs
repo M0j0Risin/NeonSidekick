@@ -165,7 +165,11 @@ public sealed partial class InputLine
         // never set the typed draft aside and Down brought back an empty one.
         private int _historyBack;
         private string _recalled = "";   // the line the walk last put in the box: other text there is the user's own
-        private string _draft = "";
+        // The drafts the walk set aside (2026-12-27, the last-10 review's #10; one until then, so a recalled line changed, or cleared by Esc, lost
+        // the draft typed before it): newer and older than the one on the row, the nearest last, each with its own undo. A recalled line changed
+        // since is a draft too, older than those it was recalled over. Up goes older, then into the history; Down back.
+        private readonly List<(string Text, LineUndo.Stacks? Undo)> _newer = [];
+        private readonly List<(string Text, LineUndo.Stacks? Undo)> _older = [];
         // The Up/Down row moves (2026-09-21): the cell column of the run's first press, kept while the
         // arrows repeat so a short row in between does not lose it; and whether the last arrow recalled
         // a history line, in which case the next one walks on rather than climbing the recalled rows.
@@ -193,11 +197,9 @@ public sealed partial class InputLine
         private Func<bool>? _liveEmptyEnter;
         private bool _completing, _commanding, _arguing, _hashing, _dollaring, _percenting, _careting, _starring;
         // The line's undo and redo (2026-11-29, the user's picks, LineUndo): made at the first recorded step, so an editor never edited
-        // allocates none. The draft's stacks set aside while the history walk shows a recalled line (↓ back to the draft brings them
-        // back). The epoch bumps wherever the stacks are emptied or swapped mid-event (a submit, a take, a walk step), so the event's
+        // allocates none. A draft the history walk sets aside takes its stacks along (_newer, _older). The epoch bumps wherever the stacks are emptied or swapped mid-event (a submit, a take, a walk step), so the event's
         // wrapper never records the sent, taken or set-aside draft back. The history entry Esc's clear added, for its step's mark.
         private LineUndo? _undo;
-        private LineUndo.Stacks? _undoAside;
         private int _undoEpoch;
         private string? _rememberedNow;
 
@@ -226,8 +228,6 @@ public sealed partial class InputLine
         /// <summary>The walk's held line forgotten (2026-11-25, a private conversation's end): the walk at the bottom again, the line it set aside gone.</summary>
         internal void ForgetWalk()
         {
-            _historyBack = 0;
-            _draft = "";
             // The stacks hold the private draft and its paste tokens, which PasteBlocks.BlankFrom empties (2026-11-29): they go too.
             DropUndo();
         }
@@ -245,9 +245,7 @@ public sealed partial class InputLine
             _percenting = onPane && _line._connections is not null;
             _careting = onPane && _line._workflows is not null;
             _starring = onPane && _line._shares is not null;
-            _historyBack = 0;
-            _draft = "";
-            _undoAside = null;   // the draft the walk set aside is gone with it; the line's own stacks carry on (2026-11-29)
+            DropWalk();   // the drafts the walk set aside are gone with it; the line's own stacks carry on (2026-11-29)
             _goalCol = -1;
             _walking = false;
             _deleteSpent = false;
@@ -328,8 +326,6 @@ public sealed partial class InputLine
                 _line.Remember(line.Draft);
             }
 
-            _historyBack = 0;
-            _draft = "";
             DropUndo();   // the line is gone: nothing to undo back to (2026-11-29)
             _text.Clear();
             _cursor = 0;
@@ -440,9 +436,12 @@ public sealed partial class InputLine
                     _rememberedNow = cleared;
                 }
 
-                _historyBack = 0;   // the walk starts past it, so the next Up is the line just cleared
+                // The walk starts past it, so the next Up is the line just cleared; the drafts set aside stay a Down away, the older ones too, which
+                // would stand before it (2026-12-27, the last-10 review's #10).
+                _historyBack = 0;
+                _newer.AddRange(_older);
+                _older.Clear();
                 _walking = false;
-                _undoAside = null;   // the walk's set-aside draft is already gone: the next Up sets this line aside instead
             }
 
             _text.Clear();
@@ -562,12 +561,49 @@ public sealed partial class InputLine
             }
         }
 
-        // The stacks and the set-aside ones gone: the draft ended (sent, taken, accepted, forgotten).
+        // The stacks and the set-aside drafts gone: the draft ended (sent, taken, accepted, forgotten).
         private void DropUndo()
         {
             _undo?.Clear();
-            _undoAside = null;
+            DropWalk();
             _undoEpoch++;
+        }
+
+        // The walk at the bottom again, every draft it set aside gone.
+        private void DropWalk()
+        {
+            _historyBack = 0;
+            _newer.Clear();
+            _older.Clear();
+        }
+
+        // The row's draft set aside with its undo (2026-11-29, the user's pick). Of blank ones standing together only the last is kept.
+        private void SetAside(List<(string Text, LineUndo.Stacks? Undo)> drafts)
+        {
+            string text = _text.ToString();
+            if (drafts.Count > 0 && string.IsNullOrWhiteSpace(text) && string.IsNullOrWhiteSpace(drafts[^1].Text))
+            {
+                drafts.RemoveAt(drafts.Count - 1);
+            }
+
+            drafts.Add((text, _undo?.Detach()));
+        }
+
+        // The nearest of them back on the row, its own undo with it; the caller has set the row's aside, or is done with it.
+        private void BringBack(List<(string Text, LineUndo.Stacks? Undo)> drafts)
+        {
+            var (text, undo) = drafts[^1];
+            drafts.RemoveAt(drafts.Count - 1);
+            _undo?.Clear();
+            if (undo is not null)
+            {
+                Undo.Attach(undo);
+            }
+
+            _undoEpoch++;
+            _historyBack = 0;
+            Replace(text);
+            _walking = true;
         }
 
         // What step the event would be, judged before it runs. A printable key is typing (over a selection, a run of its own); a plain
@@ -1363,25 +1399,23 @@ public sealed partial class InputLine
                         // A recalled line changed since is the draft now (2026-12-26, the last-10 review's #33): set aside like any other, not lost.
                         // Told by its text, since the Web UI may have added lines and moved its place.
                         _historyBack = 0;
-                        _undoAside = null;
                     }
 
                     if (delta < 0)
                     {
-                        if (_historyBack < history.Count)
+                        if (_historyBack == 0 && _older.Count > 0)
+                        {
+                            SetAside(_newer);
+                            BringBack(_older);
+                        }
+                        else if (_historyBack < history.Count)
                         {
                             if (_historyBack == 0)
                             {
-                                _draft = _text.ToString();
-                                // The draft's stacks go aside with it (2026-11-29, the user's pick), replacing any older ones; a
-                                // recalled line starts with none, and the recall is never a step itself.
-                                _undoAside = _undo?.Detach();
-                            }
-                            else
-                            {
-                                _undo?.Clear();
+                                SetAside(_newer);
                             }
 
+                            _undo?.Clear();   // a recalled line starts with none, and the recall is never a step itself
                             _undoEpoch++;
                             _historyBack++;
                             _recalled = history[^_historyBack];
@@ -1389,25 +1423,36 @@ public sealed partial class InputLine
                             _walking = true;
                         }
                     }
-                    else if (_historyBack > 0)
+                    else if (_historyBack > 1)
                     {
                         _historyBack--;
                         _undo?.Clear();
-                        if (_historyBack == 0 && _undoAside is { } aside)
-                        {
-                            // Back to the draft: its own undo with it.
-                            Undo.Attach(aside);
-                        }
-
-                        if (_historyBack == 0)
-                        {
-                            _undoAside = null;
-                        }
-
                         _undoEpoch++;
-                        _recalled = _historyBack == 0 ? _draft : history[^_historyBack];
+                        _recalled = history[^_historyBack];
                         Replace(_recalled);
                         _walking = true;
+                    }
+                    else if (_historyBack == 1)
+                    {
+                        BringBack(_newer);   // the draft the walk left from: there is one for as long as a recalled line shows
+                    }
+                    else
+                    {
+                        // On from a draft to the one set aside before it, past the blank ones; none, and the key does nothing.
+                        while (_newer.Count > 0 && string.IsNullOrWhiteSpace(_newer[^1].Text))
+                        {
+                            _newer.RemoveAt(_newer.Count - 1);
+                        }
+
+                        if (_newer.Count > 0)
+                        {
+                            if (_text.Length > 0)
+                            {
+                                SetAside(_older);   // Up brings it back
+                            }
+
+                            BringBack(_newer);
+                        }
                     }
 
                     break;

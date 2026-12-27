@@ -84,6 +84,7 @@ public sealed class RalphCheckpointMenu
         // The by-hand question opens on View the changes (2026-10-21, a review: on "It works", an Enter typed for the input row as the pane came up
         // ticked a step nobody checked); the checkpoint keeps its cursor on Keep, Esc's answer there anyway.
         int start = _kind == RalphAskKind.ByHand ? ViewRow : KeepRow;
+        using var pedal = _pane.SuppressPedal();   // the note and the view too
         try
         {
             var page = Page(caption, _kind);
