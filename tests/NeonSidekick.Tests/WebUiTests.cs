@@ -893,6 +893,10 @@ public sealed partial class WebUiTests : IDisposable
         var solid = UI.ThemeLibrary.All.First(p => WebTheme.Readable(p) && UI.Theme.QuietStops(p) is null);
         Assert.Contains(Flat(solid), WebTheme.Css(solid, on: true), StringComparison.Ordinal);
 
+        // The session's name on the rule (2026-12-27): the flat color as the terminal writes it, a gradient or not.
+        string name = "  --rule-text: " + WebTheme.Hex(UI.Theme.StylesBuilt(synthwave)(UI.ThemeStyleSlot.PaneRule).Foreground) + ";\n";
+        Assert.All(new[] { true, false }, gradient => Assert.Contains(name, WebTheme.Css(synthwave, on: true, gradient), StringComparison.Ordinal));
+        Assert.DoesNotContain("--rule-text", WebTheme.Css(synthwave with { Ink = synthwave.Bg }, on: true), StringComparison.Ordinal);
         Assert.DoesNotContain("--rule-image", WebTheme.Css(synthwave with { Ink = synthwave.Bg }, on: true), StringComparison.Ordinal);
     }
 

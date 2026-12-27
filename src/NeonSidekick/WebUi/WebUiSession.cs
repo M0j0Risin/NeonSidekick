@@ -14,7 +14,7 @@ namespace NeonSidekick.WebUi;
 /// command goes as a message (later on 2026-10-14). <see cref="Page"/> and <see cref="Speak"/> (2026-11-13, the webui-voice plan): the sending page and its
 /// 🔊 as the line carried it, for the turn's voice (the page's latest 🔊 wins when it has one). <see cref="Chord"/> (2026-11-14): the app's own line for a
 /// page's button (the status row's 👥), run as the PC's chord runs its line — no › row, never in the history, never handed back to a draft.
-/// <see cref="Key"/> (2026-11-16, plan lucid-roaming-lantern #42): the session's own serial for it, from 1, never reused — what the Queue tab's ✕
+/// <see cref="Key"/> (2026-11-16, plan lucid-roaming-lantern #42): the session's own serial for it, from 1, never reused — what the Queue panel's ✕
 /// names (the page's <see cref="Id"/> is its retry id, and optional). <see cref="Attachments"/> (2026-11-16, #39): the page's uploads it took, moved
 /// out of the held list so a line waiting behind a reply never expires them. <see cref="Spoken"/> (2026-12-26): said into the page's 🎤.
 /// <see cref="Epoch"/> (later that day, the last-10 review's #16): the session's as it was queued (<see cref="WebUiSession.AttachEpoch"/>).
@@ -50,7 +50,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     private readonly Func<IPAddress?, WebReply> _stop;
     private readonly Func<ShoppingList?> _shopping;
     private readonly Action _shoppingChanged;
-    // The page's lines waiting (2026-11-16, #42: lists under one lock, so the Queue tab's ✕ takes one from the middle; two queues until then).
+    // The page's lines waiting (2026-11-16, #42: lists under one lock, so the Queue panel's ✕ takes one from the middle; two queues until then).
     private readonly List<WebLine> _lines = [];
 
     /// <summary>
@@ -164,7 +164,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
 
     /// <summary>
     /// The page's lines the screen holds for the idle line (a command sent under a botchat), listed as waiting on the page; with their keys since
-    /// 2026-11-16 (#42), so the Queue tab's ✕ reaches them.
+    /// 2026-11-16 (#42), so the Queue panel's ✕ reaches them.
     /// </summary>
     public Func<IReadOnlyList<WebQueueLine>>? HeldForPc { get; set; }
 
@@ -615,7 +615,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
         }
     }
 
-    /// <summary>Bumped by every change to the page's own lines (2026-11-16, #42): an add, a take, a removal, a hold, a drop. The Queue tab's tag reads it.</summary>
+    /// <summary>Bumped by every change to the page's own lines (2026-11-16, #42): an add, a take, a removal, a hold, a drop. The Queue panel's tag reads it.</summary>
     public long Version
     {
         get
@@ -699,7 +699,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     public IReadOnlyList<string> Waiting => [.. WaitingLines.Select(l => l.Text)];
 
     /// <summary>
-    /// The messages waiting now with their keys (2026-11-16, #42, the Queue tab's "From the pages"), oldest first: the ones held after a cancel, the
+    /// The messages waiting now with their keys (2026-11-16, #42, the Queue panel's "From the pages"), oldest first: the ones held after a cancel, the
     /// queue's, then the screen's pended ones (<see cref="HeldForPc"/>).
     /// </summary>
     public IReadOnlyList<WebQueueLine> WaitingLines
@@ -789,7 +789,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     }
 
     /// <summary>
-    /// The line <paramref name="key"/> taken out of the waiting lists (2026-11-16, #42: the Queue tab's ✕), held or not; false when it is no longer
+    /// The line <paramref name="key"/> taken out of the waiting lists (2026-11-16, #42: the Queue panel's ✕), held or not; false when it is no longer
     /// waiting here (sent, dropped, or pended at the screen). A chord's line stays: it is never the page's to take back.
     /// </summary>
     public bool TryRemoveLine(long key, out WebLine line)
@@ -1214,12 +1214,12 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
 
     public WebReply Stop(IPAddress? remote) => _stop(remote);
 
-    // ── The 🗂️ sheet's Queue tab (a 📣 sheet's from 2026-11-21 to 2026-12-26) (2026-11-16, plan lucid-roaming-lantern #42): the screen's hooks, on Kestrel threads, never printing ──
+    // ── The Queue panel (⏳ in the draft's bar since 2026-12-27; a sheet's tab until then) (2026-11-16, plan lucid-roaming-lantern #42): the screen's hooks, on Kestrel threads, never printing ──
 
-    /// <summary>The Queue tab's view, built by the screen (its queue, the pages' lines, the modes); null: no queue.</summary>
+    /// <summary>The Queue panel's view, built by the screen (its queue, the pages' lines, the modes); null: no queue.</summary>
     public Func<WebQueueView>? QueueNow { get; set; }
 
-    /// <summary>A ✕ on the Queue tab: a page's line by key, or a PC line by index and label.</summary>
+    /// <summary>A ✕ on the Queue panel: a page's line by key, or a PC line by index and label.</summary>
     public Func<WebQueueRemoveRequest, IPAddress?, WebReply>? QueueRemove { get; set; }
 
     /// <summary>The tab's ➤ Send now: the front PC line pended, as the pane's ➤.</summary>
@@ -1265,7 +1265,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
 
     public string? MadeFilePath(string token) => MadeFileOf?.Invoke(token);
 
-    /// <summary>A page's line taken back from the Queue tab: into the pages' drafts, as a withdrawn one goes, its attachments held again under its own page.</summary>
+    /// <summary>A page's line taken back from the Queue panel: into the pages' drafts, as a withdrawn one goes, its attachments held again under its own page.</summary>
     public void TakenBack(string text, IReadOnlyList<WebHeldAttachment>? attachments = null, long? epoch = null) => GiveBack("withdrawn", text, attachments, epoch);
 
     public WebReply Answer(WebAnswerRequest request, IPAddress? remote) => Asks.Answer(request, remote);

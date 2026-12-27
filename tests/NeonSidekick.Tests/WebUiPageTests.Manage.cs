@@ -64,7 +64,7 @@ public sealed partial class WebUiPageTests
         foreach (string tab in (string[])["files", "queue", "prompts", "history", "memory"])
         {
             await ClickTabAsync(page, tab);
-            await page.WaitAsync("document.querySelector('#manage .manage-tab.on').dataset.tab === '" + tab + "' && history.state.manage === true", "on " + tab);
+            await page.WaitAsync("document.getElementById('manage').dataset.tab === '" + tab + "' && history.state.manage === true", "on " + tab);
         }
 
         Assert.Equal(entries, (await page.EvalAsync("history.length")).GetInt32());

@@ -64,7 +64,7 @@ public sealed partial class WebUiPageTests
 
         // Another tab, then back: the words are gone.
         await ClickTabAsync(page, "history");
-        await page.WaitAsync("document.querySelector('#manage .manage-tab.on').dataset.tab === 'history' && !!document.querySelector('#manage-list .manage-none')", "History");
+        await page.WaitAsync("document.getElementById('manage').dataset.tab === 'history' && !!document.querySelector('#manage-list .manage-none')", "History");
         Assert.Equal("", await page.TextAsync("document.getElementById('manage-filter').value"));
     }
 
@@ -202,11 +202,11 @@ public sealed partial class WebUiPageTests
 
         await page.EvalAsync("document.querySelector('.manage-tab.on').focus(); window.__hold = '/api/files'; 0");
         await KeyAsync(page, "ArrowRight", "document.activeElement");   // Files, held
-        await KeyAsync(page, "ArrowRight", "document.activeElement");   // on to Queue
-        await page.WaitAsync(FocusKey + " === 'queue'", "Queue");
+        await KeyAsync(page, "ArrowRight", "document.activeElement");   // on to History
+        await page.WaitAsync(FocusKey + " === 'history'", "History");
         await page.EvalAsync("window.__held.forEach(h => h.go()); 0");
         await Task.Delay(300);
-        Assert.Equal("queue queue", await page.TextAsync(FocusKey + " + ' ' + document.querySelector('.manage-tab.on').dataset.tab"));
+        Assert.Equal("history history", await page.TextAsync(FocusKey + " + ' ' + document.getElementById('manage').dataset.tab"));
     }
 
     [WindowsFact]

@@ -136,7 +136,7 @@ public sealed partial class WebUiPageTests
 
         // The Prompts read answers only after the search's 300 ms would have passed.
         await page.EvalAsync("(() => { const real = Neon.get; Neon.get = (p, e) => p === '/api/prompts' ? new Promise(r => setTimeout(() => real(p, e).then(r), 600)) : real(p, e); })()");
-        await page.EvalAsync("(() => { const f = document.getElementById('manage-filter'); f.value = 'trip'; f.dispatchEvent(new Event('input')); document.querySelector('.manage-tab[data-tab=\"prompts\"]').click(); })()");
+        await page.EvalAsync("(() => { const f = document.getElementById('manage-filter'); f.value = 'trip'; f.dispatchEvent(new Event('input')); document.getElementById('prompts-button').click(); })()");
         await page.WaitAsync("document.querySelectorAll('#manage-list .prompt-row').length === 1 && " + SessionRows + ".length === 0", "the prompts");
         Assert.DoesNotContain("trip", _backend.SessionQueries);
         Assert.Equal("", await page.TextAsync("document.getElementById('manage-filter').value"));

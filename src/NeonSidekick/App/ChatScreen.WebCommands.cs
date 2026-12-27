@@ -366,13 +366,13 @@ internal sealed partial class ChatScreen
             _pended++;
         }
 
-        Interlocked.Increment(ref _pendingVersion);   // the Queue tab's tag (2026-11-16)
+        Interlocked.Increment(ref _pendingVersion);   // the Queue panel's tag (2026-11-16)
 
         return true;
     }
 
     /// <summary>
-    /// Why <see cref="Pend"/> would refuse <paramref name="line"/> now, or null (out of it on 2026-11-16, the review's #113, so the Queue tab's
+    /// Why <see cref="Pend"/> would refuse <paramref name="line"/> now, or null (out of it on 2026-11-16, the review's #113, so the Queue panel's
     /// Send now checks before it takes the line off the queue): under a running <c>/botchat</c>, a <c>/code audit</c> that would start passes,
     /// and a Ralph loop (later on 2026-10-18), each held would start an unattended chain of passes long after it was typed. Any thread.
     /// </summary>
@@ -393,7 +393,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The PC's lines sent now during a reply, waiting in the screen's queue (2026-11-16, the review's #114): the Queue tab lists them at the PC,
+    /// The PC's lines sent now during a reply, waiting in the screen's queue (2026-11-16, the review's #114): the Queue panel lists them at the PC,
     /// first, with no ✕ (they left the <c>/queue</c> pane, which can't take them back either). With <i>Queue mode</i> off the lines there are
     /// type-ahead, not queued: none listed or counted. Any thread.
     /// </summary>
@@ -449,7 +449,7 @@ internal sealed partial class ChatScreen
                 {
                     if (line.WebKey != 0 && !_claimedWebKeys.TryAdd(line.WebKey, false))
                     {
-                        continue;   // the Queue tab took it back already
+                        continue;   // the Queue panel took it back already
                     }
 
                     dropped++;
@@ -517,7 +517,7 @@ internal sealed partial class ChatScreen
             {
                 if (line.FromWeb && (sent || !line.FromQueue))
                 {
-                    // Claimed as taken (2026-11-16, #42): one the Queue tab took back already is not handed back twice.
+                    // Claimed as taken (2026-11-16, #42): one the Queue panel took back already is not handed back twice.
                     if (line.WebKey == 0 || _claimedWebKeys.TryAdd(line.WebKey, false))
                     {
                         dropped.Add(line);
@@ -671,7 +671,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The page's lines held for the idle line, as the page lists them waiting, with their keys (2026-11-16, #42), leaving out any the Queue tab
+    /// The page's lines held for the idle line, as the page lists them waiting, with their keys (2026-11-16, #42), leaving out any the Queue panel
     /// took back (still in the queue until the idle line skips it). A line with no key (a saved prompt the page sent) lists with none.
     /// </summary>
     private IReadOnlyList<WebQueueLine> HeldWebLines() =>

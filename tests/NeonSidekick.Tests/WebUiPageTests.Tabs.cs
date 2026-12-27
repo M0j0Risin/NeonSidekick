@@ -233,7 +233,7 @@ public sealed partial class WebUiPageTests
             return;
         }
 
-        // Plain replies: nothing to fold, no ↕.
+        // Plain replies: nothing to fold, no chevrons.
         await page.WaitAsync("document.querySelector('.entry.assistant') !== null", "the reply");
         await Task.Delay(200);
         Assert.True(await HiddenAsync(page, "expand-all"));
@@ -243,9 +243,14 @@ public sealed partial class WebUiPageTests
         Publish("append", JsonSerializer.Serialize(new WebEntry(4, "tool", "🛠️ a", null, null, false) { Run = 3 }, WebUiJsonContext.Default.WebEntry));
         Publish("append", JsonSerializer.Serialize(new WebEntry(5, "tool", "🛠️ b", null, null, false) { Run = 3 }, WebUiJsonContext.Default.WebEntry));
         Publish("append", JsonSerializer.Serialize(new WebEntry(6, "tool", "🛠️ edited x", null, null, false) { Diff = diff }, WebUiJsonContext.Default.WebEntry));
-        await page.WaitAsync("!document.getElementById('expand-all').classList.contains('hidden')", "↕ once there is a fold");
+        await page.WaitAsync("!document.getElementById('expand-all').classList.contains('hidden')", "the chevrons once there is a fold");
 
+        // The mark says what a tap does (2026-12-27, the user's pick): chevrons apart, then together, one at a time and inside the circle.
+        const string Mark = "['.apart', '.together'].filter(c => getComputedStyle(document.querySelector('#expand-all ' + c)).display !== 'none').join()";
+        Assert.Equal(".apart", await page.TextAsync(Mark));
+        Assert.True((await page.EvalAsync("(s => { const r = document.querySelector('#expand-all svg').getBoundingClientRect(); return r.width > 12 && r.left > s.left && r.right < s.right && r.top > s.top && r.bottom < s.bottom; })(document.getElementById('expand-all').getBoundingClientRect())")).GetBoolean());
         await page.EvalAsync("document.getElementById('expand-all').click()");
+        Assert.Equal(".together", await page.TextAsync(Mark));
         Assert.True((await page.EvalAsync("[...document.querySelectorAll('details.think-fold, details.diff-fold')].every(d => d.open)")).GetBoolean());
         Assert.Equal(0, (await page.EvalAsync("document.querySelectorAll('.run .unit.hidden').length")).GetInt32());
         Assert.Equal("true", await page.TextAsync("document.getElementById('expand-all').getAttribute('aria-pressed')"));
@@ -263,6 +268,7 @@ public sealed partial class WebUiPageTests
         Assert.True((await page.EvalAsync("[...document.querySelectorAll('details.think-fold, details.diff-fold')].every(d => !d.open)")).GetBoolean());
         Assert.True((await page.EvalAsync("document.querySelectorAll('.run .unit.hidden').length > 0")).GetBoolean());
         Assert.Equal("0", await page.TextAsync("sessionStorage.getItem('neon.expandAll')"));
+        Assert.Equal(".apart", await page.TextAsync(Mark));
     }
 
     [WindowsFact]
@@ -281,7 +287,7 @@ public sealed partial class WebUiPageTests
             return;
         }
 
-        await page.WaitAsync("!document.getElementById('expand-all').classList.contains('hidden')", "↕");
+        await page.WaitAsync("!document.getElementById('expand-all').classList.contains('hidden')", "the chevrons");
         // The reads held until the test lets each go, so the most open at once shows.
         await page.EvalAsync("""
             window.__open = 0; window.__max = 0; window.__held = [];

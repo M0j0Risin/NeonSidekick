@@ -29,12 +29,12 @@ public sealed partial class WebUiPageTests
             return;
         }
 
-        await page.WaitAsync(BarButtons + ".map(b => b.id).join() === 'manage-button,attach,mic,usage,stop,send'", "🗂️, 📎, 🎤 (no 🔈: speech isn't offered), the usage, ■ and ➤");
+        await page.WaitAsync(BarButtons + ".map(b => b.id).join() === 'manage-button,attach,queue-button,prompts-button,mic,usage,stop,send'", "🗂️, 📎, ⏳, 📣, 🎤 (no 🔈: speech isn't offered), the usage, ■ and ➤");
         await SetDraftAsync(page, "Can you check the tests too, and then say what is left to do before the end of the day?");
         const string Clear = "(() => { const box = document.querySelector('.draft-box').getBoundingClientRect(), bar = document.querySelector('.draft-bar').getBoundingClientRect();"
             + " const usage = document.getElementById('usage').getBoundingClientRect(), above = usage.bottom <= document.getElementById('send').getBoundingClientRect().top + 0.5;"
             + " const shown = " + BarButtons + ".filter(b => !above || b.id !== 'usage').map(b => b.getBoundingClientRect());"
-            + " return above === (innerWidth <= 560) && shown.every((r, i) => i === 0 || r.left >= shown[i - 1].right - 0.5) && shown.every(r => r.height >= 44 && r.left >= 0 && r.right <= innerWidth)"
+            + " return above === (innerWidth <= 648) && shown.every((r, i) => i === 0 || r.left >= shown[i - 1].right - 0.5) && shown.every(r => r.height >= 44 && r.left >= 0 && r.right <= innerWidth)"
             + " && usage.height >= 32 && usage.left >= 0 && usage.right <= innerWidth && bar.top >= box.bottom - 0.5 && document.documentElement.scrollWidth <= innerWidth; })()";
         await page.WaitAsync(Clear, "no button under another at " + width + " px",
             show: BarButtons + ".map(b => b.id + ' ' + Math.round(b.getBoundingClientRect().left) + '-' + Math.round(b.getBoundingClientRect().right)).join(', ')");
@@ -54,8 +54,8 @@ public sealed partial class WebUiPageTests
     /// </summary>
     [WindowsTheory]
     [InlineData(390, true)]
-    [InlineData(560, true)]
-    [InlineData(561, false)]
+    [InlineData(648, true)]
+    [InlineData(649, false)]
     [InlineData(900, false)]
     public async Task TheUsage_KeepsItsRow_AndThePaneItsHeight_AsAReplyStarts(int width, bool above)
     {
@@ -87,11 +87,19 @@ public sealed partial class WebUiPageTests
         }
     }
 
-    /// <summary>The smallest window: the six buttons narrow, so ➤ never drops to a row of its own; 🔊 on stands on a circle, 🔈 off on none.</summary>
+    /// <summary>
+    /// The eight buttons with ■ up (⏳ and 📣 since 2026-12-27), on one row at any width: they narrow by themselves, so ➤ never drops to a row of
+    /// its own; 🔊 on stands on a circle, 🔈 off on none. Tab walks them in the order they stand.
+    /// </summary>
     [WindowsTheory]
-    [InlineData(240, 32)]
+    [InlineData(250, 30)]
+    [InlineData(280, 30)]
+    [InlineData(320, 32)]
+    [InlineData(359, 32)]
+    [InlineData(360, 36)]
     [InlineData(390, 36)]
-    public async Task TheSixButtons_StandOnOneRow_WithTheSpeakerOnItsCircle(int width, int circle)
+    [InlineData(900, 36)]
+    public async Task TheEightButtons_StandOnOneRow_WithTheSpeakerOnItsCircle(int width, int circle)
     {
         _backend.Voice = new FakeWebVoice();   // 🔊's tap is told to the app
         _backend.Snap = new WebSnapshot([], [], State(busy: true) with { VoiceListen = "", VoiceSpeak = "" }, WebUiText.Words, null, new WebStatus("pondering", 12_000, null, new WebUsage("46.0k / 135.2k", "34%", "42 tok/s")));
@@ -100,9 +108,11 @@ public sealed partial class WebUiPageTests
             return;
         }
 
-        await page.WaitAsync(BarButtons + ".map(b => b.id).join() === 'manage-button,attach,speak,mic,usage,stop,send'", "the whole bar");
+        await page.WaitAsync(BarButtons + ".map(b => b.id).join() === 'manage-button,attach,queue-button,prompts-button,speak,mic,usage,stop,send'", "the whole bar");
         Assert.Equal(1, (await page.EvalAsync("new Set(" + BarButtons + ".filter(b => b.id !== 'usage').map(b => Math.round(b.getBoundingClientRect().top))).size")).GetInt32());
         Assert.True((await page.EvalAsync(BarButtons + ".every(b => b.getBoundingClientRect().left >= 0 && b.getBoundingClientRect().right <= innerWidth) && document.documentElement.scrollWidth <= innerWidth")).GetBoolean());
+        Assert.True((await page.EvalAsync("(r => r.every((b, i) => i === 0 || b.left >= r[i - 1].right - 0.5))(" + BarButtons + ".filter(b => b.id !== 'usage').map(b => b.getBoundingClientRect()))")).GetBoolean(), "none under another");
+        Assert.True((await page.EvalAsync(BarButtons + ".every(b => b.tabIndex === 0)")).GetBoolean());   // no order of its own: Tab follows the markup's
 
         Assert.Equal("rgba(0, 0, 0, 0)", await ComputedAsync(page, "#speak", "backgroundColor"));
         await page.EvalAsync("document.getElementById('speak').click()");
@@ -140,6 +150,18 @@ public sealed partial class WebUiPageTests
         await page.EvalAsync("document.getElementById('manage-button').click()");
         await page.WaitAsync(ManageHidden, "the sheet closed");
         Assert.Equal("rgba(0, 0, 0, 0)", await ComputedAsync(page, "#manage-button", "backgroundColor"));
+
+        // ⏳ and 📣 too, one at a time (2026-12-27).
+        foreach (string own in (string[])["queue", "prompts"])
+        {
+            await page.EvalAsync("document.getElementById('" + own + "-button').click()");
+            await page.WaitAsync(ManageShown + " && document.getElementById('manage').dataset.tab === '" + own + "'", own + "'s panel");
+            Assert.Equal(circle, await page.TextAsync(Look + "('" + own + "-button')"));
+            Assert.Equal(own + "-button", await page.TextAsync("[...document.querySelectorAll('.draft-bar .manage-button.on')].map(b => b.id).join()"));
+        }
+
+        await page.EvalAsync("document.getElementById('prompts-button').click()");
+        await page.WaitAsync(ManageHidden, "the panel closed");
 
         await StartedListenAsync(page, voice);
         Assert.Equal(circle, await page.TextAsync(Look + "('mic')"));
@@ -179,7 +201,7 @@ public sealed partial class WebUiPageTests
     [InlineData("/about", "header.top .tab-menu-button.here")]
     public async Task TheTopBar_ShowsTheOpenTabInTheAccent_OnTheRule(string path, string here)
     {
-        _backend.Css = ":root { --accent: #010203; --rule-image: linear-gradient(90deg, #040506, #070809); }\n";
+        _backend.Css = ":root { --accent: #010203; --rule-text: #0a0b0c; --rule-image: linear-gradient(90deg, #040506, #070809); }\n";
         _backend.Snap = new WebSnapshot([], [], State(), WebUiText.Words);
         if (await SignedInAsync(path) is not { } page)
         {
@@ -195,6 +217,7 @@ public sealed partial class WebUiPageTests
         if (path == "/")
         {
             Assert.Equal(Rule + "|" + Rule, await page.TextAsync("['::before', '::after'].map(p => getComputedStyle(document.querySelector('.draft-box'), p).backgroundImage).join('|')"));
+            Assert.Equal("rgb(10, 11, 12)", await ComputedAsync(page, ".session-name", "color"));   // the name on it, in its color as the terminal's
         }
     }
 }

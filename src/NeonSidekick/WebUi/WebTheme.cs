@@ -112,6 +112,7 @@ public static class WebTheme
             Token("--line", Theme.Mix(palette.PanelBg, palette.Dim, 0.35));
             Token("--text", palette.Ink);
             Token("--dim", palette.Dim);
+            Token("--rule-text", styles(ThemeStyleSlot.PaneRule).Foreground);   // the session's name on the rule, flat as ScreenPane.WriteUpperRule's (2026-12-27)
             css.Append("  --rule-image: ").Append(RuleImage(palette, gradientRules, styles(ThemeStyleSlot.PaneRule).Foreground)).Append(";\n");
 
             // The diff slabs and the code block's ground as the terminal draws them, the text on the accent and on the error, and the code

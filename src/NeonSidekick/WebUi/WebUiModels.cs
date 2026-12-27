@@ -766,7 +766,7 @@ public sealed record WebWords(string PictureGone, string PictureTooLarge, string
     string ReasoningTitle = "", string TapToChange = "");
 
 /// <summary>
-/// The 🗂️ sheet's Queue tab (a 📣 sheet's from 2026-11-21 to 2026-12-26) (2026-11-16, plan lucid-roaming-lantern #42): the PC's queued lines (<see cref="Pc"/>, the <c>/queue</c> pane's), the
+/// The Queue panel (⏳ in the draft's bar since 2026-12-27; a sheet's tab until then) (2026-11-16, plan lucid-roaming-lantern #42): the PC's queued lines (<see cref="Pc"/>, the <c>/queue</c> pane's), the
 /// pages' own waiting lines (<see cref="Page"/>: the session's and the ones pended at the screen), the saved <i>Queue mode</i> and <i>Queue cancel
 /// mode</i> words as the PC pane's buttons show them, every word of each (<see cref="Modes"/>, <see cref="CancelModes"/>: spelled in one place, the
 /// app's), whether a cancel holds the queue (<i>Resume</i> offered) and whether ➤ <i>Send now</i> is (the mode in force's rule).
@@ -789,7 +789,7 @@ public sealed record WebQueuePcLine(long Id, string Label, int Pictures, bool Re
 public sealed record WebQueueLine(long Key, string Text, bool Chord, int Pictures = 0);
 
 /// <summary>
-/// A ✕ on the Queue tab (2026-11-16, #42): <see cref="Key"/> names a page's line, <see cref="Id"/> a line of the PC's queue
+/// A ✕ on the Queue panel (2026-11-16, #42): <see cref="Key"/> names a page's line, <see cref="Id"/> a line of the PC's queue
 /// (<see cref="WebQueuePcLine.Id"/>), looked for in the queue now. One or the other: both or neither doesn't read (<see cref="WellFormed"/>).
 /// </summary>
 public sealed record WebQueueRemoveRequest(long? Id = null, long? Key = null)
@@ -798,7 +798,7 @@ public sealed record WebQueueRemoveRequest(long? Id = null, long? Key = null)
     public static bool WellFormed(WebQueueRemoveRequest request) => request is not null && request.Key is null != request.Id is null;
 }
 
-/// <summary>The Queue tab's mode choices (2026-11-16, #42): <c>{mode}</c> to <c>/api/queue/mode</c>, <c>{cancel}</c> to <c>/api/queue/cancel</c>, each the setting's word.</summary>
+/// <summary>The Queue panel's mode choices (2026-11-16, #42): <c>{mode}</c> to <c>/api/queue/mode</c>, <c>{cancel}</c> to <c>/api/queue/cancel</c>, each the setting's word.</summary>
 public sealed record WebQueueModeRequest(string? Mode = null, string? Cancel = null);
 
 /// <summary>

@@ -297,7 +297,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        // A page's line too since 2026-12-26: its Queue tab sends it.
+        // A page's line too since 2026-12-26: its Queue panel sends it.
         if (TakeIntoQueue(line, fromDraft: false))
         {
             return;

@@ -18,7 +18,7 @@ public sealed partial class WebUiPageTests
 
     private const string QueueRemoves = "document.querySelectorAll('#manage-list .manage-remove')";
 
-    private const string OnQueue = "document.querySelector('#manage .manage-tab.on').dataset.tab === 'queue'";
+    private const string OnQueue = "document.getElementById('manage').dataset.tab === 'queue'";
 
     private static WebQueueView QueueView(bool sendOffered = false, bool held = false, string mode = "automatic") =>
         new([new WebQueuePcLine(0, "at the pc", 2)], [new WebQueueLine(4, "from the phone", false), new WebQueueLine(5, App.BotChat.ResumeLine, true)],
@@ -63,11 +63,11 @@ public sealed partial class WebUiPageTests
             return;
         }
 
-        Assert.Equal("sessions,files,queue,prompts,history,memory", await page.TextAsync("[...document.querySelectorAll('#manage .manage-tab')].map(t => t.dataset.tab).join()"));
+        Assert.Equal("sessions,files,history,memory", await page.TextAsync("[...document.querySelectorAll('#manage .manage-tab')].map(t => t.dataset.tab).join()"));
         Assert.Equal("polite", await page.TextAsync("document.getElementById('manage-note').getAttribute('aria-live')"));   // its messages read out
 
         await OpenQueueAsync(page);
-        Assert.Equal("queue", await page.TextAsync("document.activeElement.dataset.tab"));   // focus on the tab, never a ✕ an Enter would arm
+        Assert.Equal("manage-title", await page.TextAsync("document.activeElement.id"));   // focus on the panel's name, never a ✕ an Enter would arm
         Assert.True((await page.EvalAsync("document.getElementById('manage-action').classList.contains('hidden') && document.getElementById('manage-filter').classList.contains('hidden')")).GetBoolean());
         Assert.Equal("at the pc|from the phone|" + App.BotChat.ResumeLine, await page.TextAsync("[...document.querySelectorAll('#manage-list .manage-text')].map(t => t.textContent).join('|')"));
         Assert.Equal("🖼️ 2", await page.TextAsync("document.querySelector('#manage-list .manage-pictures').textContent"));
@@ -177,7 +177,7 @@ public sealed partial class WebUiPageTests
 
         await page.WaitAsync("window.NeonManage !== undefined", "manage.js");
         await page.EvalAsync("(() => { const real = Neon.get; window.__release = null; Neon.get = (p, e) => new Promise(r => { window.__release = () => real(p, e).then(r); }); })()");
-        await page.EvalAsync("setTimeout(() => document.getElementById('manage-button').click(), 0)");   // its promise waits on the held read
+        await page.EvalAsync("setTimeout(() => document.getElementById('queue-button').click(), 0)");   // its promise waits on the held read
         await page.WaitAsync("window.__release !== null && manageOpen() && " + ManageHidden, "open while it reads, not shown");
         switch (how)
         {
@@ -425,7 +425,7 @@ public sealed partial class WebUiPageTests
         await page.WaitAsync(ManageHidden, "closed");
 
         _backend.QueueView = new WebQueueView([new WebQueuePcLine(0, "the new one", 0)], [], "automatic", "empty", false, false, QueueMode.Names, QueueCancelMode.Names);
-        await page.EvalAsync("document.getElementById('manage-button').click()");
+        await page.EvalAsync("document.getElementById('queue-button').click()");
         await page.WaitAsync(ManageShown + " && " + OnQueue + " && [...document.querySelectorAll('#manage-list .manage-text')].map(t => t.textContent).join('|') === 'the new one'", "the new view");
         await page.EvalAsync("window.__release(); window.__released = true");
         await page.WaitAsync("window.__released === true", "released");
@@ -500,9 +500,10 @@ public sealed partial class WebUiPageTests
         }
 
         const string Kept = "sessionStorage.getItem('neon.manageTab')";
-        await OpenQueueAsync(page);
+        await page.EvalAsync("window.NeonManage.open('files')");
+        await page.WaitAsync(ManageShown, "on Files");
         await KeyAsync(page, "Escape", "document.body");
-        await page.WaitAsync(ManageHidden + " && " + Kept + " === 'queue'", "closed, Queue remembered");
+        await page.WaitAsync(ManageHidden + " && " + Kept + " === 'files'", "closed, Files remembered");
         await page.EvalAsync(ReadsWrapped);
         await page.EvalAsync("window.__hold = '/api/memory'; setTimeout(() => window.NeonManage.open('memory'), 0)");
         await page.WaitAsync("window.__release !== null && manageOpen()", "opening on Memory");
@@ -510,10 +511,10 @@ public sealed partial class WebUiPageTests
         await page.WaitAsync("!manageOpen()", "called off");
         await page.EvalAsync("window.__release()");
         await Task.Delay(300);
-        Assert.Equal("queue", await page.TextAsync(Kept));
+        Assert.Equal("files", await page.TextAsync(Kept));
 
         await page.EvalAsync("window.__fail = '/api/history'; window.NeonManage.open('history')");
-        await page.WaitAsync(ManageShown + " && document.querySelector('#manage .manage-tab.on').dataset.tab === 'history' && " + NoteSays + JsonSerializer.Serialize(WebUiText.ManageReadFailed),
+        await page.WaitAsync(ManageShown + " && document.getElementById('manage').dataset.tab === 'history' && " + NoteSays + JsonSerializer.Serialize(WebUiText.ManageReadFailed),
             "open on History, saying why");
         Assert.Equal("history", await page.TextAsync(Kept));
         Assert.Equal(0, (await page.EvalAsync("document.getElementById('manage-list').childElementCount")).GetInt32());

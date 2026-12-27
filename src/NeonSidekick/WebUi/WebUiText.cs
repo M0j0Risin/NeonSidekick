@@ -793,7 +793,7 @@ public static class WebUiText
     /// <summary>The page's line after the ✕, with <see cref="Undo"/>.</summary>
     public const string DraftCleared = "Draft cleared.";
 
-    /// <summary>The floating ↕'s labels (later on 2026-10-15): every fold opened, or closed again.</summary>
+    /// <summary>The floating chevrons' labels (↕ until 2026-12-27; later on 2026-10-15): every fold opened, or closed again.</summary>
     public const string ExpandAll = "Expand all";
 
     public const string CollapseAll = "Collapse all";
@@ -847,12 +847,13 @@ public static class WebUiText
 
     // ── The sheet's tabs, its ⇪ and its 🗑️ (2026-10-16, the user's ask) ──
 
-    /// <summary>The 🗂️ sheet's third tab (the 📣 sheet's first from 2026-11-21 until the two became one on 2026-12-26); the other three follow.</summary>
+    /// <summary>The Queue panel's name, and without its glyph the draft bar's ⏳'s (2026-12-27, the user's ask; the 🗂️ sheet's third tab until then).</summary>
     public const string QueueTab = "⏳ Queue";
 
-    /// <summary>The sheet's other three tabs, after <see cref="QueueTab"/>.</summary>
+    /// <summary>The Prompts panel's name, and 📣's, as <see cref="QueueTab"/>.</summary>
     public const string PromptsTab = "📣 Prompts";
 
+    /// <summary>The 🗂️ sheet's last two tabs, the other way round there: History, then Memory.</summary>
     public const string MemoryTab = "💾 Memory";
 
     public const string HistoryTab = "🕘 History";
@@ -979,18 +980,18 @@ public static class WebUiText
 
     // ── The 🗂️ sheet (2026-11-16, plan lucid-roaming-lantern: #40 sessions, #41 made files, #42 the queue; one sheet with the 📣 sheet since 2026-12-26) ──
 
-    /// <summary>🗂️'s name, and its sheet's: its six tabs in their order (2026-12-26, the 📣 sheet's four behind it too, the user's ask).</summary>
-    public const string ManageButton = "Sessions, files, queue, prompts, history and memory";
+    /// <summary>🗂️'s name, and its sheet's: its four tabs in their order (six on 2026-12-26; Queue and Prompts have their own buttons since 2026-12-27).</summary>
+    public const string ManageButton = "Sessions, files, history and memory";
 
     /// <summary>The sheet's ✕.</summary>
     public const string CloseManage = "Close the sheet";
 
-    /// <summary>The 🗂️ sheet's first two tabs, in their order, <see cref="QueueTab"/> after them; the Sessions tab wears the PC's Sessions glyph.</summary>
+    /// <summary>The 🗂️ sheet's first two tabs, in their order; the Sessions tab wears the PC's Sessions glyph.</summary>
     public const string SessionsTab = "💬 Sessions";
 
     public const string FilesTab = "📄 Files";
 
-    /// <summary>What the page opens for bare <c>/queue</c>, and the Queue tab's name in the sheet's list.</summary>
+    /// <summary>What the page opens for bare <c>/queue</c>, and the Queue panel's name in manage.js.</summary>
     public const string OpenQueue = "queue";
 
     /// <summary>What the page opens for bare <c>/sessions</c>, and the Sessions tab's name in the sheet's list.</summary>
@@ -1000,11 +1001,11 @@ public static class WebUiText
     public const string OpenSessionsHere = "sessionsHere";
 
     /// <summary>
-    /// <c>/queue send|mode|cancel …</c> typed on the page: the tab has them, named by its own label (a review, 2026-11-21).
+    /// <c>/queue send|mode|cancel …</c> typed on the page: its panel has them, named by its own label (a review, 2026-11-21).
     /// </summary>
-    public const string UseQueueTab = "The queue's send and modes are on the " + QueueTab + " tab here: bare /queue opens it.";
+    public const string UseQueueTab = "The queue's send and modes are in the " + QueueTab + " panel here: bare /queue opens it.";
 
-    // ── The Queue tab (2026-11-16, #42) ──
+    // ── The Queue panel (2026-11-16, #42) ──
 
     /// <summary>The tab with nothing waiting, over its controls.</summary>
     public const string QueueNone = "Nothing waiting.";
@@ -1043,12 +1044,12 @@ public static class WebUiText
 
     public static string PageLineRemovedLogLine(IPAddress? remote) => "Web UI took back a line it sent from " + Where(remote) + ".";
 
-    /// <summary>The Queue tab's ➤ Send now.</summary>
+    /// <summary>The Queue panel's ➤ Send now.</summary>
     public static string QueueSentFlash(string label) => "📱 sent now: " + label;
 
     public static string QueueSentLogLine(string label, IPAddress? remote) => "Web UI sent the queued line " + Diagnostics.LogText.Quoted(label) + " now from " + Where(remote) + ".";
 
-    /// <summary>A mode set from the Queue tab: the setting's name and its new word.</summary>
+    /// <summary>A mode set from the Queue panel: the setting's name and its new word.</summary>
     public static string QueueModeFlash(string setting, string word) => "📱 " + setting + ": " + word;
 
     public static string QueueModeLogLine(string setting, string word, IPAddress? remote) => "Web UI set " + setting + " to " + word + " from " + Where(remote) + ".";

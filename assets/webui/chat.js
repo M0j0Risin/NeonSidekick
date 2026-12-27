@@ -1094,7 +1094,7 @@ function applyState(s) {
   queuedEl.replaceChildren();
   for (const line of s.queued || []) queuedEl.appendChild(el('div', null, '⏳ ' + line.replace(/\s+/g, ' ')));
   queuedEl.classList.toggle('hidden', !(s.queued || []).length);
-  if (manage()) manage().state();   // an open Sessions, Files or Queue tab re-reads when its tag moved
+  if (manage()) manage().state();   // an open Sessions, Files or Queue panel re-reads when its tag moved
   paintVoice();   // 🎤 as the PC's voice stands (2026-11-13)
   updateTitle();
 }
@@ -2457,7 +2457,7 @@ function useInstead(line, refused) {
   if (before.trim() && before !== refused) sayUndo(before);
 }
 
-// The ⏳ lines under the transcript open the 🗂️ sheet's Queue tab, by a tap or by Enter or Space.
+// The ⏳ lines under the transcript open the Queue panel, by a tap or by Enter or Space.
 function openQueue() { if (manage()) manage().open('queue'); }
 
 queuedEl.addEventListener('click', openQueue);
@@ -2517,7 +2517,7 @@ clearBtn.addEventListener('click', () => {
 });
 
 // ── The floating buttons (later on 2026-10-15) ────────────────────────
-// ↕ opens or closes every fold (a mode while on, as Ctrl+O at the PC), ⤒ and ⤓ go to the ends and hide at their end, 🎞️ opens the picture
+// The chevrons open or close every fold (a mode while on, as Ctrl+O at the PC), ⤒ and ⤓ go to the ends and hide at their end, 🎞️ opens the picture
 // strip. They sit at the transcript's right edge, the bottom pair above the footer and the phone's keyboard, and hide under the overlay and
 // the usage card.
 

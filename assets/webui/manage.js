@@ -1,10 +1,11 @@
-// NeonSidekick's Web UI, the 🗂️ sheet: one footer panel with six tabs for what the phone keeps and manages at the PC, in index.html's order:
-// 💬 Sessions, 📄 Files, ⏳ Queue, 📣 Prompts, 🕘 History, 💾 Memory. One sheet since 2026-12-26 (the user's ask: the compose row was too cramped
-// for a button of its own on a phone); until then the last four were a second sheet in chat.js, opened by a ⏳/📣 button left of the draft
-// (2026-10-15), and the two swapped their history entries.
-// The rules every tab shares:
-// - It opens on the tab used last (neon.manageTab in sessionStorage; Sessions on a fresh page), or the one asked for: the ⏳ lines and bare
-//   /queue open Queue, bare /prompts Prompts, /sessions and /sessions here Sessions. The tab is remembered once the open lands, so one called
+// NeonSidekick's Web UI, the 🗂️ sheet: one footer panel for what the phone keeps and manages at the PC. 🗂️ opens it on its four tabs, in index.html's
+// order: 💬 Sessions, 📄 Files, 🕘 History, 💾 Memory. ⏳ and 📣 in the draft's bar open the same panel on Queue or Prompts, its name in the tabs' place
+// (2026-12-27, the user's ask: both are used while writing). All six were tabs for a day from 2026-12-26 (the compose row was too cramped for more
+// buttons on a phone, before the bar under the draft); until then the last four were a second sheet in chat.js, and the two swapped their history entries.
+// The rules every tab, those two views too, shares:
+// - 🗂️ opens the tab used last (neon.manageTab in sessionStorage; Sessions on a fresh page), a command or a button the one asked for: the ⏳ lines
+//   and bare /queue open Queue, bare /prompts Prompts, /sessions and /sessions here Sessions. A tap on the button of the view open closes it, on
+//   another one switches in place. The tab is remembered once the open lands, so one called
 //   off leaves it (a review, 2026-11-21). A second open while one reads takes its place.
 // - Each tab is read from the app as it shows. One serial for every read: an older answer never draws over a newer one, and a close, a tab switch
 //   or a later read drops those in flight. A 304 that brings back the view drawn already draws nothing, so an armed ✕ survives (the review's #91).
@@ -29,6 +30,11 @@
   if (!button || !sheet) return;
   const bar = sheet.querySelector('.sheet-bar');
   const strip = sheet.querySelector('.manage-tabs');
+  const title = document.getElementById('manage-title');
+  // The views with a button of their own in the draft's bar and no tab.
+  const own = { queue: document.getElementById('queue-button'), prompts: document.getElementById('prompts-button') };
+  const openers = [button, ...Object.values(own)];
+  const opener = t => own[t] || button;
   const tabEls = [...sheet.querySelectorAll('.manage-tab')];
   const ManageTabs = tabEls.map(t => t.dataset.tab);   // index.html's order: ←/→ step through this
   const closeBtn = document.getElementById('manage-close');
@@ -40,8 +46,10 @@
   let open = false;
   let opening = false;
   let want = null;   // the tab an open still reading lands on
-  let tab = ManageTabs[0];
-  try { if (ManageTabs.includes(sessionStorage.getItem('neon.manageTab'))) tab = sessionStorage.getItem('neon.manageTab'); } catch { /* private mode */ }
+  const isView = t => ManageTabs.includes(t) || !!own[t];
+  let lastTab = ManageTabs[0];   // the one 🗂️ opens on
+  try { if (ManageTabs.includes(sessionStorage.getItem('neon.manageTab'))) lastTab = sessionStorage.getItem('neon.manageTab'); } catch { /* private mode */ }
+  let tab = lastTab;   // the view open, or open last
   let reading = 0;   // a read's serial, the search's too: an older answer never draws over a newer one (the review's #112)
   let openSerial = 0;   // bumped by hide and close: an open still reading when the sheet was sent away never shows (the review's #132)
   let drawn = null;   // the view last drawn: a 304 bringing it back draws nothing (the review's #91); null while another tab's rows show
@@ -51,9 +59,11 @@
   let stamp = null;   // the state's tag the open tab was read at (Sessions, Files and Queue)
   let filterRows = null;   // the rows the filter box narrows here (Prompts, History, Memory); null elsewhere
 
-  // The tab chosen, remembered for this browser tab.
+  // The view chosen, a tab remembered for this browser tab.
   function setTab(t) {
     tab = t;
+    if (own[t]) return;
+    lastTab = t;
     try { sessionStorage.setItem('neon.manageTab', t); } catch { /* private mode */ }
   }
 
@@ -64,7 +74,32 @@
     }[t] || t;
   }
 
+  // The panel's name: its own view's, or what the tabs hold.
+  function sheetName() {
+    return own[tab] ? tabWord(tab) : words.manageButton || 'Sessions, files, history and memory';
+  }
+
+  function tabWord(t) {
+    return tabLabel(t).split(' ').slice(1).join(' ');
+  }
+
+  // The button of the view open stands on the circle.
+  function paintOpeners() {
+    for (const b of openers) {
+      const on = open && opener(tab) === b;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-expanded', on ? 'true' : 'false');
+    }
+  }
+
   function paintTabs() {
+    sheet.dataset.tab = tab;
+    title.dataset.tab = tab;
+    title.textContent = tabLabel(tab);
+    title.classList.toggle('hidden', !own[tab]);
+    strip.classList.toggle('hidden', !!own[tab]);
+    sheet.setAttribute('aria-label', sheetName());
+    paintOpeners();
     for (const t of tabEls) {
       const on = t.dataset.tab === tab;
       t.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -75,10 +110,13 @@
 
   // The app's words, sent with every snapshot; an open tab's action wears them too, and the bar is fitted to them.
   function paintWords() {
-    const name = words.manageButton || 'Sessions, files, queue, prompts, history and memory';
+    const name = words.manageButton || 'Sessions, files, history and memory';
     button.setAttribute('aria-label', name);
     button.title = name;
-    sheet.setAttribute('aria-label', name);
+    for (const t of Object.keys(own)) {
+      own[t].setAttribute('aria-label', tabWord(t));
+      own[t].title = tabWord(t);
+    }
     closeBtn.setAttribute('aria-label', words.closeManage || 'Close');
     closeBtn.title = words.closeManage || 'Close';
     for (const t of tabEls) {
@@ -88,6 +126,7 @@
       t.setAttribute('aria-label', label);
       t.title = label;
     }
+    paintTabs();
     if (open) paintAction();
   }
 
@@ -137,7 +176,7 @@
   // The bar's words as far as they fit (2026-12-17, the Mac pass: from 425 px, where app.css's fixed line shows the words, the tabs ran under
   // ⇪ from draft and under ✕, in Safari and Chrome alike, the strip spilling over without a scroll). Measured, so a phone's own font decides:
   // every word first; if the bar or the tab strip overflows, the action's word goes (its glyph and aria-label stay), then the tabs' words, then
-  // (2026-12-26, six tabs at 320 px) half their side padding. What still doesn't fit is History's armed "Clear all?", which has no glyph and
+  // (2026-12-26, for six tabs at 320 px, four since 2026-12-27) half their side padding. What still doesn't fit in the smallest window is History's armed "Clear all?", which has no glyph and
   // must be read: the strip scrolls for those 3 seconds, the tab that is on in view. Again at each resize (the observer below), each action
   // label and each tab; a hidden sheet waits for its first size.
   const RetryFailedMs = 3000;
@@ -152,6 +191,7 @@
       if (!over()) return;
       bar.classList.add(step);
     }
+    if (own[tab]) return;   // no tabs to bring into view
     const on = tabEls[ManageTabs.indexOf(tab)].getBoundingClientRect();
     strip.scrollLeft = Math.max(0, on.right - strip.getBoundingClientRect().right);
   }
@@ -162,8 +202,7 @@
     const was = nearBottom();
     open = on;
     sheet.classList.toggle('hidden', !on);
-    button.classList.toggle('on', on);   // on a circle, as 🔊 is (2026-12-26, the user's ask)
-    button.setAttribute('aria-expanded', on ? 'true' : 'false');
+    paintOpeners();   // on a circle, as 🔊 is (2026-12-26, the user's ask)
     if (!on) {
       Neon.disarm();
       closeMemoryEditor(false);
@@ -562,7 +601,7 @@
     return r;
   }
 
-  // ── The Queue tab (2026-11-16, plan lucid-roaming-lantern #42; the user's ask) ──
+  // ── The Queue panel (2026-11-16, plan lucid-roaming-lantern #42; the user's ask) ──
   // The PC's waiting lines and the pages' own, a ✕ that takes one back in two taps (a page's line goes to the draft), ➤ Send now and Resume only
   // when they apply, and the two queue modes, the one in force marked. No filter and no bar action; its messages go to the sheet's note, which
   // its redraws leave alone.
@@ -591,7 +630,7 @@
     return row;
   }
 
-  // A ✕'s, Send now's, Resume's or a mode's post: its sentence on the note while the Queue tab shows, else on the page's line (a review,
+  // A ✕'s, Send now's, Resume's or a mode's post: its sentence on the note while the Queue panel shows, else on the page's line (a review,
   // 2026-11-21: it landed on whichever tab was open; an empty one never clears the line, which Neon.say('') would).
   async function queueAct(path, body) {
     const r = await post(path, body);
@@ -720,7 +759,7 @@
   }
 
   // Focus put back after the redraw: the group's checked radio (or the one in the Tab order), the ✕ at the same place or the last one before
-  // it, the button of the same class; the Queue tab when none is left. Never scrolls the list under the finger.
+  // it, the button of the same class; the Queue panel's name when none is left. Never scrolls the list under the finger.
   function queueFocusBack(mark) {
     let to = null;
     if (mark.field) {
@@ -855,12 +894,14 @@
     settle(t, got, tag);
   }
 
+  // The open tab, or the name standing in the tabs' place.
   function focusTab() {
+    if (own[tab]) { title.focus({ preventScroll: true }); return; }
     const at = ManageTabs.indexOf(tab);
     if (at >= 0) tabEls[at].focus({ preventScroll: true });
   }
 
-  // The keyboard into the sheet as a read lands: from 🗂️, the sheet itself, nowhere, or the box a /command opened it from, while nothing was typed since
+  // The keyboard into the sheet as a read lands: from the button that opened it, the sheet itself, nowhere, or the box a /command opened it from, while nothing was typed since
   // (2026-12-26, the last-10 review's #64: it jumped out of the message box mid-word, and the next Enter pressed a button here). The filter takes it on
   // a desktop alone: on a phone it raises the keyboard over the list (its #26), so there the tab has it.
   let askedFrom = null;      // what had the keyboard as the sheet, or a tab of it, was asked for
@@ -874,7 +915,7 @@
 
   function mayFocus() {
     const at = document.activeElement;
-    return !at || at === document.body || at === button || sheet.contains(at) || (at === askedFrom && !typedSince);
+    return !at || at === document.body || openers.includes(at) || sheet.contains(at) || (at === askedFrom && !typedSince);
   }
 
   function focusSheet() {
@@ -886,7 +927,7 @@
   }
 
   async function selectTab(t, here) {
-    if (!ManageTabs.includes(t)) return;
+    if (!isView(t)) return;
     askedNow();
     hereOnly = !!here && t === 'sessions';   // a tab switch shows the whole list
     const inside = list.contains(document.activeElement) || document.activeElement === filter;
@@ -902,8 +943,8 @@
     // height until the new ones land.
     list.style.minHeight = list.offsetHeight + 'px';
     list.replaceChildren();
-    if (inside) focusTab();
     paintTabs();
+    if (inside) focusTab();   // after the paint: the name of a view with no tab is hidden until then
     paintAction();
     const serial = dropReads();
     const tag = tagNow(t);
@@ -914,10 +955,10 @@
     focusSheet();
   }
 
-  // Opens on t, or the tab used last; switched to when open, an open still reading sent there instead. Another
+  // Opens on t, or the tab 🗂️ showed last; switched to when open, an open still reading sent there instead. Another
   // footer panel, if open, gives its history entry to this one (chat.js's openPanel); else a {manage} entry is pushed.
   async function openSheet(t, here) {
-    if (t && !ManageTabs.includes(t)) return;
+    if (t && !isView(t)) return;
     if (open) {
       if (t && t !== tab) { await selectTab(t, here); return; }
       if (hereOnly !== !!here && tab === 'sessions') {
@@ -933,7 +974,7 @@
     }
     opening = true;
     askedNow();
-    want = t || tab;
+    want = t || lastTab;
     const to = want;
     hereOnly = !!here && to === 'sessions';
     filter.value = '';
@@ -959,14 +1000,14 @@
     openSerial++;
   }
 
-  // Gone now, its entry left to the caller. Focus goes back to 🗂️ when asked (Esc, Back, ✕, 🗂️ again), never on a tap outside.
+  // Gone now, its entry left to the caller. Focus goes back to the view's button when asked (Esc, Back, ✕, that button again), never on a tap outside.
   function hide(toButton) {
     stopOpening();
     if (!open) return;
     const focused = sheet.contains(document.activeElement);
     show(false);
     sayNote('');
-    if (toButton && focused) button.focus({ preventScroll: true });
+    if (toButton && focused) opener(tab).focus({ preventScroll: true });
   }
 
   // ✕, Esc, 🗂️ again, a row sent, a tap on the transcript, a question arriving: the sheet goes now, and its own history entry with it.
@@ -977,7 +1018,12 @@
     leavePanel('manage');
   }
 
-  button.addEventListener('click', () => { if (open) close(true); else openSheet(); });
+  // 🗂️ over the Queue or Prompts panel switches to the tab it showed last; one of its own tabs still reading is left to open.
+  button.addEventListener('click', () => {
+    if (open && !own[tab]) close(true);
+    else openSheet(opening && !own[want] ? undefined : lastTab);
+  });
+  for (const t of Object.keys(own)) own[t].addEventListener('click', () => { if (open && tab === t) close(true); else openSheet(t); });
   closeBtn.addEventListener('click', () => close(true));
   for (const t of tabEls) {
     t.addEventListener('click', () => { if (t.dataset.tab !== tab) selectTab(t.dataset.tab); });
@@ -1006,12 +1052,12 @@
     // shows. isShown is the sheet on the screen alone, for the history entries: one still reading has none yet.
     isOpen: () => open || opening,
     isShown: () => open,
-    has: t => ManageTabs.includes(t),
+    has: isView,
     open: t => openSheet(t),
     openHere: () => openSheet('sessions', true),
     hide: toButton => hide(toButton),
     close: toButton => close(toButton),
-    // The feed's reset (a new conversation, a reconnect): an open Sessions, Files or Queue tab is the new conversation's, and Prompts, History and
+    // The feed's reset (a new conversation, a reconnect): an open Sessions, Files or Queue panel is the new conversation's, and Prompts, History and
     // Memory may be another profile's (2026-12-26, the last-10 review's #21).
     reset: () => { refresh(); },
     // Each state: the open tab re-reads when its tag moved, when the profile did, and a few seconds after a read that failed.

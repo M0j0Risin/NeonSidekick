@@ -495,7 +495,7 @@ public sealed class WebUiHost : IWebUiHost
 
                         return;
                     case "/api/prompts":
-                        // The 🗂️ sheet's Prompts tab (later on 2026-10-15): read each time it opens.
+                        // The Prompts panel (later on 2026-10-15): read each time it opens.
                         response.Headers.CacheControl = "no-store";
                         await JsonAsync(context, StatusCodes.Status200OK, _backend.Prompts(), WebUiJsonContext.Default.WebPrompts).ConfigureAwait(false);
                         return;
@@ -517,7 +517,7 @@ public sealed class WebUiHost : IWebUiHost
 
                         return;
                     case QueuePath:
-                        // The 🗂️ sheet's Queue tab (a 📣 sheet's from 2026-11-21 to 2026-12-26) (2026-11-16, #42): read as it opens and as the state's queue tag moves, so an unchanged one is a 304.
+                        // The Queue panel (⏳ in the draft's bar since 2026-12-27; a sheet's tab until then) (2026-11-16, #42): read as it opens and as the state's queue tag moves, so an unchanged one is a 304.
                         if (_backend.Queue() is { } queue)
                         {
                             await TaggedJsonAsync(context, queue, WebUiJsonContext.Default.WebQueueView).ConfigureAwait(false);
@@ -659,7 +659,7 @@ public sealed class WebUiHost : IWebUiHost
                     VoicePlayedPath when _backend.Voice is { } voice => await ReadAsync(context, WebUiJsonContext.Default.WebVoicePlayed).ConfigureAwait(false) is { } played ? voice.Played(played, remote) : null,
                     QueueResumePath => _backend.ResumeQueue(remote),   // the held queue's banner (2026-10-17); no body either
                     QueueRemovePath => await ReadAsync(context, WebUiJsonContext.Default.WebQueueRemoveRequest).ConfigureAwait(false) is { } taken
-                        && WebQueueRemoveRequest.WellFormed(taken) ? _backend.RemoveQueued(taken, remote) : null,   // the Queue tab's ✕ (2026-11-16)
+                        && WebQueueRemoveRequest.WellFormed(taken) ? _backend.RemoveQueued(taken, remote) : null,   // the Queue panel's ✕ (2026-11-16)
                     QueueSendPath => _backend.SendQueued(remote),   // its ➤ Send now; no body
                     AttachForgetPath => await ReadAsync(context, WebUiJsonContext.Default.WebAttachForget).ConfigureAwait(false) is { } unattach
                         ? _backend.ForgetAttachment(unattach, remote) : null,   // a 📎 chip's ✕ (2026-11-16)
@@ -1167,19 +1167,19 @@ public sealed class WebUiHost : IWebUiHost
     /// <summary>The held queue's Resume (2026-10-17): the lines held after a cancel sent.</summary>
     public const string QueueResumePath = "/api/queue/resume";
 
-    /// <summary>The 🗂️ sheet's Queue tab (a 📣 sheet's from 2026-11-21 to 2026-12-26) (2026-11-16, #42): the PC's queue and the pages' lines (GET).</summary>
+    /// <summary>The Queue panel (⏳ in the draft's bar since 2026-12-27; a sheet's tab until then) (2026-11-16, #42): the PC's queue and the pages' lines (GET).</summary>
     public const string QueuePath = "/api/queue";
 
-    /// <summary>The Queue tab's ✕: a line taken back.</summary>
+    /// <summary>The Queue panel's ✕: a line taken back.</summary>
     public const string QueueRemovePath = "/api/queue/remove";
 
-    /// <summary>The Queue tab's ➤ Send now: the front PC line sent next.</summary>
+    /// <summary>The Queue panel's ➤ Send now: the front PC line sent next.</summary>
     public const string QueueSendPath = "/api/queue/send";
 
-    /// <summary>The Queue tab's <i>Queue mode</i> choice.</summary>
+    /// <summary>The Queue panel's <i>Queue mode</i> choice.</summary>
     public const string QueueModePath = "/api/queue/mode";
 
-    /// <summary>The Queue tab's <i>Queue cancel mode</i> choice.</summary>
+    /// <summary>The Queue panel's <i>Queue cancel mode</i> choice.</summary>
     public const string QueueCancelPath = "/api/queue/cancel";
 
     /// <summary>The 🗂️ sheet's Sessions tab (2026-11-16, #40): the stored sessions (GET, <c>?q=</c>).</summary>

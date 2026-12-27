@@ -14787,7 +14787,7 @@ internal sealed partial class ChatScreen
                 else if (TakePendingLine() is { } pendingLine)
                 {
                     // A line left for the idle line under the reply (2026-09-25): a message with the queue
-                    // off, or the command that cancelled the reply — sent before anything else. A page's line the Queue tab
+                    // off, or the command that cancelled the reply — sent before anything else. A page's line the Queue panel
                     // took back is skipped (2026-11-16).
                     send = pendingLine;
                 }
@@ -14804,7 +14804,7 @@ internal sealed partial class ChatScreen
                 {
                     // A message from the Web UI's page (2026-10-14): after the PC's queue, sent as a queued line is; not under a held queue.
                     // Under Queue mode manual a message joins the queue as the PC's typed one does (2026-12-26, the user's report: it went at once,
-                    // a rule from before the page had its Queue tab and Send now), its uploads saved already; a command, a button's line and a
+                    // a rule from before the page had its Queue panel and Send now), its uploads saved already; a command, a button's line and a
                     // spoken message go, as at the PC.
                     if (WebJoinsQueue(webLine) && TakeIntoQueue(webLine, fromDraft: webLine.AsText))
                     {

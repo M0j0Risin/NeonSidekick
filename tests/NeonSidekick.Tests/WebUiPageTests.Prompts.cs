@@ -5,7 +5,7 @@ using NeonSidekick.WebUi;
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// The page's saved prompts (later on 2026-10-15, the user's ask; the 🗂️ sheet's fourth tab since 2026-12-26) in headless Edge: they are numbered as at the PC, a tap sends the
+/// The page's saved prompts (later on 2026-10-15, the user's ask; the 🗂️ sheet's fourth tab on 2026-12-26, 📣's own panel since 2026-12-27) in headless Edge: they are numbered as at the PC, a tap sends the
 /// prompt and leaves the draft (2026-10-16, the user's ask; ➤ did until then), ✎ fills the draft with Undo (the tap's until then), an empty list says so, the filter past eight, Esc and Back close it, bare
 /// <c>/prompts</c> sent opens it, the drawer and the sheet swap without leaving a stale entry, a picture tapped under it, a reload, focus, the
 /// floating buttons under it, and a refusal's Send as a message sending the prompt.
@@ -19,21 +19,22 @@ public sealed partial class WebUiPageTests
         return await SignedInAsync("/", width);
     }
 
-    // The sheet opened by 🗂️, then on its Prompts tab: a fresh page opens on Sessions, the first tab (2026-12-26). onPrompts false leaves it on
-    // the tab it opened on.
+    // The Prompts panel opened by 📣 (2026-12-27; a tab of the 🗂️ sheet until then). onPrompts false opens 🗂️ on the tab it was on last, a fresh page's
+    // on Sessions.
     private static async Task OpenSheetAsync(HeadlessPage page, bool onPrompts = true)
     {
         await page.WaitAsync("window.NeonManage !== undefined", "manage.js");
-        await page.EvalAsync("document.getElementById('manage-button').click()");
-        await page.WaitAsync(ManageShown, "the sheet");
         if (!onPrompts)
         {
+            await page.EvalAsync("document.getElementById('manage-button').click()");
+            await page.WaitAsync(ManageShown, "the sheet");
             return;
         }
 
-        await page.EvalAsync("document.querySelector('.manage-tab[data-tab=\"prompts\"]').click()");
-        await page.WaitAsync("document.querySelector('#manage .manage-tab.on').dataset.tab === 'prompts' && document.querySelector('#manage-list .prompt-row, #manage-list .manage-none') !== null",
-            "the Prompts tab");
+        await page.EvalAsync("document.getElementById('prompts-button').click()");
+        await page.WaitAsync(ManageShown, "the panel");
+        await page.WaitAsync("document.getElementById('manage').dataset.tab === 'prompts' && document.querySelector('#manage-list .prompt-row, #manage-list .manage-none') !== null",
+            "the Prompts panel");
     }
 
     [WindowsFact]
@@ -78,7 +79,7 @@ public sealed partial class WebUiPageTests
         await OpenSheetAsync(page);
         await page.EvalAsync("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
         await page.WaitAsync(ManageHidden, "Esc closes it");
-        Assert.Equal("manage-button", await page.TextAsync("document.activeElement.id"));
+        Assert.Equal("prompts-button", await page.TextAsync("document.activeElement.id"));
     }
 
     [WindowsFact]
@@ -184,7 +185,7 @@ public sealed partial class WebUiPageTests
         await OpenQueueAsync(page);
         _backend.Reply = new WebReply(WebOutcome.Ok, Open: WebUiText.OpenPrompts);
         await page.EvalAsync("document.getElementById('draft').value = '/prompts'; document.getElementById('send').click()");
-        await page.WaitAsync("document.querySelector('#manage .manage-tab.on').dataset.tab === 'prompts' && " + Rows + ".length === 1 && history.state.manage === true", "switched to Prompts");
+        await page.WaitAsync("document.getElementById('manage').dataset.tab === 'prompts' && " + Rows + ".length === 1 && history.state.manage === true", "switched to Prompts");
     }
 
     /// <summary>The drawer opened while the sheet still reads (#20): the sheet never shows over it, and the entry stays the drawer's.</summary>
@@ -224,10 +225,10 @@ public sealed partial class WebUiPageTests
         await page.EvalAsync("setTimeout(() => window.NeonManage.open('prompts'), 0)");
         await page.WaitAsync("window.__release !== null && manageOpen()", "opening on Prompts");
         await page.EvalAsync("document.getElementById('queued').click()");
-        await page.WaitAsync(ManageShown + " && document.querySelector('#manage .manage-tab.on').dataset.tab === 'queue' && document.querySelectorAll('#manage-list .manage-row').length > 0", "open on Queue");
+        await page.WaitAsync(ManageShown + " && document.getElementById('manage').dataset.tab === 'queue' && document.querySelectorAll('#manage-list .manage-row').length > 0", "open on Queue");
         await page.EvalAsync("window.__release(); window.__released = true");
         await page.WaitAsync("window.__released === true", "released");
         await Task.Delay(300);
-        Assert.True((await page.EvalAsync("document.querySelector('#manage .manage-tab.on').dataset.tab === 'queue' && " + Rows + ".length === 0 && history.state.manage === true")).GetBoolean());
+        Assert.True((await page.EvalAsync("document.getElementById('manage').dataset.tab === 'queue' && " + Rows + ".length === 0 && history.state.manage === true")).GetBoolean());
     }
 }

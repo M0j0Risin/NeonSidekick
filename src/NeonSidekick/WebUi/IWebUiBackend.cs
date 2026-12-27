@@ -216,19 +216,19 @@ public interface IWebUiBackend
     /// <summary>The queue held after a cancel released from the page's banner (2026-10-17); NotFound without a screen.</summary>
     WebReply ResumeQueue(IPAddress? remote) => new(WebOutcome.NotFound);
 
-    /// <summary>The 🗂️ sheet's Queue tab (a 📣 sheet's from 2026-11-21 to 2026-12-26) (2026-11-16): the PC's queue and the pages' lines, with the modes; null without a screen (a 404). Reads only.</summary>
+    /// <summary>The Queue panel (⏳ in the draft's bar since 2026-12-27; a sheet's tab until then) (2026-11-16): the PC's queue and the pages' lines, with the modes; null without a screen (a 404). Reads only.</summary>
     WebQueueView? Queue() => null;
 
-    /// <summary>A line taken back from the Queue tab: a page's by key (into the drafts), a PC one by index and label; Conflict when it is no longer there.</summary>
+    /// <summary>A line taken back from the Queue panel: a page's by key (into the drafts), a PC one by index and label; Conflict when it is no longer there.</summary>
     WebReply RemoveQueued(WebQueueRemoveRequest request, IPAddress? remote) => new(WebOutcome.NotFound);
 
-    /// <summary>The Queue tab's ➤ Send now: the front PC line sent next, as the queue pane's ➤; Conflict when there is none or the queue sends itself.</summary>
+    /// <summary>The Queue panel's ➤ Send now: the front PC line sent next, as the queue pane's ➤; Conflict when there is none or the queue sends itself.</summary>
     WebReply SendQueued(IPAddress? remote) => new(WebOutcome.NotFound);
 
-    /// <summary>The Queue tab's <i>Queue mode</i> choice, saved as the PC's settings row saves it.</summary>
+    /// <summary>The Queue panel's <i>Queue mode</i> choice, saved as the PC's settings row saves it.</summary>
     WebReply SetQueueMode(Queueing mode, IPAddress? remote) => new(WebOutcome.NotFound);
 
-    /// <summary>The Queue tab's <i>Queue cancel mode</i> choice, saved as the PC's settings row saves it.</summary>
+    /// <summary>The Queue panel's <i>Queue cancel mode</i> choice, saved as the PC's settings row saves it.</summary>
     WebReply SetQueueCancelMode(QueueCancel mode, IPAddress? remote) => new(WebOutcome.NotFound);
 
     /// <summary>The 🗂️ sheet's Sessions tab (2026-11-16, #40): the stored sessions, filtered and searched by <paramref name="query"/>; null without a screen (a 404). Reads only.</summary>

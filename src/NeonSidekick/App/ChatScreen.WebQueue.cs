@@ -7,7 +7,7 @@ using NeonSidekick.WebUi;
 
 namespace NeonSidekick.App;
 
-// ── The 🗂️ sheet's Queue tab (a 📣 sheet's from 2026-11-21 to 2026-12-26) (2026-11-16, plan lucid-roaming-lantern #42, the user's ask) ──────────────────────────────────────────
+// ── The Queue panel (⏳ in the draft's bar since 2026-12-27; a sheet's tab until then) (2026-11-16, plan lucid-roaming-lantern #42, the user's ask) ──────────────────────────────────────────
 // The page sees the PC's queue and its own waiting lines, takes one back, sends the front one now and sets the two queue modes. Every
 // handler runs on a Kestrel thread: nothing here prints. Notices go through _webUi.Notice (printed by the screen on its own task), the
 // PC's hint row through _webUi.FlashPc, and the idle read is woken with WebNudge.
@@ -66,7 +66,7 @@ internal sealed partial class ChatScreen
             $"{_queue.Version}.{_webUi.Version}.{Interlocked.Read(ref _pendingVersion)}.{saved.QueueMode}.{saved.QueueCancelMode}.{(int)QueueModeNow()}.{(_turnRunning ? 1 : 0)}");
     }
 
-    /// <summary>The Queue tab's view (any thread, reads only): the modes as saved, as the PC pane's buttons show them.</summary>
+    /// <summary>The Queue panel's view (any thread, reads only): the modes as saved, as the PC pane's buttons show them.</summary>
     private WebQueueView WebQueueNow()
     {
         var saved = _settings.Current;
@@ -90,7 +90,7 @@ internal sealed partial class ChatScreen
     private bool QueueHoldShown => _queue.Held && (QueueModeNow() != Queueing.Manual || _webUi.CancelHeldCount > 0);
 
     /// <summary>
-    /// A ✕ on the Queue tab: a PC line by its id (a page's in the PC's queue goes back to the draft, <see cref="GiveBackWebLine"/>), looked for in the queue now as the pane's Enter does; a page's line by its key,
+    /// A ✕ on the Queue panel: a PC line by its id (a page's in the PC's queue goes back to the draft, <see cref="GiveBackWebLine"/>), looked for in the queue now as the pane's Enter does; a page's line by its key,
     /// from the session's lists or the screen's pended ones, back to the page's draft. Conflict when it is no longer there.
     /// </summary>
     private WebReply WebRemoveQueued(WebQueueRemoveRequest request, IPAddress? remote)
@@ -148,7 +148,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The Queue tab's ➤ Send now, as the pane's ➤ and <c>/queue send</c>: the front PC line left for the idle line, which is woken. Under a
+    /// The Queue panel's ➤ Send now, as the pane's ➤ and <c>/queue send</c>: the front PC line left for the idle line, which is woken. Under a
     /// reply the line waits and goes first, an OK with the PC's words; with nothing queued, or a queue that sends itself, a Conflict.
     /// </summary>
     private WebReply WebSendQueued(IPAddress? remote)
@@ -184,7 +184,7 @@ internal sealed partial class ChatScreen
         return underReply ? new WebReply(WebOutcome.Ok, QueueSendWaitsNotice) : WebReply.Ok;
     }
 
-    /// <summary>The Queue tab's <i>Queue mode</i>: saved as the settings row saves it, its notice printed by the screen; in force from the next line.</summary>
+    /// <summary>The Queue panel's <i>Queue mode</i>: saved as the settings row saves it, its notice printed by the screen; in force from the next line.</summary>
     private WebReply WebSetQueueMode(Queueing mode, IPAddress? remote)
     {
         string name = QueueMode.Name(mode);
@@ -192,7 +192,7 @@ internal sealed partial class ChatScreen
             d => d.QueueMode = name, remote);
     }
 
-    /// <summary>The Queue tab's <i>Queue cancel mode</i>: read at the next cancel.</summary>
+    /// <summary>The Queue panel's <i>Queue cancel mode</i>: read at the next cancel.</summary>
     private WebReply WebSetQueueCancelMode(QueueCancel mode, IPAddress? remote)
     {
         string name = QueueCancelMode.Name(mode);

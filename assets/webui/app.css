@@ -432,7 +432,8 @@ footer.bottom .inner { max-width: 868px; margin: 0 auto; display: flex; flex-dir
 .draft-box::after, .filter-line::after, .shop-add::after { bottom: 0; }
 .draft-mark { flex: none; padding: 11px 0; color: var(--user); font-weight: 700; }
 /* The session's name on the upper rule, near its right end, as the terminal's (2026-12-26, the user's ask; the header's second line until then):
-   the page's ground breaks the rule around it, 64 px of rule at least before it. It takes no taps, so the box under it does. */
+   the page's ground breaks the rule around it, 64 px of rule at least before it. It takes no taps, so the box under it does. In the theme's flat rule
+   color, the terminal's own (2026-12-27, the user's ask); the dim gray still with no theme sent. */
 .session-name {
   position: absolute;
   top: 0;
@@ -441,7 +442,7 @@ footer.bottom .inner { max-width: 868px; margin: 0 auto; display: flex; flex-dir
   transform: translateY(-50%);
   padding: 0 6px;
   background: var(--bg);
-  color: var(--dim);
+  color: var(--rule-text, var(--dim));
   font-size: 12px;
   line-height: 16px;
   white-space: nowrap;
@@ -542,6 +543,10 @@ footer.bottom .inner { max-width: 868px; margin: 0 auto; display: flex; flex-dir
 .float::after { content: ""; position: absolute; inset: -4px; }   /* a 44px target */
 .float:hover, .float:focus-visible, .float:active, .float.on { opacity: 1; }
 .float.on { box-shadow: 0 0 0 2px var(--accent); }
+/* The expand/collapse mark (2026-12-27, the user's pick; ↕ until then, which read as a scroll): chevrons apart while folded, together once open. */
+.fold-mark { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.float .together, .float.on .apart { display: none; }
+.float.on .together { display: inline; }
 .float .new-dot { position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
 @media (max-width: 420px) { #log { padding-right: 28px; } }
 
@@ -569,7 +574,7 @@ footer.bottom .inner { max-width: 868px; margin: 0 auto; display: flex; flex-dir
 .draft-chip .chip-glyph { font-size: 16px; }
 .draft-chip progress { width: 48px; height: 6px; accent-color: var(--accent); }
 .draft-chip .chip-remove { min-width: 32px; min-height: 32px; padding: 0; border: none; background: transparent; color: var(--dim); }
-/* The draft's bar (2026-12-26): 🗂️ 📎 🔈 🎤, the usage, then ■, the listen's Cancel and ➤, each bare on 44 px (🗂️ and 🔈 were the header's
+/* The draft's bar (2026-12-26; ⏳ and 📣 since 2026-12-27, the user's ask): 🗂️ 📎 ⏳ 📣 🔈 🎤, the usage, then ■, the listen's Cancel and ➤, each bare on 44 px (🗂️ and 🔈 were the header's
    until later that day, the user's pick). ➤ is last, so it never moves when ■ shows, and Cancel stands in its place while listening. The bar reaches 12 px into the footer's padding, so the outer glyphs, not their targets,
    line up with the rules' ends. */
 .draft-bar { display: flex; align-items: center; margin: 0 -12px; }
@@ -580,7 +585,7 @@ footer.bottom .inner { max-width: 868px; margin: 0 auto; display: flex; flex-dir
 .draft-bar button.listen-cancel { color: var(--dim); }
 /* 🔊 (2026-11-13, the webui-voice plan): replies spoken on this page; on shows by the glyph and a 36 px circle, not color alone. Dimmed with
    aria-disabled while the PC can't speak here, so the tap still says why. 🎤 stands on the same circle from its tap until its words are in
-   (2026-12-26, the user's ask; a pulsing accent block until then), and 🗂️ while its sheet is open. */
+   (2026-12-26, the user's ask; a pulsing accent block until then), and 🗂️, ⏳ or 📣 while its panel is open. */
 .draft-bar .manage-button.on, .draft-bar .speak.on, .draft-bar .mic.listening, .draft-bar .mic.transcribing { padding: 4px; border-radius: 50%; background: var(--panel-2) content-box; }
 .draft-bar .speak.speak-dim { opacity: 0.45; cursor: default; }
 /* 🎤 (2026-11-13, the webui-voice plan): dimmed with aria-disabled, never the disabled property, so the tap still says why. Listening stands on
@@ -605,16 +610,20 @@ footer.bottom .inner { max-width: 868px; margin: 0 auto; display: flex; flex-dir
 .bar-gap { display: none; }
 /* A narrow page (2026-12-26, the user's call: a row of its own over hiding any of it): the usage above the buttons, its end on the rule's. By the
    page's width alone, so ■ or a first speed never moves it between the rows and the pane never jumps as a reply starts. */
-@media (max-width: 560px) {
+@media (max-width: 648px) {
   .draft-bar { flex-wrap: wrap; }
   .usage-slot { order: -1; flex: 0 0 100%; padding-right: 12px; }
   .draft-bar .usage { min-height: 32px; padding: 0 0 0 6px; }
   .bar-gap { display: block; flex: 1; }
 }
-/* Six buttons at 44 px need 264: a tiny window narrows them all, so ➤ never drops to a row of its own. */
-@media (max-width: 289px) {
+/* Eight buttons (■ while a reply runs) at 44 px need 352: a narrower page narrows them all, so ➤ never drops to a row of its own. */
+@media (max-width: 359px) {
   .draft-bar button:not(.usage) { width: 36px; }
   .draft-bar .manage-button.on, .draft-bar .speak.on, .draft-bar .mic.listening, .draft-bar .mic.transcribing { padding: 6px 2px; }
+}
+@media (max-width: 295px) {
+  .draft-bar button:not(.usage) { width: 30px; }
+  .draft-bar .manage-button.on, .draft-bar .speak.on, .draft-bar .mic.listening, .draft-bar .mic.transcribing { padding: 7px 0; }
 }
 /* The 🗂️ sheet's Prompts, History and Memory rows (later on 2026-10-15; a second sheet's until 2026-12-26): a saved prompt's text sends it and
    its ✎ fills the draft (2026-10-16), a history line's text fills the draft and its ➤ sends it. Each row one box since 2026-12-27 (the user's ask:
@@ -644,12 +653,15 @@ footer.bottom .inner { max-width: 868px; margin: 0 auto; display: flex; flex-dir
    the header's; ✕ and the action bare too), the 🗑️ red while armed, as the overlay's. */
 .strip-bar.sheet-bar { flex-wrap: nowrap; }
 .manage-tabs { display: flex; gap: 4px; flex: 1; min-width: 0; }
+/* Queue's and Prompts' name in the tabs' place (2026-12-27: each has its own button in the draft's bar, and no tab). */
+.manage-title { flex: 1; min-width: 0; margin: 0; padding: 0 10px; color: var(--accent); font-size: 14px; font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.manage-title:focus:not(:focus-visible) { outline: none; }
 .strip-bar .sheet-tab, .strip-bar .manage-tab { min-height: 36px; padding: 2px 10px; background: none; border-color: transparent; color: var(--dim); white-space: nowrap; }
 .strip-bar .sheet-tab.on, .strip-bar .manage-tab.on { color: var(--accent); }
 .sheet-bar .tab-glyph:not(:empty) { margin-right: 4px; }
 .strip-bar .sheet-action { min-height: 36px; white-space: nowrap; }
 .prompt-row .row-delete { flex: none; width: 44px; min-height: 44px; padding: 0; }
-/* The 🗂️ sheet (2026-11-16, manage.js; the one sheet since 2026-12-26). Its Queue tab: a head over each side, a row's text and its 🖼️ count beside a two-tap ✕, a chord's line dimmed without one; ➤ Send now
+/* The 🗂️ sheet (2026-11-16, manage.js; the one sheet since 2026-12-26). Its Queue panel: a head over each side, a row's text and its 🖼️ count beside a two-tap ✕, a chord's line dimmed without one; ➤ Send now
    and Resume; the two modes' one-tap choices, the one in force on. */
 .manage { display: flex; flex-direction: column; gap: 6px; }
 .manage-note { color: var(--warn); font-size: 14px; }
@@ -711,7 +723,7 @@ footer.bottom .inner { max-width: 868px; margin: 0 auto; display: flex; flex-dir
   .manage-choices .manage-choice-label { grid-column: 1 / -1; margin-right: 0; }
 }
 /* The 🗂️ sheet's bar where its words don't fit (fitBar in manage.js, 2026-12-17): the action's word goes first, then the tabs', then (2026-12-26,
-   six tabs at 320 px) half the tabs' side padding, and last, under History's armed "Clear all?" alone, the tabs scroll. The 420 px lines below
+   six tabs at 320 px, four since 2026-12-27) half the tabs' side padding, and last, under History's armed "Clear all?" alone, the tabs scroll. The 420 px lines below
    stay for a first paint and a browser with no ResizeObserver; .sheet-tab is the Favorites sheet's. */
 .sheet-bar.tight-action .sheet-action.has-glyph .tab-word, .sheet-bar.tight-tabs .manage-tab .tab-word { display: none; }
 .sheet-bar.tight-action .sheet-action .tab-glyph:not(:empty), .sheet-bar.tight-tabs .manage-tab .tab-glyph:not(:empty) { margin-right: 0; }

@@ -807,8 +807,8 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 * **📎 Attach:** up to 4 pictures or PDFs go with your next message: 20 MB each, 60 MB in all, counting waiting messages'.
 * **Attachments are saved** in the profile's `images\pasted` folder, a picture's location data stripped. An iPhone's HEIC photo needs Windows' HEIF extension, or *Most Compatible* in its camera settings (Windows only; [MAC.md](MAC.md#what-works)).
 * **The dropdown** completes the `@ # $ % ^ *` mentions and, with *Web UI › Commands* on, the commands the page may run. `@` lists files only while *File tools* is on. *Web UI › Connection notes* adds a `%` or `*` connection's server and database.
-* **Queued:** a message goes after the PC's queue. During a reply it waits (in Queued and on the [Queue tab](#the-pages-sheet), not in `/queue`) and goes when the reply ends. At most 20 wait, 48 KB each.
-* **Under *Queue mode* `manual`** a message joins the PC's `/queue`, after the reply if one runs, until *Send now* on the Queue tab or `/queue send`. Commands and spoken messages still go at once.
+* **Queued:** a message goes after the PC's queue. During a reply it waits (in Queued and in the [Queue panel](#the-pages-sheet), not in `/queue`) and goes when the reply ends. At most 20 wait, 48 KB each.
+* **Under *Queue mode* `manual`** a message joins the PC's `/queue`, after the reply if one runs, until *Send now* in the Queue panel or `/queue send`. Commands and spoken messages still go at once.
 * **After a cancel** under *Queue cancel mode* `hold`, waiting messages are held under a **Resume** banner; a new message runs first.
 * **Dropped** by `/clear`, `/new`, a resume, a rewind, a profile switch or *Queue cancel mode* `empty`. Their text and attachments go back to the page, except on a profile switch or when a private conversation ends. `/queue clear` drops only those in the PC's queue.
 * **Stop** ends a reply, a compact, a botchat, an advisor, `/comfy imagine`, `/bench` or a `/loop`, and stops speech (after the reply, only this page's voice); before the reply's first word it takes the message back. It never stops a model loading (Esc or Ctrl+C at the PC) or your editor under `/draft`.
@@ -816,7 +816,7 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 #### What the page shows
 
 * **The transcript** as the terminal shows it: your lines, the replies (Markdown), pictures, tool lines, notices, thinking (*Chat › Show thinking*), diffs and folded tool runs; not the panes you open at the PC.
-* **Folds** follow *Options › Edit diff max lines*, *Diff collapse count* and *Tool collapse count*; a tap opens one. ↕ opens or closes every fold, as Ctrl+O does; ⤒ and ⤓ go to the top and bottom.
+* **Folds** follow *Options › Edit diff max lines*, *Diff collapse count* and *Tool collapse count*; a tap opens one. The chevrons at the top right open or close every fold, as Ctrl+O does; ⤒ and ⤓ go to the top and bottom.
 * It starts afresh when the screen does (`/clear`, a rewind, a resume, a theme change, a profile switch).
 * **The conversation's name** sits on the line above the message box, as at the terminal (*Sessions › Show name*); a narrow window shortens it, a tiny one hides it.
 * **The model and its reasoning level** (the terminal's disc and the word; a phone shows the disc alone) are under the profile's name. With *Web UI › Commands* on, a tap opens the `/model` or `/reasoning` picker.
@@ -829,16 +829,16 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 
 #### The page's sheet
 
-**🗂️** under the message box opens a sheet with six tabs, on the last one used; Back, ✕, Esc or 🗂️ again (on a circle while it is open) closes it. It opens with *Web UI › Commands* off too.
+**🗂️** under the message box opens a sheet with four tabs, on the last one used. **⏳** and **📣** open the Queue and Prompts panels in the same place, all three with *Web UI › Commands* off too. Back, ✕, Esc or the button again (on a circle while its panel is open) closes it.
 
 * **💬 Sessions:** the newest 50, the one on screen marked; the filter searches titles, and from three letters what was said. Two taps on another resume it, as `/sessions <id>` does; it needs *Web UI › Commands* and an idle PC.
 * **📄 Files:** what the model made in this conversation with the file tools, newest first; a tap opens it. It lists what `/undo` covers ([not covered](TOOLS.md#undoing-file-changes)), and `/clear` or `/new` empties it.
 * **What a file opens as:** PDFs, pictures and text show in the browser; Office files download for Word or Excel; anything else downloads as is.
-* **⏳ Queue:** the PC's waiting messages and the page's. 📱 marks a page's in the PC's queue. Two taps on ✕ take one back (a page's goes to the draft); *Send now* and *Resume* show when they apply, and both queue modes can be set, the one in force marked.
-* A tap on the ⏳ lines over the message box opens the Queue tab.
-* **📣 Prompts:** a tap sends a prompt as if typed; ✎ puts it on the message line; ⇪ saves the message line as a new one.
 * **🕘 History:** a tap puts an earlier line on the message line. *Clear all* empties the history, stored and at the PC, as `/clear history` does.
 * **💾 Memory:** ⇪ saves the message line as a memory, as `/memory remember` does. A tap on a memory edits it or turns it off or on. A memory for one folder is marked "this folder" or "another folder".
+* **⏳ Queue:** the PC's waiting messages and the page's. 📱 marks a page's in the PC's queue. Two taps on ✕ take one back (a page's goes to the draft); *Send now* and *Resume* show when they apply, and both queue modes can be set, the one in force marked.
+* A tap on the ⏳ lines over the message box opens the Queue panel too.
+* **📣 Prompts:** a tap sends a prompt as if typed; ✎ puts it on the message line; ⇪ saves the message line as a new one.
 * A 🗑️ and *Clear all* take two taps. The PC's hint row flashes what the page saved, edited or deleted.
 
 #### Pictures
@@ -938,13 +938,13 @@ With *Web UI › Commands* on (off by default), the page sends slash commands to
 | Pick | `/model`, `/reasoning`, `/rewind [<n>]`, `/plan open [--chat]` | A card with the choices, the one in use marked, a filter for a long list |
 | List | `/ha states`, `/docker logs`, `/eventlog …`, `/net …`, `/services …`, `/tasks …`, `/ad …`, `/code audit open`, `/print`, `/print printers`, `/camera list`, `/screen list`, `/monitors list`, bare `/monitors use\|profile`, `/tree` (needs *File tools*), `/vault` (needs *Obsidian tools*), `/process`, `/comfy offered` | A card with the lines; Close |
 | Never | `/exit`, `/webui`, `/cmd`, `/profile`, `/plan edit`, `/cwd <path>`, `/advisor new`, `/sessions purge\|export` (and their `/usage sessions` twins), `/export`, `/skills`, `/commands`, `/youtube` (bare and `list` point at the tab), `/video`, `/queue clear`, `/sampling`, `/server`, `/usage` (but `/usage sessions` is `/sessions`), `/midi`, `/hf`, `/catalog`, `/downloads`, `/settings export\|import`, `/clear pictures`, the `/shell` forms that change a setting or purge | Refused: they run at the PC only |
-| Page | bare `/prompts`, `/sessions` (or `/usage sessions`), `/queue` | Opens the [🗂️ sheet](#the-pages-sheet) on that tab (its button opens it too, even with *Web UI › Commands* off) |
+| Page | bare `/prompts`, `/sessions` (or `/usage sessions`), `/queue` | Opens that [tab or panel](#the-pages-sheet) (its button opens it too, even with *Web UI › Commands* off) |
 | Other | Every form that opens a pane or a window at the PC, and `/update`'s others, since installing happens at the PC (`/settings`, bare `/compact auto`, `/advisor list`, `/code` and `/code <path>`, `/theme`, `/view`, `/prompts list --clear`, `/camera`, `/screen`, `/ha stills`, `/undo purge`…) | Refused, naming the form that works here when there is one |
 
 * **A Ralph loop:** its confirm, checkpoint and by-hand check ask on both sides; the status row shows 🔁 (🔎 for an audit, ⟳ for a `/loop`), and Stop ends the loop.
 * **`/loop`** runs as at the PC (a looped `/read` is refused); `/loop end` and `/loop kill` act at once.
 * **Pointers:** bare `/shopping` points at the Shopping tab; bare `/youtube` and `/youtube list` at the Video tab's saved videos (or its setting while the tab is off). Bare `/about` points at ☰ › About.
-* **`/queue send|mode|cancel`** point at the [Queue tab](#the-pages-sheet).
+* **`/queue send|mode|cancel`** point at the [Queue panel](#the-pages-sheet).
 * **`/ha camera`** points at the Home tab's camera tiles, for the cameras on the home bar (or at its setting while the tab is off).
 * **What differs:** `/ha` and `/docker` ask before a change (at the PC they don't), though `/ha` runs a read or a *Home Assistant safe services* call unasked. A bare `/docker` lists the containers.
 * `/clear history` asks on both sides at once. `/rewind` puts the text on the page's draft; its pictures, PDFs and pasted blocks come back on the PC's line only.

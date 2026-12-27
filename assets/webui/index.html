@@ -28,7 +28,7 @@
   <div id="log" aria-live="polite"></div>
 </main>
 <div class="floaters top" id="floaters-top">
-  <button type="button" class="float hidden" id="expand-all" aria-pressed="false">↕</button>
+  <button type="button" class="float hidden" id="expand-all" aria-pressed="false"><svg class="fold-mark" viewBox="0 0 16 16" aria-hidden="true"><path class="apart" d="M4 6l4-4 4 4M4 10l4 4 4-4"/><path class="together" d="M4 2l4 4 4-4M4 14l4-4 4 4"/></svg></button>
   <button type="button" class="float hidden" id="to-top">⤒</button>
 </div>
 <div class="floaters bottom" id="floaters-bottom">
@@ -55,11 +55,10 @@
         <div class="manage-tabs" role="tablist">
           <button type="button" class="manage-tab" role="tab" data-tab="sessions"><span class="tab-glyph">💬</span><span class="tab-word">Sessions</span></button>
           <button type="button" class="manage-tab" role="tab" data-tab="files"><span class="tab-glyph">📄</span><span class="tab-word">Files</span></button>
-          <button type="button" class="manage-tab" role="tab" data-tab="queue"><span class="tab-glyph">⏳</span><span class="tab-word">Queue</span></button>
-          <button type="button" class="manage-tab" role="tab" data-tab="prompts"><span class="tab-glyph">📣</span><span class="tab-word">Prompts</span></button>
           <button type="button" class="manage-tab" role="tab" data-tab="history"><span class="tab-glyph">🕘</span><span class="tab-word">History</span></button>
           <button type="button" class="manage-tab" role="tab" data-tab="memory"><span class="tab-glyph">💾</span><span class="tab-word">Memory</span></button>
         </div>
+        <h2 class="manage-title hidden" id="manage-title" tabindex="-1"></h2>
         <button type="button" class="sheet-action hidden" id="manage-action"></button>
         <button type="button" id="manage-close">✕</button>
       </div>
@@ -101,6 +100,8 @@
         <button type="button" class="manage-button" id="manage-button" aria-expanded="false">🗂️</button>
         <button type="button" class="attach-button" id="attach">📎</button>
         <input type="file" class="hidden" id="attach-input" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,image/bmp" multiple>
+        <button type="button" class="manage-button" id="queue-button" aria-expanded="false">⏳</button>
+        <button type="button" class="manage-button" id="prompts-button" aria-expanded="false">📣</button>
         <button type="button" class="speak hidden" id="speak" aria-pressed="false">🔈</button>
         <button type="button" class="mic hidden" id="mic" aria-pressed="false">🎤</button>
         <span class="bar-gap"></span>

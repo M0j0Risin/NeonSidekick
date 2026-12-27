@@ -157,7 +157,7 @@ public sealed partial class WebUiSession
     }
 
     /// <summary>
-    /// Uploads handed back with a line (withdrawn, dropped, taken off the Queue tab): held again under their own page, each with a fresh
+    /// Uploads handed back with a line (withdrawn, dropped, taken off the Queue panel): held again under their own page, each with a fresh
     /// <see cref="HeldFor"/>, their saved path kept; past the caps the oldest of the pages handed back go (2026-11-16, the review's #46: another
     /// page's uploads are never let go for them), which the page is told. One held before a profile switch is dropped (#5). The pages touched get
     /// their rows. They stand ahead of what the page holds, as their text is put above its box's (2026-12-27, the last-10 review's #9: several lines come
