@@ -399,7 +399,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private List<WebQueuePcLine> PendedPcLines() => QueueModeNow() == Queueing.Disabled
         ? []
-        : [.. _pendingLines.Where(l => !l.FromWeb).Select(l => new WebQueuePcLine(-1, l.Label, l.Images.Count, Removable: false))];
+        : [.. _pendingLines.Where(l => !l.FromWeb).Select(l => new WebQueuePcLine(0, l.Label, l.Images.Count, Removable: false))];
 
     /// <summary>How many lines <see cref="Pend"/> ever held (2026-10-20, a review): with <see cref="MessageQueue.Added"/>, what tells a Ralph loop a line was typed during it.</summary>
     private long _pended;
@@ -434,9 +434,9 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The lines a queue send left for the idle line and not yet sent (<see cref="SubmittedLine.FromQueue"/>), dropped; their count (2026-12-14,
     /// the user's ask: a clear drops what was sent under a reply too, as it was still the queue's). Every other pended line stays, in order.
-    /// A page's goes back to its draft (2026-12-26), as <see cref="DropPendingWebLines"/>' do.
+    /// A page's goes back to its draft (2026-12-26), as <see cref="DropPendingWebLines"/>' do, the newest first; none with a null <paramref name="giveBack"/>.
     /// </summary>
-    private int DropSentQueueLines(bool giveBack = true)
+    private int DropSentQueueLines(bool? giveBack = true)
     {
         int dropped = 0;
         List<SubmittedLine> fromPages = [];
@@ -468,9 +468,12 @@ internal sealed partial class ChatScreen
             DiagnosticLog.Debug(MessageQueue.Category, MessageQueue.DroppedSentLogLine(dropped));
         }
 
-        foreach (var line in fromPages)
+        if (giveBack is { } attachments)
         {
-            GiveBackWebLine(line, giveBack);
+            foreach (var line in Enumerable.Reverse(fromPages))
+            {
+                GiveBackWebLine(line, attachments);
+            }
         }
 
         return dropped;
@@ -484,7 +487,7 @@ internal sealed partial class ChatScreen
     {
         if (line.FromWeb && !line.Chord)
         {
-            _webUi.Dropped(line.Draft, giveBack ? line.WebAttachments : null);
+            _webUi.Dropped(line.Draft, giveBack ? line.WebAttachments : null, line.WebEpoch);
         }
     }
 
@@ -500,11 +503,11 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The page's lines held for the idle line, handed back to the page's draft (a conversation cleared, a profile switch); their count. Without
-    /// <paramref name="giveBack"/> (a profile switch, 2026-11-16, #39) their attachments are let go, the text alone going back. Without
-    /// <paramref name="sent"/> (a cancel's <c>empty</c>, 2026-12-15, review #5 of the series over 3135cec9^..cf93067a) a page's line a queue send
+    /// <paramref name="giveBack"/> (a profile switch, 2026-11-16, #39) their attachments are let go, the text alone going back; null: nothing goes
+    /// back. The newest first (2026-12-26, the last-10 review's #7). Without <paramref name="sent"/> (a cancel's <c>empty</c>, 2026-12-15, review #5 of the series over 3135cec9^..cf93067a) a page's line a queue send
     /// took off the queue (<see cref="SubmittedLine.FromQueue"/>) stays and goes, as the PC's does: the user already sent it with ➤ send.
     /// </summary>
-    private int DropPendingWebLines(bool giveBack = true, bool sent = true)
+    private int DropPendingWebLines(bool? giveBack = true, bool sent = true)
     {
         List<SubmittedLine> dropped = [];
         lock (_pendingGate)
@@ -532,9 +535,12 @@ internal sealed partial class ChatScreen
             Interlocked.Increment(ref _pendingVersion);
         }
 
-        foreach (var line in dropped.Where(l => !l.Chord))
+        if (giveBack is { } attachments)
         {
-            _webUi.Dropped(line.Draft, giveBack ? line.WebAttachments : null);   // a 👥's line was never the page's draft (2026-11-14)
+            foreach (var line in Enumerable.Reverse(dropped))
+            {
+                GiveBackWebLine(line, attachments);   // a 👥's line was never the page's draft (2026-11-14)
+            }
         }
 
         return dropped.Count;

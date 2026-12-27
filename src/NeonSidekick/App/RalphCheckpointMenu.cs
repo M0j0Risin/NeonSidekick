@@ -62,11 +62,11 @@ public sealed class RalphCheckpointMenu
 
     /// <summary>The page with <paramref name="caption"/> (the step and its summary).</summary>
     public static MenuPage Page(string caption) =>
-        new(RalphText.CheckpointTitle, RalphText.CheckpointRows.Select(Markup.Escape).ToList(), RalphText.CheckpointKeys) { Caption = caption, Hotkeys = Hotkeys };
+        new(RalphText.CheckpointTitle, RalphText.CheckpointRows.Select(Markup.Escape).ToList(), RalphText.CheckpointKeys) { Caption = caption, Hotkeys = Hotkeys, Question = true };
 
     /// <summary>The page for <paramref name="kind"/>: the by-hand question's lets its caption grow, the check leading it.</summary>
     public static MenuPage Page(string caption, RalphAskKind kind) => kind == RalphAskKind.ByHand
-        ? new(RalphText.ByHandTitle, RalphText.ByHandRows.Select(Markup.Escape).ToList(), RalphText.ByHandKeys) { Caption = caption, Hotkeys = ByHandHotkeys, CaptionGrows = true }
+        ? new(RalphText.ByHandTitle, RalphText.ByHandRows.Select(Markup.Escape).ToList(), RalphText.ByHandKeys) { Caption = caption, Hotkeys = ByHandHotkeys, CaptionGrows = true, Question = true }
         : Page(caption);
 
     /// <summary>

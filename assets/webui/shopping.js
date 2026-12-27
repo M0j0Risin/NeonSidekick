@@ -56,6 +56,7 @@ let shownFrom = 0;        // the number of the last read that came back ok (a 30
 let bought = null;
 let places = null;        // the place sheet's rows, read when it opens
 let adding = false;
+let renaming = false;     // the line's sheet holds a name typed and not saved: the reads leave its box alone (the last-10 review's #70)
 
 function held() {
   return working > 0 || pendingQty !== null || pressing;
@@ -102,6 +103,7 @@ function longPress(node, onLong) {
   };
   node.addEventListener('pointerdown', ev => {
     node.dataset.long = '';
+    if (ev.button) return;   // the mouse's first button alone
     x = ev.clientX;
     y = ev.clientY;
     pressing = true;
@@ -110,6 +112,7 @@ function longPress(node, onLong) {
   node.addEventListener('pointermove', ev => { if (Math.abs(ev.clientX - x) > 10 || Math.abs(ev.clientY - y) > 10) cancel(); });
   node.addEventListener('pointerup', cancel);
   node.addEventListener('pointercancel', cancel);
+  node.addEventListener('pointerleave', cancel);   // dragged off quickly: no long-press (2026-12-26, the last-10 review's #83)
   node.addEventListener('contextmenu', ev => ev.preventDefault());
 }
 
@@ -227,10 +230,10 @@ function render(l) {
   followLine(l);
 }
 
-async function load() {
+async function load(stale) {
   if (held()) return;
   const n = ++readsStarted;
-  const r = await Neon.get('/api/shopping', true);
+  const r = await Neon.get('/api/shopping', true, stale);
   if (!r.ok) return;
   shownFrom = n;
   if (r.json) {
@@ -262,7 +265,7 @@ async function addItems() {
   syncAdd();
   try {
     const r = await act('/api/shopping/add', { text });
-    if (r.ok) addText.value = '';   // a refusal keeps the text to fix
+    if (r.ok) Neon.takeSent(addText, text);   // a refusal keeps the text to fix, as what was typed meanwhile (2026-12-26, the last-10 review's #71)
   } finally {
     adding = false;
     syncAdd();
@@ -271,7 +274,7 @@ async function addItems() {
 
 addText.addEventListener('input', syncAdd);
 addText.addEventListener('keydown', ev => {
-  if (ev.key === 'Enter' && !ev.isComposing) {
+  if (Neon.enter(ev)) {
     ev.preventDefault();
     addItems();
   }
@@ -347,6 +350,7 @@ function openLine(id) {
   qtyMore.setAttribute('aria-label', words.more);
   qtyMore.title = words.more;
   qtyEl.title = words.quantity;
+  renaming = false;
   renameText.value = item.name || '';
   renameText.setAttribute('aria-label', words.rename);
   renameSave.textContent = words.save;
@@ -355,7 +359,7 @@ function openLine(id) {
   placeButton.textContent = words.place;
 }
 
-// The 5 s read: the open sheet's quantity and name follow the line unless a change waits or the rename box has focus; a line gone meanwhile
+// The 5 s read: the open sheet's quantity and name follow the line unless a change waits or the rename box has focus or a name typed; a line gone meanwhile
 // closes the sheet with the sentence (quietly after a rename that merged it into another line, whose sentence is shown already). A read that
 // started after the rename and still has the line shows it didn't merge, so a later removal says gone again (2026-11-07, the second review).
 function followLine(l) {
@@ -374,7 +378,7 @@ function followLine(l) {
     openSheet.qty = item.qty || 1;
     qtyEl.textContent = String(openSheet.qty);
   }
-  if (document.activeElement !== renameText) {
+  if (document.activeElement !== renameText && !renaming) {
     renameText.value = item.name || '';
     syncRename();
   }
@@ -417,6 +421,7 @@ async function saveRename() {
   if (r.ok) {
     s.mayGo = true;   // a merge takes this line away: the sheet then closes without a second sentence
     s.quietFrom = from;
+    if (renameText.value.trim() === name) renaming = false;
     renameText.blur();
   } else if (r.status === 404 && openSheet === s) {
     closeSheet();
@@ -433,9 +438,9 @@ function renameTyped() {
   return !!item && typed !== (item.name || '');
 }
 
-renameText.addEventListener('input', syncRename);
+renameText.addEventListener('input', () => { renaming = true; syncRename(); });
 renameText.addEventListener('keydown', ev => {
-  if (ev.key === 'Enter' && !ev.isComposing) {
+  if (Neon.enter(ev)) {
     ev.preventDefault();
     saveRename();
   }
@@ -578,7 +583,8 @@ async function openPast() {
 async function readPast() {
   const r = await Neon.get('/api/shopping/bought', false);
   if (!openSheet || openSheet.kind !== 'past') return;
-  if (!r.ok || !r.json) return;
+  if (!r.ok || !r.json) { if (!bought) sheetSay(words.pastFailed); return; }   // it stayed blank and said nothing (2026-12-26, the last-10 review's #72)
+  if (sheetNote.textContent === words.pastFailed) sheetSay('');
   bought = r.json;
   drawPast();
 }
@@ -611,11 +617,17 @@ function pastRow(item) {
 }
 
 async function reAdd(item) {
-  if (bought) {
-    bought.items = bought.items.filter(i => i.id !== item.id);   // the row leaves at once: a second tap finds nothing to add
+  const view = bought;
+  const at = view ? view.items.indexOf(item) : -1;
+  if (view) {
+    view.items = view.items.filter(i => i.id !== item.id);   // the row leaves at once: a second tap finds nothing to add
     drawPast();
   }
-  await act('/api/shopping/readd', { id: item.id });
+  const r = await act('/api/shopping/readd', { id: item.id });
+  if (!r.ok && at >= 0 && view === bought) {   // refused: its row back in its place, whatever the read below brings
+    view.items.splice(at, 0, item);
+    drawPast();
+  }
   if (openSheet && openSheet.kind === 'past') await readPast();
 }
 

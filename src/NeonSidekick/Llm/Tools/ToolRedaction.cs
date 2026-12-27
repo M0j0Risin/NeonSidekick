@@ -111,20 +111,75 @@ public static partial class ToolRedaction
     /// user's call: harmless data under a name such as <c>passes</c> is the cost. Since 2026-12-25 (the review's #8, #11, #12, #15, #16) also a
     /// session's id, a cookie, a one-time code and a signature; JSON at any depth of strings; a tag's value and an object's <c>value</c> whose
     /// <c>name</c> is a secret's; and an address written from its <c>?</c> on. Since 2026-12-26 (the review's #6, #9, #10) also what is written with
-    /// <c>\u0022</c> and its kin (<see cref="Unescaped"/>), codes sent to sign in, and a tag's own attribute of a secret's name. Best-effort.
+    /// <c>\u0022</c> and its kin (<see cref="Unescaped"/>), codes sent to sign in, and a tag's own attribute of a secret's name; and since later that
+    /// day (the last-10 review's #43, #75) a value with such a mark inside it, whole, and JSON written with <c>&amp;quot;</c>. Best-effort.
     /// </summary>
     public static string Data(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        string result = TextUrl().Replace(Fields(Tags(Unescaped(text))), m => TextQueryField().Replace(m.Value, Query));
+        string result = Fields(Tags(EntityFields(Unescaped(EscapedValues(text)))));
+        result = TextUrl().Replace(result, m => TextQueryField().Replace(m.Value, Query));
         return Prose(result, DataKeyValue());
+    }
+
+    /// <summary>
+    /// A bare value holding a mark written <c>\u0027</c>, <c>\u003c</c> or <c>\u003e</c>, hidden before <see cref="Unescaped"/> turns that into the mark
+    /// itself (2026-12-26, the last-10 review's #43): the address and <c>key=value</c> rules end at a mark, so <c>password=ab\u0027cd</c> kept its
+    /// <c>cd</c>, and <c>?name=O\u0027Brien\u0026code=x</c> its code. A quoted value waits: <see cref="Fields"/> must see it whole.
+    /// </summary>
+    private static string EscapedValues(string text)
+    {
+        if (!text.Contains("\\u00", StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        string result = EscapedUrl().Replace(text, m => EscapedMark().IsMatch(m.ValueSpan) ? EscapedQueryField().Replace(m.Value, Query) : m.Value);
+        return EscapedKeyValue().Replace(result, m => EscapedMark().IsMatch(m.Groups["value"].ValueSpan) ? m.Groups["head"].Value + Placeholder : m.Value);
+    }
+
+    /// <summary>
+    /// <see cref="Fields"/> for JSON whose quotes are written <c>&amp;quot;</c> or <c>&amp;#34;</c>, as a page keeps it in a tag's attribute (2026-12-26,
+    /// the last-10 review's #75: <c>data-page="{&amp;quot;csrfToken&amp;quot;:…}"</c>). Each run without a mark of the page's own is read by itself, and
+    /// goes back with its quotes as entities, so the attribute's own quotes still close it; one with nothing to hide isn't touched.
+    /// </summary>
+    private static string EntityFields(string text)
+    {
+        if (!text.Contains("&quot;", StringComparison.OrdinalIgnoreCase) && !text.Contains("&#", StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        StringBuilder? shown = null;
+        int copied = 0;
+        for (int at = 0; at < text.Length;)
+        {
+            int length = text.AsSpan(at).IndexOfAny('"', '<');
+            int ends = length < 0 ? text.Length : at + length;
+            int end = ends - SlashesBefore(text, ends, at);   // the backslashes of the quote that ends it
+            if (EntityQuote().IsMatch(text.AsSpan(at, end - at)))
+            {
+                string plain = EntityQuote().Replace(text[at..end], "\"");
+                string hidden = Fields(plain);
+                if (!ReferenceEquals(hidden, plain))
+                {
+                    shown ??= new StringBuilder(text.Length);
+                    shown.Append(text, copied, at - copied).Append(hidden.Replace("\"", "&quot;", StringComparison.Ordinal));
+                    copied = end;
+                }
+            }
+
+            at = ends + 1;
+        }
+
+        return shown is null ? text : shown.Append(text, copied, text.Length - copied).ToString();
     }
 
     /// <summary>
     /// A quote, an apostrophe and a tag's brackets written <c>\u0022</c>, <c>\u0027</c>, <c>\u003c</c> and <c>\u003e</c> as the marks they stand for
     /// (2026-12-26, the review's #6: .NET's JSON writes them so in every string, and <c>{"payload":"{\u0022password\u0022:…"}</c> showed its password),
     /// at any depth of strings, so everything after this reads one spelling. The data is the same, and still JSON: a quote keeps the backslashes its
-    /// depth asks for, the others need none.
+    /// depth asks for, the others need none. An equals sign too, <c>\u003d</c>, as Gson writes it (the last-10 review's #63).
     /// </summary>
     private static string Unescaped(string text) => !text.Contains("\\u00", StringComparison.Ordinal) ? text : EscapedMark().Replace(text, m =>
     {
@@ -134,6 +189,7 @@ public static partial class ToolRedaction
             "22" => new string('\\', BeforeAQuote(slashes)) + '"',
             "27" => new string('\\', BeforeAMark(slashes)) + '\'',
             "3c" or "3C" => new string('\\', BeforeAMark(slashes)) + '<',
+            "3d" or "3D" => new string('\\', BeforeAMark(slashes)) + '=',
             _ => new string('\\', BeforeAMark(slashes)) + '>',
         };
     });
@@ -417,7 +473,7 @@ public static partial class ToolRedaction
             }
             else if (to > from && called.Length <= 100 && SecretAttribute().IsMatch(called) && !HarmlessAttribute().IsMatch(called)
                 && !value.Equals("true", StringComparison.OrdinalIgnoreCase) && !value.Equals("false", StringComparison.OrdinalIgnoreCase)
-                && (!Number().IsMatch(value) || called.EndsWith("otp", StringComparison.OrdinalIgnoreCase)))   // a count or a conference's session; a one-time code is a number
+                && !(CountedAttribute().IsMatch(called) && Number().IsMatch(value)))   // a count or a conference's session; a password or a code can be a number
             {
                 values.Add((from, to, true));
             }
@@ -680,26 +736,35 @@ public static partial class ToolRedaction
     [GeneratedRegex(@"pass|pwd|secret|token|key|credential|auth|cert|private", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SecretWords();
 
+    // The code or pin of a check: one sent to sign in, or kept to get back in.
+    private const string CheckCode = @"(?:verification|one[_\-]?time|mfa|2fa|two[_\-]?factor|sms|login|security|recovery|backup|reset|confirmation|device)[_\-]?(?:pass)?(?:codes?|pins?)$";
+
     // A page's own secrets (2026-12-25, the review's #8 and #11), the short ones only whole: a spinner, an opinion and an inside aren't. Not Docker's, which
     // asks SecretWords alone. Since 2026-12-26 (the review's #9) a session's id at the end of a longer name (JSESSIONID, userSessionId; not possessionId),
-    // otp and totp as a word of one, and the code or pin of a check (verification_code, mfaCode); a country's or an error's code stays.
+    // otp and totp as a word of one, and the code or pin of a check (verification_code, mfaCode; recovery_codes, the last-10 review's #76); a country's or
+    // an error's code stays.
     [GeneratedRegex(@"^(?:sid|(?:set[_\-]?)?cookies?|pin(?:[_\-]?code)?|cvv|cvc|sig)$|signature$|[cx]srf|(?<!pos|ob)sess(?:ion)?[_\-]?id$"
-        + @"|(?:verification|one[_\-]?time|mfa|2fa|two[_\-]?factor|sms|login|security)[_\-]?(?:pass)?(?:code|pin)$"
+        + "|" + CheckCode
         + @"|(?:^|[_\-])t?otp(?:$|[_\-])|(?-i:^t?otp(?=[A-Z])|(?<=[a-z0-9])T?(?:Otp|OTP)(?=$|[A-Z_\-]))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PageSecret();
 
     // A tag's own attribute that is a secret's, by the last word of its name (2026-12-26, the review's #10). Not SecretField: any "key" or "pass" satisfies
-    // that, and onkeydown, wire:key, data-hotkey and data-private are ordinary.
-    [GeneratedRegex(@"(?:^|[_\-:.])(?:token|secret|password|passwd|pwd|credentials?|otp|(?:api|private|secret|auth|client|shared|account|signing|encryption|access)[_\-]?key)$"
-        + @"|(?:csrf|xsrf|auth|access|refresh|bearer|api|id|session)token$|signature$|[cx]srf|(?<!pos|ob)sess(?:ion)?[_\-]?id$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // that, and onkeydown, wire:key, data-hotkey and data-private are ordinary. Since later that day a check's code (the last-10 review's #3; never a
+    // bare pin, which is Pinterest's) and a password or secret run into the word before it (its #102: data-clientSecret).
+    [GeneratedRegex(@"(?:secret|password|passwd|pwd)$|(?:^|[_\-:.])(?:token|credentials?|otp|pin[_\-]?code|(?:api|private|secret|auth|client|shared|account|signing|encryption|access)[_\-]?key)$"
+        + @"|(?:csrf|xsrf|auth|access|refresh|bearer|api|id|session)token$|signature$|[cx]srf|(?<!pos|ob)sess(?:ion)?[_\-]?id$|" + CheckCode, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SecretAttribute();
+
+    // The attributes whose number is a count or a conference's session, no secret.
+    [GeneratedRegex(@"(?:token|[cx]srf|sess(?:ion)?[_\-]?id)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex CountedAttribute();
 
     // HTML's own keyboard shortcut, and a list's page.
     [GeneratedRegex(@"^accesskey$|page[_\-]?token$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex HarmlessAttribute();
 
     // The whole run of backslashes, taken once from its start: a body of nothing else stays quick.
-    [GeneratedRegex(@"(?<slashes>(?<!\\)(?>\\+))u00(?<code>22|27|3[cCeE])", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<slashes>(?<!\\)(?>\\+))u00(?<code>22|27|3[c-eC-E])", RegexOptions.CultureInvariant)]
     private static partial Regex EscapedMark();
 
     // In an address alone: a sign-in's code (a JSON field's is usually an error's) and a session, which is a text there.
@@ -726,13 +791,32 @@ public static partial class ToolRedaction
     private static partial Regex Number();
 
     // An address inside a text, JSON's https:\/\/ too: to a blank, a quote or an angle bracket. One without its site is read from its ? (2026-12-25, the
-    // review's #16), here and not by a pass of its own, which would read what this one hid.
-    [GeneratedRegex(@"(?:\bhttps?:(?://|\\/\\/)|\?)(?>(?:[^\s""'<>\\]|\\(?![""'\s]))+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // review's #16), here and not by a pass of its own, which would read what this one hid. A value hidden before it (EscapedValues) is part of the
+    // address: ended there, the field got a second mark and what stood after it was never read (2026-12-26, seen proving the last-10 review's #63).
+    [GeneratedRegex(@"(?:\bhttps?:(?://|\\/\\/)|\?)(?>(?:[^\s""'<>\\]|" + Placeholder + @"|\\(?![""'\s]))+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TextUrl();
 
     // QueryField where a script may have written & as \u0026.
     [GeneratedRegex(@"(?<head>(?:[?&#;]|\\u0026)(?<name>[^=&#?;\\]{1,100})=)(?>(?:[^&#;\\]|\\(?!u0026))*)", RegexOptions.CultureInvariant)]
     private static partial Regex TextQueryField();
+
+    // The three of EscapedValues. In a value written with escaped marks, a quote always ends it; an apostrophe or a > is its own only with more of the
+    // value right after; a < is unless it starts a tag.
+    private const string EscapedInValue = @"(?>\\+)(?:u00(?:27|3[eE])(?=[\w%~@!$*])|u003[cC](?!!--|/?[A-Za-z][\w\-]*(?:[\s/>]|\\+(?:[nrt/]|u003[eE])))|(?!u00(?:22|27|3[cCeE])|[""'\s]|\z))";
+
+    [GeneratedRegex(@"(?:\bhttps?:(?://|\\+/\\+/)|\?)(?>(?:[^\s""'<>\\]|" + EscapedInValue + ")+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex EscapedUrl();
+
+    [GeneratedRegex(@"(?<head>(?:[?&#;]|\\+u0026)(?<name>[^=&#?;\\]{1,100})(?:=|\\+u003[dD]))(?>(?:[^&#;\\]|(?>\\+)(?!u0026))*)", RegexOptions.CultureInvariant)]
+    private static partial Regex EscapedQueryField();
+
+    [GeneratedRegex(@"(?<head>(?:(?<![\w\-$/])|(?<=\\u00[0-9a-f]{2}))(?:" + SecretKey + @"|token(?=\\+u003d))\s*(?:[=:]|\\+u003d)\s*)(?<value>[^\s""';,&<>\\](?>(?:[^\s""';,&<>\\]|" + EscapedInValue + ")*))",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex EscapedKeyValue();
+
+    // How HTML writes a quote inside an attribute.
+    [GeneratedRegex(@"&(?:quot|#0{0,5}34|#x0{0,5}22);", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex EntityQuote();
 
     [GeneratedRegex(@"(?<head>[?&#;](?<name>[^=&#?;]{1,100})=)[^&#;]*", RegexOptions.CultureInvariant)]
     private static partial Regex QueryField();

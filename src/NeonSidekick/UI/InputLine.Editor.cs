@@ -70,6 +70,12 @@ public sealed record SubmittedLine(string Draft, string Text, IReadOnlyList<Imag
     /// own page as chips, beside <see cref="Draft"/>. Null for every other line.
     /// </summary>
     public IReadOnlyList<WebUi.WebHeldAttachment>? WebAttachments { get; init; }
+
+    /// <summary>
+    /// The session's epoch a page's line was sent under (2026-12-26, the last-10 review's #16, <see cref="WebUi.WebLine.Epoch"/>): its text is kept for
+    /// a page that is away only while that still holds, never past a profile switch or a private conversation's end. Null for any other line.
+    /// </summary>
+    public long? WebEpoch { get; init; }
 }
 
 /// <summary>What one event did to an <see cref="InputLine.Editor"/> (2026-09-25).</summary>
@@ -158,6 +164,7 @@ public sealed partial class InputLine
         // an index into the history taken at the read's start went stale when a Web UI line was remembered meanwhile, so the next Up
         // never set the typed draft aside and Down brought back an empty one.
         private int _historyBack;
+        private string _recalled = "";   // the line the walk last put in the box: other text there is the user's own
         private string _draft = "";
         // The Up/Down row moves (2026-09-21): the cell column of the run's first press, kept while the
         // arrows repeat so a short row in between does not lose it; and whether the last arrow recalled
@@ -1351,6 +1358,14 @@ public sealed partial class InputLine
                     var history = _line.HistorySnapshot();
                     // ReplaceHistory under a live walk (a /clear history under a reply, 2026-09-25) can leave the walk past the oldest line.
                     _historyBack = Math.Min(_historyBack, history.Count);
+                    if (_historyBack > 0 && _text.ToString() != _recalled)
+                    {
+                        // A recalled line changed since is the draft now (2026-12-26, the last-10 review's #33): set aside like any other, not lost.
+                        // Told by its text, since the Web UI may have added lines and moved its place.
+                        _historyBack = 0;
+                        _undoAside = null;
+                    }
+
                     if (delta < 0)
                     {
                         if (_historyBack < history.Count)
@@ -1369,7 +1384,8 @@ public sealed partial class InputLine
 
                             _undoEpoch++;
                             _historyBack++;
-                            Replace(history[^_historyBack]);
+                            _recalled = history[^_historyBack];
+                            Replace(_recalled);
                             _walking = true;
                         }
                     }
@@ -1389,7 +1405,8 @@ public sealed partial class InputLine
                         }
 
                         _undoEpoch++;
-                        Replace(_historyBack == 0 ? _draft : history[^_historyBack]);
+                        _recalled = _historyBack == 0 ? _draft : history[^_historyBack];
+                        Replace(_recalled);
                         _walking = true;
                     }
 

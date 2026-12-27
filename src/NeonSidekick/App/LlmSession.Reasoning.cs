@@ -151,6 +151,11 @@ internal sealed partial class LlmSession
                 _levelsSeen[SeenKey(endpoint.BaseUrl, null)] = choices;
             }
         }
+        else if (!named)
+        {
+            // No answer this time (a timeout): the nameless entry may be another model's, the one the server ran before (the last-10 review's #6).
+            _levelsSeen.TryRemove(SeenKey(endpoint.BaseUrl, null), out _);
+        }
 
         return choices;
     }
@@ -183,9 +188,11 @@ internal sealed partial class LlmSession
             && (model is null || docker || string.Equals(model, at.ModelId, embedded ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)))
         {
             model = at.ModelId;
-            if (docker && _levelsSeen.TryGetValue(SeenKey(url, null), out var latest) && latest is not null)
+            if (docker && _levelsSeen.TryGetValue(SeenKey(url, null), out var latest))
             {
-                return latest;   // as new as this connection's or newer: a container made again under its name was asked at its pick (2026-12-26)
+                // As new as this connection's or newer: a container made again under its name was asked at its pick (2026-12-26). "Couldn't say" stands
+                // too (the last-10 review's #4), or this connection's client would answer with the old container's levels.
+                return latest;
             }
 
             if (_client?.GetService(typeof(IReasoningClient)) is IReasoningClient client)

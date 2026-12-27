@@ -723,8 +723,11 @@ public sealed class KeySource : IAnsiConsoleInput
         Cancel,
     }
 
-    /// <summary>What the running watch makes of a button's action (2026-12-26): its own keys' hooks. <paramref name="Accept"/> is null with no accept key.</summary>
-    private sealed record WatchButtons(bool EscCancels, Func<bool>? SoftCancel, Action? Accept, InputLine.Editor? Editor);
+    /// <summary>
+    /// What the running watch makes of a button's action (2026-12-26): its own keys' hooks. <paramref name="Accept"/> is null with no accept key;
+    /// <paramref name="AcceptOver"/> says there is nothing left to accept (a listen being transcribed).
+    /// </summary>
+    private sealed record WatchButtons(bool EscCancels, Func<bool>? SoftCancel, Action? Accept, Func<bool>? AcceptOver, InputLine.Editor? Editor);
 
     /// <summary>
     /// The MIDI presses queued: each line (2026-11-12, the MIDI plan) run a command chord's way, the mid-reply rules deciding, dropped with no
@@ -772,7 +775,8 @@ public sealed class KeySource : IAnsiConsoleInput
     /// <summary>
     /// A button's action under a watch (2026-12-26). <c>esc</c> takes the Esc key's own order (the soft cancel, an open list on the live row, the
     /// cancel), and only where Esc cancels: under a connect's spinner it is nothing. <c>talk</c> and <c>send</c> are the accept key where there is
-    /// one (a listen: done), and a held talk is nothing there, since the listen has its own way to end. Else <c>send</c> is Enter on the live
+    /// one (a listen: done), and a held talk is nothing there, since the listen has its own way to end; once the recording is over both talks are the
+    /// screen's (the last-10 review's #101: pressed under the transcription they did nothing, and said nothing). Else <c>send</c> is Enter on the live
     /// row's text, and the rest is the screen's (<see cref="OnButton"/>).
     /// </summary>
     private async Task<Served> ServeButtonAsync(InputEvent.ButtonPress button, Func<WatchedLine, Task<bool>>? onLine, WatchButtons buttons, CancellationToken stop)
@@ -781,6 +785,9 @@ public sealed class KeySource : IAnsiConsoleInput
         {
             case ButtonAction.Esc:
                 return !buttons.EscCancels || buttons.SoftCancel?.Invoke() == true || buttons.Editor?.TryCloseList() == true ? Served.GoOn : Served.Cancel;
+
+            case ButtonAction.Talk or ButtonAction.TalkHold when buttons.Accept is not null && buttons.AcceptOver?.Invoke() == true:
+                goto default;
 
             case ButtonAction.Talk or ButtonAction.Send when buttons.Accept is { } accept:
                 accept();
@@ -993,8 +1000,9 @@ public sealed class KeySource : IAnsiConsoleInput
     /// the ESC key returned, so the reader backs out by its own ESC path, hooks and all. With no overlay open every event
     /// passes as read. The one place the chords are read in a pane (2026-10-01, the review's finding: the block was copied
     /// into each reader, and a new one would have missed it).
-    /// A MIDI button's <c>esc</c> (2026-12-26) is the ESC key there, but never in a pane a tool opened to ask (<see cref="ScreenPane.ChordsOff"/>);
-    /// its other actions are nothing over a pane.
+    /// A MIDI button's <c>esc</c> (2026-12-26) is the ESC key there, but never over a question (<see cref="ScreenPane.PedalOff"/>), where its
+    /// command is nothing either unless it acts with the pane open (<c>/loop kill</c> by its name, a window opened): a pedal never answers one (the
+    /// last-10 review's #12). Its other actions are nothing over a pane.
     /// </summary>
     public async Task<InputEvent?> ReadPaneInputAsync(ScreenPane pane, CancellationToken cancellationToken)
     {
@@ -1004,9 +1012,19 @@ public sealed class KeySource : IAnsiConsoleInput
             var input = await ReadInputAsync(cancellationToken).ConfigureAwait(false);
             if (input is InputEvent.ButtonPress button && pane.OverlayOpen)
             {
-                if (button.Action == ButtonAction.Esc && !pane.ChordsOff)
+                if (button.Action == ButtonAction.Esc && !pane.PedalOff)
                 {
                     return new InputEvent.Key(Keys.Escape);
+                }
+
+                continue;
+            }
+
+            if (input is InputEvent.Command { Midi: true } pressed && pane.OverlayOpen && pane.PedalOff)
+            {
+                if (pane.ChordHere(pressed.Line))
+                {
+                    MidiTaken?.Invoke(pressed.Line);
                 }
 
                 continue;
@@ -1023,7 +1041,7 @@ public sealed class KeySource : IAnsiConsoleInput
                 return input;
             }
 
-            if (input is InputEvent.Command { Midi: true } && !pane.ChordsOff)
+            if (input is InputEvent.Command { Midi: true })
             {
                 MidiTaken?.Invoke(line);
             }
@@ -1174,9 +1192,12 @@ public sealed class KeySource : IAnsiConsoleInput
     ///
     /// <para><paramref name="firstPane"/> (2026-12-18) is a pane of the user's own that stepped aside and comes back: run ahead of the first key read, so a
     /// key typed for it meanwhile (an ESC) reaches it and never the live row, where it would cancel the reply.</para>
+    ///
+    /// <para><paramref name="acceptOver"/> (2026-12-26) says there is nothing left to accept: a MIDI button's talk is the screen's then
+    /// (<see cref="OnButton"/>). Null: never.</para>
     /// </summary>
     public async Task<Interrupt> WatchAsync(CancellationTokenSource turnCts, CancellationToken stop, Func<ConsoleKeyInfo, bool>? accept, CancellationTokenSource? acceptCts, Func<WatchedLine, Task<bool>>? onLine = null, Func<bool>? softCancel = null, Func<InputEvent, bool>? spend = null, Func<ConsoleKeyInfo, bool>? cancel = null, Func<InputEvent.Click, string?>? onClick = null, InputLine.Editor? editor = null,
-        Func<Task>? firstPane = null)
+        Func<Task>? firstPane = null, Func<bool>? acceptOver = null)
     {
         ArgumentNullException.ThrowIfNull(turnCts);
         OnWatch?.Invoke();
@@ -1192,7 +1213,7 @@ public sealed class KeySource : IAnsiConsoleInput
             }
         }
 
-        var buttons = new WatchButtons(cancel(s_escape), softCancel, accept is null ? null : Accept, editor);
+        var buttons = new WatchButtons(cancel(s_escape), softCancel, accept is null ? null : Accept, acceptOver, editor);
         // An outer watch this one runs inside (2026-12-08, review #10: the load's wait under a turn): its state comes back at the end, so a
         // request posted after the inner one ended still finds a watcher.
         bool outerWatching;

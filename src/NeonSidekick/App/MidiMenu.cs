@@ -323,7 +323,9 @@ internal sealed class MidiMenu
             return false;
         }
 
-        bool saved = Said(made.Action is { } bound ? File.Bind(trigger, bound) : File.Bind(trigger, made.Command), MidiText.Bound(made));
+        // Its command or action named: the Bindings tab, which shows the entries this file can't use, was never drawn, so they stay.
+        bool unseen = command is not null || action is not null;
+        bool saved = Said(made.Action is { } bound ? File.Bind(trigger, bound, unseen) : File.Bind(trigger, made.Command, unseen), MidiText.Bound(made));
         if (saved && !_effective().MidiInput)
         {
             _settings.Update(d => d.MidiInput = true);

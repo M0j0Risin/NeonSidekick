@@ -372,6 +372,15 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     public IReadOnlyDictionary<char, int>? Hotkeys { get; init; }
 
     /// <summary>
+    /// The page is a question (2026-12-26, the last-10 review's #12): a MIDI button's Esc or command never answers it (<see cref="ScreenPane.SuppressPedal"/>).
+    /// Set by the pages that ask; the shared yes/no page is one by its keys (<see cref="Asks"/>).
+    /// </summary>
+    public bool Question { get; init; }
+
+    /// <summary>Whether the page asks: <see cref="Question"/>, or the shared yes/no page.</summary>
+    public bool Asks => Question || ReferenceEquals(Hotkeys, App.SettingsMenu.ConfirmHotkeys);
+
+    /// <summary>
     /// The name each row of <see cref="Rows"/> jumps by (2026-10-03, the user's ask: the theme pickers): a typed letter or digit
     /// moves the cursor to the next stop after it whose name starts with that character, case folded, wrapping at the end
     /// (<see cref="TypeAhead"/>, the folder picker's type-ahead), so a second press goes on to the next. Enter still picks; a
@@ -1484,6 +1493,7 @@ public sealed class MenuPane : INoticeSink
 
         Require();
         ReadDry = false;
+        using var pedal = page.Asks ? _pane.SuppressPedal() : null;
         if (_pane.Dismissed)
         {
             // A pane dismissed by a double-click off it: every host on the way up gets null without a draw, until the top one's Close clears it.

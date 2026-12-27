@@ -549,7 +549,7 @@ public sealed class WebVideoPlayer : IVideoPlayer, IVideoTakeover, IWebVideo, ID
             }
 
             bool owner = _owner == page;
-            hello = new WebVideoHello(page, WebUiText.VideoWords, owner, _offer, ApiWaitMs, Play: carried);
+            hello = new WebVideoHello(page, WebUiText.VideoWords, owner, _offer, ApiWaitMs, Play: carried, Open: _snapshot is not null && _held is null && !_closed);
             outbox.Debug.Add(WebUiText.YouTubeAttachDebug(page, remote, visible, owner));
             if (owner && visible && _held is { } held)
             {

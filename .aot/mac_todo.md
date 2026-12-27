@@ -232,6 +232,13 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] Safari on an iPhone: 🗂️ 📎 🔈 🎤 at the left under the message box, the usage on its own row above them; no keyboard until the box is tapped.
 - [ ] Safari on the Mac and on an iPhone: the ghost text stays on one row, in the theme's dim, and changes after each message; the conversation's name breaks the upper line cleanly.
 
+## The fixes of the last-10 review (2026-12-26, review-fixes-2026-12-26)
+
+- [ ] Safari with a Japanese or Chinese input method: the Enter that accepts a word sends nothing, in the message box, an `ask_user` answer, Ask the house, the shopping list's boxes and a memory's editor; the next Enter sends.
+- [ ] Safari on the Mac: a line of the transcript clicked and another Shift+clicked selects between them; a letter typed after a click on it lands in the message box.
+- [ ] An iPhone: the Favorites sheet clears the home bar at its foot, and Back closes it and the usage card without leaving the page.
+- [ ] `esc` on a pedal leaves a yes/no question open (Clear the history?, unsaved changes), and still closes `/settings`.
+
 ## Later, out of this pass (2026-12-18, the user's call)
 
 Design work, not checks: plain bullets, counted by no tally.

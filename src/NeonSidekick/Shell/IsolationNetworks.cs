@@ -127,7 +127,7 @@ public static class IsolationNetworks
     {
         ("none", _) => "no network at all",
         ("internet", true) => "the internet, not a network Windows marks Private",
-        ("lan", true) => "your local network, not the internet",
+        ("lan", true) => "a local network Windows marks Private, not the internet",
         ("both", true) => "the internet and your local network",
         (HostsWord, true) => "only what the Isolation hosts page opens, held by Windows Firewall",   // who holds it: 2026-12-24, the user's ask; the page, internet and all, 2026-12-25
         (_, false) => "the network, but not this computer's own servers",

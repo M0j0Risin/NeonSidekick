@@ -134,6 +134,7 @@ public sealed class CameraMenu
         {
             Caption = prompt,
             Hotkeys = AllowHotkeys,
+            Question = true,
         };
 
     /// <summary>

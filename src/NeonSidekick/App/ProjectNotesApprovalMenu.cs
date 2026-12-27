@@ -55,6 +55,7 @@ public sealed class ProjectNotesApprovalMenu
             CaptionGrows = true,
             CaptionKeepLines = true,
             Hotkeys = hotkeys,
+            Question = true,
         };
     }
 

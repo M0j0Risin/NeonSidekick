@@ -20,29 +20,61 @@ const modelEl = document.getElementById('model');
 const sheetBack = document.getElementById('sheet-back');
 const sheetTitle = document.getElementById('sheet-title');
 const sheetBody = document.getElementById('sheet-body');
+const sheetNote = document.getElementById('sheet-note');
 const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 let home = null;
 let words = null;
 let quickUntil = 0;
 let openSheet = null;   // { ref, timer }
 let camera = null;   // the open sheet's camera: { ref, box, img, status, refresh, abort, running, waitUntil }
+let sheetJson = null;   // the sheet as drawn, null when it isn't one of the app's (the last-10 review's #54)
 let videoAt = null;   // { position, at } while playing: the clock runs on between reads
 
 // ── Reading ───────────────────────────────────────────────────────────
 
-async function load() {
-  const r = await Neon.get('/api/home', true);
-  if (!r.ok || !r.json) return;   // 304: as drawn
-  if (Neon.staleAssets(r.json.pulse && r.json.pulse.assets)) return;
-  home = r.json;
-  words = home.words;
-  render();
-  if (Neon.pulse) Neon.pulse(home.pulse);
-  // After a tap: quick reads until the tile (or a room's switch or row) settles, or six seconds pass.
-  const pending = home.tiles.some(t => t.mark === 'pending')
-    || (home.rooms || []).some(r => r.mark === 'pending' || r.devices.some(d => d.mark === 'pending'));
+async function load(stale) {
+  const r = await Neon.get('/api/home', true, stale);
+  if (r.stale) return;   // asked again since: the next answer is the one to draw
+  if (r.ok && r.json) {   // a 304: as drawn
+    if (Neon.staleAssets(r.json.pulse && r.json.pulse.assets)) return;
+    home = r.json;
+    words = home.words;
+    if (pressing) drawWaits = true; else render();
+    if (Neon.pulse) Neon.pulse(home.pulse);
+  }
+  // After a tap: quick reads until the tile (or a room's switch or row) settles, or six seconds pass. Worked out on every read (2026-12-26, the
+  // last-10 review's #74: a 304 left the page asking every 300 ms without end).
+  const pending = !!home && (home.tiles.some(t => t.mark === 'pending')
+    || (home.rooms || []).some(r => r.mark === 'pending' || r.devices.some(d => d.mark === 'pending')));
   poller.every(Date.now() < quickUntil && pending ? 300 : 1500);
 }
+
+// ── A press holds the page still (2026-12-26, the last-10 review's #55) ──
+// While a finger or the mouse is down nothing is drawn: a tile replaced under it never got its pointerup, so its long-press fired and the tap was
+// lost. What a read brought meanwhile is drawn just after the release's click, which comes behind the pointerup (at once for a press that ends in
+// none: a scroll, a drag off).
+let pressing = false;
+let drawWaits = false;
+let releaseTimer = null;
+
+function released(ms) {
+  if (!pressing) return;
+  clearTimeout(releaseTimer);
+  releaseTimer = setTimeout(() => {
+    pressing = false;
+    if (drawWaits) { drawWaits = false; render(); }
+  }, ms);
+}
+
+document.addEventListener('pointerdown', ev => {
+  if (ev.button) return;   // a Mac's context menu takes the other button's pointerup
+  clearTimeout(releaseTimer);
+  pressing = true;
+}, true);
+document.addEventListener('click', () => released(0));
+document.addEventListener('pointerup', () => released(300));
+document.addEventListener('pointercancel', () => released(0));
+window.addEventListener('blur', () => released(0));
 
 function render() {
   statusEl.textContent = home.statusText || '';
@@ -57,18 +89,27 @@ function render() {
 
 // ── The tiles ─────────────────────────────────────────────────────────
 
+let tilesJson = null;   // the tiles as drawn: the same again leaves them be
+
 function renderTiles() {
-  tilesEl.replaceChildren();
-  let group = null;
-  let groupEl = null;
-  for (const tile of home.tiles) {
-    if (tile.group !== group) {
-      group = tile.group;
-      groupEl = el('div', 'tile-group');
-      tilesEl.appendChild(groupEl);
+  const json = JSON.stringify(home.tiles);
+  if (json === tilesJson) return;
+  tilesJson = json;
+  Neon.keepFocus(tilesEl, () => {
+    tilesEl.replaceChildren();
+    let group = null;
+    let groupEl = null;
+    for (const tile of home.tiles) {
+      if (tile.group !== group) {
+        group = tile.group;
+        groupEl = el('div', 'tile-group');
+        tilesEl.appendChild(groupEl);
+      }
+      const b = tileButton(tile);
+      b.dataset.focus = group + ':' + tile.ref;
+      groupEl.appendChild(b);
     }
-    groupEl.appendChild(tileButton(tile));
-  }
+  });
 }
 
 function tileButton(tile) {
@@ -90,7 +131,7 @@ function tileButton(tile) {
 }
 
 // A tap acts; a long-press (or the ›) opens the sheet. A pointer-event timer: iOS sends no contextmenu, and the tile's CSS stops its text
-// selection and its link menu.
+// selection and its link menu. A press that leaves the node, or a mouse button other than the first, is none (2026-12-26, the last-10 review's #83).
 function longPress(node, onLong, onTap) {
   let timer = null;
   let fired = false;
@@ -98,6 +139,7 @@ function longPress(node, onLong, onTap) {
   let y = 0;
   node.addEventListener('pointerdown', ev => {
     fired = false;
+    if (ev.button) return;
     x = ev.clientX;
     y = ev.clientY;
     timer = setTimeout(() => { timer = null; fired = true; onLong(); }, 500);
@@ -106,6 +148,7 @@ function longPress(node, onLong, onTap) {
   node.addEventListener('pointermove', ev => { if (Math.abs(ev.clientX - x) > 10 || Math.abs(ev.clientY - y) > 10) cancel(); });
   node.addEventListener('pointerup', cancel);
   node.addEventListener('pointercancel', cancel);
+  node.addEventListener('pointerleave', cancel);
   node.addEventListener('click', ev => {
     if (fired) { fired = false; return; }
     if (ev.target.classList && ev.target.classList.contains('more')) { onLong(); return; }
@@ -133,6 +176,8 @@ async function showSheet(ref) {
   const wasOpen = openSheet !== null;
   if (openSheet) clearInterval(openSheet.timer);
   openSheet = { ref, timer: setInterval(() => readSheet(ref), 1000) };
+  sheetJson = null;
+  sheetSay('');
   sheetBack.classList.remove('hidden');
   if (!wasOpen) history.pushState({ sheet: true }, '');
   await readSheet(ref);
@@ -143,7 +188,22 @@ async function readSheet(ref) {
   const r = await Neon.get('/api/home/sheet?ref=' + encodeURIComponent(ref), false);
   if (!openSheet || openSheet.ref !== ref || openSheet.asking) return;
   if (!r.ok || !r.json) { if (r.status === 404) closeSheet(); return; }
-  drawSheet(r.json);
+  if (pressing && sheetJson) return;   // the next second's read draws it; one just opened by the press itself is drawn at once
+  const json = JSON.stringify(r.json);
+  if (json === sheetJson) return;   // as drawn: a press on it and the keyboard's place stand (2026-12-26, the last-10 review's #54)
+  sheetJson = json;
+  Neon.keepFocus(sheetBody, () => drawSheet(r.json), () => document.getElementById('sheet-close'));
+}
+
+// A sentence in the open sheet, which covers the page's line (its #79: a refused action said nothing there).
+function sheetSay(text) {
+  sheetNote.textContent = openSheet ? (text || '') : '';
+  sheetNote.classList.toggle('hidden', !sheetNote.textContent);
+}
+
+function tell(text) {
+  say(text || '');
+  sheetSay(text);
 }
 
 function drawSheet(sheet) {
@@ -161,6 +221,7 @@ function drawSheet(sheet) {
       for (const a of row.actions) {
         const b = el('button', null, a.label);
         b.type = 'button';
+        b.dataset.focus = row.entity + ':' + acts.childElementCount;   // by its place: its label changes with what it did
         b.addEventListener('click', () => act(sheet.ref, row.entity, a));
         acts.appendChild(b);
       }
@@ -185,6 +246,7 @@ function cameraBox(ref) {
   const c = { ref, box: el('div', 'home-camera'), img: el('img', 'home-camera-picture hidden'), status: el('span', 'home-camera-status'), refresh: el('button', 'home-camera-refresh', words.cameraRefresh), abort: null, running: false, waitUntil: 0 };
   c.img.alt = '';
   c.refresh.type = 'button';
+  c.refresh.dataset.focus = 'camera';
   c.refresh.addEventListener('click', fetchStill);
   const bar = el('div', 'home-camera-bar');
   bar.appendChild(c.status);
@@ -233,10 +295,10 @@ function dropCamera() {
 }
 
 async function act(ref, entity, action, confirmed) {
-  say('');
+  tell('');
   const r = await post('/api/home/act', { ref, entity, index: action.index, label: action.label, confirmed: !!confirmed });
   if (r.json && r.json.needsConfirm) { askFirst(r.json.prompt, () => act(ref, entity, action, true)); return; }
-  if (!r.ok) say(r.message || '');
+  if (!r.ok) tell(r.message);
   quickUntil = Date.now() + 6000;
   if (r.ok) poller.every(300);
   poller.now();
@@ -252,6 +314,7 @@ function askFirst(prompt, yes) {
     history.pushState({ sheet: true }, '');
   }
   openSheet.asking = true;
+  sheetJson = null;   // the question is written over the sheet
   const back = () => { openSheet.asking = false; if (opened) closeSheet(); else readSheet(openSheet.ref); };
   sheetTitle.textContent = prompt;
   sheetBody.replaceChildren();
@@ -276,6 +339,8 @@ function closeSheet() {
 function hideSheet() {
   if (openSheet && openSheet.timer) clearInterval(openSheet.timer);
   openSheet = null;
+  sheetJson = null;
+  sheetSay('');
   dropCamera();
   sheetBack.classList.add('hidden');
 }
@@ -452,8 +517,9 @@ function renderAsk() {
 }
 
 async function sendAsk() {
-  const text = askText.value.trim();
-  if (!text) return;
+  const typed = askText.value;
+  const text = typed.trim();
+  if (!text || askSend.disabled) return;   // one at a time: Enter twice sent it twice (2026-12-26, the last-10 review's #78)
   askSend.disabled = true;
   answerEl.classList.add('hidden');
   const r = await post('/api/home/say', { text });
@@ -461,11 +527,11 @@ async function sendAsk() {
   answerEl.textContent = r.message || '';
   answerEl.classList.toggle('hidden', !r.message);
   answerEl.classList.toggle('failed', !r.ok);
-  if (r.ok) askText.value = '';
+  if (r.ok) Neon.takeSent(askText, typed);   // the next question typed meanwhile stays (2026-12-26, the last-10 review's #82)
 }
 
 askSend.addEventListener('click', sendAsk);
-askText.addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); sendAsk(); } });
+askText.addEventListener('keydown', ev => { if (Neon.enter(ev)) { ev.preventDefault(); sendAsk(); } });
 
 // ── The cards ─────────────────────────────────────────────────────────
 
@@ -481,31 +547,43 @@ const Remote = [
   ['next', '⏭', 'Next'], ['quieter', '🔉', 'Quieter'], ['louder', '🔊', 'Louder'], ['mute', '🔇', 'Mute or unmute'],
 ];
 
+// The card's words change with every read of a playing video; its remote stays the same buttons, so a press or the keyboard's place lives through
+// them (2026-12-26, the last-10 review's #81). A button reads the video as it is at the tap; the row is made anew only when its set changes.
+let remoteKey = null;
+
 function renderVideo() {
   const v = home.video;
   videoEl.classList.toggle('hidden', !v);
   if (!v) { videoAt = null; return; }
   videoAt = v.state === 'playing' ? { position: v.position, at: performance.now() } : null;
-  videoEl.replaceChildren();
-  videoEl.appendChild(el('h2', null, words.nowPlaying));
-  videoEl.appendChild(el('div', 'video-title', v.title || ''));
+  // A video waiting for its Video tab has nothing to drive yet (2026-10-16): no remote. A file on a page that can't set its volume (2026-11-13,
+  // an iPhone): the phone's buttons own it; mute still works.
+  const offered = !home.controls || v.state === 'waiting' ? [] : Remote.filter(([action]) =>
+    !((action === 'previous' || action === 'next') && !(v.count > 1)) && !((action === 'quieter' || action === 'louder') && v.fixedVolume));
+  const key = offered.map(([action]) => action).join(' ');
+  const kept = videoEl.querySelector('.remote');
+  const remote = key === remoteKey && kept ? kept : offered.length ? remoteRow(offered) : null;
+  remoteKey = key;
+  for (const child of [...videoEl.children]) if (child !== remote) child.remove();
+  const parts = [el('h2', null, words.nowPlaying), el('div', 'video-title', v.title || '')];
   // Where it plays (2026-10-16): the PC's window or the Video tab, the server's words.
   const meta = [v.author, v.state, v.where, v.count ? v.entry + ' / ' + v.count : null, v.muted ? '🔇' : '🔊 ' + v.volume].filter(x => x).join(' · ');
-  videoEl.appendChild(el('div', 'video-meta', meta));
-  videoEl.appendChild(el('div', 'video-clock', clock(v.position) + (v.duration ? ' / ' + clock(v.duration) : '')));
-  if (v.failure) videoEl.appendChild(el('div', 'failed', v.failure));
-  // A video waiting for its Video tab has nothing to drive yet (2026-10-16): no remote.
-  if (!home.controls || v.state === 'waiting') return;
+  parts.push(el('div', 'video-meta', meta), el('div', 'video-clock', clock(v.position) + (v.duration ? ' / ' + clock(v.duration) : '')));
+  if (v.failure) parts.push(el('div', 'failed', v.failure));
+  videoEl.prepend(...parts);
+  if (remote && remote !== kept) videoEl.appendChild(remote);
+}
+
+function remoteRow(offered) {
   const row = el('div', 'remote');
-  for (const [action, glyph, label] of Remote) {
-    if ((action === 'previous' || action === 'next') && !(v.count > 1)) continue;
-    // A file on a page that can't set its volume (2026-11-13, an iPhone): the phone's buttons own it; mute still works.
-    if ((action === 'quieter' || action === 'louder') && v.fixedVolume) continue;
+  for (const [action, glyph, label] of offered) {
     const b = el('button', null, glyph);
     b.type = 'button';
     b.setAttribute('aria-label', label);
     b.title = label;
     b.addEventListener('click', async () => {
+      const v = home.video;
+      if (!v) return;
       const sent = action === 'playpause' ? (v.state === 'playing' ? 'pause' : 'play') : action === 'mute' ? (v.muted ? 'unmute' : 'mute') : action;
       const r = await post('/api/home/video', { action: sent });
       say(r.ok ? '' : r.message || '');
@@ -513,7 +591,7 @@ function renderVideo() {
     });
     row.appendChild(b);
   }
-  videoEl.appendChild(row);
+  return row;
 }
 
 // The clock runs on between reads while the video plays.

@@ -63,11 +63,11 @@ public sealed partial class WebUiTests
         var view = new WebQueueView([new WebQueuePcLine(0, "a", 1)], [new WebQueueLine(2, "b", true, 1)], "automatic", "empty", true, false, ["automatic"], ["empty"]);
         using var json = JsonDocument.Parse(JsonSerializer.Serialize(view, WebUiJsonContext.Default.WebQueueView));
         Assert.Equal(["pc", "page", "mode", "cancelMode", "held", "sendOffered", "modes", "cancelModes"], json.RootElement.EnumerateObject().Select(p => p.Name));
-        Assert.Equal(["index", "label", "pictures", "removable", "fromPage"], json.RootElement.GetProperty("pc")[0].EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["id", "label", "pictures", "removable", "fromPage"], json.RootElement.GetProperty("pc")[0].EnumerateObject().Select(p => p.Name));
         Assert.Equal(["key", "text", "chord", "pictures"], json.RootElement.GetProperty("page")[0].EnumerateObject().Select(p => p.Name));
 
-        var remove = JsonSerializer.Deserialize("{\"index\":1,\"label\":\"a\"}", WebUiJsonContext.Default.WebQueueRemoveRequest)!;
-        Assert.Equal((1, "a", (long?)null), (remove.Index, remove.Label, remove.Key));
+        var remove = JsonSerializer.Deserialize("{\"id\":1}", WebUiJsonContext.Default.WebQueueRemoveRequest)!;
+        Assert.Equal((1L, (long?)null), (remove.Id, remove.Key));
         var mode = JsonSerializer.Deserialize("{\"mode\":\"manual\",\"cancel\":\"hold\"}", WebUiJsonContext.Default.WebQueueModeRequest)!;
         Assert.Equal(("manual", "hold"), (mode.Mode, mode.Cancel));
     }

@@ -8,10 +8,11 @@
 //   off leaves it (a review, 2026-11-21). A second open while one reads takes its place.
 // - Each tab is read from the app as it shows. One serial for every read: an older answer never draws over a newer one, and a close, a tab switch
 //   or a later read drops those in flight. A 304 that brings back the view drawn already draws nothing, so an armed ✕ survives (the review's #91).
-// - A read that fails as a tab opens draws it empty, saying why, never the tab before's rows under its name; a re-read that fails keeps the
-//   rows showing and says why.
-// - Sessions, Files and Queue re-read when the state's tag for them moves and on the feed's reset. Prompts, History and Memory only after a
-//   change made here: a redraw would throw away an open memory editor or a typed filter.
+// - A tab switch empties the list at once: never the tab before's rows under the new name. A read that fails as a tab opens leaves it empty,
+//   saying why; a re-read that fails keeps the rows showing and says why. Either is asked again with a state push a few seconds on.
+// - Every tab re-reads on the feed's reset, Sessions, Files and Queue also when the state's tag for them moves, the others after a change made
+//   here or a profile switch. A redraw keeps the filter's words, the keyboard's row and an open memory editor, and the same rows aren't redrawn
+//   (2026-12-26, the last-10 review: until then it threw them away).
 // - One footer panel at a time: the sheet, the picture drawer and the usage card replace each other. One history entry ({manage}) whatever the
 //   tab, handed over with the drawer's (replaceState), never back-then-push, whose late pop would take the new entry with it. Esc, Back, ✕, a tap
 //   on the transcript or a question arriving close it; a picture tapped under it opens the overlay over it.
@@ -43,6 +44,9 @@
   let reading = 0;   // a read's serial, the search's too: an older answer never draws over a newer one (the review's #112)
   let openSerial = 0;   // bumped by hide and close: an open still reading when the sheet was sent away never shows (the review's #132)
   let drawn = null;   // the view last drawn: a 304 bringing it back draws nothing (the review's #91); null while another tab's rows show
+  let drawnKey = '';   // what those rows were drawn from, whole: the same again draws nothing, so an armed row and the focus stay (the last-10 review's #61)
+  let drawnProfile = null;   // whose rows they are (its #21)
+  let failedAt = 0;   // when the open tab's last read failed, 0 once one is asked: a state push asks again (its #68)
   let stamp = null;   // the state's tag the open tab was read at (Sessions, Files and Queue)
   let filterRows = null;   // the rows the filter box narrows here (Prompts, History, Memory); null elsewhere
 
@@ -89,6 +93,7 @@
   // The bar's action: ⇪ from draft (the PC pane's words) on Prompts and Memory, a two-tap clear all on History, none on the others.
   function paintAction() {
     Neon.disarm();
+    const focused = document.activeElement === action;
     const fresh = action.cloneNode(false);   // its listeners gone with the old one
     action.replaceWith(fresh);
     action = fresh;
@@ -96,6 +101,7 @@
     fresh.classList.toggle('hidden', !paint);
     if (paint) paint(fresh);
     fitBar();
+    if (focused) { if (paint) fresh.focus({ preventScroll: true }); else focusTab(); }
   }
 
   // The action's label as its glyph and its words, so a narrow phone shows the glyph alone (the whole label kept for a screen reader).
@@ -133,6 +139,7 @@
   // (2026-12-26, six tabs at 320 px) half their side padding. What still doesn't fit is History's armed "Clear all?", which has no glyph and
   // must be read: the strip scrolls for those 3 seconds, the tab that is on in view. Again at each resize (the observer below), each action
   // label and each tab; a hidden sheet waits for its first size.
+  const RetryFailedMs = 3000;
   const Tight = ['tight-action', 'tight-tabs', 'tight-pads', 'tight-scroll'];
 
   function fitBar() {
@@ -160,6 +167,7 @@
       Neon.disarm();
       closeMemoryEditor(false);
       dropReads();   // a quick reopen never meets an older read's rows (a review, 2026-11-21)
+      refused = '';
     }
     keepBottom(was);
     floatSoon();
@@ -188,16 +196,22 @@
 
   filter.addEventListener('input', () => {
     if (tab === 'sessions') { searchSessions(); return; }
+    filterShown();
+  });
+
+  function filterShown() {
     if (!filterRows) return;
     const q = filter.value.trim().toLowerCase();
     for (const r of filterRows) r.row.classList.toggle('hidden', q.length > 0 && !r.text.includes(q));
-  });
+  }
 
-  // Prompts', History's and Memory's rows ({row, text} each), or the word for none.
+  // Prompts', History's and Memory's rows ({row, text} each), or the word for none. The words typed in the filter go over the new rows too, its
+  // box standing while it holds any (2026-12-26, the last-10 review's #38: a delete showed the whole list, other rows under the finger).
   function drawRows(rows, none) {
     filterRows = rows;
-    paintFilter(words.filter || 'Filter', rows.length > 8);
+    paintFilter(words.filter || 'Filter', rows.length > 8 || !!filter.value);
     list.replaceChildren(...(rows.length ? rows.map(r => r.row) : [el('div', 'manage-none', none || '')]));
+    filterShown();
   }
 
   // ── The Sessions tab (#40) ──
@@ -239,12 +253,14 @@
     b.append(title, meta);
     if (row.snippet && row.snippet.length) b.appendChild(snippetEl(row.snippet));
     b.dataset.text = (row.title + ' ' + row.model).toLowerCase();
+    b.dataset.focus = 'session:' + row.id;
     if (row.current) {
       b.disabled = true;
     } else if (view.resumeOffered) {
       Neon.armTwice(b, on => {
         b.classList.toggle('armed', on);
         meta.textContent = on ? (words.sessionsArmed || 'tap again to resume') : facts;
+        if (on && refused) { refused = ''; paintBusy(); }
       }, () => resumeSession(row, view));
     } else {
       b.setAttribute('aria-disabled', 'true');
@@ -252,11 +268,20 @@
     return b;
   }
 
+  // The answer acts on the sheet only while Sessions is still the tab open (2026-12-26, the last-10 review's #62: a late yes closed a sheet the
+  // user had moved on in, a refusal landed on another tab's note); else a refusal goes to the page's line, as queueAct's.
   async function resumeSession(row, view) {
+    refused = '';
     const r = await post('/api/sessions/resume', { id: row.id, profile: view.profile });
-    if (r.ok) { close(true); return; }   // the restored conversation replays in view
-    sayNote(r.message || '');
+    const here = open && tab === 'sessions';
+    if (r.ok) { if (here) close(true); return; }   // the restored conversation replays in view
+    if (!here) { if (r.message) say(r.message); return; }
+    refused = r.message || '';
+    if (sessionsView) paintBusy(); else sayNote(refused);
   }
+
+  // Why the last resume was refused, a part of the note until the next tap, search or tab switch (its #10: the next state push wiped it).
+  let refused = '';
 
   function paintBusy() {
     if (tab !== 'sessions' || !sessionsView) return;   // null from a tab switch until its rows land
@@ -264,7 +289,7 @@
     list.classList.toggle('dim', !!busy);
     const why = state && state.loading ? (words.sessionsLoading || '') : state && state.busy ? (words.sessionsBusy || '') : '';
     const standing = sessionsView.note || (sessionsView.notSaved ? (words.sessionsNotSaved || '') : '');
-    sayNote([why, standing].filter(x => x).join(' '));
+    sayNote([...new Set([refused, why, standing])].filter(x => x).join(' '));
   }
 
   function drawSessions(view) {
@@ -282,6 +307,7 @@
 
   // The instant part: the rows shown, by title and model; then the PC's.
   function searchSessions() {
+    if (refused) { refused = ''; paintBusy(); }
     const q = filter.value.trim().toLowerCase();
     for (const row of list.querySelectorAll('.session-row')) row.classList.toggle('hidden', q.length > 0 && !row.dataset.text.includes(q) && !row.querySelector('.manage-snippet'));
     clearTimeout(searchTimer);
@@ -308,6 +334,7 @@
   function fileRow(row) {
     const a = el('a', 'manage-row file-row');
     a.href = row.url;
+    a.dataset.focus = 'file:' + row.url;
     if (!standalone()) { a.target = '_blank'; a.rel = 'noopener'; }
     const body = el('div', 'manage-body');
     body.append(el('div', 'manage-text', row.name), el('div', 'manage-meta', [row.folder, row.size].filter(x => x).join(' · ')));
@@ -342,7 +369,7 @@
   // A row of the sheet: a saved prompt's, a history line's. A history line's text fills the draft and its ➤ sends it. A saved prompt's
   // (tapSends, 2026-10-16, the user's ask) is the other way round: a tap on its text sends it, as typed (a command meets the page's command
   // rules, refused with sendText's own message), and its ✎ puts it on the draft ahead of what's there, with Undo.
-  function sendableRow(text, number, extra, tapSends) {
+  function sendableRow(text, number, extra, tapSends, id) {
     const row = el('div', 'prompt-row');
     const send = () => { close(true); sendText(text, { fromDraft: false }); };
     const fill = () => { close(false); takeDraft(text); draft.focus(); };
@@ -364,16 +391,23 @@
     row.appendChild(tap);
     if (extra) row.appendChild(extra);
     row.appendChild(other);
+    focusKeys(id === undefined ? text : id, tap, extra, other);
     return { row, text: text.toLowerCase() };
   }
 
+  // A row's buttons named for Neon.keepFocus: the same one of the same row has the keyboard after a redraw (2026-12-26, the last-10 review's #46).
+  function focusKeys(id, ...buttons) {
+    buttons.forEach((b, i) => { if (b) b.dataset.focus = i + ':' + id; });
+  }
+
   function promptRows(sheet) {
-    return (sheet.items || []).map(item => sendableRow(item.text, item.number, rowDelete(() => sheetChange('/api/prompts/delete', { id: item.id })), true));
+    return (sheet.items || []).map(item => sendableRow(item.text, item.number, rowDelete(() => sheetChange('/api/prompts/delete', { id: item.id })), true, item.id));
   }
 
   // A memory's row (2026-10-18, the user's ask: edit one from the page): a tap on its text opens its editor in its place, the 🗑️ beside it.
   function memoryRows(sheet) {
     const max = sheet.maxChars || 0;
+    memoryOpeners.clear();
     return (sheet.items || []).map(item => {
       const row = el('div', 'prompt-row memory-row' + (item.off ? ' off' : ''));
       const text = el('button', 'prompt-text');
@@ -386,21 +420,47 @@
       text.setAttribute('aria-label', label);
       text.title = label;
       text.addEventListener('click', () => openMemoryEditor(text, item, max));
-      row.appendChild(text);
-      row.appendChild(rowDelete(() => sheetChange('/api/memory/delete', { text: item.text })));
+      memoryOpeners.set(item.text, kept => openMemoryEditor(text, item, max, kept));
+      const del = rowDelete(() => sheetChange('/api/memory/delete', { text: item.text }));
+      row.append(text, del);
+      focusKeys(item.text, text, del);
       return { row, text: item.text.toLowerCase() };
     });
   }
 
-  // The open memory editor, one at a time: { box, text } — the editor and the text button it stands in for.
+  // The open memory editor, one at a time: { box, text, area, item, max, paint, profile, done, orphan } — the editor and the text button it stands
+  // in for, the memory it edits and whose it is; done once the app took the change, orphan the row made for one whose memory went meanwhile.
   let memoryEditor = null;
+  const memoryOpeners = new Map();   // a memory's text → opens its row's editor on what one before a redraw held
+  let memoryPosting = false;   // a Save, Enter or Turn off on its way: another waits for its answer (2026-12-26, the last-10 review's #9)
 
   function closeMemoryEditor(refocus) {
     if (!memoryEditor) return;
-    const { box, text } = memoryEditor;
+    const { box, text, orphan } = memoryEditor;
     memoryEditor = null;
-    if (box.isConnected) box.replaceWith(text);
-    if (refocus) text.focus({ preventScroll: true });
+    if (orphan) orphan.remove(); else if (box.isConnected) box.replaceWith(text);
+    if (refocus) { if (orphan) focusTab(); else text.focus({ preventScroll: true }); }
+  }
+
+  // The open editor over a redraw of its tab (its #23: a half-typed edit was lost to another row's 🗑️): what it holds, unless its change was taken
+  // or the profile is another's now; then its row's editor open on that, or one on top for a memory that went, its Save's answer saying so.
+  function keptEditor() {
+    const e = memoryEditor;
+    if (!e || e.done || e.profile !== (state && state.profile)) return null;
+    const focused = document.activeElement === e.area;
+    return { item: e.item, max: e.max, value: e.area.value, start: e.area.selectionStart, end: e.area.selectionEnd, focused };
+  }
+
+  function reopenEditor(kept) {
+    const again = memoryOpeners.get(kept.item.text);
+    if (again) { again(kept); return; }
+    if (kept.value.trim() === kept.item.text) return;
+    const row = el('div', 'prompt-row memory-row');
+    const text = el('button', 'prompt-text', kept.item.text);
+    row.appendChild(text);
+    list.prepend(row);
+    openMemoryEditor(text, kept.item, kept.max, kept);
+    memoryEditor.orphan = row;
   }
 
   function editorButton(label, cls) {
@@ -410,8 +470,9 @@
   }
 
   // A memory's editor (2026-10-18): its text to change (Enter or Save saves, Esc or Cancel keeps it), and Turn off / Turn on at once, as the
-  // PC pane's Edit and Toggle. Saving re-reads the tab, which closes it; a re-read that fails leaves it open, Cancel working (2026-12-26).
-  function openMemoryEditor(text, item, max) {
+  // PC pane's Edit and Toggle. Saving re-reads the tab, which closes it; a re-read that fails leaves it open on the memory as saved, Cancel working
+  // (2026-12-26). A refused change leaves it as it is, its words with it (the last-10 review's #13).
+  function openMemoryEditor(text, item, max, kept) {
     closeMemoryEditor(false);
     Neon.disarm();
     const box = el('div', 'memory-edit');
@@ -424,10 +485,39 @@
     const save = editorButton(words.memoryEditSave || 'Save', 'memory-edit-save');
     const toggle = editorButton(item.off ? (words.memoryTurnOn || 'Turn on') : (words.memoryTurnOff || 'Turn off'), 'memory-edit-toggle');
     const cancel = editorButton(words.memoryEditCancel || 'Cancel', 'memory-edit-cancel');
-    const paint = () => { const v = area.value.trim(); save.disabled = !v || v === item.text; };
+    const paint = () => {
+      const v = area.value.trim();
+      const off = !v || v === item.text;
+      if (off && document.activeElement === save) area.focus({ preventScroll: true });   // a button that goes off drops the keyboard
+      save.disabled = off;
+      for (const b of [save, toggle]) b.setAttribute('aria-disabled', memoryPosting ? 'true' : 'false');
+    };
+    const post = async (path, body, taken) => {
+      if (memoryPosting) return;
+      memoryPosting = true;
+      paint();
+      const old = item.text;
+      const typed = area.value;
+      try {
+        await sheetChange(path, body, () => {
+          const e = memoryEditor;   // this one, or the one a redraw opened again meanwhile
+          const mine = !!e && e.item.text === old;
+          taken(item);   // the memory as the app has it now, for a re-read that fails
+          if (mine && e.item !== item) taken(e.item);
+          // Over with, unless more was typed since, or an edit stands that this change didn't take.
+          if (mine) e.done = body.old === undefined ? e.area.value.trim() === old : e.area.value === typed;
+          text.firstChild.data = item.text;
+          focusKeys(item.text, text);
+          for (const b of [area, save, toggle, cancel]) b.dataset.focus = text.dataset.focus;
+        });
+      } finally {
+        memoryPosting = false;
+        if (memoryEditor) memoryEditor.paint();
+      }
+    };
     area.addEventListener('input', paint);
     area.addEventListener('keydown', ev => {
-      if (ev.key === 'Enter' && !ev.isComposing) {
+      if (Neon.enter(ev)) {
         ev.preventDefault();   // one line: a memory's whitespace runs into one space anyway
         if (!save.disabled) save.click();
       } else if (ev.key === 'Escape') {
@@ -435,28 +525,39 @@
         closeMemoryEditor(true);
       }
     });
-    save.addEventListener('click', () => sheetChange('/api/memory/edit', { old: item.text, text: area.value }));
-    toggle.addEventListener('click', () => sheetChange('/api/memory/toggle', { text: item.text, off: !item.off }));
+    save.addEventListener('click', () => {
+      const typed = area.value;
+      post('/api/memory/edit', { old: item.text, text: typed }, it => { it.text = typed.trim().replace(/\s+/g, ' '); });
+    });
+    toggle.addEventListener('click', () => post('/api/memory/toggle', { text: item.text, off: !item.off }, it => {
+      it.off = !it.off;
+      toggle.textContent = item.off ? (words.memoryTurnOn || 'Turn on') : (words.memoryTurnOff || 'Turn off');
+    }));
     cancel.addEventListener('click', () => closeMemoryEditor(true));
     bar.append(save, toggle, cancel);
     box.append(area, bar);
+    for (const e of [area, save, toggle, cancel]) e.dataset.focus = '0:' + item.text;
     text.replaceWith(box);
-    memoryEditor = { box, text };
+    memoryEditor = { box, text, area, item, max, paint, profile: state && state.profile, done: false, orphan: null };
+    if (kept) area.value = kept.value;
     paint();
+    if (kept && !kept.focused) return;
     area.focus({ preventScroll: true });
-    area.setSelectionRange(area.value.length, area.value.length);
+    area.setSelectionRange(kept ? kept.start : area.value.length, kept ? kept.end : area.value.length);
   }
 
   function historyRows(sheet) {
     return [...(sheet.lines || [])].reverse().map(line => sendableRow(line, 0, null));
   }
 
-  // A change made on one of these tabs: posted, its sentence said on the page's line, the tab read again while it still shows.
-  async function sheetChange(path, body) {
+  // A change made on one of these tabs: posted, its sentence said on the page's line, the tab read again while it still shows, when the change was
+  // taken (taken() first) or its row turned out to be gone; a refusal changed nothing (2026-12-26, the last-10 review's #13).
+  async function sheetChange(path, body, taken) {
     const t = tab;
     const r = await post(path, body);
     say(r.message || '');
-    if (t === tab) await refresh();
+    if (r.ok && taken) taken();
+    if (t === tab && (r.ok || r.status === 404)) await refresh();
     return r;
   }
 
@@ -571,7 +672,7 @@
         // 📱 marks a page's message Queue mode manual put in the PC's queue (2026-12-26).
         // A line already sent now waits behind the reply: listed, no ✕ (the review's #114).
         const removable = line.removable !== false;
-        parts.push(queueRow((line.fromPage ? '📱 ' : '') + line.label, line.pictures || 0, removable ? () => queueAct('/api/queue/remove', { index: line.index, label: line.label }) : null, false));
+        parts.push(queueRow((line.fromPage ? '📱 ' : '') + line.label, line.pictures || 0, removable ? () => queueAct('/api/queue/remove', { id: line.id }) : null, false));
       }
     }
     if (page.length) {
@@ -672,30 +773,51 @@
   };
 
   function clearFor(t) {
-    memoryEditor = null;   // the list is drawn afresh, an open editor with it
+    memoryEditor = null;   // the list is drawn afresh; draw() carries an open editor over
     filterRows = null;
     paintTabs();
     paintAction();
     list.classList.remove('dim');
-    if (t !== 'sessions') { filter.value = ''; filter.classList.add('hidden'); }
+    list.style.minHeight = '';
+    if (t !== 'sessions' && !Tabs[t].rows) filter.classList.add('hidden');   // the words in it are emptied by a tab switch or an open alone
   }
 
+  // A view on the open tab. The same rows as drawn stay as they are; new ones leave the keyboard on the row it was on (its tab when that row went)
+  // and a memory's open editor open.
   function draw(t, view) {
-    clearFor(t);
+    const key = JSON.stringify([t, view, t === 'sessions' && [hereOnly, filter.value.trim()]]);
+    const profile = state && state.profile;
     drawn = view;
-    Tabs[t].draw(view);
+    if (key === drawnKey && profile === drawnProfile && !(memoryEditor && memoryEditor.done)) {
+      if (t === 'sessions') { sessionsView = view; paintBusy(); }
+      return;
+    }
+    drawnKey = key;
+    drawnProfile = profile;
+    const kept = t === 'memory' ? keptEditor() : null;
+    Neon.keepFocus(list, () => {
+      clearFor(t);
+      Tabs[t].draw(view);
+      if (kept) reopenEditor(kept);
+    }, focusTab);
+  }
+
+  // No rows of the open tab are drawn: whatever is read next is, a 304's view too.
+  function forget() {
+    drawn = null;
+    drawnKey = '';
+    sessionsView = null;
   }
 
   // A tab whose read failed as it opened: empty, saying why (the review's #111).
   function drawEmpty(t) {
     const focused = list.contains(document.activeElement);
     clearFor(t);
-    drawn = null;
-    sessionsView = null;
+    forget();
     filter.classList.add('hidden');
     list.replaceChildren();
     sayNote(words.manageReadFailed || '');
-    if (focused) focusSheet();   // its button went with the rows
+    if (focused) focusTab();   // its button went with the rows
   }
 
   // The state's tag now for a tab: each read takes it before it asks, and the tab is stamped with that (the review's #39: a view read before a
@@ -709,6 +831,7 @@
   function settle(t, got, tag) {
     const failed = words.manageReadFailed || '';
     stamp = tag;
+    failedAt = got ? 0 : Date.now();
     if (!got) {
       if (drawn === null) drawEmpty(t); else sayNote(failed);
       return;
@@ -725,6 +848,7 @@
     const t = tab;
     const serial = ++reading;
     const tag = tagNow(t);
+    failedAt = 0;
     const got = await Tabs[t].read();
     if (!open || t !== tab || serial !== reading) return;
     settle(t, got, tag);
@@ -735,21 +859,49 @@
     if (at >= 0) tabEls[at].focus({ preventScroll: true });
   }
 
+  // The keyboard into the sheet as a read lands: from 🗂️, the sheet itself, nowhere, or the box a /command opened it from, while nothing was typed since
+  // (2026-12-26, the last-10 review's #64: it jumped out of the message box mid-word, and the next Enter pressed a button here). The filter takes it on
+  // a desktop alone: on a phone it raises the keyboard over the list (its #26), so there the tab has it.
+  let askedFrom = null;      // what had the keyboard as the sheet, or a tab of it, was asked for
+  let typedSince = false;
+  document.addEventListener('beforeinput', () => { typedSince = true; });   // the user's own keys, never a script's
+
+  function askedNow() {
+    askedFrom = document.activeElement;
+    typedSince = false;
+  }
+
+  function mayFocus() {
+    const at = document.activeElement;
+    return !at || at === document.body || at === button || sheet.contains(at) || (at === askedFrom && !typedSince);
+  }
+
   function focusSheet() {
-    if (!Tabs[tab].rows) { focusTab(); return; }
-    const first = !filter.classList.contains('hidden') ? filter : list.querySelector('button') || action;
+    if (!mayFocus()) return;
+    const filtered = !filter.classList.contains('hidden');
+    if (!Tabs[tab].rows || (filtered && !desktop)) { focusTab(); return; }
+    const first = filtered ? filter : list.querySelector('button') || action;
     first.focus({ preventScroll: true });
   }
 
   async function selectTab(t, here) {
     if (!ManageTabs.includes(t)) return;
+    askedNow();
     hereOnly = !!here && t === 'sessions';   // a tab switch shows the whole list
+    const inside = list.contains(document.activeElement) || document.activeElement === filter;
     setTab(t);
     sayNote('');
+    refused = '';
     filter.value = '';
+    filter.classList.add('hidden');
     filterRows = null;
-    sessionsView = null;
-    drawn = null;   // another tab's rows are showing: whatever is read next is drawn, a 304's view too
+    memoryEditor = null;
+    forget();
+    // The tab before's rows go now (2026-12-26, the last-10 review's #24: a tap on one, under the new tab's name, sent a prompt), the list keeping its
+    // height until the new ones land.
+    list.style.minHeight = list.offsetHeight + 'px';
+    list.replaceChildren();
+    if (inside) focusTab();
     paintTabs();
     paintAction();
     const serial = dropReads();
@@ -761,15 +913,15 @@
     focusSheet();
   }
 
-  // Opens on t, or the tab used last; switched to when open, an open still reading sent there instead. The drawer, if open, gives its history
-  // entry to this one (replaceState); anything else pushes a {manage} entry.
+  // Opens on t, or the tab used last; switched to when open, an open still reading sent there instead. Another
+  // footer panel, if open, gives its history entry to this one (chat.js's openPanel); else a {manage} entry is pushed.
   async function openSheet(t, here) {
     if (t && !ManageTabs.includes(t)) return;
     if (open) {
       if (t && t !== tab) { await selectTab(t, here); return; }
       if (hereOnly !== !!here && tab === 'sessions') {
         hereOnly = !!here;
-        if (sessionsView) drawSessions(sessionsView);
+        if (sessionsView) draw('sessions', sessionsView);
       }
       return;
     }
@@ -779,6 +931,7 @@
       stopOpening();   // the one reading never shows; this one opens on the tab asked for
     }
     opening = true;
+    askedNow();
     want = t || tab;
     const to = want;
     hereOnly = !!here && to === 'sessions';
@@ -790,17 +943,10 @@
     opening = false;
     if (open) return;
     setTab(to);   // before the draw, which paints the tabs and the action from it
-    closeUsage();
     sayNote('');
-    drawn = null;
-    sessionsView = null;
+    forget();
     settle(to, got, tag);   // a failed read opens all the same, saying why it's empty (the review's #111)
-    if (drawerOpen && !shown) {
-      hideDrawer();
-      history.replaceState({ manage: true }, '');
-    } else {
-      history.pushState({ manage: true }, '');
-    }
+    openPanel('manage');   // the drawer, Favorites or the usage card gives way, and its history entry with it
     show(true);
     focusSheet();
   }
@@ -827,7 +973,7 @@
     stopOpening();
     if (!open) return;
     hide(toButton);
-    if (history.state && history.state.manage && !history.state.overlay) history.back();
+    leavePanel('manage');
   }
 
   button.addEventListener('click', () => { if (open) close(true); else openSheet(); });
@@ -839,7 +985,8 @@
       if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
       ev.preventDefault();
       const at = (ManageTabs.indexOf(tab) + (ev.key === 'ArrowRight' ? 1 : ManageTabs.length - 1)) % ManageTabs.length;
-      selectTab(ManageTabs[at]).then(() => tabEls[at].focus({ preventScroll: true }));
+      // Only while it is still the tab open: a later press may have moved on and landed first (the last-10 review's #11).
+      selectTab(ManageTabs[at]).then(() => { if (open && tab === ManageTabs[at] && mayFocus()) focusTab(); });
     });
   }
   // Esc: an open memory editor first, then an armed button, then the sheet; not under the overlay or the usage card.
@@ -863,14 +1010,19 @@
     openHere: () => openSheet('sessions', true),
     hide: toButton => hide(toButton),
     close: toButton => close(toButton),
-    // The feed's reset (a new conversation, a reconnect): an open Sessions, Files or Queue tab is the new conversation's.
-    reset: () => { if (open && Tabs[tab].tag) refresh(); },
-    // Each state: the open tab re-reads when its tag moved.
+    // The feed's reset (a new conversation, a reconnect): an open Sessions, Files or Queue tab is the new conversation's, and Prompts, History and
+    // Memory may be another profile's (2026-12-26, the last-10 review's #21).
+    reset: () => { refresh(); },
+    // Each state: the open tab re-reads when its tag moved, when the profile did, and a few seconds after a read that failed.
     state: () => {
       if (!open) return;
-      if (tagNow(tab) !== stamp) { stamp = tagNow(tab); refresh(); }
+      const moved = drawn !== null && drawnProfile !== (state && state.profile);
+      const failed = failedAt > 0 && Date.now() - failedAt > RetryFailedMs && (drawn === null || !!Tabs[tab].tag);
+      if (tagNow(tab) !== stamp || moved || failed) { stamp = tagNow(tab); refresh(); }
       paintBusy();
     },
+    // The page's history lines changed under an open History tab (a private conversation's end): drawn from them now (its #21).
+    lines: () => { if (open && tab === 'history') draw('history', { lines: msgHistory.lines }); },
     paintWords,
   };
 })();

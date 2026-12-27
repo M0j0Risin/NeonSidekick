@@ -15,7 +15,7 @@ namespace NeonSidekick.Tests;
 public partial class ChatScreenTests
 {
     [Fact]
-    public async Task TheQueueTab_ListsThePcsLines_AndRemovesOne_ButNotAStaleLabel()
+    public async Task TheQueueTab_ListsThePcsLines_AndRemovesOne_ButNeverTwice()
     {
         ManualQueueFixture();
         WebQueueView? before = null;
@@ -28,14 +28,14 @@ public partial class ChatScreenTests
             {
                 before = Web.Queue();
                 tag = Web.Snapshot().State!.QueueTag;
-                stale = Web.RemoveQueued(new WebQueueRemoveRequest(0, "second"), null);
-                removed = Web.RemoveQueued(new WebQueueRemoveRequest(0, "first"), null);
+                removed = Web.RemoveQueued(new WebQueueRemoveRequest(before!.Pc[0].Id), null);
+                stale = Web.RemoveQueued(new WebQueueRemoveRequest(before.Pc[0].Id), null);
             },
             Line("/exit"));
 
         string output = await RunAsync();
 
-        Assert.Equal([new WebQueuePcLine(0, "first", 0), new WebQueuePcLine(1, "second", 0)], before!.Pc);
+        Assert.Equal([new WebQueuePcLine(1, "first", 0), new WebQueuePcLine(2, "second", 0)], before!.Pc);
         Assert.Equal(("manual", true), (before.Mode, before.SendOffered));
         Assert.Equal((WebOutcome.Conflict, WebUiText.LineGone), (stale.Outcome, stale.Message));
         Assert.Equal(WebOutcome.Ok, removed.Outcome);
@@ -134,7 +134,7 @@ public partial class ChatScreenTests
         await RunAsync();
 
         Assert.Equal(0, asked);
-        Assert.Equal([new WebQueuePcLine(0, "from the phone", 0, FromPage: true), new WebQueuePcLine(1, "typed after", 0)], view!.Pc);
+        Assert.Equal([new WebQueuePcLine(1, "from the phone", 0, FromPage: true), new WebQueuePcLine(2, "typed after", 0)], view!.Pc);
         Assert.Empty(view.Page);
         Assert.True(view.SendOffered);
         Assert.Equal(["from the phone"], waiting);
@@ -172,7 +172,7 @@ public partial class ChatScreenTests
 
         await RunAsync();
 
-        Assert.Equal([new WebQueuePcLine(0, "behind it", 0, FromPage: true)], view!.Pc);
+        Assert.Equal([new WebQueuePcLine(2, "behind it", 0, FromPage: true)], view!.Pc);
         Assert.False(view.Held);   // Resume would send nothing
         Assert.Null(banner);
         Assert.Single(_chat.Requests);
@@ -223,7 +223,7 @@ public partial class ChatScreenTests
                     return;
                 }
 
-                Assert.Equal(WebOutcome.Ok, Web.RemoveQueued(way == "key" ? new WebQueueRemoveRequest(Key: key) : new WebQueueRemoveRequest(0, "not yet"), null).Outcome);
+                Assert.Equal(WebOutcome.Ok, Web.RemoveQueued(way == "key" ? new WebQueueRemoveRequest(Key: key) : new WebQueueRemoveRequest(Web.Queue()!.Pc[0].Id), null).Outcome);
             },
             Line("/exit"));
 
@@ -315,7 +315,7 @@ public partial class ChatScreenTests
 
         await RunAsync();
 
-        Assert.Equal([new WebQueuePcLine(-1, "later", 0, Removable: false)], view!.Pc);
+        Assert.Equal([new WebQueuePcLine(0, "later", 0, Removable: false)], view!.Pc);
         Assert.Empty(view.Page);
         Assert.Equal("later", taken?.Draft);
     }

@@ -111,8 +111,8 @@ public sealed class HeadlessPage : IAsyncDisposable
         SendAsync("Emulation.setDeviceMetricsOverride", w => { w.WriteNumber("width", width); w.WriteNumber("height", height); w.WriteNumber("deviceScaleFactor", 1); w.WriteBoolean("mobile", mobile); });
 
     /// <summary>A real mouse click at a place in the view, press and release: what a script's <c>click()</c> leaves out is where the focus goes
-    /// (2026-12-26). <paramref name="count"/> is 2 for a double-click's second.</summary>
-    public async Task ClickAsync(double x, double y, int count = 1)
+    /// (2026-12-26). <paramref name="count"/> is 2 for a double-click's second; <paramref name="shift"/> holds Shift.</summary>
+    public async Task ClickAsync(double x, double y, int count = 1, bool shift = false)
     {
         foreach (string type in (string[])["mousePressed", "mouseReleased"])
         {
@@ -123,6 +123,7 @@ public sealed class HeadlessPage : IAsyncDisposable
                 w.WriteNumber("y", y);
                 w.WriteString("button", "left");
                 w.WriteNumber("clickCount", count);
+                w.WriteNumber("modifiers", shift ? 8 : 0);
             });
         }
     }
@@ -138,6 +139,24 @@ public sealed class HeadlessPage : IAsyncDisposable
                 w.WriteString("key", key);
                 w.WriteString("code", key);
                 w.WriteNumber("windowsVirtualKeyCode", virtualKey);
+            });
+        }
+    }
+
+    /// <summary>One character typed as a keyboard types it (2026-12-26): it goes in whatever holds the focus once its key-down was handled.</summary>
+    public async Task TypeAsync(char typed)
+    {
+        foreach (string type in (string[])["keyDown", "keyUp"])
+        {
+            await SendAsync("Input.dispatchKeyEvent", w =>
+            {
+                w.WriteString("type", type);
+                w.WriteString("key", typed.ToString());
+                w.WriteNumber("windowsVirtualKeyCode", char.ToUpperInvariant(typed));
+                if (type == "keyDown")
+                {
+                    w.WriteString("text", typed.ToString());
+                }
             });
         }
     }

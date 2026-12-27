@@ -17,9 +17,10 @@ namespace NeonSidekick.WebUi;
 /// <see cref="Key"/> (2026-11-16, plan lucid-roaming-lantern #42): the session's own serial for it, from 1, never reused — what the Queue tab's ✕
 /// names (the page's <see cref="Id"/> is its retry id, and optional). <see cref="Attachments"/> (2026-11-16, #39): the page's uploads it took, moved
 /// out of the held list so a line waiting behind a reply never expires them. <see cref="Spoken"/> (2026-12-26): said into the page's 🎤.
+/// <see cref="Epoch"/> (later that day, the last-10 review's #16): the session's as it was queued (<see cref="WebUiSession.AttachEpoch"/>).
 /// </summary>
 public sealed record WebLine(string Text, string? Id, IPAddress? Remote = null, bool AsText = false, string? Page = null, bool Speak = false, bool Chord = false, long Key = 0, string? Profile = null,
-    IReadOnlyList<WebHeldAttachment>? Attachments = null, bool Spoken = false);
+    IReadOnlyList<WebHeldAttachment>? Attachments = null, bool Spoken = false, long Epoch = 0);
 
 /// <summary>
 /// The app's side of the Web UI (2026-10-14), one per screen and outliving the server's restarts: the transcript as the pages see it
@@ -169,6 +170,9 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
 
     /// <summary>The pages' messages waiting in the PC's own queue (<i>Queue mode</i> manual, 2026-12-26) and their uploads' bytes: both caps count them.</summary>
     public Func<(int Count, long Bytes)>? QueuedAtPc { get; set; }
+
+    /// <summary>Whether a line, with uploads or not, would join the PC's queue (<c>Queue mode</c> manual) rather than go at once; null: counted as if it did.</summary>
+    public Func<WebLine, bool, bool>? JoinsPcQueue { get; set; }
 
     /// <summary>The screen's picture by id (under its own lock), asked only for an id the feed holds; null for none.</summary>
     public Func<int, WebPictureSource?>? PictureSource { get; set; }
@@ -616,16 +620,30 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
 
     /// <summary>
     /// The screen's hold applied (2026-10-17, <c>ApplyQueueCancelMode</c>'s <c>hold</c>): the lines waiting now are set apart until it lifts;
-    /// a line sent after this is the page's next message and goes at once.
+    /// a line sent after this is the page's next message and goes at once. With <paramref name="which"/> only the lines it names (2026-12-26, the
+    /// last-10 review's #1: under <i>Queue mode</i> manual the rest join the PC's queue, where a send lets them go).
     /// </summary>
-    public void HoldForCancel()
+    public void HoldForCancel(Func<WebLine, bool>? which = null)
     {
         bool moved;
+        HashSet<long>? named = null;
+        if (which is not null)
+        {
+            List<WebLine> waiting;
+            lock (_linesGate)
+            {
+                waiting = [.. _lines];
+            }
+
+            named = [.. waiting.Where(which).Select(l => l.Key)];   // the hook asked outside the lock: it reads the screen's settings
+        }
+
         lock (_linesGate)
         {
-            moved = _lines.Count > 0;
-            _cancelHeld.AddRange(_lines);
-            _lines.Clear();
+            List<WebLine> held = [.. _lines.Where(l => named is null || named.Contains(l.Key))];
+            moved = held.Count > 0;
+            _cancelHeld.AddRange(held);
+            _lines.RemoveAll(held.Contains);
             _version += moved ? 1 : 0;
         }
 
@@ -766,10 +784,11 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     }
 
     /// <summary>
-    /// Every waiting message dropped and handed back to the pages' drafts (a conversation cleared); their count. Without
-    /// <paramref name="giveBack"/> (a profile switch, 2026-11-16, #39) their attachments are let go, the text alone going back.
+    /// Every waiting message dropped and handed back to the pages' drafts (a conversation cleared), the newest first (2026-12-26, the last-10 review's
+    /// #7: a page puts each above the last, and they read backwards); their count. Without <paramref name="giveBack"/> (a profile switch, 2026-11-16,
+    /// #39) their attachments are let go, the text alone going back; null: nothing goes back (a private conversation's end).
     /// </summary>
-    public int DropLines(bool giveBack = true)
+    public int DropLines(bool? giveBack = true)
     {
         List<WebLine> taken;
         lock (_linesGate)
@@ -781,9 +800,12 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
         }
 
         int dropped = taken.Count;
-        foreach (var line in taken.Where(l => !l.Chord))
+        if (giveBack is { } attachments)
         {
-            HandBack("dropped", line.Text, giveBack ? line.Attachments : null);   // a 👥's line was never the page's draft (2026-11-14)
+            foreach (var line in taken.Where(l => !l.Chord).Reverse())
+            {
+                Dropped(line.Text, attachments ? line.Attachments : null, line.Epoch);   // a 👥's line was never the page's draft (2026-11-14)
+            }
         }
 
         if (dropped > 0)
@@ -795,12 +817,48 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     }
 
     /// <summary>A message the screen withdrew (stopped before the model answered): back into the page's draft, its attachments held again (2026-11-16, #39).</summary>
-    public void Withdrawn(string text, IReadOnlyList<WebHeldAttachment>? attachments = null) => HandBack("withdrawn", text, attachments);
+    public void Withdrawn(string text, IReadOnlyList<WebHeldAttachment>? attachments = null, long? epoch = null) => GiveBack("withdrawn", text, attachments, epoch);
 
     /// <summary>A line the screen held for the idle line, dropped with the conversation: back into the page's draft, its attachments held again.</summary>
-    public void Dropped(string text, IReadOnlyList<WebHeldAttachment>? attachments = null) => HandBack("dropped", text, attachments);
+    public void Dropped(string text, IReadOnlyList<WebHeldAttachment>? attachments = null, long? epoch = null) => GiveBack("dropped", text, attachments, epoch);
+
+    /// <summary>
+    /// A sent line's text and uploads back to the pages; with none connected (a phone locked) the text is kept for the next one, as <see cref="Draft"/>'s
+    /// is (2026-12-26, the last-10 review's #16: it was published to nobody, and lost). Never one sent under an older <paramref name="epoch"/>: another
+    /// profile's, or a private conversation's that has ended.
+    /// </summary>
+    private void GiveBack(string name, string text, IReadOnlyList<WebHeldAttachment>? attachments, long? epoch)
+    {
+        bool current = epoch is not { } sent || sent == AttachEpoch;
+        lock (_drafts)
+        {
+            if (Events.Count == 0)
+            {
+                if (current && text.Length > 0)
+                {
+                    _drafts.Add(text);
+                }
+
+                text = "";
+            }
+        }
+
+        if (text.Length > 0 || attachments is { Count: > 0 })
+        {
+            HandBack(name, text, attachments);
+        }
+    }
 
     private readonly List<string> _drafts = [];
+
+    /// <summary>The texts kept for a page to come let go (a private conversation's end that carries on; <see cref="ForgetAttachments"/> does it too).</summary>
+    public void ForgetDrafts()
+    {
+        lock (_drafts)
+        {
+            _drafts.Clear();
+        }
+    }
 
     /// <summary>
     /// A text for the page's draft (later on 2026-10-14: <c>/rewind</c> from the page, and <c>/prompts &lt;n&gt;</c> until 2026-10-16, which sends now): sent to the pages connected
@@ -1018,7 +1076,10 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
             return WebReply.Ok;
         }
 
-        if (WaitingCount + (QueuedAtPc?.Invoke().Count ?? 0) >= MaxWaiting)
+        // The PC's queue counts only against a message that will wait there (2026-12-26, the last-10 review's #22): a command or a spoken one goes at once.
+        var going = new WebLine(text, request.Id, remote, request.AsText, page, page is not null && request.Speak == true, Spoken: spoken);
+        int atPc = JoinsPcQueue?.Invoke(going, ids.Count > 0) == false ? 0 : QueuedAtPc?.Invoke().Count ?? 0;
+        if (WaitingCount + atPc >= MaxWaiting)
         {
             Forget(request.Id);
             return new WebReply(WebOutcome.TooMany, WebUiText.QueueFull(MaxWaiting));
@@ -1039,7 +1100,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
             added = text.Trim().Length > 0 || taken.Count > 0;
             if (added)
             {
-                AddLocked(new WebLine(text, request.Id, remote, request.AsText, page, page is not null && request.Speak == true, Attachments: taken.Count > 0 ? taken : null, Spoken: spoken));
+                AddLocked(going with { Attachments = taken.Count > 0 ? taken : null });
             }
         }
 
@@ -1097,7 +1158,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     /// <summary><see cref="Add"/>'s queueing, with <c>_linesGate</c> held (2026-11-16, #39: a send's take of its uploads and its enqueue are one step).</summary>
     private void AddLocked(WebLine line)
     {
-        _lines.Add(line with { Key = ++_lineKey });
+        _lines.Add(line with { Epoch = _heldEpoch, Key = ++_lineKey });
         _version++;
     }
 
@@ -1155,7 +1216,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     public string? MadeFilePath(string token) => MadeFileOf?.Invoke(token);
 
     /// <summary>A page's line taken back from the Queue tab: into the pages' drafts, as a withdrawn one goes, its attachments held again under its own page.</summary>
-    public void TakenBack(string text, IReadOnlyList<WebHeldAttachment>? attachments = null) => HandBack("withdrawn", text, attachments);
+    public void TakenBack(string text, IReadOnlyList<WebHeldAttachment>? attachments = null, long? epoch = null) => GiveBack("withdrawn", text, attachments, epoch);
 
     public WebReply Answer(WebAnswerRequest request, IPAddress? remote) => Asks.Answer(request, remote);
 

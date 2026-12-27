@@ -749,11 +749,12 @@ public sealed record WebQueueView(IReadOnlyList<WebQueuePcLine> Pc, IReadOnlyLis
     IReadOnlyList<string> Modes, IReadOnlyList<string> CancelModes);
 
 /// <summary>
-/// A line of the PC's queue: its place now, its label (what a remove names with it, so a shifted queue refuses), its pictures, PDFs included;
+/// A line of the PC's queue: the queue's number for it (what a remove names; its place and label until later on 2026-12-26, the last-10 review's #89:
+/// photos sent without a word share a label, so a shifted queue lost another one), its label, its pictures, PDFs included;
 /// <see cref="Removable"/> false for one already sent now and waiting behind the reply (2026-11-16, the review's #114: listed, no ✕).
 /// <see cref="FromPage"/> true for a page's message waiting there under <i>Queue mode</i> manual (2026-12-26), marked 📱; its ✕ gives it back.
 /// </summary>
-public sealed record WebQueuePcLine(int Index, string Label, int Pictures, bool Removable = true, bool FromPage = false);
+public sealed record WebQueuePcLine(long Id, string Label, int Pictures, bool Removable = true, bool FromPage = false);
 
 /// <summary>
 /// A page's line waiting (2026-11-16, #42): the session's own key for it (never reused, so a stale ✕ names nothing), its text, whether it is a
@@ -762,15 +763,13 @@ public sealed record WebQueuePcLine(int Index, string Label, int Pictures, bool 
 public sealed record WebQueueLine(long Key, string Text, bool Chord, int Pictures = 0);
 
 /// <summary>
-/// A ✕ on the Queue tab (2026-11-16, #42): <see cref="Key"/> names a page's line, <see cref="Index"/> with <see cref="Label"/> a line of the PC's
-/// queue, checked against the queue now. One or the other: both or neither doesn't read (<see cref="WellFormed"/>).
+/// A ✕ on the Queue tab (2026-11-16, #42): <see cref="Key"/> names a page's line, <see cref="Id"/> a line of the PC's queue
+/// (<see cref="WebQueuePcLine.Id"/>), looked for in the queue now. One or the other: both or neither doesn't read (<see cref="WellFormed"/>).
 /// </summary>
-public sealed record WebQueueRemoveRequest(int? Index = null, string? Label = null, long? Key = null)
+public sealed record WebQueueRemoveRequest(long? Id = null, long? Key = null)
 {
-    /// <summary>Exactly one form: a key alone, or an index with a label.</summary>
-    public static bool WellFormed(WebQueueRemoveRequest request) =>
-        request is not null
-        && ((request.Key is not null && request.Index is null && request.Label is null) || (request.Key is null && request.Index is not null && request.Label is not null));
+    /// <summary>Exactly one form: a key alone, or an id alone.</summary>
+    public static bool WellFormed(WebQueueRemoveRequest request) => request is not null && request.Key is null != request.Id is null;
 }
 
 /// <summary>The Queue tab's mode choices (2026-11-16, #42): <c>{mode}</c> to <c>/api/queue/mode</c>, <c>{cancel}</c> to <c>/api/queue/cancel</c>, each the setting's word.</summary>
@@ -882,7 +881,8 @@ public sealed record WebShopStore(long Id, string Name);
 /// 🕘 past items and their sheet (title, filter, no-match line with <c>{0}</c> the filter, the forget 🗑️ and its armed words), ☑ all / ☐ none,
 /// ⊠ clear ticked and its armed form, a row's › (<c>{0}</c> the line's name), the line's sheet (− and + quantity labels, the quantity's
 /// name, rename and Save, the remove 🗑️ and its armed form, ⌖ place), the place sheet (its filter and the forget row's armed form; 2026-11-06), the
-/// sheets' close, and the sentence for a line gone while its sheet was open (<see cref="WebUiText.NoSuchItem"/>). <c>ShoppingText</c>'s button words where they exist, the
+/// sheets' close, the sentence for a line gone while its sheet was open (<see cref="WebUiText.NoSuchItem"/>), and those for places or past items that
+/// could not be read. <c>ShoppingText</c>'s button words where they exist, the
 /// spacing that Windows Terminal's two-cell glyphs need collapsed.
 /// </summary>
 public sealed record WebShopWords(
@@ -912,7 +912,8 @@ public sealed record WebShopWords(
     string PlaceFilter,
     string ForgetPlace,
     string ForgetPlaceArmed,
-    string PlaceFailed);
+    string PlaceFailed,
+    string PastFailed);
 
 /// <summary>
 /// What was bought before and is not on the list now (2026-10-16, the 🕘 sheet), the most often first, and the caption the PC's add page
@@ -1134,9 +1135,11 @@ public sealed record WebVideoResume(string? VideoId, string? PlaylistId, int? En
 /// <summary>
 /// A YouTube stream's first event: the page id to use from now on (a duplicated tab gets a fresh one), the tab's words, whether this page plays
 /// (else it waits, with Play here), the Resume offer, how long the page waits for YouTube's player script before it reports a failure, and
-/// (later on 2026-10-16) <see cref="Play"/>: a Play here took the video with it, so the page resumes the offer by itself.
+/// (later on 2026-10-16) <see cref="Play"/>: a Play here took the video with it, so the page resumes the offer by itself. <see cref="Open"/>
+/// (2026-12-26, the last-10 review's #77): the app has a video open on the Video tab, so a page back after a long gap knows whether the one it
+/// still plays is followed; when not, it hands it back with its Resume, or stops.
 /// </summary>
-public sealed record WebVideoHello(string Page, WebVideoWords Words, bool Owner, WebVideoResume? Resume, int ApiWaitMs, bool Play = false);
+public sealed record WebVideoHello(string Page, WebVideoWords Words, bool Owner, WebVideoResume? Resume, int ApiWaitMs, bool Play = false, bool Open = false);
 
 /// <summary>A YouTube page in view or not (later on 2026-10-16): <c>POST /api/youtube/seen</c>, on every change and every reconnect.</summary>
 public sealed class WebVideoSeen

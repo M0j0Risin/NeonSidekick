@@ -300,8 +300,9 @@ internal sealed class QueueMenu
                 }
 
                 string label = entries[row].Label;
+                long id = entries[row].Id;   // never its place and words: photos sent without a word all read alike (2026-12-26, the last-10 review's #89)
                 var now = _queue.Snapshot();
-                if (row >= now.Count || now[row].Label != label)
+                if (!now.Any(m => m.Id == id))
                 {
                     // The loop sent it while the list was up: no question about a message already gone, the list re-shows.
                     entries = now;
@@ -321,7 +322,7 @@ internal sealed class QueueMenu
                     // Kept; the list re-shows from a fresh snapshot all the same, since the loop may have sent meanwhile.
                     Sink.Notice(ChatScreen.KeptNotice);
                 }
-                else if (_queue.Remove(row, label))
+                else if (_queue.Remove(id, out _))
                 {
                     Sink.Notice(RemovedNotice(label));
                 }

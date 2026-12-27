@@ -88,6 +88,27 @@ public class LlmSessionTests
         Assert.Equal("none", session.ReasoningChoicesFor(blank, linked: true)!.Words);
     }
 
+    /// <summary>
+    /// The server asked again with no model named and no answer this time (2026-12-26, the last-10 review's #6): what it ran before says nothing of what it
+    /// runs now, so its levels aren't offered.
+    /// </summary>
+    [Fact]
+    public async Task ReasoningLevels_AskedAgainWithNoAnswer_ForgetTheModelBefore()
+    {
+        ServerOn1234("llama");
+        var blank = new AppSettingsData { LlmUrl = "http://127.0.0.1:1234/v1" };
+        ReasoningChoices? says = ReasoningChoices.OnOff;
+        using var session = new LlmSession(new LlmEndpointProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)), new ContextLengthProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)),
+            (_, _) => new FakeChatClient { ReasoningChoices = says, ReasoningFinal = says is not null });
+
+        await session.AskReasoningAsync(blank, LlmServer.From(new Uri(blank.LlmUrl), new ProbeResult(true, ["llama"], "1 model", "vllm"), null), CancellationToken.None);
+        Assert.Equal("none or on", session.ReasoningChoicesFor(blank)!.Words);
+
+        says = null;   // the tokenizer's question timed out
+        await session.AskReasoningAsync(blank, LlmServer.From(new Uri(blank.LlmUrl), new ProbeResult(true, ["other"], "1 model", "vllm"), null), CancellationToken.None);
+        Assert.Null(session.ReasoningChoicesFor(blank));
+    }
+
     [Fact]
     public async Task Connect_HandsTheReasoningLevelToTheAssistant()
     {

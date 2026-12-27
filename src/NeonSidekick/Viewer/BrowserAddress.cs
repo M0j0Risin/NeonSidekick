@@ -25,6 +25,13 @@ public static class BrowserAddress
     // Schemes that reach the machine or the browser's insides rather than the web: refused rather than searched.
     private static readonly string[] RefusedSchemes = ["file", "javascript", "vbscript", "data", "blob", "filesystem", "about", "chrome", "edge", "view-source", "devtools", "search-ms", "shell"];
 
+    /// <summary>
+    /// Whether the address box keeps its text as the page moves (2026-12-26, the last-10 review's #25): while it has the keyboard, and while the window was
+    /// left from it (<paramref name="left"/>) with a <paramref name="text"/> of the user's own. One merely clicked in still says <paramref name="shown"/>, the
+    /// address last put there, and follows the page: it never names another site than the one open. Pure.
+    /// </summary>
+    public static bool Keeps(bool focused, bool left, string text, string shown) => focused || (left && text != shown);
+
     public static BrowserGo Resolve(string? text, Func<string, Uri> search)
     {
         ArgumentNullException.ThrowIfNull(search);

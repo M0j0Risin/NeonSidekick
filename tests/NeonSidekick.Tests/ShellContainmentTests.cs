@@ -281,7 +281,7 @@ public sealed class ShellContainmentTests : IDisposable
     {
         Assert.Equal(" " + ShellText.IsolatedSentence + " It has no network access." + ShellText.IsolatedLimitsSentence, ShellText.IsolatedDescription(true, IsolationNetwork.None));
         Assert.Equal(" " + ShellText.IsolatedSentence + " It can reach the internet but not a local network Windows marks Private." + ShellText.IsolatedLimitsSentence, ShellText.IsolatedDescription(true, IsolationNetwork.Internet));
-        Assert.Equal(" " + ShellText.IsolatedSentence + " It can reach your local network but not the internet." + ShellText.IsolatedLimitsSentence, ShellText.IsolatedDescription(true, IsolationNetwork.Lan));
+        Assert.Equal(" " + ShellText.IsolatedSentence + " It can reach a local network Windows marks Private, but not the internet." + ShellText.IsolatedLimitsSentence, ShellText.IsolatedDescription(true, IsolationNetwork.Lan));
         Assert.Equal(" " + ShellText.IsolatedSentence + ShellText.IsolatedLimitsSentence, ShellText.IsolatedDescription(true, IsolationNetwork.Both));
         Assert.Equal(" " + ShellText.IsolatedSentenceMac + " It has no network access.", ShellText.IsolatedDescription(false, IsolationNetwork.None));
         Assert.Equal(" " + ShellText.IsolatedSentenceMac, ShellText.IsolatedDescription(false, IsolationNetwork.Internet));   // SBPL can't split the rest

@@ -112,11 +112,17 @@ internal static class TokenizedEfforts
         bool needsSwitch = NeedsSwitch(plain, on);
         var rejected = Asked.Where((_, i) => levels[i].Refused).ToList();
         var distinct = levels.Where(l => !l.Refused).Select(l => l.Tokens!).Distinct(StringComparer.Ordinal).ToList();
+        if (distinct.Count == 1 && distinct[0] == offTokens)
+        {
+            // Every level taken the same as off proves nothing, whatever was refused beside them (2026-12-26, the last-10 review's #96: one refused level
+            // took a surviving one for "always thinks").
+            return null;
+        }
+
         if (distinct.Count == 1 && rejected.Count == 0)
         {
-            // Every level the same: on or off, when they differ from off.
-            return distinct[0] == offTokens ? null
-                : new TemplateEfforts([], [], TemplateThinking.Switch) { OffWithoutWord = withoutWord, OnNeedsSwitch = needsSwitch };
+            // Every level the same, and not off: on or off.
+            return new TemplateEfforts([], [], TemplateThinking.Switch) { OffWithoutWord = withoutWord, OnNeedsSwitch = needsSwitch };
         }
 
         // One level per rendering, named by its highest, as llama.cpp lists them; Snap takes the others up to it.

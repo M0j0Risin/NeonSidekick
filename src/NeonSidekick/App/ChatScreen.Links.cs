@@ -92,4 +92,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>The screen's pane (tests: where a link's cell is found, a pointer moved).</summary>
     internal ScreenPane PaneForTests => _pane;
+
+    /// <summary>The menu pane (tests: what its status lines still say).</summary>
+    internal MenuPane MenuPaneForTests => _menuPane;
 }

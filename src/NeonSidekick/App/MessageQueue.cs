@@ -11,7 +11,15 @@ namespace NeonSidekick.App;
 /// replayed through the input line; the row has been the idle line's editor under a reply since, so the line is
 /// whole when it is queued and <see cref="InputLine.Send"/> commits it when its turn comes.
 /// </summary>
-public sealed record QueuedMessage(string Label, SubmittedLine Line);
+public sealed record QueuedMessage(string Label, SubmittedLine Line)
+{
+    /// <summary>
+    /// The queue's own number for it (2026-12-26, the last-10 review's #89), stamped by <see cref="MessageQueue.Enqueue"/>, rising and never reused:
+    /// what a removal names. Until then a row was named by its place and label, and photos without a word all read alike, so a ✕ on an older view
+    /// took another one out.
+    /// </summary>
+    public long Id { get; init; }
+}
 
 /// <summary>
 /// The messages sent while a reply runs, waiting to be sent one by one (2026-09-18, behind
@@ -68,7 +76,7 @@ public sealed class MessageQueue
     /// <summary>
     /// Told each message that left unsent (<see cref="Remove"/>, <see cref="Clear"/>; 2026-12-26, the user's report: <c>Queue mode</c> manual holds the
     /// Web UI's messages here too), so the screen hands a page's back to its draft; false: its attachments are let go (a profile switch).
-    /// Called outside the lock, on the remover's thread.
+    /// Called outside the lock, on the remover's thread, the newest first (the last-10 review's #7): a page puts each text above the last.
     /// </summary>
     public Action<SubmittedLine, bool>? GivenUp { get; set; }
 
@@ -113,8 +121,7 @@ public sealed class MessageQueue
         int count;
         lock (_gate)
         {
-            _entries.Add(message);
-            _added++;
+            _entries.Add(message with { Id = ++_added });
             _version++;
             count = _entries.Count;
         }
@@ -167,26 +174,55 @@ public sealed class MessageQueue
     }
 
     /// <summary>
-    /// Removes the entry at <paramref name="index"/> when it still reads <paramref name="label"/> — the
-    /// pane's rows are a snapshot, and the loop may have sent the front one since. False otherwise.
+    /// Takes the first entry queued after <paramref name="after"/> (an <see cref="QueuedMessage.Id"/>, or <see cref="Added"/> as it was then), leaving
+    /// the ones before it; false with none, or when <paramref name="stop"/> says that one is not to be taken (2026-12-26, the last-10 review's #2 and
+    /// #20: a bot chat under <c>Queue mode</c> manual takes only what was typed since it began).
     /// </summary>
-    public bool Remove(int index, string label)
+    public bool TryTakeAfter(long after, Func<QueuedMessage, bool> stop, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out QueuedMessage message)
     {
-        SubmittedLine line;
+        ArgumentNullException.ThrowIfNull(stop);
+        int waiting;
         lock (_gate)
         {
-            if (index < 0 || index >= _entries.Count || !string.Equals(_entries[index].Label, label, StringComparison.Ordinal))
+            int at = _entries.FindIndex(m => m.Id > after);
+            if (at < 0 || stop(_entries[at]))
             {
+                message = null;
                 return false;
             }
 
-            line = _entries[index].Line;
-            _entries.RemoveAt(index);
+            message = _entries[at];
+            _entries.RemoveAt(at);
+            _version++;
+            waiting = _entries.Count;
+        }
+
+        DiagnosticLog.Debug(Category, DequeuedLogLine(message.Label, waiting));
+        return true;
+    }
+
+    /// <summary>
+    /// Removes the entry of <paramref name="id"/> (<see cref="QueuedMessage.Id"/>) — the pane's rows are a snapshot, and the loop may have sent it
+    /// since: false then.
+    /// </summary>
+    public bool Remove(long id, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out QueuedMessage removed)
+    {
+        lock (_gate)
+        {
+            int at = _entries.FindIndex(m => m.Id == id);
+            if (at < 0)
+            {
+                removed = null;
+                return false;
+            }
+
+            removed = _entries[at];
+            _entries.RemoveAt(at);
             _version++;
         }
 
-        DiagnosticLog.Debug(Category, RemovedLogLine(label));
-        GivenUp?.Invoke(line, true);
+        DiagnosticLog.Debug(Category, RemovedLogLine(removed.Label));
+        GivenUp?.Invoke(removed.Line, true);
         return true;
     }
 
@@ -203,9 +239,9 @@ public sealed class MessageQueue
     /// Drops every entry and, unless <paramref name="keepHold"/>, the hold; returns how many were dropped. <c>/queue clear</c> and its
     /// pane's button keep it (2026-10-19, the code review): the Web UI's lines held after a cancel are not theirs to drop, and lifting
     /// the hold sent them at the next idle read. Inert with nothing queued, so keeping it costs the PC nothing.
-    /// <paramref name="giveBack"/> goes to <see cref="GivenUp"/>.
+    /// <paramref name="giveBack"/> goes to <see cref="GivenUp"/>; null: nothing is handed back at all (a private conversation's end).
     /// </summary>
-    public int Clear(bool keepHold = false, bool giveBack = true)
+    public int Clear(bool keepHold = false, bool? giveBack = true)
     {
         int dropped;
         QueuedMessage[] gone;
@@ -223,9 +259,12 @@ public sealed class MessageQueue
             DiagnosticLog.Debug(Category, DroppedLogLine(dropped));
         }
 
-        foreach (var message in gone)
+        if (giveBack is { } attachments)
         {
-            GivenUp?.Invoke(message.Line, giveBack);
+            foreach (var message in gone.Reverse())
+            {
+                GivenUp?.Invoke(message.Line, attachments);
+            }
         }
 
         return dropped;

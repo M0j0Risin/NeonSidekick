@@ -144,6 +144,7 @@ internal sealed class RewindMenu
         new(RewindText.ConfirmPrompt(turn, cut), RewindText.FilesRows, RewindText.FilesKeys)
         {
             Hotkeys = RewindText.FilesHotkeys,
+            Question = true,
             Caption = caption,
             CaptionGrows = true,
         };

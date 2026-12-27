@@ -103,6 +103,7 @@ internal sealed partial class ChatScreen
         var page = new MenuPage(Spectre.Console.Markup.Escape(ShortcutText.OfferQuestion(_settings.ProfileName)), ShortcutText.OfferRows.Select(Spectre.Console.Markup.Escape).ToList(), ShortcutText.OfferKeys)
         {
             Hotkeys = ShortcutText.OfferHotkeys,
+            Question = true,
         };
         int? picked = await _menu.ChooseAsync(page, cancellationToken).ConfigureAwait(false);
         await _settings.MarkShortcutOfferedAsync().ConfigureAwait(false);

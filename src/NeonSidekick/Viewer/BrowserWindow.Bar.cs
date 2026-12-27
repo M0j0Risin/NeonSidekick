@@ -34,6 +34,7 @@ internal sealed unsafe partial class BrowserWindowThread
     private BrowserBarLayout? _layout;
     private ViewerStyle? _barStyle;
     private IntPtr _edit;
+    private string _addressShown = "";   // the address last written in the box (ShowAddress)
     private (int From, int To)? _addressLeft;   // the address box's selection as the window was left with the keyboard in it (LeaveKeyboard)
     private IntPtr _tooltip;
     private IntPtr _glyphFont;
@@ -546,12 +547,13 @@ internal sealed unsafe partial class BrowserWindowThread
         }
     }
 
-    // The box shows the page's address, unless the user is typing in it.
+    // The box shows the page's address, unless the user is typing in it, or left the window halfway (2026-12-26, the last-10 review's #25).
     private void ShowAddress(string? source, bool force = false)
     {
-        if (_edit != IntPtr.Zero && (force || GetFocus() != _edit))
+        if (_edit != IntPtr.Zero && (force || !BrowserAddress.Keeps(GetFocus() == _edit, _addressLeft is not null, _addressLeft is null ? "" : TextOf(_edit), _addressShown)))
         {
-            SetWindowTextW(_edit, BrowserAddress.Shown(source));
+            _addressShown = BrowserAddress.Shown(source);
+            SetWindowTextW(_edit, _addressShown);
         }
     }
 

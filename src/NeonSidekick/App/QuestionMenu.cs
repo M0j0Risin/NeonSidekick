@@ -410,7 +410,7 @@ internal sealed class QuestionMenu
             tabs.Add(new MenuTab(SubmitTitle, summary) { Caption = SubmitCaption(answered, drafts.Length), Hint = SubmitKeys });
         }
 
-        var page = MenuPage.Tabbed(Title, tabs, tab, SingleKeys) with { SpaceToggles = true, TabCursors = cursors, CaptionGrows = true, Hotkeys = Digits };
+        var page = MenuPage.Tabbed(Title, tabs, tab, SingleKeys) with { SpaceToggles = true, TabCursors = cursors, CaptionGrows = true, Hotkeys = Digits, Question = true };
         return rowCells is not null ? page with { Footer = (t, row) => FooterText(drafts, t, row, rowCells()) } : page;
     }
 

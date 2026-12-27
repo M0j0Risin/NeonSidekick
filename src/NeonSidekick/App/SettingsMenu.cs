@@ -5501,7 +5501,7 @@ internal sealed partial class SettingsMenu
     /// </summary>
     private async Task<LeaveChoice> AskLeaveAsync(string name, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(LeaveQuestion(name), LeaveRows, LeaveKeys);
+        var page = new MenuPage(LeaveQuestion(name), LeaveRows, LeaveKeys) { Question = true };
         return await PickAsync(page, 0, cancellationToken).ConfigureAwait(false) switch
         {
             1 => LeaveChoice.Save,

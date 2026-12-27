@@ -709,6 +709,12 @@ public static partial class ShellText
     /// <summary>A network probe the mode allows that got no answer, though the app reached the same target. Pinned.</summary>
     public const string ProbeNetBlockedAllowed = "blocked, but Shell › Isolation network allows it";
 
+    /// <summary>
+    /// The router blocked under <c>lan</c> (2026-12-26, the last-10 review's #90): it opens only a network Windows marks Private, so the network's mark is the
+    /// first thing to look at. Pinned.
+    /// </summary>
+    public const string ProbeNetBlockedNotPrivate = "blocked: lan opens only a network Windows marks Private";
+
     /// <summary>The internet probe's skip: the app itself got no answer, so nothing can be judged. Pinned.</summary>
     public const string ProbeNetAppNoAnswer = "skipped: no answer from the app either";
 

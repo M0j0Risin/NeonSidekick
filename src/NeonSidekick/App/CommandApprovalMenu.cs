@@ -83,6 +83,7 @@ public sealed class CommandApprovalMenu
         {
             Caption = ShellText.Caption(request),
             Hotkeys = HotkeysFor(request),
+            Question = true,
             Buttons = Buttons,
         };
     }

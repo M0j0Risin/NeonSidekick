@@ -432,7 +432,7 @@ internal sealed class FakeWebUiBackend : IWebUiBackend
 
     public WebReply RemoveQueued(WebQueueRemoveRequest request, IPAddress? remote)
     {
-        QueueActions.Enqueue(request.Key is { } key ? "remove key " + key : "remove " + request.Index + " " + request.Label);
+        QueueActions.Enqueue(request.Key is { } key ? "remove key " + key : "remove " + request.Id);
         return QueueReply ?? WebReply.Ok;
     }
 
@@ -748,8 +748,20 @@ public IWebHome? Home { get; set; }
         return new WebReply(WebOutcome.Ok, "Saved the list.");
     }
 
-    public Dictionary<long, WebEntry> Entries { get; } = [];
+    /// <summary>The Favorites sheet's rows (2026-12-26); null fails the read (a 404).</summary>
+    public WebFavoritesView? FavoritesView { get; set; }
 
+    public WebFavoritesView? Favorites() => FavoritesView;
+
+    public ConcurrentQueue<string?> FavoritesCleared { get; } = new();
+
+    public WebReply ClearFavorites(WebFavoritesClear request, IPAddress? remote)
+    {
+        FavoritesCleared.Enqueue(request.Category);
+        return new WebReply(WebOutcome.Ok);
+    }
+
+    public Dictionary<long, WebEntry> Entries { get; } = [];
     public WebEntry? Entry(long seq) => Entries.GetValueOrDefault(seq);
 
     public WebPulse PulseNow { get; set; } = new(false, 0, null, "", "tag");

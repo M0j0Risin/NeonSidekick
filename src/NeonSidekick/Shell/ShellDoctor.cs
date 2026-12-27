@@ -60,7 +60,7 @@ public sealed record ShellDoctorColumns(Func<int, int> CellsAt, int AccessCells,
 /// <paramref name="Skip"/> set), how its line names the target, whether <i>Shell › Isolation network</i> allows it, or why it is skipped.
 /// <paramref name="WhyReached"/> (2026-12-26) is what its line says instead of a plain leak when it is reached though not allowed.
 /// </summary>
-public sealed record ShellNetTarget(string Label, string? Host, int Port, string Shown, bool Allowed, string? Skip = null, string? WhyReached = null);
+public sealed record ShellNetTarget(string Label, string? Host, int Port, string Shown, bool Allowed, string? Skip = null, string? WhyReached = null, string? WhyBlocked = null);
 
 /// <summary>
 /// What <c>/shell doctor</c> found (2026-12-01, the user's picks): the heading's parts, the isolation status (Windows; null on a Mac, which shows
@@ -854,7 +854,7 @@ public static class ShellDoctor
             ? new ShellProbeLine(target.Allowed ? ShellMark.Good : ShellMark.Bad, target.Label,
                 target.Allowed ? ShellText.ProbeNetReached : target.WhyReached ?? ShellText.ProbeNetReachedBlocked, shown, ShellText.ConnectAccess, ShellText.GrantOk, copy)
             : new ShellProbeLine(target.Allowed ? ShellMark.Bad : ShellMark.Good, target.Label,
-                target.Allowed ? target.Label == ShellText.HostLabel ? ShellText.ProbeHostBlocked : ShellText.ProbeNetBlockedAllowed : ShellText.ProbeNetBlocked, shown, ShellText.ConnectAccess, ShellText.StateNo, copy);
+                target.Allowed ? target.WhyBlocked ?? (target.Label == ShellText.HostLabel ? ShellText.ProbeHostBlocked : ShellText.ProbeNetBlockedAllowed) : ShellText.ProbeNetBlocked, shown, ShellText.ConnectAccess, ShellText.StateNo, copy);
     }
 
     /// <summary>
@@ -975,7 +975,8 @@ public static class ShellDoctor
         var closed = mode == IsolationNetwork.Hosts ? answering.Where(port => !(hosts ?? []).Any(host => host.Opens(address, port))).ToList() : answering;
         return closed.Count == 0
             ? new ShellNetTarget(ShellText.LanLabel, null, 0, ShellText.RouterAddress(router), lan, ShellText.ProbeNetAllListed)
-            : new ShellNetTarget(ShellText.LanLabel, router, closed[0], ShellText.RouterTarget(router, closed[0]), lan, WhyReached: why);
+            : new ShellNetTarget(ShellText.LanLabel, router, closed[0], ShellText.RouterTarget(router, closed[0]), lan, WhyReached: why,
+                WhyBlocked: mode == IsolationNetwork.Lan ? ShellText.ProbeNetBlockedNotPrivate : null);
     }
 
     /// <summary>

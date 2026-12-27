@@ -47,6 +47,7 @@ let apiFailed = false;
 let apiTimer = null;
 let hello = false;
 let source = null;
+let renamed = false;   // the open stream's address still carries the id this tab was duplicated with (the last-10 review's #92)
 let tapHint = '';
 
 // The player the last load went to (2026-11-13, the review's fix): its kind, the player, and whether it needs YouTube's script; `idle`
@@ -299,6 +300,7 @@ function apiCheck() {
 
 function draw() {
   if (!words) return;
+  if (apiFailed && core.apiReady()) apiFailed = false;   // late, not gone (2026-12-26, the last-10 review's #93: the failure stood while it played)
   const waiting = !owner;
   playHereBtn.textContent = words.playHere;
   playHereBtn.classList.toggle('hidden', !waiting);
@@ -415,15 +417,36 @@ async function resume(o) {
   dispatchLoad({ cmd: 'load', id: o.videoId || undefined, list: o.playlistId || undefined, index: o.entry || 0, start: o.start || 0, autoplay: true });
 }
 
+// Back on a stream with a video still in the player (2026-12-26, the last-10 review's #77). The app follows it: nothing to do. It let go of it after a
+// long gap, its place the Resume offer: still playing that one, it goes on, the app told as a Resume tells it. Anything else (another page plays,
+// the video was closed or paused, another one's offer) stops here, with Play here or Resume where there is one.
+function backAgain(open) {
+  if (owner && open) return;
+  const same = !!offer && (active.isFile ? offer.file === currentToken : !offer.file && !!offer.videoId && offer.videoId === playingId);
+  if (owner && playing && same) {
+    offer = null;
+    report({ ev: 'resumed' });
+    return;
+  }
+  loaded = false;
+  tapHint = '';
+  stopPlayer();
+  setPlaying(false);
+}
+
 // claim: a fresh id per Play here tap (later on 2026-10-16), so the browser's own reconnect to the same URL never claims again.
 function connect(claim) {
   if (source) source.close();
+  renamed = false;
   const url = '/api/youtube/events?page=' + encodeURIComponent(page) + '&load=' + encodeURIComponent(load)
     + '&visible=' + (visible() ? '1' : '0') + (claim ? '&claim=' + encodeURIComponent(claim) : '');
   source = new EventSource(url);
   source.onopen = () => { Neon.connected(true); seen(false); };
   source.onerror = () => {
     Neon.connected(false);
+    // The browser's own reconnect would ask under the old id, a duplicate again, and lose the video. One under the new id takes its place now, not as
+    // the hello came: a video on its way down that first stream would have been lost with it.
+    if (renamed) { connect(null); return; }
     if (source.readyState !== EventSource.CLOSED) return;   // the browser reconnects by itself
     // Closed for good (a 404 when the tab went off, a 400): the pulse says whether to leave or try again.
     Neon.get('/api/pulse').then(r => {
@@ -437,6 +460,7 @@ function connect(claim) {
     hello = true;
     if (h.page && IdShape.test(h.page) && h.page !== page) {
       page = h.page;   // a duplicated tab: its own id from now on
+      renamed = true;
       try { sessionStorage.setItem(PageKey, page); } catch { /* private mode */ }
     }
     words = h.words;
@@ -447,6 +471,7 @@ function connect(claim) {
       clearTimeout(apiTimer);
       apiTimer = setTimeout(apiCheck, apiWaitMs);
     }
+    if (!first && !h.play && loaded) backAgain(!!h.open);
     draw();
     drawSaved();
     // This script ran anew: a player the app thought open here is gone, unless it is the one just given this script's video (its load).
@@ -522,8 +547,8 @@ const savedList = document.getElementById('saved-list');
 const openRows = new Set();   // the ids whose details are open, kept across redraws
 let saved = null;
 
-async function readSaved() {
-  const r = await Neon.get('/api/youtube/saved', true);
+async function readSaved(stale) {
+  const r = await Neon.get('/api/youtube/saved', true, stale);
   if (r.ok && r.json) {
     saved = r.json;
     drawSaved();
@@ -624,6 +649,30 @@ function savedRow(v, sw, moving) {
   return li;
 }
 
+// The rows as they should stand, each one's element kept while what it was drawn from is the same (2026-12-26, the last-10 review's #73: a playing
+// video's place, saved every 15 s, redrew them all, an armed 🗑️ and the keyboard's place lost).
+const rowsDrawn = new Map();   // id → { key, node }
+
+function placeRows(shown, sw, moving) {
+  const ids = new Set();
+  shown.forEach((v, i) => {
+    ids.add(v.id);
+    const key = JSON.stringify([v, moving, sw]);
+    let drawn = rowsDrawn.get(v.id);
+    if (!drawn || drawn.key !== key) {
+      const node = savedRow(v, sw, moving);
+      node.querySelectorAll('button').forEach((b, n) => { b.dataset.focus = v.id + ':' + n; });
+      if (drawn) drawn.node.replaceWith(node);
+      drawn = { key, node };
+      rowsDrawn.set(v.id, drawn);
+    }
+    if (savedList.children[i] !== drawn.node) savedList.insertBefore(drawn.node, savedList.children[i] || null);
+  });
+  for (const [id, drawn] of rowsDrawn) {
+    if (!ids.has(id)) { drawn.node.remove(); rowsDrawn.delete(id); }
+  }
+}
+
 function drawSaved() {
   if (!words || !words.saved || !saved) return;
   const sw = words.saved;
@@ -659,7 +708,7 @@ function drawSaved() {
 
   const filter = savedFilter.value.trim();
   const shown = saved.items.filter(v => matches(filter, v));
-  savedList.replaceChildren(...shown.map(v => savedRow(v, sw, !filter)));
+  Neon.keepFocus(savedList, () => placeRows(shown, sw, !filter));
   const note = saved.items.length === 0 ? saved.empty
     : shown.length === 0 ? sw.noMatch.replace('{0}', () => filter)
     : saved.looking ? sw.looking

@@ -39,6 +39,9 @@ internal sealed partial class ChatScreen
     /// <summary>The page's uploads the line this dispatch sent carried (2026-11-16, #39), set and cleared with <see cref="_sentFromWeb"/>: a withdraw hands them back.</summary>
     private IReadOnlyList<WebUi.WebHeldAttachment>? _sentWebAttachments;
 
+    /// <summary>The epoch the page's line was sent under (2026-12-26, the last-10 review's #16), read only while <see cref="_sentFromWeb"/> holds.</summary>
+    private long? _sentWebEpoch;
+
     /// <summary>The profile the page's chord was queued under (2026-11-16, #40), set and cleared with <see cref="_sentFromWeb"/>: a session resume runs only under it.</summary>
     private string? _sentWebProfile;
 

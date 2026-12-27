@@ -150,6 +150,84 @@ public class VoicePipelineTests
         Assert.Equal(2 * Buffer50, _recognizer.Received[0].Length);
     }
 
+    /// <summary>The last-10 review of 2026-12-26 (#57): the real detector never throws, it says a pass failed; what was held is transcribed then.</summary>
+    [Fact]
+    public async Task Held_WithADetectorThatSaysItFailed_IsTranscribed()
+    {
+        _vad.SpeakingFromBuffer = 0;
+        _vad.Failed = true;
+        using var finish = new CancellationTokenSource();
+        _capture.OnStart = Deliver(4, finish.Cancel);
+
+        var result = await Pipeline(Quick with { EndOnSilence = false }).ListenAsync(finish.Token, null, CancellationToken.None);
+
+        Assert.Equal((ListenEnd.Key, "hello"), (result.EndedBy, result.Text));
+    }
+
+    /// <summary>The same review (#59): a clipped "no" is under what the detector reports at all, so the sound itself is asked at the release.</summary>
+    [Fact]
+    public async Task Held_AWordTooShortForTheDetector_IsTranscribed()
+    {
+        _vad.SpeakingFromBuffer = 0;
+        using var finish = new CancellationTokenSource();
+        byte[] said = Sound((60, 0.002), (120, 0.03), (60, 0.002));
+        _capture.OnStart = (capture, _) =>
+        {
+            capture.Deliver(said, said.Length);
+            finish.Cancel();
+            return Task.CompletedTask;
+        };
+
+        var result = await Pipeline(Quick with { EndOnSilence = false }).ListenAsync(finish.Token, null, CancellationToken.None);
+
+        Assert.Equal((ListenEnd.Key, "hello"), (result.EndedBy, result.Text));
+        Assert.Equal(said.Length, Assert.Single(_recognizer.Received).Length);
+    }
+
+    /// <summary>16 kHz mono 16-bit: each part so many ms of a 200 Hz tone at that loudness (RMS, 1 the most).</summary>
+    private static byte[] Sound(params (int Ms, double Level)[] parts)
+    {
+        var pcm = new List<byte>();
+        foreach (var (ms, level) in parts)
+        {
+            for (int i = 0; i < ms * 16; i++)
+            {
+                short sample = (short)Math.Round(Math.Sin(2 * Math.PI * 200 * i / 16000) * level * Math.Sqrt(2) * 32767);
+                pcm.Add((byte)sample);
+                pcm.Add((byte)(sample >> 8));
+            }
+        }
+
+        return [.. pcm];
+    }
+
+    public static TheoryData<string, bool> WordSounds => new()
+    {
+        { "silence", false }, { "hum", false }, { "loud hum", false }, { "click", false }, { "two clicks", false }, { "clipped", false }, { "offset", false },
+        { "quiet no", true }, { "no in a hum", true }, { "no that fills the hold", true },
+    };
+
+    [Theory]
+    [MemberData(nameof(WordSounds))]
+    public void HasWord_IsAShortWord_NotSilence_AHum_OrAClick(string sound, bool word)
+    {
+        byte[] pcm = sound switch
+        {
+            "silence" => new byte[32000],
+            "hum" => Sound((1000, 0.006)),
+            "loud hum" => Sound((1000, 0.018)),
+            "click" => Sound((300, 0.001), (40, 0.2), (300, 0.001)),
+            "two clicks" => Sound((40, 0.2), (300, 0.001), (40, 0.2)),
+            "clipped" => Sound((60, 0.1)),   // under 80 ms in all
+            "offset" => [.. Enumerable.Repeat(new byte[] { 0x00, 0x10 }, 16000).SelectMany(b => b)],
+            "quiet no" => Sound((200, 0.001), (120, 0.012), (200, 0.001)),
+            "no in a hum" => Sound((200, 0.006), (120, 0.03), (200, 0.006)),
+            _ => Sound((180, 0.08)),
+        };
+
+        Assert.Equal(word, VoicePipeline.HasWord(pcm));
+    }
+
     [Fact]
     public async Task NoSpeech_IsHeardNothing_AndNeverTranscribes()
     {

@@ -45,7 +45,7 @@ public sealed partial class WebUiHostTests
 
     [Theory]
     [InlineData(WebUiHost.QueueRemovePath, "{\"key\":3}", "remove key 3")]
-    [InlineData(WebUiHost.QueueRemovePath, "{\"index\":0,\"label\":\"one\"}", "remove 0 one")]
+    [InlineData(WebUiHost.QueueRemovePath, "{\"id\":7}", "remove 7")]
     [InlineData(WebUiHost.QueueSendPath, "{}", "send")]
     [InlineData(WebUiHost.QueueModePath, "{\"mode\":\"manual\"}", "mode Manual")]
     [InlineData(WebUiHost.QueueModePath, "{\"mode\":\"OFF\"}", "mode Disabled")]
@@ -72,8 +72,8 @@ public sealed partial class WebUiHostTests
 
     [Theory]
     [InlineData(WebUiHost.QueueRemovePath, "{}")]   // neither side
-    [InlineData(WebUiHost.QueueRemovePath, "{\"key\":3,\"index\":0,\"label\":\"one\"}")]   // both
-    [InlineData(WebUiHost.QueueRemovePath, "{\"index\":0}")]   // a PC line needs its label
+    [InlineData(WebUiHost.QueueRemovePath, "{\"key\":3,\"id\":7}")]   // both
+    [InlineData(WebUiHost.QueueRemovePath, "{\"index\":0,\"label\":\"one\"}")]   // an older pages: its place and words name nothing now
     [InlineData(WebUiHost.QueueModePath, "{\"mode\":\"bogus\"}")]
     [InlineData(WebUiHost.QueueModePath, "{}")]
     [InlineData(WebUiHost.QueueCancelPath, "{\"cancel\":\"manual\"}")]

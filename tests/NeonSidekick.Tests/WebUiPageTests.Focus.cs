@@ -5,7 +5,8 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// The message box takes the keyboard (2026-12-26, the user's ask) on a desktop as the page loads, as its window gains the focus and on a click
-/// that acts on nothing; never over selected text, a button, an open sheet or a question, and never on a touch screen. Headless Edge reports a
+/// that acts on nothing; never over selected text, a button, an open sheet or a question, and never on a touch screen. A click on a line of the
+/// transcript leaves it (later that day, the last-10 review's #44), and what is typed then lands in the box. Headless Edge reports a
 /// fine pointer whatever its width, so a page is a desktop's here unless its matchMedia says otherwise.
 /// </summary>
 public sealed partial class WebUiPageTests
@@ -51,9 +52,13 @@ public sealed partial class WebUiPageTests
 
         Assert.Equal("draft", await page.TextAsync(FocusedId));
 
-        await page.EvalAsync(Draft + ".blur()");
         await RealClickAsync(page, FirstLine);
-        Assert.Equal("draft", await page.TextAsync(FocusedId));
+        Assert.Equal("", await page.TextAsync(FocusedId));
+        await page.TypeAsync(' ');
+        Assert.Equal("", await page.TextAsync(FocusedId));   // Space scrolls
+        await page.TypeAsync('h');
+        await page.TypeAsync('i');
+        Assert.Equal("draft hi", await page.TextAsync(FocusedId + " + ' ' + " + Draft + ".value"));
 
         await page.EvalAsync(Draft + ".blur()");
         await RealClickAsync(page, "document.getElementById('profile')");   // the header's bare part
@@ -76,7 +81,8 @@ public sealed partial class WebUiPageTests
         // A button keeps what a click gives it.
         await RealClickAsync(page, "document.querySelector('.tab-menu-button')");
         Assert.NotEqual("draft", await page.TextAsync(FocusedId));
-        await RealClickAsync(page, FirstLine);   // the menu goes with the press, and the click is the box's
+        await RealClickAsync(page, FirstLine);   // the menu goes with the press
+        await page.TypeAsync('a');
         Assert.Equal("draft", await page.TextAsync(FocusedId));
 
         // An open sheet keeps it; the click on the transcript that closes it gives it to the box.
@@ -85,7 +91,9 @@ public sealed partial class WebUiPageTests
         await page.EvalAsync("window.dispatchEvent(new Event('focus'))");
         Assert.NotEqual("draft", await page.TextAsync(FocusedId));
         await RealClickAsync(page, FirstLine);
-        await page.WaitAsync(ManageHidden + " && " + FocusedId + " === 'draft'", "the sheet closed, the box focused");
+        await page.WaitAsync(ManageHidden, "the sheet closed");
+        await page.TypeAsync('b');
+        Assert.Equal("draft ab", await page.TextAsync(FocusedId + " + ' ' + " + Draft + ".value"));
 
         // A double-click selects a word, still there to copy.
         await RealClickAsync(page, FirstLine, clicks: 2);
@@ -98,7 +106,27 @@ public sealed partial class WebUiPageTests
         await page.WaitAsync("document.querySelectorAll('#asks > *').length > 0", "the question");
         await page.EvalAsync("document.activeElement.blur()");
         await RealClickAsync(page, FirstLine);
+        await page.TypeAsync('c');
         Assert.NotEqual("draft", await page.TextAsync(FocusedId));
+    }
+
+    /// <summary>A click, then a Shift+click further on, selects the text between (2026-12-26, the last-10 review's #44).</summary>
+    [WindowsFact]
+    public async Task AShiftClick_SelectsFromTheClickBefore()
+    {
+        _backend.Snap = new WebSnapshot([.. Enumerable.Range(1, 3).Select(n => new WebEntry(n, "user", "line number " + n, null, null, false))], [], State(), WebUiText.Words);
+        if (await SignedInAsync("/", width: 900) is not { } page)
+        {
+            return;
+        }
+
+        const string Lines = "document.querySelectorAll('.entry.user')";
+        await page.WaitAsync(Lines + ".length === 3", "the transcript");
+        await RealClickAsync(page, Lines + "[0]");
+        double x = (await page.EvalAsync("(r => r.left + 60)(" + Lines + "[2].getBoundingClientRect())")).GetDouble();
+        double y = (await page.EvalAsync("(r => r.top + r.height / 2)(" + Lines + "[2].getBoundingClientRect())")).GetDouble();
+        await page.ClickAsync(x, y, shift: true);
+        Assert.Contains("line number 2", await page.TextAsync("String(getSelection())"), StringComparison.Ordinal);
     }
 
     [WindowsFact]

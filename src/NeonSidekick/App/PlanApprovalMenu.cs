@@ -96,6 +96,7 @@ public sealed class PlanApprovalMenu
         {
             Caption = caption,
             Hotkeys = ReviewerHotkeys,
+            Question = true,
         };
     }
 
@@ -107,6 +108,7 @@ public sealed class PlanApprovalMenu
         {
             Caption = PlanText.Caption(plan) + (checkLine is { Length: > 0 } line ? " · " + PlanText.RalphCaptionLead + line : ""),
             Hotkeys = PageHotkeys,
+            Question = true,
             Headings = Ruled.Headings,
         };
     }

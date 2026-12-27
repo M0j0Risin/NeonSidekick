@@ -126,18 +126,19 @@ public sealed class MidiBindings
 
     /// <summary>
     /// <paramref name="command"/> bound to <paramref name="trigger"/>'s button: the binding it had replaced in place, else a new one last.
-    /// The skipped entries go with this save (the pane showed them).
+    /// The skipped entries go with this save (the pane showed them), kept with <paramref name="keepSkipped"/> (2026-12-26, the last-10 review's #97:
+    /// <c>/midi learn &lt;command&gt;</c> never showed them, as <see cref="Forget"/>'s doesn't).
     /// </summary>
-    public MidiSaveOutcome Bind(MidiTrigger trigger, string command)
+    public MidiSaveOutcome Bind(MidiTrigger trigger, string command, bool keepSkipped = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(command);
-        return Bind(new MidiBinding(trigger, command.Trim()));
+        return Bind(new MidiBinding(trigger, command.Trim()), keepSkipped);
     }
 
-    /// <summary><see cref="Bind(MidiTrigger, string)"/> for an action (2026-12-26).</summary>
-    public MidiSaveOutcome Bind(MidiTrigger trigger, ButtonAction action) => Bind(new MidiBinding(trigger, action));
+    /// <summary><see cref="Bind(MidiTrigger, string, bool)"/> for an action (2026-12-26).</summary>
+    public MidiSaveOutcome Bind(MidiTrigger trigger, ButtonAction action, bool keepSkipped = false) => Bind(new MidiBinding(trigger, action), keepSkipped);
 
-    private MidiSaveOutcome Bind(MidiBinding binding)
+    private MidiSaveOutcome Bind(MidiBinding binding, bool keepSkipped)
     {
         var trigger = binding.Trigger;
         ArgumentNullException.ThrowIfNull(trigger);
@@ -154,7 +155,7 @@ public sealed class MidiBindings
             }
 
             return true;
-        });
+        }, keepSkipped);
     }
 
     /// <summary>

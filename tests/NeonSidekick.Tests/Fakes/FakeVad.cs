@@ -16,6 +16,9 @@ public sealed class FakeVad : IVoiceActivityDetector
 
     public bool ThrowOnFeed { get; set; }
 
+    /// <summary>A failed pass as the real detector has it (2026-12-26): nothing thrown, no speech, and it says so.</summary>
+    public bool Failed { get; set; }
+
     public bool LoadFails { get; set; }
 
     public bool Loaded { get; private set; }

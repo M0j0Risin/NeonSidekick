@@ -81,7 +81,7 @@ header.top::after { position: absolute; left: 16px; right: 16px; bottom: 0; }
 header.top {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: 4;   /* over the floating buttons (3), which took the taps of the open ☰ menu under them, and under the picture overlay (10) */
   display: flex;
   align-items: center;
   gap: 10px;
@@ -323,7 +323,7 @@ body[data-user-line="slab"] .entry.user { color: var(--text); background: var(--
 .overlay-tag-panel label { display: flex; gap: 8px; align-items: center; min-height: 32px; }
 .overlay-tag-panel .tag-more { opacity: .7; font-size: .9em; }
 .favorites { position: fixed; left: 0; right: 0; bottom: 0; max-height: 70vh; display: flex; flex-direction: column; background: var(--panel, #1a0b22);
-  border-top: 1px solid var(--border, #444); z-index: 2; }
+  border-top: 1px solid var(--border, #444); z-index: 2; padding-bottom: env(safe-area-inset-bottom); }
 .favorites-tabs { display: flex; gap: 4px; overflow-x: auto; flex: 1; }
 .favorites-tab { white-space: nowrap; }
 .favorites-tab.on { border-color: var(--accent, #ffd166); }

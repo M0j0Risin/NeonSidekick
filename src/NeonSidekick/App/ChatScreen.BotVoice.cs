@@ -19,10 +19,12 @@ internal sealed partial class ChatScreen
     private volatile bool _botTalk;
 
     /// <summary>
-    /// The release of the MIDI button whose held talk asked (2026-12-26), else a token that never fires. Set before <see cref="_botTalk"/>, whose
-    /// request wakes the chat's own task, and taken with it (<see cref="BotListenAsync"/>).
+    /// The release of the MIDI button whose held talk asked (2026-12-26), else a token that never fires: the newest press's. Set and taken with
+    /// <see cref="_botTalk"/> (<see cref="BotListenAsync"/>), both under <see cref="_botTalkGate"/>.
     /// </summary>
     private CancellationToken _botTalkReleased;
+
+    private readonly Lock _botTalkGate = new();
 
     /// <summary>The wake phrase's arm during a botchat with TTS off; null when not armed.</summary>
     private CancellationTokenSource? _botWake;
@@ -65,13 +67,18 @@ internal sealed partial class ChatScreen
     /// </summary>
     private void RequestBotTalk(CancellationToken released)
     {
-        if (_botTalk)
+        lock (_botTalkGate)
         {
-            return;
+            // The newest press's release even with a talk pending (2026-12-26, the last-10 review's #5): the first one's button may have been let go.
+            _botTalkReleased = released;
+            if (_botTalk)
+            {
+                return;
+            }
+
+            _botTalk = true;
         }
 
-        _botTalkReleased = released;
-        _botTalk = true;
         _speech.Stop();
         if (Volatile.Read(ref _botTurn) is { } turn)
         {
@@ -228,9 +235,13 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task<bool> BotListenAsync(List<BotChatLine> lines, CancellationToken cancellationToken)
     {
-        var released = _botTalkReleased;
-        _botTalkReleased = default;
-        _botTalk = false;
+        CancellationToken released;
+        lock (_botTalkGate)
+        {
+            released = _botTalkReleased;
+            _botTalkReleased = default;
+            _botTalk = false;
+        }
         var hit = DisarmBotWake();
         await _speech.StopAsync().ConfigureAwait(false);
         if (released.IsCancellationRequested)

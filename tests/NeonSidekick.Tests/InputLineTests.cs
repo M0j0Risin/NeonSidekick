@@ -872,6 +872,22 @@ public class InputLineTests : IDisposable
         Assert.Equal(new[] { "first", "second", "draft", "second" }, _line.History);
     }
 
+    /// <summary>A recalled line changed since is the draft (2026-12-26, the last-10 review's #33): Up sets it aside and Down brings it back, where the edit was lost.</summary>
+    [Fact]
+    public async Task ARecalledLineEdited_ThenWalkedFrom_ComesBack()
+    {
+        _line.Remember("first");
+        _line.Remember("second");
+        Push(Keys.Up);
+        Type("!");
+        Push(Keys.Up, Keys.Up, Keys.Down, Keys.Down, Keys.Enter);
+        Assert.Equal("second!", await SubmitAsync());
+        Push(Keys.Up, Keys.Up);
+        Type("?");
+        Push(Keys.Down, Keys.Enter);   // nothing newer than a draft
+        Assert.Equal("second?", await SubmitAsync());
+    }
+
     [Fact]
     public async Task ALineRememberedMidRead_TheWalkStillSetsTheDraftAside()
     {

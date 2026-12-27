@@ -59,6 +59,8 @@ public sealed class MidiBoard : IDisposable
     private MidiSeen? _seen;
     private TaskCompletionSource<MidiTrigger>? _learn;
     private string? _profile;
+    // The profile _set was read for (2026-12-26, the last-10 review's #98), written with it under _route.
+    private string? _setFor;
     private bool _enabled;
     private bool _reload;
     private int _holds;
@@ -290,7 +292,13 @@ public sealed class MidiBoard : IDisposable
         bool changed = false;
         if (reload && profile is not null)
         {
-            Volatile.Write(ref _set, new MidiBindings(profile).Load());
+            var read = new MidiBindings(profile).Load();
+            lock (_route)
+            {
+                Volatile.Write(ref _set, read);
+                _setFor = profile;
+            }
+
             changed = true;
         }
 
@@ -500,7 +508,8 @@ public sealed class MidiBoard : IDisposable
                     continue;
                 }
 
-                if (Held || !Enabled)
+                // After a switch, nothing runs until the new profile's bindings are read (the last-10 review's #98: the old one's command ran in the new one).
+                if (Held || !Enabled || !string.Equals(_setFor, _profile, StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }

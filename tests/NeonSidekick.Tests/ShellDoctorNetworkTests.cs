@@ -184,6 +184,16 @@ public class ShellDoctorNetworkTests
         Assert.Equal(ShellText.ProbeNetReachedBlocked, Said(IsolationNetwork.Hosts, false));
         Assert.Equal(ShellText.ProbeNetReachedBlocked, Said(IsolationNetwork.None, true));
         Assert.Equal(ShellText.ProbeNetBlocked, ShellDoctor.JudgeNetwork(ShellDoctor.RouterNetTarget(IsolationNetwork.Internet, "192.168.1.1", [true, true, true], null), reached: false, failed: null).Detail);
+
+        // Blocked under lan: the mark is the first thing to look at (the last-10 review's #90). both opens the other networks too, as the internet.
+        Assert.Equal((ShellMark.Bad, ShellText.ProbeNetBlockedNotPrivate), Blocked(IsolationNetwork.Lan));
+        Assert.Equal((ShellMark.Bad, ShellText.ProbeNetBlockedAllowed), Blocked(IsolationNetwork.Both));
+
+        static (ShellMark, string) Blocked(IsolationNetwork mode)
+        {
+            var line = ShellDoctor.JudgeNetwork(ShellDoctor.RouterNetTarget(mode, "192.168.1.1", [true, true, true], null), reached: false, failed: null);
+            return (line.Mark, line.Detail);
+        }
     }
 
     /// <summary>

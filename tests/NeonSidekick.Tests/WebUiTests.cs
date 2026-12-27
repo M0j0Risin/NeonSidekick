@@ -771,11 +771,11 @@ public sealed partial class WebUiTests : IDisposable
         _session.Send(new WebSendRequest { Text = "one" }, null);
         _session.Send(new WebSendRequest { Text = "two" }, null);
 
-        Assert.Equal(2, _session.DropLines());
+        Assert.Equal(2, _session.DropLines());   // the newest first (the last-10 review's #7): the page puts each above the last, so they read in order
         _session.Withdrawn("three");
 
         var events = Drain(subscription);
-        Assert.Equal(["dropped:one", "dropped:two", "withdrawn:three"], events.Where(e => e.Name != "state").Select(e => e.Name + ":" + JsonSerializer.Deserialize(e.Json.Value, WebUiJsonContext.Default.WebTextBack)!.Text));
+        Assert.Equal(["dropped:two", "dropped:one", "withdrawn:three"], events.Where(e => e.Name != "state").Select(e => e.Name + ":" + JsonSerializer.Deserialize(e.Json.Value, WebUiJsonContext.Default.WebTextBack)!.Text));
         Assert.False(_session.LinesReady);
     }
 

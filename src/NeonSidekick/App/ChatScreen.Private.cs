@@ -133,6 +133,7 @@ internal sealed partial class ChatScreen
         {
             Caption = caption,
             Hotkeys = new Dictionary<char, int> { ['d'] = 0, [PrivateText.DeleteKeepKey(keeper)] = 1, ['n'] = 2 },
+            Question = true,
         };
         var spec = new WebUi.WebAskSpec("confirm", question,
             [new WebUi.WebChoice("forgood", rows[0]), new WebUi.WebChoice("keep", rows[1]), new WebUi.WebChoice("decline", rows[2])], Body: caption);
@@ -542,6 +543,7 @@ internal sealed partial class ChatScreen
         {
             Caption = caption,
             Hotkeys = new Dictionary<char, int> { [off ? 's' : 'c'] = 0, ['k'] = 1, ['d'] = 2 },
+            Question = true,
         };
 
         if (FromWebNow)
@@ -580,7 +582,9 @@ internal sealed partial class ChatScreen
     /// file still there) and deleted under <c>delete</c> or a Delete, with the spill logs, temp copies and owed files; the file checkpoints made while
     /// private removed (queued behind their commits, the profile folder taken now); the pastes added while private blanked; the Claude thread and a
     /// private bot chat let go; the <c>/log</c> window's lines dropped; the store's owed tidy; the stretch left; the input line's private lines dropped
-    /// (after the leave: a line before it was never stored and is tagged, one after it stored and untagged); the log's hide let go. Each step is guarded
+    /// (after the leave: a line before it was never stored and is tagged, one after it stored and untagged); the messages still waiting dropped, nothing
+    /// of them handed back to a page (2026-12-26, the last-10 review's #16 and #34), nor what was kept or heard for one that is away, nor, unless
+    /// <paramref name="carryOn"/>, the uploads held for the next message; the log's hide let go. Each step is guarded
     /// on its own and safe to run twice. Null when the conversation wasn't private; otherwise the lines to print after the wipe.
     /// </summary>
     /// <param name="cancellationToken">The pictures question's token.</param>
@@ -645,6 +649,27 @@ internal sealed partial class ChatScreen
 
         _private.Leave();
         Guard(() => _input.ForgetPrivate(), 0);
+        // Here, not by the caller's own drop after it: that one hands the text back, and a page empties its box as it hears of this end, so the private
+        // words would land in the next conversation's.
+        if (Guard(() => DropWaiting(web: true, giveBack: null, sent: true), 0) is > 0 and var waiting)
+        {
+            lines.Add(QueueDroppedNotice(waiting));
+        }
+
+        Guard(() =>
+        {
+            ForgetWebHeard();
+            if (carryOn)
+            {
+                _webUi.ForgetDrafts();
+            }
+            else
+            {
+                _webUi.ForgetAttachments();
+            }
+
+            return 0;
+        }, 0);
         // The log hides on until the ended conversation's jobs have stopped: a reflection still running keeps it on, released as it ends.
         if (!_session.IsLearning)
         {
@@ -1001,6 +1026,7 @@ internal sealed partial class ChatScreen
         {
             Caption = caption,
             Hotkeys = new Dictionary<char, int> { ['k'] = 0, ['d'] = 1 },
+            Question = true,
         };
 
     /// <summary>The line the Status icons' 🕶️ runs after its yes (2026-12-01, on the upper rule until 2026-12-03): <c>/clear</c>, its private path. Pinned.</summary>

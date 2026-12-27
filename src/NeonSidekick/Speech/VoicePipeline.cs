@@ -259,17 +259,20 @@ internal sealed class VoicePipeline
                 Hear(silence, silence.Length);
             }
 
-            // One with no speech in it is never transcribed; a VAD that threw can't say, so that one is.
-            if (Volatile.Read(ref anySpeech) == 0 && Volatile.Read(ref vadFailureLogged) == 0)
-            {
-                end = ListenEnd.NoSpeech;
-            }
         }
 
         byte[] pcm;
         lock (utterance)
         {
             pcm = utterance.ToArray();
+        }
+
+        // A held one with no speech in it is never transcribed. A VAD that failed can't say, so that one is (2026-12-26, the last-10 review's #57: the
+        // real one says so, it never throws), and it reports nothing as short or as quiet as a clipped "no", so the sound itself is asked (#59).
+        if (!_options.EndOnSilence && end is ListenEnd.Key or ListenEnd.MaxDuration
+            && Volatile.Read(ref anySpeech) == 0 && Volatile.Read(ref vadFailureLogged) == 0 && !_vad.Failed && !HasWord(pcm))
+        {
+            end = ListenEnd.NoSpeech;
         }
 
         var audio = TimeSpan.FromSeconds(pcm.Length / (double)_capture.Format.BytesPerSecond);
@@ -289,6 +292,60 @@ internal sealed class VoicePipeline
         }
 
         return await TranscribeAsync(pcm, end, clock, phase, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The judge of a short word (2026-12-26, the last-10 review's #59), in 20 ms frames: this many in a row, louder than the least a word is, and than
+    // three times the quietest fifth of the recording; a hold a loud word fills has no quiet fifth, so that floor counts only up to a point.
+    private const int WordFrames = 4;
+    private const int WordFrameBytes = 640;
+    private const double WordLeast = 0.008;
+    private const double WordOverFloor = 3;
+    private const double WordFloorMost = 0.02;
+
+    /// <summary>
+    /// Whether <paramref name="pcm"/> (16 kHz mono 16-bit) holds a sound as long and as clear of the rest as a short word: 80 ms on end. Asked only of a
+    /// held talk whose detector heard no speech: silence, a hum and a button's click are no.
+    /// </summary>
+    internal static bool HasWord(ReadOnlySpan<byte> pcm)
+    {
+        var levels = new double[pcm.Length / WordFrameBytes];
+        if (levels.Length < WordFrames)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < levels.Length; i++)
+        {
+            var frame = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, short>(pcm.Slice(i * WordFrameBytes, WordFrameBytes));
+            double mean = 0;
+            foreach (short sample in frame)
+            {
+                mean += sample;
+            }
+
+            mean /= frame.Length;   // a microphone's constant offset is no sound
+            double sum = 0;
+            foreach (short sample in frame)
+            {
+                sum += (sample - mean) * (sample - mean);
+            }
+
+            levels[i] = Math.Sqrt(sum / frame.Length) / 32768;
+        }
+
+        double[] sorted = [.. levels.Order()];
+        double needed = Math.Max(WordLeast, WordOverFloor * Math.Min(WordFloorMost, sorted[sorted.Length / 5]));
+        int run = 0;
+        foreach (double level in levels)
+        {
+            run = level >= needed ? run + 1 : 0;
+            if (run == WordFrames)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private async Task<ListenResult> TranscribeAsync(byte[] pcm, ListenEnd end, Stopwatch clock, Action<string>? phase, CancellationToken cancellationToken)

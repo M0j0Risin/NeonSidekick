@@ -56,18 +56,23 @@ const Neon = (() => {
 
   // A JSON read: the body, null for a 304 (nothing new) or a failure; a 401 signs in again. The ETag is kept per path for the next ask.
   const etags = new Map();
-  async function get(path, useEtag) {
+  // An ETag is kept only for a body that arrived whole (2026-12-26, the last-10 review's #69: a 304 for one cut off halfway left the page on the old
+  // view), and never for an answer the page has no use for (stale() true once it is in: {stale}, which draws nothing).
+  async function get(path, useEtag, stale) {
     try {
       const headers = {};
       if (useEtag && etags.has(path)) headers['If-None-Match'] = etags.get(path);
       const r = await fetch(path, { credentials: 'same-origin', cache: 'no-store', headers });
       if (r.status === 401) { location.reload(); return { ok: false, status: 401 }; }
       connected(r.ok || r.status === 304);
-      if (r.status === 304) return { ok: true, status: 304, json: null };
-      if (useEtag && r.headers.get('ETag')) etags.set(path, r.headers.get('ETag'));
+      if (r.status === 304) return stale && stale() ? { ok: false, status: 0, json: null, stale: true } : { ok: true, status: 304, json: null };
       let j = null;
-      try { j = await r.json(); } catch { /* none */ }
+      let whole = true;
+      try { j = await r.json(); } catch { whole = false; }
       if (r.status === 404 && j && j.tabOff) leave();
+      if (stale && stale()) return { ok: false, status: 0, json: null, stale: true };
+      if (r.ok && !whole) return { ok: false, status: 0, json: null };
+      if (useEtag && r.ok && r.headers.get('ETag')) etags.set(path, r.headers.get('ETag'));
       return { ok: r.ok, status: r.status, json: j };
     } catch {
       connected(false);
@@ -172,8 +177,54 @@ const Neon = (() => {
     };
   }
 
-  // ── The tabs (later on 2026-10-15) ──
-  // Each tab exists only while its controls are on at the PC: the nav shows the ones on, and a page whose own tab went off (its body's
+  // ── Typing (2026-12-26, the last-10 review) ──
+  // A key an input method takes: Enter there accepts its word, the arrows walk its list. Safari ends the composition ahead of the key that
+  // accepted it, so keyCode 229 alone marks that one (#49).
+  function composingKey(ev) { return ev.isComposing || ev.keyCode === 229; }
+  function enter(ev) { return ev.key === 'Enter' && !composingKey(ev); }
+
+  // The text sent taken out of its box, and only that (#40, #71, #82): what was typed after it meanwhile stays, as does a hand-back that landed
+  // above it, and a box that holds anything else is left alone. True when it was there. The caret keeps its place in what stays; set only while
+  // the box has the keyboard, since Safari focuses a box whose selection is set.
+  function takeSent(box, sent) {
+    const now = box.value;
+    let from = 0;
+    let to = sent.length;
+    if (!sent) return false;
+    if (now.startsWith(sent)) {
+      while (to < now.length && /\s/.test(now[to])) to++;
+    } else if (now.endsWith('\n' + sent)) {
+      from = now.length - sent.length - 1;
+      to = now.length;
+    } else {
+      return false;
+    }
+    const at = box.selectionStart;
+    const end = box.selectionEnd;
+    const moved = n => n <= from ? n : n >= to ? n - (to - from) : from;
+    box.value = now.slice(0, from) + now.slice(to);
+    if (document.activeElement === box) box.setSelectionRange(moved(at), moved(end));
+    return true;
+  }
+
+  // ── A redraw that keeps the keyboard (2026-12-26, the last-10 review's #46, #54, #61, #73 and #88) ──
+  // redraw() replaces rows under root; the focus then goes to the element with the key of the one that had it (keyOf, else its data-focus), or to
+  // what fallback(key) names. Nothing moves when the focused element lived through the redraw, or none was in root. Never scrolls under the finger.
+  function keepFocus(root, redraw, fallback, keyOf = e => e.dataset.focus) {
+    const had = root.contains(document.activeElement) ? document.activeElement : null;
+    const key = had ? keyOf(had) || null : null;
+    const result = redraw();
+    const at = document.activeElement;
+    if (!had || (at && at !== document.body)) return result;   // it lived through the redraw, or the redraw placed the focus itself
+    const again = key ? [...root.querySelectorAll('button, input, textarea, select, a, [tabindex]')].find(e => keyOf(e) === key && !e.disabled) : null;
+    if (again) again.focus({ preventScroll: true });
+    if (again && document.activeElement === again) return result;   // one a filter hides takes no focus
+    const to = fallback ? fallback(key) : null;
+    if (to) to.focus({ preventScroll: true });
+    return result;
+  }
+
+  // ── The tabs (later on 2026-10-15) ──  // Each tab exists only while its controls are on at the PC: the nav shows the ones on, and a page whose own tab went off (its body's
   // data-tab) goes to /, which the server sends on to a tab that is on. The nav starts hidden so a link to a tab that is off never flashes;
   // it shows once the tabs are known, or after 2 seconds whatever happens, so a page that can't reach the PC still has its links.
   let leaving = false;
@@ -298,24 +349,33 @@ const Neon = (() => {
   }
 
   // Calls fn now and every ms while the page is visible; a hidden page rests, and is read at once when it shows again. The answer's every()
-  // changes the pace (a tap's quick reads), now() reads at once.
+  // changes the pace (a tap's quick reads), now() reads at once. Over a read under way, now() makes that one stale (fn's argument says so) and
+  // another follows it (2026-12-26, the last-10 review's #80: the older answer drew the list as it was before the tap, until the next round).
   function poll(fn, ms) {
     let pace = ms;
     let timer = null;
     let running = false;
+    let again = false;
     async function tick() {
       clearTimeout(timer);
       timer = null;
-      if (document.visibilityState !== 'visible') return;
-      if (!running) {
-        running = true;
-        try { await fn(); } finally { running = false; }
-      }
+      if (running || document.visibilityState !== 'visible') return;   // the one running sets the timer
+      running = true;
+      try {
+        do {
+          again = false;
+          await fn(() => again);
+        } while (again && document.visibilityState === 'visible');
+      } finally { running = false; }
+      clearTimeout(timer);
       timer = setTimeout(tick, pace);
+    }
+    function now() {
+      if (running) again = true; else tick();
     }
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(); });
     tick();
-    return { now: tick, every(next) { pace = next; if (timer) { clearTimeout(timer); timer = setTimeout(tick, pace); } } };
+    return { now, every(next) { pace = next; if (timer) { clearTimeout(timer); timer = setTimeout(tick, pace); } } };
   }
 
   // The app serves other files than the ones this page runs (an upgrade while the phone kept the tab): reload, once per tag. True when it
@@ -426,5 +486,5 @@ const Neon = (() => {
     return poll(async () => { const r = await get('/api/pulse', true); if (r.ok && r.json) pulse(r.json); }, 3000);
   }
 
-  return Object.assign(api, { el, say, post, get, picture, bytes, id, idShape, connected, poll, pollPulse, staleAssets, theme, pulse, tabs, leave, keyboardInset, watch, watchBlocked: null, armTwice, paintArmed, disarm, armed });
+  return Object.assign(api, { el, say, post, get, picture, bytes, id, idShape, connected, poll, pollPulse, staleAssets, theme, pulse, tabs, leave, keyboardInset, watch, watchBlocked: null, armTwice, paintArmed, disarm, armed, enter, composingKey, takeSent, keepFocus });
 })();

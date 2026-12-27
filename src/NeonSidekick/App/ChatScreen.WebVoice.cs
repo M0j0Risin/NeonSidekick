@@ -386,6 +386,11 @@ internal sealed partial class ChatScreen : IWebVoice
             DiagnosticLog.Info(WebUiCategory, WebUiText.ListenStalledLogLine(page));
             VoiceSession.SafeCancel(listen.Finish);
         }
+        else
+        {
+            // Away just now (2026-12-26, the last-10 review's #85): judged again, or a page back a moment later waited 30 s on a listen nothing ended.
+            listen.Capture.StallAgain();
+        }
     }
 
     // ── Pages coming and going ─────────────────────────────────────────────────
@@ -700,6 +705,21 @@ internal sealed partial class ChatScreen : IWebVoice
     /// <summary>A <c>voice</c> event to <paramref name="page"/> alone.</summary>
     private void PublishVoice(string page, WebVoicePhase phase) =>
         _webUi.Events.Publish(new WebEvent("voice", () => JsonSerializer.Serialize(phase, WebUiJsonContext.Default.WebVoicePhase)) { Page = page });
+
+    /// <summary>
+    /// What was heard for a page that is away, let go (2026-12-26, the last-10 review's #16): said in a private conversation that has ended, it is never
+    /// put into the next one's box.
+    /// </summary>
+    private void ForgetWebHeard()
+    {
+        lock (_voiceGate)
+        {
+            foreach (var entry in _voicePages.Values)
+            {
+                entry.Heard = null;
+            }
+        }
+    }
 
     /// <summary>
     /// A page's voice part of its snapshot: its held heard text (taken), its speaker, and the id of its listen still running (2026-11-14, the

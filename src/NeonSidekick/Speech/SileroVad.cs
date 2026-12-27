@@ -80,6 +80,8 @@ public sealed class SileroVad : IVoiceActivityDetector
 
     public bool IsLoaded => _processor is not null;
 
+    public bool Failed { get; private set; }
+
     public bool Load(out string detail)
     {
         if (_disposed)
@@ -130,6 +132,7 @@ public sealed class SileroVad : IVoiceActivityDetector
 
     public void Reset()
     {
+        Failed = false;
         lock (_gate)
         {
             _buffer.SetLength(0);
@@ -198,6 +201,7 @@ public sealed class SileroVad : IVoiceActivityDetector
         }
         catch (Exception ex)
         {
+            Failed = true;
             if (!_feedFailureLogged)
             {
                 _feedFailureLogged = true;

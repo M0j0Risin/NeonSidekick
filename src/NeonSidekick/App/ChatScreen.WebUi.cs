@@ -156,6 +156,7 @@ internal sealed partial class ChatScreen
             CommandSettings = WebCommandSettingsNow,
             HeldForPc = HeldWebLines,
             QueuedAtPc = QueuedWebLoad,
+            JoinsPcQueue = PageLineJoinsQueue,
             // What the page did, on the hint row for a moment (2026-10-15): handed over on a pool thread, never a request's.
             FlashOnPc = text => _pane.Flash(text),
             // The page's status row (2026-10-15): the PC's spinner and usage, read without waiting on the pane's lock.
@@ -1240,9 +1241,23 @@ internal sealed partial class ChatScreen
             return null;
         }
 
-        var built = WebLine(line.Text, line.AsText, line.Remote, line.Page is { } page ? new WebPageRef(page, line.Speak) : null, line.Chord) with { WebKey = line.Key, WebProfile = line.Profile, Spoken = line.Spoken };
+        var built = WebLine(line) with { WebKey = line.Key, WebProfile = line.Profile, WebEpoch = line.Epoch };
         // The phone's pictures and PDFs (2026-11-16, plan lucid-roaming-lantern #39): saved and attached as the line goes; nothing left, the next line.
         return line.Attachments is { Count: > 0 } attachments ? PhoneLine(built, attachments, line.Page) ?? TakeWebLine() : built;
+    }
+
+    /// <summary>A page's waiting line as the idle line would send it, its uploads aside.</summary>
+    private static SubmittedLine WebLine(WebLine line) =>
+        WebLine(line.Text, line.AsText, line.Remote, line.Page is { } page ? new WebPageRef(page, line.Speak) : null, line.Chord) with { Spoken = line.Spoken };
+
+    /// <summary>
+    /// Whether a page's line would join the PC's queue (<c>Queue mode</c> manual) rather than go at once, before it is taken (2026-12-26, the last-10
+    /// review's #1 and #22): the idle line's own rule, with one uploads alone make a message. Any thread.
+    /// </summary>
+    private bool PageLineJoinsQueue(WebLine line, bool attached)
+    {
+        var built = WebLine(line);
+        return WebJoinsQueue(attached && built.Label.Trim().Length == 0 ? built with { Label = "📎" } : built);
     }
 
     /// <summary>A line's label on one row: its line breaks as spaces (2026-11-16, the review's #56: a page's line and a phone line's shared it).</summary>
@@ -1261,7 +1276,7 @@ internal sealed partial class ChatScreen
     /// A message from the page, withdrawn before the model answered: back to the page's draft, its attachments (2026-11-16, #39) held again under
     /// their own page, their saved files kept.
     /// </summary>
-    private void WithdrawWebLine(string text, IReadOnlyList<WebHeldAttachment>? attachments = null) => _webUi.Withdrawn(text, attachments);
+    private void WithdrawWebLine(string text, IReadOnlyList<WebHeldAttachment>? attachments = null) => _webUi.Withdrawn(text, attachments, _sentWebEpoch);
 
     // ── /webui ─────────────────────────────────────────────────────────────
 

@@ -72,6 +72,7 @@ public sealed class AuditDoneMenu
         return new MenuPage(done.Title, entries.Select(e => Markup.Escape(e.Row)).ToList(), AuditText.DoneKeys(done.HasFix))
         {
             Caption = done.Caption,
+            Question = true,
             Hotkeys = entries.Select((e, i) => (e.Key, i)).ToDictionary(p => p.Key, p => p.i),
         };
     }

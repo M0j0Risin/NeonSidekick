@@ -436,6 +436,7 @@ public sealed class LlmSessionDockerTests
         Assert.True(await session.ConnectAsync(effective, NoPhase, CancellationToken.None));
         Assert.Equal("none or on", session.ReasoningChoicesFor(effective)!.Words);
         Assert.Equal("none", await Pick("id-4", ReasoningChoices.NoneOnly));
+        Assert.Equal("all", await Pick("id-5", null));   // one that can't say (the last-10 review's #4): never the connection's old levels
     }
 
     [WindowsFact]

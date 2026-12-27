@@ -45,6 +45,33 @@ public sealed class MidiBoardTests : IDisposable
         Assert.Single(board.Bindings.Bindings);
     }
 
+    /// <summary>The last-10 review of 2026-12-26 (#98): until the new profile's bindings are read, a press is nobody's; the old profile's command never runs in it.</summary>
+    [Fact]
+    public void APressBetweenAProfileSwitchAndItsRead_RunsNothing()
+    {
+        var fake = new FakeMidiSystem("FS-4");
+        var pedal = new MidiTrigger("FS-4", 0, MidiKind.ControlChange, 1, 80);
+        Bind(pedal, "/tts toggle");
+        Bind(pedal, "/voice", "other");
+        Action? waiting = null;
+        bool slow = false;
+        using var board = new MidiBoard(fake, line => { lock (_lines) { _lines.Add(line); } }, _notices.Add, _time, run: work => { if (slow) { waiting = work; } else { work(); } });
+        board.Apply(true, Profile());
+        fake.Send("FS-4", Down);
+        fake.Send("FS-4", Up);
+
+        slow = true;   // a driver that takes its time
+        board.Apply(true, Profile("other"));
+        fake.Send("FS-4", Down);
+        fake.Send("FS-4", Up);
+        Assert.Equal(["/tts toggle"], _lines);
+
+        slow = false;
+        waiting!();
+        fake.Send("FS-4", Down);
+        Assert.Equal(["/tts toggle", "/voice"], _lines);
+    }
+
     [Fact]
     public void On_OpensOnlyTheBoundInputs_APressRunsItsLine_AndTheReleaseDoesNot()
     {

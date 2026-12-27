@@ -181,6 +181,12 @@ public sealed class MidiBindingsTests : IDisposable
         Assert.Equal([new MidiBinding(Pad, "/camera snap")], file.Load().Bindings);
         Assert.Empty(file.Load().Skipped);
 
+        // A learn given its command or action never drew them (2026-12-26, the last-10 review's #97), so it keeps them.
+        WriteFile(withTypo);
+        Assert.Equal(MidiSaveOutcome.Saved, file.Bind(Pad, "/camera snap", keepSkipped: true));
+        Assert.Equal(MidiSaveOutcome.Saved, file.Bind(Pedal1, ButtonAction.Esc, keepSkipped: true));
+        Assert.Equal([MidiText.SkippedKind("pitch")], file.Load().Skipped);
+
         // The pane's own save drops them, as it showed them.
         WriteFile(withTypo);
         Assert.Equal(MidiSaveOutcome.Saved, file.Bind(Pad, "/camera snap"));

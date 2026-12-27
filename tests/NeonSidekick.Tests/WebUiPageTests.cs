@@ -218,9 +218,16 @@ public sealed partial class WebUiPageTests : IAsyncLifetime
 
         public TaskCompletionSource? Hold { get; set; }
 
-        public WebHome Read() => new("live", null, Controls,
+        /// <summary>The desk's tile (2026-12-26): its value and its mark; the reads of the page counted.</summary>
+        public string DeskValue { get; set; } = "";
+
+        public string? DeskMark { get; set; }
+
+        public int Reads;
+
+        public WebHome Read() => new(Interlocked.Increment(ref Reads) > 0 ? "live" : "", null, Controls,
             [
-                new WebHomeTile("entity:light.desk", "💡", "Desk", "", "", Controls ? "call" : "none", null, "on", "#ffcc00", 0, true),
+                new WebHomeTile("entity:light.desk", "💡", "Desk", DeskValue, "", Controls ? "call" : "none", DeskMark, "on", "#ffcc00", 0, true),
                 new WebHomeTile("entity:lock.front", "🔒", "Front Door", "", "", Controls ? "confirm" : "none", null, "off", null, 1, true),
                 .. WithCamera ? [new WebHomeTile("entity:camera.front_door", "📹", "Front Door Camera", "idle", "", "detail", null, "plain", null, 1, true)] : Array.Empty<WebHomeTile>(),
             ],
@@ -228,9 +235,18 @@ public sealed partial class WebUiPageTests : IAsyncLifetime
 
         public int SheetReads;
 
+        /// <summary>The desk's sheet (2026-12-26): its state and its one device; and every act's answer when one is set.</summary>
+        public string DeskState { get; set; } = "off";
+
+        public string DeskEntity { get; set; } = "light.desk";
+
+        public WebReply? ActReply { get; set; }
+
+        public List<string> Videos { get; } = [];
+
         public WebHomeSheet? Sheet(string reference) => Interlocked.Increment(ref SheetReads) > 0 && reference == "entity:camera.front_door"
             ? new(reference, "Front Door Camera", "idle", [new WebHomeSheetRow("camera.front_door", "📹", "Front Door Camera", "idle", [])], CameraSheet)
-            : new(reference, "Desk", "off", [new WebHomeSheetRow("light.desk", "💡", "Desk", "off", [new WebHomeAction(0, "Toggle", false)])]);
+            : new(reference, "Desk", DeskState, [new WebHomeSheetRow(DeskEntity, "💡", "Desk", DeskState, [new WebHomeAction(0, "Toggle", false)])]);
 
         public async Task<WebCameraAnswer> CameraAsync(string reference, IPAddress? remote, CancellationToken cancellationToken)
         {
@@ -252,7 +268,7 @@ public sealed partial class WebUiPageTests : IAsyncLifetime
         public WebReply Act(WebHomeActRequest request, IPAddress? remote)
         {
             Acts.Add(request.Ref + " " + request.Entity + " " + request.Index + " " + request.Label + (request.Confirmed ? " confirmed" : ""));
-            return request.Entity == "lock.den_door" && !request.Confirmed ? new WebReply(WebOutcome.Conflict, null, Prompt: "Unlock Door?") : WebReply.Ok;
+            return ActReply ?? (request.Entity == "lock.den_door" && !request.Confirmed ? new WebReply(WebOutcome.Conflict, null, Prompt: "Unlock Door?") : WebReply.Ok);
         }
 
         public WebReply Scene(WebHomeSceneRequest request, IPAddress? remote)
@@ -263,7 +279,11 @@ public sealed partial class WebUiPageTests : IAsyncLifetime
 
         public Task<WebReply> SayAsync(WebHomeSayRequest request, IPAddress? remote, CancellationToken cancellationToken) => Task.FromResult(WebReply.Ok);
 
-        public WebReply Video(WebHomeVideoRequest request, IPAddress? remote) => WebReply.Ok;
+        public WebReply Video(WebHomeVideoRequest request, IPAddress? remote)
+        {
+            Videos.Add(request.Action ?? "");
+            return WebReply.Ok;
+        }
     }
 
     [WindowsFact]

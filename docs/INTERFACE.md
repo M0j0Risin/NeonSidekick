@@ -306,7 +306,7 @@ Windows only. `/monitors` or a right-click on the home bar's 🖥️.
 * **Devices tab:** the MIDI inputs, which are open, and the last message heard, *press* or *release*, to see what a pedal sends (`--midi-check` too).
 * **Learning:** press the button, then pick an action, or a command and add its words (type to filter). A note, a program change or a controller rising past halfway is a press.
 * **While this pane is open,** buttons only show what they send; nothing runs.
-* **A press** runs its command as a [keyboard shortcut](#keyboard-shortcuts) does, with a 🎹 flash. A pane that asks you something ignores commands and actions, so a pedal never answers a question.
+* **A press** runs its command as a [keyboard shortcut](#keyboard-shortcuts) does, with a 🎹 flash. A pane that asks you something ignores any that would close it, so a pedal never answers a question.
 * **Only bound devices open,** so other apps keep the rest. One another app holds shows *in use*; a second copy of this app may find the pedal in use, or both hear it.
 * **The model can't change your bindings:** they live in the profile's `configs/midi.json`.
 
@@ -809,7 +809,7 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 * **Queued:** a message goes after the PC's queue. During a reply it waits (in Queued and on the [Queue tab](#the-pages-sheet), not in `/queue`) and goes when the reply ends. At most 20 wait, 48 KB each.
 * **Under *Queue mode* `manual`** a message joins the PC's `/queue`, after the reply if one runs, until *Send now* on the Queue tab or `/queue send`. Commands and spoken messages still go at once.
 * **After a cancel** under *Queue cancel mode* `hold`, waiting messages are held under a **Resume** banner; a new message runs first.
-* **Dropped** by `/clear`, `/new`, a resume, a rewind, a profile switch or *Queue cancel mode* `empty`. Their text and attachments go back to the page, except on a profile switch. `/queue clear` drops only those in the PC's queue.
+* **Dropped** by `/clear`, `/new`, a resume, a rewind, a profile switch or *Queue cancel mode* `empty`. Their text and attachments go back to the page, except on a profile switch or when a private conversation ends. `/queue clear` drops only those in the PC's queue.
 * **Stop** ends a reply, a compact, a botchat, an advisor, `/comfy imagine`, `/bench` or a `/loop`, and stops speech (after the reply, only this page's voice); before the reply's first word it takes the message back. It never stops a model loading (Esc or Ctrl+C at the PC) or your editor under `/draft`.
 
 #### What the page shows

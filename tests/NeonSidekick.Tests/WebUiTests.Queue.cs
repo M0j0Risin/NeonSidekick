@@ -103,15 +103,12 @@ public sealed partial class WebUiTests
     }
 
     [Theory]
-    [InlineData(1L, null, null, true)]
-    [InlineData(null, 0, "a", true)]
-    [InlineData(null, null, null, false)]
-    [InlineData(1L, 0, "a", false)]
-    [InlineData(null, 0, null, false)]
-    [InlineData(null, null, "a", false)]
-    [InlineData(1L, 0, null, false)]
-    public void ARemovesBody_NamesAPageLineOrAPcLine_NeverBothOrNeither(long? key, int? index, string? label, bool wellFormed) =>
-        Assert.Equal(wellFormed, WebQueueRemoveRequest.WellFormed(new WebQueueRemoveRequest(index, label, key)));
+    [InlineData(1L, null, true)]
+    [InlineData(null, 3L, true)]
+    [InlineData(null, null, false)]
+    [InlineData(1L, 3L, false)]
+    public void ARemovesBody_NamesAPageLineOrAPcLine_NeverBothOrNeither(long? key, long? id, bool wellFormed) =>
+        Assert.Equal(wellFormed, WebQueueRemoveRequest.WellFormed(new WebQueueRemoveRequest(id, key)));
 
     [Fact]
     public void TheQueueTabsWords_AreSentWithTheSnapshot()

@@ -289,6 +289,16 @@ public sealed class BrowserToolbarTests
         Assert.Equal("the Browser window goes to web pages only, not " + text, go.Refusal);
     }
 
+    /// <summary>The page moving while another window has the keyboard (2026-12-26, the last-10 review's #25): a half typed address stays, one only clicked in follows.</summary>
+    [Theory]
+    [InlineData(true, false, "exam", true)]
+    [InlineData(true, false, "https://a.test/", true)]
+    [InlineData(false, true, "exam", true)]
+    [InlineData(false, true, "https://a.test/", false)]
+    [InlineData(false, false, "exam", false)]
+    public void TheAddressBox_KeepsWhatTheUserTyped(bool focused, bool left, string text, bool keeps) =>
+        Assert.Equal(keeps, BrowserAddress.Keeps(focused, left, text, "https://a.test/"));
+
     [Fact]
     public void Resolve_Blank_GoesNowhere()
     {

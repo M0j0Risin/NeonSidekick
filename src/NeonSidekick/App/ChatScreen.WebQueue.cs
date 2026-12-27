@@ -71,7 +71,7 @@ internal sealed partial class ChatScreen
     {
         var saved = _settings.Current;
         // The pages' messages Queue mode manual put there among them (2026-12-26), in the order Send now takes them.
-        var pc = _queue.Snapshot().Select((m, i) => new WebQueuePcLine(i, m.Label, m.Line.Images.Count, FromPage: m.Line.FromWeb)).ToList();
+        var pc = _queue.Snapshot().Select(m => new WebQueuePcLine(m.Id, m.Label, m.Line.Images.Count, FromPage: m.Line.FromWeb)).ToList();
         return new WebQueueView(
             [.. PendedPcLines(), .. pc],
             _webUi.WaitingLines,
@@ -90,19 +90,19 @@ internal sealed partial class ChatScreen
     private bool QueueHoldShown => _queue.Held && (QueueModeNow() != Queueing.Manual || _webUi.CancelHeldCount > 0);
 
     /// <summary>
-    /// A ✕ on the Queue tab: a PC line by its index and label (a page's in the PC's queue goes back to the draft, <see cref="GiveBackWebLine"/>), checked against the queue now as the pane's Enter is; a page's line by its key,
+    /// A ✕ on the Queue tab: a PC line by its id (a page's in the PC's queue goes back to the draft, <see cref="GiveBackWebLine"/>), looked for in the queue now as the pane's Enter does; a page's line by its key,
     /// from the session's lists or the screen's pended ones, back to the page's draft. Conflict when it is no longer there.
     /// </summary>
     private WebReply WebRemoveQueued(WebQueueRemoveRequest request, IPAddress? remote)
     {
         if (request.Key is not { } key)
         {
-            string label = request.Label ?? "";
-            if (request.Index is not { } index || !_queue.Remove(index, label))
+            if (request.Id is not { } id || !_queue.Remove(id, out var removed))
             {
                 return new WebReply(WebOutcome.Conflict, WebUiText.LineGone);
             }
 
+            string label = removed.Label;
             DiagnosticLog.Info(WebUiCategory, WebUiText.QueueRemovedLogLine(label, remote));
             _webUi.Notice(QueueMenu.RemovedNotice(label));
             _webUi.FlashPc(WebUiText.QueueRemovedFlash(label));
@@ -111,17 +111,19 @@ internal sealed partial class ChatScreen
         }
 
         // Moved into the PC's queue since the page drew it (Queue mode manual, 2026-12-26): still waiting, so found there by its key.
-        if (key > 0 && _queue.Snapshot().Select((m, i) => (Message: m, Index: i)).FirstOrDefault(e => e.Message.Line.WebKey == key) is { Message: { } moved } at)
+        if (key > 0 && _queue.Snapshot().FirstOrDefault(m => m.Line.WebKey == key) is { } moved)
         {
-            return WebRemoveQueued(new WebQueueRemoveRequest(at.Index, moved.Label), remote);
+            return WebRemoveQueued(new WebQueueRemoveRequest(moved.Id), remote);
         }
 
         string? text = null;
+        long? epoch = null;
         IReadOnlyList<WebHeldAttachment>? attachments = null;
         if (_webUi.TryRemoveLine(key, out var waiting))
         {
             text = waiting.Text;
             attachments = waiting.Attachments;
+            epoch = waiting.Epoch;
         }
         else if (key > 0 && _pendingLines.FirstOrDefault(l => l.FromWeb && !l.Chord && l.WebKey == key) is { } pended
             && _claimedWebKeys.TryAdd(key, true))
@@ -130,6 +132,7 @@ internal sealed partial class ChatScreen
             Interlocked.Increment(ref _pendingVersion);
             text = pended.Draft;
             attachments = pended.WebAttachments;
+            epoch = pended.WebEpoch;
         }
 
         if (text is null)
@@ -137,7 +140,7 @@ internal sealed partial class ChatScreen
             return new WebReply(WebOutcome.Conflict, WebUiText.LineGone);
         }
 
-        _webUi.TakenBack(text, attachments);   // its chips back to its own page (2026-11-16, #39), whichever page took it back
+        _webUi.TakenBack(text, attachments, epoch);   // its chips back to its own page (2026-11-16, #39), whichever page took it back
         DiagnosticLog.Info(WebUiCategory, WebUiText.PageLineRemovedLogLine(remote));
         _webUi.FlashPc(WebUiText.PageLineRemovedFlash);
         _webUi.PublishState();

@@ -136,11 +136,12 @@ public sealed partial class WebUiSession
     }
 
     /// <summary>
-    /// Every upload let go (a profile switch, a pull, a reset): the epoch bumped, so one still arriving is dropped with a 409, and every page's
-    /// chip row emptied.
+    /// Every upload let go (a profile switch, a pull, a reset, a private conversation's end): the epoch bumped, so one still arriving is dropped with a
+    /// 409, and every page's chip row emptied. The texts kept for a page that is away go too (2026-12-26, the last-10 review's #16).
     /// </summary>
     public void ForgetAttachments()
     {
+        ForgetDrafts();
         bool had;
         lock (_linesGate)
         {

@@ -237,7 +237,7 @@ internal sealed partial class ChatScreen
         bool toBin = _effective().FileDeletesToRecycleBin && _recycleBin is not null;
         string question = UndoText.ConflictQuestion(asked.Count);
         string caption = UndoText.ConflictCaption(plan.Conflicts, _files.Root, toBin);
-        var page = new MenuPage(question, UndoText.ConflictRows, UndoText.ConflictKeys) { Hotkeys = UndoText.ConflictHotkeys, Caption = caption, CaptionGrows = true };
+        var page = new MenuPage(question, UndoText.ConflictRows, UndoText.ConflictKeys) { Hotkeys = UndoText.ConflictHotkeys, Caption = caption, CaptionGrows = true, Question = true };
         if (FromWebNow)
         {
             var spec = new WebAskSpec("confirm", question, Choices(UndoText.ConflictChoices, UndoText.ConflictRows),

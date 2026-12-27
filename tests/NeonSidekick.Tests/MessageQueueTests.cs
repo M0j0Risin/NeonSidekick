@@ -25,7 +25,7 @@ public class MessageQueueTests
         Assert.Equal(new[] { "one", "two" }, Labels(queue));
 
         Assert.True(queue.TryDequeue(out var first));
-        Assert.Same(one, first);
+        Assert.Same(one.Line, first.Line);
         Assert.Equal("one", first.Line.Text);   // the line rides along
         Assert.True(queue.TryDequeue(out var second));
         Assert.Equal("two", second.Label);
@@ -34,18 +34,56 @@ public class MessageQueueTests
     }
 
     [Fact]
-    public void Remove_TakesTheRow_OnlyWhileItStillReadsTheLabel()
+    public void Remove_TakesTheMessageItNames_WhateverMovedOrReadsAlike()
+    {
+        // The last-10 review of 2026-12-26 (#89): photos sent without a word share a label, so a ✕ on an older view took another one out.
+        var queue = new MessageQueue();
+        queue.Enqueue(Line("[🖼️ #1]"));
+        queue.Enqueue(Line("[🖼️ #1]"));
+        queue.Enqueue(Line("three"));
+        long second = queue.Snapshot()[1].Id;
+        long third = queue.Snapshot()[2].Id;
+        Assert.True(queue.TryDequeue(out _));
+
+        Assert.True(queue.Remove(second, out var removed));
+        Assert.Equal("[🖼️ #1]", removed.Label);
+        Assert.False(queue.Remove(second, out _));     // gone already, though a row stands in its place
+        Assert.False(queue.Remove(0, out _));
+        Assert.Equal(new[] { "three" }, Labels(queue));
+        Assert.Equal(third, queue.Snapshot()[0].Id);
+    }
+
+    [Fact]
+    public void TryTakeAfter_LeavesTheOnesBefore_AndStopsWhenTold()
+    {
+        // The same review (#2, #20): what a bot chat takes under Queue mode manual.
+        var queue = new MessageQueue();
+        queue.Enqueue(Line("before"));
+        long mark = queue.Added;
+        Assert.False(queue.TryTakeAfter(mark, _ => false, out _));
+        queue.Enqueue(Line("since"));
+        queue.Enqueue(Line("stop here"));
+        queue.Enqueue(Line("behind"));
+
+        Assert.True(queue.TryTakeAfter(mark, m => m.Label == "stop here", out var taken));
+        Assert.Equal("since", taken.Label);
+        Assert.False(queue.TryTakeAfter(mark, m => m.Label == "stop here", out _));
+        Assert.Equal(new[] { "before", "stop here", "behind" }, Labels(queue));
+    }
+
+    [Fact]
+    public void Clear_HandsTheMessagesBack_TheNewestFirst_OrNotAtAll()
     {
         var queue = new MessageQueue();
+        List<(string, bool)> back = [];
+        queue.GivenUp = (line, attachments) => back.Add((line.Text, attachments));
         queue.Enqueue(Line("one"));
         queue.Enqueue(Line("two"));
-        queue.Enqueue(Line("three"));
+        queue.Clear(giveBack: false);
+        queue.Enqueue(Line("private"));
+        queue.Clear(giveBack: null);
 
-        Assert.False(queue.Remove(1, "one"));          // a stale snapshot: the row moved on
-        Assert.False(queue.Remove(3, "three"));        // past the end
-        Assert.False(queue.Remove(-1, "one"));
-        Assert.True(queue.Remove(1, "two"));
-        Assert.Equal(new[] { "one", "three" }, Labels(queue));
+        Assert.Equal([("two", false), ("one", false)], back);
     }
 
     [Fact]
@@ -93,7 +131,7 @@ public class MessageQueueTests
             queue.Enqueue(Line("two"));
             queue.Enqueue(Line("three"));
             queue.TryDequeue(out _);
-            queue.Remove(1, "three");
+            queue.Remove(queue.Snapshot()[1].Id, out _);
             queue.Clear();
             queue.Clear();   // empty: nothing said
         }

@@ -192,6 +192,7 @@ public class ReasoningChoicesTests
         Assert.Null(TokenizedEfforts.Efforts(Said(1, 5), Said(1), null, Said(1, 5), [Said(1, 3), silent, Said(1, 4), Said(1, 5)]));   // one unanswered
         Assert.Null(TokenizedEfforts.Efforts(Said(1), Said(1), null, silent, [Said(1, 3), Said(1, 4), Said(1, 5), Said(1, 6)]));      // whether the switch is needed (2026-12-26)
         Assert.Null(TokenizedEfforts.Efforts(Said(1), Said(1), null, Said(1, 9), [Said(1), Said(1), Said(1), Said(1)]));              // every level still off, the switch beside it
+        Assert.Null(TokenizedEfforts.Efforts(Said(1), Said(1), null, Said(1), [Said(1), Said(1), Said(1), Refused]));               // one refused beside them says no more (the last-10 review's #96)
     }
 
     /// <summary>Thinking that can't be switched off (2026-12-26, the review's #7): off renders as on and as a level do, so none is that level in the picker and on the wire.</summary>

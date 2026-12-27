@@ -214,8 +214,8 @@ public sealed partial class WebUiPageTests
     }
 
     /// <summary>
-    /// The feed's reset (a new conversation, a reconnect) leaves the Memory tab alone: an open editor keeps its typed text (2026-12-26, the tabs in
-    /// one sheet, where Sessions, Files and Queue do re-read on it).
+    /// The feed's reset (a new conversation, a reconnect) reads the Memory tab again too (2026-12-26, the last-10 review's #21: another profile's
+    /// memories stayed) and leaves an open editor its typed text.
     /// </summary>
     [WindowsFact]
     public async Task TheFeedsReset_LeavesAnOpenMemoryEditor_AndItsText()
@@ -231,14 +231,11 @@ public sealed partial class WebUiPageTests
         await page.WaitAsync(Rows + ".length === 1", "the memory");
         await page.EvalAsync("document.querySelector('.memory-row .prompt-text').click()");
         await page.EvalAsync("document.querySelector('.memory-edit-text').value = 'half typed'");
-        await page.EvalAsync("window.__reads = 0; (() => { const real = Neon.get; Neon.get = (p, e) => { if (p === '/api/memory') window.__reads++; return real(p, e); }; })()");
         await page.EvalAsync("reset()");
         Publish("state", Json(State(busy: true) with { QueueTag = "moved" }));
         await page.WaitAsync("state.busy === true", "a state with a moved tag");
         await Task.Delay(300);
         Assert.Equal("half typed", await page.TextAsync("document.querySelector('.memory-edit-text').value"));
-        Assert.Equal(0, (await page.EvalAsync("window.__reads")).GetInt32());
-
         // Esc with focus elsewhere in the sheet: the editor first, then the sheet.
         await KeyAsync(page, "Escape", "document.body");
         Assert.True((await page.EvalAsync("document.querySelector('.memory-edit-text') === null && " + ManageShown)).GetBoolean());

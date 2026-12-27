@@ -52,7 +52,7 @@ public sealed partial class WebUiPageTests
         await OpenQueueAsync(page);
         Assert.Equal("📱 from here|typed there", await page.TextAsync("[...document.querySelectorAll('#manage-list .manage-text')].map(t => t.textContent).join('|')"));
         await page.EvalAsync(QueueRemoves + "[0].click(); " + QueueRemoves + "[0].click()");
-        await UntilAsync(() => _backend.QueueActions.Contains("remove 0 from here"), "its remove");
+        await UntilAsync(() => _backend.QueueActions.Contains("remove 0"), "its remove");
     }
 
     [WindowsFact]
@@ -84,7 +84,7 @@ public sealed partial class WebUiPageTests
         await UntilAsync(() => _backend.QueueActions.Contains("remove key 4"), "the page line's remove");
 
         await page.EvalAsync(QueueRemoves + "[0].click(); " + QueueRemoves + "[0].click()");
-        await UntilAsync(() => _backend.QueueActions.Contains("remove 0 at the pc"), "the PC line's remove");
+        await UntilAsync(() => _backend.QueueActions.Contains("remove 0"), "the PC line's remove");
 
         // On to Prompts: the bar's action back.
         await ClickTabAsync(page, "prompts");
@@ -472,7 +472,7 @@ public sealed partial class WebUiPageTests
         _backend.QueueView = new WebQueueView([], [new WebQueueLine(4, "from the phone", false), new WebQueueLine(5, App.BotChat.ResumeLine, true)],
             "automatic", "empty", false, false, QueueMode.Names, QueueCancelMode.Names);
         await page.EvalAsync(QueueRemoves + "[0].focus(); " + QueueRemoves + "[0].click(); " + QueueRemoves + "[0].click()");
-        await UntilAsync(() => _backend.QueueActions.Contains("remove 0 at the pc"), "the PC line's remove");
+        await UntilAsync(() => _backend.QueueActions.Contains("remove 0"), "the PC line's remove");
         await page.WaitAsync("[...document.querySelectorAll('#manage-list .manage-text')].length === 2 && document.activeElement.classList.contains('manage-remove')", "focus on the ✕ left");
 
         await page.EvalAsync(ModeGroup + ".querySelector('[data-name=\"automatic\"]').focus({ preventScroll: true })");

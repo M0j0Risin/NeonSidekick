@@ -249,7 +249,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task<int?> ProjectInitAskAsync(string title, string caption, IReadOnlyList<string> rows, IReadOnlyList<string> ids, int cursor, CancellationToken cancellationToken)
     {
-        var page = new MenuPage(title, rows.Select(Markup.Escape).ToList(), ProjectInitText.QuestionKeys) { Caption = caption, CaptionGrows = true };
+        var page = new MenuPage(title, rows.Select(Markup.Escape).ToList(), ProjectInitText.QuestionKeys) { Caption = caption, CaptionGrows = true, Question = true };
         var spec = new WebAskSpec("confirm", title, ids.Zip(rows, (id, row) => new WebChoice(id, row)).ToList(), Body: caption);
         var outcome = await RaceAsync<int?>(spec, async token =>
         {

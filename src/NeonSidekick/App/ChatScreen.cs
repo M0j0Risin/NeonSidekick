@@ -4562,12 +4562,9 @@ internal sealed partial class ChatScreen
             case QueueCancel.Hold:
                 _queue.Held = true;
                 // The page's lines that waited behind the reply are held with the PC's (2026-10-17); one it sends from now on goes at once.
-                // Not under Queue mode manual (2026-12-26): they join the queue at the idle line and wait there for a send, whatever the hold.
-                if (QueueModeNow() != Queueing.Manual)
-                {
-                    _webUi.HoldForCancel();
-                }
-
+                // Under Queue mode manual (2026-12-26) a message joins the queue at the idle line and waits there for a send, whatever the hold; only
+                // what would go at once is held, a command, a spoken message or a button's line (later that day, the last-10 review's #1).
+                _webUi.HoldForCancel(QueueModeNow() == Queueing.Manual ? line => !PageLineJoinsQueue(line, line.Attachments is { Count: > 0 }) : null);
                 break;
             case QueueCancel.Empty:
                 DropQueue(sent: false);
@@ -4612,18 +4609,24 @@ internal sealed partial class ChatScreen
     /// </summary>
     private bool TakeIntoQueue(SubmittedLine line, bool fromDraft)
     {
-        string label = line.Label.Trim();
-        // /prompts save with a pasted block (2026-10-13, the user's pick) is the one line holding a paste read as a command, not queued.
-        if (QueueModeNow() != Queueing.Manual || label.Length == 0
-            || (!fromDraft && line.CommandText is { } command && ParseLine(command).Command != SlashCommand.None)
-            || (!fromDraft && PromptsCommand.SavesPaste(line)))
+        if (!JoinsQueue(line, fromDraft))
         {
             return false;
         }
 
-        _queue.Enqueue(new QueuedMessage(label, line));
+        // A draft's stays a message when its turn comes (2026-12-26, the last-10 review's #19): one holding "/clear" cleared the conversation.
+        _queue.Enqueue(new QueuedMessage(line.Label.Trim(), fromDraft ? line with { AsText = true } : line));
         return true;
     }
+
+    /// <summary><see cref="TakeIntoQueue"/>'s rule alone. Any thread.</summary>
+    private bool JoinsQueue(SubmittedLine line, bool fromDraft) =>
+        QueueModeNow() == Queueing.Manual && line.Label.Trim().Length > 0
+        // /prompts save with a pasted block (2026-10-13, the user's pick) is the one line holding a paste read as a command, not queued.
+        && (fromDraft || (!(line.CommandText is { } command && ParseLine(command).Command != SlashCommand.None) && !PromptsCommand.SavesPaste(line)));
+
+    /// <summary>The same for a page's line: a button's and a spoken message go at once, as at the PC.</summary>
+    private bool WebJoinsQueue(SubmittedLine line) => !line.Chord && !line.Spoken && JoinsQueue(line, fromDraft: line.AsText);
 
     /// <summary><c>Queue cancel mode hold applied after a cancelled reply (2 waiting)</c> — only with something queued. Pinned.</summary>
     public static string QueueCancelLogLine(QueueCancel mode, int waiting) =>
@@ -4654,20 +4657,34 @@ internal sealed partial class ChatScreen
     /// </summary>
     private bool DropQueue(bool web = true, bool giveBack = true, bool sent = true)
     {
-        // The Web UI's waiting messages go with the PC's (2026-10-14), back to the page's draft — but not for /queue clear, which empties
-        // the queue its pane shows (web: false). Without giveBack (a profile switch, 2026-11-16, #39) the phone's attachments are let go.
-        int dropped = _queue.Clear(keepHold: !web, giveBack) + (sent ? DropSentQueueLines(giveBack) : 0) + (web ? _webUi.DropLines(giveBack) + DropPendingWebLines(giveBack, sent) : 0);
+        int dropped = DropWaiting(web, giveBack, sent);
         if (dropped > 0)
         {
             _transcript.Notice(QueueDroppedNotice(dropped));
         }
 
+        return dropped > 0;
+    }
+
+    /// <summary>
+    /// <see cref="DropQueue"/>'s work, its notice the caller's; how many went. The Web UI's waiting messages go with the PC's (2026-10-14), back to
+    /// the page's draft — but not for <c>/queue clear</c>, which empties the queue its pane shows (<paramref name="web"/> false). Without
+    /// <paramref name="giveBack"/> (a profile switch, 2026-11-16, #39) the phone's attachments are let go; null (a private conversation's end,
+    /// 2026-12-26) hands nothing back. The newest first across the four (the last-10 review's #7): what waited behind the reply, the PC's queue,
+    /// what was left for the idle line, a page putting each text above the last.
+    /// </summary>
+    private int DropWaiting(bool web, bool? giveBack, bool sent)
+    {
+        int dropped = web ? _webUi.DropLines(giveBack) : 0;
+        dropped += _queue.Clear(keepHold: !web, giveBack);
+        dropped += web ? DropPendingWebLines(giveBack, sent) : 0;
+        dropped += sent ? DropSentQueueLines(giveBack) : 0;
         if (web)
         {
             Interlocked.Exchange(ref _webChordInFlight, 0);   // a page's chord (👥 or a resume) waiting went with the rest (2026-11-14)
         }
 
-        return dropped > 0;
+        return dropped;
     }
 
     /// <summary>The <c>/queue</c> grammar's action alone (<see cref="ParseQueueCommand"/>).</summary>
@@ -14788,7 +14805,7 @@ internal sealed partial class ChatScreen
                     // Under Queue mode manual a message joins the queue as the PC's typed one does (2026-12-26, the user's report: it went at once,
                     // a rule from before the page had its Queue tab and Send now), its uploads saved already; a command, a button's line and a
                     // spoken message go, as at the PC.
-                    if (!webLine.Chord && !webLine.Spoken && TakeIntoQueue(webLine, fromDraft: webLine.AsText))
+                    if (WebJoinsQueue(webLine) && TakeIntoQueue(webLine, fromDraft: webLine.AsText))
                     {
                         _webUi.PublishState();
                         continue;
@@ -14826,6 +14843,7 @@ internal sealed partial class ChatScreen
                     _sentFromWebPage = send.WebPage is { } linePage ? new WebPageRef(linePage, send.Speak) : null;
                     _sentWebProfile = send.WebProfile;
                     _sentWebAttachments = send.WebAttachments;
+                    _sentWebEpoch = send.WebEpoch;
                 }
                 else if (replay is null && Volatile.Read(ref _webUiPaneBack) is not null)
                 {
@@ -15411,14 +15429,29 @@ internal sealed partial class ChatScreen
                 emptyDelete: DeleteSplash,
                 emptyEnter: OpenStripPicture,
                 // The chat line's own editor (2026-09-25): its draft lives on under the replies. A /draft replay reads on
-                // a fresh one, so what was typed under the editor's wait stays on the row, unsent.
-                editor: replay is null ? _input.Chat : null,
+                // a fresh one, so what was typed under the editor's wait stays on the row, unsent. An attach's reads on the chat line's (2026-12-26,
+                // the last-10 review's #18): only a draft's replay ends in Enter, so a picture on a fresh one, and what was typed after it, went with
+                // whatever else ended the read.
+                editor: fromDraft ? null : _input.Chat,
                 shortcuts: true,
                 // STT destination draft (2026-10-02): the key listens over a draft too, unless it is one the editor moves with.
                 pushToTalkOverDraft: SpokenToDraft() && SttDestinationMode.PushToTalkOverDraft(_voice.PushToTalk),
                 emptySpace: replay is null ? () => ToggleReading(StopTailFirst) : null,
                 // Queue mode manual (2026-10-09, the user's ask): a typed message joins the queue at the Enter, never committed.
-                take: line => TakeIntoQueue(line, fromDraft),
+                take: line =>
+                {
+                    if (!TakeIntoQueue(line, fromDraft))
+                    {
+                        return false;
+                    }
+
+                    if (fromDraft)
+                    {
+                        VoiceSession.SafeCancel(alert);   // the draft is in: what is typed next is the chat line's own, never a draft too (2026-12-26, seen fixing the last-10 review's #19)
+                    }
+
+                    return true;
+                },
                 // A MIDI button's action the line can't do itself (2026-12-26).
                 button: action => LineButton(action, StopTailFirst)).ConfigureAwait(false);
         }
@@ -19276,9 +19309,10 @@ internal sealed partial class ChatScreen
         }
         _session.History.Clear();
         // The phone's uploads are the old profile's (2026-11-16, #39): the dropped lines' text goes back, their attachments and the held ones let go,
-        // and an upload still arriving is refused (the session's epoch), never held under the new profile.
-        DropQueue(giveBack: false);
+        // and an upload still arriving is refused (the session's epoch), never held under the new profile. The epoch first (2026-12-26, the last-10
+        // review's #16): with no page connected the old profile's text isn't kept for the new one's.
         _webUi.ForgetAttachments();
+        DropQueue(giveBack: false);
         _lastTrace = null;
         _learnTrace = null;
         _session.Usage.ResetConversation();
@@ -19916,6 +19950,7 @@ internal sealed partial class ChatScreen
             return false;
         }
 
+        _botQueueMark = _queue.Added;   // before the cast, the links and the models, which take a while
         string starter = _settings.ProfileName;
         var (resume, resumeLine) = BotChat.ParseResume(args);
         // The limits (2026-12-05, feature idea #38's first part): --turns and --minutes lead the line, or follow --resume; the rest is as ever.
@@ -20150,10 +20185,14 @@ internal sealed partial class ChatScreen
                 }
 
                 // The user asked to talk (2026-10-02: the push-to-talk key, or the wake phrase with TTS off): the listen before the
-                // next bot, whose turn answers it; then the wake phrase armed again where it may be.
-                if (_botTalk && await BotListenAsync(lines, cancellationToken).ConfigureAwait(false))
+                // next bot, whose turn answers it; then the wake phrase armed again where it may be. Asked again while it listened, or as a held button
+                // was let go (2026-12-26, the last-10 review's #5 and #101): listened to before that bot too.
+                while (_botTalk)
                 {
-                    return true;
+                    if (await BotListenAsync(lines, cancellationToken).ConfigureAwait(false))
+                    {
+                        return true;
+                    }
                 }
 
                 // A phone's 🎤 (2026-11-13, Design 2b): the chat waits, under the reply watch, until that listen ends and its line is queued.
@@ -20453,8 +20492,11 @@ internal sealed partial class ChatScreen
         {
             Volatile.Write(ref _botLadder, null);
             DisarmBotWake();
-            _botTalk = false;
-            _botTalkReleased = default;
+            lock (_botTalkGate)
+            {
+                _botTalk = false;
+                _botTalkReleased = default;
+            }
             _botChatRunning = false;
             _botChatPage = null;
             Interlocked.Exchange(ref _botPhoneHold, null)?.TrySetResult();
@@ -21259,6 +21301,9 @@ internal sealed partial class ChatScreen
         return ended;
     }
 
+    /// <summary>The last message queued as <c>/botchat</c> began (<see cref="MessageQueue.Added"/>), for <see cref="TakeInterjections"/>.</summary>
+    private long _botQueueMark;
+
     /// <summary>
     /// The lines queued under a <c>/botchat</c> reply or its speech: each echoed as the user's row and added to the chat, in order.
     ///
@@ -21271,9 +21316,14 @@ internal sealed partial class ChatScreen
     private bool TakeInterjections(List<BotChatLine> lines)
     {
         bool joined = false;
-        while (!_queue.Held && _queue.TryDequeue(out var queued))
+        // Under Queue mode manual only what was queued since the chat began (2026-12-26, the last-10 review's #20): a message waiting for its ➤ send is
+        // for the model, not the bots. A page's with a picture or a PDF stops the take here too, and the page's lines behind it wait (its #2).
+        long after = QueueModeNow() == Queueing.Manual ? _botQueueMark : 0;
+        bool attached = false;
+        while (!_queue.Held && _queue.TryTakeAfter(after, m => attached = m.Line.WebAttachments is { Count: > 0 }, out var queued))
         {
-            if (queued.Line.CommandText is { } command && ParseLine(command).Command != SlashCommand.None)
+            // One sent as a message is never a command, whatever it reads (its #17), as a page's line below.
+            if (!queued.Line.AsText && queued.Line.CommandText is { } command && ParseLine(command).Command != SlashCommand.None)
             {
                 Pend(queued.Line);
                 continue;
@@ -21289,7 +21339,7 @@ internal sealed partial class ChatScreen
         // phone picture or PDF stops the take (2026-11-16, the review's #24, #23 and #126): an interjection carries no pictures, so it stays in the
         // session's queue, counted, unsaved and in order, for the idle line, and the page's later lines wait behind it — the bots never answer a
         // follow-up to a picture they haven't seen. (A command set aside below lets the later lines through, the 2026-09-28 rule.)
-        while (!_webUi.NextLineHasAttachments && TakeWebLine() is { } web)
+        while (!attached && !_webUi.NextLineHasAttachments && TakeWebLine() is { } web)
         {
             if (!web.AsText && web.CommandText is { } webCommand && ParseLine(webCommand).Command != SlashCommand.None)
             {
@@ -21863,14 +21913,26 @@ internal sealed partial class ChatScreen
         var key = _voice.PushToTalk;
         _queuedClicks.Reset();
         bool renewed = RenewPaneClose(cancellationToken);
-        var watcher = _keys.WatchAsync(discard, stop.Token, k => k.Key == key || k.Key == ConsoleKey.Enter, finish, spend: SpendScroll, onClick: _pane.Enabled ? HintClickLine : null, editor: LiveEditor);
+        // The recording over, by a key, a release, a silence or the longest a listen may be (2026-12-26, the last-10 review's #101): a talk pressed now
+        // can't be heard, so it is the screen's, which says so, or in a botchat listens next.
+        bool recorded = false;
+        var watcher = _keys.WatchAsync(discard, stop.Token, k => k.Key == key || k.Key == ConsoleKey.Enter, finish, spend: SpendScroll, onClick: _pane.Enabled ? HintClickLine : null, editor: LiveEditor,
+            acceptOver: () => Volatile.Read(ref recorded) || finish.IsCancellationRequested);
 
         ListenResult? result = null;
         try
         {
             result = await _transcript.WithSpinnerAsync(
                 label,
-                setLabel => _voice.ListenAsync(finish.Token, setLabel, discard.Token, seed, options)).ConfigureAwait(false);
+                setLabel => _voice.ListenAsync(finish.Token, phase =>
+                {
+                    if (phase == VoicePipeline.TranscribingLabel)
+                    {
+                        Volatile.Write(ref recorded, true);
+                    }
+
+                    setLabel(phase);
+                }, discard.Token, seed, options)).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (discard.IsCancellationRequested)
         {

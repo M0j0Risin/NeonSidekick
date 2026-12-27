@@ -1766,7 +1766,7 @@ internal sealed partial class SkillsMenu
             rows.AddRange(removed.Select(r => SkillsText.TrustRemovedRow(r, width)));
             string caption = held is null ? SkillsText.TrustCaption(label)
                 : SkillsText.TrustChangedCaption(label, entries.Count(e => e.Mark == SkillsText.NewMark), entries.Count(e => e.Mark is SkillsText.ChangedMark or SkillsText.FilesChangedMark), removed.Count);
-            var page = new MenuPage(SkillsText.TrustTitle, rows, SkillsText.TrustKeys) { Caption = caption, CaptionGrows = true, Headings = headings };
+            var page = new MenuPage(SkillsText.TrustTitle, rows, SkillsText.TrustKeys) { Caption = caption, CaptionGrows = true, Headings = headings, Question = true };
             // On the first view, so a reflex Enter views and never trusts; on cancel with nothing to view.
             int cursor = entries.Count > 0 ? first : 1;
             while (true)

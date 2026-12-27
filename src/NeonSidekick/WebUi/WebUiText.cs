@@ -1418,10 +1418,14 @@ public static class WebUiText
         PlaceFilter: "Filter the places",
         ForgetPlace: Shopping.ShoppingText.ForgetPlaceRow,
         ForgetPlaceArmed: "Tap again to forget where it is",
-        PlaceFailed: PlacesNotRead);
+        PlaceFailed: PlacesNotRead,
+        PastFailed: PastNotRead);
 
     /// <summary>The ⌖ place sheet's read failed (2026-11-07, the code review: the sheet stayed empty and said nothing). Close it and try again.</summary>
     public const string PlacesNotRead = "Couldn't read the places. Close this and try again.";
+
+    /// <summary>The 🕘 past items' read failed (2026-12-26, the last-10 review's #72: that sheet stayed blank too).</summary>
+    public const string PastNotRead = "Couldn't read the past items. Close this and try again.";
 
     /// <summary>A button word with its runs of spaces made one.</summary>
     internal static string Collapsed(string text) => string.Join(' ', text.Split(' ', StringSplitOptions.RemoveEmptyEntries));

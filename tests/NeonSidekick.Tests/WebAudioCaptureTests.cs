@@ -115,6 +115,32 @@ public sealed class WebAudioCaptureTests
         Assert.Equal(1, stalls);
     }
 
+    /// <summary>The last-10 review of 2026-12-26 (#85): a stall its owner couldn't act on (the page away) is judged again, by itself or after the next chunk.</summary>
+    [Fact]
+    public void AStallThatWasNotTheEnd_IsRaisedAgain_NeverAfterTheStop()
+    {
+        var time = new ManualTimeProvider();
+        using var capture = new WebAudioCapture(time);
+        int stalls = 0;
+        capture.Stalled += () => { stalls++; capture.StallAgain(); };
+        capture.Start();
+        capture.Deliver(0, Pcm(1600));
+
+        time.Advance(TimeSpan.FromSeconds(3));
+        Assert.Equal(1, stalls);
+        time.Advance(TimeSpan.FromSeconds(2));
+        capture.Deliver(1, Pcm(1600));
+        time.Advance(TimeSpan.FromSeconds(2));
+        Assert.Equal(1, stalls);
+        time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(2, stalls);
+
+        capture.Stop();
+        capture.StallAgain();
+        time.Advance(TimeSpan.FromSeconds(10));
+        Assert.Equal(2, stalls);
+    }
+
     [Fact]
     public void TooManyEarlyChunks_AreRefused()
     {

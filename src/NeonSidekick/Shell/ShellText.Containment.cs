@@ -104,7 +104,7 @@ public static partial class ShellText
         (IsolationNetwork.Hosts, true) when internet => IsolatedNetworkClause(IsolationNetwork.Internet, true),
         (IsolationNetwork.Hosts, _) => " It has no network access.",
         (IsolationNetwork.Internet, true) => " It can reach the internet but not a local network Windows marks Private.",   // 2026-12-26 (the review's #15): WSL's and a public Wi-Fi are open
-        (IsolationNetwork.Lan, true) => " It can reach your local network but not the internet.",
+        (IsolationNetwork.Lan, true) => " It can reach a local network Windows marks Private, but not the internet.",   // the mark: the last-10 review's #90
         _ => "",
     };
 

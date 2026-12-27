@@ -26,6 +26,7 @@ public sealed class VaultInitMenu
             Caption = string.Join("\n", caption),
             CaptionGrows = true,
             CaptionKeepLines = true,
+            Question = true,
             Hotkeys = new Dictionary<char, int> { ['w'] = WriteRow, ['v'] = ViewRow, ['c'] = 2 },
         };
     }

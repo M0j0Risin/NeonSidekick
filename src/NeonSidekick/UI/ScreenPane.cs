@@ -874,6 +874,35 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         }
     }
 
+    // How many pages that ask are being read (SuppressPedal).
+    private int _pedalSuppressed;
+
+    /// <summary>Whether a MIDI button's Esc and commands are nobody's in a pane just now: a question is open (<see cref="SuppressPedal"/>), or the chords are off too.</summary>
+    public bool PedalOff => Volatile.Read(ref _pedalSuppressed) > 0 || ChordsOff;
+
+    /// <summary>
+    /// A MIDI button's Esc and commands set aside while the returned scope lasts (2026-12-26, the last-10 review's #12): a question, a tool's or not,
+    /// is never answered by a pedal. The keyboard's chords work on.
+    /// </summary>
+    public IDisposable SuppressPedal()
+    {
+        Interlocked.Increment(ref _pedalSuppressed);
+        return new PedalScope(this);
+    }
+
+    private sealed class PedalScope(ScreenPane pane) : IDisposable
+    {
+        private int _done;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _done, 1) == 0)
+            {
+                Interlocked.Decrement(ref pane._pedalSuppressed);
+            }
+        }
+    }
+
     /// <summary>
     /// A command chord (<see cref="Keys.ShortcutLine"/>) pressed in a pane (2026-10-01, the user's ask: the chords work in a pane
     /// as everywhere else): what a pane reader does with it. True when the reader carries on — the chords are suppressed (a
@@ -907,6 +936,16 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             _dismissChord = line;
             return false;
         }
+    }
+
+    /// <summary>
+    /// <see cref="Chord"/> without its close (2026-12-26): <paramref name="line"/> done in place, true, or left undone where it would dismiss the pane
+    /// or the chords are off. A MIDI button's command over a question, which a close would answer.
+    /// </summary>
+    public bool ChordHere(string line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return !ChordsOff && ChordInPlace?.Invoke(line) == true;
     }
 
     /// <summary>

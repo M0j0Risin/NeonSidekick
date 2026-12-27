@@ -78,7 +78,7 @@ internal sealed class WebAudioCapture : IAudioCapture
 
     public event Action<byte[], int>? DataAvailable;
 
-    /// <summary>3 s with no chunk once one has come. Raised once, from a timer thread.</summary>
+    /// <summary>3 s with no chunk once one has come. Raised once (again only after <see cref="StallAgain"/>), from a timer thread.</summary>
     public event Action? Stalled;
 
     /// <summary>
@@ -203,6 +203,22 @@ internal sealed class WebAudioCapture : IAudioCapture
             var slice = new byte[count];
             Buffer.BlockCopy(pcm, offset, slice, 0, count);
             handler(slice, count);
+        }
+    }
+
+    /// <summary>
+    /// The stall just raised was not the end (2026-12-26, the last-10 review's #85: the page's stream was down): judged again, 3 s from now or from the
+    /// next chunk. Nothing after the stop.
+    /// </summary>
+    public void StallAgain()
+    {
+        lock (_gate)
+        {
+            if (_started && !_stopped)
+            {
+                _stallRaised = false;
+                ArmStall();
+            }
         }
     }
 

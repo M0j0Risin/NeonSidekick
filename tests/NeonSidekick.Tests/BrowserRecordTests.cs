@@ -331,6 +331,19 @@ public sealed class BrowserRecordTests
     [InlineData("""<div data-csrf-token="s3cret" data-api-key='s3cret'><body data-session-id=s3cret id="x" value="7"><x-app :auth-token="s3cret" accessToken="s3cret" data-client-secret="s3cret" data-otp="s3cret">""")]
     [InlineData("""<a accesskey="s3cret"> accesskey=s3cret""")]   // no shortcut
     [InlineData("""{"html":"\u003cdiv data-csrf-token=\u0022s3cret\u0022\u003e"}""")]
+    // The last-10 review of 2026-12-26: #3 and #102, codes and run-together names in a tag; #76, codes kept to get back in.
+    [InlineData("""<div data-verification-code="s3cret" data-mfaCode="s3cret" data-pin-code="s3cret" data-recovery-codes="s3cret" data-clientSecret="s3cret" data-userPassword="s3cret">""")]
+    [InlineData("""{"recovery_codes":["s3cret","s3cret"],"backupCode":"s3cret","resetPin":"s3cret","confirmation-code":"s3cret","device_code":"s3cret","mfaCodes":["s3cret"]}""")]
+    // #43: a value with an escaped mark inside it, and what stands after it in an address.
+    [InlineData("""{"redirect":"https://app.example/cb?name=O\u0027Brien\u0026code=s3cret","b":"password=ab\u0027s3cret"}""")]
+    [InlineData("""{"a":"https://x.example/cb?code\u003dab\u0027s3cret\u003es3cret\u0026q=1","b":"x\u0026pwd=ab\u003cs3cret\u0026\u0027s3cret c","c":"secret: a\u003es3cret"}""")]
+    [InlineData("""{"a":"{\u0022u\u0022:\u0022https://x.example/?n=O\\u0027B\\u0026token=s3cret\u0022,\u0022l\u0022:\u0022password=a\\u0027s3cret\u0022}"}""")]
+    [InlineData("""{"a":"token\u003dab\u0027cd\u003cinput type\u003d\u0022password\u0022 value\u003d\u0022s3cret\u0022\u003e","b":"password=x\u0027y\u003cinput type=hidden value=s3cret\u003e"}""")]
+    // #63: an equals sign as Gson writes it.
+    [InlineData("""{"url":"https://app.example/cb?code\u003ds3cret\u0026state\u003dxyz","q":"access_token\u003ds3cret","h":"\u003cp data-otp\u003ds3cret\u003e"}""")]
+    // #75: JSON in a tag's attribute.
+    [InlineData("""<div id="app" data-page="{&quot;csrfToken&quot;:&quot;s3cret&quot;,&quot;p&quot;:{&#34;password&#34;:&#x22;a \&quot;s3cret&#x22;}}"></div>""")]
+    [InlineData("""{"html":"<div data-page=\"[{&quot;name&quot;:&quot;csrf&quot;,&quot;value&quot;:&quot;s3cret&quot;}]\">","b":"\u003cp data-x=\u0022{&quot;token&quot;:&quot;s3cret"}""")]
     public void Data_HidesAPagesOwnSecrets(string body) => Assert.DoesNotContain("s3cret", Json(body), StringComparison.Ordinal);
 
     /// <summary>What stays beside them: words that only hold a short name, a JSON field's code, a conference's session, a tag's ordinary value.</summary>
@@ -344,7 +357,25 @@ public sealed class BrowserRecordTests
     // The review's #10: names that only hold a secret's word, and a secret's name with a flag or a count; none is a value the tag's own name makes one.
     [InlineData("""<div onkeydown="go()" wire:key="row-1" data-hotkey="s" data-private="yes" data-bypass="x" data-key="k1" data-author="Ann" data-max-tokens="100" data-page-token="p2" accesskey="n"><a accesskey=n>""")]
     [InlineData("""<div data-has-token="true" data-session-id="42" data-possession-id="p7" keyboard-token-count="3" data-password=false value="7" content="c">""")]
+    // The last-10 review of 2026-12-26 (#3, #75, #76): counts, codes that open nothing, Pinterest's own, and JSON in an attribute with no secret in it.
+    [InlineData("""<div data-count="12" data-postal-code="98101" data-error-code="7" data-zip="98101" data-pin="x" data-pin-do="embedPin" data-token="3" data-secretary="Ann">""")]
+    [InlineData("""{"postal_code":"98101","zip":"98101","codes":[1,2],"areaCode":"206","pins":3,"promoCodes":["A"]}""")]
+    [InlineData("""<div data-page="{&quot;title&quot;:&quot;Cats&quot;,&quot;n&quot;:3}" data-q='&#34;x&#34;'>""")]
     public void Data_KeepsWhatStandsBesideThem(string body) => Assert.Equal(body, ToolRedaction.Data(body));
+
+    /// <summary>
+    /// A password, a code or a pin that is all digits goes from a tag too (the last-10 review's #3); a value with an escaped mark goes whole and nothing
+    /// around it does (#43); JSON in an attribute keeps its shape, and the attribute its quotes (#75).
+    /// </summary>
+    [Theory]
+    [InlineData("""<div data-password="12345678" data-verification-code="483920" data-session-id="42" class="a">""", """<div data-password="HID" data-verification-code="HID" data-session-id="42" class="a">""")]
+    [InlineData("""{"r":"https://app.example/cb?name=O\u0027Brien\u0026code=483\u0027x\u0026page=2","s":"it\u0027s"}""", """{"r":"https://app.example/cb?name=O'Brien\u0026code=HID\u0026page=2","s":"it's"}""")]
+    [InlineData("""{"r":"\u0027https://app.example/cb?code=483\u0027, \u0027next\u0027","s":"\u003ca href=/?key=k\u003e\u003cb\u003ehere"}""", """{"r":"'https://app.example/cb?code=HID', 'next'","s":"<a href=/?key=HID><b>here"}""")]
+    [InlineData("""{"url":"https://app/cb?code\u003dabc\u0026state\u003dxyz"}""", """{"url":"https://app/cb?code=HID\u0026state=xyz"}""")]   // #63: hidden once
+    [InlineData("""<div data-page="{&quot;csrfToken&quot;:&#34;abc&#34;,&quot;n&quot;:3}" id="x">""", """<div data-page="{&quot;csrfToken&quot;:&quot;HID&quot;,&quot;n&quot;:3}" id="x">""")]
+    [InlineData("""{"h":"<p data-x=\"{&quot;token&quot;:&quot;abc\">","y":2}""", """{"h":"<p data-x=\"{&quot;token&quot;:&quot;HID&quot;\">","y":2}""")]
+    public void Data_HidesTheValue_AndNothingBesideIt(string body, string shown) =>
+        Assert.Equal(shown.Replace("HID", ToolRedaction.Placeholder, StringComparison.Ordinal), ToolRedaction.Data(body));
 
     /// <summary>
     /// JSON up to four strings deep, whatever its texts hold (2026-12-25, the review's #12): the secret goes, and the rest reads back as it was at every
@@ -390,7 +421,8 @@ public sealed class BrowserRecordTests
         foreach (string piece in (string[])["\"token\":[\"a\",", "\"token\":\"a\\", "\\\"token\\\":[\\\"a", "https://a?", "[[\"keyx\":[",
             "\"token\":{\"a\":", "\"token\":{a:'", "\\\"token\\\":{\\\"a\\\":", "\"token\":    ", "{\"token\":{\"a\"   ", "\"password\":null,",
             "\\", "\"token\":{\\", "\"token\":{\\\\\"", "<a ", "<a b=\"", "<input value=\\\"", "<input name=token value=x", "?a", "?a=", "{\"name\":\"token\",\"value\":", "{\"value\"", "\"value\"{",
-            "\\u003ca ", "\\u003cinput value=\\u0022", "\\u0022token\\u0022:", "\\\\u0022", "<a data-token=", "<a data-csrf-token=x "])
+            "\\u003ca ", "\\u003cinput value=\\u0022", "\\u0022token\\u0022:", "\\\\u0022", "<a data-token=", "<a data-csrf-token=x ",
+            "&quot;", "&quot;token&quot;:", "&quot;\"", "?a\\u0027b", "password=a\\u0027", "password=", "password\\u003d", "https://a?\\u003c", "?a=\\u003ca", "\\u003ca\\"])
         {
             string body = string.Concat(Enumerable.Repeat(piece, BrowserRecord.MostBody / piece.Length));
             long begun = System.Diagnostics.Stopwatch.GetTimestamp();

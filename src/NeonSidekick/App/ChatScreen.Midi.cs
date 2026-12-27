@@ -170,6 +170,7 @@ internal sealed partial class ChatScreen
                 {
                     // A learn with its command or action named closes with the pane never drawn again (2026-12-26): how it went is said here.
                     var said = parsed.Command is not null || parsed.Action is not null ? _menuPane.Status.ToList() : [];
+                    _menuPane.ClearStatus();   // Close leaves them when a Replace it? closed the pane first (2026-12-26, the last-10 review's #84): the next pane drew them
                     _menuPane.Close();
                     foreach (var (kind, text) in said)
                     {

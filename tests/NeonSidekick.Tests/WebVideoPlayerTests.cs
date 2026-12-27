@@ -148,6 +148,31 @@ public partial class WebVideoPlayerTests
         Assert.NotNull(player.Snapshot);
     }
 
+    /// <summary>The hello says whether a video is open on the tab (2026-12-26, the last-10 review's #77), so a page back after a gap knows what of its own is followed.</summary>
+    [Fact]
+    public void TheHello_SaysWhetherAVideoIsOpen()
+    {
+        var player = Player();
+        var a = Attach(player, Id('a'), Id('1'));
+        Assert.False(a.Attachment.Hello.Open);
+        player.Play(new VideoRequest(Bunny));
+        player.Report(Id('a'), State(1, position: 60), null);
+        a.Attachment.Dispose();
+        _time.Advance(TimeSpan.FromSeconds(2));
+        var back = Attach(player, Id('a'), Id('1'));
+        Assert.True(back.Attachment.Hello.Open);
+
+        back.Attachment.Dispose();
+        _time.Advance(WebVideoPlayer.DetachGrace + TimeSpan.FromSeconds(1));
+        var late = Attach(player, Id('a'), Id('1'));
+        Assert.True(late.Attachment.Hello is { Owner: true, Open: false, Resume.VideoId: Bunny });
+        late.Attachment.Dispose();
+        _time.Advance(WebVideoPlayer.DetachGrace + TimeSpan.FromSeconds(1));
+
+        player.Play(new VideoRequest(Bunny));   // held, no page in view: not open yet
+        Assert.False(Attach(player, Id('b'), Id('2'), visible: false).Attachment.Hello.Open);
+    }
+
     [Fact]
     public void ADetach_GivesNullAfterTheGrace_TheOfferInTheNextHello_AndCloseClearsIt()
     {

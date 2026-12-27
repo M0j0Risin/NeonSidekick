@@ -85,7 +85,7 @@ internal sealed partial class ChatScreen
             IReadOnlyList<string> rows = always is null ? LearnAskRows : [LearnAskRows[0], always, LearnAskRows[1], LearnAskRows[2]];
             while (true)
             {
-                var page = new MenuPage(title, rows, LearnAskKeys) { Caption = caption };
+                var page = new MenuPage(title, rows, LearnAskKeys) { Caption = caption, Question = true };
                 // One visit for the whole ask (2026-10-14, the user's ask): the pane stays open between the question and View, so the details
                 // open over it and give it back at its own height on Esc (ScreenPane.RestoreOverlay).
                 int? picked = (await _menuPane.PickAsync(page, 0, cancellationToken).ConfigureAwait(false))?.Row;

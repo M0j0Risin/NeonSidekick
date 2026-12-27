@@ -41,14 +41,14 @@ public static class SamplingText
     /// <summary>The last row of every tab: the tab's entry removed. Pinned.</summary>
     public const string ClearRowName = "Clear all on this tab";
 
-    /// <summary>The hint of the pane, which edits every row by typing. Pinned.</summary>
-    public const string Keys = "Enter = edit · Space = on/off · blank = server default · ←/→ = tabs · Esc = close";   // ←/→ walk the sub-tabs too since 2026-12-07, as /settings' hint says
+    /// <summary>The hint of the pane, which edits every row by typing. <c>blank = clear</c> since 2026-12-26 (the last-10 review's #45): the server's default is only one of what may fill the row then. Pinned.</summary>
+    public const string Keys = "Enter = edit · Space = on/off · blank = clear · ←/→ = tabs · Esc = close";   // ←/→ walk the sub-tabs too since 2026-12-07, as /settings' hint says
 
     /// <summary>The hint of the <see cref="OthersTabTitle"/> tab (2026-12-26). Pinned.</summary>
     public const string OthersKeys = "Enter = open · Space = on/off · Del = clear · ←/→ = tabs · Esc = close";
 
     /// <summary>The hint of another model's own page (2026-12-26): <see cref="Keys"/>, going back to the list. Pinned.</summary>
-    public const string ModelKeys = "Enter = edit · Space = on/off · blank = server default · ←/→ = tabs · Esc = back";
+    public const string ModelKeys = "Enter = edit · Space = on/off · blank = clear · ←/→ = tabs · Esc = back";
 
     /// <summary>The toggle row of an on tab (2026-11-27, the off switch), above the clear row. Pinned.</summary>
     public const string TurnOffRowName = "Turn this tab off";
@@ -111,6 +111,12 @@ public static class SamplingText
 
     /// <summary>The <see cref="AnyModelTabTitle"/> tab's caption (2026-12-26). Pinned.</summary>
     public const string AnyModelCaption = "Fills in what a model's own tab leaves blank.";
+
+    /// <summary>
+    /// What a page's caption says while <paramref name="variable"/> rules the launch (2026-12-26, the last-10 review's #53): its values lie over every
+    /// entry and turn an off one on, so nothing shown is said to be in use. Pinned.
+    /// </summary>
+    public static string OverriddenCaption(string variable) => $"{variable} is what is sent for this launch; these are the saved values.";
 
     /// <summary>The <see cref="OthersTabTitle"/> tab's caption, whatever the server (2026-12-26). Pinned.</summary>
     public const string OthersCaption = "Saved for other models; each applies when you switch to it.";
@@ -255,12 +261,13 @@ public static class SamplingText
 
     /// <summary>
     /// The card part of another model's caption (2026-12-26): <c>Card: Qwen3.</c>, or <c>Card: Qwen3, off in Settings.</c>; never "in use", nor what the
-    /// connected server takes, which is the current model's. Pinned.
+    /// connected server takes, which is the current model's, unless it is one no card ever goes to (<paramref name="local"/> false: OpenRouter, the
+    /// last-10 review's #8). Pinned.
     /// </summary>
-    public static string OtherCardCaption(SamplingCard card, bool on)
+    public static string OtherCardCaption(SamplingCard card, bool on, bool local = true)
     {
         ArgumentNullException.ThrowIfNull(card);
-        return on ? $"Card: {card.Name}." : $"Card: {card.Name}, off in Settings.";
+        return on && local ? $"Card: {card.Name}." : CardCaption(card, SamplingMode.Thinking, on, local);
     }
 
     /// <summary>The key as a notice names a set (2026-12-07): <c>qwen3-8b (thinking)</c>, or the key alone for Both.</summary>
@@ -355,22 +362,59 @@ public static class SamplingText
     }
 
     /// <summary>
-    /// The extra body row's value: its JSON, or the inherited <c>*</c> one's keys, or <see cref="ServerDefault"/>'s word for none. On a mode
-    /// sub-tab (2026-12-07) Both's comes before <c>*</c>'s, marked <see cref="FromBoth"/>; the bodies merge when sent (<see cref="LlmSampling.Resolve(AppSettingsData, string?, bool)"/>).
+    /// The extra body row's value: every layer that adds a key to what is sent, each with where it comes from, the row's own whole and first
+    /// (2026-12-26, the last-10 review's #65: it stopped at the first layer with a body, though they merge, so a sent <c>seed</c> could stand nowhere).
+    /// In <see cref="LlmSampling.Resolve(AppSettingsData, string?, bool, SamplingMode, bool)"/>'s order, the winner of a key showing it: the mode's set
+    /// (<see cref="FromSet"/>, on Both the mode in force's), Both (<see cref="FromBoth"/>), then <c>*</c>'s set and Both together
+    /// (<see cref="FromAny"/>). <see cref="NoExtra"/> for none.
     /// </summary>
     public static string ExtraValue(LlmSamplingEntry? entry, LlmSamplingEntry? any, bool anyTab, SamplingMode sub = SamplingMode.Both, SamplingMode inForce = SamplingMode.Thinking)
     {
-        // 2026-12-08, review fix #39: on Both the mode set in force is sent too (its keys merged over Both's), so it shows, marked
-        // FromSet, after Both's own or alone; the row no longer reads (none) while a Thinking seed goes out.
-        string? inForceSet = sub == SamplingMode.Both && inForce != SamplingMode.Both && entry?.Set(inForce)?.Extra is { Count: > 0 } set
-            ? ExtraJson(set) + " " + FromSet(inForce)
-            : null;
-        return entry?.Set(sub)?.Extra is { Count: > 0 } own ? ExtraJson(own) + (inForceSet is null ? "" : LlmSampling.DescribeSeparator + inForceSet)
-            : inForceSet is not null ? inForceSet
-            : sub != SamplingMode.Both && entry?.Extra is { Count: > 0 } both ? ExtraJson(both) + " " + FromBoth
-            : !anyTab && (any?.Set(sub == SamplingMode.Both ? inForce : sub)?.Extra is { Count: > 0 } anySet ? anySet : any?.Extra) is { Count: > 0 } inherited ? ExtraJson(inherited) + " " + FromAny
-            : "(none)";
+        var mode = sub == SamplingMode.Both ? inForce : sub;
+        var parts = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var own = entry?.Set(sub)?.Extra;
+        if (own is { Count: > 0 })
+        {
+            parts.Add(ExtraJson(own));   // what the row's edit starts from, a key the mode in force's set wins included
+        }
+
+        if (sub == SamplingMode.Both && mode != SamplingMode.Both)
+        {
+            Add(entry?.Set(mode)?.Extra, FromSet(mode));   // 2026-12-08, review fix #39: it goes out too, over Both's
+        }
+
+        seen.UnionWith(own?.Keys ?? Enumerable.Empty<string>());
+        if (sub != SamplingMode.Both)
+        {
+            Add(entry?.Extra, FromBoth);
+        }
+
+        if (!anyTab)
+        {
+            var lent = new Dictionary<string, JsonElement>(any?.Set(mode)?.Extra ?? [], StringComparer.Ordinal);
+            foreach (var (name, value) in any?.Extra ?? [])
+            {
+                lent.TryAdd(name, value);
+            }
+
+            Add(lent, FromAny);
+        }
+
+        return parts.Count == 0 ? NoExtra : string.Join(LlmSampling.DescribeSeparator, parts);
+
+        void Add(Dictionary<string, JsonElement>? extra, string from)
+        {
+            var added = (extra ?? []).Where(p => seen.Add(p.Key)).ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+            if (added.Count > 0)
+            {
+                parts.Add(ExtraJson(added) + " " + from);
+            }
+        }
     }
+
+    /// <summary>The extra body row with nothing in any layer. Pinned.</summary>
+    public const string NoExtra = "(none)";
 
     /// <summary>
     /// The <c>Common › Sampling</c> settings row: the keys that have an entry (<see cref="AnyModelTabTitle"/> first, for <c>*</c>), an off one marked <see cref="OffMark"/>
@@ -391,8 +435,12 @@ public static class SamplingText
     /// <summary>The status line after a save: <c>🖥️ Sampling for qwen3-8b: temperature 0.6</c>. Pinned.</summary>
     public static string SavedNotice(string key, string name, string value) => $"{NoticeGlyphs.Llm}Sampling for {KeyName(key)}: {name} {value}";
 
-    /// <summary>The status line after a field is cleared. Pinned.</summary>
-    public static string ClearedNotice(string key, string name) => $"{NoticeGlyphs.Llm}Sampling for {KeyName(key)}: {name} back to the server's default";
+    /// <summary>
+    /// The status line after a field is cleared: what its row shows now (<paramref name="now"/>), <c>temperature cleared, now 0.7 (from Any model)</c>,
+    /// the server's default only when nothing else fills it (2026-12-26, the last-10 review's #45); null, plainly cleared. Pinned.
+    /// </summary>
+    public static string ClearedNotice(string key, string name, string? now) =>
+        $"{NoticeGlyphs.Llm}Sampling for {KeyName(key)}: {name} " + (now is null ? "cleared" : now is ServerDefault or NoExtra ? "back to the server's default" : "cleared, now " + now);
 
     /// <summary>The status line after a whole tab is cleared. Pinned.</summary>
     public static string ClearedAllNotice(string key) => $"{NoticeGlyphs.Llm}Sampling for {KeyName(key)}: every override cleared";
@@ -438,6 +486,6 @@ public static class SamplingText
     /// <summary>The note beside <see cref="ClearWord"/> in the completion.</summary>
     public const string ClearCompletionNote = "every override of the connected model";
 
-    /// <summary>The note beside <c>&lt;field&gt; clear</c> and <c>extra clear</c> in the completion (2026-10-27): the server's default again.</summary>
-    public const string ClearFieldCompletionNote = "take this override off: the server's default again";
+    /// <summary>The note beside <c>&lt;field&gt; clear</c> and <c>extra clear</c> in the completion (2026-10-27).</summary>
+    public const string ClearFieldCompletionNote = "take this override off";
 }
