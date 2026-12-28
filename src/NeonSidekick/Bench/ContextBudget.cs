@@ -6,7 +6,8 @@ namespace NeonSidekick.Bench;
 /// haystack comes out a little short rather than over the window and refused. The retrieval tests stay well under the
 /// window (retrieval plateaus long before the rated limit); the saturation test fills it. Since 2026-12-24 (an Inkling build spent 58 tokens a
 /// paragraph, and its saturation prompt overshot a 260,608 window by 28,698) the saturation test takes a paragraph's measured cost when there is one
-/// (<see cref="BenchRunner.MeasureAsync"/>); at the guess or under it, the prompt is the one it always was, so saved runs stay comparable.
+/// (<see cref="BenchRunner.MeasureAsync"/>); at the guess or under it, the prompt is the size it always was, so saved runs stay comparable. Since 2026-12-28 each long prompt also opens with a line of
+/// its own (<see cref="BenchContext.Opening"/>), a dozen tokens the frame's room holds; input speeds saved before it may read higher, the cache's.
 /// </summary>
 public static class ContextBudget
 {

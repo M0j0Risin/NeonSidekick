@@ -153,7 +153,7 @@ internal static class HelpFiles
             new(HelpFileScope.Profile, configs + Skills.ProjectSkillTrust.FileName, "the folders whose project skills you trusted, and the project skills you disabled; left out of the settings zip; one that won't parse is moved to `project-trust.json.bad`", "`/skills`", SettingsField.ProjectSkills),
             new(HelpFileScope.Profile, configs + Skills.ProjectSkillTrust.CopiesFolderName + "/", "a copy of each trusted project skill's SKILL.md, for the diff when it changes; left out of the settings zip", "`/skills`", SettingsField.ProjectSkills),
             new(HelpFileScope.Profile, configs + Viewer.BrowserLinks.FileName, "the Browser window's links", "`/browser`"),
-            new(HelpFileScope.Profile, configs + Emojis.EmojiPrefs.FileName, "the avatar picker's recent picks and last skin tone", "`/avatar`"),
+            new(HelpFileScope.Profile, configs + Emojis.EmojiPrefs.FileName, "the avatar picker's recent picks and last skin tone", "`/avatar user`, `/avatar model`"),
             new(HelpFileScope.Profile, Join(Sessions.SessionStore.FolderName, Sessions.SessionStore.FileName), "the stored sessions and the input line's history", "`/sessions`"),
             // A private conversation's crash record (2026-12-09, Item #5).
             new(HelpFileScope.Profile, App.PrivateRecord.FolderName + "/", "a record of each running private conversation's files, so the next start cleans up after a crash as *Private pictures* says", "`/private`", SettingsField.PrivatePictures),

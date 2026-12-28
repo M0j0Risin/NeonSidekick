@@ -89,7 +89,7 @@ public static class IsolationNetworks
     }
 
     /// <summary>
-    /// The glyph for <paramref name="name"/> (2026-12-04, the user's picks): 🧱 none (a wall, safe; 🚫 first, which already meant the policy off), 🌍 internet, 🏡 lan, 🌉 both (2026-12-09, Item #12, the user's pick of four: the bridge between home and the world, one glyph; 🌍🏡 side by side until then), 📇 hosts (2026-12-24, the user's pick: a list of addresses; 🚦 until then drew thin on the toolbar).
+    /// The glyph for <paramref name="name"/> (2026-12-04, the user's picks): 🧱 none (a wall, safe; 🚫 first, which already meant the policy off), 🌍 internet, 🏡 lan, 🌉 both (2026-12-09, Item #12, the user's pick of four: the bridge between home and the world, one glyph; 🌍🏡 side by side until then), 🛡️ hosts (2026-12-28, the user's pick, as the buttons on its page wear; 📇, a list of addresses, from 2026-12-24, and 🚦 before it, which drew thin on the toolbar).
     /// The picker, its settings row, the doctor's Isolation row and the Shell isolation page wear it. Null for any other word. Pinned.
     /// </summary>
     public static string? Glyph(string? name) => name?.Trim().ToLowerInvariant() switch
@@ -107,7 +107,7 @@ public static class IsolationNetworks
     public const string InternetGlyph = "🌍";
     public const string LanGlyph = "🏡";
     public const string BothGlyph = "🌉";
-    public const string HostsGlyph = "📇";
+    public const string HostsGlyph = "🛡️";
 
     /// <summary>The saved word's glyph, an unknown word read as <c>none</c> (as <see cref="Resolve"/> reads it, without its warning). Pure.</summary>
     public static string GlyphOfSaved(string? saved)

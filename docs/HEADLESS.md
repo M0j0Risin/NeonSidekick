@@ -139,7 +139,7 @@ They need no server unless the row says so.
 | `/print …`, `/pdf …` | [Print](TOOLS.md#printing) or [make a PDF](TOOLS.md#making-pdfs) of a file, a web page (`/pdf`) or the last reply; `/pdf merge\|extract\|delete\|rotate` [edit PDFs](TOOLS.md#editing-pdfs). *Print › Policy* doesn't apply. On a Mac, `/pdf` has only the `browser` engine. |
 | `/settings export [<path>]`, `/settings import [<zip>]` | [Moves settings](COMMANDS.md#moving-settings-to-another-computer) through a zip in Downloads; bare `import` lists the zips there. |
 | `/docx …` | [Makes a Word document](TOOLS.md#writing-office-files) of a Markdown or `.txt` file, or (with a server) of the last reply. |
-| `/bench …` | Runs the [benchmark tests](COMMANDS.md#benchmark-tests), a `[notice]` per test. A run needs a server; the listing doesn't. `/bench forget` deletes without asking. |
+| `/bench …` | Runs the [benchmark tests](COMMANDS.md#benchmark-tests), a `[notice]` per test. A run needs a server; the listing doesn't. `/bench forget` deletes without asking. `/bench missing` lists what it found, then runs it without asking; a model that doesn't load is an error (exit code 4) and the rest still run. |
 | `/shell doctor\|check <line>\|env` | Prints the [shell reports](COMMANDS.md#shell-commands) as `[notice]` lines; `check` says a line that would ask is refused here. The other `/shell` forms are errors that name the variable to start with; `isolation folders`, `doctor --try`, `isolation network`, `isolation hosts` and `police project\|strings\|databases\|admin` need the interactive screen. A Mac's purge and `folders`, and every isolation form on a system without isolation, are `[notice]` lines saying so. |
 | `/commands`, `/commands new\|save <name> [--global]` | Prints your [custom commands](COMMANDS.md#custom-commands), or writes one and prints its path (no editor). `save` takes the last message you typed, never a custom command's. |
 | `/<name> [<words>]` | Sends a custom command's prompt after a `[notice]` naming its folder. The prompt is a message: a body starting `/plan` isn't run as `/plan`. |
@@ -147,7 +147,7 @@ They need no server unless the row says so.
 | `/youtube …` | Searches (YouTube's results page without a *YouTube › API key*), lists playlists (needs the key) and saved videos (bare, the saved ones); `save <id\|link>` saves a video or playlist; `list --clear` empties the list without asking. Playing is an error. |
 | `/video …` | An error: video files play only on the screen. |
 | `/camera list`, `/screen list` | List the cameras, or the monitors and windows (macOS 14+ on a Mac); other forms are errors. |
-| `/avatar …` | Prints or sets the *Model avatar* (`/avatar user …` your *User avatar*); a description picks the closest emoji. |
+| `/avatar model …`, `/avatar user …` | Prints or sets the *Model avatar*, or your *User avatar*; a description picks the closest emoji. |
 | `/help <your command>` | Prints the custom command's card, or why a skipped file doesn't run; no server needed. |
 | `/help <words>` | Asks the model to look it up in the manual (`neon_help`); with no server, or *Help tools* or `neon_help` off, prints the manual's answer (after a `[notice]` if a server is there). A tool's answer says if headless offers it, and why not. |
 | `/webui …` | An error: the [Web UI](INTERFACE.md#web-ui) runs only with the full-screen app. |

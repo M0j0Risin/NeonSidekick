@@ -54,17 +54,28 @@ public static class WebUiPortCheck
     /// Whether <paramref name="port"/> on this machine answers as the app does: <c>/health</c> with <see cref="WebUiHost.HealthHeader"/>. Both reaches
     /// listen on loopback. No proxy, no redirect, <see cref="ProbeLimit"/>; anything else, an error or silence is another program.
     /// </summary>
-    public static async Task<bool> AnotherCopyAsync(int port)
+    public static Task<bool> AnotherCopyAsync(int port) =>
+        HealthyAsync("http://" + WebUiText.LoopbackHost + ":" + port.ToString(System.Globalization.CultureInfo.InvariantCulture), ProbeLimit);
+
+    /// <summary>How long the Web UI's HTTPS address is given to answer (2026-12-28): through Tailscale or a proxy, so longer than loopback's.</summary>
+    public static readonly TimeSpan AddressLimit = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// Whether the Web UI answers at <paramref name="baseAddress"/> (2026-12-28, the user's ask: Ctrl+W opens the HTTPS address, so it is asked before a
+    /// sign-in link goes there): the same request as <see cref="AnotherCopyAsync"/>'s, the certificate checked as any browser checks it. It carries no token.
+    /// </summary>
+    public static Task<bool> AnswersAsync(string baseAddress) => HealthyAsync(baseAddress, AddressLimit);
+
+    private static async Task<bool> HealthyAsync(string baseAddress, TimeSpan limit)
     {
         using var handler = new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false, UseCookies = false };
-        using var client = new HttpClient(handler) { Timeout = ProbeLimit };
+        using var client = new HttpClient(handler) { Timeout = limit };
         try
         {
-            string address = "http://" + WebUiText.LoopbackHost + ":" + port.ToString(System.Globalization.CultureInfo.InvariantCulture) + WebUiHost.HealthPath;
-            using var response = await client.GetAsync(new Uri(address), HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+            using var response = await client.GetAsync(new Uri(baseAddress.TrimEnd('/') + WebUiHost.HealthPath), HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
             return response.IsSuccessStatusCode && response.Headers.Contains(WebUiHost.HealthHeader);
         }
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or InvalidOperationException)
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or InvalidOperationException or UriFormatException)
         {
             return false;
         }

@@ -112,6 +112,17 @@ public static class WebUiText
     /// <summary>The audit line: where, never the link.</summary>
     public static string BrowserOpenedLogLine(bool window, bool once) => "Web UI opened on this PC in " + (window ? "the Browser window" : "the default browser") + (once ? " with a one-time link." : " with the sign-in link.");
 
+    /// <summary>The log's lines for where <c>/webui browser</c> opens (2026-12-28): the HTTPS address, or why this computer's own. Never the link.</summary>
+    public static string BrowserAtHttpsLogLine(string address) => "The Web UI opens at its HTTPS address, " + address + ".";
+
+    public const string BrowserNoHttpsLogLine = "The Web UI opens at 127.0.0.1: there is no HTTPS address.";
+
+    public static string BrowserHttpsSilentLogLine(string address) => "The Web UI opens at 127.0.0.1: it didn't answer at " + address + ".";
+
+    public static string BrowserHttpsFunnelLogLine(string address) => "The Web UI opens at 127.0.0.1: " + address + " is open to the internet (Funnel), which Reach lan refuses.";
+
+    public static string BrowserHttpsFailedLogLine(string reason) => "The Web UI opens at 127.0.0.1: its HTTPS address wasn't read: " + reason;
+
     /// <summary>The <c>/webui</c> pane's copy button (later on 2026-10-15, the user's ask): the shown tab's link to the clipboard.</summary>
     public const char CopyKey = 'c';
 

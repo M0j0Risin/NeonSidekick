@@ -6,7 +6,7 @@ using Spectre.Console;
 
 namespace NeonSidekick.App;
 
-// ── The avatar picker: /settings › Client › Chat › Model avatar and /avatar (2026-10-10), User avatar (2026-10-12) ──
+// ── The avatar picker: /settings › Client › Chat › Model avatar and /avatar model (2026-10-10), User avatar and /avatar user (2026-10-12) ──
 
 internal sealed partial class SettingsMenu
 {
@@ -46,7 +46,7 @@ internal sealed partial class SettingsMenu
     /// Typing searches names and keywords across the whole catalog (<see cref="EmojiSearch"/>), an emoji typed or pasted being one;
     /// Enter on an emoji that takes a skin tone opens its six (<see cref="PickAvatarToneAsync"/>). The current avatar and the ones other
     /// profiles wear are on slabs, the band under the grid names the emoji, its keywords, whose it is and how it will read. Saves
-    /// through <see cref="Apply"/>; true when it did. <paramref name="own"/> (<c>/avatar</c>): the pane is this picker's and closes as
+    /// through <see cref="Apply"/>; true when it did. <paramref name="own"/> (<c>/avatar model</c>): the pane is this picker's and closes as
     /// it ends; under <c>/settings</c> it stays for the list. Without the pane, a typed emoji or word (<see cref="TypeAvatarAsync"/>).
     /// </summary>
     public async Task<bool> PickAvatarAsync(string filter, bool own, CancellationToken cancellationToken)
@@ -90,7 +90,7 @@ internal sealed partial class SettingsMenu
     /// lines in place of <c>›</c>): the model avatar's grid, tabs, search and skin tones without what is a profile's — no For you, no
     /// other profiles' slabs — its 🚫 back to <c>›</c> (stored as null, the default), its preview a sent line. Without the pane, typed
     /// (<see cref="TypeAvatarAsync"/>). True when it saved. <c>/avatar user [words]</c> (2026-10-12, the user's ask) opens it as
-    /// <c>/avatar</c> opens the model's: <paramref name="filter"/> the search, <paramref name="own"/> the pane closed as it ends.
+    /// <c>/avatar model</c> opens the model's: <paramref name="filter"/> the search, <paramref name="own"/> the pane closed as it ends.
     /// </summary>
     public async Task<bool> PickUserAvatarAsync(string filter, bool own, CancellationToken cancellationToken)
     {
@@ -271,7 +271,7 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// <c>/avatar &lt;emoji&gt;</c> and <c>/avatar clear</c> (2026-10-10): <paramref name="avatar"/> saved as the avatar (empty for none;
+    /// <c>/avatar model &lt;emoji&gt;</c> and <c>/avatar model clear</c> (2026-10-10): <paramref name="avatar"/> saved as the avatar (empty for none;
     /// the caller has it from <see cref="AvatarCommand.Parse"/>, so it is one emoji), the notice the settings row's, the emoji first in
     /// the picker's Recent. True when it changed.
     /// </summary>

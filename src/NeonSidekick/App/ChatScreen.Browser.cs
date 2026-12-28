@@ -424,8 +424,10 @@ internal sealed partial class ChatScreen
 
             // The Web UI's own cookie never joins the web tools' jar (later on 2026-10-15, /webui browser): it is the sign-in token.
             var cookies = visit.Cookies.Where(c => !c.Name.StartsWith(WebUi.WebUiAuth.CookiePrefix, StringComparison.Ordinal)).ToList();
-            int taken = visit.Hosts.Count == 0 ? 0 : _web.Fetcher.Adopt(cookies, visit.Identity, new Uri("https://" + visit.Hosts[0] + "/"));
-            _flow.Notice(BotCheckText.Closed(taken, visit.Hosts));
+            // Only the hosts whose cookies went over are named (2026-12-28, the user's screenshot): the Web UI's own page gave none, and was named.
+            string[] hosts = [.. visit.Hosts.Where(host => cookies.Any(c => c.AppliesTo(host)))];
+            int taken = hosts.Length == 0 ? 0 : _web.Fetcher.Adopt(cookies, visit.Identity, new Uri("https://" + hosts[0] + "/"));
+            _flow.Notice(BotCheckText.Closed(taken, hosts));
         }
         catch (InvalidOperationException ex)
         {

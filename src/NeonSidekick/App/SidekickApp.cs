@@ -1180,7 +1180,7 @@ public sealed partial class SidekickApp
         await using var claudeServer = _claudeServerFactory();
         _claudeServer = claudeServer;
         using var dockerServers = BuildDockerServers();
-        using var session = new LlmSession(_probe, _contextProbe, _chatClientFactory, _time, _samplingProbe, embedded, claudeServer, ClaudeCliOffered, dockerServers) { PlanLimits = _planLimits };
+        using var session = new LlmSession(_probe, _contextProbe, _chatClientFactory, _time, _samplingProbe, embedded, claudeServer, ClaudeCliOffered, dockerServers) { PlanLimits = _planLimits, LmStudio = new LmStudio(_contextProbe.Http, _modelHttpClient) };
         // The MCP servers (2026-09-20): connected after the LLM, their tools offered per turn like the screen's; disposed after the loop.
         // Headless has no /mcp (2026-11-19): a server that drops and doesn't come back stays down until the next start, and its texts say so.
         await using var mcp = new McpSession(_settings, _mcpTransport, _time, Mcp.McpText.HeadlessRetryTail);
@@ -2448,6 +2448,7 @@ public sealed partial class SidekickApp
                 if (LineParse(text) is (SlashCommand.Bench, var testArgs))
                 {
                     await HeadlessBenchAsync(session, testArgs, ForgetConversationAsync, cancellationToken).ConfigureAwait(false);
+                    assistant = session.Assistant;   // /bench missing connected others, then the run's own again (2026-12-28)
                     continue;
                 }
 
@@ -3788,6 +3789,12 @@ public sealed partial class SidekickApp
             return;
         }
 
+        if (Bench.BenchText.IsMissingWord(args))
+        {
+            await HeadlessBenchMissingAsync(session, history, forgetConversation, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         var tests = Bench.BenchCatalog.Resolve(args);
         if (tests.Count == 0)
         {
@@ -3803,7 +3810,7 @@ public sealed partial class SidekickApp
 
         // A run starts from a clean slate, as the screen's does (2026-09-30): the conversation forgotten first.
         await forgetConversation().ConfigureAwait(false);
-        var context = new Bench.BenchContext(session.ContextLength?.Tokens);
+        var context = new Bench.BenchContext(session.ContextLength?.Tokens) { Unique = Bench.BenchContext.NewUnique() };
         await Bench.BenchRunner.MeasureAsync(assistant, endpoint, tests, context, cancellationToken).ConfigureAwait(false);   // before the line that says the size (2026-12-24)
         string? noResponseFormat = Bench.BenchText.NoResponseFormat(endpoint);
         if (tests.Any(t => t.SizedToWindow))
@@ -4454,14 +4461,18 @@ public sealed partial class SidekickApp
     /// (2026-10-08): the answer's text, a refusal led by <c>Error: </c>.
     /// </summary>
     /// <summary>
-    /// <c>/avatar</c> headless (2026-10-10): bare, the avatar said; <c>clear</c> clears it; an emoji sets it; words set the best of a
-    /// search, as there is no picker to show its results. The line to print, <c>[error] </c> leading a refusal. A leading <c>user</c> or
-    /// <c>model</c> (2026-10-12, the user's ask) names whose: the user's in its own words (<see cref="Emojis.EmojiText.UserCurrent"/>).
+    /// <c>/avatar user|model</c> headless (2026-10-10): alone, the avatar said; <c>clear</c> clears it; an emoji sets it; words set the best of a
+    /// search, as there is no picker to show its results. The line to print, <c>[error] </c> leading a refusal, the usage of a line that names
+    /// neither among them (2026-12-28, the user's ask). The user's is in its own words (<see cref="Emojis.EmojiText.UserCurrent"/>).
     /// </summary>
     private string HeadlessAvatar(string args)
     {
         var catalog = Emojis.EmojiCatalog.Shipped;
-        var (target, verb, text) = Emojis.AvatarCommand.ParseLine(args);
+        if (Emojis.AvatarCommand.ParseLine(args) is not var (target, verb, text))
+        {
+            return "[error] " + Emojis.AvatarCommand.UsageError;
+        }
+
         bool user = target == Emojis.AvatarTarget.User;
         string current = Emojis.AvatarRules.Normalize(user ? _settings.Current.UserAvatar : _settings.Current.ModelAvatar);
         string? chosen = verb switch
@@ -4584,7 +4595,7 @@ public sealed partial class SidekickApp
         await using var claudeServer = _claudeServerFactory();
         _claudeServer = claudeServer;
         using var dockerServers = BuildDockerServers();
-        using var session = new LlmSession(_probe, _contextProbe, _chatClientFactory, _time, _samplingProbe, embedded, claudeServer, ClaudeCliOffered, dockerServers) { PlanLimits = _planLimits };
+        using var session = new LlmSession(_probe, _contextProbe, _chatClientFactory, _time, _samplingProbe, embedded, claudeServer, ClaudeCliOffered, dockerServers) { PlanLimits = _planLimits, LmStudio = new LmStudio(_contextProbe.Http, _modelHttpClient) };
         using var speech = new SpeechSession(_synthesizerFactory, _playbackFactory, new ModelStore(ModelsDirectory, _modelHttpClient));
         using var voice = BuildVoiceSession();
         // The MCP servers' session (2026-09-20), disposed after the screen: its stdio children end once the alternate buffer is left.

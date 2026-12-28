@@ -74,6 +74,9 @@ public sealed class ContextLengthProbe
     /// <summary>The per-call ceiling in force.</summary>
     public TimeSpan Timeout { get; }
 
+    /// <summary>The transport, for <see cref="LmStudio"/>'s questions beside this probe's own (2026-12-28).</summary>
+    internal HttpClient Http => _http;
+
     /// <summary>
     /// The native tiers in order, for a server whose <c>/v1/models</c> list said nothing; null when
     /// none answered with a window for <paramref name="modelId"/>.

@@ -236,7 +236,12 @@ public static class WebCommands
             SlashCommand.CodeAudit => Is(first, Audits.AuditText.OpenWord) && FirstWord(text[first.Length..].Trim()).Length == 0 ? WebCommandVerdict.List : WebCommandVerdict.Run,
             SlashCommand.Learn => Is(first, LearnSessionsWord) ? Pane(word, "/learn [<note>]") : WebCommandVerdict.Run,
             SlashCommand.Print => text.Length == 0 || Is(text, PrintText.PrintersWord) ? WebCommandVerdict.List : WebCommandVerdict.Run,
-            SlashCommand.Avatar => Emojis.AvatarCommand.ParseLine(args).Verb is Emojis.AvatarVerb.Set or Emojis.AvatarVerb.Clear ? WebCommandVerdict.Run : Pane(word, "/avatar <emoji>|clear"),
+            SlashCommand.Avatar => Emojis.AvatarCommand.ParseLine(args) switch
+            {
+                null => Refused(Emojis.AvatarCommand.UsageError),   // 2026-12-28: whose avatar must be said
+                { Verb: Emojis.AvatarVerb.Set or Emojis.AvatarVerb.Clear } => WebCommandVerdict.Run,
+                _ => Pane(word, "/avatar user|model <emoji>|clear"),
+            },
             SlashCommand.Rename => text.Length > 0 ? WebCommandVerdict.Run : Pane(word, "/rename <name>"),
             SlashCommand.Tangent => WebCommandVerdict.Run,   // 2026-12-20: its refusals and notice land on the page
             // /ask (2026-11-29) as /tts and /voice: from a phone a flip is a guess, so the page says which.

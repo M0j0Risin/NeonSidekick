@@ -4627,7 +4627,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// The title row's button that sets the rules through Windows' administrator prompt (2026-12-25, the user's ask; it copied the command to paste until
-    /// then, which <see cref="HostsCopyButton"/> still does). Pinned.
+    /// then, which <see cref="HostsCopyButton"/> still does). Not over rules that match already (2026-12-28, the user's ask): there is nothing to set. Pinned.
     /// </summary>
     public const string HostsSetButton = "🛡️ set firewall rules";   // the shields: the user's, 2026-12-25
 
@@ -4640,7 +4640,8 @@ internal sealed partial class SettingsMenu
     /// <summary>The key that presses <see cref="HostsRemoveButton"/>.</summary>
     public const char HostsRemoveKey = 'r';
 
-    /// <summary>The button that copies the command instead: the one that sets the rules, or over an empty list the one that removes them. Pinned.</summary>
+    /// <summary>The button that copies the command instead: the one that sets the rules, or the one that removes them where that is all there is
+    /// to do: over an empty list, and since 2026-12-28 (the user's ask) over rules that match. Pinned.</summary>
     public const string HostsCopyButton = "⧉ copy command";
 
     /// <summary>The key that presses <see cref="HostsCopyButton"/>.</summary>
@@ -11845,7 +11846,9 @@ internal sealed partial class SettingsMenu
     /// so coming back to it after the add command ran shows it done; a read slower than <see cref="BusyGrace"/> never holds the page, which says it is
     /// checking and draws the answer when it lands. The keys that set the rules (<see cref="SetHostsRulesAsync"/>) and, while the firewall holds any,
     /// remove them (<see cref="RemoveHostsRulesAsync"/>), each through Windows' administrator prompt since 2026-12-25: only those keys ever raise it,
-    /// never a change to the list, never leaving. And the one that copies the command instead. It
+    /// never a change to the list, never leaving. And the one that copies the command instead. The title row offers only what the state needs
+    /// (2026-12-28, the user's ask, from three screenshots): over rules that match there is nothing to set, so only the keys that remove and copy, the copy
+    /// the remove command; over any other state the set key too, the copy its command. It
     /// shows whatever mode is saved, so the list and its rules can be ready before <c>hosts</c> is switched to; an empty list needs no rules, so its
     /// line and button say only that old ones are left. An entry that can't be read (a hand edit) stays in the list, its footer saying why, to edit or remove. True when anything changed.
     /// </summary>
@@ -11890,9 +11893,10 @@ internal sealed partial class SettingsMenu
             bool checking = read is { IsCompleted: false };
             var (state, removal) = read is null || checking ? default : await read.ConfigureAwait(false);
             bool runs = RunIsolationRules is not null && _pane.Enabled;
-            bool sets = runs && state is not null && IsolationRulesCommand is not null;
+            bool settable = state is not (null or Shell.FirewallState.Match);   // hosts are listed and their rules aren't known to be right
+            bool sets = runs && settable && IsolationRulesCommand is not null;
             bool removes = runs && removal is not null;
-            bool copies = CopyIsolationRules is not null && _pane.Enabled && (state is not null || removal is not null);
+            bool copies = CopyIsolationRules is not null && _pane.Enabled && (settable || removal is not null);
             bool left = problem is null && hosts.Count == 0 && removal is not null;
             string? said = problem is not null ? Shell.ShellText.HostsUnreadableLine(problem)
                 : hosts.Count == 0 ? left ? Shell.ShellText.HostsRulesLeft(internet) : null
@@ -11983,7 +11987,7 @@ internal sealed partial class SettingsMenu
                     case HostsRemoveKey:
                         await RemoveHostsRulesAsync(removal!, cancellationToken).ConfigureAwait(false);
                         break;
-                    case HostsCopyKey when state is null:
+                    case HostsCopyKey when !settable:
                         await CopyHostsRemovalAsync(removal!).ConfigureAwait(false);
                         break;
                     default:

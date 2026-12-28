@@ -185,8 +185,8 @@ internal sealed partial class ChatScreen
         return picked is int row && row >= 0 && row < choiceOf.Count && choiceOf[row] is int at and >= 0 ? choices[at].Word : null;
     }
 
-    /// <summary>How many of <see cref="BenchRunChoices"/> are groups: <c>all</c> and each category's word; the tests follow.</summary>
-    internal static int BenchRunGroupCount => 1 + BenchCatalog.CategoryWords.Count;
+    /// <summary>How many of <see cref="BenchRunChoices"/> are groups: <c>all</c>, <c>missing</c> (2026-12-28) and each category's word; the tests follow.</summary>
+    internal static int BenchRunGroupCount => 2 + BenchCatalog.CategoryWords.Count;
 
     /// <summary>
     /// The run picker's rows (2026-12-02, the user's ask: groups and single tests apart): the Groups heading over the first
@@ -224,10 +224,11 @@ internal sealed partial class ChatScreen
         return (rows, headings, choiceOf);
     }
 
-    /// <summary>The run picker's choices in order (2026-12-02): <c>all</c>, each group's word, each test's id, with <c>/bench</c>'s completion notes. Pure.</summary>
+    /// <summary>The run picker's choices in order (2026-12-02): <c>all</c>, <c>missing</c>, each group's word, each test's id, with <c>/bench</c>'s completion notes. Pure.</summary>
     internal static IReadOnlyList<(string Word, string Note)> BenchRunChoices() =>
     [
         (BenchCatalog.AllWord, BenchText.AllNote),
+        (BenchText.MissingWord, BenchText.MissingNote),
         .. BenchCatalog.CategoryWords.Select(g => (g.Word, BenchText.GroupNote(g.Category))),
         .. BenchCatalog.All.Select(t => (t.Id, t.Name)),
     ];

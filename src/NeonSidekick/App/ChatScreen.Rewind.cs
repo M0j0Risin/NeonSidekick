@@ -441,14 +441,16 @@ internal sealed partial class ChatScreen
         if (replyText.Length > 0 || Web.WebSources.HasLine(sources))
         {
             bool claude = ClaudeText.IsClaudeLine(userText);
+            var effective = _effective();
             if (claude)
             {
                 // A /claude exchange (2026-09-27): its reply under Claude's name, as it was shown.
-                _transcript.Speaker(ClaudeText.SpeakerName, ClaudeColor);
+                _transcript.Speaker(ClaudeText.SpeakerName, ClaudeColor, other: AnyAvatar(effective));
             }
 
             // The profile's avatar (2026-10-10): a session is its profile's, so its replies wear today's face; Claude's keep the dot.
-            _transcript.BeginAssistant(styled, claude ? null : UI.TranscriptRenderer.GlyphFor(_effective().ModelAvatar));
+            _transcript.BeginAssistant(styled, claude ? UI.TranscriptRenderer.Marked(UI.TranscriptRenderer.AssistantGlyph, AnyAvatar(effective))
+                : UI.TranscriptRenderer.GlyphFor(effective.ModelAvatar, effective.UserAvatar));
             if (replyText.Length > 0)
             {
                 _transcript.AppendDelta(replyText);

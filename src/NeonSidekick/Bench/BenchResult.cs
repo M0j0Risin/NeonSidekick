@@ -59,6 +59,18 @@ public sealed class BenchRun
     /// </summary>
     public string? Sampling { get; set; }
 
+    /// <summary>
+    /// The word each of the five saved levels led to on the model (2026-12-28, <c>/bench missing</c>: <see cref="Llm.ReasoningChoices.ByLevel"/>), so the
+    /// next checklist knows a model's levels without loading it; null when they weren't known, and in a run saved before the field was.
+    /// </summary>
+    public List<string>? Levels { get; set; }
+
+    /// <summary>
+    /// The Docker container's id when the model ran in one (2026-12-28, <c>/bench missing</c>): the same id serves the same model, a container made again
+    /// has another. Null for any other server, and for a run <c>/bench missing</c> neither made nor judged.
+    /// </summary>
+    public string? ContainerId { get; set; }
+
     /// <summary>True when ESC stopped the run: <see cref="Results"/> holds the tests that finished.</summary>
     public bool Cancelled { get; set; }
 

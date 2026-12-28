@@ -166,9 +166,19 @@ internal sealed partial class LlmSession
     /// </summary>
     private async Task LearnReasoningAsync(AppSettingsData effective, LlmEndpoint endpoint, CancellationToken cancellationToken)
     {
-        if (_client is not { } client
-            || await LearnOnAsync(client, endpoint, named: !string.IsNullOrWhiteSpace(effective.LlmModel), cancellationToken).ConfigureAwait(false) is not { } choices
-            || Endpoint != endpoint || Assistant is not { } assistant)
+        bool named = !string.IsNullOrWhiteSpace(effective.LlmModel);
+        if (_client is not { } client)
+        {
+            return;
+        }
+
+        if (await LearnOnAsync(client, endpoint, named, cancellationToken).ConfigureAwait(false) is not { } choices)
+        {
+            await LearnFromLmStudioAsync(endpoint, named, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (Endpoint != endpoint || Assistant is not { } assistant)
         {
             return;
         }
@@ -177,6 +187,37 @@ internal sealed partial class LlmSession
         var next = ResolveSampling(effective);
         LogSamplingChange(assistant.Sampling, next);
         assistant.Sampling = next;
+    }
+
+    /// <summary>
+    /// LM Studio's own word on the connected model's levels (2026-12-28): its OpenAI side says nothing of them, so the pickers and the bars showed five
+    /// where it takes two. Over what <see cref="LearnOnAsync"/> kept, "couldn't say". Its options are asked for only where the owner or the window's own
+    /// source says the server is LM Studio.
+    /// </summary>
+    private async Task LearnFromLmStudioAsync(LlmEndpoint endpoint, bool named, CancellationToken cancellationToken)
+    {
+        if (!string.Equals(endpoint.OwnedBy?.Trim(), LmStudio.Owner, StringComparison.OrdinalIgnoreCase)
+            && _detectedContextLength?.Source is not (ContextLengthProbe.LmStudioLoadedSource or ContextLengthProbe.LmStudioMaxSource))
+        {
+            return;
+        }
+
+        var models = await LmStudio.ModelsAsync(endpoint.WireUrl, KeyFor(endpoint), cancellationToken).ConfigureAwait(false);
+        if (models?.FirstOrDefault(m => m.Is(endpoint.ModelId)) is { Levels: { } levels })
+        {
+            KeepLevels(endpoint, named, levels);
+            DiagnosticLog.Info(Category, "Reasoning levels: " + levels.Words + " (LM Studio).");
+        }
+    }
+
+    // What a self-run server's model takes, for the run; for no name too when the settings name none.
+    private void KeepLevels(LlmEndpoint endpoint, bool named, ReasoningChoices levels)
+    {
+        _levelsSeen[SeenKey(endpoint.BaseUrl, endpoint.ModelId)] = levels;
+        if (!named)
+        {
+            _levelsSeen[SeenKey(endpoint.BaseUrl, null)] = levels;
+        }
     }
 
     /// <summary>The levels of <paramref name="model"/> (null: the server's one, or the connection's) on <paramref name="url"/>, from memory; null when not known.</summary>

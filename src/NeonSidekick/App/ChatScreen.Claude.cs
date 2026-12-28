@@ -98,6 +98,10 @@ internal sealed partial class ChatScreen
         DrainDiagnostics();
     }
 
+    /// <summary>The model's avatar, else the user's, else empty (2026-12-28): what a line that keeps its mark lines up with (<see cref="UI.TranscriptRenderer.Marked"/>).</summary>
+    private static string AnyAvatar(AppSettingsData effective) =>
+        Emojis.AvatarRules.Normalize(effective.ModelAvatar) is { Length: > 0 } model ? model : Emojis.AvatarRules.Normalize(effective.UserAvatar);
+
     private static string NewClaudeSessionId() => Guid.NewGuid().ToString("D");
 
     /// <summary>How a <c>/claude</c> run ended, for <see cref="HandleClaudeAsync"/>: whether to try again without the resume.</summary>
@@ -132,8 +136,8 @@ internal sealed partial class ChatScreen
         {
             if (!opened)
             {
-                _transcript.Speaker(ClaudeText.SpeakerName, ClaudeColor);
-                _transcript.BeginAssistant(styled);
+                _transcript.Speaker(ClaudeText.SpeakerName, ClaudeColor, other: AnyAvatar(effective));
+                _transcript.BeginAssistant(styled, UI.TranscriptRenderer.Marked(UI.TranscriptRenderer.AssistantGlyph, AnyAvatar(effective)));
                 opened = true;
             }
         }

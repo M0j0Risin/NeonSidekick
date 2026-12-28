@@ -109,7 +109,7 @@ The file tools are restricted to the working directory by design, so they police
 - 🌍 **internet**: the internet, not your private local network.
 - 🏡 **lan**: your private local network, not the internet.
 - 🌉 **both**: the internet and your private local network.
-- 📇 **hosts**: only the local machines and ports you list, plus the internet if you want it ([how](docs/SETTINGS.md#only-the-machines-you-list), Windows only).
+- 🛡️ **hosts**: only the local machines and ports you list, plus the internet if you want it ([how](docs/SETTINGS.md#only-the-machines-you-list), Windows only).
 
 ## Getting started
 

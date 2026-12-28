@@ -10,6 +10,41 @@ namespace NeonSidekick.Tests;
 /// </summary>
 public sealed partial class WebUiPageTests
 {
+    /// <summary>
+    /// A sent line's words and a reply's start at one left edge whichever avatars are set (2026-12-28, the user's ask, as the terminal's), and a
+    /// mark is never wider than its place.
+    /// </summary>
+    [WindowsTheory]
+    [InlineData("", "")]
+    [InlineData("🤖", "")]
+    [InlineData("", "🙊")]
+    [InlineData("🤖", "🙊")]
+    public async Task Chat_BothSidesWords_StartAtOneEdge(string model, string user)
+    {
+        _backend.Snap = new WebSnapshot(
+            [new WebEntry(1, "user", "hello", null, null, false), new WebEntry(2, "assistant", "Hey!", model.Length > 0 ? model : null, "<p>Hey!</p>", false)],
+            [], State() with { ModelAvatar = model, UserAvatar = user, UserLine = "quiet" }, WebUiText.Words);
+        if (await SignedInAsync("/") is not { } page)
+        {
+            return;
+        }
+
+        await page.WaitAsync("document.querySelector('.entry.assistant p') !== null && document.querySelector('.entry.user') !== null", "both entries");
+        const string Words = "(n => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect().left; })";
+        foreach (string line in new[] { "quiet", "bold" })
+        {
+            await page.EvalAsync("document.body.dataset.userLine = '" + line + "'");
+            double sent = (await page.EvalAsync(Words + "(document.querySelector('.entry.user').lastChild)")).GetDouble();
+            double reply = (await page.EvalAsync(Words + "(document.querySelector('.entry.assistant p').firstChild)")).GetDouble();
+            Assert.Equal(sent, reply, 0.6);
+        }
+
+        Assert.True((await page.EvalAsync("[...document.querySelectorAll('.entry .glyph')].every(g => g.scrollWidth <= g.clientWidth && g.getBoundingClientRect().width < 30)")).GetBoolean());
+        double width = (await page.EvalAsync("document.querySelector('.entry.user .glyph').getBoundingClientRect().width")).GetDouble();
+        double other = (await page.EvalAsync("document.querySelector('.entry.assistant .glyph').getBoundingClientRect().width")).GetDouble();
+        Assert.Equal(width, other, 0.6);
+    }
+
     private const string StyledSheet = ":root { --accent-3: #010203; --user: #040506; --text: #0a0b0c; --line: #0d0e0f; }\n";
 
     private static Task<string> ComputedAsync(HeadlessPage page, string selector, string property) =>

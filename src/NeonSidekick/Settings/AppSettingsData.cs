@@ -38,7 +38,7 @@ public sealed class AppSettingsData
 
     /// <summary>
     /// The profile's avatar (2026-10-10, the user's ask): one emoji, picked on <c>/settings</c> › Client › Chat's grid picker or with
-    /// <c>/avatar</c>. It opens each reply in place of <c>●</c>, stands on the profile's speaker line in <c>/botchat</c> in place of
+    /// <c>/avatar model</c>. It opens each reply in place of <c>●</c>, stands on the profile's speaker line in <c>/botchat</c> in place of
     /// <c>◆</c>, and goes before the profile's name in the window title. 🤖 by default (<see cref="Emojis.AvatarRules.DefaultAvatar"/>,
     /// later on 2026-10-10, the user's call; none until then); empty for none; anything that is not one two-cell emoji
     /// (<see cref="Emojis.AvatarRules"/>) reads as none. Kept by <c>/profile reset</c>, the default in a profile <c>/profile add</c>

@@ -8,7 +8,7 @@ public partial class SidekickAppTests
     [Fact]
     public async Task Headless_Avatar_SaysIt_SetsTheBestMatch_AndClearsIt_WithNoServer()
     {
-        string output = await Headless("/avatar\n/avatar octopus\n/avatar\n/avatar zzqqxx\n/avatar clear\n/avatar clear\n", exitCode: 4);
+        string output = await Headless("/avatar model\n/avatar model octopus\n/avatar model\n/avatar model zzqqxx\n/avatar model clear\n/avatar model clear\n", exitCode: 4);
 
         var catalog = EmojiCatalog.Shipped;
         Assert.Contains(EmojiText.Current("", catalog), output);
@@ -18,6 +18,20 @@ public partial class SidekickAppTests
         Assert.Contains(EmojiText.AlreadyNone, output);
         Assert.Equal("", _settings.Current.ModelAvatar);
         Assert.Equal(["🐙"], EmojiPrefs.Load(_settings.ProfileDirectory).Recent);
+    }
+
+    /// <summary>Without <c>user</c> or <c>model</c> headless says the usage too, an error for the exit code, and changes nothing (2026-12-28, the user's ask).</summary>
+    [Theory]
+    [InlineData("/avatar")]
+    [InlineData("/avatar clear")]
+    [InlineData("/avatar octopus")]
+    public async Task Headless_Avatar_WithoutUserOrModel_IsTheUsage(string line)
+    {
+        _settings.Update(d => d.ModelAvatar = "🦊");
+        string output = await Headless(line + "\n", exitCode: 4);
+
+        Assert.Contains("[error] " + AvatarCommand.UsageError, output);
+        Assert.Equal("🦊", _settings.Current.ModelAvatar);
     }
 
     /// <summary><c>/avatar user</c> headless (2026-10-12, the user's ask): the user avatar said, set and cleared in its own words; the model's untouched.</summary>

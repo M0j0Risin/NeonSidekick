@@ -154,7 +154,7 @@ internal sealed partial class ChatScreen
     /// Whether <paramref name="url"/> is one of the app's own pages: the Web UI (its port here), its sign-in link, a staged PDF, and since 2026-12-10
     /// (review #62) the Web UI's HTTPS address, typed or found at Tailscale Serve (<see cref="RefreshOwnPagesAsync"/>), while it serves.
     /// </summary>
-    private bool IsOwnPage(Uri url)
+    internal bool IsOwnPage(Uri url)
     {
         if (WebUi.WebUiAuth.IsSignInUrl(url.AbsoluteUri) || PdfView.IsOurs(url.AbsoluteUri))
         {

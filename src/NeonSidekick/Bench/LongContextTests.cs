@@ -31,7 +31,7 @@ public sealed class NeedleTest : BenchTest
     public override BenchRequest BuildRequest(BenchContext context)
     {
         string haystack = Haystack.Build(context.HaystackUnits, (Needle, BenchContext.NeedleDepth));
-        return new([System(SystemPrompt), User(string.Join("\n", "Context:", haystack, "", "Question: " + Question))]);
+        return new([System(SystemPrompt), User(string.Join("\n", "Context:", context.Opening(Id) + haystack, "", "Question: " + Question))]);
     }
 
     public override BenchJudgement Judge(string answer, BenchContext context)
@@ -71,7 +71,7 @@ public sealed class MultiHopTest : BenchTest
     public override BenchRequest BuildRequest(BenchContext context)
     {
         string haystack = Haystack.Build(context.HaystackUnits, (Needle1, 0.10), (Needle2, 0.90));
-        return new([System(NeedleTest.SystemPrompt), User("Context:\n" + haystack + "\n\nQuestion: " + Question)]);
+        return new([System(NeedleTest.SystemPrompt), User("Context:\n" + context.Opening(Id) + haystack + "\n\nQuestion: " + Question)]);
     }
 
     public override BenchJudgement Judge(string answer, BenchContext context)
@@ -107,13 +107,16 @@ public sealed class SaturationTest : BenchTest
 
     public override string Description => "Fills the model's entire context window and checks the server accepts the request; a refusal means the usable window is smaller than the rated one.";
 
-    public override BenchRequest BuildRequest(BenchContext context) => Request(context.SaturationUnits);
+    public override BenchRequest BuildRequest(BenchContext context) => Request(context.SaturationUnits, context.Opening(Id));
 
-    /// <summary>The probe over <paramref name="units"/> paragraphs: the test's own, or the short one that measures a paragraph's cost first (2026-12-24).</summary>
-    internal static BenchRequest Request(int units)
+    /// <summary>
+    /// The probe over <paramref name="units"/> paragraphs: the test's own, or the short one that measures a paragraph's cost first (2026-12-24), each
+    /// with an <paramref name="opening"/> of its own (<see cref="BenchContext.Opening"/>).
+    /// </summary>
+    internal static BenchRequest Request(int units, string opening = "")
     {
         string haystack = Haystack.Build(units, (ProbeNeedle, 0.5));
-        return new([System(SystemPrompt), User(string.Join("\n", "Context:", haystack, "", Task))]);
+        return new([System(SystemPrompt), User(string.Join("\n", "Context:", opening + haystack, "", Task))]);
     }
 
     public override BenchJudgement Judge(string answer, BenchContext context) =>

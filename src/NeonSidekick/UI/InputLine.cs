@@ -742,10 +742,11 @@ public sealed partial class InputLine
     /// <summary>
     /// What a sent line opens with in the transcript (2026-10-12, the user's ask): the user avatar and a space when there is one
     /// (<see cref="Settings.AppSettingsData.UserAvatar"/>, <see cref="Emojis.AvatarRules"/>; three cells), else <see cref="PromptGlyph"/>.
+    /// With no user avatar but a <paramref name="model"/> one, the prompt takes three cells too (2026-12-28, <see cref="TranscriptRenderer.Marked"/>).
     /// The input row itself keeps <see cref="PromptGlyph"/>. Pure.
     /// </summary>
-    public static string UserGlyph(string? avatar) =>
-        Emojis.AvatarRules.Normalize(avatar) is { Length: > 0 } face ? face + " " : PromptGlyph;
+    public static string UserGlyph(string? avatar, string? model) =>
+        Emojis.AvatarRules.Normalize(avatar) is { Length: > 0 } face ? face + " " : TranscriptRenderer.Marked(PromptGlyph, model);
 
     /// <summary>
     /// The previews of a sent line's collapsed pastes (<see cref="PasteBlocks.Previews"/>) as one

@@ -57,6 +57,122 @@ public partial class ChatScreenTests
         }
     }
 
+    /// <summary>Whether the Web UI answers at an address, for the screen: no test asks a network. Yes by default.</summary>
+    private Func<string, Task<bool>> _webUiAnswers = _ => Task.FromResult(true);
+
+    /// <summary>
+    /// 2026-12-28 (the user's ask): <c>/webui browser</c> opens the HTTPS address <c>/webui</c> offers first once it answers there, asked once with the
+    /// address alone; else 127.0.0.1, with no word about it. A funneled one only under <c>local</c>, and then always with a one-time link.
+    /// </summary>
+    [Theory]
+    [InlineData("auto", "local", true, false, true, true, false)]
+    [InlineData("auto", "lan", true, false, true, true, false)]
+    [InlineData("auto", "local", true, false, false, false, false)]    // no answer there
+    [InlineData("auto", "local", false, false, true, false, false)]    // no Serve rule
+    [InlineData("off", "local", true, false, true, false, false)]
+    [InlineData("https://neon.example.com:8443", "local", false, false, true, true, false)]
+    [InlineData("auto", "local", true, true, true, true, true)]        // Funnel: one-time
+    [InlineData("auto", "lan", true, true, true, false, false)]        // Funnel under lan: the app refuses its requests
+    public async Task WebUiBrowser_OpensTheHttpsAddress_OnceItAnswers(string setting, string reach, bool rule, bool funnel, bool answers, bool https, bool once)
+    {
+        string address = setting.StartsWith("https", StringComparison.Ordinal) ? setting : ServeAddress;
+        var asked = new List<string>();
+        _webUiAnswers = at => { asked.Add(at); return Task.FromResult(answers); };
+        ServeAnswers(_ => new TailscaleServeResult(rule ? ServeAddress : null, funnel, []));
+        var log = new List<string>();
+        void Collect(DiagnosticEvent e) { lock (log) { log.Add(e.Message); } }
+        DiagnosticLog.Emitted += Collect;
+        try
+        {
+            string output = await BrowserRunAsync(
+                d =>
+                {
+                    d.WebUiReach = reach;
+                    d.WebUiHttpsAddress = setting;
+                    d.WebOpenLinksIn = NeonSidekick.Web.OpenLinksIn.DefaultBrowser;
+                    d.WebBrowserSignInMode = NeonSidekick.Web.WebSignInMode.UrlWithToken;
+                },
+                "/webui browser", "/webui browser --external");
+
+            Assert.Equal(2, _openedUrls.Count);
+            Assert.All(_openedUrls, url => Assert.StartsWith(https ? address + "/signin?" : "http://127.0.0.1:", url, StringComparison.Ordinal));
+            Assert.All(_openedUrls, url => Assert.Equal(once, url.Contains("?" + WebUiAuth.OnceQuery + "=", StringComparison.Ordinal)));
+            Assert.All(asked, at => Assert.Equal(address, at));
+            Assert.Equal((setting == "off" || (!rule && setting == "auto") || (funnel && reach == "lan")) ? 0 : 2, asked.Count);
+            Assert.DoesNotContain(Token, output, StringComparison.Ordinal);
+            Assert.DoesNotContain("HTTPS address", output, StringComparison.Ordinal);   // the reason is the log's
+            lock (log)
+            {
+                Assert.DoesNotContain(log, l => l.Contains(Token, StringComparison.Ordinal));
+            }
+        }
+        finally
+        {
+            DiagnosticLog.Emitted -= Collect;
+        }
+    }
+
+    /// <summary>Tailscale failing outright opens 127.0.0.1 as before.</summary>
+    [Fact]
+    public async Task WebUiBrowser_WhenTheHttpsAddressCantBeRead_OpensLoopback()
+    {
+        _tailscaleServe = (_, _) => throw new InvalidOperationException("no tailscale");
+        string output = await BrowserRunAsync(d => d.WebOpenLinksIn = NeonSidekick.Web.OpenLinksIn.DefaultBrowser, "/webui browser");
+
+        Assert.StartsWith("http://127.0.0.1:", Assert.Single(_openedUrls), StringComparison.Ordinal);
+        Assert.Contains(WebUiText.BrowserOpened(window: false), output);
+        Assert.DoesNotContain("no tailscale", output);
+    }
+
+    /// <summary>
+    /// The window's close names only the hosts whose cookies went over (2026-12-28, the user's screenshot: it named the Web UI's own page, whose
+    /// sign-in cookie never does).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheBrowserWindowsClose_NamesOnlyTheHostsWhoseCookiesWentOver(bool site)
+    {
+        var window = new FakeBrowserWindow();
+        _browserWindow = window;
+        _web = new NeonSidekick.Web.WebAccess(new HttpClient(_http), _browser, _time, (_, _) => Task.FromResult(new[] { System.Net.IPAddress.Parse("93.184.216.34") }), _openedUrls.Add, new System.Net.CookieContainer());   // a jar to hand them to
+        var own = new NeonSidekick.Web.BrowserCookie(WebUiAuth.CookiePrefix + "8765", "secret", "hoopdiethink.tail9511ae.ts.net", "/", -1, true, true);
+        var theirs = new NeonSidekick.Web.BrowserCookie("sid", "1", ".example.com", "/", -1, true, false);
+        window.Visit = new NeonSidekick.Viewer.BrowserVisit(site ? [own, theirs] : [own], site ? ["hoopdiethink.tail9511ae.ts.net", "www.example.com"] : ["hoopdiethink.tail9511ae.ts.net"], NeonSidekick.Web.BrowserIdentity.Fallback);
+
+        string output = await BrowserRunAsync(d => d.WebOpenLinksIn = NeonSidekick.Web.OpenLinksIn.BrowserWindow, "/webui browser");
+
+        Assert.Contains(NeonSidekick.Web.BotCheckText.Closed(site ? 1 : 0, ["www.example.com"]), output.Replace("\r", "").Replace("\n    ", " "));
+        Assert.DoesNotContain("tail9511ae", output);
+    }
+
+    /// <summary>The page opened at its HTTPS address is the app's own there too, so the model never drives it; and Ctrl+W under a reply opens it at once.</summary>
+    [Fact]
+    public async Task TheHttpsPage_IsTheAppsOwn_AndCtrlWUnderAReplyOpensIt()
+    {
+        ServeAnswers(_ => new TailscaleServeResult(ServeAddress, false, []));
+        _webUiHost = _ => new RecordingHost();
+        bool? own = null;
+        WebUiUnderAReply(i =>
+        {
+            if (i == 0)
+            {
+                _scripted!.Push(Keys.CtrlW);
+            }
+            else if (i == 2)
+            {
+                own = _running!.IsOwnPage(new Uri(ServeAddress + "/")) && !_running.IsOwnPage(new Uri("https://example.com/"));
+            }
+        }, webUi: true);
+        _settings.Update(d => { d.WebUiReach = "local"; d.WebUiHttpsAddress = "auto"; d.WebOpenLinksIn = NeonSidekick.Web.OpenLinksIn.DefaultBrowser; });
+
+        await RunAsync();
+
+        Assert.StartsWith(ServeAddress + "/signin?", Assert.Single(_openedUrls), StringComparison.Ordinal);
+        Assert.True(own);
+        AssertReplyWhole();
+    }
+
     [Fact]
     public async Task WebUiBrowser_UrlWithToken_OpensTheUsualLink()
     {

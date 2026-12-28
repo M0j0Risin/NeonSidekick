@@ -32,6 +32,7 @@ public static class BenchRunner
             ContextWindow = context.ContextWindowTokens,
             Reasoning = BenchText.ReasoningWord(assistant.Reasoning),
             Sampling = BenchText.SamplingWords(assistant.Sampling),
+            Levels = assistant.ReasoningChoices?.ByLevel.ToList(),
         };
     }
 
@@ -77,6 +78,8 @@ public static class BenchRunner
     /// Runs <paramref name="tests"/> in order: <paramref name="onStart"/> before each (1-based index, count, test),
     /// <paramref name="onDone"/> after. <paramref name="noResponseFormat"/>, the server that takes no JSON schema
     /// (<see cref="BenchText.NoResponseFormat"/>), skips the tests that need <c>response_format</c>; null runs them.
+    /// <paramref name="answers"/> (2026-12-28, <c>/bench missing</c>) is asked after an error, which a lost connection reads as too: false means the server
+    /// is gone, so the run ends there and that error is no result. Fewer results than tests is how the caller knows.
     /// </summary>
     public static async Task<IReadOnlyList<BenchResult>> RunAsync(
         Assistant assistant,
@@ -86,7 +89,8 @@ public static class BenchRunner
         TimeProvider time,
         Action<int, int, BenchTest>? onStart,
         Action<BenchResult>? onDone,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<CancellationToken, Task<bool>>? answers = null)
     {
         ArgumentNullException.ThrowIfNull(assistant);
         ArgumentNullException.ThrowIfNull(tests);
@@ -98,6 +102,12 @@ public static class BenchRunner
             cancellationToken.ThrowIfCancellationRequested();
             onStart?.Invoke(i + 1, tests.Count, tests[i]);
             var result = await RunOneAsync(assistant, tests[i], context, noResponseFormat, time, cancellationToken).ConfigureAwait(false);
+            if (result.Verdict == BenchVerdict.Error && answers is not null && !await answers(cancellationToken).ConfigureAwait(false))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                break;
+            }
+
             context.After(result);
             results.Add(result);
             onDone?.Invoke(result);
@@ -118,7 +128,7 @@ public static class BenchRunner
             return;
         }
 
-        var request = SaturationTest.Request(ContextBudget.MinUnits);
+        var request = SaturationTest.Request(ContextBudget.MinUnits, context.Opening("measure"));
         try
         {
             var response = await assistant.RequestAsync(request.Messages, [], assistant.Reasoning, cancellationToken).ConfigureAwait(false);

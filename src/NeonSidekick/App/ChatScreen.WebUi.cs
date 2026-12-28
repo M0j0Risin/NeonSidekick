@@ -852,7 +852,7 @@ internal sealed partial class ChatScreen
         var ghost = WebGhostNow(effective);
         string model = PageModelLabel();
         // The level in force on this model, not the one saved, as the terminal's mark after the name (2026-12-27, the user's ask).
-        string reasoning = string.IsNullOrEmpty(_session.ShownModelId) ? "" : _session.ReasoningInForce(effective.LlmReasoning);
+        string reasoning = string.IsNullOrEmpty(_session.ShownModelId) ? "" : ReasoningShown(effective.LlmReasoning);
         return new WebState(
             _settings.ProfileName,
             effective.ModelAvatar ?? "",
@@ -1483,9 +1483,51 @@ internal sealed partial class ChatScreen
     /// <summary>How long <c>/webui browser</c> waits for a server still starting.</summary>
     internal static TimeSpan BrowserServerWait { get; set; } = TimeSpan.FromSeconds(5);
 
+    /// <summary>Whether the Web UI answers at an address (2026-12-28, <see cref="WebUiPortCheck.AnswersAsync"/>); the tests' own, so none asks a network.</summary>
+    internal Func<string, Task<bool>> WebUiAnswers { get; set; } = WebUiPortCheck.AnswersAsync;
+
+    /// <summary>
+    /// The HTTPS address <c>/webui browser</c> opens at (2026-12-28, the user's ask: Ctrl+W took 127.0.0.1 while Tailscale Serve's was up): the one
+    /// <c>/webui</c> offers first, once the Web UI answered there. Null for 127.0.0.1, the reason in the log: none (the setting <c>off</c>, no Serve
+    /// rule, Tailscale down), no answer, or Funnel's under <c>lan</c>, whose requests the app refuses. Never throws.
+    /// </summary>
+    private async Task<WebUiHttps?> WebUiHttpsToOpenAsync(AppSettingsData effective)
+    {
+        string why;
+        try
+        {
+            var https = (await WebUiHttpsAsync(effective, CancellationToken.None).ConfigureAwait(false)).Https;
+            if (https is null)
+            {
+                why = WebUiText.BrowserNoHttpsLogLine;
+            }
+            else if (https.Public && WebUiReach.Resolve(effective) != WebUiAudience.Local)
+            {
+                why = WebUiText.BrowserHttpsFunnelLogLine(https.Address);
+            }
+            else if (await WebUiAnswers(https.Address).ConfigureAwait(false))
+            {
+                DiagnosticLog.Debug(WebUiCategory, WebUiText.BrowserAtHttpsLogLine(https.Address));
+                return https;
+            }
+            else
+            {
+                why = WebUiText.BrowserHttpsSilentLogLine(https.Address);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            why = WebUiText.BrowserHttpsFailedLogLine(ex.Message);
+        }
+
+        DiagnosticLog.Debug(WebUiCategory, why);
+        return null;
+    }
+
     /// <summary>
     /// The Web UI opened on this PC at <paramref name="baseAddress"/> (later on 2026-10-15, the user's ask; a base address since 2026-11-01, the
-    /// review's P1-11): <c>/webui browser</c> (null: 127.0.0.1 at the port served, read once the server is up) and a double-click on the pane's
+    /// review's P1-11): <c>/webui browser</c> (null: its HTTPS address when it answers there, <see cref="WebUiHttpsToOpenAsync"/>, else 127.0.0.1 at
+    /// the port served, read once the server is up) and a double-click on the pane's
     /// link (its tab's <c>http://host:port</c> or <c>https://host[:port]</c>). <i>Web › Browser open</i> <c>browser-window</c> (and not <paramref name="external"/>) opens
     /// the app's Browser window with the usual sign-in link, or a one-time link under <i>Web › Browser privacy</i> <c>keep-history</c>, whose kept
     /// history would hold the token; a window that can't take it now, and <c>default-browser</c>, go to the default browser, signed in as
@@ -1516,7 +1558,20 @@ internal sealed partial class ChatScreen
         bool once = window
             ? Viewer.BrowserPrivacy.Resolve(effective) == Viewer.BrowserPrivacyKind.KeepHistory
             : Web.WebSignInMode.Resolve(effective) == Web.WebSignInModeKind.OneTimeLink;
-        baseAddress ??= WebUiAuth.BaseAddress(WebUiText.LoopbackHost, _webUiController.Port);
+        if (baseAddress is null)
+        {
+            if (await WebUiHttpsToOpenAsync(effective).ConfigureAwait(false) is { } https)
+            {
+                baseAddress = https.Address;
+                once |= WebUiText.OnceOnly(https, WebUiReach.Resolve(effective));   // on the internet the token's own link never goes out
+                _ownHttpsAddress = https.Address;   // the page in the window is the Web UI's own, never the model's to drive
+            }
+            else
+            {
+                baseAddress = WebUiAuth.BaseAddress(WebUiText.LoopbackHost, _webUiController.Port);
+            }
+        }
+
         string? link = once ? _webUiController.OneTimeLinkAt(baseAddress) : WebUiAuth.SignInLinkAt(baseAddress, WebUiTokenNow(mint: false));
         if (link is null || !Uri.TryCreate(link, UriKind.Absolute, out var url))
         {

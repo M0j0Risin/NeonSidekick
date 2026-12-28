@@ -229,11 +229,11 @@ public partial class ChatScreenTests
     }
 
     [Fact]
-    public void Test_CompletesTheIds_TheGroups_AndAll()
+    public void Test_CompletesTheIds_TheGroups_All_AndMissing()
     {
         var items = ChatScreen.ArgumentItems("/bench", "", Sources());
-        Assert.Equal(["grid", "rule", "mind", "sycophancy", "json", "state", "needle", "multihop", "saturation", "reasoning", "structured", "long", "all", "forget"], items.Select(i => i.Text));   // forget since 2026-11-28 (Item #8 of the /usage cleanup)
-        Assert.Equal(["multihop", "mind"], ChatScreen.ArgumentItems("/bench", "m", Sources()).Select(i => i.Text).OrderByDescending(t => t.Length));
+        Assert.Equal(["grid", "rule", "mind", "sycophancy", "json", "state", "needle", "multihop", "saturation", "reasoning", "structured", "long", "all", "missing", "forget"], items.Select(i => i.Text));   // forget since 2026-11-28 (Item #8 of the /usage cleanup)
+        Assert.Equal(["multihop", "missing", "mind"], ChatScreen.ArgumentItems("/bench", "m", Sources()).Select(i => i.Text).OrderByDescending(t => t.Length));
         Assert.Empty(ChatScreen.ArgumentItems("/bench", "mind x", Sources()));
     }
 }
@@ -353,15 +353,15 @@ public partial class ChatScreenTests
 
     /// <summary>The run picker's choices: every test, then each group, then each test, each a word <c>/bench</c> runs.</summary>
     [Fact]
-    public void BenchRunChoices_AreAll_ThenTheGroups_ThenTheTests_EachOneBenchRuns()
+    public void BenchRunChoices_AreAll_Missing_ThenTheGroups_ThenTheTests_EachOneBenchRuns()
     {
         var choices = ChatScreen.BenchRunChoices();
         Assert.Equal(
-            [BenchCatalog.AllWord, .. BenchCatalog.CategoryWords.Select(g => g.Word), .. BenchCatalog.All.Select(t => t.Id)],
+            [BenchCatalog.AllWord, BenchText.MissingWord, .. BenchCatalog.CategoryWords.Select(g => g.Word), .. BenchCatalog.All.Select(t => t.Id)],
             choices.Select(c => c.Word));
-        Assert.All(choices, c => Assert.NotEmpty(BenchCatalog.Resolve(c.Word)));
+        Assert.All(choices.Where(c => c.Word != BenchText.MissingWord), c => Assert.NotEmpty(BenchCatalog.Resolve(c.Word)));
         Assert.Equal("/bench mind", BenchText.RunCommand("mind"));
-        Assert.Equal(1 + BenchCatalog.CategoryWords.Count, ChatScreen.BenchRunGroupCount);
+        Assert.Equal(2 + BenchCatalog.CategoryWords.Count, ChatScreen.BenchRunGroupCount);
     }
 
     /// <summary>

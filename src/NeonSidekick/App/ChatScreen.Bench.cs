@@ -52,6 +52,12 @@ internal sealed partial class ChatScreen
             return;
         }
 
+        if (BenchText.IsMissingWord(args))
+        {
+            await HandleBenchMissingAsync(cancellationToken).ConfigureAwait(false);   // 2026-12-28
+            return;
+        }
+
         var tests = BenchCatalog.Resolve(args);
         if (tests.Count == 0)
         {
@@ -78,7 +84,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        var context = new BenchContext(_session.ContextLength?.Tokens);
+        var context = new BenchContext(_session.ContextLength?.Tokens) { Unique = BenchContext.NewUnique() };
         string? noResponseFormat = BenchText.NoResponseFormat(endpoint);
         var run = BenchRunner.NewRun(assistant, endpoint, context, _time);
         int idCells = BenchText.IdCells(tests);
@@ -185,18 +191,19 @@ internal sealed partial class ChatScreen
         DrainDiagnostics();
     }
 
-    /// <summary>The profile's saved runs, for the Bench tab (read when the tab is built, as <c>/bench</c> reads them).</summary>
-    private IReadOnlyList<BenchRun> BenchRuns() => new BenchHistory(_settings.ProfileDirectory).Runs();
+    /// <summary>The profile's saved runs, for the Bench tab: parsed again only once the file changed (2026-12-28, with <see cref="BenchHistory.MaxRuns"/> at 1000).</summary>
+    private IReadOnlyList<BenchRun> BenchRuns() => BenchCompletionRuns();
 
     /// <summary>Your setup for the Bench grid's mark: the connected model at the assistant's level; null with no assistant, so no row is guessed.</summary>
     private (string? Model, string Reasoning)? BenchCurrent() =>
         _session.Assistant is { } assistant ? (_session.ShownModelId, BenchText.ReasoningWord(assistant.Reasoning)) : null;
 
-    /// <summary><c>/bench</c>'s argument list: each test by id (its name the note), the three group words and <c>all</c>.</summary>
+    /// <summary><c>/bench</c>'s argument list: each test by id (its name the note), the three group words, <c>all</c> and <c>missing</c>.</summary>
     internal static IReadOnlyList<UI.CompletionItem> BenchChoices() =>
         BenchCatalog.All.Select(t => new UI.CompletionItem(t.Id, t.Name))
             .Concat(BenchCatalog.CategoryWords.Select(g => new UI.CompletionItem(g.Word, BenchText.GroupNote(g.Category))))
             .Append(new UI.CompletionItem(BenchCatalog.AllWord, BenchText.AllNote))
+            .Append(new UI.CompletionItem(BenchText.MissingWord, BenchText.MissingNote))   // 2026-12-28
             .Append(new UI.CompletionItem(BenchText.ForgetWord, BenchText.ForgetNote))   // 2026-11-28, Item #8
             .ToList();
 
@@ -278,7 +285,7 @@ internal sealed partial class ChatScreen
     private void WriteMarkdownReply(string markdown, Func<string, Spectre.Console.Style?>? cellMark = null)
     {
         var effective = _effective();
-        _transcript.BeginAssistant(StyledReply(effective.TranscriptMarkdown, _pane.Enabled), UI.TranscriptRenderer.GlyphFor(effective.ModelAvatar), cellMark);
+        _transcript.BeginAssistant(StyledReply(effective.TranscriptMarkdown, _pane.Enabled), UI.TranscriptRenderer.GlyphFor(effective.ModelAvatar, effective.UserAvatar), cellMark);
         _transcript.AppendDelta(markdown);
         _transcript.EndAssistant();
     }

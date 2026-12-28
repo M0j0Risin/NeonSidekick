@@ -431,14 +431,16 @@ public sealed class BenchTests : IDisposable
         Assert.Equal(BenchVerdict.Pass, latest["grid"].Result.Verdict);
         Assert.False(latest.ContainsKey("json"));   // a skip is no verdict
 
-        for (int i = 0; i < BenchHistory.MaxRuns; i++)
-        {
-            history.Append(Run("m" + i, t0.AddDays(1).AddMinutes(i), ("rule", BenchVerdict.Pass)));
-        }
+        // Filled in one write (2026-12-28: the cap is 1000, and a write a run took a minute), then one run past it.
+        var full = new BenchHistoryFile { Runs = [.. Enumerable.Range(0, BenchHistory.MaxRuns).Select(i => Run("m" + (i - 1), t0.AddDays(1).AddMinutes(i), ("rule", BenchVerdict.Pass)))] };
+        File.WriteAllText(history.FilePath, JsonSerializer.Serialize(full, BenchJsonContext.Default.BenchHistoryFile));
+        history.Append(Run("last", t0.AddDays(9), ("rule", BenchVerdict.Pass)));
 
         runs = history.Runs();
         Assert.Equal(BenchHistory.MaxRuns, runs.Count);
         Assert.Equal("m0", runs[0].Model);
+        Assert.Equal("last", runs[^1].Model);
+        Assert.Null(runs[0].Levels);   // a file from before the field
     }
 
     [Fact]

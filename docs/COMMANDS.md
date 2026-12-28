@@ -160,9 +160,8 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/skills new <name> [--global]` | Makes a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. Refused while *Agent skills* is off. |
 | `/skills purge list\|commit <age>` | Lists the skills unused for that long, or deletes them after a yes. See [Skill records](SETTINGS.md#skill-records-and-purging-unused-skills). |
 | `/mcp` | Connects [MCP servers](INTERFACE.md#words-used-here) (outside programs offering the model more tools) and switches their tools on or off. |
-| `/avatar` | Opens the emoji picker for the *Model avatar* ([The avatar picker](INTERFACE.md#the-avatar-picker)). |
-| `/avatar <emoji>`, `/avatar <words>`, `/avatar clear` | Sets that emoji, opens the picker on the words, or clears it (replies open with ● again). |
-| `/avatar model [<emoji>\|<words>\|clear]` | The same, naming the *Model avatar*. |
+| `/avatar model` | Opens the emoji picker for the *Model avatar* ([The avatar picker](INTERFACE.md#the-avatar-picker)). |
+| `/avatar model <emoji>`, `/avatar model <words>`, `/avatar model clear` | Sets that emoji, opens the picker on the words, or clears it (replies open with ● again). |
 | `/avatar user`, `/avatar user <emoji>\|<words>`, `/avatar user clear` | The same for your *User avatar*, the emoji before each line you send (› when cleared). |
 | `/shortcut [<profile>] [--log]` | Puts a desktop shortcut starting the app on this profile or the one named; `--log` adds a log. See [Desktop shortcuts](#desktop-shortcuts). |
 
@@ -280,7 +279,7 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/webui on\|off` | Turns the Web UI on or off for this profile, at once. |
 | `/webui copy` | Copies the first sign-in link (the HTTPS one, else Tailscale's, if any). It holds the token: paste it only where you trust. |
 | `/webui reset` | Makes a new sign-in token after a yes, signing out every browser. |
-| `/webui browser [--external]` | Opens the Web UI on the app's computer, signed in ([how](INTERFACE.md#web-ui)); `--external` always uses the default browser. The Web UI must be on. |
+| `/webui browser [--external]` | Opens the Web UI on the app's computer, signed in, at its HTTPS address when it answers ([how](INTERFACE.md#web-ui)); `--external` always uses the default browser. The Web UI must be on. |
 
 Which commands the Web UI's page may send, and how each shows there: [Commands from the page](INTERFACE.md#commands-from-the-page).
 
@@ -421,6 +420,7 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/loop <count>\|infinite [<delay>] <message>`, `/loop <count>\|infinite [<delay>] /comfy imagine\|/read <arguments>` | Sends a message, or runs `/comfy imagine` or `/read`, that many times or until Esc. See [Loops](#loops). |
 | `/loop end`, `/loop kill` | Ends the running loop after its pass, or stops it now. See [Loops](#loops). |
 | `/bench [<id>\|reasoning\|structured\|long\|all]` | Runs benchmark tests against the connected model. See [Benchmark tests](#benchmark-tests). |
+| `/bench missing` | Runs every test on each local model, at each reasoning level with no full run saved. A checklist asks first. |
 | `/bench forget all\|last\|<model> [<level>]` | Deletes saved runs: all, the newest, or one model's (at one level if given; `-` for none). A model name may hold spaces; one named `all` or `last` needs its level. Asks first, except headless. |
 | `/learn [<note>]`, `/learn sessions [<n>\|<search>]` | Writes or improves a skill in the background from the last turn, or stored sessions (the newest 5, *n* up to 20, or a search); *Reflection › Writes* `update-only` only improves one. Needs *Agent skills* and *Model › Offer tools*. |
 | `/timer [<duration> [<name>]]`, `/timer stopwatch [<name>]`, `/timer stop <name>\|all` | Lists or starts timers (`10m`, `1h30m`; a bare number is minutes; up to 24 hours), starts a stopwatch (again, it says its time), or stops one or all. A timer rings *Timer tone*, a stopwatch never; works with *Timer tools* off. |
@@ -618,7 +618,7 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 `/shell` gathers the shell's guards. The setting forms save as their rows do, and say so when the value is already set.
 
 * **`/shell doctor`:** 🫧 isolated or 🦋 unisolated, then as glyphs the isolation network while isolated, the police (👮 patrol, 🕵️ detective, 🥷 off) and the [jurisdiction](SETTINGS.md#shell)'s checks in force. Then whether the working directory and each tool (the shells, git, dotnet, python, node, npm) can run isolated, with the fix for one that can't. The folder and each tool are also tried, in the container or, with isolation off, as you, and say whether they'd work isolated. With no container yet, its `try:` line runs `/shell doctor --try`.
-* **The doctor's probes,** while isolation is on: a write inside, a write outside and a local connection, then the internet (`www.msftconnecttest.com`) and your router on Windows, or one `network` row on a Mac (its sandbox can't tell the two apart), each judged by *Shell › Isolation network*. Under `hosts` a 📇 row says how many hosts are listed and whether the firewall rules match, the router is tried on a port you didn't list, and the internet must answer only if *Beyond this list* opens it. The first 8 listed hosts are then tried, a range aside; one the app can't reach either is skipped.
+* **The doctor's probes,** while isolation is on: a write inside, a write outside and a local connection, then the internet (`www.msftconnecttest.com`) and your router on Windows, or one `network` row on a Mac (its sandbox can't tell the two apart), each judged by *Shell › Isolation network*. Under `hosts` a 🛡️ row says how many hosts are listed and whether the firewall rules match, the router is tried on a port you didn't list, and the internet must answer only if *Beyond this list* opens it. The first 8 listed hosts are then tried, a range aside; one the app can't reach either is skipped.
 * **`/shell isolation folders [<folder>]`:** alone, opens *Shell › Isolation folders*; with a folder, asks, adds it and runs the doctor again. The doctor's `+` note runs it.
 * **`/shell check [--shell <shell>] <line>`:** a dry run of a line: whether its shell can take it whole, then the police, the policy and isolation (with its firewall rules under `hosts`), ending with "would run", "would ask you" or "refused". Nothing runs or is saved.
 * **`/shell env`:** the variables a command never gets (names only), the ones the app sets, and on Windows what isolation adds.
@@ -685,7 +685,10 @@ A run ends with a table by group, the time it took, the run's tokens and speed, 
 
 * `/bench reasoning`, `structured` and `long` run a group (saturation is in none); `/bench all` runs everything, saturation last. Alone, `/bench` lists the tests and their last verdicts at the current reasoning level.
 * A test sends only its own messages (no system prompt, history or tools); the structured tests are skipped over the Anthropic API, and on OpenRouter for a model that takes no JSON schema. Nothing enters the conversation.
-* The last 50 runs are saved in the profile's `tests.json`. `/usage bench` shows the recent runs, and its ▷ run starts one; `/bench forget` or Del on the Bench tab deletes them.
+* `/bench missing` covers the installed embedded models, the chosen Docker containers and the saved servers' models, never Claude Code or a hosted API. A server off your local network starts unticked: it may be a paid service.
+* It loads one model at a time and can take hours. Esc stops it and keeps the runs that finished; `/bench missing` again goes on from there. Your own model is loaded again at the end.
+* A server that doesn't say which reasoning levels a model takes is asked one short question at each, and levels that make no difference count as one. LM Studio's models are loaded and unloaded for it; one you had loaded stays loaded.
+* The last 1,000 runs are saved in the profile's `tests.json`. `/usage bench` shows the recent runs, and its ▷ run starts one; `/bench forget` or Del on the Bench tab deletes them.
 
 ### Imagine options
 

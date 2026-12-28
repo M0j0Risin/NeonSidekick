@@ -66,6 +66,53 @@ public sealed class ReasoningChoices
         Rows = [.. rows.OrderBy(r => Array.IndexOf(ReasoningLevel.Levels, r.Saves))];
     }
 
+    /// <summary>The word each of the five saved levels leads to, in <see cref="ReasoningLevel.Levels"/>' order (2026-12-28): what a saved bench run keeps.</summary>
+    public IReadOnlyList<string> ByLevel => [.. _byLevel.Select(r => r.Word)];
+
+    /// <summary>The choices whose <see cref="ByLevel"/> is <paramref name="words"/>; null for a list that isn't five words (a file edited by hand).</summary>
+    public static ReasoningChoices? FromByLevel(IReadOnlyList<string>? words) =>
+        words is { Count: var count } && count == ReasoningLevel.Levels.Length && words.All(w => !string.IsNullOrWhiteSpace(w)) ? new ReasoningChoices(words) : null;
+
+    /// <summary>
+    /// The choices of a model whose server lists the words it takes, <c>none</c> for off (2026-12-28, LM Studio's <c>allowed_options</c>): each level the
+    /// nearest listed word, <see cref="On"/> for any thinking where that is all there is. Null for an empty list.
+    /// </summary>
+    public static ReasoningChoices? FromWords(IReadOnlyCollection<string> offered)
+    {
+        ArgumentNullException.ThrowIfNull(offered);
+        string[] order = [None, Minimal, "low", "medium", "high", "xhigh"];
+        var known = order.Where(offered.Contains).ToList();
+        bool on = offered.Contains(On);
+        if (known.Count == 0 && !on)
+        {
+            return null;
+        }
+
+        string Nearest(string level)
+        {
+            if (known.Contains(level))
+            {
+                return level;
+            }
+
+            var thinking = known.Where(w => w != None).ToList();
+            if (level == None)
+            {
+                return thinking.Count > 0 ? thinking[0] : On;   // it can't stop thinking: its least
+            }
+
+            if (on && thinking.Count == 0)
+            {
+                return On;
+            }
+
+            int at = Array.IndexOf(order, level);
+            return thinking.Count == 0 ? None : thinking.MinBy(w => (Math.Abs(Array.IndexOf(order, w) - at), -Array.IndexOf(order, w)))!;
+        }
+
+        return new ReasoningChoices([.. ReasoningLevel.Levels.Select(Nearest)]);
+    }
+
     /// <summary>The rows, least thinking first.</summary>
     public IReadOnlyList<ReasoningRow> Rows { get; }
 

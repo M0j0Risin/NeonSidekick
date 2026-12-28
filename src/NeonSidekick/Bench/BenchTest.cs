@@ -34,6 +34,21 @@ public enum BenchVerdict
 /// </summary>
 public sealed record BenchContext(int? ContextWindowTokens)
 {
+    /// <summary>
+    /// The run's own word for <see cref="Opening"/> (2026-12-28); null leaves the prompts as they are written (the tests that pin them).
+    /// </summary>
+    public string? Unique { get; init; }
+
+    /// <summary>A fresh <see cref="Unique"/>: eight characters.</summary>
+    public static string NewUnique() => Guid.NewGuid().ToString("N")[..8];
+
+    /// <summary>
+    /// The first line of a long prompt's haystack, its own for each run and <paramref name="test"/> (2026-12-28): the long prompts were the same text
+    /// every run, so from the second run on the server answered them from its prompt cache and the input speed read far too high. One per test, not per
+    /// run: <c>multihop</c> starts as <c>needle</c> does. The same within a run, since <see cref="After"/> builds the prompt again to count it.
+    /// </summary>
+    public string Opening(string test) => Unique is null ? "" : "Document " + Unique + "-" + test + ".\n";
+
     /// <summary>The needle's depth in the one-needle haystack: the middle, as LLMTester fixes it.</summary>
     public const double NeedleDepth = 0.5;
 

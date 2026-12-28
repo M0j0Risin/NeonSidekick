@@ -182,7 +182,10 @@ main { flex: 1; padding: 12px max(16px, calc(var(--side) - max(0px, (100vw - 900
 /* ── The transcript ─────────────────────────────────────────────── */
 #log { display: flex; flex-direction: column; gap: 10px; }
 .entry { overflow-wrap: anywhere; }
-.entry .glyph { margin-right: 6px; }
+/* One width and one gap for the marks of both sides (2026-12-28, the user's ask, as the terminal's: a reply's words started 6 px off a sent line's), the
+   mark at its right edge, nearest the words; wide enough for an emoji once either side has an avatar (chat.js sets body.avatars). */
+.entry .glyph { display: inline-block; flex: none; min-width: 1em; margin-right: 6px; text-align: right; }
+body.avatars .entry .glyph { min-width: 1.5em; }
 .entry.user { color: var(--user); white-space: pre-wrap; }
 /* User line style (2026-10-21, the page as the terminal draws it, InputLine.SubmittedMarkup): bold, the whole line in the theme's user style;
    quiet, the glyph in it and the words in the body ink; slab, the line on the faint fill. chat.js sets body[data-user-line]. */
@@ -204,7 +207,7 @@ body[data-user-line="slab"] .entry.user { color: var(--text); background: var(--
 .entry.speaker.c3 { color: var(--speaker-3); }
 .entry.speaker.c4 { color: var(--speaker-4); }
 .entry.speaker.c5 { color: var(--speaker-5); }
-.entry.assistant { display: flex; gap: 6px; }
+.entry.assistant { display: flex; }
 .entry.assistant .body { flex: 1; min-width: 0; }
 .entry.assistant .body.streaming { white-space: pre-wrap; }
 .entry.assistant .body > :first-child { margin-top: 0; }

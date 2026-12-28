@@ -931,7 +931,7 @@ public partial class ChatScreenTests
         {
             Assert.Equal("hosts", _settings.Current.ShellIsolationNetwork);
             Assert.Contains("\n▸ Isolation hosts             1 host · firewall state unreadable", output);   // no container in the fixture, so no reader
-            Assert.Equal(ToolbarItems.IsolationNetwork, ChatScreen.ToolbarItemOf("📇"));
+            Assert.Equal(ToolbarItems.IsolationNetwork, ChatScreen.ToolbarItemOf("🛡️"));
         }
         else
         {

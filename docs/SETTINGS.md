@@ -41,7 +41,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Themed external windows | The [app's own windows](INTERFACE.md#the-apps-windows) wear the theme; off, they stay black. | on |
 | Gradient rules | The rules around the input line and pane headings shade along the theme's gradient, and so do the Web UI's lines while *Web UI › Theme* is on. Solid themes and a theme's own `paneRule` stay flat. | on |
 | Welcome splash | What shows under the banner at startup until your first line: `image`, `robot` or `off` ([The welcome splash](INTERFACE.md#the-welcome-splash)). | `off` |
-| Model avatar | The profile's emoji, leading its replies, `/botchat` lines and the window title. Enter (or `/avatar`) opens the [avatar picker](INTERFACE.md#the-avatar-picker). | 🤖 |
+| Model avatar | The profile's emoji, leading its replies, `/botchat` lines and the window title. Enter (or `/avatar model`) opens the [avatar picker](INTERFACE.md#the-avatar-picker). | 🤖 |
 | User avatar | Your emoji, leading your lines in place of `›`. Enter opens the [picker](INTERFACE.md#the-avatar-picker); 🚫 goes back to `›`. | 🙊 |
 | Message history | Saves the ↑/↓ history (newest 100 lines, the Web UI's too) in `sessions.db`, except a private conversation's. Off deletes it at the next profile load; `/clear history` empties it. | on |
 | Command typo intercept | A command typed without its slash (`clear`), or with extra ones, asks *Did you mean /clear?* first. | on |
@@ -110,7 +110,7 @@ A browser front end for this profile, on this computer or (with *Reach* `lan` or
 | Web UI | Serves this profile's pages; `/webui` shows the sign-in link. A profile switch follows the new profile's settings. Refused while a reply runs. The model has no tool that turns it on or changes it; it only plays YouTube on the Video tab when *YouTube › Open links in* is `webui-window`. | off |
 | Port | The TCP port (1024–65535); one in use or reserved keeps it off with a notice. A change signs browsers out, and [Tailscale Serve](INTERFACE.md#https-through-tailscale-serve) needs its command again. | 8765 |
 | Reach | `local` (this computer, and what a proxy on it forwards, such as Tailscale Serve) or `lan` (your home network and Tailscale tailnet). Either way, a browser signs in with `/webui`'s link. | `local` |
-| HTTPS address | `auto` (or empty) offers Tailscale Serve's address (Windows only; on a Mac, type it), `off` none (and no **Set up HTTPS** tab in `/webui`), or your proxy's `https://host[:port]`. Its link holds the token: type only an address that reaches this computer. | `auto` |
+| HTTPS address | `auto` (or empty) offers Tailscale Serve's address (Windows only; on a Mac, type it), `off` none (and no **Set up HTTPS** tab in `/webui`), or your proxy's `https://host[:port]`. `/webui browser` opens there when it answers. Its link holds the token: type only an address that reaches this computer. | `auto` |
 | Sign-in mode | How `/webui browser` and a double-click on `/webui`'s link or QR code sign your default browser in: `one-time-link` (good once, for a minute, so history keeps no token) or `url-with-token` (the usual link, which history may keep). See [Web UI](INTERFACE.md#web-ui). | `one-time-link` |
 | Commands | Chat tab: lets the page run the slash commands that work from a phone ([Commands from the page](INTERFACE.md#commands-from-the-page)). Off, it only sends messages. | off |
 | Connection notes | Chat tab: the page's dropdown shows the `%` and `*` connections' server and database, not just names. The chat shows what the model says either way. | off |
@@ -574,8 +574,8 @@ The tools most profiles use, and the pane's own options.
 | Police jurisdiction | What the police checks: outside and [trusted paths](TOOLS.md#shell), required for police; forbidden strings, the project file, database commands and admin commands each on or off. Project file off lets the model manage `NEON.md`/`AGENTS.md`/`CLAUDE.md`: the shell may name it and the file tools write it unasked. `/shell police project\|strings\|databases\|admin on\|off` sets one. | `all 5` |
 | Police forbidden | Strings the police refuses outright, ignoring case and spacing; an entry starting with a letter matches only at the start of a word. Checked only while *Police jurisdiction* has them on. A new profile starts with a list of harmful actions; `r` restores it, `/profile push policestrings` copies it. | the starter list |
 | Isolation | Runs the app's shell tools isolated, so a command can write only in the working directory and reach no local server or Docker. See [Shell isolation](#shell-isolation). | 🦋 unisolated |
-| Isolation network | What an isolated command may reach: 🧱 `none`, 🌍 `internet`, 🏡 `lan`, 🌉 `both` or 📇 `hosts` (what *Isolation hosts* opens; Windows only); `/shell isolation network <word>` sets it. Loopback and Docker stay closed, and Windows Firewall blocks incoming connections without asking. | `none` |
-| Isolation hosts | Windows only. The local machines and ports 📇 `hosts` opens: `192.168.1.20`, `192.168.1.20:5432` or `192.168.1.0/24:631`, then an optional note. *Beyond this list* opens the internet as well. After a change press `s` to update the firewall ([how](#only-the-machines-you-list)). A plain reset keeps both. | none, `blocked` |
+| Isolation network | What an isolated command may reach: 🧱 `none`, 🌍 `internet`, 🏡 `lan`, 🌉 `both` or 🛡️ `hosts` (what *Isolation hosts* opens; Windows only); `/shell isolation network <word>` sets it. Loopback and Docker stay closed, and Windows Firewall blocks incoming connections without asking. | `none` |
+| Isolation hosts | Windows only. The local machines and ports 🛡️ `hosts` opens: `192.168.1.20`, `192.168.1.20:5432` or `192.168.1.0/24:631`, then an optional note. *Beyond this list* opens the internet as well. After a change press `s` to update the firewall ([how](#only-the-machines-you-list)). A plain reset keeps both. | none, `blocked` |
 | Isolation folders | Windows only. Folders an isolated command may read and run programs from, such as a toolchain in your user folder. Add one by pasting its path, `b` to browse, or `/shell isolation folders <folder>`. Credential folders are refused, and so is one only an administrator can change, until it is opened as [Tools](TOOLS.md) says. One that isn't there is skipped with a notice. | none |
 | Prefer native tools | Sends back a lone shell command one of the app's own tools covers, once a turn. | on |
 | Default shell | The shell when a call names none: `powershell` (pwsh if installed, else 5.1), `cmd` or `bash` (Git Bash). On a Mac: `zsh`, `bash` or `powershell`. | `powershell` (`zsh` on a Mac) |
@@ -631,7 +631,7 @@ The tools most profiles use, and the pane's own options.
 
 ##### Only the machines you list
 
-*Isolation network* 📇 `hosts` opens single machines on your local network and, if you want it, the internet (Windows only).
+*Isolation network* 🛡️ `hosts` opens single machines on your local network and, if you want it, the internet (Windows only).
 
 1. Add them to *Isolation hosts*. A port means TCP; without one, everything on that address is open.
 2. Choose *Beyond this list*: 🧱 `blocked` (nothing else, the default) or 🌍 `internet` (the internet too, but no other private address).
@@ -640,7 +640,7 @@ The tools most profiles use, and the pane's own options.
 
 * **Checked before every command:** if the rules don't match the page, or Windows Firewall isn't in charge (or is switched off for a network connection), the command isn't run. It never falls back to `lan`.
 * **After any change on the page,** the switch included, press `s` again. An empty list needs no rules: it opens nothing, or [what `internet` opens](#shell-isolation).
-* **The prompt comes only from your key press.** Leaving the page never raises it, and the model can't. To run the command yourself, press `c` and paste it into a PowerShell started as administrator.
+* **The prompt comes only from your key press.** Leaving the page never raises it, and the model can't. To run the command yourself, press `c` and paste it into a PowerShell started as administrator; while the rules match, it is the one that removes them.
 * **Local IPv4 addresses only:** no names, and never this PC or its Docker ports. With `blocked`, name lookups still work, so a command can still send a little out through one.
 * **A listed machine can still receive your files:** list only ones you trust. With `internet`, what a command reads from one can also be sent out.
 * **While hosts are listed, the internet is IPv4 only:** a site with no IPv4 address isn't reached. A machine on your network with a public IPv4 address counts as the internet.

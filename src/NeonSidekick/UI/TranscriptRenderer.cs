@@ -80,10 +80,30 @@ public sealed class TranscriptRenderer : INoticeSink
     /// <summary>
     /// The glyph a profile's reply opens with (2026-10-10, the user's ask): its avatar and a space when it has one
     /// (<see cref="Emojis.AvatarRules"/>; three cells, the reply's lines under it indented to match), else <see cref="AssistantGlyph"/>.
-    /// A <c>/botchat</c> bot and <c>/claude</c> keep <see cref="AssistantGlyph"/>: their speaker line says whose the reply is. Pure.
+    /// With no avatar of its own but one on the other side (<paramref name="other"/>, the user's), the dot takes three cells too
+    /// (<see cref="Marked"/>). A <c>/botchat</c> bot and <c>/claude</c> keep the dot: their speaker line says whose the reply is. Pure.
     /// </summary>
-    public static string GlyphFor(string? avatar) =>
-        Emojis.AvatarRules.Normalize(avatar) is { Length: > 0 } face ? face + " " : AssistantGlyph;
+    public static string GlyphFor(string? avatar, string? other) =>
+        Emojis.AvatarRules.Normalize(avatar) is { Length: > 0 } face ? face + " " : Marked(AssistantGlyph, other);
+
+    /// <summary>
+    /// A one-cell mark and its space (<c>●</c>, <c>›</c>, <c>◆</c>), led by a space when any of <paramref name="avatars"/> is one (2026-12-28, the
+    /// user's report and pick: with one avatar set the other side's words started a cell to the left of its; nearer the words, not at the edge),
+    /// so every line's words start in the fourth cell. With none set, the mark as it was. Pure.
+    /// </summary>
+    public static string Marked(string mark, params ReadOnlySpan<string?> avatars)
+    {
+        foreach (string? avatar in avatars)
+        {
+            if (Emojis.AvatarRules.Normalize(avatar).Length > 0)
+            {
+                return " " + mark;
+            }
+        }
+
+        return mark;
+    }
+
     public const string NoticeGlyph = "  · ";
     public const string WarningGlyph = "  ! ";
     public const string ErrorGlyph = "  ✗ ";
@@ -200,10 +220,10 @@ public sealed class TranscriptRenderer : INoticeSink
     /// <summary>
     /// A <c>/botchat</c> speaker's name line: the glyph and the name in bold, in its colour; the profile's <paramref name="avatar"/> and a
     /// space in place of <see cref="SpeakerGlyph"/> when it has one (2026-10-10, the user's call: the line names the bot, the reply under
-    /// it keeps <see cref="AssistantGlyph"/>). Escaped.
+    /// it keeps <see cref="AssistantGlyph"/>). Without one, <paramref name="other"/>'s being set moves the glyph a cell right (<see cref="Marked"/>). Escaped.
     /// </summary>
-    public static string SpeakerMarkup(string name, Color color, string? avatar = null) =>
-        string.Concat("[", Theme.ToHex(color), " bold]", Markup.Escape((Emojis.AvatarRules.Normalize(avatar) is { Length: > 0 } face ? face + " " : SpeakerGlyph) + name), "[/]");
+    public static string SpeakerMarkup(string name, Color color, string? avatar = null, string? other = null) =>
+        string.Concat("[", Theme.ToHex(color), " bold]", Markup.Escape((Emojis.AvatarRules.Normalize(avatar) is { Length: > 0 } face ? face + " " : Marked(SpeakerGlyph, other)) + name), "[/]");
 
     /// <summary>
     /// A notice line: its glyph and text in the system style. Plain text: the blank a Mac's terminal needs after a glyph it draws one cell wide is
@@ -285,9 +305,10 @@ public sealed class TranscriptRenderer : INoticeSink
     /// <summary>
     /// Who speaks next in a <c>/botchat</c> (2026-09-24): the name on a line of its own above the reply, which
     /// opens with its glyph as any reply does — the reply's own rendering is untouched. <paramref name="slot"/> (2026-11-12) is the speaker's
-    /// palette slot, 0–5, sent to the Web UI's page so it colors the name from its own palette.
+    /// palette slot, 0–5, sent to the Web UI's page so it colors the name from its own palette. <paramref name="other"/> (2026-12-28) is another
+    /// avatar on the screen, which a speaker without one of its own lines up with.
     /// </summary>
-    public void Speaker(string name, Color color, string? avatar = null, int? slot = null)
+    public void Speaker(string name, Color color, string? avatar = null, int? slot = null, string? other = null)
     {
         ArgumentNullException.ThrowIfNull(name);
         Feed?.Add(WebUi.FeedKind.Speaker, string.IsNullOrEmpty(avatar) ? name : avatar + " " + name, speaker: slot);
@@ -295,7 +316,7 @@ public sealed class TranscriptRenderer : INoticeSink
         BreakIfMidText();
         // The speaker's line starts the bot's reply (2026-11-01, message jumps): the reply's own first row is no second start.
         _speakerMarked = true;
-        MessageLine(SpeakerMarkup(name, color, avatar));
+        MessageLine(SpeakerMarkup(name, color, avatar, other));
         _state = LineState.AtLineStart;
     }
 

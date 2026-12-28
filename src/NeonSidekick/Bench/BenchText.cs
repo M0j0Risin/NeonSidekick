@@ -13,7 +13,7 @@ public static partial class BenchText
     public const string LogCategory = "Bench";
 
     /// <summary>The argument words, as the usage names them.</summary>
-    public const string Usage = "Usage: /bench <test | reasoning | structured | long | all> — /bench alone lists the tests; /bench forget deletes saved runs";
+    public const string Usage = "Usage: /bench <test | reasoning | structured | long | all | missing> — /bench alone lists the tests; /bench forget deletes saved runs";
 
     /// <summary>The reason on a structured-output test skipped where the server or model takes no JSON schema (2026-12-11: OpenRouter's too). Pinned.</summary>
     public static string Skipped(string server) => "skipped: " + server + " takes no response_format";
@@ -49,7 +49,7 @@ public static partial class BenchText
 
     /// <summary>The line under the listing: how to run them.</summary>
     /// <remarks>Since 2026-11-27 (the last-3 review's #32) it says where saturation runs: it is in no group, so alone or with all.</remarks>
-    public const string ListingHint = "Run one with /bench <id>, a group with /bench reasoning | structured | long, or every test with /bench all; saturation (Window Capacity) is in no group.";
+    public const string ListingHint = "Run one with /bench <id>, a group with /bench reasoning | structured | long, or every test with /bench all; saturation (Window Capacity) is in no group. /bench missing runs all of them on each local model and level with no full run.";
 
     /// <summary>After a canceled run's ids and figures (moved here from BenchGrid on 2026-11-27, the last-3 review's #45: one home for both uses).</summary>
     public const string CanceledMark = "(canceled)";

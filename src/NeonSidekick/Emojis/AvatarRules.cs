@@ -11,7 +11,7 @@ public static class AvatarRules
 {
     /// <summary>
     /// The avatar a profile wears until one is picked (later on 2026-10-10, the user's call: none until then), and the one a profile
-    /// <c>/profile add</c> makes starts with. 🚫 on the picker, <c>/avatar clear</c>, still clears it: an empty value saved is none.
+    /// <c>/profile add</c> makes starts with. 🚫 on the picker, <c>/avatar model clear</c>, still clears it: an empty value saved is none.
     /// </summary>
     public const string DefaultAvatar = "🤖";
 

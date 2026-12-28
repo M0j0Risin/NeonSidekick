@@ -479,7 +479,7 @@ public enum SlashCommand
 
     /// <summary>
     /// <c>/bench</c> (2026-09-28 as <c>/test</c>, the user's ask: LLMTester's tests run from here; <c>/bench</c> since 2026-11-26, with
-    /// <c>/usage</c>'s Bench tab): <c>/bench &lt;id | reasoning | structured | long | all&gt;</c> runs them against the connected model
+    /// <c>/usage</c>'s Bench tab): <c>/bench &lt;id | reasoning | structured | long | all&gt;</c> runs them against the connected model, <c>/bench missing</c> (2026-12-28) all of them on each local model and level with no full run
     /// (<see cref="Bench.BenchRunner"/>), a line per test and a table at the end, saved in the profile's <c>tests.json</c>;
     /// a bare <c>/bench</c> lists the tests with their last verdicts, and <c>/usage bench</c> shows the saved runs (<c>/bench history</c> did until
     /// 2026-11-27, the user's ask).
@@ -498,10 +498,10 @@ public enum SlashCommand
     Shell,
 
     /// <summary>
-    /// <c>/avatar [&lt;emoji&gt;|&lt;words&gt;|clear]</c> (2026-10-10, the user's pick): the profile's avatar — bare, the emoji picker
-    /// (<c>/settings</c> › Client › Chat › Model avatar's); an emoji sets it, <c>clear</c> clears it, words open the picker searching for them.
-    /// A leading <c>user</c> or <c>model</c> (2026-10-12, the user's ask: <c>/avatar user [clear]</c>, <c>/avatar model [clear]</c>) names whose:
-    /// the user's (User avatar, their sent lines) or the model's, the one a bare line means.
+    /// <c>/avatar user|model [&lt;emoji&gt;|&lt;words&gt;|clear]</c> (2026-10-10, the user's pick): an avatar — alone, the emoji picker
+    /// (<c>/settings</c> › Client › Chat's rows'); an emoji sets it, <c>clear</c> clears it, words open the picker searching for them.
+    /// <c>user</c> or <c>model</c> (2026-10-12, the user's ask) names whose: the user's (User avatar, their sent lines) or the model's. One of them
+    /// must be there since 2026-12-28 (the user's ask); until then a bare line meant the model's.
     /// </summary>
     Avatar,
 

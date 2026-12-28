@@ -162,6 +162,8 @@ public sealed partial class WebUiHostTests : IAsyncLifetime
         Assert.Equal("ok", await health.Content.ReadAsStringAsync());
         Assert.Equal("web-ui", Assert.Single(health.Headers.GetValues("X-NeonSidekick")));
         Assert.False(signin.Headers.Contains(WebUiHost.HealthHeader));
+        Assert.True(await WebUiPortCheck.AnswersAsync("http://127.0.0.1:" + _host.Port.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/"));   // what /webui browser asks (2026-12-28)
+        Assert.False(await WebUiPortCheck.AnswersAsync("https://127.0.0.1:" + _host.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)));   // no certificate, no answer
     }
 
     [Fact]

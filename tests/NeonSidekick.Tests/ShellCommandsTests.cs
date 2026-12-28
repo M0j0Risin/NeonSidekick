@@ -675,8 +675,8 @@ public sealed class ShellCommandsTests : IDisposable
             Status(), "1 MB", null, null, [new ShellDoctorTool("powershell", null)], null, null, Hosts: state)).Lines;
 
         Assert.Equal("3 hosts · firewall rules out of date", state);
-        Assert.Equal(ShellText.ReportMargin + "🫧 Isolated    📇", lines[0].Plain);
-        Assert.Equal(ShellText.ReportMargin + "📇 Hosts       " + state, lines[1].Plain);
+        Assert.Equal(ShellText.ReportMargin + "🫧 Isolated    🛡️", lines[0].Plain);
+        Assert.Equal(ShellText.ReportMargin + "🛡️ Hosts       " + state, lines[1].Plain);
         Assert.StartsWith(ShellText.ReportMargin + ShellText.ContainerLabel, lines[2].Plain, StringComparison.Ordinal);
         Assert.Equal(("(none)", "1 host"), (ShellText.HostsValue(0, false, "x"), ShellText.HostsValue(1, false, null)));
         Assert.Equal(("internet only", "2 hosts + internet · x"), (ShellText.HostsValue(0, true, "x"), ShellText.HostsValue(2, true, "x")));   // 2026-12-25

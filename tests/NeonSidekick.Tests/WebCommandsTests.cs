@@ -112,8 +112,8 @@ public sealed class WebCommandsTests
     [InlineData("/docx notes.md", WebCommandKind.Run)]   // 2026-10-30, review F99
     [InlineData("/docx reply", WebCommandKind.Run)]
     [InlineData("/print reply", WebCommandKind.Run)]
-    [InlineData("/avatar 🦊", WebCommandKind.Run)]
-    [InlineData("/avatar clear", WebCommandKind.Run)]
+    [InlineData("/avatar model 🦊", WebCommandKind.Run)]
+    [InlineData("/avatar model clear", WebCommandKind.Run)]
     [InlineData("/avatar user clear", WebCommandKind.Run)]
     [InlineData("/memory remember the cat is Tom", WebCommandKind.Run)]   // /remember until 2026-11-20
     [InlineData("/memory remember", WebCommandKind.Run)]                  // its usage error, said on the page
@@ -176,8 +176,11 @@ public sealed class WebCommandsTests
     [InlineData("/comfy offered", WebCommandKind.List)]
     // Refused
     [InlineData("/help", WebCommandKind.Refused)]
-    [InlineData("/avatar", WebCommandKind.Refused)]
-    [InlineData("/avatar cat", WebCommandKind.Refused)]
+    [InlineData("/avatar", WebCommandKind.Refused)]   // 2026-12-28: whose avatar must be said
+    [InlineData("/avatar clear", WebCommandKind.Refused)]
+    [InlineData("/avatar 🦊", WebCommandKind.Refused)]
+    [InlineData("/avatar user", WebCommandKind.Refused)]   // the picker
+    [InlineData("/avatar model cat", WebCommandKind.Refused)]
     [InlineData("/rename", WebCommandKind.Refused)]
     [InlineData("/tts", WebCommandKind.Refused)]
     [InlineData("/ask", WebCommandKind.Refused)]   // 2026-11-29: a flip from a phone is a guess, so the page says which

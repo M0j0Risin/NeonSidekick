@@ -1178,6 +1178,7 @@ function applyState(s) {
   Neon.theme(s.theme);
   // User line style (2026-10-21): the user's lines as the transcript draws them, app.css's body[data-user-line] rules.
   document.body.dataset.userLine = s.userLine || 'bold';
+  document.body.classList.toggle('avatars', !!(s.modelAvatar || s.userAvatar));   // either one widens both sides' marks (2026-12-28)
   profileEl.textContent = (s.modelAvatar ? s.modelAvatar + ' ' : '') + s.profile + (s.planMode ? ' · plan' : '');
   // A private conversation (2026-11-25): 🕶️ beside the model; a page that kept another stretch's id drops its draft and its ↑ list.
   modelEl.textContent = (s.private ? '🕶️ ' : '') + s.model;

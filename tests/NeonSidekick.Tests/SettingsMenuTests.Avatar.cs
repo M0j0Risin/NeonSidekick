@@ -175,24 +175,25 @@ public partial class SettingsMenuTests
     {
         Assert.Equal((AvatarVerb.Show, ""), AvatarCommand.Parse(""));
         Assert.Equal((AvatarVerb.Clear, ""), AvatarCommand.Parse(" Clear "));
-        Assert.Equal((AvatarVerb.Clear, ""), AvatarCommand.Parse("none"));
+        Assert.Equal((AvatarVerb.Search, "none"), AvatarCommand.Parse("none"));   // they cleared until 2026-12-28
+        Assert.Equal((AvatarVerb.Search, "off"), AvatarCommand.Parse("off"));
         Assert.Equal((AvatarVerb.Set, "🦊"), AvatarCommand.Parse(" 🦊"));
         Assert.Equal((AvatarVerb.Search, "red heart"), AvatarCommand.Parse("red heart"));
         Assert.Equal((AvatarVerb.Search, "🦊🐙"), AvatarCommand.Parse("🦊🐙"));
     }
 
-    /// <summary><c>/avatar user|model</c> (2026-10-12, the user's ask): a leading word names whose avatar; none is the model's, as it was.</summary>
+    /// <summary><c>/avatar user|model</c> (2026-10-12, the user's ask): a leading word names whose avatar; since 2026-12-28 (the user's ask) one must.</summary>
     [Fact]
     public void AvatarCommand_ReadsTheTargetWord()
     {
-        Assert.Equal((AvatarTarget.Model, AvatarVerb.Show, ""), AvatarCommand.ParseLine(""));
+        Assert.Equal((AvatarTarget.Model, AvatarVerb.Show, ""), AvatarCommand.ParseLine("model"));
         Assert.Equal((AvatarTarget.User, AvatarVerb.Show, ""), AvatarCommand.ParseLine(" User "));
         Assert.Equal((AvatarTarget.User, AvatarVerb.Clear, ""), AvatarCommand.ParseLine("user clear"));
         Assert.Equal((AvatarTarget.Model, AvatarVerb.Clear, ""), AvatarCommand.ParseLine("MODEL clear"));
         Assert.Equal((AvatarTarget.User, AvatarVerb.Set, "🦉"), AvatarCommand.ParseLine("user 🦉"));
         Assert.Equal((AvatarTarget.User, AvatarVerb.Search, "red heart"), AvatarCommand.ParseLine("user red heart"));
-        Assert.Equal((AvatarTarget.Model, AvatarVerb.Set, "🦊"), AvatarCommand.ParseLine("🦊"));
-        Assert.Equal((AvatarTarget.Model, AvatarVerb.Search, "users guide"), AvatarCommand.ParseLine("users guide"));   // a word that only starts like one
-        Assert.Equal((AvatarTarget.Model, AvatarVerb.Clear, ""), AvatarCommand.ParseLine("clear"));
+        Assert.Equal((AvatarTarget.Model, AvatarVerb.Set, "🦊"), AvatarCommand.ParseLine("model 🦊"));
+        Assert.All(["", " ", "clear", "🦊", "fox", "users guide", "clear user"], line => Assert.Null(AvatarCommand.ParseLine(line)));   // "users" only starts like one
+        Assert.Null(AvatarCommand.ParseLine(null));
     }
 }

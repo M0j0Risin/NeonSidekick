@@ -14,8 +14,11 @@ public sealed class BenchHistory
 {
     public const string FileName = "tests.json";
 
-    /// <summary>The runs kept; the oldest go first.</summary>
-    public const int MaxRuns = 50;
+    /// <summary>
+    /// The runs kept; the oldest go first. 50 until 2026-12-28, the user's call: one <c>/bench missing</c> batch is about that many, and would have pushed
+    /// out full runs that then counted as missing again.
+    /// </summary>
+    public const int MaxRuns = 1000;
 
     private const string Category = BenchText.LogCategory;
 
@@ -123,6 +126,37 @@ public sealed class BenchHistory
             }
 
             return Write(runs, out _);
+        }
+    }
+
+    /// <summary>
+    /// Notes on a full run of <paramref name="model"/> that the container <paramref name="containerId"/> serves it, with its <paramref name="levels"/>
+    /// (2026-12-28, <c>/bench missing</c>): a container started only to find nothing missing isn't started for that again. The newest full run that names no
+    /// container, else one of several that name another, so no container's last note goes. Nothing when a run names it already.
+    /// </summary>
+    public void NoteContainer(string model, string containerId, IReadOnlyList<string>? levels)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentException.ThrowIfNullOrWhiteSpace(containerId);
+        lock (_gate)
+        {
+            var runs = Load();
+            var full = runs.Where(r => r.Model.Equals(model, StringComparison.OrdinalIgnoreCase) && BenchMissing.IsFull(r)).Reverse().ToList();
+            if (full.Any(r => r.ContainerId == containerId && r.Levels is not null))
+            {
+                return;
+            }
+
+            var noted = full.FirstOrDefault(r => r.ContainerId is null || r.ContainerId == containerId)
+                ?? full.FirstOrDefault(r => full.Count(other => other.ContainerId == r.ContainerId) > 1);
+            if (noted is null)
+            {
+                return;
+            }
+
+            noted.ContainerId = containerId;
+            noted.Levels = levels?.ToList() ?? noted.Levels;
+            _ = Write(runs, out _);
         }
     }
 

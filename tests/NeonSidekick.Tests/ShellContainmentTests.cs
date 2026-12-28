@@ -465,7 +465,7 @@ public sealed class ShellContainmentTests : IDisposable
         var settings = new AppSettingsData { ShellIsolationNetwork = "hosts", ShellIsolationHosts = ["192.168.1.1"] };
         Assert.Equal((IsolationNetwork.Hosts, IsolationNetwork.None), (IsolationNetworks.Resolve(settings, windows: true), IsolationNetworks.Resolve(settings, windows: false)));
         Assert.Equal((true, false), (IsolationNetworks.Lan(IsolationNetwork.Hosts), IsolationNetworks.Internet(IsolationNetwork.Hosts)));
-        Assert.Equal("📇", IsolationNetworks.Glyph("hosts"));
+        Assert.Equal("🛡️", IsolationNetworks.Glyph("hosts"));
     }
 
     [Fact]

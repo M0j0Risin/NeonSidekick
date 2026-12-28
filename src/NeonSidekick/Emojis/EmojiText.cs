@@ -159,11 +159,11 @@ public static class EmojiText
 
     /// <summary><c>/avatar</c>'s refusal of a value that is not one emoji.</summary>
     public static string NotAnEmoji(string text) =>
-        "Not one emoji: \"" + text + "\". An avatar is a single emoji, two cells wide; /avatar opens the picker.";
+        "Not one emoji: \"" + text + "\". An avatar is a single emoji, two cells wide; /avatar user or /avatar model opens the picker.";
 
-    /// <summary>A bare <c>/avatar</c> where no picker can open (headless). "Model avatar" since 2026-10-12, the setting's new name.</summary>
+    /// <summary>A bare <c>/avatar model</c> where no picker can open (headless). "Model avatar" since 2026-10-12, the setting's new name.</summary>
     public static string Current(string avatar, EmojiCatalog catalog) =>
-        avatar.Length == 0 ? "No model avatar. /avatar <emoji> sets one; /avatar clear clears it." : "Model avatar: " + Value(avatar, catalog);
+        avatar.Length == 0 ? "No model avatar. /avatar model <emoji> sets one; /avatar model clear clears it." : "Model avatar: " + Value(avatar, catalog);
 
     /// <summary>Headless <c>/avatar &lt;words&gt;</c> when nothing matches them.</summary>
     public static string NoEmojiFor(string words) => "No emoji matches \"" + words + "\"; try other words, or paste the emoji.";

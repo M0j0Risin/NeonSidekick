@@ -143,14 +143,14 @@ public partial class SettingsMenuTests
     }
 
     /// <summary>
-    /// Where nothing can ask an administrator there is only the copy (2026-12-25): the add command while hosts are listed, whatever rules there are, and
-    /// over an emptied list the one that takes its old rules out; with none left the page says and offers nothing.
+    /// Where nothing can ask an administrator there is only the copy (2026-12-25): the add command while the listed hosts' rules are out, old ones there or
+    /// not, and over an emptied list the one that takes its old rules out; with none left the page says and offers nothing.
     /// </summary>
     [Fact]
-    public async Task IsolationHosts_CCopies_TheRemoveCommandOnlyOverAnEmptyList()
+    public async Task IsolationHosts_CCopies_TheAddCommand_ThenOverAnEmptyListTheRemoveCommand()
     {
         _settings.Update(d => d.ShellIsolationHosts = ["192.168.1.20"]);
-        var (menu, _) = HostsMenu(() => FirewallState.Match);
+        var (menu, _) = HostsMenu(() => FirewallState.RulesDiffer);
         string? removal = "remove them";
         var copied = new List<(string?, bool)>();
         menu.IsolationRulesRemoval = () => removal;
@@ -177,6 +177,67 @@ public partial class SettingsMenuTests
     [Fact]
     public async Task IsolationHosts_TheRemoveCommand_IsNotCopiedWhileTheRulesAreInUse()
     {
+        var (menu, copied) = HostsMenu(() => FirewallState.Match);
+        menu.IsolationRulesRemoval = () => "remove them";
+        menu.IsolationRulesInUse = () => ShellText.HostsRulesJobRunning;
+        Push(Keys.Char(SettingsMenu.HostsCopyKey), Keys.Escape);
+
+        Assert.False(await menu.EditIsolationHostsAsync(CancellationToken.None));
+
+        Assert.Empty(copied);
+        Assert.Contains(ShellText.HostsRulesInUse(ShellText.HostsRulesJobRunning), Output);
+    }
+
+    /// <summary>
+    /// The title row offers only what the state needs (2026-12-28, the user's ask, from three screenshots): over rules that match, remove and copy, the
+    /// copy the remove command; over any other state set and copy, the copy the add command, with remove between them while there are old rules.
+    /// </summary>
+    [Theory]
+    [InlineData(FirewallState.Match, true, false, true, true, "remove them", true)]
+    [InlineData(FirewallState.Match, false, false, false, false, null, false)]   // the remove command couldn't be read: nothing to offer
+    [InlineData(FirewallState.RulesDiffer, true, true, true, true, "192.168.1.20", false)]
+    [InlineData(FirewallState.RulesDiffer, false, true, false, true, "192.168.1.20", false)]
+    [InlineData(FirewallState.Off, true, true, true, true, "192.168.1.20", false)]
+    [InlineData(FirewallState.Off, false, true, false, true, "192.168.1.20", false)]
+    [InlineData(FirewallState.Unreadable, true, true, true, true, "192.168.1.20", false)]
+    public async Task IsolationHosts_TheTitleRow_OffersWhatTheStateNeeds(FirewallState state, bool there, bool sets, bool removes, bool copies, string? copied, bool copyRemoves)
+    {
+        _settings.Update(d => d.ShellIsolationHosts = ["192.168.1.20"]);
+        var (menu, _) = HostsMenu(() => state);
+        var taken = new List<(string?, bool)>();
+        menu.IsolationRulesRemoval = () => there ? "remove them" : null;
+        menu.CopyIsolationRules = (command, _, removing) => taken.Add((command, removing));
+        var ran = Runs(menu);
+        Push(Keys.Char(SettingsMenu.HostsCopyKey), Keys.Escape);
+
+        Assert.False(await menu.EditIsolationHostsAsync(CancellationToken.None));
+
+        string[] buttons = [.. new[] { sets ? SettingsMenu.HostsSetButton : null, removes ? SettingsMenu.HostsRemoveButton : null, copies ? SettingsMenu.HostsCopyButton : null }.OfType<string>()];
+        if (buttons.Length > 0)
+        {
+            Assert.Contains(" │ " + string.Join(" │ ", buttons), Output);
+        }
+
+        Assert.Equal(sets, Output.Contains(SettingsMenu.HostsSetButton, StringComparison.Ordinal));
+        Assert.Equal(removes, Output.Contains(SettingsMenu.HostsRemoveButton, StringComparison.Ordinal));
+        Assert.Equal(copies, Output.Contains(SettingsMenu.HostsCopyButton, StringComparison.Ordinal));
+        Assert.Contains(SettingsMenu.HostsKeys(sets, removes, copies), Output);
+        Assert.Equal(copied is null ? [] : new List<(string?, bool)> { (copied, copyRemoves) }, taken);
+        Assert.Empty(ran);
+
+        if (state == FirewallState.Match)
+        {
+            Push(Keys.Char(SettingsMenu.HostsSetKey), Keys.Escape);   // no such key there
+            Assert.False(await menu.EditIsolationHostsAsync(CancellationToken.None));
+            Assert.Empty(ran);
+        }
+    }
+
+    /// <summary>Over rules that match the copy is the remove command, so it waits for the commands that still need them (2026-12-28), as <c>r</c> does.</summary>
+    [Fact]
+    public async Task IsolationHosts_OverMatchingRules_TheRemoveCommand_WaitsForWhatUsesThem()
+    {
+        _settings.Update(d => d.ShellIsolationHosts = ["192.168.1.20"]);
         var (menu, copied) = HostsMenu(() => FirewallState.Match);
         menu.IsolationRulesRemoval = () => "remove them";
         menu.IsolationRulesInUse = () => ShellText.HostsRulesJobRunning;
@@ -252,9 +313,11 @@ public partial class SettingsMenuTests
 
         Assert.Equal([("192.168.1.20 + internet", false), ("remove them", true)], ran);
         Assert.Empty(copied);
-        Assert.Contains(SettingsMenu.HostsSetButton + " │ " + SettingsMenu.HostsRemoveButton + " │ " + SettingsMenu.HostsCopyButton, Output);
+        Assert.Contains(SettingsMenu.HostsSetButton + " │ " + SettingsMenu.HostsCopyButton, Output);
+        Assert.Contains(" │ " + SettingsMenu.HostsRemoveButton + " │ " + SettingsMenu.HostsCopyButton, Output);
         Assert.Contains(SettingsMenu.HostsKeys(true, false, true), Output);
-        Assert.Contains(SettingsMenu.HostsKeys(true, true, true), Output);
+        Assert.Contains(SettingsMenu.HostsKeys(false, true, true), Output);   // nothing to set once they match (2026-12-28)
+        Assert.DoesNotContain(SettingsMenu.HostsKeys(true, true, true), Output);
         Assert.Contains(ShellText.HostsSetHint, Output);
         Assert.True(Output.LastIndexOf(ShellText.HostsSetHint, StringComparison.Ordinal) > Output.LastIndexOf(ShellText.HostsRulesMatch, StringComparison.Ordinal));
     }

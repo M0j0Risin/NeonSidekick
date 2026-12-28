@@ -561,7 +561,7 @@ internal sealed partial class SettingsMenu
             return false;
         }
 
-        // The avatar when the profile picked one: none ("" from 🚫 or /avatar clear) and the default robot aren't a choice to keep.
+        // The avatar when the profile picked one: none ("" from 🚫 or /avatar model clear) and the default robot aren't a choice to keep.
         string face = AvatarRules.Normalize(ProfileAvatar(entry.Profile));
         string? avatar = face.Length == 0 || face == AvatarRules.DefaultAvatar ? null : face;
         try

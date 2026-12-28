@@ -1887,7 +1887,7 @@ internal sealed partial class ChatScreen
             LowerRuleItems = LowerRuleItemsNow,
             // The model and its mark while the Hint bar's Model is checked (2026-10-12).
             Trailer = () => HintOn(StatusBarItems.Model) ? ShownModelName() : "",   // an embedded model's alias as an id (2026-12-13)
-            TrailerMark = () => HintOn(StatusBarItems.Model) ? ModelMark(_session.ShownModelId, _session.ReasoningInForce(EffectiveView().LlmReasoning), _session.ShownUnloaded) : "",
+            TrailerMark = () => HintOn(StatusBarItems.Model) ? ModelMark(_session.ShownModelId, ReasoningShown(EffectiveView().LlmReasoning), _session.ShownUnloaded) : "",
             // The KV cache item (2026-12-05, the user's ask: a section of its own, checked by default; it led the model's name from 2026-12-04
             // under Embedded show KV on tool bars): the embedded server's precision, nothing on any other server.
             StatusKv = () => HintOn(StatusBarItems.Kv) ? EmbeddedKvWord() ?? "" : "",
@@ -1911,7 +1911,7 @@ internal sealed partial class ChatScreen
             // How a sent line is kept (2026-10-04, the UI review: User line style).
             UserLineStyle = () => EffectiveView().UserLineStyle,
             // What a sent line opens with: the user avatar, else › (2026-10-12, the user's ask).
-            UserGlyph = () => InputLine.UserGlyph(EffectiveView().UserAvatar),
+            UserGlyph = () => EffectiveView() is var view ? InputLine.UserGlyph(view.UserAvatar, view.ModelAvatar) : InputLine.PromptGlyph,
             // A running tool's own clock beside the turn's (2026-10-04, the UI review).
             StepClockShown = () => _turnRunning && _toolStage,
             // The embedded model's load (2026-10-01, the review's finding): its spinner and label are their own zone, so a
@@ -2221,11 +2221,12 @@ internal sealed partial class ChatScreen
     /// The connected assistant's sampling resolved again from the effective settings (2026-09-28): after a <c>/sampling</c>
     /// save, so a summary or a title asked before the next turn carries it too; the turn resolves it again anyway. Since 2026-12-07 also
     /// on every settings pass (<see cref="ApplySettingsChangesAsync"/>: <c>Common › Sampling cards</c> is no reconnect), cheap and idempotent,
-    /// and the log says the new sampling when it reads differently (<see cref="LlmSession.LogSamplingChange"/>).
+    /// and the log says the new sampling when it reads differently (<see cref="LlmSession.LogSamplingChange"/>). Not under a <c>/bench missing</c> batch (2026-12-28):
+    /// it reads the profile's level, not the one that runs, and the batch's next connect takes the save.
     /// </summary>
     private void RefreshSampling()
     {
-        if (_session.Assistant is { } assistant)
+        if (!_benchBatch && _session.Assistant is { } assistant)
         {
             var next = _session.ResolveSampling(_effective());
             LlmSession.LogSamplingChange(assistant.Sampling, next);
@@ -3098,7 +3099,7 @@ internal sealed partial class ChatScreen
         string path = WorkingDirectoryLabel(shown);
         // The model's name (2026-10-12, the user's ask: Model name), its reasoning glyph after it since later that day (the user's ask), as on the hint row.
         string model = ShownModelName();
-        string mark = model.Length == 0 ? "" : ModelMark(_session.ShownModelId, _session.ReasoningInForce(shown.LlmReasoning), _session.ShownUnloaded);
+        string mark = model.Length == 0 ? "" : ModelMark(_session.ShownModelId, ReasoningShown(shown.LlmReasoning), _session.ShownUnloaded);
         // The items this system shows (2026-10-22): a Mac's checked 🧩 or 📅 (a profile from Windows) never draws.
         var items = ToolbarItems.Resolve(shown.ToolbarItems).Where(ToolbarItemHere).ToHashSet(StringComparer.Ordinal);
         // The KV cache item (2026-12-05, the user's ask: an item of its own; it led the name from 2026-12-04): null off the embedded server.
@@ -6803,16 +6804,15 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Avatar:
             {
-                // The words (2026-10-10; user and model since 2026-10-12): first whose avatar or clear, then clear after either; an emoji
-                // or a search is typed, nothing to complete.
-                var (avatarTarget, avatarRest) = AvatarCommand.Target(argText);
-                if (avatarRest.Length < argText.Trim().Length && argText.Contains(' ', StringComparison.Ordinal))
+                // The words (2026-10-10; user and model since 2026-10-12): first whose avatar, then clear after either (never first since
+                // 2026-12-28); an emoji or a search is typed, nothing to complete.
+                if (argText.Contains(' ', StringComparison.Ordinal) && AvatarCommand.Target(argText) is var (avatarTarget, avatarRest))
                 {
                     return MentionCompleter.Matches([new(AvatarCommand.ClearWord, avatarTarget == AvatarTarget.User ? AvatarCommand.UserClearNote : AvatarCommand.ClearNote)], avatarRest);
                 }
 
                 return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches(
-                    [new(AvatarCommand.UserWord, AvatarCommand.UserNote), new(AvatarCommand.ModelWord, AvatarCommand.ModelNote), new(AvatarCommand.ClearWord, AvatarCommand.ClearNote)], argText);
+                    [new(AvatarCommand.UserWord, AvatarCommand.UserNote), new(AvatarCommand.ModelWord, AvatarCommand.ModelNote)], argText);
             }
 
             case SlashCommand.Settings:
@@ -12924,7 +12924,7 @@ internal sealed partial class ChatScreen
         var speaker = effective.TtsOutput && _speech.IsReady ? _speech.BeginTurn(cancellationToken) : null;
         if (print)
         {
-            _transcript.BeginAssistant(StyledReply(effective.TranscriptMarkdown, _pane.Enabled), TranscriptRenderer.GlyphFor(effective.ModelAvatar));
+            _transcript.BeginAssistant(StyledReply(effective.TranscriptMarkdown, _pane.Enabled), TranscriptRenderer.GlyphFor(effective.ModelAvatar, effective.UserAvatar));
             _transcript.AppendDelta(reading.Text[reading.Sentences[from - 1].Offset..]);
             _transcript.EndAssistant();
             if (reading.Cut)
@@ -13143,7 +13143,7 @@ internal sealed partial class ChatScreen
         if (echo.Count == 0)
         {
             var effective = _effective();
-            _transcript.BeginAssistant(StyledReply(effective.TranscriptMarkdown, _pane.Enabled), TranscriptRenderer.GlyphFor(effective.ModelAvatar));
+            _transcript.BeginAssistant(StyledReply(effective.TranscriptMarkdown, _pane.Enabled), TranscriptRenderer.GlyphFor(effective.ModelAvatar, effective.UserAvatar));
             _transcript.AppendDelta(args);
             _transcript.EndAssistant();
             return;
@@ -13161,7 +13161,7 @@ internal sealed partial class ChatScreen
     private async Task PlayAsideAsync(Aside aside, CancellationToken cancellationToken)
     {
         var effective = _effective();
-        _transcript.BeginAssistant(StyledReply(effective.TranscriptMarkdown, _pane.Enabled), TranscriptRenderer.GlyphFor(effective.ModelAvatar));
+        _transcript.BeginAssistant(StyledReply(effective.TranscriptMarkdown, _pane.Enabled), TranscriptRenderer.GlyphFor(effective.ModelAvatar, effective.UserAvatar));
         try
         {
             foreach (var beat in aside.Beats(_settings.ProfileName))
@@ -18054,7 +18054,13 @@ internal sealed partial class ChatScreen
             {
                 // The profile's avatar (2026-10-10): set or cleared at once, else the picker, searching for any words given. A leading
                 // user or model (2026-10-12, the user's ask) names whose: the user's opens their sent lines, the model's its replies.
-                var (target, verb, avatarText) = AvatarCommand.ParseLine(args);
+                // One of them must be there since 2026-12-28 (the user's ask).
+                if (AvatarCommand.ParseLine(args) is not var (target, verb, avatarText))
+                {
+                    _transcript.Error(AvatarCommand.UsageError);
+                    return false;
+                }
+
                 string filter = verb == AvatarVerb.Search ? avatarText : "";
                 bool changed = verb switch
                 {
@@ -22184,7 +22190,8 @@ internal sealed partial class ChatScreen
         bool markdown = MarkdownTurn(effective.TranscriptMarkdown, _pane.Enabled, speaker is not null);
         bool styled = StyledReply(effective.TranscriptMarkdown, _pane.Enabled);
         // The reply's glyph (2026-10-10): the profile's avatar, or the dot for a /botchat bot, whose speaker line says who it is.
-        string glyph = bot is null ? TranscriptRenderer.GlyphFor(effective.ModelAvatar) : TranscriptRenderer.AssistantGlyph;
+        string glyph = bot is null ? TranscriptRenderer.GlyphFor(effective.ModelAvatar, effective.UserAvatar)
+            : TranscriptRenderer.Marked(TranscriptRenderer.AssistantGlyph, bot.Avatar, effective.UserAvatar, effective.ModelAvatar);   // a sent line moves for the profile's too
         // The shells found are checked per turn (2026-09-21), so the schema and the run agree: since 2026-10-12 the cache is revalidated, not
         // walked again (Interpreters.Revalidate); /tools opening walks the PATH afresh, so an install during the session still shows.
         // The picture budget (2026-10-03), a bot's turn too: read at each turn, so an edit lands at the next request.
@@ -22291,7 +22298,7 @@ internal sealed partial class ChatScreen
         }
         else
         {
-            _transcript.Speaker(bot.Name, SpeakerColor(bot.ColorIndex), bot.Avatar, slot: bot.ColorIndex % 6);   // the page colors it from its own palette (2026-11-12)
+            _transcript.Speaker(bot.Name, SpeakerColor(bot.ColorIndex), bot.Avatar, slot: bot.ColorIndex % 6, other: AnyAvatar(effective));   // the page colors it from its own palette (2026-11-12)
             // A held /botchat reply's picture (Botchat image async off, later on 2026-09-25): under the name, above the words.
             if (picture is not null)
             {

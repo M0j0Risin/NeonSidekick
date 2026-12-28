@@ -165,8 +165,8 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/usage` › Context | ↑/↓ rows, then scroll · Space switches a group, a tool, an MCP server, a skill or *Common › Preserve thinking*; under Off, a group and its tools, again off · Enter opens or closes a group, the prompt, Skills, a loaded skill (what the history holds of it), History, Tool calls, Tool results, load_skill (by skill), Pictures or Off (on a row under one, that one) · Enter on a skill, another section, Tools or Thinking: its tab, the Tools tab, its page · Space on History compacts; on the 📌 pinned row, unpins · Space on Tool calls, Tool results, Pictures, a tool under them or a skill under load_skill prunes what the row counts in the older turns; on one picture, takes it out · Enter on a turn rewinds · `-` collapses all |
 | `/usage` › Sessions | ↑/↓ the sessions · Enter opens a session's page (restore, rename, export, purge) · Del, or Backspace with no filter typed, purges it, asking · type to filter, Esc clears it · Alt+H or 📁 here this folder's sessions alone |
 | `/usage` › System › Prompt, Project | Rendered as Markdown · Alt+P (Prompt) opens `persona.md` in your editor, asking first when the profile has none · Alt+R (Prompt) resets it to the default, asking first; shown while the profile has one |
-| `/usage` › Bench | ↑/↓ the grid's rows and the recent runs · Alt+R or ▷ run picks what `/bench` runs (every test, a group or one test) and runs it · Enter or Space on a test under About the tests opens or closes what it checks · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
-| *Shell › Isolation hosts* | Enter add or edit, or switch *Beyond this list* · Del remove (asks) · s **🛡️ set firewall rules** (while hosts are listed) · r **🛡️ remove firewall rules** (while there are any) · c **⧉ copy command** · Esc back; while it waits for the administrator prompt, Esc stops waiting |
+| `/usage` › Bench | ↑/↓ the grid's rows and the recent runs · Alt+R or ▷ run picks what `/bench` runs (every test, what is missing, a group or one test) and runs it · Enter or Space on a test under About the tests opens or closes what it checks · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
+| *Shell › Isolation hosts* | Enter add or edit, or switch *Beyond this list* · Del remove (asks) · s **🛡️ set firewall rules** (while the rules don't match) · r **🛡️ remove firewall rules** (while there are any) · c **⧉ copy command** (the one that sets them, or removes them when that is all there is to do) · Esc back; while it waits for the administrator prompt, Esc stops waiting |
 | Advisor list | Enter add or change · Space on/off · Del remove (asks) · Esc back |
 | `/sampling` | Enter edits · Space switches the tab off or on · ←/→ tabs · Esc closes. On *Other models*: Enter opens a model (Esc back), Space switches it, Del clears it (asks). |
 | `/update` | `i` install · `l` later · ↑/↓, PgUp/PgDn scroll · a double-click on the release link opens it · Esc is later. Typing finds nothing here. |
@@ -362,7 +362,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 | Ctrl+S | `/server` | waits |
 | Ctrl+T | `/tools` | over it |
 | Ctrl+U | `/usage` | over it |
-| Ctrl+W | `/webui browser` (the [Web UI](#web-ui) on the app's computer) | at once |
+| Ctrl+W | `/webui browser` (the [Web UI](#web-ui) on the app's computer, at its HTTPS address when it answers) | at once |
 | Ctrl+Alt+. | `/terminal` | at once |
 | Ctrl+Alt+B | `/botchat --resume` | ends a running botchat at once, else waits |
 | Ctrl+Alt+C | `/clear` | stops it first |
@@ -471,7 +471,7 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | 🔒 / 🚀 / 🚫 | *Shell policy* `ask` / `yolo` / `off` | `/shell policy` |
 | 👮 / 🥷 / 🕵️ | *Shell › Police* `patrol` / `off` / `detective` (Windows only); dark while the policy is `off` | `/shell police` |
 | 🫧 / 🦋 | *Shell › Isolation* `on` / `off`; dark while the policy is `off` | `/shell isolation` |
-| 🧱 / 🌍 / 🏡 / 🌉 / 📇 | *Shell › Isolation network* (what an isolated command may reach; 📇 `hosts` is Windows only); dark while the policy is `off` or isolation is off | `/shell isolation network` |
+| 🧱 / 🌍 / 🏡 / 🌉 / 🛡️ | *Shell › Isolation network* (what an isolated command may reach; 🛡️ `hosts` is Windows only); dark while the policy is `off` or isolation is off | `/shell isolation network` |
 | 📁 🖼️ 🌐 🦉 🐳 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ | dark while off | `/tools files`, `image`, `web`, `advisors`, `docker`, `obsidian`, `sql`, `oracle`, `mysql`, `sqlite`, `duckdb`, `postgres`, `unc`, `ha`, `comfy`, `camera`, `print` |
 | 🪵 | dark while off, or where there are no event logs to read | `/tools eventlog` |
 | 📡 | dark while off | `/tools network` |
@@ -549,7 +549,7 @@ The *Status bar*, *Tool bar* (`/toolbar edit`) and *Performance bar* (`/perfbar 
 
 ## The avatar picker
 
-* Enter on *Model avatar* (or `/avatar`) opens a grid of every emoji your terminal draws (no flags); *User avatar* opens it for your own lines.
+* Enter on *Model avatar* (or `/avatar model`) opens a grid of every emoji your terminal draws (no flags); *User avatar* (or `/avatar user`) opens it for your own lines.
 * **Tabs:** **⭐ For you** (matching the profile's name and persona), **🕘 Recent**, then the Unicode groups. Tab and Shift+Tab step them, the arrows move, a double-click picks.
 * Type to search (`fox`, `red heart`) or paste an emoji; Esc clears. 🎲 picks at random; 🚫 clears the avatar.
 * Enter on a hand or a person opens its six skin tones. Other profiles' avatars are marked.
@@ -766,7 +766,7 @@ Out of the box only this computer reaches it. For a phone, set *Web UI › Reach
 
 #### On the app's computer: `/webui browser`
 
-* `/webui browser` (or Ctrl+W) opens the Web UI signed in: in the Browser window under *Web › Browser open* `browser-window` or `browser-control`, else in your default browser (always, with `--external`).
+* `/webui browser` (or Ctrl+W) opens the Web UI signed in, at its HTTPS address when it answers there, else at `127.0.0.1`: in the Browser window under *Web › Browser open* `browser-window` or `browser-control`, else in your default browser (always, with `--external`).
 * **The link:** the default browser signs in as *Web UI › Sign-in mode* says. The Browser window gets a one-time link (good once, for a minute) while *Web › Browser privacy* is `keep-history`, else the usual one.
 * The transcript and the log say where it opened, never the link. The Browser window keeps no sign-in link in its history or links, never shows one to the model, and never hands the Web UI's cookie to the web tools.
 
@@ -934,7 +934,7 @@ With *Web UI › Commands* on (off by default), the page sends slash commands to
 
 | Kind | Commands | On the page |
 |---|---|---|
-| Run | Your [custom commands](COMMANDS.md#custom-commands), `/update notes`, `/new`, `/clear`, `/splash`, `/compact`, `/compact focus <text>`, `/compact auto <50–99\|off>`, `/plan …` (`/plan ralph` too), `/mark <color>`, `/code audit …`, `/code init [<focus> ...]`, `/vault init` (needs *Obsidian tools*), `/claude`, `/advisor`, `/help <words>`, `/comfy imagine`, `/loop …`, `/botchat …`, `/learn [<note>]`, `/bench …`, `/pdf …`, `/docx …`, `/print <file\|reply>`, `/avatar <emoji>\|clear`, `/timer …`, `/rename <name>`, `/tangent [<name>]`, `/sessions <id>`, `/sessions title <text>`, `/tts on\|off`, `/stt on\|off`, `/memory <mode>`, `/memory remember <text>`, `/cwd`, `/model <id>`, `/reasoning <level>`, `/ha …` (not `stills` or `camera`), `/docker …`, `/shopping …`, `/prompts list\|save\|remove\|<n>`, `/browser save\|unsave`, `/clear history`, `/undo [<n>]`, `/shell doctor\|check\|env` (not `doctor --try`), `/comfy doctor` (not `--try`), `/monitors use\|back\|undo\|save\|rename\|delete\|profile`, `/delete` (needs *File tools*) | Their lines; the status row shows its spinner while it runs |
+| Run | Your [custom commands](COMMANDS.md#custom-commands), `/update notes`, `/new`, `/clear`, `/splash`, `/compact`, `/compact focus <text>`, `/compact auto <50–99\|off>`, `/plan …` (`/plan ralph` too), `/mark <color>`, `/code audit …`, `/code init [<focus> ...]`, `/vault init` (needs *Obsidian tools*), `/claude`, `/advisor`, `/help <words>`, `/comfy imagine`, `/loop …`, `/botchat …`, `/learn [<note>]`, `/bench …`, `/pdf …`, `/docx …`, `/print <file\|reply>`, `/avatar user\|model <emoji>\|clear`, `/timer …`, `/rename <name>`, `/tangent [<name>]`, `/sessions <id>`, `/sessions title <text>`, `/tts on\|off`, `/stt on\|off`, `/memory <mode>`, `/memory remember <text>`, `/cwd`, `/model <id>`, `/reasoning <level>`, `/ha …` (not `stills` or `camera`), `/docker …`, `/shopping …`, `/prompts list\|save\|remove\|<n>`, `/browser save\|unsave`, `/clear history`, `/undo [<n>]`, `/shell doctor\|check\|env` (not `doctor --try`), `/comfy doctor` (not `--try`), `/monitors use\|back\|undo\|save\|rename\|delete\|profile`, `/delete` (needs *File tools*) | Their lines; the status row shows its spinner while it runs |
 | Pick | `/model`, `/reasoning`, `/rewind [<n>]`, `/plan open [--chat]` | A card with the choices, the one in use marked, a filter for a long list |
 | List | `/ha states`, `/docker logs`, `/eventlog …`, `/net …`, `/services …`, `/tasks …`, `/ad …`, `/code audit open`, `/print`, `/print printers`, `/camera list`, `/screen list`, `/monitors list`, bare `/monitors use\|profile`, `/tree` (needs *File tools*), `/vault` (needs *Obsidian tools*), `/process`, `/comfy offered` | A card with the lines; Close |
 | Never | `/exit`, `/webui`, `/cmd`, `/profile`, `/plan edit`, `/cwd <path>`, `/advisor new`, `/sessions purge\|export` (and their `/usage sessions` twins), `/export`, `/skills`, `/commands`, `/youtube` (bare and `list` point at the tab), `/video`, `/queue clear`, `/sampling`, `/server`, `/usage` (but `/usage sessions` is `/sessions`), `/midi`, `/hf`, `/catalog`, `/downloads`, `/settings export\|import`, `/clear pictures`, the `/shell` forms that change a setting or purge | Refused: they run at the PC only |
