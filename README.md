@@ -7,17 +7,17 @@
 
 Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, software development, smart home and creative projects.  
 
-Native tools help the model work efficiently. Tools are included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, create documents, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images using ComfyUI, play videos and many more. 
+Native tools help the model work efficiently. Tools are included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, create documents, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images, play videos and many more. Special tools are provided to edit skills and commands with and without the model's help. Automatic reflection learns and improves skills as you work. 
 
-Special tools are provided to help edit skills and commands for personalization with and without the model's help. Reflection automatically writes and improves skills as you work. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add unique options for accessibility.
+Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add more unique options for accessibility.
 
-For developers, tools are provided for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans to completion with or without a Ralph loop. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (ranges or branches) and can feed its findings back into `Plan mode` for continuous integration.
+For developers, tools are provided for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans with or without a Ralph loop. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (ranges or branches) and can feed its findings back into `Plan mode` for continuous integration.
 
 <p align="center">
   <img src="assets/screenshots/screen_splash.png" alt="Neon Sidekick screenshot" width="50%">
 </p>
 
-## Privacy first, No black box
+## Privacy first, No black box, Personal
 
 - With an embedded model, your entire conversation stays self-contained within the app; only tools you turn on can reach outside it.
 - With a local OpenAI-compatible endpoint like LM Studio, Ollama or Unsloth the conversation can also remain on your computer or network.
@@ -25,7 +25,7 @@ For developers, tools are provided for planning, building and auditing code proj
 - `/usage` shows **everything** the model is sent: the entire system prompt, every tool and every skill.
 - `/bench` provides benchmark tests to quickly validate model responses and reasoning levels.
 - `/private` allows unlogged sessions with deletes handled discreetly.
-- Modify any profile's `persona` (general behavior) to suit your tastes for interaction or hone an advisor.
+- Modify any profile's `persona` (general behavior) to suit your tastes.
 
 ## Local first, Frontier flexible, Secure
 
@@ -33,7 +33,7 @@ For developers, tools are provided for planning, building and auditing code proj
 - Optimized for local, single-GPU workflows.
 - Purpose-built tools recover when a small local model fumbles a call.
 - Flexible auto-compaction for local and frontier models alike.
-- Profiles and advisors allow local and frontier models to be freely mixed for any workflow.
+- `Profiles` and `advisors` allow local and frontier models to be freely mixed for any workflow.
 - Keys, passwords and sign-ins are saved encrypted and never put in the conversation.
 - Shell policy, police and isolation modes to secure the processes and builds run by models.
 - `/shell doctor` checks your shell configuration and offers solutions for common isolation problems.
