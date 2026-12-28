@@ -7,7 +7,7 @@
 
 Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, software development, smart home and creative projects.  
 
-Native tools help the model work efficiently. Tools are included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, create documents, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images, play videos and many more. Special tools are provided to edit skills and commands with and without the model's help. Automatic reflection learns and improves skills as you work. 
+Native tools help models work efficiently. Tools are included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, download files, create documents, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images, play videos and many more. Special tools are provided to edit skills and commands with and without the model's help. Automatic reflection learns and improves skills as you work. 
 
 Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add more unique options for accessibility.
 
@@ -76,7 +76,7 @@ Connect a frontier model as your main model, an advisor or both; an advisor gets
 
 ## Shell safety
 
-The file tools are restricted to the working directory by design, so they police themselves. Every other tool has file and network safety built-in relative to the  job it does, but the shell can do almost **anything**. So, the shell must be held by three tiers which you can set to fit your needs from completely **locked down** to the **wild west!**
+The file tools are restricted to the working directory by design, so they police themselves. Every other tool has file and network safety built-in relative to the  job it does, but the shell can do almost **anything**. So, the shell tools must be held by three tiers which you can set to fit your needs from completely **locked down** to the **wild west!**
 
 **Tier 1 - Policy:** the main policy decides whether the model gets a shell at all, and whether a command not on your allowed list asks first.
 
@@ -106,9 +106,9 @@ The file tools are restricted to the working directory by design, so they police
 **Network:** under isolation, the container's network can be cut off or opened as needed.
 
 - 🧱 **none** (default): no network at all.
-- 🌍 **internet**: the internet, not a network Windows marks Private.
-- 🏡 **lan**: your local network, not the internet.
-- 🌉 **both**: the internet and your local network.
+- 🌍 **internet**: the internet, not your private local network.
+- 🏡 **lan**: your private local network, not the internet.
+- 🌉 **both**: the internet and your private local network.
 - 📇 **hosts**: only the local machines and ports you list, plus the internet if you want it ([how](docs/SETTINGS.md#only-the-machines-you-list), Windows only).
 
 ## Getting started
