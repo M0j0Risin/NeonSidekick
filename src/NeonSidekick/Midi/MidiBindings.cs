@@ -127,27 +127,31 @@ public sealed class MidiBindings
     /// <summary>
     /// <paramref name="command"/> bound to <paramref name="trigger"/>'s button: the binding it had replaced in place, else a new one last.
     /// The skipped entries go with this save (the pane showed them), kept with <paramref name="keepSkipped"/> (2026-12-26, the last-10 review's #97:
-    /// <c>/midi learn &lt;command&gt;</c> never showed them, as <see cref="Forget"/>'s doesn't).
+    /// <c>/midi learn &lt;command&gt;</c> never showed them, as <see cref="Forget"/>'s doesn't). <paramref name="replaces"/> is the binding the user agreed
+    /// to replace, another occurrence's perhaps (2026-12-28, <see cref="MidiBoard.BindingOf"/>); it goes, and the button's own if that is a third.
     /// </summary>
-    public MidiSaveOutcome Bind(MidiTrigger trigger, string command, bool keepSkipped = false)
+    public MidiSaveOutcome Bind(MidiTrigger trigger, string command, bool keepSkipped = false, MidiBinding? replaces = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(command);
-        return Bind(new MidiBinding(trigger, command.Trim()), keepSkipped);
+        return Bind(new MidiBinding(trigger, command.Trim()), keepSkipped, replaces);
     }
 
-    /// <summary><see cref="Bind(MidiTrigger, string, bool)"/> for an action (2026-12-26).</summary>
-    public MidiSaveOutcome Bind(MidiTrigger trigger, ButtonAction action, bool keepSkipped = false) => Bind(new MidiBinding(trigger, action), keepSkipped);
+    /// <summary><see cref="Bind(MidiTrigger, string, bool, MidiBinding?)"/> for an action (2026-12-26).</summary>
+    public MidiSaveOutcome Bind(MidiTrigger trigger, ButtonAction action, bool keepSkipped = false, MidiBinding? replaces = null) =>
+        Bind(new MidiBinding(trigger, action), keepSkipped, replaces);
 
-    private MidiSaveOutcome Bind(MidiBinding binding, bool keepSkipped)
+    private MidiSaveOutcome Bind(MidiBinding binding, bool keepSkipped, MidiBinding? replaces)
     {
         var trigger = binding.Trigger;
         ArgumentNullException.ThrowIfNull(trigger);
         return Change(list =>
         {
-            int at = list.FindIndex(b => b.Trigger.SameButton(trigger));
+            int at = replaces is null ? -1 : IndexOf(list, replaces);
+            at = at >= 0 ? at : list.FindIndex(b => b.Trigger.SameButton(trigger));
             if (at >= 0)
             {
                 list[at] = binding;
+                list.RemoveAll(b => !ReferenceEquals(b, binding) && b.Trigger.SameButton(trigger));
             }
             else
             {
@@ -187,8 +191,11 @@ public sealed class MidiBindings
         });
     }
 
-    /// <summary><paramref name="shown"/> given <paramref name="trigger"/>'s button, any other binding of that button removed; found by its button.</summary>
-    public MidiSaveOutcome SetTrigger(MidiBinding shown, MidiTrigger trigger)
+    /// <summary>
+    /// <paramref name="shown"/> given <paramref name="trigger"/>'s button, any other binding of that button removed, and <paramref name="replaces"/>, the
+    /// one the user agreed to replace (2026-12-28); found by its button.
+    /// </summary>
+    public MidiSaveOutcome SetTrigger(MidiBinding shown, MidiTrigger trigger, MidiBinding? replaces = null)
     {
         ArgumentNullException.ThrowIfNull(shown);
         ArgumentNullException.ThrowIfNull(trigger);
@@ -201,18 +208,8 @@ public sealed class MidiBindings
             }
 
             var moved = list[index] with { Trigger = trigger };
-            list.RemoveAt(index);
-            int other = list.FindIndex(b => b.Trigger.SameButton(trigger));
-            if (other >= 0)
-            {
-                list.RemoveAt(other);
-                if (other < index)
-                {
-                    index--;
-                }
-            }
-
-            list.Insert(Math.Min(index, list.Count), moved);
+            list[index] = moved;
+            list.RemoveAll(b => !ReferenceEquals(b, moved) && (b.Trigger.SameButton(trigger) || replaces?.Trigger.SameButton(b.Trigger) == true));
             return true;
         });
     }

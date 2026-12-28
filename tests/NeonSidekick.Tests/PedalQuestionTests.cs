@@ -105,6 +105,22 @@ public sealed class PedalQuestionTests : IDisposable
         Assert.False(_pane.PedalOff);
     }
 
+    /// <summary>A field being typed in is never closed by a press (2026-12-28, the last-10 review's #42): what was typed went with it.</summary>
+    [Fact]
+    public async Task AFieldBeingTypedIn_KeepsItsText()
+    {
+        Steps(
+            () => Type("half "),
+            PressEveryWay,
+            () => { Type("done"); _input.Push(Keys.Enter); });
+
+        var typed = await _menuPane.EditAsync(new MenuPage("A setting", ["a value"], "keys"), 0, _line, "", allowEmpty: true, CancellationToken.None);
+
+        Assert.Equal("half done", Assert.IsType<InputResult.Submitted>(typed).Text);
+        Assert.False(_menuPane.Dismissed);
+        Assert.False(_pane.PedalOff);
+    }
+
     [Fact]
     public async Task AVaultsStarterFiles_AreStillAskedForAfterTheirView()
     {

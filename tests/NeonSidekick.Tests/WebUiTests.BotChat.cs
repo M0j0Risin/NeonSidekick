@@ -99,6 +99,26 @@ public sealed partial class WebUiTests
         Assert.False(line.Speak);   // no 🔊 said, so no voice for this line
     }
 
+    /// <summary>A button's line is no message (2026-12-28, the last-10 review's #8 and #25): never held nor emptied by a cancel, and a picker's never counted as the user speaking.</summary>
+    [Fact]
+    public void AChordLine_StaysOverACancel_AndAPickersIsNotCounted()
+    {
+        _session.CancelHoldNow = () => true;
+        SendLine("one");
+        _session.QueueChord("/model", null, null, speak: null, speaks: false);
+
+        Assert.Equal(1, _session.LinesAdded);
+        _session.HoldForCancel();
+        Assert.Equal(1, _session.CancelHeldCount);
+        Assert.Equal("/model", Take());
+
+        _session.QueueChord("/model", null, null, speak: null, speaks: false);
+        Assert.Equal(1, _session.DropLines(chords: false));
+        Assert.Equal(["/model"], _session.Waiting);
+        Assert.Equal(1, _session.DropLines());
+        Assert.Empty(_session.Waiting);
+    }
+
     [Fact]
     public void AChordLine_IsRefusedPastTheWaitingCap()
     {

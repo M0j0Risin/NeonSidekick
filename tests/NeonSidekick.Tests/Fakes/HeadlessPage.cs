@@ -110,6 +110,18 @@ public sealed class HeadlessPage : IAsyncDisposable
     public Task ViewportAsync(int width, int height = 800, bool mobile = true) =>
         SendAsync("Emulation.setDeviceMetricsOverride", w => { w.WriteNumber("width", width); w.WriteNumber("height", height); w.WriteNumber("deviceScaleFactor", 1); w.WriteBoolean("mobile", mobile); });
 
+    /// <summary>The parts of a phone's screen its notch and round corners lie over, which a page's <c>env(safe-area-inset-…)</c> gives (2026-12-28).</summary>
+    public Task InsetsAsync(int top = 0, int right = 0, int bottom = 0, int left = 0) =>
+        SendAsync("Emulation.setSafeAreaInsetsOverride", w =>
+        {
+            w.WriteStartObject("insets");
+            w.WriteNumber("top", top);
+            w.WriteNumber("right", right);
+            w.WriteNumber("bottom", bottom);
+            w.WriteNumber("left", left);
+            w.WriteEndObject();
+        });
+
     /// <summary>A real mouse click at a place in the view, press and release: what a script's <c>click()</c> leaves out is where the focus goes
     /// (2026-12-26). <paramref name="count"/> is 2 for a double-click's second; <paramref name="shift"/> holds Shift.</summary>
     public async Task ClickAsync(double x, double y, int count = 1, bool shift = false)
@@ -139,6 +151,29 @@ public sealed class HeadlessPage : IAsyncDisposable
                 w.WriteString("key", key);
                 w.WriteString("code", key);
                 w.WriteNumber("windowsVirtualKeyCode", virtualKey);
+            });
+        }
+    }
+
+    /// <summary>
+    /// Enter as a keyboard sends it, which clicks a focused button (2026-12-28; <see cref="PressAsync"/>'s has no character, and doesn't).
+    /// <paramref name="held"/>: one of the repeats of a key held down, with no key-up.
+    /// </summary>
+    public async Task EnterAsync(bool held = false)
+    {
+        foreach (string type in held ? (string[])["keyDown"] : ["keyDown", "keyUp"])
+        {
+            await SendAsync("Input.dispatchKeyEvent", w =>
+            {
+                w.WriteString("type", type);
+                w.WriteString("key", "Enter");
+                w.WriteString("code", "Enter");
+                w.WriteNumber("windowsVirtualKeyCode", 13);
+                w.WriteBoolean("autoRepeat", held);
+                if (type == "keyDown")
+                {
+                    w.WriteString("text", "\r");
+                }
             });
         }
     }

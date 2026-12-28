@@ -279,7 +279,8 @@ internal sealed partial class ChatScreen
     /// </summary>
     private void SendLine(string text, bool web, WebPageRef? page, bool onWatcher, bool honorQueue = true)
     {
-        var line = web ? WebLine(text, asText: false, remote: null, page) : _input.Line(_input.Pastes.Literals(text));
+        // A page's carries the epoch, as a line it typed does (TakeWebLine): never handed back under another profile (2026-12-28, the last-10 review's #1).
+        var line = web ? WebLine(text, asText: false, remote: null, page) with { WebEpoch = _webUi.AttachEpoch } : _input.Line(_input.Pastes.Literals(text));
         _input.Remember(web ? text : line.Draft);
         if (!honorQueue)
         {

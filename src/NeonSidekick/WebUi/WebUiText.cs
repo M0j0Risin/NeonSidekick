@@ -811,6 +811,12 @@ public static class WebUiText
 
     public const string StripMany = "{0} pictures";
 
+    /// <summary>
+    /// Under the first waiting messages over the message box, how many more there are (<c>{0}</c>; 2026-12-28, the last-10 review's #48): a tap
+    /// opens the Queue panel, which lists them all.
+    /// </summary>
+    public const string QueuedMore = "+{0} more";
+
     /// <summary>The drawer's ✕.</summary>
     public const string CloseStrip = "Close the pictures";
 
@@ -1343,7 +1349,7 @@ public static class WebUiText
         MemoryHere, MemoryElsewhere, SessionsNoneHere,
         AskRecommended, AskTyped, AskAnswered, AskDecline, AskDeclineNote, AskSend,
         App.PrivateText.PageTitle,   // the header's 🕶️ title (2026-11-25)
-        ReasoningTitle, TapToChange);
+        ReasoningTitle, TapToChange, QueuedMore);
 
     // ── A bot check's card (2026-10-17): the Browser window on the page while a check runs in it ──
 
@@ -1926,6 +1932,9 @@ public static class WebUiText
 
     /// <summary>A page's listen stalled: its chunks stopped, so what came is transcribed.</summary>
     public static string ListenStalledLogLine(string page) => "Web UI listen on page " + Short(page) + ": the chunks stopped for 3 s; transcribing what came.";
+
+    /// <summary>What a page's listen heard waits for a photo still uploading (2026-12-28).</summary>
+    public static string ListenWaitsLogLine(string page) => "Web UI listen on page " + Short(page) + ": a photo is still uploading; the message waits for it.";
 
     /// <summary>A listen the page named that isn't running (ended, or another page's). Pinned.</summary>
     public const string VoiceListenGone = "That listen has ended.";

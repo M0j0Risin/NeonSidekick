@@ -26,6 +26,13 @@ public sealed partial class WebUiSession
     private readonly List<WebHeldAttachment> _held = [];
     private long _heldEpoch;
 
+    // The uploads made into chips, by the page's own id for each, oldest first (2026-12-28, the last-10 review's #44): a photo whose answer was lost comes
+    // again, and is that chip, not a second one. Kept past the chip itself, so one ✕'d or sent meanwhile isn't attached anew.
+    private readonly List<(string Page, string Upload, string Chip)> _uploads = [];
+
+    /// <summary>How many uploads are remembered against a repeat.</summary>
+    public const int MaxUploadsKept = 64;
+
     public long AttachEpoch
     {
         get
@@ -66,7 +73,7 @@ public sealed partial class WebUiSession
         }
     }
 
-    public WebAttachReply Attach(string page, byte[] body, long epoch, IPAddress? remote)
+    public WebAttachReply Attach(string page, byte[] body, long epoch, IPAddress? remote, string? upload = null)
     {
         ArgumentNullException.ThrowIfNull(body);
         if (!WebVideoPlayer.IsId(page))
@@ -79,6 +86,11 @@ public sealed partial class WebUiSession
         // picture's decode and fit. Checked again under the lock after it, as the lists may have moved meanwhile.
         lock (_linesGate)
         {
+            if (RepeatLocked(page, upload, epoch) is { } again)
+            {
+                return again;   // before the caps: the fourth photo's repeat isn't a fifth
+            }
+
             if (CapRefusalLocked(page, body.LongLength, epoch) is { } early)
             {
                 return early;
@@ -99,12 +111,25 @@ public sealed partial class WebUiSession
         };
         lock (_linesGate)
         {
+            if (RepeatLocked(page, upload, epoch) is { } again)
+            {
+                return again;   // the first was still being decoded as this one came
+            }
+
             if (CapRefusalLocked(page, body.LongLength, epoch) is { } refused)
             {
                 return refused;
             }
 
             _held.Add(held);
+            if (upload is not null)
+            {
+                _uploads.Add((page, upload, held.Id));
+                if (_uploads.Count > MaxUploadsKept)
+                {
+                    _uploads.RemoveAt(0);
+                }
+            }
         }
 
         var chip = held.Chip;
@@ -148,6 +173,7 @@ public sealed partial class WebUiSession
             _heldEpoch++;
             had = _held.Count > 0;
             _held.Clear();
+            _uploads.Clear();
         }
 
         if (had)
@@ -255,6 +281,21 @@ public sealed partial class WebUiSession
         }
 
         return taken;
+    }
+
+    /// <summary>
+    /// The answer to an upload that came before under the same id: its chip while that is held, a 200 with none once it was sent, ✕'d or let go; null
+    /// for a new one, or one of an epoch that is over (refused as such). Under <c>_linesGate</c>.
+    /// </summary>
+    private WebAttachReply? RepeatLocked(string page, string? upload, long epoch)
+    {
+        if (upload is null || epoch != _heldEpoch)
+        {
+            return null;
+        }
+
+        int at = _uploads.FindIndex(u => u.Page == page && u.Upload == upload);
+        return at < 0 ? null : new WebAttachReply(200, null, _held.Find(h => h.Id == _uploads[at].Chip)?.Chip);
     }
 
     /// <summary>Why an upload of <paramref name="length"/> bytes can't be held for <paramref name="page"/> now, or null. Under <c>_linesGate</c>.</summary>

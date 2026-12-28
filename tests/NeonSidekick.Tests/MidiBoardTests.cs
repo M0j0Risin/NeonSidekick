@@ -276,12 +276,11 @@ public sealed class MidiBoardTests : IDisposable
     public void ATwinPluggedInLater_MakesTheFirstPedalMatchItsOwnOccurrence()
     {
         var fake = new FakeMidiSystem("FS-4");
-        Bind(new MidiTrigger("FS-4", 1, MidiKind.ControlChange, 1, 80), "/voice");   // listed first: a lone pedal would take it
-        Bind(new MidiTrigger("FS-4", 0, MidiKind.ControlChange, 1, 80), "/tts");
+        Bind(new MidiTrigger("FS-4", 1, MidiKind.ControlChange, 1, 80), "/voice");   // the twin's: a lone pedal with none of its own takes it
         using var board = Board(fake);
         board.Apply(true, Profile());
         fake.Send("FS-4", Down);
-        Assert.Equal(["/voice"], _lines);   // alone, the first binding of its button
+        Assert.Equal(["/voice"], _lines);
         _lines.Clear();
 
         fake.Plug("2- FS-4");
@@ -289,7 +288,9 @@ public sealed class MidiBoardTests : IDisposable
         fake.Send("FS-4", Up);
         fake.Send("FS-4", Down);
 
-        Assert.Equal(["/tts"], _lines);   // two of them now: occurrence 0's own
+        Assert.Empty(_lines);   // two of them now: occurrence 0 has none
+        fake.Send("2- FS-4", Down);
+        Assert.Equal(["/voice"], _lines);
         Assert.Equal(["FS-4", "2- FS-4"], fake.Opened);   // the first never reopened
     }
 
@@ -350,6 +351,20 @@ public sealed class MidiBoardTests : IDisposable
         Assert.Null(MidiBoard.BindingFor(set, pressed, unique: false));
         Assert.True(MidiBoard.Names(set, "FS-4", 0, sameNamed: 1));
         Assert.False(MidiBoard.Names(set, "FS-4", 0, sameNamed: 2));
+    }
+
+    /// <summary>Two pads bound, one unplugged (2026-12-28, the last-10 review's #52): the one left runs its own binding, not the first in the list.</summary>
+    [Fact]
+    public void ALonePedal_RunsItsOwnOccurrence_BeforeItsTwins()
+    {
+        var first = new MidiTrigger("FS-4", 0, MidiKind.ControlChange, 1, 80);
+        var second = first with { Occurrence = 1 };
+        var set = new MidiBindingSet([new MidiBinding(second, "/voice"), new MidiBinding(first, "/tts")], [], MidiFileState.Ok);
+        Assert.Equal("/tts", MidiBoard.BindingFor(set, first, unique: true)?.Command);
+        Assert.Equal("/voice", MidiBoard.BindingFor(set, second, unique: true)?.Command);
+        Assert.Equal("/voice", MidiBoard.BindingFor(set, second, unique: false)?.Command);
+        Assert.Equal("/voice", MidiBoard.BindingFor(set, first with { Occurrence = 2 }, unique: true)?.Command);
+        Assert.Null(MidiBoard.BindingFor(set, first with { Occurrence = 2 }, unique: false));
     }
 
     // ----- The held actions' release (2026-12-26) -----

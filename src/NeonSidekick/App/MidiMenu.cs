@@ -269,15 +269,15 @@ internal sealed class MidiMenu
             return false;
         }
 
-        if (_board.Bindings.Find(trigger) is { } existing && !existing.Trigger.SameButton(binding.Trigger)
-            && !await _confirm(MidiText.Replace(existing), cancellationToken).ConfigureAwait(false))
+        var existing = _board.BindingOf(trigger) is { } bound && !bound.Trigger.SameButton(binding.Trigger) ? bound : null;
+        if (existing is not null && !await _confirm(MidiText.Replace(existing), cancellationToken).ConfigureAwait(false))
         {
             _pane.Notice(MidiText.Kept);
             return false;
         }
 
         // By the shown binding's button, never its index (2026-11-14, the review's #9): a hand edit meanwhile can't move another.
-        return Said(File.SetTrigger(binding, trigger), MidiText.Bound(binding with { Trigger = trigger }));
+        return Said(File.SetTrigger(binding, trigger, existing), MidiText.Bound(binding with { Trigger = trigger }));
     }
 
     /// <summary>
@@ -292,7 +292,8 @@ internal sealed class MidiMenu
             return false;
         }
 
-        if (_board.Bindings.Find(trigger) is { } existing && !await _confirm(MidiText.Replace(existing), cancellationToken).ConfigureAwait(false))
+        var existing = _board.BindingOf(trigger);
+        if (existing is not null && !await _confirm(MidiText.Replace(existing), cancellationToken).ConfigureAwait(false))
         {
             _pane.Notice(MidiText.Kept);
             return false;
@@ -325,7 +326,7 @@ internal sealed class MidiMenu
 
         // Its command or action named: the Bindings tab, which shows the entries this file can't use, was never drawn, so they stay.
         bool unseen = command is not null || action is not null;
-        bool saved = Said(made.Action is { } bound ? File.Bind(trigger, bound, unseen) : File.Bind(trigger, made.Command, unseen), MidiText.Bound(made));
+        bool saved = Said(made.Action is { } bound ? File.Bind(trigger, bound, unseen, existing) : File.Bind(trigger, made.Command, unseen, existing), MidiText.Bound(made));
         if (saved && !_effective().MidiInput)
         {
             _settings.Update(d => d.MidiInput = true);

@@ -474,8 +474,29 @@
   const memoryOpeners = new Map();   // a memory's text → opens its row's editor on what one before a redraw held
   let memoryPosting = false;   // a Save, Enter or Turn off on its way: another waits for its answer (2026-12-26, the last-10 review's #9)
 
-  function closeMemoryEditor(refocus) {
+  // The edits left half typed, by profile and memory (2026-12-28, the last-10 review's #18: the sheet closing, a tab switch or another memory's editor dropped them without a
+  // word): the last one opens again as Memory next shows, the others with their memory. Cancel, Esc, a Save and a private conversation's end drop them.
+  const halfTyped = new Map();   // key → { profile, item, max, value, start, end }
+
+  function editKey(profile, text) { return JSON.stringify([profile, text]); }
+
+  function keepEdit() {
+    const e = memoryEditor;
+    if (!e) return;
+    const key = editKey(e.profile, e.item.text);
+    halfTyped.delete(key);   // set again last: the newest
+    if (e.done || e.area.value.trim() === e.item.text) return;
+    halfTyped.set(key, { profile: e.profile, item: e.item, max: e.max, value: e.area.value, start: e.area.selectionStart, end: e.area.selectionEnd });
+  }
+
+  function lastEdit() {
+    const mine = [...halfTyped.values()].filter(k => k.profile === (state && state.profile));
+    return mine.length ? { ...mine[mine.length - 1], focused: false } : null;
+  }
+
+  function closeMemoryEditor(refocus, drop) {
     if (!memoryEditor) return;
+    if (drop) halfTyped.delete(editKey(memoryEditor.profile, memoryEditor.item.text)); else keepEdit();
     const { box, text, orphan } = memoryEditor;
     memoryEditor = null;
     if (orphan) orphan.remove(); else if (box.isConnected) box.replaceWith(text);
@@ -514,6 +535,8 @@
   // (2026-12-26). A refused change leaves it as it is, its words with it (the last-10 review's #13).
   function openMemoryEditor(text, item, max, kept) {
     closeMemoryEditor(false);
+    const left = halfTyped.get(editKey(state && state.profile, item.text));
+    if (!kept && left) kept = { ...left, focused: true };
     Neon.disarm();
     const box = el('div', 'memory-edit');
     const area = el('textarea', 'memory-edit-text');
@@ -538,12 +561,19 @@
       paint();
       const old = item.text;
       const typed = area.value;
+      const profile = memoryEditor && memoryEditor.profile;
       try {
         await sheetChange(path, body, () => {
+          // The sheet closed while it went: a Save took these words, and later ones are the memory's as it reads now.
+          const left = body.old !== undefined && halfTyped.get(editKey(profile, old));
           const e = memoryEditor;   // this one, or the one a redraw opened again meanwhile
           const mine = !!e && e.item.text === old;
           taken(item);   // the memory as the app has it now, for a re-read that fails
           if (mine && e.item !== item) taken(e.item);
+          if (left) {
+            halfTyped.delete(editKey(profile, old));
+            if (left.value !== typed) halfTyped.set(editKey(profile, item.text), { ...left, item });
+          }
           // Over with, unless more was typed since, or an edit stands that this change didn't take.
           if (mine) e.done = body.old === undefined ? e.area.value.trim() === old : e.area.value === typed;
           text.firstChild.data = item.text;
@@ -560,9 +590,9 @@
       if (Neon.enter(ev)) {
         ev.preventDefault();   // one line: a memory's whitespace runs into one space anyway
         if (!save.disabled) save.click();
-      } else if (ev.key === 'Escape') {
+      } else if (ev.key === 'Escape' && !Neon.composingKey(ev)) {   // an input method's own Esc drops its word alone (2026-12-28, the last-10 review's #53)
         ev.preventDefault();   // the editor alone: the sheet's Esc reads defaultPrevented
-        closeMemoryEditor(true);
+        closeMemoryEditor(true, true);
       }
     });
     save.addEventListener('click', () => {
@@ -573,7 +603,7 @@
       it.off = !it.off;
       toggle.textContent = item.off ? (words.memoryTurnOn || 'Turn on') : (words.memoryTurnOff || 'Turn off');
     }));
-    cancel.addEventListener('click', () => closeMemoryEditor(true));
+    cancel.addEventListener('click', () => closeMemoryEditor(true, true));
     bar.append(save, toggle, cancel);
     box.append(area, bar);
     for (const e of [area, save, toggle, cancel]) e.dataset.focus = '0:' + item.text;
@@ -813,6 +843,7 @@
   };
 
   function clearFor(t) {
+    keepEdit();
     memoryEditor = null;   // the list is drawn afresh; draw() carries an open editor over
     filterRows = null;
     paintTabs();
@@ -827,6 +858,7 @@
   function draw(t, view) {
     const key = JSON.stringify([t, view, t === 'sessions' && [hereOnly, filter.value.trim()]]);
     const profile = state && state.profile;
+    const first = drawn === null;   // the tab as it opens, not a redraw
     drawn = view;
     if (key === drawnKey && profile === drawnProfile && !(memoryEditor && memoryEditor.done)) {
       if (t === 'sessions') { sessionsView = view; paintBusy(); }
@@ -834,7 +866,7 @@
     }
     drawnKey = key;
     drawnProfile = profile;
-    const kept = t === 'memory' ? keptEditor() : null;
+    const kept = t !== 'memory' ? null : keptEditor() || (first ? lastEdit() : null);
     Neon.keepFocus(list, () => {
       clearFor(t);
       Tabs[t].draw(view);
@@ -878,8 +910,21 @@
     }
     const saidFailed = !!failed && note.textContent === failed;
     if (got.fresh || got.view !== drawn) draw(t, got.view);
+    else drawnProfile = state && state.profile;   // the same rows are this profile's too (2026-12-28, the last-10 review's #37: every state read them again, without end)
     if (saidFailed && note.textContent === failed) { sayNote(''); paintBusy(); }   // it reads again
     if (tagNow(t) !== stamp) Promise.resolve().then(refresh);
+  }
+
+  // A tab read for the profile that is on as its answer lands (2026-12-28, the last-10 review's #46: opened just as the PC switched, it kept the one before's rows, and a tap sent
+  // an old prompt); null once live() says nobody waits for it.
+  async function readTab(t, live) {
+    for (;;) {
+      const profile = state && state.profile;
+      const tag = tagNow(t);
+      const got = await Tabs[t].read();
+      if (!live()) return null;
+      if (profile === (state && state.profile)) return { got, tag };
+    }
   }
 
   // The open tab read again (a change made here, a new tag, the feed's reset).
@@ -887,11 +932,9 @@
     if (!open) return;
     const t = tab;
     const serial = ++reading;
-    const tag = tagNow(t);
     failedAt = 0;
-    const got = await Tabs[t].read();
-    if (!open || t !== tab || serial !== reading) return;
-    settle(t, got, tag);
+    const r = await readTab(t, () => open && t === tab && serial === reading);
+    if (r) settle(t, r.got, r.tag);
   }
 
   // The open tab, or the name standing in the tabs' place.
@@ -937,6 +980,7 @@
     filter.value = '';
     filter.classList.add('hidden');
     filterRows = null;
+    keepEdit();
     memoryEditor = null;
     forget();
     // The tab before's rows go now (2026-12-26, the last-10 review's #24: a tap on one, under the new tab's name, sent a prompt), the list keeping its
@@ -947,11 +991,10 @@
     if (inside) focusTab();   // after the paint: the name of a view with no tab is hidden until then
     paintAction();
     const serial = dropReads();
-    const tag = tagNow(t);
-    stamp = tag;   // now (a review, 2026-11-21): only a tag that really moves while this reads starts a refresh over it
-    const got = await Tabs[t].read();
+    stamp = tagNow(t);   // now (a review, 2026-11-21): only a tag that really moves while this reads starts a refresh over it
+    const r = await readTab(t, () => open && t === tab && serial === reading);
     if (!open || t !== tab) return;
-    if (serial === reading) settle(t, got, tag);   // else a refresh took over, and draws the tab itself
+    if (r) settle(t, r.got, r.tag);   // else a refresh took over, and draws the tab itself
     focusSheet();
   }
 
@@ -979,15 +1022,14 @@
     hereOnly = !!here && to === 'sessions';
     filter.value = '';
     const serial = ++openSerial;
-    const tag = tagNow(to);
-    const got = await Tabs[to].read();
-    if (serial !== openSerial) return;   // sent away while it read (an ask, Esc, Back, a tap on the transcript): it never shows
+    const r = await readTab(to, () => serial === openSerial);
+    if (!r) return;   // sent away while it read (an ask, Esc, Back, a tap on the transcript): it never shows
     opening = false;
     if (open) return;
     setTab(to);   // before the draw, which paints the tabs and the action from it
     sayNote('');
     forget();
-    settle(to, got, tag);   // a failed read opens all the same, saying why it's empty (the review's #111)
+    settle(to, r.got, r.tag);   // a failed read opens all the same, saying why it's empty (the review's #111)
     openPanel('manage');   // the drawer, Favorites or the usage card gives way, and its history entry with it
     show(true);
     focusSheet();
@@ -1038,9 +1080,9 @@
   }
   // Esc: an open memory editor first, then an armed button, then the sheet; not under the overlay or the usage card.
   document.addEventListener('keydown', ev => {
-    if (ev.key !== 'Escape' || ev.defaultPrevented || shown || !(open || opening) || !usageCard.classList.contains('hidden')) return;
+    if (ev.key !== 'Escape' || ev.defaultPrevented || Neon.composingKey(ev) || shown || !(open || opening) || !usageCard.classList.contains('hidden')) return;
     ev.preventDefault();
-    if (memoryEditor) { closeMemoryEditor(true); return; }
+    if (memoryEditor) { closeMemoryEditor(true, true); return; }
     if (Neon.armed()) { Neon.disarm(); return; }
     close(true);
   });
@@ -1070,6 +1112,8 @@
     },
     // The page's history lines changed under an open History tab (a private conversation's end): drawn from them now (its #21).
     lines: () => { if (open && tab === 'history') draw('history', { lines: msgHistory.lines }); },
+    // A private conversation's end: no memory's half-typed edit outlives it.
+    dropEdits: () => { closeMemoryEditor(false, true); halfTyped.clear(); },
     paintWords,
   };
 })();

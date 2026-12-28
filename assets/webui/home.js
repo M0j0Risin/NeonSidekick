@@ -132,6 +132,8 @@ function tileButton(tile) {
 
 // A tap acts; a long-press (or the ›) opens the sheet. A pointer-event timer: iOS sends no contextmenu, and the tile's CSS stops its text
 // selection and its link menu. A press that leaves the node, or a mouse button other than the first, is none (2026-12-26, the last-10 review's #83).
+let forgetLong = null;   // the last long-press's click no longer waited for, as its sheet closes
+
 function longPress(node, onLong, onTap) {
   let timer = null;
   let fired = false;
@@ -142,7 +144,7 @@ function longPress(node, onLong, onTap) {
     if (ev.button || ev.ctrlKey) return;
     x = ev.clientX;
     y = ev.clientY;
-    timer = setTimeout(() => { timer = null; fired = true; onLong(); }, 500);
+    timer = setTimeout(() => { timer = null; fired = true; forgetLong = () => { fired = false; }; onLong(); }, 500);
   });
   const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
   node.addEventListener('pointermove', ev => { if (Math.abs(ev.clientX - x) > 10 || Math.abs(ev.clientY - y) > 10) cancel(); });
@@ -150,7 +152,10 @@ function longPress(node, onLong, onTap) {
   node.addEventListener('pointercancel', cancel);
   node.addEventListener('pointerleave', cancel);
   node.addEventListener('click', ev => {
-    if (fired) { fired = false; return; }
+    // The click a long-press ends in, which may never come (the release lands on the sheet): never a key's (2026-12-28, the last-10 review's #29).
+    const long = fired;
+    fired = false;
+    if (long && ev.detail) return;
     if (ev.target.classList && ev.target.classList.contains('more')) { onLong(); return; }
     onTap();
   });
@@ -172,10 +177,13 @@ async function tap(tile, confirmed) {
 // A room's devices or a device's actions, slid up from the bottom. It pushes a history entry, so Back, ✕ or a tap outside closes it; an
 // installed iPhone app has no back swipe, so the ✕ always shows.
 
+let sheetOpener = null;   // gives the keyboard back to what opened the sheet (Neon.opener)
+
 async function showSheet(ref) {
   const wasOpen = openSheet !== null;
+  if (!wasOpen) sheetOpener = Neon.opener();
   if (openSheet) clearInterval(openSheet.timer);
-  openSheet = { ref, timer: setInterval(() => readSheet(ref, true), 1000), read: 0, drawn: 0, out: 0 };
+  openSheet = { ref, timer: setInterval(() => { if (!document.hidden) readSheet(ref, true); }, 1000), read: 0, drawn: 0, out: 0 };
   emptySheet();
   sheetSay('');
   sheetBack.classList.remove('hidden');
@@ -217,6 +225,9 @@ async function readSheet(ref, timed) {
   sheetJson = json;
   Neon.keepFocus(sheetBody, () => drawSheet(r.json), () => document.getElementById('sheet-close'));
 }
+
+// Hidden, the page asks nothing (2026-12-28, the last-10 review's #57: once a second, all night on a phone's other tab); shown again, at once.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && openSheet && openSheet.ref) readSheet(openSheet.ref, true); });
 
 // A sentence in the open sheet, which covers the page's line (its #79: a refused action said nothing there).
 function sheetSay(text) {
@@ -288,6 +299,7 @@ function paintCamera(c) {
 async function fetchStill() {
   const c = camera;
   if (!c || c.running || Date.now() < c.waitUntil) return;
+  const back = Neon.busy(c.refresh);
   c.running = true;
   c.abort = new AbortController();
   paintCamera(c);
@@ -308,6 +320,7 @@ async function fetchStill() {
     setTimeout(() => { if (camera === c) paintCamera(c); }, r.retryAfter * 1000 + 50);
   }
   paintCamera(c);
+  back(c.refresh.disabled ? document.getElementById('sheet-close') : null);   // told to wait, it stays off
 }
 
 function dropCamera() {
@@ -332,6 +345,7 @@ async function act(ref, entity, action, confirmed) {
 function askFirst(prompt, yes) {
   const opened = openSheet === null;
   if (opened) {
+    sheetOpener = Neon.opener();
     openSheet = { ref: null, timer: null, read: 0, drawn: 0, out: 0 };
     sheetBack.classList.remove('hidden');
     history.pushState({ sheet: true }, '');
@@ -367,16 +381,24 @@ function closeSheet() {
 function hideSheet() {
   if (openSheet && openSheet.timer) clearInterval(openSheet.timer);
   openSheet = null;
+  if (forgetLong) forgetLong();
   sheetJson = null;
   sheetSay('');
+  if (sheetOpener) sheetOpener(sheetBack);
   dropCamera();
   sheetBack.classList.add('hidden');
 }
 
+// The page reloading itself with a sheet open left its entry behind, and the first Back did nothing (2026-12-28, the last-10 review's #66).
+if (history.state && history.state.sheet) history.replaceState(null, '');
+
+// No jump to the Video tab over an open sheet (2026-12-28, the last-10 review's #30).
+Neon.watchBlocked = () => Neon.blockedByDefault() || openSheet !== null;
+
 window.addEventListener('popstate', () => { if (openSheet) hideSheet(); });
 document.getElementById('sheet-close').addEventListener('click', closeSheet);
 sheetBack.addEventListener('click', ev => { if (ev.target === sheetBack) closeSheet(); });
-document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && openSheet) { ev.preventDefault(); closeSheet(); } });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !Neon.composingKey(ev) && openSheet) { ev.preventDefault(); closeSheet(); } });
 
 // ── Rooms, Ask the house ──────────────────────────────────────────────
 
@@ -558,11 +580,13 @@ async function sendAsk() {
   const typed = askText.value;
   const text = typed.trim();
   if (!text || askSend.disabled) return;   // one at a time: Enter twice sent it twice (2026-12-26, the last-10 review's #78)
+  const back = Neon.busy(askSend);
   askSend.disabled = true;
   const sent = Neon.sending(askText, typed);   // the next question typed meanwhile stays (2026-12-26, the last-10 review's #82)
   answerEl.classList.add('hidden');
   const r = await post('/api/home/say', { text });
   askSend.disabled = false;
+  back();
   answerEl.textContent = r.message || '';
   answerEl.classList.toggle('hidden', !r.message);
   answerEl.classList.toggle('failed', !r.ok);
@@ -613,6 +637,14 @@ function renderVideo() {
   if (remote && remote !== kept) videoEl.appendChild(remote);
 }
 
+// ⏯ and 🔇 as the last tap left them, until a read has had the time to say so (2026-12-28, the last-10 review's #63: two quick taps did the same thing twice).
+const turned = {};   // action → { on, until }
+
+function isOn(action, v) {
+  const t = turned[action];
+  return t && Date.now() < t.until ? t.on : action === 'playpause' ? v.state === 'playing' : !!v.muted;
+}
+
 function remoteRow(offered) {
   const row = el('div', 'remote');
   for (const [action, glyph, label] of offered) {
@@ -623,8 +655,13 @@ function remoteRow(offered) {
     b.addEventListener('click', async () => {
       const v = home.video;
       if (!v) return;
-      const sent = action === 'playpause' ? (v.state === 'playing' ? 'pause' : 'play') : action === 'mute' ? (v.muted ? 'unmute' : 'mute') : action;
+      const turns = action === 'playpause' || action === 'mute';
+      const on = turns && isOn(action, v);
+      const mine = { on: !on, until: Infinity };
+      if (turns) turned[action] = mine;
+      const sent = action === 'playpause' ? (on ? 'pause' : 'play') : action === 'mute' ? (on ? 'unmute' : 'mute') : action;
       const r = await post('/api/home/video', { action: sent });
+      mine.until = r.ok ? Date.now() + 3000 : 0;
       say(r.ok ? '' : r.message || '');
       poller.now();
     });

@@ -249,8 +249,12 @@ public interface IWebUiBackend
     /// </summary>
     long AttachEpoch => 0;
 
-    /// <summary>An upload's body for <paramref name="page"/>, read and held: its chip, or the refusal's status and words. 404 without a screen.</summary>
-    WebAttachReply Attach(string page, byte[] body, long epoch, IPAddress? remote) => new(404, null, null);
+    /// <summary>
+    /// An upload's body for <paramref name="page"/>, read and held: its chip, or the refusal's status and words. 404 without a screen. A repeat of
+    /// <paramref name="upload"/>, the page's id for it (2026-12-28, the last-10 review's #44: sent again when the connection dropped before the
+    /// answer), is given the chip the first made; none once that one was sent or let go.
+    /// </summary>
+    WebAttachReply Attach(string page, byte[] body, long epoch, IPAddress? remote, string? upload = null) => new(404, null, null);
 
     /// <summary>A chip's ✕: the upload let go when it is held under the asking page; an unknown id is a quiet OK.</summary>
     WebReply ForgetAttachment(WebAttachForget request, IPAddress? remote) => new(WebOutcome.NotFound);

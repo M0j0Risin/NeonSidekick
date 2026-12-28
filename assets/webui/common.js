@@ -33,6 +33,11 @@ const Neon = (() => {
     messageEl.classList.toggle('hidden', !text);
   }
 
+  // The last button on that line now, null with none: a page can tell later whether its own still stands there.
+  function lastButton() {
+    return messageEl ? messageEl.querySelector('button:last-of-type') : null;
+  }
+
   // A JSON post the app takes from its own page only. The answer: ok, the status, the app's sentence, and the body for what else it carries.
   // options.keepalive (later on 2026-10-16): the post outlives the page (a Video tab saying it is hidden as it goes).
   async function post(path, body, options) {
@@ -152,8 +157,15 @@ const Neon = (() => {
 
   function armed() { return !!armedNow; }
 
+  // Holding Enter clicks a button over and over (2026-12-28, the last-10 review's #51: the first tap armed it and the second, a moment later, deleted).
+  // Only where one press must be one: Shopping's held − and + go on counting. A click carries no mark of it, so its keydown is stopped.
+  function pressOnce(button) {
+    button.addEventListener('keydown', ev => { if (ev.repeat && (ev.key === 'Enter' || ev.key === ' ')) ev.preventDefault(); });
+  }
+
   function armTwice(button, paint, act) {
     paint(false);
+    pressOnce(button);
     button.addEventListener('click', ev => {
       ev.stopPropagation();
       if (armedNow && armedNow.button === button) {
@@ -281,6 +293,63 @@ const Neon = (() => {
     return result;
   }
 
+  // ── The keyboard's place (2026-12-28, the last-10 review's #31 and #54) ──
+  // Whether the last press was a key's: the keyboard's place matters to its user alone. After a mouse's click nothing is given back, and the next letter
+  // typed goes to Chat's message box, as it did.
+  let byKey = false;
+  document.addEventListener('keydown', () => { byKey = true; }, true);
+  document.addEventListener('pointerdown', () => { byKey = false; }, true);
+
+  // A control switched off while its post is out drops the keyboard to the page's body. Called before it goes off; what it returns gives the keyboard
+  // back once the control is on again, or to the one named.
+  function busy(control) {
+    const had = byKey && !!control && document.activeElement === control;
+    return other => {
+      const now = document.activeElement;
+      if (!had || (now && now !== document.body && now !== control)) return;
+      (other || control).focus({ preventScroll: true });
+    };
+  }
+
+  // A button that goes off for good hands the keyboard to the first of the others that can take it (2026-12-28, the last-10 review's #67).
+  function turnOff(button, off, ...others) {
+    if (off && document.activeElement === button) {
+      const to = others.find(e => e && !e.disabled && e.getClientRects().length);
+      if (to) to.focus({ preventScroll: true });
+    }
+    button.disabled = off;
+  }
+
+  // Who opened a sheet: called as it opens, and what it returns with the sheet just before it hides. The keyboard, when it is inside, goes back to the
+  // opener itself, or to the one drawn in its place since (its data-focus, else its id). Never to a text box: a phone's keyboard would come up. Only when both presses were a key's, as busy(): a mouse's next
+  // typed letter goes to Chat's message box, and a focused picture swallowed it.
+  function opener() {
+    const at = document.activeElement;
+    const had = byKey && at && at !== document.body && !/^(INPUT|TEXTAREA)$/.test(at.tagName) ? at : null;
+    const key = had && had.dataset.focus;
+    const id = had && had.id;
+    return root => {
+      if (!had || !byKey || !root.contains(document.activeElement)) return;
+      const to = had.isConnected ? had
+        : key ? [...document.querySelectorAll('[data-focus]')].find(e => e.dataset.focus === key)
+          : id ? document.getElementById(id) : null;
+      if (to) to.focus({ preventScroll: true });
+    };
+  }
+
+  // Reads of one thing that can overtake each other on a slow link (2026-12-28, the last-10 review's #26, #32, #35): start() numbers one and returns its
+  // stale(), Neon.get's; past() makes every read under way an old one, for a change the page has just made itself.
+  function newest() {
+    let last = 0;
+    return {
+      start() {
+        const mine = ++last;
+        return () => mine !== last;
+      },
+      past() { last++; },
+    };
+  }
+
   // ── The tabs (later on 2026-10-15) ──  // Each tab exists only while its controls are on at the PC: the nav shows the ones on, and a page whose own tab went off (its body's
   // data-tab) goes to /, which the server sends on to a tab that is on. The nav starts hidden so a link to a tab that is off never flashes;
   // it shows once the tabs are known, or after 2 seconds whatever happens, so a page that can't reach the PC still has its links.
@@ -377,7 +446,7 @@ const Neon = (() => {
     tabMenuButton.addEventListener('click', () => { if (menuOpen()) closeMenu(false); else openMenu(); });
     tabMenuList.addEventListener('click', ev => { if (ev.target.closest('a')) closeMenu(false); });
     document.addEventListener('keydown', ev => {
-      if (!menuOpen()) return;
+      if (!menuOpen() || composingKey(ev)) return;
       if (ev.key === 'Escape') {
         ev.preventDefault();
         ev.stopPropagation();
@@ -395,10 +464,14 @@ const Neon = (() => {
   }
 
   // The phone's keyboard over the page's bottom (later on 2026-10-15): an iPhone doesn't shrink the layout viewport for it, so what is fixed
-  // to the bottom moves up by this much. Pure, so a test can give it a viewport of its own.
+  // to the bottom moves up by this much. Pure, so a test can give it a viewport of its own. A pinch zoom shows less of the page too, and is no keyboard
+  // (2026-12-28, the last-10 review's #56): the height counts as it was unzoomed, and where the finger moved the view to doesn't.
+  function viewHeight(viewport) { return viewport.height * (viewport.scale || 1); }
+
   function keyboardInset(innerHeight, viewport) {
     if (!viewport) return 0;
-    return Math.max(0, Math.round(innerHeight - viewport.height - (viewport.offsetTop || 0)));
+    const zoomed = (viewport.scale || 1) > 1.01;
+    return Math.max(0, Math.round(innerHeight - viewHeight(viewport) - (zoomed ? 0 : viewport.offsetTop || 0)));
   }
 
   function connected(on) {
@@ -546,5 +619,5 @@ const Neon = (() => {
     return poll(async () => { const r = await get('/api/pulse', true); if (r.ok && r.json) pulse(r.json); }, 3000);
   }
 
-  return Object.assign(api, { el, say, post, get, picture, bytes, id, idShape, connected, poll, pollPulse, staleAssets, theme, pulse, tabs, leave, keyboardInset, watch, watchBlocked: null, armTwice, paintArmed, disarm, armed, holdWidth, filterLine, enter, composingKey, sending, boxChanged, keepFocus });
+  return Object.assign(api, { el, say, lastButton, post, get, picture, bytes, id, idShape, connected, poll, pollPulse, staleAssets, theme, pulse, tabs, leave, keyboardInset, viewHeight, watch, watchBlocked: null, blockedByDefault, pressOnce, busy, byKeyboard: () => byKey, turnOff, opener, newest, armTwice, paintArmed, disarm, armed, holdWidth, filterLine, enter, composingKey, sending, boxChanged, keepFocus });
 })();

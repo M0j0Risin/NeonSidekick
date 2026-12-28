@@ -1088,7 +1088,8 @@ public sealed class WebUiHost : IWebUiHost
         }
 
         byte[] bytes = body.TryGetBuffer(out var buffer) && buffer.Offset == 0 && buffer.Count == buffer.Array!.Length ? buffer.Array : body.ToArray();
-        var reply = _backend.Attach(page, bytes, epoch, remote);
+        string upload = request.Query["upload"].ToString();
+        var reply = _backend.Attach(page, bytes, epoch, remote, WebVideoPlayer.IsId(upload) ? upload : null);   // a page from before 2026-12-28 names none
         if (reply.Status == StatusCodes.Status200OK)
         {
             await JsonAsync(context, StatusCodes.Status200OK, new WebAttachResult(true, Chip: reply.Chip), WebUiJsonContext.Default.WebAttachResult).ConfigureAwait(false);

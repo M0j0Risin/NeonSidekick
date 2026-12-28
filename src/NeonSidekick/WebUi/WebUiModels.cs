@@ -102,9 +102,18 @@ public sealed class WebVoiceChunk
     public long Seq { get; set; }
 
     public string? Pcm { get; set; }
+
+    /// <summary>The page's chips as they stand (2026-12-28, the last-10 review's #50: one picked or landed after 🎤 was left out). Null: an old page.</summary>
+    public List<string>? Attachments { get; set; }
+
+    /// <summary>Whether one more is still uploading: what is heard then waits for it.</summary>
+    public bool? Settling { get; set; }
 }
 
-/// <summary>A listen ended by the page (2026-11-13): <c>finish</c> transcribes what came, <c>cancel</c> discards it.</summary>
+/// <summary>
+/// A listen ended by the page (2026-11-13): <c>finish</c> transcribes what came, <c>cancel</c> discards it. <c>chips</c> (2026-12-28) ends nothing: the
+/// page's uploads have landed, and what was heard may go with <see cref="Attachments"/>.
+/// </summary>
 public sealed class WebVoiceEnd
 {
     public string? Page { get; set; }
@@ -120,6 +129,9 @@ public sealed class WebVoiceEnd
     /// old page) keeps the start's.
     /// </summary>
     public List<string>? Attachments { get; set; }
+
+    /// <summary>As a chunk's: one more is still uploading.</summary>
+    public bool? Settling { get; set; }
 }
 
 /// <summary>A page's 🔊 tapped (2026-11-13).</summary>
@@ -763,7 +775,7 @@ public sealed record WebWords(string PictureGone, string PictureTooLarge, string
     string MemoryHere = "", string MemoryElsewhere = "", string SessionsNoneHere = "",
     string AskRecommended = "", string AskTyped = "", string AskAnswered = "", string AskDecline = "", string AskDeclineNote = "", string AskSend = "",
     string PrivateTitle = "",
-    string ReasoningTitle = "", string TapToChange = "");
+    string ReasoningTitle = "", string TapToChange = "", string QueuedMore = "");
 
 /// <summary>
 /// The Queue panel (⏳ in the draft's bar since 2026-12-27; a sheet's tab until then) (2026-11-16, plan lucid-roaming-lantern #42): the PC's queued lines (<see cref="Pc"/>, the <c>/queue</c> pane's), the

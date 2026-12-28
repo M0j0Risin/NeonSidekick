@@ -450,7 +450,16 @@ internal sealed partial class ChatScreen
                 // The queue goes with the conversation whatever Queue cancel mode says (2026-09-18):
                 // the line waits for the idle loop, which sends it before the queue, so under drain
                 // a queued message would otherwise reach the conversation about to be forgotten.
-                if (_queue.Clear() + DropSentQueueLines() is > 0 and var dropped)   // a line a queue send left too (2026-12-14)
+                // Where the conversation is forgotten the page's waiting messages go here too (2026-12-28, the last-10 review's #43): left for the
+                // command's own drop, the newer ones came back to the page after the older, above them. /splash, /undo and /exit forget none. /rewind's
+                // list may be left with Esc, and a private conversation asks first and hands nothing on: what waits there stays until it is really
+                // forgotten (RewindTo and EndPrivateAsync drop it), and none of it runs before the line pended here.
+                bool clears = command is SlashCommand.Clear or SlashCommand.New;
+                bool asks = command is SlashCommand.Rewind || (clears && _private.IsPrivate);
+                int waiting = asks ? DropSentQueueLines()
+                    : clears ? DropWaiting(web: true, giveBack: true, sent: true)
+                    : _queue.Clear() + DropSentQueueLines();   // a line a queue send left too (2026-12-14)
+                if (waiting is > 0 and var dropped)
                 {
                     Post(() => _transcript.Notice(QueueDroppedNotice(dropped)));
                 }

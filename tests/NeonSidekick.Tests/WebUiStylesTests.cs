@@ -200,6 +200,23 @@ public sealed partial class WebUiStylesTests
         }
     }
 
+    /// <summary>
+    /// Every variable the stylesheet takes is set by it, by a page's script or by a theme's <c>/theme.css</c> (2026-12-28, the last-10 review's #41:
+    /// <c>--border</c> was by none, and its fallback gray stood on every theme).
+    /// </summary>
+    [Fact]
+    public void EveryVariableTaken_IsSetSomewhere()
+    {
+        static string Served(string file) => Encoding.UTF8.GetString(WebUiAssets.Find(file)!.Bytes);
+        string css = Served("app.css");
+        string setters = css + string.Concat(UI.ThemeLibrary.All.Select(p => WebTheme.Css(p, on: true))) + string.Concat(((string[])["common.js", "chat.js", "youtube.js"]).Select(Served));
+        var unset = Taken().Matches(css).Select(m => m.Groups[1].Value).Distinct().Where(v => !Regex.IsMatch(setters, Regex.Escape(v) + "('|\"|\\s*:)", RegexOptions.CultureInvariant)).ToList();
+        Assert.True(unset.Count == 0, "app.css takes what nothing sets: " + string.Join(", ", unset));
+    }
+
+    [GeneratedRegex(@"var\((--[a-z][a-z0-9-]*)")]
+    private static partial Regex Taken();
+
     [GeneratedRegex(@"^\.[A-Za-z_][\w-]*$")]
     private static partial Regex BareClass();
 

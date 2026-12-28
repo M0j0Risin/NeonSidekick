@@ -508,8 +508,12 @@ internal sealed class FakeWebUiBackend : IWebUiBackend
 
     public long AttachEpoch => Epoch;
 
-    public WebAttachReply Attach(string page, byte[] body, long epoch, System.Net.IPAddress? remote)
+    /// <summary>The page's own id for each upload, null when it named none (2026-12-28).</summary>
+    public ConcurrentQueue<string?> UploadIds { get; } = new();
+
+    public WebAttachReply Attach(string page, byte[] body, long epoch, System.Net.IPAddress? remote, string? upload = null)
     {
+        UploadIds.Enqueue(upload);
         Attached.Enqueue((page, body.Length, epoch));
         Bodies.Enqueue(body);
         return AttachReply?.Invoke(page, body) ?? new WebAttachReply(200, null, new WebChip(Guid.NewGuid().ToString("N"), "picture", NeonSidekick.Files.FileText.Size(body.LongLength)));

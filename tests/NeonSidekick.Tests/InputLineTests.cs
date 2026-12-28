@@ -965,6 +965,58 @@ public class InputLineTests : IDisposable
         Assert.Equal(["first", "from the page", "mine"], line.History);
     }
 
+    /// <summary>
+    /// The walk outlives the read (2026-12-28, the last-10 review's #13): a timer, a Web UI notice or a reply's start begins a new one, and the draft
+    /// behind the recalled line was gone. A line remembered meanwhile moves its place, found again by its text.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ANewRead_KeepsTheDraftBehindARecalledLine(bool remembered)
+    {
+        var (line, keys) = PaneLine();
+        line.Remember("first");
+        line.Remember("second");
+        using var alert = new CancellationTokenSource();
+        keys.Push(Chars("draft")).Push(Keys.Up, Keys.Up);   // "second", "first"
+        keys.OnWait = alert.Cancel;
+        Assert.IsType<InputResult.Alert>(await line.ReadAsync(alert: alert.Token, editor: line.Chat));
+        Assert.Equal("first", line.Chat.Text);
+        keys.OnWait = null;
+        keys.Push(Keys.Down, Keys.Down);   // "second", then the page's line or the draft
+        if (remembered)
+        {
+            line.Remember("from the page");
+            keys.Push(Keys.Down);
+        }
+
+        keys.Push(Chars("ed")).Push(Keys.Enter);
+        Assert.Equal("drafted", Assert.IsType<InputResult.Submitted>(await line.ReadAsync(editor: line.Chat)).Text);
+    }
+
+    /// <summary>The recalled line gone (a /clear history): the walk goes on from the bottom, its draft kept. A profile switch ends it, the draft with it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AHistoryReplaced_UnderAWalk_KeepsItsDraft_ButNotOverAProfileSwitch(bool switched)
+    {
+        var (line, keys) = PaneLine();
+        line.Remember("first");
+        using var alert = new CancellationTokenSource();
+        keys.Push(Chars("draft")).Push(Keys.Up);
+        keys.OnWait = alert.Cancel;
+        await line.ReadAsync(alert: alert.Token, editor: line.Chat);
+        keys.OnWait = null;
+        line.ReplaceHistory([]);
+        if (switched)
+        {
+            line.DropWalk();
+        }
+
+        keys.Push(Keys.Down, Keys.Enter);
+        Assert.Equal(switched ? "first" : "draft", Assert.IsType<InputResult.Submitted>(await line.ReadAsync(editor: line.Chat)).Text);
+    }
+
     [Fact]
     public async Task ConsecutiveDuplicate_IsNotRepeatedInHistory()
     {

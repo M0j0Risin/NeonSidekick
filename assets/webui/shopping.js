@@ -48,6 +48,7 @@ Neon.filterLine(pastFilter);
 
 let working = 0;          // posts in flight: the 5 s read waits for them
 let pressing = false;     // a finger down on a row: a redraw would tear the long-press away
+let skipped = false;      // a read or a draw left out for it, done as the press ends (2026-12-28, the last-10 review's #64: a tick looked lost for up to 5 s)
 let pendingQty = null;    // { id, qty, timer }: the sheet's −/+ waiting for the taps to stop
 let active = null;
 let list = null;          // the last full body (a 304 keeps it)
@@ -100,9 +101,13 @@ function longPress(node, onLong) {
   let timer = null;
   let x = 0;
   let y = 0;
+  const release = () => {
+    pressing = false;
+    if (skipped) { skipped = false; poller.now(); }
+  };
   const cancel = () => {
     if (timer) { clearTimeout(timer); timer = null; }
-    pressing = false;
+    if (pressing) release();
   };
   node.addEventListener('pointerdown', ev => {
     node.dataset.long = '';
@@ -110,7 +115,7 @@ function longPress(node, onLong) {
     x = ev.clientX;
     y = ev.clientY;
     pressing = true;
-    timer = setTimeout(() => { timer = null; pressing = false; node.dataset.long = '1'; onLong(); }, 500);
+    timer = setTimeout(() => { timer = null; node.dataset.long = '1'; onLong(); release(); }, 500);
   });
   node.addEventListener('pointermove', ev => { if (Math.abs(ev.clientX - x) > 10 || Math.abs(ev.clientY - y) > 10) cancel(); });
   node.addEventListener('pointerup', cancel);
@@ -131,8 +136,11 @@ function row(item, guessMark) {
   if (item.note) text.appendChild(el('span', 'note', item.note));
   if (item.guess) text.appendChild(el('span', 'guess', guessMark));
   b.appendChild(text);
-  b.addEventListener('click', () => {
-    if (b.dataset.long === '1') { b.dataset.long = ''; return; }
+  b.addEventListener('click', ev => {
+    // The click a long-press ends in, which may never come (the release lands on the sheet): never a key's (2026-12-28, the last-10 review's #29).
+    const long = b.dataset.long === '1';
+    b.dataset.long = '';
+    if (long && ev.detail) return;
     tick(item.id, !item.checked);
   });
   r.appendChild(b);
@@ -161,13 +169,16 @@ function renderStores(l) {
     storePick.replaceChildren(...stores.map(s => { const o = el('option', null, s.name); o.value = String(s.id); return o; }));
     storePick.dataset.key = key;
   }
+  // Left alone while it has the keyboard, unless the store itself changed (2026-12-28, the last-10 review's #27: it went on naming the old one over another's list).
+  const before = active;
   active = l.active === undefined || l.active === null ? null : String(l.active);
-  if (active !== null && document.activeElement !== storePick) storePick.value = active;
+  if (active !== null && (active !== before || document.activeElement !== storePick)) storePick.value = active;
 }
 
 async function pickStore() {
   const picked = storePick.value;
   if (picked === active) return;
+  const back = Neon.busy(storePick);
   working++;
   storePick.disabled = true;
   say('');
@@ -180,6 +191,7 @@ async function pickStore() {
   } finally {
     working--;
     storePick.disabled = false;
+    back();
     drawn = false;
     poller.now();
   }
@@ -240,7 +252,7 @@ function render(l) {
 }
 
 async function load(stale) {
-  if (held()) return;
+  if (held()) { skipped = true; return; }
   const n = ++readsStarted;
   const r = await Neon.get('/api/shopping', true, stale);
   if (!r.ok) return;
@@ -253,6 +265,8 @@ async function load(stale) {
   if (list && !drawn && !held()) {
     render(list);
     drawn = true;
+  } else if (list && !drawn) {
+    skipped = true;
   }
 }
 
@@ -270,6 +284,7 @@ function syncAdd() {
 async function addItems() {
   const text = addText.value;
   if (adding || text.trim() === '') return;
+  const back = Neon.busy(addGo);
   adding = true;
   syncAdd();
   const sent = Neon.sending(addText, text);   // a refusal keeps the text to fix, as what was typed meanwhile (2026-12-26, the last-10 review's #71)
@@ -280,6 +295,7 @@ async function addItems() {
     sent(ok);
     adding = false;
     syncAdd();
+    back(addGo.disabled ? addText : null);   // off while the box is empty
   }
 }
 
@@ -310,8 +326,11 @@ pastButton.addEventListener('click', openPast);
 // One at a time: a line's, the past items' or a line's place. It pushes a history entry, so Back, ✕, Esc or a tap outside closes it; an installed iPhone app
 // has no back swipe, so the ✕ always shows. The 5 s read redraws the list alone; the open line's sheet follows its line by id.
 
+let sheetOpener = null;   // gives the keyboard back to what opened the sheet (Neon.opener)
+
 function showSheet(sheet) {
   const wasOpen = openSheet !== null;
+  if (!wasOpen) sheetOpener = Neon.opener();
   openSheet = sheet;
   sheetNote.textContent = '';
   sheetNote.classList.add('hidden');
@@ -334,14 +353,22 @@ function hideSheet() {
   Neon.disarm();
   if (pendingQty) flushQty();   // a sheet closed inside the wait posts at once
   openSheet = null;
+  for (const b of listEl.querySelectorAll('[data-long="1"]')) b.dataset.long = '';
+  if (sheetOpener) sheetOpener(sheetBack);
   sheetBack.classList.add('hidden');
 }
+
+// The page reloading itself with a sheet open left its entry behind, and the first Back did nothing (2026-12-28, the last-10 review's #66).
+if (history.state && history.state.sheet) history.replaceState(null, '');
+
+// No jump to the Video tab over an open sheet (2026-12-28, the last-10 review's #30).
+Neon.watchBlocked = () => Neon.blockedByDefault() || openSheet !== null;
 
 window.addEventListener('popstate', () => { if (openSheet) hideSheet(); });
 sheetClose.addEventListener('click', closeSheet);
 sheetBack.addEventListener('click', ev => { if (ev.target === sheetBack) closeSheet(); });
 document.addEventListener('keydown', ev => {
-  if (ev.key !== 'Escape') return;
+  if (ev.key !== 'Escape' || Neon.composingKey(ev)) return;
   if (Neon.armed()) { ev.preventDefault(); Neon.disarm(); return; }
   if (openSheet) { ev.preventDefault(); closeSheet(); }
 });
@@ -587,14 +614,21 @@ async function openPast() {
   pastFilter.value = '';
   pastFilter.placeholder = words.filter;
   pastFilter.setAttribute('aria-label', words.filter);
+  pastFilter.classList.add('hidden');   // the last visit's, until the read says what is needed (2026-12-28, the last-10 review's #28)
+  pastNone.classList.add('hidden');
   bought = null;
   pastList.replaceChildren();
   pastCaption.textContent = '';
   await readPast();
 }
 
+// An answer that isn't the last read's is dropped, and an add or a forget counts as later than any read under way: Milk's read landing while Eggs'
+// post ran drew Eggs again, and a second tap added it twice (2026-12-28, the last-10 review's #35).
+const pastReads = Neon.newest();
+
 async function readPast() {
-  const r = await Neon.get('/api/shopping/bought', false);
+  const r = await Neon.get('/api/shopping/bought', false, pastReads.start());
+  if (r.stale) return;
   if (!openSheet || openSheet.kind !== 'past') return;
   if (!r.ok || !r.json) { if (!bought) sheetSay(words.pastFailed); return; }   // it stayed blank and said nothing (2026-12-26, the last-10 review's #72)
   if (sheetNote.textContent === words.pastFailed) sheetSay('');
@@ -610,7 +644,7 @@ function drawPast() {
   pastFilter.classList.toggle('hidden', items.length <= 8);
   const q = pastFilter.classList.contains('hidden') ? '' : pastFilter.value.trim().toLowerCase();
   const shown = items.filter(i => !q || i.name.toLowerCase().includes(q));
-  pastList.replaceChildren(...shown.map(pastRow));
+  Neon.keepFocus(pastList, () => pastList.replaceChildren(...shown.map(pastRow)), () => sheetClose);   // 2026-12-28, the last-10 review's #6: it left the sheet
   const none = items.length > 0 && shown.length === 0 ? words.noMatch.replace('{0}', () => pastFilter.value.trim()) : '';
   pastNone.textContent = none;
   pastNone.classList.toggle('hidden', !none);
@@ -620,16 +654,19 @@ function pastRow(item) {
   const r = el('div', 'shop-past-row');
   const add = el('button', 'shop-past-add', item.text);
   add.type = 'button';
+  add.dataset.focus = 'past:' + item.id;
   add.addEventListener('click', () => reAdd(item));
   r.appendChild(add);
   const forget = el('button', 'shop-forget', '🗑️');
   forget.type = 'button';
+  forget.dataset.focus = 'forget:' + item.id;
   Neon.armTwice(forget, Neon.paintArmed(forget, on => on ? words.forgetArmed : words.forget), () => forgetPast(item));
   r.appendChild(forget);
   return r;
 }
 
 async function reAdd(item) {
+  pastReads.past();
   const view = bought;
   const at = view ? view.items.indexOf(item) : -1;
   if (view) {
@@ -645,6 +682,7 @@ async function reAdd(item) {
 }
 
 async function forgetPast(item) {
+  pastReads.past();
   await act('/api/shopping/forget', { id: item.id });
   if (openSheet && openSheet.kind === 'past') await readPast();
 }

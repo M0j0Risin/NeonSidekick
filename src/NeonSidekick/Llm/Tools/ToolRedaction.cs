@@ -34,6 +34,10 @@ public static partial class ToolRedaction
     /// <c>--access-key</c>, <c>--auth-token</c> and the other token flags; a key in quotes (JSON's <c>"password": "x"</c>); the token keys
     /// (<c>?access_token=…</c>, <c>refresh_token=</c>); an XML element (<c>&lt;Password&gt;x&lt;/Password&gt;</c>). Their neighbors that
     /// hold no secret (<c>token_type</c>, <c>passwordLastSet</c>) are left alone.
+    /// Since 2026-12-28 (the last-10 review's #2, #3, #9-#12, #14-#17, #19-#24) also a longer name (<c>DB_PASSWORD=</c>, <c>GITHUB_TOKEN:</c>,
+    /// <c>X-Api-Key:</c>), a value to its own closing quote, an <c>Authorization</c> in quotes, cookies, SQL's <c>IDENTIFIED BY</c> and
+    /// <c>PASSWORD '…'</c>, the passwords of curl, sqlcmd, signtool, keytool and java, a flag and its value as two list items, a config's
+    /// <c>key</c>/<c>value</c> pair, a URL's password with an <c>@</c> or a slash in it, keys known by their shape and a private key cut in two.
     /// </summary>
     public static string Text(string text)
     {
@@ -43,23 +47,127 @@ public static partial class ToolRedaction
             return text;
         }
 
+        string result = Shared(text);
+        result = KeyValue().Replace(result, AfterHead);
+        result = SlashSwitch().Replace(result, AfterHead);
+        result = DashFlag().Replace(result, AfterHead);
+        result = DashP().Replace(result, AfterHead);
+        result = DashPAttached().Replace(result, AfterHead);
+        return BareKey().Replace(result, Placeholder);
+    }
+
+    // The rules Text and Prose both begin with. The keys go first, cut ones too; SQL's before the key=value rule, which would take the PASSWORD( of
+    // SET PASSWORD = PASSWORD('x') for the value.
+    private static string Shared(string text)
+    {
         string result = Pem().Replace(text, Placeholder);
+        result = KeyTails(CutPem().Replace(result, Placeholder));
         result = Jwt().Replace(result, Placeholder);
-        result = Authorization().Replace(result, m => m.Groups["head"].Value + Placeholder);
+        result = Authorization().Replace(result, AfterHead);
+        result = Cookie().Replace(result, AfterHead);
         result = Url(result);
-        result = NetUser().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = NetUse().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = SchtasksPassword().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = SecureString().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = PsCredential().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = Assignment().Replace(result, m => m.Groups["head"].Value + Placeholder);
+        result = NetUser().Replace(result, AfterHead);
+        result = NetUseBefore().Replace(result, AfterHead);
+        result = NetUse().Replace(result, AfterHead);
+        result = SchtasksPassword().Replace(result, AfterHead);
+        result = PipedSecureString().Replace(result, InQuotes);
+        result = SecureString().Replace(result, AfterHead);
+        result = PsCredential().Replace(result, AfterHead);
+        result = Signtool().Replace(result, AfterHead);
+        result = Sqlcmd().Replace(result, AfterHead);
+        result = Curl().Replace(result, AfterHead);
+        result = JavaProperty().Replace(result, AfterHead);
+        result = ListedFlag().Replace(result, InQuotes);
+        result = SqlPassword().Replace(result, AfterHead);
+        result = SqlBarePassword().Replace(result, AfterHead);
+        result = Assignment().Replace(result, AfterHead);
         result = XmlElement().Replace(result, m => m.Groups["head"].Value + Placeholder + m.Groups["tail"].Value);
-        result = KeyValue().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = SlashSwitch().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = DashFlag().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = DashP().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = DashPAttached().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        return result;
+        return KeyTag().Replace(result, InQuotes);
+    }
+
+    private static string AfterHead(Match found) => found.Groups["head"].Value + Placeholder;
+
+    private static string InQuotes(Match found) => found.Groups["head"].Value + found.Groups["q"].Value + Placeholder + found.Groups["q"].Value;
+
+    /// <summary>
+    /// The key lines above an <c>END … PRIVATE KEY</c> whose <c>BEGIN</c> is not in the text, hidden (2026-12-28, the last-10 review's #24): a check's
+    /// last lines and a diff's hunk can hold one end. Read from each <c>END</c> upward, since a pattern reading on from every line took seconds on a body
+    /// of nothing but such lines. The line right above it may be short; the others are 16 characters or more, or the text's first, cut one.
+    /// </summary>
+    private static string KeyTails(string text)
+    {
+        StringBuilder? shown = null;
+        int copied = 0;
+        int floor = 0;
+        foreach (var end in PemEnd().EnumerateMatches(text))
+        {
+            int from = end.Index;
+            int line = end.Index;
+            int last = -1;
+            while (LineBreakBefore(text, line, floor) is var stop && stop > floor)
+            {
+                int start = stop;
+                while (start > floor && (char.IsAsciiLetterOrDigit(text[start - 1]) || text[start - 1] is '+' or '/' or '='))
+                {
+                    start--;
+                }
+
+                if (start > floor && start < stop && text[start - 1] == '\\' && text[start] is 'n' or 'r')
+                {
+                    start++;   // the n of a string's \n
+                }
+
+                bool whole = start == floor || LineBreakBefore(text, start, floor) >= 0;
+                if (start == stop || (stop - start < 16 && (!whole || (last >= 0 && start > floor))))
+                {
+                    break;
+                }
+
+                last = last < 0 ? stop : last;
+                from = start;
+                if (!whole)
+                {
+                    break;
+                }
+
+                line = start;
+            }
+
+            if (last >= 0)
+            {
+                shown ??= new StringBuilder(text.Length);
+                shown.Append(text, copied, from - copied).Append(Placeholder);
+                copied = last;
+            }
+
+            floor = end.Index + end.Length;
+        }
+
+        return shown is null ? text : shown.Append(text, copied, text.Length - copied).ToString();
+    }
+
+    // Where the line before this one ends, a diff's mark and an indent stepped over, the break a real one or a string's \n; -1 with none.
+    private static int LineBreakBefore(string text, int at, int floor)
+    {
+        int least = Math.Max(floor, at - 64);
+        while (at > least && text[at - 1] is ' ' or '\t' or '+' or '-')
+        {
+            at--;
+        }
+
+        if (at > floor && text[at - 1] == '\n')
+        {
+            at--;
+            return at > floor && text[at - 1] == '\r' ? at - 1 : at;
+        }
+
+        if (at - 2 < floor || text[at - 1] != 'n' || text[at - 2] != '\\')
+        {
+            return -1;
+        }
+
+        at -= 2;
+        return at - 2 >= floor && text[at - 1] == 'r' && text[at - 2] == '\\' ? at - 2 : at;
     }
 
     /// <summary>
@@ -77,21 +185,11 @@ public static partial class ToolRedaction
             return text;
         }
 
-        string result = Pem().Replace(text, Placeholder);
-        result = Jwt().Replace(result, Placeholder);
-        result = Authorization().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = Url(result);
-        result = NetUser().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = NetUse().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = SchtasksPassword().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = SecureString().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = PsCredential().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = Assignment().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = XmlElement().Replace(result, m => m.Groups["head"].Value + Placeholder + m.Groups["tail"].Value);
-        result = keyValue.Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = LongSlashSwitch().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        result = DashFlag().Replace(result, m => m.Groups["head"].Value + Placeholder);
-        return result;
+        string result = Shared(text);
+        result = keyValue.Replace(result, AfterHead);
+        result = LongSlashSwitch().Replace(result, AfterHead);
+        result = DashFlag().Replace(result, AfterHead);
+        return BareKey().Replace(result, Placeholder);
     }
 
     /// <summary>Whether a variable, label, field or flag name sounds like it holds a secret (2026-12-23: moved from <see cref="Docker.DockerRedaction"/>, since a web page's data asks too).</summary>
@@ -723,7 +821,8 @@ public static partial class ToolRedaction
             }
 
             var value = text.AsSpan(from, to - from);
-            if (called.Equals("name", StringComparison.OrdinalIgnoreCase) || called.Equals("id", StringComparison.OrdinalIgnoreCase))
+            if (called.Equals("name", StringComparison.OrdinalIgnoreCase) || called.Equals("id", StringComparison.OrdinalIgnoreCase)
+                || called.Equals("key", StringComparison.OrdinalIgnoreCase))   // a .NET config's <add key="ApiKey" value="x" /> (2026-12-28, the last-10 review's #12)
             {
                 secret |= NamesASecret(value);
             }
@@ -1040,8 +1139,8 @@ public static partial class ToolRedaction
     private static partial Regex HarmlessWords();
 
     // What else is no secret as a JSON field's name (2026-12-24, the review's #5), though it may be one in an address (?key=): a list item's key, a
-    // table's, a page's token.
-    [GeneratedRegex(@"^keys?$|(?:primary|sort|foreign|cache)[_\- ]?keys?$|page[_\-]?tokens?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // table's, a page's token or a tokenizer's.
+    [GeneratedRegex(@"^keys?$|(?:primary|sort|foreign|cache)[_\- ]?keys?$|page[_\-]?tokens?$|" + PlainToken + @"[_\-]token$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex HarmlessFields();
 
     [GeneratedRegex(@"tokens$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -1080,7 +1179,7 @@ public static partial class ToolRedaction
     [GeneratedRegex(@"(?<head>(?:[?&#;]|\\+u0026)(?<name>[^=&#?;\\]{1,100})(?:=|\\+u003[dD]))(?>(?:[^&#;\\]|(?>\\+)(?!u0026))*)", RegexOptions.CultureInvariant)]
     private static partial Regex EscapedQueryField();
 
-    [GeneratedRegex(@"(?<head>(?:(?<![\w\-$/])|" + AfterEscape + ")(?:" + SecretKey + @"|token(?=\\+u003d))\s*(?:[=:]|\\+u003d)\s*)(?<value>[^\s""';,&<>\\](?>(?:[^\s""';,&<>\\]|" + EscapedInValue + ")*))",
+    [GeneratedRegex("(?<head>" + NameStart + "(?:" + SecretKey + @"|(?:[A-Za-z0-9]+[_\-]){0,8}(?<!" + PlainToken + @"[_\-])token(?=\\+u003d))\s*(?:[=:]|\\+u003d)\s*)(?<value>[^\s""';,&<>\\](?>(?:[^\s""';,&<>\\]|" + EscapedInValue + ")*))",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex EscapedKeyValue();
 
@@ -1096,8 +1195,9 @@ public static partial class ToolRedaction
     [GeneratedRegex(@"(?<!\\)(?>\\*)[""']", RegexOptions.CultureInvariant)]
     private static partial Regex PlainQuote();
 
-    // What DataKeyValue, DashFlag, Assignment, SecureString and the four commands' rules start from, then a quote with its backslashes.
-    [GeneratedRegex("(?<head>" + DataKey + "|" + SecretFlag + "|" + SecretVariable + "|" + SecureStringHead + "|" + NetUserHead + "|" + NetUseHead + "|" + SchtasksHead + "|" + LongSlashHead + @")(?<quote>\\{1,255}[""'])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // What DataKeyValue, DashFlag, Assignment, SecureString, SqlPassword and the commands' rules start from, then a quote with its backslashes.
+    [GeneratedRegex("(?<head>" + DataKey + "|" + SecretFlag + "|" + SecretVariable + "|" + SecureStringHead + "|" + NetUserHead + "|" + NetUseBeforeHead + "|" + NetUseHead + "|" + SchtasksHead + "|" + LongSlashHead
+        + "|" + SigntoolHead + "|" + SqlcmdHead + "|" + IdentifiedBy + @")(?<quote>\\{1,255}[""'])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex EscapedQuoted();
 
     [GeneratedRegex(@"(?<head>[?&#;](?<name>[^=&#?;]{1,100})=)[^&#;]*", RegexOptions.CultureInvariant)]
@@ -1122,34 +1222,121 @@ public static partial class ToolRedaction
         return Files.NameScrub.Display(cut);
     }
 
-    [GeneratedRegex(@"(?<head>[a-z][a-z0-9+.\-]*://[^:/@\s]*:)[^@\s/]+@", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // The password runs to the last @ before the first slash (2026-12-28, the last-10 review's #16: bob:a@b@host kept its b); with none there, over a slash
+    // to the first @, unless the colon is a port's, a variable's in its place (http://localhost:${PORT}/@vite/client) or a drive's (file://C:/a@b). No quote is read over but by the last form, the rule until then. Bounded: unbroken letters took seconds.
+    [GeneratedRegex(@"(?<head>[a-z][a-z0-9+.\-]{0,30}://(?!\[)[^:/@\s]{0,256}:)(?:[^\s/""'<>]{1,4096}@|(?!/|(?:\d+|port|\$\w{1,64}|%\w{1,64}%|\$?\{{1,2}[^{}\s]{0,100}\}{1,2})/)[^\s@""'<>]{1,4096}@|[^@\s/]{1,4096}@)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UrlCredentials();
 
     // Right after an escape a string is written with (2026-12-27, the last-10 review's #15): the n of \n, the 6 of \u0026 are no letters of the word behind them.
     private const string AfterEscape = @"(?<=\\[nrt])|(?<=\\u00[0-9a-f]{2})";
 
-    // A quoted or bare value, the shape every rule below hides.
-    private const string Value = "(?:\"[^\"]*\"|'[^']*'|[^\\s\"';,&]+)";
+    // Where a name starts: at a word's start, right after an escape, or behind a diff's mark at a line's start, a string's first line too
+    // (2026-12-28, the last-10 review's #3).
+    private const string NameStart = @"(?:(?<![\w\-$/])|(?<=(?:\A|\n|\\n|"")[+\-])|" + AfterEscape + ")";
 
-    [GeneratedRegex(@"-----BEGIN [A-Z0-9 ]+-----[\s\S]*?-----END [A-Z0-9 ]+-----", RegexOptions.CultureInvariant)]
+    // A text in quotes, a \" and a doubled quote stepped over (2026-12-28, the last-10 review's #9, #19); with no quote behind such a one, to the first.
+    // A \" is the value's own last backslash and its end when the next quote opens another value, behind a = a : or a flag (2026-12-28, the review of
+    // the fixes: Password="abc\";Pwd="x" was read as one, and x was shown).
+    private const string SingleQuoted = @"(?:'(?:[^'\\]|\\(?!'[;,)\s&|][^'\\]{0,300}'(?<=(?:[=:]|\s--?[\w\-]{1,64})\s{0,8}'))[\s\S]|'')*'(?!')|'[^']*')";
+    private const string Quoted = @"(?:""(?:[^""\\]|\\(?!""[;,)\s&|][^""\\]{0,300}""(?<=(?:[=:]|\s--?[\w\-]{1,64})\s{0,8}""))[\s\S]|"""")*""(?!"")|""[^""]*""|" + SingleQuoted + ")";
+
+    // A quoted or bare value, the shape every rule below hides; SQL's N'x' and E'x' whole.
+    private const string Value = "(?:[NE]?" + Quoted + @"|[^\s""';,&]+)";
+
+    // A block's END is looked for up to the next BEGIN: a text of nothing but BEGINs was read to its end from each.
+    [GeneratedRegex(@"-----BEGIN [A-Z0-9 ]{1,64}-----(?:(?!-----BEGIN)[\s\S])*?-----END [A-Z0-9 ]{1,64}-----", RegexOptions.CultureInvariant)]
     private static partial Regex Pem();
+
+    // A private key with no END (2026-12-28, the last-10 review's #24): its own lines alone, header lines, a diff's marks and an indent too. KeyTails has
+    // the other end.
+    [GeneratedRegex(@"-----BEGIN [A-Z0-9 ]{0,64}PRIVATE KEY-----(?:(?:\\r)?(?:\\n|\r?\n)[+\-]?[ \t]{0,64}(?:[A-Za-z0-9+/=]{16,}|[\w\-]{1,40}: [^\r\n]{0,200}|(?=\r?\n)))*", RegexOptions.CultureInvariant)]
+    private static partial Regex CutPem();
+
+    [GeneratedRegex("-----END [A-Z0-9 ]{0,64}PRIVATE KEY-----", RegexOptions.CultureInvariant)]
+    private static partial Regex PemEnd();
+
+    // Keys known by their shape (moved from ProjectSecrets on 2026-12-28, the last-10 review's #20), a URL's user part too. sk- wants a digit or 20 letters
+    // in a row: sk-spinner-fading-circle-container is a page's class.
+    [GeneratedRegex(@"(?:\b|" + AfterEscape + @")(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?=[A-Za-z_\-]{0,200}(?:\d|(?<=[A-Za-z]{20})))[A-Za-z0-9_\-]{20,}|AKIA[0-9A-Z]{16}|xox[bpas]-[A-Za-z0-9\-]{10,})", RegexOptions.CultureInvariant)]
+    private static partial Regex BareKey();
 
     [GeneratedRegex(@"(?:\b|" + AfterEscape + @")eyJ[A-Za-z0-9_\-]{4,}\.[A-Za-z0-9_\-]{4,}\.[A-Za-z0-9_\-]+", RegexOptions.CultureInvariant)]
     private static partial Regex Jwt();
 
-    [GeneratedRegex(@"(?<head>(?:\b|" + AfterEscape + @")Authorization\s*[:=]\s*(?:Bearer|Basic|Digest|Negotiate|NTLM)\s+)[^\s""',;]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // The key and its value may stand in quotes (2026-12-28, the last-10 review's #10). With a scheme this doesn't know the value goes only when it is one
+    // word of 16 characters or more with a digit: "Authorization: required for every request" is prose.
+    [GeneratedRegex(@"(?<head>(?:\b|" + AfterEscape + @")Authorization\\*[""']?\]?\s*[:=]\s*\\*[""']?(?:(?:Bearer|Basic|Digest|Negotiate|NTLM|token|ApiKey|AWS4-HMAC-SHA256)\s+"
+        + @"|(?=[^\s""',;\\\d]{0,512}\d)(?=[^\s""',;\\]{16,4096}(?:\\*[""']|\\+[nr]|\s*(?:[\r\n]|\z)))))(?:[^\s""',;\\]|(?>\\+)/)+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Authorization();
 
-    private const string NetUserHead = @"(?:\b|" + AfterEscape + @")net1?(?:\.exe)?\s+user\s+(?:\\*""[^""]+""|[^\s/""]+)\s+";
+    // A cookie header, or a script's, to its line's end or closing quote (2026-12-28, the last-10 review's #15); only with a name=, or it is prose.
+    [GeneratedRegex(@"(?<head>(?:\b|" + AfterEscape + @")(?:Set-)?Cookie\\*[""']?\s*[:=]\s*\\*[""']?)(?=[\w\-.]{1,256}=)(?:[^""'\r\n\\]|(?>\\+)(?![nr""']))+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Cookie();
 
-    [GeneratedRegex("(?<head>" + NetUserHead + @")(?!/|\*(?:\s|$))" + NotHidden + Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // The switches a command takes before its password (2026-12-28, the last-10 review's #11). One ends at a ; an & or a |: the next command is none.
+    private const string Switches = @"(?:/[^\s;&|]+[ \t]+){0,8}";
+
+    // No password: a switch, the * that asks for one, a pipe.
+    private const string NotAPassword = @"(?![/|<>;&]|\d>|\*(?:\s|$))";
+
+    private const string NetUserHead = @"(?:\b|" + AfterEscape + @")net1?(?:\.exe)?\s+user\s+" + Switches + @"(?:\\*""[^""]+""|[^\s/""|<>;&]+)[ \t]+" + Switches;
+
+    [GeneratedRegex("(?<head>" + NetUserHead + ")" + NotAPassword + NotHidden + Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NetUser();
 
     // To its first /user: and no further than a command runs: a long line of nothing but these was read to its end from each (2026-12-27).
-    private const string NetUseHead = @"(?:\b|" + AfterEscape + @")net1?(?:\.exe)?\s+use\b(?>[^\r\n]{0,1000}?/user:)(?:\\*""[^""]+""|\S+)\s+";
+    private const string NetUseHead = @"(?:\b|" + AfterEscape + @")net1?(?:\.exe)?\s+use\b(?>[^\r\n]{0,1000}?/user:)(?:\\*""[^""]+""|\S+)[ \t]+" + Switches;
 
-    [GeneratedRegex("(?<head>" + NetUseHead + @")(?!/|\*(?:\s|$))" + NotHidden + Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("(?<head>" + NetUseHead + ")" + NotAPassword + NotHidden + Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NetUse();
+
+    // The password between the share and /user: (2026-12-28, the last-10 review's #2), where Windows' own help has it.
+    private const string NetUseBeforeHead = @"(?:\b|" + AfterEscape + @")net1?(?:\.exe)?\s+use\b(?>[^\r\n/\\""]{0,300})(?:\\*""\\\\[^""\r\n]+""|\\\\\S+)[ \t]+" + Switches;
+
+    [GeneratedRegex("(?<head>" + NetUseBeforeHead + ")" + NotAPassword + NotHidden + Value + @"(?=[^\r\n]{0,300}/user:)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex NetUseBefore();
+
+    // Passwords in other programs' switches, each only behind its own program (2026-12-28, the last-10 review's #14): /p and -u are ordinary elsewhere.
+    // Each reads on no further than the program's next name, which starts a read of its own: a line of nothing but these was read over and over. Nor past
+    // its own command's end outside quotes (the review of the fixes: sqlcmd … | Select-Object -Property x lost its word).
+    private const string Argument = @"""[^""\r\n]{0,1000}""|'[^'\r\n]{0,1000}'|[^\r\n|;&""']";
+
+    private const string SigntoolHead = @"\bsigntool(?:\.exe)?\b(?:(?!\bsigntool\b)(?:" + Argument + @")){0,1000}?\s/p[ \t]+";
+
+    [GeneratedRegex("(?<head>" + SigntoolHead + ")" + NotHidden + Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Signtool();
+
+    private const string SqlcmdHead = @"\b(?:sqlcmd|bcp)(?:\.exe)?\b(?:(?!\b(?:sqlcmd|bcp)\b)(?:" + Argument + @")){0,1000}?\s(?-i:-P)[ \t]*";
+
+    [GeneratedRegex("(?<head>" + SqlcmdHead + ")(?!-)" + NotHidden + Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Sqlcmd();
+
+    // Behind other short flags too, as scripts write it: curl -su bob:x.
+    private const string CurlUser = @"\bcurl(?:\.exe)?\b(?:(?!\bcurl\b)(?:" + Argument + @")){0,1000}?\s(?:-u|-[A-Za-z#]{1,10}u(?=[ \t])|--user|--proxy-user)[ \t=]*";
+
+    [GeneratedRegex("(?<head>" + CurlUser + @"(?<q>\\{0,255}[""'])[^:""'\r\n]{0,256}:)(?:(?!\k<q>)[^\r\n]){1,1024}|(?<head>" + CurlUser + @"[^\s:""'\\]{0,256}:)[^\s""'\\]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Curl();
+
+    // java's -Djavax.net.ssl.keyStorePassword=x.
+    [GeneratedRegex(@"(?<head>(?<![\w\-])-D[\w.\-]{0,64}(?:password|secret)=)" + NotHidden + Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex JavaProperty();
+
+    // To the quote it began with; a \" inside a plain one is stepped over.
+    private const string ToItsQuote = @"\k<q>(?:(?!\k<q>)(?:\\\\|\\[""']|[\s\S])){0,4096}?\k<q>";
+
+    // A flag and its value as two items of a list (2026-12-28, the last-10 review's #21): "args": ["--api-key", "x"].
+    [GeneratedRegex(@"(?<head>(?<!\\)(?<q>\\{0,255}[""'])--?" + FlagName + @"\k<q>\s*,\s*)(?!\k<q>--)" + ToItsQuote, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ListedFlag();
+
+    // SQL (2026-12-28, the last-10 review's #19). A blank or a ( before the quote: a script's a === 'password' || b === 'x' holds none. Bare only behind
+    // CREATE USER or ALTER USER ("patterns identified by the reviewer").
+    private const string IdentifiedBy = @"\bIDENTIFIED\s+(?:WITH\s+\S{1,128}\s+)?BY\s+(?:(?:PASSWORD|VALUES)\s+)?";
+
+    [GeneratedRegex("(?<head>" + IdentifiedBy + ")[NE]?" + Quoted + @"|(?<head>\bPASSWORD(?:\s+|\s*\(\s*))[NE]?" + SingleQuoted, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SqlPassword();
+
+    [GeneratedRegex(@"(?<head>\b(?:CREATE|ALTER)\s+USER\b[^;]{0,300}?" + IdentifiedBy + @")(?!<)[^\s;""'\\]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SqlBarePassword();
 
     private const string SchtasksHead = @"(?:(?<![\w/])|" + AfterEscape + @")/RP\s+";
 
@@ -1159,43 +1346,61 @@ public static partial class ToolRedaction
     // What EscapedQuotes hid before these: the rules without quotes of their own would take its backslash for a value.
     private const string NotHidden = @"(?!\\+[""']<redacted>\\+[""'])";
 
-    private const string SecureStringHead = @"(?:\b|" + AfterEscape + @")ConvertTo-SecureString\s+(?:-String\s+)?";
+    private const string SecureStringHead = @"(?:\b|" + AfterEscape + @")ConvertTo-SecureString\s+(?:-(?:AsPlainText|Force|String)\s+){0,4}";
 
-    [GeneratedRegex("(?<head>" + SecureStringHead + ")" + NotHidden + Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("(?<head>" + SecureStringHead + ")(?!-)" + NotHidden + Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SecureString();
+
+    // A text piped into it (2026-12-28, the last-10 review's #22).
+    [GeneratedRegex(@"(?<!\\)(?<q>\\{0,255}[""'])(?:(?!\k<q>)[^\r\n]){0,1024}\k<q>(?=\s*\|\s*ConvertTo-SecureString\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PipedSecureString();
 
     [GeneratedRegex(@"(?<head>PSCredential\s*\(\s*(?:""[^""]*""|'[^']*'|\$[\w:]+)\s*,\s*)[^)]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PsCredential();
 
-    private const string SecretVariable = @"\$[\w:]*(?:password|passwd|pwd|secret|token|apikey|api_key)[\w]*\s*=\s*";
+    // pass is one only as the name's last word (2026-12-28, the last-10 review's #22): $pass, $dbPass, $env:DB_PASS; not $passed, $passCount, $bypass.
+    private const string SecretVariable = @"\$[\w:]{0,128}(?:(?:password|passwd|pwd|passphrase|secret|token|apikey|api_key|access_?key|account_?key|private_?key)\w{0,64}|(?:(?<=[$:_])pass|(?-i:Pass)))\s*=\s*";
 
-    [GeneratedRegex("(?<head>" + SecretVariable + @")(?:""[^""]*""|'[^']*')", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("(?<head>" + SecretVariable + ")" + Quoted, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Assignment();
 
     // The key names that carry a secret: the password's spellings, secrets and keys, and the tokens (2026-10-23, C5).
-    private const string SecretKey = @"(?:password|passwd|pwd|pass|secret|client[_\-]?secret|api[_\-]?key|access[_\-]?key|account[_\-]?key|shared[_\-]?access[_\-]?key|private[_\-]?key|sig"
-        + @"|token(?=[""']?\s*=)|(?:access|auth|refresh|id|bearer|session|sas|api)[_\-]?token)";   // a bare token only before = ("Elevated Token: Yes" is a Security event's own words)
+    private const string LongKey = @"password|passwd|pwd|passphrase|secret|client[_\-]?secret|api[_\-]?key|access[_\-]?key|account[_\-]?key|shared[_\-]?access[_\-]?key|private[_\-]?key|secret[_\-]?access[_\-]?key|sig";
+
+    // A token of a tokenizer's, a price's or a list's, no secret (2026-12-28): eos_token, max_token, cost_per_token, next_page_token.
+    private const string PlainToken = @"(?<![A-Za-z0-9])(?:page|next|eos|bos|pad|unk|cls|sep|mask|end|stop|start|special|max|min|num|per|total|image|audio|video|input|output|prompt|completion|cached|reasoning)";
+
+    // A bare token only before = ("Elevated Token: Yes" is a Security event's own words). Since 2026-12-28 (the last-10 review's #3) also at the end of a
+    // longer name, as .env files and headers write one: DB_PASSWORD, GITHUB_TOKEN (never PlainToken's), X-Api-Key; pass there only in capitals, DB_PASS
+    // ("first-pass: 3" is a count).
+    private const string SecretKey = "(?:" + LongKey + @"|pass|PGPASSWORD|token(?=[""']?\s*=)|(?:access|auth|refresh|id|bearer|session|sas|api)[_\-]?token"
+        + @"|(?:[A-Za-z0-9]+[_\-]){1,8}?(?:" + LongKey + @"|(?<!" + PlainToken + @"[_\-])token|(?-i:PASS)))";
 
     // A key, perhaps in quotes (JSON's "password": "x"), then = or :, then its value (C5: the quote after the key missed the rule). One already hidden
     // keeps its quotes, and its list's brackets (2026-12-24: Data's fields go first).
-    [GeneratedRegex(@"(?<head>(?<![\w\-$/])" + SecretKey + @"[""']?\s*[=:]\s*)(?![\[\s]*""<redacted>"")" + Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("(?<head>" + NameStart + SecretKey + @"[""']?\s*[=:]\s*)(?![\[\s]*""<redacted>"")" + Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex KeyValue();
 
     // KeyValue for a page's data (2026-12-24): a JSON key whose value opens a list or an object, or is true, false or null, is Fields' (its bracket went
     // before), and so is what the passes before it hid, in whichever quotes (2026-12-27: password: \u0026#39;<redacted>\u0026#39; was hidden twice). HTML's
     // accesskey="n" is a keyboard shortcut, always one character (2026-12-26). A bare value leaves the backslashes of the quote that ends it.
-    private const string DataKey = @"(?:(?<![\w\-$/])|" + AfterEscape + @")(?!accesskey\s*=\s*\\*[""']?[^\s""'\\]\\*[""'\s/>])" + SecretKey + @"[""']?\s*[=:]\s*";
+    // A tag's own data-… attribute is Tags' to judge (2026-12-28): data-has-token="true" and data-token="3" hold none.
+    private const string DataKey = NameStart + @"(?!data-[\w\-]{1,100}\s*=)(?!accesskey\s*=\s*\\*[""']?[^\s""'\\]\\*[""'\s/>])" + SecretKey + @"[""']?\s*[=:]\s*";
 
     private const string AnyQuote = @"(?:\\*[""']|(?:&|\\+u0026)" + QuoteEntity + ";)";
 
     [GeneratedRegex("(?<head>" + DataKey + @")(?![\[\s]*" + AnyQuote + "<redacted>" + AnyQuote + @")(?!(?<=""\s*:\s*)(?:[\[{]|(?:true|false|null)(?=[\s,\]}]|\z)))"
-        + @"(?:""[^""]*""|'[^']*'|(?:[^\s""';,&\\]|(?>\\+)(?![""']))+)",
+        + "(?:[NE]?" + Quoted + @"|(?:[^\s""';,&\\]|(?>\\+)(?![""']))+)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DataKeyValue();
 
-    // An XML element of a secret key's name: <Password>x</Password> (C5).
-    [GeneratedRegex(@"(?<head><(?<tag>" + SecretKey + @")>)[^<]*(?<tail></\k<tag>>)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // An XML element of a secret key's name: <Password>x</Password> (C5); with attributes, a prefix or CDATA too (2026-12-28, the last-10 review's #17, #23).
+    [GeneratedRegex(@"(?<head><(?<tag>(?:\w{1,64}:)?" + SecretKey + @")(?:\s[^<>]{0,1000})?>)(?:<!\[CDATA\[[\s\S]{0,4096}?\]\]>|(?:[^<]|<redacted>)*)(?<tail><\\*/\k<tag>>)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex XmlElement();
+
+    // A config's pair (2026-12-28, the last-10 review's #12): <add key="DbPassword" value="x" />.
+    [GeneratedRegex(@"(?<head>\bkey\s*=\s*(?<q>\\{0,255}[""'])(?:(?!\k<q>)[^<>]){0,64}?(?:" + LongKey + @"|(?<![A-Za-z])pass|(?-i:Pass)|(?<!" + PlainToken + @"[_\-]?)token)\k<q>\s+value\s*=\s*)" + ToItsQuote, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex KeyTag();
 
     [GeneratedRegex(@"(?<head>(?<![\w/])/(?:password|pass|pwd|p):)" + Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SlashSwitch();
@@ -1208,8 +1413,11 @@ public static partial class ToolRedaction
 
     // A flag of a secret's name with its value after a space or =; - and _ alike (2026-10-23, A3: --api_key=, --client_secret=,
     // --account-key, --access-key and --auth-token passed).
-    private const string SecretFlag = @"(?:(?<![\w\-])|" + AfterEscape + @")--?(?:password|passwd|pwd|pass|secret|token|api[_\-]?key|client[_\-]?secret|account[_\-]?key|access[_\-]?key|private[_\-]?key|shared[_\-]?key"
-        + @"|(?:auth|access|refresh|id|bearer|session|sas|api)[_\-]?token)(?:\s+|=)";
+    private const string SecretFlag = @"(?:(?<![\w\-])|" + AfterEscape + ")--?" + FlagName + @"(?:\s+|=)";
+
+    // Since 2026-12-28 (the last-10 review's #14, #17) behind a longer name's start too (--db-password; never --no-password), plink's -pw and keytool's.
+    private const string FlagName = @"(?!no[_\-])(?:[A-Za-z0-9]+[_\-]){0,4}?(?:password|passwd|passphrase|pwd|pass|pw|(?:src|dest)?(?:store|key)pass|secret|(?<!" + PlainToken + @"[_\-])token|api[_\-]?key|client[_\-]?secret|account[_\-]?key|access[_\-]?key|private[_\-]?key|shared[_\-]?key"
+        + @"|(?:auth|access|refresh|id|bearer|session|sas|api)[_\-]?token)";
 
     [GeneratedRegex("(?<head>" + SecretFlag + ")(?!-)" + NotHidden + Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DashFlag();

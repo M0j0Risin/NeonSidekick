@@ -26,6 +26,9 @@ internal sealed partial class ChatScreen : IWebVoice
     /// <summary>How long a page may be without its stream (a blip, a reconnect) before its listen is cancelled.</summary>
     public static readonly TimeSpan VoiceGrace = TimeSpan.FromSeconds(10);
 
+    /// <summary>The longest what was heard waits for a photo still uploading (2026-12-28, the last-10 review's #50).</summary>
+    public static readonly TimeSpan ChipsWait = TimeSpan.FromMinutes(2);
+
     /// <summary>How long an entry with no stream and nothing running is kept.</summary>
     public static readonly TimeSpan VoicePageIdle = TimeSpan.FromMinutes(10);
 
@@ -76,9 +79,20 @@ internal sealed partial class ChatScreen : IWebVoice
     {
         public string Id { get; } = id;
 
-        /// <summary>The page's chips its heard line takes (2026-11-16, plan lucid-roaming-lantern #39): ids only, taken at the send, so a listen cancelled or refused leaves them held.</summary>
-        /// <summary>The chips the heard line takes: the start's, replaced by a finish's (the review's #9). Read and written under <c>_voiceGate</c>.</summary>
+        /// <summary>
+        /// The page's chips its heard line takes (2026-11-16, plan lucid-roaming-lantern #39): ids only, taken at the send, so a listen cancelled or
+        /// refused leaves them held. The start's, replaced by each chunk's and the end's. Read and written under <c>_voiceGate</c>, as the next two.
+        /// </summary>
         public List<string>? Attachments { get; set; } = attachments;
+
+        /// <summary>The page's last word: one more is still uploading.</summary>
+        public bool Settling { get; set; }
+
+        /// <summary>What was heard waits for that upload alone: nothing listens anymore, so another page's 🎤 may.</summary>
+        public bool Waiting { get; set; }
+
+        /// <summary>That wait's end: the page's word, or the page gone.</summary>
+        public TaskCompletionSource Settled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public WebAudioCapture Capture { get; } = capture;
 
@@ -129,7 +143,7 @@ internal sealed partial class ChatScreen : IWebVoice
         SpeechOutput? tapped = null;
         lock (_voiceGate)
         {
-            if (_voice.Listening || _voicePages.Values.Any(p => p.Listen is not null))
+            if (_voice.Listening || _voicePages.Values.Any(p => p.Listen is { } other && (!other.Waiting || p.Id == page)))
             {
                 return new WebReply(WebOutcome.Conflict, WebUiText.VoiceBusy);
             }
@@ -179,6 +193,7 @@ internal sealed partial class ChatScreen : IWebVoice
             return new WebReply(WebOutcome.Refused, WebUiText.BadRequest, Listen: ListenState(listen));
         }
 
+        NoteChips(listen, request.Attachments, request.Settling);
         return listen.Capture.Deliver(request.Seq, pcm) switch
         {
             WebChunkResult.Delivered or WebChunkResult.Repeat => new WebReply(WebOutcome.Ok, Listen: ListenState(listen)),
@@ -205,16 +220,13 @@ internal sealed partial class ChatScreen : IWebVoice
         {
             VoiceSession.SafeCancel(listen.Cancel);
         }
+        else if (string.Equals(request.How, "chips", StringComparison.Ordinal))
+        {
+            NoteChips(listen, request.Attachments, settling: false);
+        }
         else
         {
-            if (request.Attachments is { } held)
-            {
-                lock (_voiceGate)
-                {
-                    listen.Attachments = [.. held];   // before the finish wakes the listen, so its send takes these
-                }
-            }
-
+            NoteChips(listen, request.Attachments, request.Settling);   // before the finish wakes the listen, so its send takes these
             VoiceSession.SafeCancel(listen.Finish);
         }
 
@@ -280,6 +292,7 @@ internal sealed partial class ChatScreen : IWebVoice
                 return;
             }
 
+            await ChipsSettledAsync(page, listen).ConfigureAwait(false);
             DeliverHeard(page, listen, result.Text);
         }
         catch (OperationCanceledException)
@@ -303,16 +316,89 @@ internal sealed partial class ChatScreen : IWebVoice
                 }
             }
 
-            HoldPageSpeech(page, false);   // a reply's voice that began mid-listen plays now (the page schedules it from its first clip)
-            if (Interlocked.Exchange(ref listen.BotHold, null) is { } botHold)
-            {
-                LiftBotPhoneHold(botHold);   // after the heard line was queued, so the next bot's TakeInterjections sees it
-            }
+            LiftListenHolds(page, listen);   // after the heard line was queued, so the next bot's TakeInterjections sees it
 
             listen.Finish.Dispose();
             listen.Cancel.Dispose();
             DiagnosticLog.Info(WebUiCategory, WebUiText.ListenLogLine(page, how, audio));
         }
+    }
+
+    /// <summary>What waited for the listen goes on: a reply's voice that began mid-listen (the page schedules it from its first clip), and the bots.</summary>
+    private void LiftListenHolds(string page, PageListen listen)
+    {
+        HoldPageSpeech(page, false);
+        if (Interlocked.Exchange(ref listen.BotHold, null) is { } botHold)
+        {
+            LiftBotPhoneHold(botHold);
+        }
+    }
+
+    /// <summary>The page's chips as it holds them now, and whether one is still on its way; the word that none is ends a wait for it.</summary>
+    private void NoteChips(PageListen listen, List<string>? attachments, bool? settling)
+    {
+        lock (_voiceGate)
+        {
+            if (attachments is not null)
+            {
+                listen.Attachments = [.. attachments];
+            }
+
+            listen.Settling = settling ?? listen.Settling;
+            if (listen is { Settling: false, Waiting: true })
+            {
+                listen.Settled.TrySetResult();
+            }
+        }
+    }
+
+    /// <summary>
+    /// A photo still uploading goes with what was said (2026-12-28, the last-10 review's #50: silence ended the listen with the start's chips, and the
+    /// 3 s stall beat the page's own wait). Only for a message, and only on the page's word: until it says the uploads landed, its stream has been away
+    /// for <see cref="VoiceGrace"/>, or <see cref="ChipsWait"/>; then it goes with the chips there are. A cancel throws.
+    /// </summary>
+    private async Task ChipsSettledAsync(string page, PageListen listen)
+    {
+        if (SttDestinationMode.Resolve(_effective()) != SttTarget.Chat)
+        {
+            return;
+        }
+
+        lock (_voiceGate)
+        {
+            if (!listen.Settling)
+            {
+                return;
+            }
+
+            listen.Waiting = true;
+        }
+
+        LiftListenHolds(page, listen);   // the microphone is off: a chat of bots and the page's own voice don't wait for a photo
+        DiagnosticLog.Info(WebUiCategory, WebUiText.ListenWaitsLogLine(page));
+        try
+        {
+            await listen.Settled.Task.WaitAsync(ChipsWait, _time, listen.Cancel.Token).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // Said now, with the chips there are.
+        }
+    }
+
+    /// <summary>A page gone for good while its photo was awaited: its words go without; a listen still running is cancelled.</summary>
+    private void PageGoneListen(PageListen listen)
+    {
+        lock (_voiceGate)
+        {
+            if (listen.Waiting)
+            {
+                listen.Settled.TrySetResult();
+                return;
+            }
+        }
+
+        VoiceSession.SafeCancel(listen.Cancel);
     }
 
     /// <summary>
@@ -442,7 +528,7 @@ internal sealed partial class ChatScreen : IWebVoice
 
         if (reloaded is not null)
         {
-            VoiceSession.SafeCancel(reloaded.Cancel);
+            PageGoneListen(reloaded);
         }
 
         if (reload)
@@ -492,7 +578,7 @@ internal sealed partial class ChatScreen : IWebVoice
 
             if (listen is not null)
             {
-                VoiceSession.SafeCancel(listen.Cancel);
+                PageGoneListen(listen);
             }
 
             PageGoneSpeech(page);

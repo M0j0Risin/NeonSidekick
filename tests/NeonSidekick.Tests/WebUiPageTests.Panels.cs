@@ -321,7 +321,9 @@ public sealed partial class WebUiPageTests
             return;
         }
 
-        await page.EvalAsync("openOverlay(4); window.__hold = '/api/picture/delete'; pressDelete(); pressDelete(); 0");
+        await page.EvalAsync("openOverlay(4); window.__hold = '/api/picture/delete'; 0");
+        await page.WaitAsync("pictureReady", "its picture shown");
+        await page.EvalAsync("pressDelete(); pressDelete(); 0");
         await page.WaitAsync("window.__held.length === 1", "the delete");
         await page.EvalAsync("step(1)");
         Assert.Equal("p3", await page.TextAsync("shown.list[shown.at].name"));
@@ -330,6 +332,7 @@ public sealed partial class WebUiPageTests
         Assert.Equal("p3 p3", await page.TextAsync("shown.list[shown.at].name + ' ' + overlayName.textContent"));
 
         // The one shown deleted: the next older takes its place.
+        await page.WaitAsync("pictureReady", "its picture shown");
         await page.EvalAsync("window.__hold = null; pressDelete(); pressDelete(); 0");
         await page.WaitAsync("shown.list.length === 3", "deleted too");
         Assert.Equal("p2 p2", await page.TextAsync("shown.list[shown.at].name + ' ' + overlayName.textContent"));

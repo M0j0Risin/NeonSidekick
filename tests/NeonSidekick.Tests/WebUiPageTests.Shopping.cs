@@ -670,7 +670,7 @@ public sealed partial class WebUiPageTests
         const string Row = "document.querySelector('.shop-row .shop-item')";
         await page.EvalAsync(Row + ".dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 }))");
         await page.WaitAsync(Sheet + " && document.getElementById('sheet-title').textContent === 'Milk'", "the sheet after a long-press");
-        await page.EvalAsync("(() => { const r = " + Row + "; r.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); r.click(); })()");
+        await page.EvalAsync("(() => { const r = " + Row + "; r.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); r.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); })()");
         await Task.Delay(300);
         Assert.Empty(_backend.Checks);
         Assert.True((await page.EvalAsync("(() => { const e = new Event('contextmenu', { bubbles: true, cancelable: true }); " + Row + ".dispatchEvent(e); return e.defaultPrevented; })()")).GetBoolean());

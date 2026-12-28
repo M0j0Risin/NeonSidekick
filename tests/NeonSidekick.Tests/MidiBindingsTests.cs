@@ -128,6 +128,22 @@ public sealed class MidiBindingsTests : IDisposable
         Assert.Equal(MidiSaveOutcome.Gone, file.Remove(new MidiBinding(Pedal1, "/new")));
     }
 
+    /// <summary>A yes to "Replace it?" replaces the binding it named, a twin's too (2026-12-28, the last-10 review's #52), or both would stay.</summary>
+    [Fact]
+    public void ABindingReplaced_GoesByTheOneNamed_WhateverItsOccurrence()
+    {
+        var file = new MidiBindings(_dir);
+        var twin = Pedal1 with { Occurrence = 1 };
+        file.Bind(twin, "/tts");
+        file.Bind(Pad, "/voice");
+        Assert.Equal(MidiSaveOutcome.Saved, file.Bind(Pedal1, "/new", replaces: new MidiBinding(twin, "/tts")));
+        Assert.Equal([new MidiBinding(Pedal1, "/new"), new MidiBinding(Pad, "/voice")], file.Load().Bindings);
+
+        file.Bind(twin, "/tts");
+        Assert.Equal(MidiSaveOutcome.Saved, file.SetTrigger(new MidiBinding(Pad, "/voice"), Pedal2, new MidiBinding(twin, "/tts")));
+        Assert.Equal([new MidiBinding(Pedal1, "/new"), new MidiBinding(Pedal2, "/voice")], file.Load().Bindings);
+    }
+
     /// <summary>
     /// The pane's edits find the binding by its button in the file as it is now (2026-11-14, the review's #9): a hand edit between the pane's
     /// read and its Del removes the binding shown, never the one that moved to its place.

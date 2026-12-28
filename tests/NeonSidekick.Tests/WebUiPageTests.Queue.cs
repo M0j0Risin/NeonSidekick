@@ -314,7 +314,7 @@ public sealed partial class WebUiPageTests
         await page.WaitAsync("window.NeonManage !== undefined", "manage.js");
         await page.EvalAsync("window.NeonManage.open('queue')");
         await page.WaitAsync(ManageShown + " && " + OnQueue, "the sheet on Queue");
-        Assert.Equal(WebUiText.ManageReadFailed, await page.TextAsync("document.getElementById('manage-note').textContent"));
+        await page.WaitAsync("document.getElementById('manage-note').textContent === " + JsonSerializer.Serialize(WebUiText.ManageReadFailed), "why it's empty");   // once the page has its words
         await ClickTabAsync(page, "prompts");
         await page.WaitAsync(Rows + ".length === 1 && document.getElementById('manage-note').textContent === ''", "Prompts read, the note cleared");
     }

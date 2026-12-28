@@ -59,8 +59,11 @@ let source = null;
 const pendingIds = new Map();   // key → { id, at }
 const PendingMs = 5 * 60000;
 const MaxPending = 8;
+let profileSeen = null;   // the profile the last state named
+let undoNode = null;      // the Undo standing on the message line: it holds the draft before
 let privateEnds = 0;   // the private stretches seen to end: a send that waited over one doesn't go out after it
-let lastAskCount = 0;
+let lastAsks = new Set();   // the ids of the questions drawn last
+let asksCame = 0;           // how many times a new one came
 // The page's id (2026-11-13, the webui-voice plan): kept for the tab under its own key, on the stream's URL with this run's id, so the app's
 // voice events reach this page alone. A duplicated tab is handed a fresh one in its first snapshot.
 const ChatPageKey = 'neon.chat.page';
@@ -82,8 +85,13 @@ const manageOpen = () => !!(manage() && manage().isOpen());   // open or still r
 const manageShown = () => !!(manage() && (manage().isShown ? manage().isShown() : manage().isOpen()));   // on the screen, with its history entry
 const sayWith = Neon.say;
 
+// At the page's end, or near it. The footer stands in the page's flow, so one that has just grown (a question, a waiting line, a chip) pushes the end
+// away with no scroll: judged as before it grew, until measure() has followed it (2026-12-28, the last-10 review's #4: a question covered the reply's last lines).
+let footSeen = 0;
+
 function nearBottom() {
-  return window.innerHeight + window.scrollY >= document.body.scrollHeight - 80;
+  const gap = document.body.scrollHeight - window.innerHeight - window.scrollY;
+  return gap < 2 || gap - (footSeen ? footerEl.offsetHeight - footSeen : 0) <= 80;
 }
 
 function keepBottom(was) {
@@ -280,10 +288,15 @@ function pumpEntries() {
     if (!job.details.open) { job.again(); continue; }
     entryReads++;
     Neon.get('/api/entry/' + job.seq, false).then(r => {
-      if (r.ok && r.json) { job.fill(r.json); return; }
-      if (r.status === 404) { job.details.appendChild(el('div', 'gone', words.gone || '(no longer available)')); return; }
+      if (!job.details.isConnected) return;   // a snapshot drew it again meanwhile
+      // Read late, it grows the page under the reader (2026-12-28, the last-10 review's #62). One just opened by hand at the end of the page stays where it was opened.
+      // By hand it grows under the line tapped, though the entry's own top may be behind the header by then.
+      const byHand = !expandAll && !job.details.reopened;
+      const fill = change => keepPlace(job.details.closest('.entry') || job.details, change, byHand, byHand ? job.details : null);
+      if (r.ok && r.json) { fill(() => job.fill(r.json)); return; }
+      if (r.status === 404) { fill(() => job.details.appendChild(el('div', 'gone', words.gone || '(no longer available)'))); return; }
       // Not read, which isn't gone (2026-12-26, the last-10 review's #51): said, and asked again when the fold is opened again.
-      job.details.appendChild(el('div', 'gone read-failed', words.manageReadFailed || "Couldn't read this from the PC."));
+      fill(() => job.details.appendChild(el('div', 'gone read-failed', words.manageReadFailed || "Couldn't read this from the PC.")));
       job.again();
     }).finally(() => {
       entryReads--;
@@ -322,13 +335,17 @@ function diffBlock(d, open) {
 // A change the page makes on its own (a run or a thinking block folding) keeps the reading place: near the bottom it stays at the bottom, and
 // a change above the view moves the view by as much (Safari has no scroll anchoring of its own). Above the view is above the pinned header's
 // lower edge (2026-12-23), as topEntry measures it.
-function keepPlace(node, change) {
-  const was = nearBottom();
-  const top = node.getBoundingClientRect().top;
+function keepPlace(node, change, byHand, from) {
+  const was = !byHand && nearBottom();
+  const top = (from || node).getBoundingClientRect().top;
   const height = node.offsetHeight;
+  // Chromium keeps the place by itself where Safari doesn't: with both, the page moved twice (2026-12-28).
+  const root = document.documentElement;
+  root.style.overflowAnchor = 'none';
   change();
   if (was) keepBottom(true);
   else if (top < headerEl.offsetHeight) window.scrollBy(0, node.offsetHeight - height);
+  requestAnimationFrame(() => requestAnimationFrame(() => { root.style.overflowAnchor = ''; }));
 }
 
 function append(entry) {
@@ -385,16 +402,55 @@ function replaceRun(r) {
   applyRun(record.run);
 }
 
-function reset() {
+function reset(snapshot) {
   entries.clear();
   logEl.replaceChildren();
   loadQueue.length = 0;
   loadingPictures = 0;   // the tiles gone with it hold no slot, whether or not their loads ever end
   loadRun++;
   entryQueue.length = 0;
-  if (shown && !shown.fromStrip && !shown.fromSheet) closeOverlay();   // a favorite is no picture of the conversation's (#94)
+  // A favorite is no picture of the conversation's (#94), and a snapshot's are drawn again (keepOverlay).
+  if (!snapshot && shown && !shown.fromStrip && !shown.fromSheet) closeOverlay();
   if (manage()) manage().reset();   // an open 🗂️ tab is the new conversation's
   floatSoon();
+}
+
+// ── What a reconnect's snapshot keeps (2026-12-28, the last-10 review's #61: every phone unlocked closed the picture and folded what was open) ──
+// The folds opened or closed by hand, by their line: the same number, kind and text, as the reading place is found again (backToPlace).
+function foldOf(record) {
+  return record.fold || (record.el && record.el.querySelector('details.diff-fold'));
+}
+
+function handFolds() {
+  const kept = [];
+  for (const [seq, record] of entries) {
+    const fold = foldOf(record);
+    const open = record.run ? record.run.expanded : fold ? fold.open : expandAll;
+    if (open !== expandAll) kept.push({ seq, kind: record.kind, text: placeText(record), open });
+  }
+  return kept;
+}
+
+function refold(kept) {
+  for (const k of kept) {
+    const record = sameLine(k);
+    if (!record) continue;
+    const fold = foldOf(record);
+    if (record.run) {
+      record.run.expanded = k.open;
+      applyRun(record.run);
+    } else if (fold) {
+      fold.reopened = true;
+      fold.open = k.open;   // one the snapshot sent short is read again, as a tap would
+    }
+  }
+}
+
+// The full-screen picture over the pictures drawn again: it stays, or a live view goes on to the newest; one that is gone closes, showing no neighbor.
+function keepOverlay() {
+  if (!shown || shown.fromStrip || shown.fromSheet) return;
+  const p = shown.list[shown.at];
+  if (transcriptPictures().some(x => x.id === p.id && x.key === p.key && x.name === p.name)) refreshOverlay(); else closeOverlay();
 }
 
 function removeEntry(seq) {
@@ -539,10 +595,13 @@ function openOverlay(id) {
 
 // The overlay over a list of pictures: the transcript's, the strip's (fromStrip: each step moves the PC's viewer too) or the Favorites sheet's
 // (fromSheet: never live). Its history entry says which panel is open under it, so a Back lands on that one and a late pop closes nothing else.
+let overlayBack = null;   // gives the keyboard back to what opened it (Neon.opener)
+
 function openOverlayOn(list, id, fromStrip, fromSheet) {
   const at = list.findIndex(p => p.id === id);
   if (at < 0) return;
   const wasOpen = shown !== null;
+  if (!wasOpen) overlayBack = Neon.opener();
   shown = { list, at, fromStrip, fromSheet: !!fromSheet };
   showPicture();
   overlayEl.classList.remove('hidden');
@@ -555,6 +614,7 @@ function showPicture() {
   if (armed && armed.id !== p.id) disarmDelete();   // a step, a swipe, a live swap, the PC's point: never a second tap on another picture
   overlayImg.alt = p.name;
   delete overlayImg.dataset.tried;
+  overlayReady(false);
   overlayImg.src = p.mid;
   overlayName.textContent = p.name;
   overlayOpen.textContent = words.openOriginal;
@@ -562,10 +622,24 @@ function showPicture() {
   paintOverlayBar();
 }
 
+// Whether the picture named is the one seen (2026-12-28, the last-10 review's #60: until the next one had loaded the one before stood under its name, and 🗑️ or ☆ took the
+// one not seen). What acts on a picture waits for it.
+let pictureReady = false;
+
+function overlayReady(on) {
+  pictureReady = on;
+  overlayEl.classList.toggle('loading', !on);
+}
+
 // The arrows and the live tag, for the picture shown now (a refresh that kept its picture repaints this alone).
 function paintOverlayBar() {
-  overlayPrev.disabled = shown.at === 0;
-  overlayNext.disabled = shown.at === shown.list.length - 1;
+  // At an end the arrow there goes off, and the keyboard on it to the other one (2026-12-28, the last-10 review's #67).
+  const first = shown.at === 0;
+  const last = shown.at === shown.list.length - 1;
+  if (!first) overlayPrev.disabled = false;
+  if (!last) overlayNext.disabled = false;
+  Neon.turnOff(overlayPrev, first, last ? null : overlayNext, overlayClose);
+  Neon.turnOff(overlayNext, last, overlayPrev, overlayClose);
   overlayLive.textContent = words.live || 'live';
   overlayLive.classList.toggle('hidden', !isLive());
   paintDelete();
@@ -606,7 +680,7 @@ function overlayNoteSay(text) {
 }
 
 async function pressDelete() {
-  if (!shown) return;
+  if (!shown || !pictureReady) return;
   const p = shown.list[shown.at];
   if (!p || !p.deletable) return;
   if (shownKey(p) && favoriteKeys.has(shownKey(p))) { overlayNoteSay(words.pictureIsFavorite || '★ a favorite: unmark it first.'); return; }
@@ -638,6 +712,7 @@ async function pressDelete() {
   if (list[shown.at].id === now.id) paintOverlayBar(); else showPicture();
 }
 
+Neon.pressOnce(overlayDelete);
 overlayDelete.addEventListener('click', ev => { ev.stopPropagation(); pressDelete(); });
 
 // ── The picture favorites (2026-11-29, the picture favorites plan's phase 7) ──
@@ -700,7 +775,7 @@ function favoriteBody(p, extra) {
 
 async function pressFavorite() {
   const p = shown && shown.list[shown.at];
-  if (!p) return;
+  if (!p || !pictureReady) return;
   const r = await post('/api/picture/favorite', favoriteBody(p));
   overlayNoteSay(r.message);
 }
@@ -712,9 +787,10 @@ function drawTagPanel() {
   const names = favoriteMarks.categories || [];
   const rows = [];
   for (const name of names.slice(0, TagPanelMax)) {
-    const box = favEl('input', { type: 'checkbox' });
+    const box = favEl('input', { type: 'checkbox', 'data-focus': 'tag:' + name });
     box.checked = mine.has(name);
     box.addEventListener('change', async () => {
+      if (!pictureReady) { box.checked = !box.checked; return; }
       const r = await post('/api/favorites/category', favoriteBody(p, { name, on: box.checked }));
       overlayNoteSay(r.message);
       if (!r.ok) box.checked = !box.checked;
@@ -723,7 +799,7 @@ function drawTagPanel() {
   }
   if (names.length > TagPanelMax) rows.push(favEl('span', { class: 'tag-more' }, '+' + (names.length - TagPanelMax) + ' more at the PC: /favorites'));
   if (!names.length) rows.push(favEl('span', { class: 'tag-more' }, 'Make categories at the PC: /favorites'));
-  overlayTagPanel.replaceChildren(...rows);
+  Neon.keepFocus(overlayTagPanel, () => overlayTagPanel.replaceChildren(...rows));   // 2026-12-28, the last-10 review's #34
 }
 
 function openTagPanel() {
@@ -740,7 +816,7 @@ function closeTagPanel() {
 }
 
 overlayFavorite.addEventListener('click', ev => { ev.stopPropagation(); pressFavorite(); });
-overlayTags.addEventListener('click', ev => { ev.stopPropagation(); if (tagPanelOpen) closeTagPanel(); else openTagPanel(); });
+overlayTags.addEventListener('click', ev => { ev.stopPropagation(); if (tagPanelOpen) closeTagPanel(); else if (pictureReady) openTagPanel(); });
 overlayTagPanel.addEventListener('click', ev => ev.stopPropagation());
 
 function favoritesSay(text) {
@@ -751,8 +827,11 @@ function favoritesSay(text) {
 }
 
 // A read that failed keeps the rows it had and says so (2026-12-26, the last-10 review's #30: it read as "No favorites yet").
+const favoriteReads = Neon.newest();
+
 async function loadFavorites() {
-  const r = await Neon.get('/api/favorites');
+  const r = await Neon.get('/api/favorites', false, favoriteReads.start());
+  if (r.stale) return;   // a later read has it: this older answer would put a cleared list back (2026-12-28, the last-10 review's #26)
   if (r.ok && r.json) favoritesView = r.json;
   else if (favoritesView) favoritesSay(words.manageReadFailed);
   drawFavorites();
@@ -766,6 +845,12 @@ function favoritesSet() {
 // The focused category or picture keeps the keyboard over the redraw (#88).
 function drawFavorites() {
   Neon.keepFocus(favoritesEl, paintFavorites, () => favoritesTabs.querySelector('.on'));
+  nameClear();
+}
+
+// 🗑️ clear says which it clears, with the category open now (2026-12-28, the last-10 review's #36: written once at load, it read "Clear all favorites" over one category).
+function nameClear() {
+  if (!favoritesClear.classList.contains('armed')) favoritesClear.setAttribute('aria-label', favoritesTab ? 'Clear ' + favoritesTab : 'Clear all favorites');
 }
 
 function paintFavorites() {
@@ -819,8 +904,11 @@ async function attachFavorites(random) {
 
 function favoritesOpen() { return !favoritesEl.classList.contains('hidden'); }
 
+let favoritesBack = null;
+
 function openFavorites() {
   if (!favoritesOpen()) {
+    favoritesBack = Neon.opener();
     openPanel('favorites');
     favoritesEl.classList.remove('hidden');
     favoritesSay('');
@@ -833,6 +921,7 @@ function openFavorites() {
 function hideFavorites() {
   if (!favoritesOpen()) return;
   Neon.disarm();
+  if (favoritesBack) favoritesBack(favoritesEl);
   favoritesEl.classList.add('hidden');
   floatSoon();
 }
@@ -882,7 +971,7 @@ function leavePanel(name) {
 
 document.getElementById('favorites-close').addEventListener('click', closeFavorites);
 document.addEventListener('keydown', ev => {
-  if (ev.key === 'Escape' && !ev.defaultPrevented && !shown && favoritesOpen()) { ev.preventDefault(); closeFavorites(); }
+  if (ev.key === 'Escape' && !ev.defaultPrevented && !Neon.composingKey(ev) && !shown && favoritesOpen()) { ev.preventDefault(); closeFavorites(); }
 });
 document.getElementById('favorites-attach').addEventListener('click', () => attachFavorites(false));
 document.getElementById('favorites-random').addEventListener('click', () => attachFavorites(true));
@@ -897,7 +986,7 @@ Neon.armTwice(favoritesClear, on => {
   favoritesClear.classList.toggle('armed', on);
   const text = on ? 'Clear ' + favoritesSet().length + '?' : '🗑️ clear';
   favoritesClear.textContent = text;
-  favoritesClear.setAttribute('aria-label', on ? text : (favoritesTab ? 'Clear ' + favoritesTab : 'Clear all favorites'));
+  if (on) favoritesClear.setAttribute('aria-label', text); else nameClear();
 }, async () => {
   const r = await post('/api/favorites/clear', { category: favoritesArmed });
   favoritesSay(r.message);
@@ -970,15 +1059,19 @@ function hideOverlay() {
   disarmDelete();
   closeTagPanel();
   overlayNoteSay('');
+  if (overlayBack) overlayBack(overlayEl);
   shown = null;
   overlayEl.classList.add('hidden');
   overlayImg.removeAttribute('src');
   floatSoon();
 }
 
-// The overlay's middle size is a re-encode the server can't make on a Mac: once more as the original.
+// The overlay's middle size is a re-encode the server can't make on a Mac: once more as the original. One that loads in neither size counts as shown,
+// or its 🗑️ would stay dead.
+overlayImg.addEventListener('load', () => overlayReady(true));
 overlayImg.addEventListener('error', () => {
-  if (!shown || overlayImg.dataset.tried) return;
+  if (!shown) return;
+  if (overlayImg.dataset.tried) { overlayReady(true); return; }
   overlayImg.dataset.tried = '1';
   overlayImg.src = shown.list[shown.at].full;
 });
@@ -999,17 +1092,20 @@ overlayNext.addEventListener('click', ev => { ev.stopPropagation(); step(1); });
 overlayEl.addEventListener('click', ev => { if (ev.target === overlayEl || ev.target === overlayImg) closeOverlay(); });
 overlayOpen.addEventListener('click', ev => ev.stopPropagation());
 document.addEventListener('keydown', ev => {
-  if (!shown) return;
+  if (!shown || Neon.composingKey(ev)) return;
   if (ev.key === 'Escape' && tagPanelOpen) { ev.preventDefault(); closeTagPanel(); }   // the 🏷️ checklist first (2026-11-29)
   else if (ev.key === 'Escape' && armed) { ev.preventDefault(); disarmDelete(); }   // an armed 🗑️ first, then the overlay
   else if (ev.key === 'Escape') { ev.preventDefault(); closeOverlay(); }
   else if (ev.key === 'ArrowLeft') step(-1);
   else if (ev.key === 'ArrowRight') step(1);
-  else if (ev.key === 'Delete') { ev.preventDefault(); pressDelete(); }
+  else if (ev.key === 'Delete') { ev.preventDefault(); if (!ev.repeat) pressDelete(); }   // held, it is one press (2026-12-28, the last-10 review's #51)
 });
+// A swipe is one finger over the whole picture (2026-12-28, the last-10 review's #55): zoomed in, or with a second finger down, it looks around.
 let touchX = null;
-overlayEl.addEventListener('touchstart', ev => { touchX = ev.touches.length === 1 ? ev.touches[0].clientX : null; }, { passive: true });
+const zoomedIn = () => !!window.visualViewport && window.visualViewport.scale > 1.01;
+overlayEl.addEventListener('touchstart', ev => { touchX = ev.touches.length === 1 && !zoomedIn() ? ev.touches[0].clientX : null; }, { passive: true });
 overlayEl.addEventListener('touchend', ev => {
+  if (zoomedIn() || ev.touches.length) touchX = null;
   if (touchX === null || !ev.changedTouches.length) return;
   const dx = ev.changedTouches[0].clientX - touchX;
   touchX = null;
@@ -1039,20 +1135,8 @@ function privateSeen(id) {
     for (const chip of chips.filter(c => !c.id)) removeChip(chip);   // an upload on its way was that conversation's (#34); the held ones are the app's to drop
     grow();   // one row again, its ✕ gone (2026-12-26: both stood until the next key)
     try { sessionStorage.removeItem('neon.draft'); sessionStorage.removeItem('neon.stripSeen'); } catch { /* private mode */ }
-    try {
-      msgHistory.lines = [];
-      msgHistory.cleared = [];
-      msgHistory.newer = [];
-      msgHistory.older = [];
-      historyReset();
-      if (manage()) manage().lines();   // an open History tab shows none of them (the last-10 review's #21)
-    } catch { /* not built yet */ }
-    // Read again without the ETag (2026-11-26, the review's #53): a 304 would leave the list empty until the app's lines next change.
-    Neon.get('/api/history', false).then(r => {
-      if (!r.ok || !r.json) return;
-      takeLines(r.json.lines || []);
-      if (manage()) manage().lines();
-    }).catch(() => { /* the next read fills it */ });
+    forgetHistory();
+    if (manage()) manage().dropEdits();   // a memory's half-typed edit was that conversation's too
   }
 
   try {
@@ -1060,6 +1144,33 @@ function privateSeen(id) {
     else sessionStorage.removeItem('neon.private');
   } catch { /* private mode */ }
 }
+
+// The ↑ lines, the drafts cleared or set aside, all gone, and the app's lines read again.
+function forgetHistory() {
+  msgHistory.lines = [];
+  msgHistory.cleared = [];
+  msgHistory.newer = [];
+  msgHistory.older = [];
+  historyReset();
+  if (manage()) manage().lines();   // an open History tab shows none of them (the last-10 review's #21)
+  // Read again without the ETag (2026-11-26, the review's #53): a 304 would leave the list empty until the app's lines next change.
+  Neon.get('/api/history', false).then(r => {
+    if (!r.ok || !r.json) return;
+    takeLines(r.json.lines || []);
+    if (manage()) manage().lines();
+  }).catch(() => { /* the next read fills it */ });
+}
+
+// Another profile (2026-12-28, the last-10 review's #70: ↑ and the Undo brought the one before's drafts back): as the terminal, which loads the new one's history.
+function profileMoved(name) {
+  const before = profileSeen;
+  profileSeen = name;
+  if (before === null || before === name) return;
+  if (undoNode && undoNode.isConnected) say('');
+  forgetHistory();
+}
+
+const QueuedShown = 3;
 
 function applyState(s) {
   if (Neon.tabs(s.chatTab, s.homeTab, s.shoppingTab, s.youTubeTab)) return;   // Chat turned off at the PC: on to a tab that is on
@@ -1078,6 +1189,7 @@ function applyState(s) {
   sessionNameEl.title = s.title || '';
   sessionNameEl.classList.toggle('hidden', !s.title);
   privateSeen(s.private || '');
+  profileMoved(s.profile || '');
   paintGhost();
   drawStop();   // ■ while busy or this page owes audio (2026-11-13)
   if (sentSpoken && !s.busy && Date.now() - sentSpoken > 3000) sentSpoken = 0;
@@ -1092,7 +1204,10 @@ function applyState(s) {
   resumeBtn.textContent = words.resume || 'Resume';
   heldEl.classList.toggle('hidden', !s.queueHeld);
   queuedEl.replaceChildren();
-  for (const line of s.queued || []) queuedEl.appendChild(el('div', null, '⏳ ' + line.replace(/\s+/g, ' ')));
+  // The first few; the Queue panel, a tap away, lists them all (2026-12-28, the last-10 review's #48: twenty of them covered a phone's screen).
+  const waiting = s.queued || [];
+  for (const line of waiting.slice(0, QueuedShown)) queuedEl.appendChild(el('div', null, '⏳ ' + line.replace(/\s+/g, ' ')));
+  if (waiting.length > QueuedShown) queuedEl.appendChild(el('div', 'queued-more', (words.queuedMore || '+{0} more').replace('{0}', String(waiting.length - QueuedShown))));
   queuedEl.classList.toggle('hidden', !(s.queued || []).length);
   if (manage()) manage().state();   // an open Sessions, Files or Queue panel re-reads when its tag moved
   paintVoice();   // 🎤 as the PC's voice stands (2026-11-13)
@@ -1125,11 +1240,13 @@ function paintPickers() {
 }
 
 async function openPicker(what) {
+  const back = Neon.busy(what === 'model' ? modelButton : levelButton);
   pickersOut.add(what);
   paintPickers();
   const r = await post('/api/picker', { what, page: chatPage, speak: speakOn() });
   pickersOut.delete(what);
   paintPickers();
+  back();
   if (!r.ok) say(r.message || '');
 }
 
@@ -1211,11 +1328,13 @@ function usageText(u) {
 }
 
 resumeBtn.addEventListener('click', async () => {
+  const back = Neon.busy(resumeBtn);
   resumeBtn.disabled = true;
   const r = await post('/api/queue/resume', {});
   resumeBtn.disabled = false;
   if (r.ok) heldEl.classList.add('hidden');
   else say(r.message || '');
+  back(r.ok ? draft : null);   // gone with its banner
 });
 
 // The reflection's 🧠 (2026-10-17, the user's ask): shown while the PC's strip shows it; two taps cancel the reflection, as the PC's
@@ -1231,9 +1350,11 @@ Neon.armTwice(learnBtn, on => { learnArmed = on; paintLearn(on); }, async () => 
 // A botchat's ⏭️ (2026-11-12): ESC's step at the PC (the voice, then the bot, then the chat; over a picture's spinner, the picture
 // alone), shown while the chat runs. Kept apart from 🧠 in the row, so a tap meant for one never lands on the other's wider tap area.
 skipBtn.addEventListener('click', async () => {
+  const back = Neon.busy(skipBtn);
   skipBtn.disabled = true;
   const r = await post('/api/botchat/skip', {});
   skipBtn.disabled = false;
+  back(skipBtn.classList.contains('hidden') ? draft : null);
   if (!r.ok) say(r.message || '');
 });
 
@@ -1241,9 +1362,11 @@ skipBtn.addEventListener('click', async () => {
 // chat on; the app runs its own line as the PC's chord does (no row, not in the history), its voices on this page under 🔊.
 botResumeBtn.addEventListener('click', async () => {
   if (speakOn()) unlockPlayback();   // before any await: the chat plays from this gesture's unlock, as a sent line's reply does
+  const back = Neon.busy(botResumeBtn);
   botResumeBtn.disabled = true;
   const r = await post('/api/botchat/resume', { page: chatPage, speak: speakOn() });
   botResumeBtn.disabled = false;
+  back(botResumeBtn.classList.contains('hidden') ? draft : null);
   if (!r.ok) say(r.message || '');
 });
 
@@ -1360,8 +1483,10 @@ function renderUsage(card) {
   }));
 }
 
+const usageReads = Neon.newest();   // read as often as once a second: an older answer landing last drew older figures (2026-12-28, the last-10 review's #32)
+
 async function readUsage() {
-  const r = await Neon.get('/api/usage', true);
+  const r = await Neon.get('/api/usage', true, usageReads.start());
   if (r.ok && r.json) renderUsage(r.json);   // a 304: the card as drawn
   return r.ok;
 }
@@ -1386,10 +1511,19 @@ function usageChanged(s) {
   }, 1000);
 }
 
+let usageBack = null;
+
 async function toggleUsage() {
   if (usageOpen()) { closeUsage(); return; }
-  if (!await readUsage() || usageOpen()) return;
+  const asked = asksCame;
+  const read = usageReads.start();
+  const r = await Neon.get('/api/usage', true, read);
+  if (r.stale || usageOpen()) return;   // a later tap, or a status, reads it now
+  if (!r.ok) { say(words.manageReadFailed || "Couldn't read this from the PC."); return; }   // 2026-12-28, the last-10 review's #65: the tap did nothing and said nothing
+  if (r.json) renderUsage(r.json);
+  if (asksCame !== asked) return;   // a question came meanwhile: the card would push it off a phone's screen (its #5)
   document.getElementById('usage-close').textContent = words.close || 'Close';
+  usageBack = Neon.opener();
   openPanel('usage');
   usageCard.classList.remove('hidden');
   floatSoon();
@@ -1398,6 +1532,7 @@ async function toggleUsage() {
 function usageOpen() { return !usageCard.classList.contains('hidden'); }
 
 function hideUsage() {
+  if (usageBack) usageBack(usageCard);
   usageCard.classList.add('hidden');
   floatSoon();
 }
@@ -1411,7 +1546,7 @@ function closeUsage() {
 usageBtn.addEventListener('click', toggleUsage);
 document.getElementById('usage-close').addEventListener('click', closeUsage);
 document.addEventListener('keydown', ev => {
-  if (ev.key === 'Escape' && !ev.defaultPrevented && !shown && !usageCard.classList.contains('hidden')) { ev.preventDefault(); closeUsage(); }
+  if (ev.key === 'Escape' && !ev.defaultPrevented && !Neon.composingKey(ev) && !shown && !usageCard.classList.contains('hidden')) { ev.preventDefault(); closeUsage(); }
 });
 
 function updateTitle() {
@@ -1429,6 +1564,8 @@ const questionDrafts = new Map();
 const answerDrafts = new Map();
 // What is typed in a pick card's filter (2026-12-27, the last-10 review's #27), by ask id (pickList).
 const pickFilters = new Map();
+// Where its list was scrolled to (2026-12-28, the last-10 review's #7: any question's coming or going threw it back to the row in use, under the finger).
+const pickPlaces = new Map();
 
 // A card's control across the rebuilds: its ask and its place in the card (2026-12-27, the last-10 review's #27: the keyboard left ask_user's form in the
 // middle of a word whenever another question came).
@@ -1446,7 +1583,10 @@ function renderAsks(list) {
   for (const id of [...questionDrafts.keys()]) if (!live.has(id)) questionDrafts.delete(id);
   for (const id of [...answerDrafts.keys()]) if (!live.has(id)) answerDrafts.delete(id);
   for (const id of [...pickFilters.keys()]) if (!live.has(id)) pickFilters.delete(id);
-  if (asks.length > lastAskCount) {
+  for (const id of [...pickPlaces.keys()]) if (!live.has(id)) pickPlaces.delete(id);
+  // A question not seen before, not a higher count (2026-12-28, the last-10 review's #33: one that took another's place while the page was away stayed behind Favorites).
+  if (asks.some(a => !lastAsks.has(a.id))) {
+    asksCame++;
     // One footer panel at a time (later on 2026-10-15): the question the PC waits on closes the drawer. Under the overlay the drawer goes at
     // once (it can't be seen) and its entry is stepped over when the overlay closes, so the picture isn't pulled away.
     if (drawerOpen) { if (shown) hideDrawer(); else closeDrawer(); }
@@ -1457,16 +1597,18 @@ function renderAsks(list) {
       try { navigator.vibrate(200); } catch { /* not allowed */ }
     }
   }
-  lastAskCount = asks.length;
+  lastAsks = live;
   updateTitle();
 }
 
 async function answer(card, body) {
+  const back = Neon.busy(card.contains(document.activeElement) ? document.activeElement : null);
   for (const b of card.querySelectorAll('button')) b.disabled = true;
   const r = await post('/api/answer', body);
   if (!r.ok) {
     say(r.message || 'That answer did not go through.');
     if (r.status !== 409) for (const b of card.querySelectorAll('button')) b.disabled = false;
+    back();
   } else {
     say('');
   }
@@ -1779,7 +1921,17 @@ function pickList(card, ask) {
   narrow();
   if (ask.items.length > 8) box.appendChild(Neon.filterLine(filter));
   box.appendChild(list);
-  requestAnimationFrame(() => { const c = list.querySelector('.current'); if (c) c.scrollIntoView({ block: 'center' }); });
+  requestAnimationFrame(() => {
+    if (!list.isConnected) return;   // drawn again already
+    if (pickPlaces.has(ask.id)) {
+      list.scrollTop = pickPlaces.get(ask.id);
+    } else {
+      const c = list.querySelector('.current');
+      if (c) c.scrollIntoView({ block: 'center' });
+      pickPlaces.set(ask.id, list.scrollTop);
+    }
+    list.addEventListener('scroll', () => { if (list.isConnected) pickPlaces.set(ask.id, list.scrollTop); }, { passive: true });
+  });
   return box;
 }
 
@@ -1994,7 +2146,7 @@ function pickFiles(files) {
   const taken = files.slice(0, room);
   if (files.length > taken.length) say((words.attachRoom || '{0} not added.').replace('{0}', String(files.length - taken.length)));
   for (const file of taken) {
-    const chip = { id: null, kind: file.type === 'application/pdf' ? 'pdf' : 'picture', size: '', thumb: null, state: 'queued', progress: 0, file: file };
+    const chip = { id: null, kind: file.type === 'application/pdf' ? 'pdf' : 'picture', size: '', thumb: null, state: 'queued', progress: 0, file: file, upload: Neon.id() };
     chip.done = new Promise(resolve => { chip.settle = resolve; });
     chips.push(chip);
     uploadChain = uploadChain.then(() => uploadChip(chip)).catch(() => {});
@@ -2021,6 +2173,7 @@ async function uploadChip(chip) {
         return;
       }
       if (r.status === 200 && r.json && r.json.chip) { adoptChip(chip, r.json.chip); return; }
+      if (r.status === 200 && r.json && r.json.ok) { dropChip(chip); return; }   // a retry of one sent or let go meanwhile
       if (r.status === 401) { location.reload(); return; }
       // A 429's wait, or a connection cut (status 0: a reset mid-body, the stall watchdog), tried again (the review's #100).
       if ((r.status === 429 || r.status === 0) && tries < AttachTries) {
@@ -2042,7 +2195,8 @@ function xhrUpload(body, type, chip) {
   return new Promise(resolve => {
     const x = new XMLHttpRequest();
     chip.xhr = x;
-    x.open('POST', '/api/attach?page=' + encodeURIComponent(chatPage));
+    // Its own id, the same on a retry: one whose answer was lost comes back as the chip it made (2026-12-28, the last-10 review's #44).
+    x.open('POST', '/api/attach?page=' + encodeURIComponent(chatPage) + '&upload=' + encodeURIComponent(chip.upload));
     x.setRequestHeader('Content-Type', type);   // set by hand: a typeless file would go with none, and the gate wants one
     x.setRequestHeader('X-Neon', '1');
     let stall = null;
@@ -2091,6 +2245,7 @@ function dropChip(chip, why) {
 function removeChip(chip) {
   chips = chips.filter(c => c !== chip);
   if (chip.xhr && !(chip.progress >= 1)) { try { chip.xhr.abort(); } catch { /* done */ } }
+  if (chip.settle) chip.settle();   // a message, or what was heard, waits for it no longer
   if (chip.id) forgetServerChip(chip.id);
   drawChips();
 }
@@ -2110,9 +2265,16 @@ function applyChips(list, message) {
   if (message) say(message);
 }
 
+let chipNo = 0;   // a chip's own number here, the same before and after the app gives it an id
+
+// The keyboard stays on its ✕ over the redraw, or goes to the next chip's as one leaves (2026-12-28, the last-10 review's #34); after a mouse's click the letters typed are the
+// message box's, so there it isn't handed on.
 function drawChips() {
+  for (const chip of chips) if (!chip.no) chip.no = ++chipNo;
   const row = chips.map(chipElement);
-  chipsEl.replaceChildren(...row);
+  const at = [...chipsEl.children].findIndex(c => c.contains(document.activeElement));
+  Neon.keepFocus(chipsEl, () => chipsEl.replaceChildren(...row), () => !Neon.byKeyboard() ? null
+    : row.length ? row[Math.min(Math.max(at, 0), row.length - 1)].querySelector('.chip-remove') : attachBtn);
   chipsEl.classList.toggle('hidden', row.length === 0);
   attachBtn.classList.toggle('hidden', chips.length >= AttachMaxHeld);
 }
@@ -2147,6 +2309,7 @@ function chipElement(chip) {
   const x = document.createElement('button');
   x.type = 'button';
   x.className = 'chip-remove';
+  x.dataset.focus = 'chip:' + chip.no;
   x.textContent = '✕';
   x.setAttribute('aria-label', words.attachRemove || 'Remove');
   x.addEventListener('click', () => removeChip(chip));
@@ -2373,6 +2536,7 @@ function sayUndo(before) {
       boxFilled();
     },
   }]);
+  undoNode = Neon.lastButton();
 }
 
 function send(asText) {
@@ -2401,6 +2565,7 @@ async function sendText(text, opts) {
   const attaching = fromDraft && chips.length > 0;   // the draft's ➤ takes the chips (2026-11-16, #39); a saved prompt's doesn't
   if (!text.trim() && !attaching) return;
   if (speakOn()) unlockPlayback();   // before any await: the reply plays from this gesture's unlock (2026-11-13)
+  const back = Neon.busy(sendBtn);   // the keyboard on it goes on in the box (2026-12-28, the last-10 review's #54)
   sendBtn.disabled = true;
   const sent = fromDraft ? Neon.sending(draft, text) : () => false;   // what was typed meanwhile stays (2026-12-26, the last-10 review's #40)
   const stretch = privateEnds;
@@ -2408,15 +2573,16 @@ async function sendText(text, opts) {
   let leftOut = false;
   if (attaching) {
     leftOut = await settleUploads();   // every chip landed or failed first
-    if (stretch !== privateEnds) { sent(false); sendBtn.disabled = false; return; }   // written in a private conversation that is over
+    if (stretch !== privateEnds) { sent(false); sendBtn.disabled = false; back(draft); return; }   // written in a private conversation that is over
     attachments = heldIds();
-    if (!text.trim() && attachments.length === 0) { sent(false); sendBtn.disabled = false; return; }
+    if (!text.trim() && attachments.length === 0) { sent(false); sendBtn.disabled = false; back(draft); return; }
   }
   // A retry is the same text with the same chips (the review's #6: new chips after a failed post are a new message, not a retry the app drops).
   const sending = text + '\u0001' + (attachments || []).join(',');
   // The page and its 🔊 (2026-11-13): a reply speaks where its message came from.
   const r = await post('/api/send', { id: pendingFor(sending), text: text, asText: asText, page: chatPage, speak: speakOn(), attachments: attachments });
   sendBtn.disabled = false;
+  back(draft);
   if (r.ok) {
     if (attachments && attachments.length) { chips = chips.filter(c => !attachments.includes(c.id)); drawChips(); }
     if (speakOn()) { sentSpoken = Date.now(); holdWake(); }
@@ -2514,6 +2680,7 @@ clearBtn.addEventListener('click', () => {
       draft.focus();
     },
   }]);
+  undoNode = Neon.lastButton();
 });
 
 // ── The floating buttons (later on 2026-10-15) ────────────────────────
@@ -2537,6 +2704,11 @@ function measure() {
   rootEl.style.setProperty('--foot-h', footerEl.offsetHeight + 'px');
   rootEl.style.setProperty('--kb', Neon.keyboardInset(window.innerHeight, window.visualViewport) + 'px');
   fitSplash();
+  if (footSeen !== footerEl.offsetHeight) {
+    const was = nearBottom();
+    footSeen = footerEl.offsetHeight;
+    keepBottom(was);
+  }
   floatSoon();
 }
 
@@ -2546,7 +2718,7 @@ function measure() {
 function fitSplash() {
   const splash = logEl.querySelector('.entry.pictures.splash');
   if (!splash) return;
-  const view = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  const view = window.visualViewport ? Neon.viewHeight(window.visualViewport) : window.innerHeight;   // unzoomed (2026-12-28, the last-10 review's #56)
   const main = logEl.parentElement;
   const style = main ? getComputedStyle(main) : null;
   const pad = style ? (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0) : 0;
@@ -2679,7 +2851,7 @@ function renderStrip() {
   if (key !== stripKey) {
     const scrolled = stripRow.scrollLeft > 4 && stripKey !== '';
     stripKey = key;
-    stripRow.replaceChildren(...strip.pictures.map(stripTile));
+    Neon.keepFocus(stripRow, () => stripRow.replaceChildren(...strip.pictures.map(stripTile)), () => stripRow.querySelector('.strip-tile'));   // 2026-12-28, the last-10 review's #34
     if (!scrolled) stripRow.scrollLeft = 0;
   }
   let outlined = null;
@@ -2705,6 +2877,7 @@ function stripTile(p) {
   const b = el('button', 'strip-tile');
   b.type = 'button';
   b.dataset.id = String(p.id);
+  b.dataset.focus = 'strip:' + p.id;
   if (p.key) b.dataset.key = p.key;
   b.title = p.name;
   b.setAttribute('aria-label', p.name);
@@ -2803,7 +2976,7 @@ stripRow.addEventListener('keydown', ev => {
 });
 // One Esc, the topmost thing: the dropdown stops it on the box, the overlay and the usage card take it first.
 document.addEventListener('keydown', ev => {
-  if (ev.key !== 'Escape' || ev.defaultPrevented || shown || !drawerOpen || !usageCard.classList.contains('hidden')) return;
+  if (ev.key !== 'Escape' || ev.defaultPrevented || Neon.composingKey(ev) || shown || !drawerOpen || !usageCard.classList.contains('hidden')) return;
   ev.preventDefault();
   closeDrawer();
 });
@@ -2947,7 +3120,7 @@ async function startListen() {
     return;
   }
   const l = { id: Neon.id(), ctx, stream: null, nodes: [], frames: [], seq: 0, posting: false, phase: 'listening', started: false, done: false,
-    captureStopped: false, finishWanted: false, failingSince: 0, flush: null };
+    captureStopped: false, finishWanted: false, failingSince: 0, flush: null, saidSettling: false, telling: false };
   stopTail();   // tapping 🎤 while speaking stops the playback, and tells the app, so a refused start leaves no voice running there (2026-11-14)
   if (speakOn()) unlockPlayback();   // in the gesture: a reply to what's heard plays from here
   listen = l;
@@ -3041,9 +3214,11 @@ async function pumpChunks(l) {
   l.posting = true;
   try {
     while (l.frames.length && !l.done) {
-      const r = await post('/api/voice/chunk', { page: chatPage, listen: l.id, seq: l.seq, pcm: base64(l.frames[0]) });
+      const word = chipWord(l);
+      const r = await post('/api/voice/chunk', { page: chatPage, listen: l.id, seq: l.seq, pcm: base64(l.frames[0]), ...word });
       if (l.done) return;
       if (r.ok) {
+        chipWordTaken(l, word);
         l.frames.shift();
         l.seq++;
         l.failingSince = 0;
@@ -3063,12 +3238,41 @@ async function pumpChunks(l) {
         stopCapture(l);
         l.frames.length = 0;
         paintVoice();
+        tellSettled(l);
         return;
       }
       await new Promise(resolve => setTimeout(resolve, r.retryAfter ? r.retryAfter * 1000 : ChunkRetryMs));
     }
   } finally {
     l.posting = false;
+  }
+}
+
+// The page's chips as they stand, with every piece of audio (2026-12-28, the last-10 review's #50): those that go with what is heard, and whether one more is on its way,
+// which the app then waits for.
+function chipWord(l) {
+  const settling = chips.some(c => !c.id);
+  if (settling) l.saidSettling = true;
+  return { attachments: heldIds(), settling };
+}
+
+// The app has that word: only then does it know that none is on its way anymore.
+function chipWordTaken(l, word) {
+  if (!word.settling) l.saidSettling = false;
+}
+
+// The word the app waits for once it has heard everything: every upload landed, failed or ✕'d. Said until the app has it, or the listen is over.
+async function tellSettled(l) {
+  if (!l.saidSettling || l.telling || l.done) return;
+  l.telling = true;
+  await settleUploads();
+  while (!l.done) {
+    const r = await post('/api/voice/end', { page: chatPage, listen: l.id, how: 'chips', attachments: heldIds() });
+    if (r.ok) {
+      if (r.json && r.json.listen === 'ended') applyListenState(l, 'ended');
+      return;
+    }
+    await sleep(r.retryAfter ? r.retryAfter * 1000 : 1000);
   }
 }
 
@@ -3081,6 +3285,7 @@ function applyListenState(l, phase) {
       stopCapture(l, true);
       paintVoice();
     }
+    tellSettled(l);
     return;
   }
   if (phase === 'ended') endLocal(l);
@@ -3101,11 +3306,13 @@ async function finishListen(l) {
     await new Promise(resolve => setTimeout(resolve, 50));
   }
   if (l.done) return;
-  // The chips as held now go with what's heard (2026-11-16, the review's #9): one picked or removed during the listen counts, once it landed.
-  await settleUploads();
-  if (l.done) return;
-  const r = await post('/api/voice/end', { page: chatPage, listen: l.id, how: 'finish', speak: speakOn(), attachments: heldIds() });
+  // The chips as held now go with what's heard (2026-11-16, the review's #9), and one still uploading once it landed: told first and waited for after
+  // (2026-12-28, the last-10 review's #50: with no audio going up meanwhile, the app's own stall sent it without).
+  const word = chipWord(l);
+  const r = await post('/api/voice/end', { page: chatPage, listen: l.id, how: 'finish', speak: speakOn(), ...word });
+  if (r.ok) chipWordTaken(l, word);
   if (r.json && r.json.listen) applyListenState(l, r.json.listen);
+  tellSettled(l);
 }
 
 function cancelListen(keepalive) {
@@ -3175,7 +3382,7 @@ function heardText(text, detail) {
 
 // Esc on a desktop cancels a listen once none of Esc's other uses applies (the overlay, the sheet, the drawer, the usage card, the list).
 document.addEventListener('keydown', ev => {
-  if (ev.key !== 'Escape' || ev.defaultPrevented || !listen || listen.phase !== 'listening') return;
+  if (ev.key !== 'Escape' || ev.defaultPrevented || Neon.composingKey(ev) || !listen || listen.phase !== 'listening') return;
   if (shown || drawerOpen || manageOpen() || !usageCard.classList.contains('hidden') || completion) return;   // the 🗂️ sheet's Esc first (#85)
   ev.preventDefault();
   cancelListen();
@@ -3311,7 +3518,7 @@ function speechOwed() {
 function newSpeech(turn) {
   endSpeech();
   speech = { turn, made: 0, next: 0, fetching: false, abort: null, queue: [], sources: [], nextStart: 0, timer: 0, reporting: false,
-    waiting: null, lastSent: null, failingSince: 0, resting: false };
+    waiting: null, lastSent: null, failingSince: 0, unheardSince: 0, resting: false };
   return speech;
 }
 
@@ -3419,6 +3626,7 @@ function scheduleSpeech() {
 
 function startReports(s) {
   if (s.timer) return;
+  s.unheardSince = 0;
   s.timer = setInterval(() => report(s), ProgressMs);
 }
 
@@ -3452,7 +3660,10 @@ async function sendReport(s) {
       const at = s.waiting;
       s.waiting = null;
       const r = await post('/api/voice/played', { page: chatPage, turn: s.turn, clip: at.clip, offset: at.offset });
-      if (r.ok) s.lastSent = at.clip + ':' + at.offset;
+      if (r.ok) { s.lastSent = at.clip + ':' + at.offset; s.unheardSince = 0; continue; }
+      // The app out of reach (2026-12-28, the last-10 review's #39: asked four times a second without end): given up on after a while, until the next clip or a reconnect.
+      if (!s.unheardSince) s.unheardSince = Date.now();
+      else if (Date.now() - s.unheardSince > ClipGiveUpMs) { clearInterval(s.timer); s.timer = 0; }
     }
   } finally {
     s.reporting = false;
@@ -3532,6 +3743,7 @@ function connect() {
       return;
     }
     const place = keptPlace();
+    const folds = handFolds();
     if (s.words) words = s.words;
     applyWords();
     attachMaxBytes = s.attachMaxBytes || 0;   // the upload's caps, checked on the page first (2026-11-16, #39)
@@ -3540,9 +3752,11 @@ function connect() {
     applyChips(s.chips || []);
     applyState(s.state);
     applyStatus(s.status);
-    reset();
+    reset(true);
     goneKeys.clear();   // the server's pictures are what they are now; a gone file's tile shows its fallback anyway
     for (const entry of s.entries) renderEntry(entry);
+    refold(folds);
+    keepOverlay();
     fitSplash();
     renderAsks(s.asks);
     for (const text of s.drafts || []) takeDraft(text);
@@ -3606,9 +3820,15 @@ function placeText(record) {
   return summary ? summary.textContent : record.text || '';
 }
 
+// The line a note was made of, in the transcript drawn again since; null when another stands there now.
+function sameLine(note) {
+  const record = note && entries.get(note.seq);
+  return record && record.kind === note.kind && placeText(record).startsWith(note.text) ? record : null;
+}
+
 function backToPlace(place) {
-  const record = place && entries.get(place.seq);
-  if (record && record.kind === place.kind && placeText(record).startsWith(place.text)) {
+  const record = sameLine(place);
+  if (record) {
     window.scrollBy(0, record.el.getBoundingClientRect().top - place.top);
   } else {
     window.scrollTo(0, document.body.scrollHeight);
@@ -3621,6 +3841,7 @@ function reconnect() {
 }
 
 try { draft.value = sessionStorage.getItem('neon.draft') || ''; } catch { /* private mode */ }
+if (desktop) draft.enterKeyHint = 'send';   // where Enter sends; a phone's adds a line, and its key says so (2026-12-28, the last-10 review's #71)
 grow();
 
 // Never jump to the Video tab mid-typing or over a question (2026-10-16): a draft with text, an ask card open, the 🗂️ sheet open (its filter
@@ -3628,12 +3849,14 @@ grow();
 Neon.watchBlocked = () => !!draft.value.trim() || asks.length > 0
   || (document.activeElement && document.activeElement.tagName === 'INPUT')
   || !!listen || speechOwed()   // listening, or audio still owed (2026-11-13)
-  || chips.length > 0 || manageOpen() || favoritesOpen();   // an upload held or in flight, a sheet being read (Favorites: the last-10 review's #56)
+  || chips.length > 0 || manageOpen() || favoritesOpen()   // an upload held or in flight, a sheet being read (Favorites: the last-10 review's #56)
+  || !!shown || drawerOpen || usageOpen();   // the picture, the 🎞️ drawer and the usage card too (2026-12-28, the last-10 review's #30)
 draft.addEventListener('input', () => { saveDraft(); grow(); });
 draft.addEventListener('keydown', ev => {
   if (Neon.enter(ev) && desktop && !ev.shiftKey && (!completion || listStale())) {
     ev.preventDefault();
     if (listen && listen.phase === 'listening') return;   // a listen is sent by the second 🎤 tap; the box keeps its text
+    if (sendBtn.disabled) return;   // as ➤ (2026-12-28, the last-10 review's #59: a second message went out with the first one's text, still on its way, in front)
     send(false);
   }
 });
@@ -3788,6 +4011,7 @@ function remembered(text) {
   if (text && lines[lines.length - 1] !== text) lines.push(text);
   msgHistory.cleared = msgHistory.cleared.filter(t => t !== text);
   historyReset();
+  if (manage()) manage().lines();   // an open 🗂️ › History shows it at once (2026-12-28, the last-10 review's #58)
 }
 
 // The box's message went: the drafts behind it go too, as at the PC. With another text in the box by then they stay, all but the sent one.

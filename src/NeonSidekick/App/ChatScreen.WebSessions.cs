@@ -157,7 +157,7 @@ internal sealed partial class ChatScreen
             return new WebReply(WebOutcome.Refused, verdict.Reason);
         }
 
-        return QueueWebChord(line, remote, page: null, speak: null, profile, new WebReply(WebOutcome.Conflict, WebUiText.ChordWaiting),
+        return QueueWebChord(line, remote, page: null, speak: null, profile, again: false,
             WebUiText.SessionResumeLogLine(request.Id, remote), WebUiText.SessionResumedFlash(request.Id));
     }
 

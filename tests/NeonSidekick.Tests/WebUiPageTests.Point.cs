@@ -173,7 +173,7 @@ public sealed partial class WebUiPageTests
             return;
         }
 
-        await page.WaitAsync(OverlayName + " === 'talk-12.png' && !" + DeleteHidden, "the 🗑️");
+        await page.WaitAsync(OverlayName + " === 'talk-12.png' && pictureReady && !" + DeleteHidden, "the 🗑️");
         await page.EvalAsync("document.getElementById('overlay-delete').click()");
         await page.WaitAsync(DeleteArmed, "armed");
         Assert.Equal(WebUiText.DeleteArmed, await page.TextAsync("document.getElementById('overlay-delete').getAttribute('aria-label')"));
@@ -201,16 +201,17 @@ public sealed partial class WebUiPageTests
             return;
         }
 
+        await page.WaitAsync("pictureReady", "its picture shown");
         await page.EvalAsync("document.getElementById('overlay-delete').click()");
         await page.WaitAsync(DeleteArmed, "armed");
         await page.EvalAsync("document.getElementById('overlay-next').click()");
-        await page.WaitAsync("!" + DeleteArmed, "a step disarms it");
+        await page.WaitAsync("pictureReady && !" + DeleteArmed, "a step disarms it");
         await page.EvalAsync("document.getElementById('overlay-delete').click()");   // arms the new picture, deletes nothing
         await page.WaitAsync(DeleteArmed, "armed on the new picture");
         Assert.Empty(_backend.Deleted);
 
         PublishPoint("k1", 1);
-        await page.WaitAsync(OverlayName + " === 'pic-1.png' && !" + DeleteArmed, "the PC's point disarms it");
+        await page.WaitAsync(OverlayName + " === 'pic-1.png' && pictureReady && !" + DeleteArmed, "the PC's point disarms it");
         await page.EvalAsync("document.getElementById('overlay-delete').click()");
         await page.WaitAsync(DeleteArmed, "armed again");
         await page.WaitAsync("!" + DeleteArmed, "the clock disarms it", 5);

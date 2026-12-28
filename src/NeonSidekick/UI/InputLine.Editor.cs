@@ -232,7 +232,11 @@ public sealed partial class InputLine
             DropUndo();
         }
 
-        /// <summary>A read starts: its options, the history walk at the bottom again; the draft, cursor and selection kept.</summary>
+        /// <summary>
+        /// A read starts: its options; the draft, cursor and selection kept, and the history walk with the drafts it set aside (2026-12-28, the last-10
+        /// review's #13: a timer, a Web UI notice or a reply's start begins a read, and the draft behind a recalled line was gone). The walk ends as the
+        /// line is sent, taken or forgotten (<see cref="DropUndo"/>), and at a profile switch (<see cref="InputLine.DropWalk"/>).
+        /// </summary>
         internal void Begin(ReadOptions options)
         {
             _o = options;
@@ -245,7 +249,6 @@ public sealed partial class InputLine
             _percenting = onPane && _line._connections is not null;
             _careting = onPane && _line._workflows is not null;
             _starring = onPane && _line._shares is not null;
-            DropWalk();   // the drafts the walk set aside are gone with it; the line's own stacks carry on (2026-11-29)
             _goalCol = -1;
             _walking = false;
             _deleteSpent = false;
@@ -569,8 +572,32 @@ public sealed partial class InputLine
             _undoEpoch++;
         }
 
+        // The walk's place among the lines as they are now (2026-12-28, the last-10 review's #13): the row's text no longer what it recalled is a draft
+        // (2026-12-26, the last-10 review's #33), set aside like any other, not lost; the recalled line somewhere else, as another was remembered since,
+        // is found again by its text, the nearest and of two the older; gone, the walk goes on from the bottom. The page's takeLines does the same.
+        private int PlaceIn(IReadOnlyList<string> history)
+        {
+            if (_historyBack == 0 || _text.ToString() != _recalled)
+            {
+                return 0;
+            }
+
+            for (int off = 0; off < history.Count + _historyBack; off++)
+            {
+                foreach (int back in off == 0 ? [_historyBack] : new[] { _historyBack + off, _historyBack - off })
+                {
+                    if (back >= 1 && back <= history.Count && string.Equals(history[^back], _recalled, StringComparison.Ordinal))
+                    {
+                        return back;
+                    }
+                }
+            }
+
+            return 0;
+        }
+
         // The walk at the bottom again, every draft it set aside gone.
-        private void DropWalk()
+        internal void DropWalk()
         {
             _historyBack = 0;
             _newer.Clear();
@@ -1392,14 +1419,7 @@ public sealed partial class InputLine
 
                     // A copy (2026-10-16): the Web UI's request threads may add a line meanwhile.
                     var history = _line.HistorySnapshot();
-                    // ReplaceHistory under a live walk (a /clear history under a reply, 2026-09-25) can leave the walk past the oldest line.
-                    _historyBack = Math.Min(_historyBack, history.Count);
-                    if (_historyBack > 0 && _text.ToString() != _recalled)
-                    {
-                        // A recalled line changed since is the draft now (2026-12-26, the last-10 review's #33): set aside like any other, not lost.
-                        // Told by its text, since the Web UI may have added lines and moved its place.
-                        _historyBack = 0;
-                    }
+                    _historyBack = PlaceIn(history);
 
                     if (delta < 0)
                     {

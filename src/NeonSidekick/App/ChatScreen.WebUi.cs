@@ -1142,16 +1142,17 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// One page chord waits at a time (2026-11-14 for the 👥; since 2026-11-16 a session resume too, #40, sharing it: any chord's end frees it):
     /// set as its line is queued, cleared once that line has run (or was dropped with the page's lines, or failed to queue). A second tap meanwhile — or one in the moment before the chat's flag flips — would queue a resume that waited for
-    /// the chat's end and carried it on again. Interlocked: the taps come on Kestrel's threads.
+    /// the chat's end and carried it on again. Interlocked: the taps come on Kestrel's threads. The waiting line itself since 2026-12-28 (the last-10
+    /// review's #8; a flag until then): a second tap of the same button is nothing, another's says that one is still waiting.
     /// </summary>
-    private int _webChordInFlight;
+    private string? _webChordInFlight;
 
     /// <summary>
     /// Whether the page's status row offers 👥 (2026-11-14, the user's ask: the PC's 👥 on the page): the PC's own (<see cref="BotChatResumable"/>),
     /// no 👥 of the page's already on its way, and <c>/botchat --resume</c> allowed from the page (not under <i>Web UI › Commands</i> off). Any thread.
     /// </summary>
     private bool WebBotResumeOffered =>
-        BotChatResumable && Volatile.Read(ref _webChordInFlight) == 0
+        BotChatResumable && Volatile.Read(ref _webChordInFlight) is null
         && WebCommands.Check(SlashCommand.BotChat, BotChat.ResumeSwitch, BotChat.ResumeLine, WebCommandSettingsNow()).Allowed;
 
     /// <summary>
@@ -1162,9 +1163,14 @@ internal sealed partial class ChatScreen
     /// </summary>
     private WebReply WebResumeBot(WebBotResume request, IPAddress? remote)
     {
-        if (_botChatRunning || Volatile.Read(ref _webChordInFlight) != 0)
+        if (_botChatRunning)
         {
             return WebReply.Ok;
+        }
+
+        if (Volatile.Read(ref _webChordInFlight) is { } waiting)
+        {
+            return ChordReply(waiting, BotChat.ResumeLine);
         }
 
         if (Volatile.Read(ref _lastBotChat) is not { } saved)
@@ -1190,15 +1196,20 @@ internal sealed partial class ChatScreen
         }
 
         // A tap on another thread that got there first is a quiet OK.
-        return QueueWebChord(BotChat.ResumeLine, remote, request.Page, request.Speak, profile: null, busy: WebReply.Ok,
+        return QueueWebChord(BotChat.ResumeLine, remote, request.Page, request.Speak, profile: null, again: true,
             WebUiText.BotResumeLogLine(remote), WebUiText.BotResumedFlash);
     }
+
+    /// <summary>What a tap gets while <paramref name="waiting"/> waits: nothing more for the same button's, else that one is still waiting.</summary>
+    private static WebReply ChordReply(string waiting, string line) =>
+        string.Equals(waiting, line, StringComparison.Ordinal) ? WebReply.Ok : new WebReply(WebOutcome.Conflict, WebUiText.ChordWaiting);
 
     /// <summary>
     /// The Chat header's model name or reasoning level tapped (2026-12-27, the user's ask; a Kestrel thread): <c>/model</c> or <c>/reasoning</c> queued
     /// as a chord from the page, so its card opens there and at the PC with no › row and nothing in the history, as a double-click on the terminal's.
     /// It waits behind a running reply as any command does; Ok and nothing queued while one is on its way or its picker is open; the page's
-    /// command rule.
+    /// command rule. Refused while a Ralph loop, code audit or gap review runs, which it would wait behind to its end; behind a reply it stops
+    /// none of them, being no message (2026-12-28, the last-10 review's #25).
     /// </summary>
     private WebReply WebOpenPicker(WebPickerRequest request, IPAddress? remote)
     {
@@ -1219,26 +1230,32 @@ internal sealed partial class ChatScreen
             return new WebReply(WebOutcome.Refused, verdict.Reason);
         }
 
-        return QueueWebChord(line, remote, request.Page, request.Speak, profile: null, busy: WebReply.Ok,
-            WebUiText.PickerLogLine(line, remote), WebUiText.PickerFlash(line));
+        if (WebLoopRunning)
+        {
+            return new WebReply(WebOutcome.Conflict, WebUiText.ResumeNotUnderLoop);
+        }
+
+        return QueueWebChord(line, remote, request.Page, request.Speak, profile: null, again: true,
+            WebUiText.PickerLogLine(line, remote), WebUiText.PickerFlash(line), speaks: false);
     }
 
     /// <summary>
     /// A chord line from the page queued for the idle line (2026-11-16, the review's #55: the botchat's resume and a session's shared the steps):
-    /// one at a time (<c>_webChordInFlight</c>, <paramref name="busy"/> while one waits), the flag let go when the queue refused it, then the
-    /// audit line, the PC's hint row and the state.
+    /// one at a time (<c>_webChordInFlight</c>; while one waits <see cref="ChordReply"/>, or with <paramref name="again"/> false always the sentence),
+    /// the flag let go when the queue refused it, then the audit line, the PC's hint row and the state. <paramref name="speaks"/> false: a picker's,
+    /// which no loop reads as the user speaking (<see cref="WebUiSession.LinesAdded"/>).
     /// </summary>
-    private WebReply QueueWebChord(string line, IPAddress? remote, string? page, bool? speak, string? profile, WebReply busy, string logLine, string flash)
+    private WebReply QueueWebChord(string line, IPAddress? remote, string? page, bool? speak, string? profile, bool again, string logLine, string flash, bool speaks = true)
     {
-        if (Interlocked.CompareExchange(ref _webChordInFlight, 1, 0) != 0)
+        if (Interlocked.CompareExchange(ref _webChordInFlight, line, null) is { } waiting)
         {
-            return busy;
+            return again ? ChordReply(waiting, line) : new WebReply(WebOutcome.Conflict, WebUiText.ChordWaiting);
         }
 
-        var queued = _webUi.QueueChord(line, remote, page, speak, profile);
+        var queued = _webUi.QueueChord(line, remote, page, speak, profile, speaks);
         if (queued.Outcome != WebOutcome.Ok)
         {
-            Interlocked.Exchange(ref _webChordInFlight, 0);
+            Interlocked.Exchange(ref _webChordInFlight, null);
             return queued;
         }
 
@@ -1283,10 +1300,13 @@ internal sealed partial class ChatScreen
             return null;
         }
 
-        var built = WebLine(line) with { WebKey = line.Key, WebProfile = line.Profile, WebEpoch = line.Epoch };
+        var built = Taken(line);
         // The phone's pictures and PDFs (2026-11-16, plan lucid-roaming-lantern #39): saved and attached as the line goes; nothing left, the next line.
         return line.Attachments is { Count: > 0 } attachments ? PhoneLine(built, attachments, line.Page) ?? TakeWebLine(named) : built;
     }
+
+    /// <summary>A page's line off the session's list, with what a hand-back needs of it; its uploads aside.</summary>
+    private static SubmittedLine Taken(WebLine line) => WebLine(line) with { WebKey = line.Key, WebProfile = line.Profile, WebEpoch = line.Epoch };
 
     /// <summary>A page's waiting line as the idle line would send it, its uploads aside.</summary>
     private static SubmittedLine WebLine(WebLine line) =>

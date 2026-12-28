@@ -842,11 +842,14 @@ public static partial class RalphLog
     public static string? JoinNotes(string? first, string? second) =>
         first is null ? second : second is null ? first : first + "\n" + second;
 
-    /// <summary>A check's output as the log keeps it: its last <see cref="TailLines"/> lines, scrubbed and redacted.</summary>
+    /// <summary>
+    /// A check's output as the log keeps it: its last <see cref="TailLines"/> lines, scrubbed and redacted. Redacted before the cut (2026-12-28, the
+    /// last-10 review's #24): the cut could take a private key's first line off, and the rest of it stayed.
+    /// </summary>
     public static string CleanTail(string tail)
     {
-        var lines = UntrustedText.Scrub(tail).TrimEnd().Split('\n');
-        return ToolRedaction.Text(string.Join('\n', lines.Skip(Math.Max(0, lines.Length - TailLines))));
+        var lines = ToolRedaction.Text(UntrustedText.Scrub(tail).TrimEnd()).Split('\n');
+        return string.Join('\n', lines.Skip(Math.Max(0, lines.Length - TailLines)));
     }
 
     private static string Clean(string text) => ToolRedaction.Text(UntrustedText.Scrub(text));

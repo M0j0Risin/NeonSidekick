@@ -232,14 +232,26 @@ public sealed class MidiBoard : IDisposable
         }
     }
 
-    /// <summary>The binding the press <paramref name="trigger"/> runs, on an input whose name is <paramref name="unique"/> or not. Pure.</summary>
+    /// <summary>
+    /// The binding a press of <paramref name="trigger"/> would run now (2026-12-28, the last-10 review's #52): what a learn asks about replacing. By
+    /// the inputs last listed, so an input alone of its name answers for a twin's binding, as its press does.
+    /// </summary>
+    public MidiBinding? BindingOf(MidiTrigger trigger)
+    {
+        ArgumentNullException.ThrowIfNull(trigger);
+        return BindingFor(Bindings, trigger, Inputs.Count(i => MidiNames.Same(i.Name, trigger.Device)) <= 1);
+    }
+
+    /// <summary>
+    /// The binding the press <paramref name="trigger"/> runs: its own occurrence's; with none, another's on an input whose name is
+    /// <paramref name="unique"/> (2026-12-28, the last-10 review's #52: with two pads bound and one unplugged the first in the list ran, the other
+    /// pad's). Pure.
+    /// </summary>
     public static MidiBinding? BindingFor(MidiBindingSet set, MidiTrigger trigger, bool unique)
     {
         ArgumentNullException.ThrowIfNull(set);
         ArgumentNullException.ThrowIfNull(trigger);
-        return set.Bindings.FirstOrDefault(b =>
-            b.Trigger.Kind == trigger.Kind && b.Trigger.Channel == trigger.Channel && b.Trigger.Number == trigger.Number
-            && MidiNames.Same(b.Trigger.Device, trigger.Device) && (unique || b.Trigger.Occurrence == trigger.Occurrence));
+        return set.Find(trigger) ?? (unique ? set.Bindings.FirstOrDefault(b => b.Trigger.SameButton(trigger with { Occurrence = b.Trigger.Occurrence })) : null);
     }
 
     /// <summary>

@@ -4563,7 +4563,8 @@ internal sealed partial class ChatScreen
             case QueueCancel.Hold:
                 // The page's lines that waited behind the reply are held with the PC's (2026-10-17); one it sends from now on goes at once.
                 // Under Queue mode manual (2026-12-26) a message joins the queue at the idle line and waits there for a send, whatever the hold; only
-                // what would go at once is held, a command, a spoken message or a button's line (later that day, the last-10 review's #1).
+                // what would go at once is held, a command or a spoken message (later that day, the last-10 review's #1). A button's line never is
+                // (2026-12-28, the last-10 review's #8): held, it kept the page's other buttons from doing anything until the hold lifted.
                 _webUi.HoldForCancel(QueueModeNow() == Queueing.Manual ? line => !PageLineJoinsQueue(line, line.Attachments is { Count: > 0 }) : null);
                 _queue.Held = _queue.Count > 0 || _webUi.CancelHeldCount > 0;
                 break;
@@ -4654,7 +4655,8 @@ internal sealed partial class ChatScreen
     /// clear calls it: a forgotten conversation never receives stale questions. A line a queue send left for the idle line counts as queued
     /// (<see cref="DropSentQueueLines"/>, 2026-12-14, the user's ask), except for a cancel's <c>empty</c> (<paramref name="sent"/> false, review #2
     /// of the series over 906496a9^..ce6dae73): a message the user already sent with ➤ send still goes, a page's too since 2026-12-15 (review #5
-    /// of the series over 3135cec9^..cf93067a: <see cref="DropPendingWebLines"/> dropped it).
+    /// of the series over 3135cec9^..cf93067a: <see cref="DropPendingWebLines"/> dropped it). A page's button's line is no message, so it runs too
+    /// (2026-12-28, the last-10 review's #8).
     /// </summary>
     private bool DropQueue(bool web = true, bool giveBack = true, bool sent = true)
     {
@@ -4676,13 +4678,13 @@ internal sealed partial class ChatScreen
     /// </summary>
     private int DropWaiting(bool web, bool? giveBack, bool sent)
     {
-        int dropped = web ? _webUi.DropLines(giveBack) : 0;
+        int dropped = web ? _webUi.DropLines(giveBack, chords: sent) : 0;
         dropped += _queue.Clear(keepHold: !web, giveBack);
         dropped += web ? DropPendingWebLines(giveBack, sent) : 0;
         dropped += sent ? DropSentQueueLines(giveBack) : 0;
-        if (web)
+        if (web && sent)
         {
-            Interlocked.Exchange(ref _webChordInFlight, 0);   // a page's chord (👥 or a resume) waiting went with the rest (2026-11-14)
+            Interlocked.Exchange(ref _webChordInFlight, null);   // a page's chord (👥 or a resume) waiting went with the rest (2026-11-14)
         }
 
         return dropped;
@@ -8349,6 +8351,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private void LoadCommandHistory()
     {
+        _input.DropWalk();
         if (_effective().KeepMessageHistory)
         {
             _input.ReplaceHistory(_sessions.CommandHistory());
@@ -15167,7 +15170,7 @@ internal sealed partial class ChatScreen
                             _sentWebAttachments = null;
                             if (send?.Chord == true)
                             {
-                                Interlocked.Exchange(ref _webChordInFlight, 0);   // the page's chord (👥 or a resume) has run (2026-11-14)
+                                Interlocked.Exchange(ref _webChordInFlight, null);   // the page's chord (👥 or a resume) has run (2026-11-14)
                             }
                         }
 
@@ -19953,6 +19956,7 @@ internal sealed partial class ChatScreen
 
         QueueWaitingWebLines();
         _botQueueMark = _queue.Added;   // before the cast, the links and the models, which take a while
+        _botWebMark = _webUi.LastLineKey;
         string starter = _settings.ProfileName;
         var (resume, resumeLine) = BotChat.ParseResume(args);
         // The limits (2026-12-05, feature idea #38's first part): --turns and --minutes lead the line, or follow --resume; the rest is as ever.
@@ -21306,6 +21310,9 @@ internal sealed partial class ChatScreen
     /// <summary>The last message queued as <c>/botchat</c> began (<see cref="MessageQueue.Added"/>), for <see cref="TakeInterjections"/>.</summary>
     private long _botQueueMark;
 
+    /// <summary>The page's last message as <c>/botchat</c> began (<see cref="WebUiSession.LastLineKey"/>, 2026-12-28), for the same.</summary>
+    private long _botWebMark;
+
     /// <summary>
     /// The page's messages that waited behind the reply before a <c>/botchat</c>, into the PC's queue under <c>Queue mode</c> manual, where the idle line
     /// would have put them (2026-12-27, the last-10 review's #28: a pended <c>/botchat</c> goes ahead of them, and the bots answered what was meant for
@@ -21386,9 +21393,12 @@ internal sealed partial class ChatScreen
         // The Web UI's messages too (2026-10-14), after the PC's and never under a held queue: the page has no command to send. A line with a
         // phone picture or PDF stops the take (2026-11-16, the review's #24, #23 and #126): an interjection carries no pictures, so it stays in the
         // session's queue, counted, unsaved and in order, for the idle line, and the page's later lines wait behind it — the bots never answer a
-        // follow-up to a picture they haven't seen. (A command set aside below lets the later lines through, the 2026-09-28 rule.)
-        while (!attached && !_webUi.NextLineHasAttachments && TakeWebLine() is { } web)
+        // follow-up to a picture they haven't seen. (A command set aside below lets the later lines through, the 2026-09-28 rule.) One sent before the
+        // chat began was never said to the bots: it waits by itself, as the PC's does (2026-12-28, the last-10 review's #68: the phone was unheard until
+        // the chat's end).
+        while (!attached && _webUi.TryTakeWordsPast(_botWebMark, out var words))
         {
+            var web = Taken(words);
             if (!web.AsText && web.CommandText is { } webCommand && ParseLine(webCommand).Command != SlashCommand.None)
             {
                 // A command from the page waits for the idle line as the PC's does (later on 2026-10-14), listed on the page as waiting.

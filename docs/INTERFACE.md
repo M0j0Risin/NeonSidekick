@@ -307,7 +307,7 @@ Windows only. `/monitors` or a right-click on the home bar's 🖥️.
 * **Devices tab:** the MIDI inputs, which are open, and the last message heard, *press* or *release*, to see what a pedal sends (`--midi-check` too).
 * **Learning:** press the button, then pick an action, or a command and add its words (type to filter). A note, a program change or a controller rising past halfway is a press.
 * **While this pane is open,** buttons only show what they send; nothing runs.
-* **A press** runs its command as a [keyboard shortcut](#keyboard-shortcuts) does, with a 🎹 flash. A pane that asks you something ignores any that would close it, so a pedal never answers a question.
+* **A press** runs its command as a [keyboard shortcut](#keyboard-shortcuts) does, with a 🎹 flash. A pane that asks you something ignores any that would close it, so a pedal never answers a question or closes a field you are typing in.
 * **Only bound devices open,** so other apps keep the rest. One another app holds shows *in use*; a second copy of this app may find the pedal in use, or both hear it.
 * **The model can't change your bindings:** they live in the profile's `configs/midi.json`.
 
@@ -807,7 +807,7 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 * **📎 Attach:** up to 4 pictures or PDFs go with your next message: 20 MB each, 60 MB in all, counting waiting messages'.
 * **Attachments are saved** in the profile's `images\pasted` folder, a picture's location data stripped. An iPhone's HEIC photo needs Windows' HEIF extension, or *Most Compatible* in its camera settings (Windows only; [MAC.md](MAC.md#what-works)).
 * **The dropdown** completes the `@ # $ % ^ *` mentions and, with *Web UI › Commands* on, the commands the page may run. `@` lists files only while *File tools* is on. *Web UI › Connection notes* adds a `%` or `*` connection's server and database.
-* **Queued:** a message goes after the PC's queue. During a reply it waits (in Queued and in the [Queue panel](#the-pages-sheet), not in `/queue`) and goes when the reply ends. At most 20 wait, 48 KB each.
+* **Queued:** a message goes after the PC's queue. During a reply it waits (in Queued and in the [Queue panel](#the-pages-sheet), not in `/queue`) and goes when the reply ends. At most 20 wait, 48 KB each. Over the message box the first three show, then *+n more*.
 * **Under *Queue mode* `manual`** a message joins the PC's `/queue`, after the reply if one runs, until *Send now* in the Queue panel or `/queue send`. Commands and spoken messages still go at once.
 * **After a cancel** under *Queue cancel mode* `hold`, waiting messages are held under a **Resume** banner; a new message runs first.
 * **Dropped** by `/clear`, `/new`, a resume, a rewind, a profile switch or *Queue cancel mode* `empty`. Their text and attachments go back to the page, except on a profile switch or when a private conversation ends. `/queue clear` drops only those in the PC's queue.
@@ -817,9 +817,9 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 
 * **The transcript** as the terminal shows it: your lines, the replies (Markdown), pictures, tool lines, notices, thinking (*Chat › Show thinking*), diffs and folded tool runs; not the panes you open at the PC.
 * **Folds** follow *Options › Edit diff max lines*, *Diff collapse count* and *Tool collapse count*; a tap opens one. The chevrons at the top right open or close every fold, as Ctrl+O does; ⤒ and ⤓ go to the top and bottom.
-* It starts afresh when the screen does (`/clear`, a rewind, a resume, a theme change, a profile switch).
+* It starts afresh when the screen does (`/clear`, a rewind, a resume, a theme change, a profile switch). A dropped connection keeps your place, an open picture and the folds you opened.
 * **The conversation's name** sits on the line above the message box, as at the terminal (*Sessions › Show name*); a narrow window shortens it, a tiny one hides it.
-* **The model and its reasoning level** (the terminal's disc and the word; a phone shows the disc alone) are under the profile's name. With *Web UI › Commands* on, a tap opens the `/model` or `/reasoning` picker.
+* **The model and its reasoning level** (the terminal's disc and the word; a phone shows the disc alone) are under the profile's name. With *Web UI › Commands* on, a tap opens the `/model` or `/reasoning` picker, once a running reply has stopped; not during a Ralph loop, a code audit or a gap review.
 * **The working directory** is at the right under the menu, beside the model's name (`~` is your user folder). A narrow window drops its first folders, then all of it.
 * **The status row** over the message box shows the PC's spinner and clock while it works.
 * **The usage** under the message box is live under *Model › Mid-turn usage*; a phone shows it on a row above the buttons. A tap on it opens the `/usage` figures in a card (typed `/usage` stays refused).
@@ -835,7 +835,7 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 * **📄 Files:** what the model made in this conversation with the file tools, newest first; a tap opens it. It lists what `/undo` covers ([not covered](TOOLS.md#undoing-file-changes)), and `/clear` or `/new` empties it.
 * **What a file opens as:** PDFs, pictures and text show in the browser; Office files download for Word or Excel; anything else downloads as is.
 * **🕘 History:** a tap puts an earlier line on the message line. *Clear all* empties the history, stored and at the PC, as `/clear history` does.
-* **💾 Memory:** ⇪ saves the message line as a memory, as `/memory remember` does. A tap on a memory edits it or turns it off or on. A memory for one folder is marked "this folder" or "another folder".
+* **💾 Memory:** ⇪ saves the message line as a memory, as `/memory remember` does. A tap on a memory edits it (kept half-typed until you save or cancel) or turns it off or on. A memory for one folder is marked "this folder" or "another folder".
 * **⏳ Queue:** the PC's waiting messages and the page's. 📱 marks a page's in the PC's queue. Two taps on ✕ take one back (a page's goes to the draft); *Send now* and *Resume* show when they apply, and both queue modes can be set, the one in force marked.
 * A tap on the ⏳ lines over the message box opens the Queue panel too.
 * **📣 Prompts:** a tap sends a prompt as if typed; ✎ puts it on the message line; ⇪ saves the message line as a new one.
@@ -868,7 +868,7 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 With *Web UI › Voice* on, the Chat tab talks both ways. While the tab is on, the PC readies its voice models for the page, whatever *TTS output* and *STT input* say.
 
 * **🎤** listens, on a circle as 🔊 is while on, until you stop talking; a second tap sends at once, and Cancel (or Esc on a desktop) drops it. It needs the HTTPS address ([HTTPS through Tailscale Serve](#https-through-tailscale-serve)).
-* **What you said** goes where *STT destination* says: sent as a message (never a command), or put in this page's box.
+* **What you said** goes where *STT destination* says: sent as a message (never a command), or put in this page's box. A message takes the attached pictures along and waits for one still uploading.
 * **🔊** speaks the replies to this page's messages here. It starts off, and each browser and address keeps its own (a home-screen app too).
 * **Where a reply speaks:** where its message came from. A PC line speaks at the PC under *TTS output*; a page's line with 🔊 off stays silent.
 * **While you talk,** a reply's voice waits until you finish. 🎤 over a reply stops it first.

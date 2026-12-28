@@ -375,7 +375,7 @@ fillBtn.addEventListener('click', () => { if (windowed) leaveWindowed(); else en
 
 document.addEventListener('keydown', e => {
   // YouTube's own full screen takes Esc first (the browser's); inside the video's frame the keys are YouTube's.
-  if (e.key === 'Escape' && windowed && !document.fullscreenElement) {
+  if (e.key === 'Escape' && !Neon.composingKey(e) && windowed && !document.fullscreenElement) {
     e.preventDefault();
     leaveWindowed();
   }
@@ -678,17 +678,18 @@ function drawSaved() {
 
   // Over the player: ☆ for a playing video not saved, ★ Saved (disabled) once it is; nothing with none open.
   const p = saved.playing;
-  savedSave.classList.toggle('hidden', !p);
+  const list = !!(p && p.playlistId);
+  savedSaveList.classList.toggle('hidden', !list);   // first: the keyboard goes there from a ☆ that turns off (2026-12-28, the last-10 review's #67)
+  if (!(list && p.listSaved)) savedSaveList.disabled = false;
   savedSave.textContent = p && p.saved ? sw.saved : sw.savePlaying;
-  savedSave.disabled = !!(p && p.saved);
+  Neon.turnOff(savedSave, !!(p && p.saved), savedSaveList, fillBtn);
+  savedSave.classList.toggle('hidden', !p);
   savedSave.setAttribute('aria-label', savedSave.textContent);
   savedSave.title = savedSave.textContent;
 
   // The playlist's ☆ (2026-11-08): only while a playlist plays; ★ (disabled) once it is saved.
-  const list = !!(p && p.playlistId);
-  savedSaveList.classList.toggle('hidden', !list);
   savedSaveList.textContent = list && p.listSaved ? sw.listSaved : sw.saveList;
-  savedSaveList.disabled = !!(list && p.listSaved);
+  Neon.turnOff(savedSaveList, !!(list && p.listSaved), savedSave, fillBtn);
   savedSaveList.setAttribute('aria-label', savedSaveList.textContent);
   savedSaveList.title = savedSaveList.textContent;
 

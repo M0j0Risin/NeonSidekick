@@ -630,7 +630,8 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     /// <summary>
     /// The screen's hold applied (2026-10-17, <c>ApplyQueueCancelMode</c>'s <c>hold</c>): the lines waiting now are set apart until it lifts;
     /// a line sent after this is the page's next message and goes at once. With <paramref name="which"/> only the lines it names (2026-12-26, the
-    /// last-10 review's #1: under <i>Queue mode</i> manual the rest join the PC's queue, where a send lets them go).
+    /// last-10 review's #1: under <i>Queue mode</i> manual the rest join the PC's queue, where a send lets them go). Never a button's line
+    /// (<see cref="QueueChord"/>): it isn't a message, and no Resume is owed for it (2026-12-28, the last-10 review's #8).
     /// </summary>
     public void HoldForCancel(Func<WebLine, bool>? which = null)
     {
@@ -638,7 +639,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
         var named = which is null ? null : KeysOf(which);
         lock (_linesGate)
         {
-            List<WebLine> held = [.. _lines.Where(l => named is null || named.Contains(l.Key))];
+            List<WebLine> held = [.. _lines.Where(l => !l.Chord && (named is null || named.Contains(l.Key)))];
             moved = held.Count > 0;
             _cancelHeld.AddRange(held);
             _lines.RemoveAll(held.Contains);
@@ -668,9 +669,21 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
 
     /// <summary>
     /// How many messages the pages have sent since the session began (2026-10-20, a review): a loop compares it with its count at its start, so a line
-    /// already waiting then never pauses it, as the PC queue's <c>MessageQueue.Added</c> does.
+    /// already waiting then never pauses it, as the PC queue's <c>MessageQueue.Added</c> does. The header's pickers aren't counted (2026-12-28).
     /// </summary>
     public long LinesAdded => Interlocked.Read(ref _linesAdded);
+
+    /// <summary>The key of the last line queued here (0 for none yet): what a <c>/botchat</c> notes as it begins (<see cref="TryTakeWordsPast"/>).</summary>
+    public long LastLineKey
+    {
+        get
+        {
+            lock (_linesGate)
+            {
+                return _lineKey;
+            }
+        }
+    }
 
     /// <summary>Whether a message can be taken: a fresh one, or a held one once the hold lifted (a held one alone never wakes the idle line).</summary>
     public bool LinesReady
@@ -730,20 +743,38 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     }
 
     /// <summary>
-    /// Whether the line <see cref="TryTakeLine"/> would take next carries attachments (2026-11-16, the review's #24, #23 and #126): a botchat's or
-    /// a loop's interjections stop at it, so it stays here (counted, unsaved, in order) for the idle line, and the lines behind it wait too.
+    /// The next message a botchat's interjections may take, in <see cref="TryTakeLine"/>'s order (2026-11-16, the review's #24, #23 and #126): they stop
+    /// at one with attachments, so it stays here (counted, unsaved, in order) for the idle line, and the lines behind it wait too. One no newer than
+    /// <paramref name="mark"/> (<see cref="LastLineKey"/> as the chat began) stays as well, but what was sent after it goes past (2026-12-28, the last-10
+    /// review's #68).
     /// </summary>
-    public bool NextLineHasAttachments
+    public bool TryTakeWordsPast(long mark, out WebLine line)
     {
-        get
+        bool holding = CancelHolding;   // the screen's queue, read before the lock
+        lock (_linesGate)
         {
-            bool holding = CancelHolding;
-            lock (_linesGate)
+            foreach (var list in holding ? new[] { _lines } : new[] { _cancelHeld, _lines })
             {
-                var from = !holding && _cancelHeld.Count > 0 ? _cancelHeld : _lines;
-                return from.Count > 0 && from[0].Attachments is { Count: > 0 };
+                int at = list.FindIndex(l => l.Attachments is not { Count: > 0 } || l.Key > mark);
+                if (at < 0)
+                {
+                    continue;
+                }
+
+                line = list[at];
+                if (line.Attachments is { Count: > 0 })
+                {
+                    break;
+                }
+
+                list.RemoveAt(at);
+                _version++;
+                return true;
             }
         }
+
+        line = null!;
+        return false;
     }
 
     /// <summary>
@@ -817,16 +848,16 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     /// Every waiting message dropped and handed back to the pages' drafts (a conversation cleared), the newest first (2026-12-26, the last-10 review's
     /// #7: a page puts each above the last, and they read backwards); their count. Without <paramref name="giveBack"/> (a profile switch, 2026-11-16,
     /// #39) their attachments are let go, and the text goes nowhere either once the epoch moved (<see cref="GiveBack"/>); null: nothing goes back (a
-    /// private conversation's end).
+    /// private conversation's end). Without <paramref name="chords"/> (a cancel's <c>empty</c>, 2026-12-28) a button's line stays: it isn't a message.
     /// </summary>
-    public int DropLines(bool? giveBack = true)
+    public int DropLines(bool? giveBack = true, bool chords = true)
     {
         List<WebLine> taken;
         lock (_linesGate)
         {
-            taken = [.. _cancelHeld, .. _lines];
-            _cancelHeld.Clear();
-            _lines.Clear();
+            taken = [.. _cancelHeld.Concat(_lines).Where(l => chords || !l.Chord)];
+            _cancelHeld.RemoveAll(taken.Contains);
+            _lines.RemoveAll(taken.Contains);
             _version += taken.Count > 0 ? 1 : 0;
         }
 
@@ -1174,9 +1205,10 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     /// <summary>
     /// The app's own line for a page's button, queued as a chord (2026-11-14, the status row's 👥): as <see cref="Send"/> queues a message — the
     /// page's 🔊 seen first, the waiting cap, the idle line woken — but never <see cref="Accepted"/> (the history), and never checked here: the
-    /// screen checks it before calling this, and again as it runs it.
+    /// screen checks it before calling this, and again as it runs it. <paramref name="speaks"/> false: not counted in <see cref="LinesAdded"/>, so no
+    /// Ralph loop, audit or gap review stops for it (2026-12-28, the last-10 review's #25: a picker says nothing to the model).
     /// </summary>
-    public WebReply QueueChord(string text, IPAddress? remote, string? page, bool? speak, string? profile = null)
+    public WebReply QueueChord(string text, IPAddress? remote, string? page, bool? speak, string? profile = null, bool speaks = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         page = WebVideoPlayer.IsId(page) ? page : null;
@@ -1186,24 +1218,25 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
             return new WebReply(WebOutcome.TooMany, WebUiText.QueueFull(MaxWaiting));
         }
 
-        Add(new WebLine(text, null, remote, false, page, page is not null && speak == true, Chord: true, Profile: profile));
+        lock (_linesGate)
+        {
+            AddLocked(new WebLine(text, null, remote, false, page, page is not null && speak == true, Chord: true, Profile: profile));
+        }
+
+        if (speaks)
+        {
+            Interlocked.Increment(ref _linesAdded);
+        }
+
         PublishState();
         Nudge?.Invoke();
         return WebReply.Ok;
     }
 
-    /// <summary>A line queued for the idle line under the lock, given its key (2026-11-16, #42).</summary>
-    private void Add(WebLine line)
-    {
-        lock (_linesGate)
-        {
-            AddLocked(line);
-        }
-
-        Interlocked.Increment(ref _linesAdded);
-    }
-
-    /// <summary><see cref="Add"/>'s queueing, with <c>_linesGate</c> held (2026-11-16, #39: a send's take of its uploads and its enqueue are one step).</summary>
+    /// <summary>
+    /// A line queued for the idle line, given its key (2026-11-16, #42), with <c>_linesGate</c> held (#39: a send's take of its uploads and its enqueue
+    /// are one step).
+    /// </summary>
     private void AddLocked(WebLine line)
     {
         long key = ++_lineKey;

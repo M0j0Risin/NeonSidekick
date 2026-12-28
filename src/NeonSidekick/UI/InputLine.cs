@@ -541,7 +541,8 @@ public sealed partial class InputLine
     /// <summary>
     /// The history replaced by <paramref name="lines"/>, oldest first, a line equal to the one before it skipped
     /// (2026-09-25: the profile's stored history at startup and after a switch, empty after <c>/clear history</c>), the newest
-    /// <see cref="HistoryCap"/> kept. <see cref="Remembered"/> is not told. A walk starts at the bottom again at the next read.
+    /// <see cref="HistoryCap"/> kept. <see cref="Remembered"/> is not told. A walk under way keeps its drafts, and its line is found again among the new
+    /// ones; at a profile switch the caller ends it (<see cref="DropWalk"/>).
     /// </summary>
     public void ReplaceHistory(IEnumerable<string> lines)
     {
@@ -566,6 +567,12 @@ public sealed partial class InputLine
             _history.AddRange(fresh);
         }
     }
+
+    /// <summary>
+    /// The chat line's history walk ended, the drafts it set aside gone (2026-12-28, the last-10 review's #13): a profile switch, or one profile's drafts
+    /// would be a Down away in the next. The draft on the row stays.
+    /// </summary>
+    public void DropWalk() => _chat?.DropWalk();
 
     /// <summary>
     /// What two hint-row clicks must share to pair (<see cref="DoubleClick.Second"/>): the zone, or
@@ -881,6 +888,8 @@ public sealed partial class InputLine
     {
         ArgumentNullException.ThrowIfNull(initialText);
 
+        // A MIDI button's Esc or command never closes a field being typed in (2026-12-28, the last-10 review's #42): what was typed went with it.
+        using var pedal = escapeCancels ? _pane.SuppressPedal() : null;
         // The chat line's own editor carries its draft from read to read (2026-09-25); any other read starts one over initialText.
         var line = editor ?? new Editor(this, initialText);
         line.Begin(new ReadOptions(false, remember, allowEmpty, pushToTalk, escapeCancels, multiline, mentions, pastePreview, softEscape, interrupt, intercept, beforeCommit, emptyArrow, mask, emptyDelete, emptyEnter, shortcuts, pushToTalkOverDraft, emptySpace, take, button));

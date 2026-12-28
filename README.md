@@ -7,11 +7,11 @@
 
 Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, software development, smart home and creative projects.  
 
-A diverse set of tools is included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, export documents, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images using ComfyUI and many more. 
+Native tools help the model work efficiently. Tools are included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, create documents, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images using ComfyUI, play videos and many more. 
 
 Special tools are provided to help edit skills and commands for personalization with and without the model's help. Reflection automatically writes and improves skills as you work. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add unique options for accessibility.
 
-For developers, modes are provided for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans to completion with or without a Ralph loop. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (or branches) and can feed its findings back into `Plan mode` for continuous integration.
+For developers, tools are provided for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans to completion with or without a Ralph loop. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (ranges or branches) and can feed its findings back into `Plan mode` for continuous integration.
 
 <p align="center">
   <img src="assets/screenshots/screen_splash.png" alt="Neon Sidekick screenshot" width="50%">
@@ -21,10 +21,11 @@ For developers, modes are provided for planning, building and auditing code proj
 
 - With an embedded model, your entire conversation stays self-contained within the app; only tools you turn on can reach outside it.
 - With a local OpenAI-compatible endpoint like LM Studio, Ollama or Unsloth the conversation can also remain on your computer or network.
-- Frontier models all have their own policies for what they keep, but every attempt has been made to maintain maximum privacy within their respective frameworks.
+- Frontier models all have their own policies for what they keep, but every attempt has been made to maintain maximum available privacy within their respective frameworks.
 - `/usage` shows **everything** the model is sent: the entire system prompt, every tool and every skill.
 - `/bench` provides benchmark tests to quickly validate model responses and reasoning levels.
 - `/private` allows unlogged sessions with deletes handled discreetly.
+- Modify any profile's `persona` (general behavior) to suit your tastes for interaction or hone an advisor.
 
 ## Local first, Frontier flexible, Secure
 
@@ -41,12 +42,12 @@ For developers, modes are provided for planning, building and auditing code proj
 
 On Windows or an Apple Silicon Mac, the app can run a model itself, privately, on a built-in llama.cpp.
 
-- A starter catalog of suggested models is included, ready to download.
+- A starter catalog of suggested models is included, ready to download; each with tools, vision and drafter support.
 - Browse Hugging Face (`/hf`) with simple filters, see which quants fit your computer, and install more into your own catalog.
-- GPU layers, KV cache and context adjust automatically to fit your VRAM and quality preferences.
+- GPU layers, KV cache and context adjust automatically to fit your VRAM budget and quality preferences.
 - Selectable vision projectors and drafters.
-- Reasoning levels automatically adjust per model.
-- Independent sampling settings automatically adjust for thinking and non-thinking modes.
+- Reasoning levels adujust automatically per-model.
+- Independent per-model sampling adjusts automatically for thinking and non-thinking modes.
 - Simple name aliasing for local models with extremely long or complex names.
 - Support for optimized NVFP4 quants on NVIDIA Blackwell GPUs, RTX 50 series or newer (Windows only).
 
@@ -61,11 +62,11 @@ Full support for most OpenAI-compatible LLM servers on your machine or network; 
 - Unsloth
 - llama.cpp
 
-Your LLM servers in Docker containers can be servers too (Windows only).
+Your LLM servers in Docker containers can be managed too (Windows only).
 
 ## Frontier models
 
-Connect a frontier model as your main model, an advisor or both; an advisor gets read-only tools. The APIs use your own key and bill per message. Each stays off until you turn it on.
+Connect a frontier model as your main model, an advisor or both; an advisor gets read-only tools. Claude Code is a subscription, so you must have logged in as your account first. The other APIs simply use the key you provide and bill per message. 
 
 - Claude Code: your Claude subscription, via MCP through the CLI; the selected model works with Neon's skills and tools only.
 - Anthropic API
@@ -93,9 +94,9 @@ The file tools are restricted to the working directory by design, so they police
 
 - 🚧 **Outside and trusted paths (required for police)**: the model can't name a path outside the working directory or the app's own files in a shell command.
 - 🤐 **Forbidden strings**: the model can't run a command holding a blocklisted string, such as a disk wipe or a force push, in any case or spacing.
-- 📜 **Project file**: the model can't rewrite its own project instructions (`NEON.md`, `AGENTS.md` or `CLAUDE.md`) in the working directory.
-- 🛢️ **Database commands**: the model can't use the shell to get around the database tools, which keep databases read-only unless you allow writes.
-- 🏛️ **Admin commands**: the model can't use the shell to get around the admin tools, which ask before making any changes.
+- 📜 **Project file**: the model can't rewrite its own project instructions (`NEON.md`, `AGENTS.md` or `CLAUDE.md`) in the working directory without asking.
+- 🛢️ **Database commands**: the model can't use the shell to get around the native database tools, which keep databases read-only unless you allow writes.
+- 🏛️ **Admin commands**: the model can't use the shell to get around the native admin tools, which ask before making any changes.
 
 **Tier 3 - Isolation:** isolation runs the shell in a container, as an unprivileged identity held by a tight ACL ([on a Mac](docs/MAC.md#shell-isolation)).
 
