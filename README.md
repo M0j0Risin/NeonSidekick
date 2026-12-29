@@ -17,7 +17,7 @@ For developers, tools are provided for planning, building and auditing code proj
   <img src="assets/screenshots/screen_splash.png" alt="Neon Sidekick screenshot" width="50%">
 </p>
 
-## Privacy first, No black box, Personal
+## Privacy first, No black box
 
 - With an embedded model, your entire conversation stays self-contained within the app; only tools you turn on can reach outside it.
 - With a local OpenAI-compatible endpoint like LM Studio, Ollama or Unsloth the conversation can also remain on your computer or network.
@@ -27,7 +27,7 @@ For developers, tools are provided for planning, building and auditing code proj
 - `/private` allows unlogged sessions with deletes handled discreetly.
 - Modify any profile's `persona` (general behavior) to suit your needs.
 
-## Local first, Frontier flexible, Secure
+## Local first, Frontier flexible
 
 - One self-contained app: it installs no services or background daemons and requires no .Net runtime.
 - Optimized for local, single-GPU workflows.
