@@ -56,7 +56,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The tabs each of <see cref="StripTitles"/> holds, in <see cref="SettingsTab"/> order (the enum follows the walk): one for a plain tab, more for a group. Pinned.</summary>
     public static readonly IReadOnlyList<IReadOnlyList<SettingsTab>> StripTabs =
     [
-        [SettingsTab.Chat, SettingsTab.Llm, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.Tts, SettingsTab.Stt, SettingsTab.Layout],   // TTS, STT, Layout since 2026-12-05; LLM second since 2026-12-06; Botchat off it since 2026-12-07 (the user's asks)
+        [SettingsTab.Interface, SettingsTab.Llm, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.Tts, SettingsTab.Stt, SettingsTab.Layout, SettingsTab.Mentions],   // Mentions last since 2026-12-28 (the user's ask)   // TTS, STT, Layout since 2026-12-05; LLM second since 2026-12-06; Botchat off it since 2026-12-07 (the user's asks)
         [SettingsTab.Embedded, SettingsTab.SelfHosted, SettingsTab.Docker, SettingsTab.LocalCommon],   // Local (2026-12-06, the user's ask): Embedded first again; Common last since 2026-12-18 (the user's ask)
         [SettingsTab.Anthropic, SettingsTab.OpenAI, SettingsTab.Gemini, SettingsTab.OpenRouter],   // Frontier (2026-12-06); Gemini and OpenRouter since 2026-12-11 (the hosted-providers plan)
         [SettingsTab.Advisors, SettingsTab.Plans, SettingsTab.BotChat],   // Agents (2026-12-06); Botchat under Agents since 2026-12-12, the user's ask (a plain root tab 2026-12-07 to 2026-12-12)

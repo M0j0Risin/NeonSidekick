@@ -18,7 +18,7 @@ namespace NeonSidekick.Settings;
 /// then the <c>/mcp</c> pane's (MCP, 2026-09-20), alphabetical within — the file reads like the four
 /// panes; a new field goes into its block, with a default, and into <c>AppSettings.Copy</c>. Two keys
 /// are not settings rows: <see cref="ToolsDisabled"/>, a list flipped on <c>/tools</c>' Offered tab (the
-/// Tools block holds it and the Options tab's one row, <see cref="ToolsDollarMention"/>),
+/// Tools block holds it and <see cref="ToolsDollarMention"/>, a row of Client › Mentions),
 /// and <see cref="McpServersDisabled"/>, the second list, flipped on <c>/mcp</c>' Servers tab
 /// (<see cref="ProjectFile"/>, flipped on <c>/skills</c>' Project tab, was a third until it became an
 /// Options row on 2026-10-01). The deserializer supplies
@@ -37,7 +37,7 @@ public sealed class AppSettingsData
     // ─── Chat (General until 2026-10-10) ────────────────────────────────────────
 
     /// <summary>
-    /// The profile's avatar (2026-10-10, the user's ask): one emoji, picked on <c>/settings</c> › Client › Chat's grid picker or with
+    /// The profile's avatar (2026-10-10, the user's ask): one emoji, picked on <c>/settings</c> › Client › Interface's grid picker or with
     /// <c>/avatar model</c>. It opens each reply in place of <c>●</c>, stands on the profile's speaker line in <c>/botchat</c> in place of
     /// <c>◆</c>, and goes before the profile's name in the window title. 🤖 by default (<see cref="Emojis.AvatarRules.DefaultAvatar"/>,
     /// later on 2026-10-10, the user's call; none until then); empty for none; anything that is not one two-cell emoji
@@ -48,7 +48,7 @@ public sealed class AppSettingsData
     public string ModelAvatar { get; set; } = Emojis.AvatarRules.DefaultAvatar;
 
     /// <summary>
-    /// The user's avatar (2026-10-12, the user's ask): one emoji, picked on <c>/settings</c> › Client › Chat's grid picker right under
+    /// The user's avatar (2026-10-12, the user's ask): one emoji, picked on <c>/settings</c> › Client › Interface's grid picker right under
     /// <see cref="ModelAvatar"/>. It opens each of the user's lines in the transcript, the main chat's and <c>/botchat</c>'s alike, in
     /// place of <c>›</c> (<see cref="UI.InputLine.UserGlyph"/>); the input row keeps <c>›</c> while it is typed. 🙊 by default (🧿 from 2026-10-18 until 2026-11-01)
     /// (<see cref="Emojis.AvatarRules.DefaultUserAvatar"/>, 2026-10-13, the user's call; null, the <c>›</c>, until then); empty for none
@@ -119,7 +119,7 @@ public sealed class AppSettingsData
 
     /// <summary>
     /// Whether the terminal's page wears the theme's <c>bg</c> (2026-10-03, the user's ask: Windows Terminal never showed it;
-    /// the Chat tab's <c>Themed background</c> row, under <c>Theme</c>): on (the default), the screen sets the terminal's default background
+    /// the Interface tab's <c>Themed background</c> row, under <c>Theme</c>): on (the default), the screen sets the terminal's default background
     /// to the palette's <see cref="UI.ThemePalette.Bg"/> while it holds the alternate buffer (OSC 11) and gives the profile's
     /// own back as it leaves (OSC 111); off, nothing is written and the terminal profile's background (an acrylic, a picture)
     /// stays. Read on every frame, so a flip shows at once. No variable.
@@ -373,7 +373,7 @@ public sealed class AppSettingsData
     public bool MidiInput { get; set; }
 
     /// <summary>
-    /// The transcript's thumbnails (the row <c>Chat › Show thumbnails</c>): <c>off</c> (none drawn; the pictures are attached, labelled
+    /// The transcript's thumbnails (the row <c>Interface › Show thumbnails</c>): <c>off</c> (none drawn; the pictures are attached, labelled
     /// and offered on the Web UI just the same) or how big each is drawn: <c>tiny</c> (32 columns × 8 rows), <c>small</c> (48 × 12), <c>medium</c> (64 × 16), <c>large</c> (80 × 20), <c>xlarge</c> (96 × 24) or <c>fullsize</c>
     /// (2026-09-24: each picture as large as the transcript window allows, more than one wrapping below). One of
     /// <see cref="UI.ThumbnailSize.Names"/>; anything else reads as <see cref="UI.ThumbnailSize.Default"/>. No variable.
@@ -1850,7 +1850,7 @@ public sealed class AppSettingsData
     /// Whether <c>#</c> and part of a name on the chat line lists the loaded skills (2026-09-17, the
     /// user's call), as <c>@</c> lists files: a pick writes <c>#name</c> into the draft — text the model
     /// reads, nothing seeded. Off = <c>#</c> is ordinary text. Read at each keystroke, no reconnect;
-    /// the Options tab of <c>/skills</c>, fourth row (fifth until later on 2026-09-18, when <c>Skill slash commands</c> went). No variable.
+    /// <c>/settings</c> › Client › Mentions since 2026-12-28 (<c>/skills</c> › Options until then). No variable.
     /// </summary>
     public bool SkillHashMention { get; set; } = true;
 
@@ -1884,8 +1884,8 @@ public sealed class AppSettingsData
     /// Whether <c>$</c> and part of a name on the chat line lists the tools the next turn offers
     /// (2026-09-19, the user's call), as <c>#</c> lists the skills: the offered names with their
     /// descriptions, a pick writes <c>$read_file</c> into the draft — text the model reads, nothing
-    /// seeded. Off = <c>$</c> is ordinary text. Read at each keystroke, no reconnect; the Options tab
-    /// of <c>/tools</c>, its one row. No variable.
+    /// seeded. Off = <c>$</c> is ordinary text. Read at each keystroke, no reconnect;
+    /// <c>/settings</c> › Client › Mentions since 2026-12-28 (<c>/tools</c> › Core › Options until then). No variable.
     /// </summary>
     public bool ToolsDollarMention { get; set; } = true;
 
@@ -1895,7 +1895,7 @@ public sealed class AppSettingsData
     /// with only its last lines under it, and once the reply moves on the summary alone — a click on
     /// it, Ctrl+O or <c>/expand</c> shows every line. <see cref="MinToolCollapseCount"/> to
     /// <see cref="MaxToolCollapseCount"/>; 0 = never fold (every line, as before). Read when a run
-    /// opens, no reconnect; the Options tab of <c>/tools</c>, under <see cref="ToolsDollarMention"/>.
+    /// opens, no reconnect; <c>/settings</c> › Client › Interface since 2026-12-28 (<c>/tools</c> › Core › Options until then).
     /// Only on the screen's pane (headless keeps every line). No variable.
     /// </summary>
     public int ToolCollapseCount { get; set; } = DefaultToolCollapseCount;
@@ -1914,8 +1914,8 @@ public sealed class AppSettingsData
     /// block scrolled the screen and flickered as it came; it streamed at full height before).
     /// Top-level blocks only (not one inside a list item or a quote). <see cref="MinCodeCollapseCount"/>
     /// to <see cref="MaxCodeCollapseCount"/>; 0 = never fold. Read when a reply opens, no reconnect;
-    /// the Options tab of <c>/tools</c>, under <see cref="ToolCollapseCount"/>. Only on the screen's
-    /// pane with <c>Chat › Show markdown</c> on. No variable.
+    /// the Interface tab, under <see cref="ToolCollapseCount"/>. Only on the screen's
+    /// pane with <c>Interface › Show markdown</c> on. No variable.
     /// </summary>
     public int CodeCollapseCount { get; set; } = DefaultCodeCollapseCount;
 
@@ -1929,7 +1929,7 @@ public sealed class AppSettingsData
     /// <c>write_file</c>, <c>unc_patch</c>, <c>unc_write</c>: <c>└ Added 3 lines, removed 1 line</c>, then the changed lines numbered with
     /// three of context, added ones on a green slab and removed ones on a red, coloured by the file's language. Part of the tool run,
     /// so it folds with it past <see cref="ToolCollapseCount"/> (the note and its diff count once). Display only: the model's result is
-    /// the same either way. Off, the one-line note it always was. The Options tab of <c>/tools</c>, under
+    /// the same either way. Off, the one-line note it always was. The Interface tab, under
     /// <see cref="CodeCollapseCount"/>; read at each result, no reconnect. No variable.
     /// </summary>
     public bool ShowFileDiffs { get; set; } = true;
@@ -1938,7 +1938,7 @@ public sealed class AppSettingsData
     /// The most rows of an edit's diff (<see cref="ShowFileDiffs"/>) the transcript shows (2026-10-03): past it a
     /// <c>… 12 more lines</c> row ends it; a wrapped line counts once. <see cref="MinDiffMaxLines"/> to <see cref="MaxDiffMaxLines"/>;
     /// 0 = the header line alone. 40 by default at first, 10 since later on 2026-10-03 (the user's call; a saved profile keeps its
-    /// number). The Options tab of <c>/tools</c>, under <see cref="ShowFileDiffs"/>. No variable.
+    /// number). The Interface tab, under <see cref="ShowFileDiffs"/>. No variable.
     /// </summary>
     public int DiffMaxLines { get; set; } = DefaultDiffMaxLines;
 
@@ -1954,7 +1954,7 @@ public sealed class AppSettingsData
     /// (<c>▸ Added 3 lines, removed 1 line · 14 rows</c>, the triangle in the elbow's place) once the run is over; with no run (a
     /// <see cref="ToolCollapseCount"/> of 0) at the next write. A click on it, Ctrl+O or <c>/expand</c> shows it again.
     /// <see cref="MinDiffCollapseCount"/> to <see cref="MaxDiffCollapseCount"/>, the diff's own range; 0 = never fold. 10 by default
-    /// (the user's pick: with <see cref="DiffMaxLines"/> at its 10, only a diff that was cut folds). The Options tab of <c>/tools</c>,
+    /// (the user's pick: with <see cref="DiffMaxLines"/> at its 10, only a diff that was cut folds). The Interface tab,
     /// under <see cref="DiffMaxLines"/>; read at each result, no reconnect. Only on the screen's pane (headless keeps every row). No variable.
     /// </summary>
     public int DiffCollapseCount { get; set; } = DefaultDiffCollapseCount;
@@ -2137,6 +2137,14 @@ public sealed class AppSettingsData
     /// anything else reads as <see cref="Files.MentionFolderMode.Default"/>. No variable.
     /// </summary>
     public string FileMentionFolderMode { get; set; } = Files.MentionFolderMode.Default;
+
+    /// <summary>
+    /// Whether <c>@</c> and part of a name on the chat line lists the working directory's files (2026-12-28, the user's ask: every other mention had its
+    /// switch, and <c>@</c> may get in the way too). Off = <c>@</c> is ordinary text, here and on the Web UI; the paths after a command
+    /// (<c>/read</c>, <c>/view</c>) still complete, following <see cref="FileMentionFolderMode"/>. On by default, and for a profile saved before it.
+    /// Read at each keystroke, no reconnect; the first row of <c>/settings</c> › Client › Mentions. No variable.
+    /// </summary>
+    public bool FileAtMention { get; set; } = true;
 
     /// <summary>
     /// What the <c>/cwd browse</c> folder tree lists (2026-09-21, the user's ask): <c>default</c>
@@ -2495,7 +2503,7 @@ public sealed class AppSettingsData
     /// names"), as <c>$</c> lists the tools: each name with its server, database and description, a pick writes
     /// <c>%name</c> into the draft — text the model reads (and passes as <c>connection</c>), nothing seeded. Offered only
     /// while <see cref="SqlTools"/> is on, since the names mean nothing to a turn without the tools. Off = <c>%</c> is
-    /// ordinary text. Read at each keystroke, no reconnect; the SQL tab of <c>/tools</c>. No variable.
+    /// ordinary text. Read at each keystroke, no reconnect; <c>/settings</c> › Client › Mentions. No variable.
     /// </summary>
     public bool SqlPercentMention { get; set; } = true;
 
@@ -2572,8 +2580,8 @@ public sealed class AppSettingsData
     /// <summary>
     /// Whether <c>%</c> and part of a name on the chat line lists the Oracle connections too (2026-09-30), beside the SQL
     /// ones <see cref="SqlPercentMention"/> lists, each marked <c>Oracle ·</c>; a pick writes <c>%name</c> into the draft.
-    /// Offered only while <see cref="OracleTools"/> is on. Read at each keystroke, no reconnect; the Oracle tab of
-    /// <c>/tools</c>. No variable.
+    /// Offered only while <see cref="OracleTools"/> is on. Read at each keystroke, no reconnect; <c>/settings</c> ›
+    /// Client › Mentions. No variable.
     /// </summary>
     public bool OraclePercentMention { get; set; } = true;
 
@@ -3032,7 +3040,7 @@ public sealed class AppSettingsData
     /// shape and size, a pick writes <c>^name</c> into the draft — text the model reads (and passes as <c>workflow</c>),
     /// nothing seeded. Only the offered ones (<see cref="ComfyWorkflowsOffered"/>) and only while the image tools are
     /// offered at all, since a hidden workflow is one the model cannot run. Off = <c>^</c> is ordinary text. Read at each
-    /// keystroke, no reconnect; the ComfyUI tab of <c>/tools</c>. No variable.
+    /// keystroke, no reconnect; <c>/settings</c> › Client › Mentions. No variable.
     /// </summary>
     public bool ComfyCaretMention { get; set; } = true;
 

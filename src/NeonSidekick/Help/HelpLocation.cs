@@ -106,6 +106,18 @@ internal static class HelpLocation
         [SettingsField.LlmReasoningEstimate] = "LLM reasoning estimate",
         [SettingsField.LlmSampling] = "LLM sampling",
         [SettingsField.LlmSamplingCards] = "LLM sampling cards",
+        // Client › Mentions (2026-12-28, the user's ask)
+        [SettingsField.FileMentionFolderMode] = "@-mention folder mode",
+        [SettingsField.SkillHashMention] = "#-mention enabled",
+        [SettingsField.ToolsDollarMention] = "$-mention enabled",
+        [SettingsField.ComfyCaretMention] = "^-mention enabled",
+        [SettingsField.UncStarMention] = "UNC *-mention enabled",
+        [SettingsField.SqlPercentMention] = "SQL %-mention enabled",
+        [SettingsField.MySqlPercentMention] = "MySQL %-mention enabled",
+        [SettingsField.PostgresPercentMention] = "PostgreSQL %-mention enabled",
+        [SettingsField.OraclePercentMention] = "Oracle %-mention enabled",
+        [SettingsField.SqlitePercentMention] = "SQLite %-mention enabled",
+        [SettingsField.DuckDbPercentMention] = "DuckDB %-mention enabled",
     };
 
     /// <summary>The name <paramref name="field"/> wore before it was shortened; null for a row that kept its own.</summary>
@@ -114,15 +126,29 @@ internal static class HelpLocation
     /// <summary>
     /// Whether <paramref name="field"/>'s name is a plain word only its tab explains (2026-12-18): <i>Web UI › Video</i> is never the one answer to a bare
     /// "video", which would hide the tools, the bars and the settings named for it (<i>TTS voice</i> for "voice"). "Web UI video" and its old name are.
+    /// The Mentions rows are too (2026-12-28): their signs are let go in a search, so <i>% SQL</i> would be the one answer to "sql".
     /// </summary>
     public static bool IsPlainWord(SettingsField field) => field is SettingsField.WebUiChatControls or SettingsField.WebUiVoice or SettingsField.WebUiHomeControls
-        or SettingsField.WebUiShoppingControls or SettingsField.WebUiYouTubeControls or SettingsField.WebUiBotCheckControl or SettingsField.WebUiProfileTheme;
+        or SettingsField.WebUiShoppingControls or SettingsField.WebUiYouTubeControls or SettingsField.WebUiBotCheckControl or SettingsField.WebUiProfileTheme
+        || (field != SettingsField.FileMentionFolderMode && SettingsMenu.TabFields[(int)SettingsTab.Mentions].Contains(field));
 
     /// <summary>The tab the rows of Local › Endpoints and Common were on until 2026-12-18, still found by its name (2026-12-19).</summary>
     private const string OldLocalTab = "Self-hosted";
 
-    private static string? OldTab(SettingsField field) => field is SettingsField.LlmServers or SettingsField.LlmPreserveThinking or SettingsField.LlmReasoningEstimate
-        or SettingsField.LlmSampling or SettingsField.LlmSamplingCards ? OldLocalTab : null;
+    /// <summary>
+    /// The tab <paramref name="field"/>'s row was on before it moved or the tab was renamed, so a search by the old word still finds it: Self-hosted's five
+    /// (2026-12-18); since 2026-12-28 (the user's picks) <c>/tools</c> › Core › Options' folds and diffs, the mentions that were on a tab their old name
+    /// doesn't say, and "Chat" for the rest of the Interface tab. Null for a row that stayed.
+    /// </summary>
+    public static string? OldTab(SettingsField field) => field switch
+    {
+        SettingsField.LlmServers or SettingsField.LlmPreserveThinking or SettingsField.LlmReasoningEstimate or SettingsField.LlmSampling or SettingsField.LlmSamplingCards => OldLocalTab,
+        SettingsField.ToolCollapseCount or SettingsField.CodeCollapseCount or SettingsField.ShowFileDiffs or SettingsField.DiffMaxLines or SettingsField.DiffCollapseCount
+            or SettingsField.ToolsDollarMention or SettingsField.SkillHashMention => "Options",
+        SettingsField.FileMentionFolderMode => "File",
+        SettingsField.ComfyCaretMention => "ComfyUI",
+        _ => SettingsMenu.TabFields[(int)SettingsTab.Interface].Contains(field) ? "Chat" : null,
+    };
 
     /// <summary>What a search reads as the row's name: its label, its place, its old name and its old tab's.</summary>
     public static string SearchName(HelpRow row)

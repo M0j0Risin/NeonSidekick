@@ -41,7 +41,7 @@ From top to bottom:
 * **Message jumps:** Ctrl+↑/↓ goes to the previous or next message (Option+↑/↓ on a Mac, [MAC.md](MAC.md#keys--mouse)).
 * **Scrolled up**, a row under the transcript counts the rows written since you left the bottom and names the top message; a double-click goes back down.
 * **Links and paths:** Ctrl+click opens a link in your browser, or a path in `/tree`; hovering shows where it goes. A Mac's chord differs ([MAC.md](MAC.md#keys--mouse)).
-* **Sources:** with [Web footer](SETTINGS.md#chat) on, under a reply that read a page or saved a file, 📚 lists the first five (📥 for a file), each title with its site, then how many more and how many searches. Each title is a link, opened as above.
+* **Sources:** with [Web footer](SETTINGS.md#interface) on, under a reply that read a page or saved a file, 📚 lists the first five (📥 for a file), each title with its site, then how many more and how many searches. Each title is a link, opened as above.
 * **The picture strip**, while there are ComfyUI pictures: × closes it. The [picture viewer](#the-picture-viewer) opens from the toolbar's 🎞️.
 * **The upper rule:** the session's name (a double-click renames it), **⤡** (a click folds or unfolds everything, like Ctrl+O), and 🎞️ (a click closes or opens the picture strip).
 * **[The input line](#the-input-line).** A dim ✕ at its right end clears the draft (*Clear button*), and a ☺ after it opens the emoji picker (*Emoji picker*).
@@ -93,7 +93,7 @@ Over an open pane, 📥, 📤, ⚡ and 📦 close it and open their own (or only
 * **During a reply** Enter queues the message. Esc stops the speech, then closes an open list, then cancels the reply; it never clears your draft.
 * **At the idle line** Esc clears the draft (↑ brings it back); Esc twice on an empty line opens `/rewind`.
 * **Voice:** with *STT input* on, the *STT push-to-talk key* records a message; with *STT wake* on, so does saying the wake phrase.
-* **Tool calls** show as `🛠️ read_file notes.md`, the result under them (`→ 4 lines`, ✗ on a failure). Long results fold once the run ends; Ctrl+O or `/expand` opens them. A running command's output streams under it (*Chat › Show command output*).
+* **Tool calls** show as `🛠️ read_file notes.md`, the result under them (`→ 4 lines`, ✗ on a failure). Long results fold once the run ends; Ctrl+O or `/expand` opens them. A running command's output streams under it (*Interface › Show command output*).
 * **Code blocks:** ⧉ on a block's label, or a right-click anywhere on the block, copies it.
 * **`/shell doctor`:** a click on a row's ⧉ or the path after it, or a right-click on the row, copies its full path (a tool's folder, ready for *Shell › Isolation folders*, or the outside write's folder), or an `icacls` line's command.
 * **`/comfy doctor`:** a click on ⧉ or the path after it copies a folder's path or the try's picture; a click on a dim note runs what it says (`/tools comfy`, `/comfy offered`).
@@ -121,6 +121,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 * **Mouse:** the row under the pointer is marked. A click highlights a row, a double-click applies it. The wheel over the list moves the highlight; elsewhere it scrolls the transcript. A click on the `▲▼` row pages.
 * **Keys with values:** a pick ending in `:` or `=` (`state:`, `to=`) adds no space, so its values list next.
 * **Options in any order** (`/services`, `/eventlog`, `/ad`, `/code audit`…): each is offered once; the list still opens at every blank with what's left.
+* **Turn one off** (`@`, `#`, `$`, `%`, `^`, `*`) on [`/settings` › Client › Mentions](SETTINGS.md#mentions), if it gets in the way.
 
 ## Panes
 
@@ -162,7 +163,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | A code audit's done pane | `p` fix via plan (with a finding open) · `g` more passes… · `k` keep the report · `d` discard it · Esc keeps |
 | `/find` | type to find (a paste or right-click adds a first line) · Enter or F3 older · Shift+Enter or Shift+F3 newer · PgUp/PgDn scroll · Ctrl+↑/↓ previous or next message · Esc, Ctrl+F or a double-click outside done |
 | Info panes (`/help`, `/usage`, `/about`…) | ↑/↓, PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find (Sessions filters) · Esc closes |
-| `/usage` › Context | ↑/↓ rows, then scroll · Space switches a group, a tool, an MCP server, a skill or *Common › Preserve thinking*; under Off, a group and its tools, again off · Enter opens or closes a group, the prompt, Skills, a loaded skill (what the history holds of it), History, Tool calls, Tool results, load_skill (by skill), Pictures or Off (on a row under one, that one) · Enter on a skill, another section, Tools or Thinking: its tab, the Tools tab, its page · Space on History compacts; on the 📌 pinned row, unpins · Space on Tool calls, Tool results, Pictures, a tool under them or a skill under load_skill prunes what the row counts in the older turns; on one picture, takes it out · Enter on a turn rewinds · `-` collapses all |
+| `/usage` › Context | ↑/↓ rows, then scroll · Space switches a group, a tool, an MCP server, a skill or *Common › Preserve thinking*; under Off, a group and its tools, again off · Enter opens or closes a group, the prompt, Skills, a loaded skill (what the history holds of it), History, Tool calls, Tool results, load_skill (by skill), Pictures or Off (on a row under one, that one) · Enter on a skill, another section, Tools or Thinking: its tab, the Tools tab, its page · Space on History compacts; on the 📌 pinned row, unpins · Space on Tool calls, Tool results, Pictures, a tool under them or a skill under load_skill prunes what the row counts in the older turns; on one picture, takes it out · Enter on a turn rewinds · Alt+- collapses all |
 | `/usage` › Sessions | ↑/↓ the sessions · Enter opens a session's page (restore, rename, export, purge) · Del, or Backspace with no filter typed, purges it, asking · type to filter, Esc clears it · Alt+H or 📁 here this folder's sessions alone |
 | `/usage` › System › Prompt, Project | Rendered as Markdown · Alt+P (Prompt) opens `persona.md` in your editor, asking first when the profile has none · Alt+R (Prompt) resets it to the default, asking first; shown while the profile has one |
 | `/usage` › Bench | ↑/↓ the grid's rows and the recent runs · Alt+R or ▷ run picks what `/bench` runs (every test, what is missing, a group or one test) and runs it · Enter or Space on a test under About the tests opens or closes what it checks · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
@@ -392,7 +393,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 * **Ctrl+Alt+X** twice within two seconds unloads the embedded model, canceling any reply, load or botchat on it. If it was in use, pick a server again (*Model › Server* is kept); another server stays ([LLM one local model](SETTINGS.md#llm)).
 * **F9 and F10** need no modifier; the picture viewer and thumbnail browser use them for their own keys.
 * **On a Mac**, Ctrl+] stands in for Ctrl+Alt+. (`/terminal`), Ctrl+D for Ctrl+M and Ctrl+Option+A for Ctrl+Alt+M (the originals work in the app's windows). Ctrl+Option chords need Option as Meta ([What differs](MAC.md#what-differs)).
-* **A chord that does nothing** may be another program's global hotkey: `/keycheck`, or `k` on `/help`'s Keys tab, lists what holds each one.
+* **A chord that does nothing**, a pane's Alt+ key too, may be another program's global hotkey: `/keycheck`, or Alt+K on `/help`'s Keys tab, shows which are held.
 
 ## Commands typed during a reply
 
@@ -806,7 +807,7 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 * **On a desktop** the message box takes the keyboard when the page opens, when you come to its window and when you click an empty spot; selected text stays selected.
 * **📎 Attach:** up to 4 pictures or PDFs go with your next message: 20 MB each, 60 MB in all, counting waiting messages'.
 * **Attachments are saved** in the profile's `images\pasted` folder, a picture's location data stripped. An iPhone's HEIC photo needs Windows' HEIF extension, or *Most Compatible* in its camera settings (Windows only; [MAC.md](MAC.md#what-works)).
-* **The dropdown** completes the `@ # $ % ^ *` mentions and, with *Web UI › Commands* on, the commands the page may run. `@` lists files only while *File tools* is on. *Web UI › Connection notes* adds a `%` or `*` connection's server and database.
+* **The dropdown** completes the `@ # $ % ^ *` mentions and, with *Web UI › Commands* on, the commands the page may run. `@` lists files only while *File tools* and *Mentions › @ files* are on. *Web UI › Connection notes* adds a `%` or `*` connection's server and database.
 * **Queued:** a message goes after the PC's queue. During a reply it waits (in Queued and in the [Queue panel](#the-pages-sheet), not in `/queue`) and goes when the reply ends. At most 20 wait, 48 KB each. Over the message box the first three show, then *+n more*.
 * **Under *Queue mode* `manual`** a message joins the PC's `/queue`, after the reply if one runs, until *Send now* in the Queue panel or `/queue send`. Commands and spoken messages still go at once.
 * **After a cancel** under *Queue cancel mode* `hold`, waiting messages are held under a **Resume** banner; a new message runs first.
@@ -815,8 +816,8 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 
 #### What the page shows
 
-* **The transcript** as the terminal shows it: your lines, the replies (Markdown), pictures, tool lines, notices, thinking (*Chat › Show thinking*), diffs and folded tool runs; not the panes you open at the PC.
-* **Folds** follow *Options › Edit diff max lines*, *Diff collapse count* and *Tool collapse count*; a tap opens one. The chevrons at the top right open or close every fold, as Ctrl+O does; ⤒ and ⤓ go to the top and bottom.
+* **The transcript** as the terminal shows it: your lines, the replies (Markdown), pictures, tool lines, notices, thinking (*Interface › Show thinking*), diffs and folded tool runs; not the panes you open at the PC.
+* **Folds** follow *Interface › Edit diff max lines*, *Diff collapse count* and *Tool collapse count*; a tap opens one. The chevrons at the top right open or close every fold, as Ctrl+O does; ⤒ and ⤓ go to the top and bottom.
 * It starts afresh when the screen does (`/clear`, a rewind, a resume, a theme change, a profile switch). A dropped connection keeps your place, an open picture and the folds you opened.
 * **The conversation's name** sits on the line above the message box, as at the terminal (*Sessions › Show name*); a narrow window shortens it, a tiny one hides it.
 * **The model and its reasoning level** (the terminal's disc and the word; a phone shows the disc alone) are under the profile's name. With *Web UI › Commands* on, a tap opens the `/model` or `/reasoning` picker, once a running reply has stopped; not during a Ralph loop, a code audit or a gap review.
@@ -843,7 +844,7 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 
 #### Pictures
 
-* **Every picture the chat holds** shows as a thumbnail, even with *Chat › Show thumbnails* `off`. The model's own `camera_capture` and `screen_capture` pictures show nowhere, as at the PC.
+* **Every picture the chat holds** shows as a thumbnail, even with *Interface › Show thumbnails* `off`. The model's own `camera_capture` and `screen_capture` pictures show nowhere, as at the PC.
 * **A tap** opens it full screen: swipe or ‹ › to step; *Open original* opens the file itself. On the newest picture it's live, replaced as new ones arrive.
 * **It follows the PC:** moving to a picture at the PC (strip, viewer or thumbnail browser) moves an open full view to it.
 * **🎞️** (while *ComfyUI › Picture strip* is on and there are pictures) opens a drawer of the strip, the PC's pick outlined; a tap there moves the PC's strip, viewer and thumbnail browser too.

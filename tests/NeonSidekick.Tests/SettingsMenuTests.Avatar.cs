@@ -14,7 +14,7 @@ public partial class SettingsMenuTests
     [Fact]
     public void TheAvatarRow_IsUnderMemoryMode_OnChat_ItsValueTheEmojiAndItsName_TheRobotByDefault()
     {
-        Assert.Equal(SettingsField.ModelAvatar, SettingsMenu.TabFields[(int)SettingsTab.Chat][8]);   // Avatars under Profile and Theme since 2026-12-04 (the user's asks); Profile, Working directory, Memory mode, Avatar from 2026-10-11
+        Assert.Equal(SettingsField.ModelAvatar, SettingsMenu.TabFields[(int)SettingsTab.Interface][8]);   // Avatars under Profile and Theme since 2026-12-04 (the user's asks); Profile, Working directory, Memory mode, Avatar from 2026-10-11
         Assert.Equal("Model avatar", SettingsMenu.FieldName(SettingsField.ModelAvatar));   // "Avatar" until 2026-10-12
         Assert.False(SettingsMenu.IsToggle(SettingsField.ModelAvatar));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.ModelAvatar));
@@ -29,7 +29,7 @@ public partial class SettingsMenuTests
     [Fact]
     public void TheUserAvatarRow_IsUnderModelAvatar_SpeakNoEvilByDefault()
     {
-        Assert.Equal(SettingsField.UserAvatar, SettingsMenu.TabFields[(int)SettingsTab.Chat][9]);   // right under Model avatar (2026-10-12, the user's ask)
+        Assert.Equal(SettingsField.UserAvatar, SettingsMenu.TabFields[(int)SettingsTab.Interface][9]);   // right under Model avatar (2026-10-12, the user's ask)
         Assert.Equal("User avatar", SettingsMenu.FieldName(SettingsField.UserAvatar));
         Assert.False(SettingsMenu.IsToggle(SettingsField.UserAvatar));
         Assert.Equal("🙊", new AppSettingsData().UserAvatar);   // 🙊 again since 2026-11-01 (🙊 from 2026-10-13, 🧿 from 2026-10-18; none until then)

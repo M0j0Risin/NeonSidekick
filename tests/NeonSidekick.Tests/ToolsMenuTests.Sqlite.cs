@@ -33,7 +33,7 @@ public partial class ToolsMenuTests
         Assert.Equal(ToolsText.MenuIndex(ToolsText.MySqlTabTitle) + 1, ToolsText.MenuIndex(ToolsText.SqliteTabTitle));   // menus on Database since 2026-10-09
         Assert.True(InGroup(ToolsText.SqliteTabTitle));
         Assert.Equal(
-            [SettingsField.SqliteTools, SettingsField.SqliteMode, SettingsField.SqliteStatementsAllowed, SettingsField.SqliteDatabasesOffered, SettingsField.SqliteSandboxFiles, SettingsField.SqlitePercentMention, SettingsField.SqliteQueryMaxRows, SettingsField.SqliteQueryTimeoutSeconds],
+            [SettingsField.SqliteTools, SettingsField.SqliteMode, SettingsField.SqliteStatementsAllowed, SettingsField.SqliteDatabasesOffered, SettingsField.SqliteSandboxFiles, SettingsField.SqliteQueryMaxRows, SettingsField.SqliteQueryTimeoutSeconds],
             TabFields(ToolsText.SqliteTabTitle));
         Assert.Equal("Opened 'shop' read-only: 3 tables and views.", SettingsMenu.SqliteWizardTestOk("shop", 3));
         Assert.Equal("none of 2", SettingsMenu.SqliteOfferedValue(null, new SqliteCatalog([new("a", new() { Path = "a.db" }, "x.json"), new("b", new() { Path = "b.db" }, "x.json")], [])));

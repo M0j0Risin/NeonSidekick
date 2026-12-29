@@ -102,7 +102,7 @@ public sealed class Assistant
 
     /// <summary>
     /// The sentence that takes <see cref="PlainTextRule"/>'s place while the transcript renders
-    /// Markdown (the setting <c>Chat › Show markdown</c> on, the pane on the screen, the turn not
+    /// Markdown (the setting <c>Interface › Show markdown</c> on, the pane on the screen, the turn not
     /// spoken; 2026-09-16): light Markdown the styled transcript shows well, no headings or tables
     /// unasked. A custom <c>operata.md</c> stands verbatim either way. Pinned.
     /// </summary>
@@ -953,7 +953,7 @@ public sealed class Assistant
     /// block (<see cref="Skills.SkillsPrompt.Section"/>) follows the memory section — null means off,
     /// an empty list on with none installed; it is dropped with <paramref name="tools"/> false, since
     /// nothing could load one. With <paramref name="markdown"/> true (the transcript styles the reply:
-    /// the setting <c>Chat › Show markdown</c> on, the pane on, the turn not spoken) the default rules
+    /// the setting <c>Interface › Show markdown</c> on, the pane on, the turn not spoken) the default rules
     /// open with <see cref="MarkdownRule"/> in place of <see cref="PlainTextRule"/>. With <paramref name="sessions"/>
     /// true (<c>session_manager</c> offered: the setting <c>Session tools</c> on) they close with <see cref="SessionRule"/>.
     /// Since 2026-09-19 a tool switched off by name on <c>/tools</c> leaves the rules that name it alone (a call

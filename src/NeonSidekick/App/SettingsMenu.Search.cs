@@ -1,3 +1,4 @@
+using NeonSidekick.Comfy;
 using NeonSidekick.Help;
 using NeonSidekick.Settings;
 using NeonSidekick.UI;
@@ -73,8 +74,56 @@ internal sealed partial class SettingsMenu
     /// <summary>The footer for <paramref name="field"/> as this profile has it: <see cref="FieldFooter(SettingsField)"/>, its last line noting a value that is not the default.</summary>
     internal MenuFooter FieldFooter(SettingsField field, AppSettingsData saved)
     {
-        var footer = WithReflectionProfile(field, saved, WithPlanWindow(field, saved, WithClaudeFound(field, (field == SettingsField.AdvisorList ? AdvisorListFooter(saved) : null) ?? FieldFooter(field))));
+        var footer = WithMentionNote(field, saved, WithReflectionProfile(field, saved, WithPlanWindow(field, saved, WithClaudeFound(field, (field == SettingsField.AdvisorList ? AdvisorListFooter(saved) : null) ?? FieldFooter(field)))));
         return IsChanged(field, saved, _settings.ProfileDirectory) ? footer with { Last = footer.Last + ChangedNote } : footer;
+    }
+
+    /// <summary>
+    /// <paramref name="footer"/> with why a mention's list is empty (<see cref="MentionNote"/>), for the Mentions tab's rows (2026-12-28): on the
+    /// family's own tab the switch was right above, here it isn't. The workflows are read from disk for <c>^</c> alone, as its count on <c>/tools</c> is.
+    /// </summary>
+    private MenuFooter WithMentionNote(SettingsField field, AppSettingsData saved, MenuFooter footer)
+    {
+        var effective = Effective?.Invoke() ?? saved;
+        return MentionNote(field, effective, () => ComfyWorkflowCatalog.Offered(InstalledComfyWorkflows(_settings.ProfileDirectory), effective.ComfyWorkflowsOffered).Count > 0) is { } note
+            ? footer with { Text = footer.Text + " " + note }
+            : footer;
+    }
+
+    /// <summary>
+    /// The sentence a mention's row adds while its list is empty because something else is off: the family's tools, <c>Model › Offer tools</c>,
+    /// ComfyUI's URL or workflows (<paramref name="workflowOffered"/>, asked last). Null when the list has its source, when the row itself is off (then it says so),
+    /// and for every other row. The conditions are the lists' own in <c>ChatScreen</c> (<c>HashChoices</c>, <c>DollarChoices</c>, <c>PercentChoices</c>, <c>CaretChoices</c>, <c>StarChoices</c>). Pinned.
+    /// </summary>
+    public static string? MentionNote(SettingsField field, AppSettingsData effective, Func<bool> workflowOffered)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        ArgumentNullException.ThrowIfNull(workflowOffered);
+        if (!IsToggle(field) || !IsOn(field, effective))
+        {
+            return null;
+        }
+
+        static string Off(SettingsField source, string what) => QualifiedName(source) + " is off, so " + what + ".";
+        const string connections = "% lists none of its connections";
+        const string databases = "% lists none of its databases";
+        return field switch
+        {
+            SettingsField.SkillHashMention when !effective.AgentSkills => Off(SettingsField.AgentSkills, "# lists nothing"),
+            SettingsField.SkillHashMention when !effective.LlmOfferTools => Off(SettingsField.LlmOfferTools, "# lists nothing"),
+            SettingsField.ToolsDollarMention when !effective.LlmOfferTools => Off(SettingsField.LlmOfferTools, "$ lists nothing"),
+            SettingsField.UncStarMention when !effective.UncTools => Off(SettingsField.UncTools, "* lists nothing"),
+            SettingsField.ComfyCaretMention when !effective.ComfyTools => Off(SettingsField.ComfyTools, "^ lists nothing"),
+            SettingsField.ComfyCaretMention when ComfyStudio.ServerOf(effective) is null => QualifiedName(SettingsField.ComfyUrl) + " isn't set, so ^ lists nothing.",
+            SettingsField.ComfyCaretMention when !workflowOffered() => "No ComfyUI workflow is offered, so ^ lists nothing.",
+            SettingsField.SqlPercentMention when !effective.SqlTools => Off(SettingsField.SqlTools, connections),
+            SettingsField.MySqlPercentMention when !effective.MySqlTools => Off(SettingsField.MySqlTools, connections),
+            SettingsField.PostgresPercentMention when !effective.PostgresTools => Off(SettingsField.PostgresTools, connections),
+            SettingsField.OraclePercentMention when !effective.OracleTools => Off(SettingsField.OracleTools, connections),
+            SettingsField.SqlitePercentMention when !effective.SqliteTools => Off(SettingsField.SqliteTools, databases),
+            SettingsField.DuckDbPercentMention when !effective.DuckDbTools => Off(SettingsField.DuckDbTools, databases),
+            _ => null,
+        };
     }
 
     /// <summary>

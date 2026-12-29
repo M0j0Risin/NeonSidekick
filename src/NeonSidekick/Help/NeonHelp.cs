@@ -369,7 +369,8 @@ internal static class NeonHelp
         || (words.Length >= 3 && tab.StartsWith(words, StringComparison.OrdinalIgnoreCase))
         || (string.Equals(tab, ToolsText.HomeAssistantTabTitle, StringComparison.Ordinal) && words is "home assistant")   // "homeassistant" is the title itself since 2026-10-10
         || (string.Equals(tab, SettingsMenu.SelfHostedTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "self-hosted" or "self hosted" or "selfhosted" or "http")   // Self-hosted until 2026-12-18, Http until 2026-12-04
-        || (string.Equals(tab, SettingsMenu.LlmTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "llm");   // LLM until 2026-12-12
+        || (string.Equals(tab, SettingsMenu.LlmTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "llm")   // LLM until 2026-12-12
+        || (string.Equals(tab, SettingsMenu.InterfaceTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "chat");   // Chat until 2026-12-28
 
     private static bool IsKeysWord(string q) => q.ToLowerInvariant() is "keys" or "key" or "keyboard" or "shortcuts" or "keyboard shortcuts" or "hotkeys" or "key bindings";
 
@@ -381,6 +382,12 @@ internal static class NeonHelp
     /// </summary>
     private static List<SettingsField> SettingsNamedExactly(string q)
     {
+        // As typed first (2026-12-28): "#-mention enabled" and "$-mention enabled" are one name once their signs are let go.
+        if (HelpLocation.Rows.Where(r => string.Equals(HelpLocation.OldName(r.Field), q.Trim(), StringComparison.OrdinalIgnoreCase)).Select(r => r.Field).ToList() is { Count: > 0 } asTyped)
+        {
+            return asTyped;
+        }
+
         string wanted = Squash(q);
         // A name a row wore before, word for word, is that row alone (2026-12-18): "LLM servers" is Saved servers, never Model › Server by its old "LLM " and the s let go.
         if (HelpLocation.Rows.Where(r => HelpLocation.OldName(r.Field) is { } worn && Squash(worn) == wanted).Select(r => r.Field).ToList() is { Count: > 0 } byOldName)
@@ -399,6 +406,7 @@ internal static class NeonHelp
         bool Is(string name) => Squash(name) == wanted || Squash(WithoutUnit(name)) == wanted || Singular(Squash(name)) == Singular(wanted);
         return HelpLocation.Rows.Where(r => (Is(r.Label) && !HelpLocation.IsPlainWord(r.Field)) || Is((r.Menu ?? r.Tab) + " " + r.Label)
             || (HelpLocation.OldName(r.Field) is { } old && (Is(old) || Is((r.Menu ?? r.Tab) + " " + old)))
+            || (HelpLocation.OldTab(r.Field) is { } was && (Is(was + " " + r.Label) || (HelpLocation.OldName(r.Field) is { } name && Is(was + " " + name))))   // "Chat show markdown", "Options show file diffs" (2026-12-28)
             || (string.Equals(r.Menu ?? r.Tab, SettingsMenu.LlmTabTitle, StringComparison.Ordinal) && (Is("LLM " + r.Label) || (HelpLocation.OldName(r.Field) is { } worn && Is("LLM " + worn))))).Select(r => r.Field).ToList();
     }
 

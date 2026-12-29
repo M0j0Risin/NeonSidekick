@@ -16,7 +16,7 @@ namespace NeonSidekick.App;
 /// Shell (2026-09-21), Web — are settings rows, three of them on <c>/settings</c> until that day (<see cref="SettingsMenu.ToolsTabFields"/>),
 /// edited through <see cref="SettingsMenu"/>'s own seams (<see cref="SettingsMenu.FieldsTab"/>,
 /// <see cref="SettingsMenu.EditAsync"/>) under this pane's strip, its pickers titled <c>Tools › …</c>
-/// (<see cref="SettingsMenu.Root"/>); a group's switch stays the first row of its tab, and a group
+/// (<see cref="SettingsMenu.Root"/>); Options went on 2026-12-28 (the user's pick), its rows on <c>/settings</c> › Client › Interface and Mentions; a group's switch stays the first row of its tab, and a group
 /// whose switch is off shows dim on the Offered tab with the switch named after its heading — the
 /// per-tool values still flip and save. Nothing here clears the conversation: every flip is read at the next turn
 /// (<see cref="ChatScreen.PrepareTurn"/>), so the pane opens mid-turn too and edits as <c>/settings</c> does there. The

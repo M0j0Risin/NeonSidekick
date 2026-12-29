@@ -5354,7 +5354,7 @@ public partial class ScreenPaneTests : IDisposable
         Assert.EndsWith(Rule(30) + "\n" + InputLine.PromptGlyph + "Type a message or /help fo…\n" + Rule(30) + "\n", Output);
     }
 
-    /// <summary><c>Chat › Input ghost</c> off (2026-12-14, the user's ask): the empty row stays clean, and on again the ghost is back at the next draw.</summary>
+    /// <summary><c>Interface › Input ghost</c> off (2026-12-14, the user's ask): the empty row stays clean, and on again the ghost is back at the next draw.</summary>
     [Fact]
     public void Placeholder_GhostShownOff_LeavesTheRowClean_AndOnBringsItBack()
     {

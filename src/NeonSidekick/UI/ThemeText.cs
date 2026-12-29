@@ -166,7 +166,7 @@ public static class ThemeText
     /// for a light one.
     /// </summary>
     public const string LightNeedsBackground =
-        "A light theme on the terminal's own page can be hard to read: turn on Themed background in /settings › Client › Chat, unless the terminal is light too.";
+        "A light theme on the terminal's own page can be hard to read: turn on Themed background in /settings › Client › Interface, unless the terminal is light too.";
 
     /// <summary>The note beside <see cref="EditWord"/> in <c>/theme</c>'s argument list.</summary>
     public const string EditNote = "edit a theme's colors";

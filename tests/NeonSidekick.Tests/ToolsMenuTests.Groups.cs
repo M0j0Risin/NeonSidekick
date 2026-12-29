@@ -28,7 +28,7 @@ public partial class ToolsMenuTests
         Assert.Equal(OperatingSystem.IsWindows() ? "         │ ↳ Camera · Screen · Monitors · Print " : "         │ ↳ Camera · Screen · Print ", SubStrip(ToolsText.DevicesTabTitle));   // Monitors later on 2026-10-23 (Windows only);   // the user's order since 2026-10-16; ComfyUI and YouTube on Integrations since 2026-10-10
         Assert.Equal("         │ ↳ File · Image · Video · UNC · Git ", SubStrip(ToolsText.FilesTabTitle));   // Video 2026-11-12; 2026-10-10; Image later that day; Obsidian to Apps on 2026-10-17
         Assert.Equal("         │ ↳ Docker · ComfyUI · YouTube · Obsidian · HuggingFace ", SubStrip(ToolsText.AppsTabTitle));   // HuggingFace 2026-12-05; EventLog 2026-10-15 until later that day (Admin); 2026-10-10; ClaudeCode first until later that day; HomeAssistant until 2026-10-11
-        Assert.Equal("         │ ↳ Shell · Web · Skills · Sessions · Ask · Help · Clock · Timers · Options ", SubStrip(ToolsText.CoreTabTitle));   // Skills since 2026-11-30; Sessions since 2026-11-21; Clock and Help since 2026-10-18; the user's order since 2026-10-16
+        Assert.Equal("         │ ↳ Shell · Web · Skills · Sessions · Ask · Help · Clock · Timers ", SubStrip(ToolsText.CoreTabTitle));   // Skills since 2026-11-30; Sessions since 2026-11-21; Clock and Help since 2026-10-18; the user's order since 2026-10-16
         Assert.Equal("         │ ↳ HomeAssistant · Shopping ", SubStrip(ToolsText.HomeTabTitle));   // Monitors here on 2026-10-23 until later that day (Devices); 2026-10-11 (the user's ask)
     }
 
@@ -226,7 +226,7 @@ public partial class ToolsMenuTests
 
     /// <summary>
     /// A menu whose switch is off is <see cref="MenuTab.Off"/> (2026-10-16, the user's ask: its title dim and italic on the strip), and a
-    /// group when every menu of it with a switch is; Core's Options has none and is never off, Shell is off under the policy <c>off</c>.
+    /// group when every menu of it with a switch is; Shell is off under the policy <c>off</c>.
     /// </summary>
     [Fact]
     public void AMenuWhoseSwitchIsOff_IsOff_AndAGroupWhenAllItsMenusAre()
@@ -261,7 +261,6 @@ public partial class ToolsMenuTests
         });
         page = PageOf();
         Assert.True(page.Tabs![core].Off);
-        Assert.False(Sub(page, core, ToolsText.OptionsTabTitle).Off);
         Assert.True(Sub(page, core, ToolsText.ShellTabTitle).Off);
 
         _settings.Update(d => d.ShellCommandPolicy = "nonsense");   // an unknown word reads off, as Resolve falls back to off
@@ -281,14 +280,14 @@ public partial class ToolsMenuTests
         pane.Dispose();
     }
 
-    /// <summary>Every <c>/tools</c> menu but Options has a switch the strip can read (2026-10-16): a new menu without one first fails here.</summary>
+    /// <summary>Every <c>/tools</c> menu has a switch the strip can read (2026-10-16): a new menu without one first fails here.</summary>
     [Fact]
-    public void EveryMenuButOptions_HasASwitch()
+    public void EveryMenu_HasASwitch()
     {
         var saved = new AppSettingsData();
         for (int m = 0; m < ToolsText.MenuTitles.Count; m++)
         {
-            Assert.True((ToolsText.MenuSwitchOn(m, saved) is null) == (ToolsText.MenuTitles[m] == ToolsText.OptionsTabTitle), ToolsText.MenuTitles[m]);
+            Assert.True(ToolsText.MenuSwitchOn(m, saved) is not null, ToolsText.MenuTitles[m]);   // Options, the one without, went 2026-12-28
         }
     }
 

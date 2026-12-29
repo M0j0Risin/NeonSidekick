@@ -65,7 +65,7 @@ public enum SlashCommand
     /// <summary><c>/memory</c>: list what is remembered, Enter offering edit, disable or forget; <c>/memory remember &lt;text&gt;</c> adds one (2026-11-20); <c>/memory read-write|read-only|off</c> sets Memory mode (<c>on|off</c> from 2026-10-03, the user's ask; <c>on</c> gone since 2026-11-20); <c>/memory forget</c> erases every one, after a confirmation (2026-09-22, the user's ask, twice: the wipe was <c>/forget</c>, its own command, until that morning, and <c>/memory copy &lt;profile&gt; [overwrite]</c> was <c>/memcopy</c> (2026-09-17) until later that day; both words are unknown commands now, and the copy itself went on 2026-10-13, <c>/profile push|pull memory</c> since).</summary>
     Memory,
 
-    /// <summary><c>/clear history</c> since 2026-12-14 (the user's ask; <c>/msgclear</c> until then, an unknown command now; <c>/cmdclear</c> from 2026-09-25, the user's ask, until 2026-10-10, the user's rename; the old word is an unknown command now): this profile's message history — the input line's Up/Down recall, stored in <c>sessions.db</c> under <c>Chat › Message history</c> — emptied, stored and in memory, after a confirmation. No argument.</summary>
+    /// <summary><c>/clear history</c> since 2026-12-14 (the user's ask; <c>/msgclear</c> until then, an unknown command now; <c>/cmdclear</c> from 2026-09-25, the user's ask, until 2026-10-10, the user's rename; the old word is an unknown command now): this profile's message history — the input line's Up/Down recall, stored in <c>sessions.db</c> under <c>Interface › Message history</c> — emptied, stored and in memory, after a confirmation. No argument.</summary>
     MsgClear,
 
     /// <summary>
@@ -499,7 +499,7 @@ public enum SlashCommand
 
     /// <summary>
     /// <c>/avatar user|model [&lt;emoji&gt;|&lt;words&gt;|clear]</c> (2026-10-10, the user's pick): an avatar — alone, the emoji picker
-    /// (<c>/settings</c> › Client › Chat's rows'); an emoji sets it, <c>clear</c> clears it, words open the picker searching for them.
+    /// (<c>/settings</c> › Client › Interface's rows'); an emoji sets it, <c>clear</c> clears it, words open the picker searching for them.
     /// <c>user</c> or <c>model</c> (2026-10-12, the user's ask) names whose: the user's (User avatar, their sent lines) or the model's. One of them
     /// must be there since 2026-12-28 (the user's ask); until then a bare line meant the model's.
     /// </summary>

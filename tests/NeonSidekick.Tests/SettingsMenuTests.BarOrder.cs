@@ -222,7 +222,7 @@ public partial class SettingsMenuTests
             [SettingsField.ShowHeader, SettingsField.ShowWorkingDirectory, SettingsField.MenuMaxHeight, SettingsField.HintsBar, SettingsField.StatusBarItems, SettingsField.ToolbarItems, SettingsField.ShowPerformanceBar, SettingsField.ShowHomeBar, SettingsField.BarOrder],
             fields);
         Assert.Equal(fields.IndexOf(SettingsField.MenuMaxHeight) + 1, fields.IndexOf(SettingsField.HintsBar));   // Menus, then Bars (2026-12-05)
-        var chat = SettingsMenu.TabFields[(int)SettingsTab.Chat].ToList();
+        var chat = SettingsMenu.TabFields[(int)SettingsTab.Interface].ToList();
         Assert.Equal(SettingsField.CheckForUpdatesAtStart, chat[^1]);   // Updates last (2026-12-04; the draft editor under it until it went to /tools)
         Assert.DoesNotContain(chat, fields.Contains);
 

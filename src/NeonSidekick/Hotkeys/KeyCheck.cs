@@ -20,25 +20,45 @@ public sealed record KeyCheckReport(IReadOnlyList<KeyCheckRow> Rows, int Held, b
 /// A row that names two keys (<c>Ctrl+Left / Right</c>, a Mac's <c>Ctrl+V / Alt+V</c>, Windows' <c>Ctrl+Backspace / Delete</c>) is
 /// two chords since 2026-10-11 (the Mac's check found Mission Control on Ctrl+Left/Right, which the label had kept out until then):
 /// a later part that is a chord of its own stands as it is, a bare key takes the first part's modifiers.
+/// After them the panes' Alt+ keys (<see cref="PaneAltKeys"/>, 2026-12-28, the user's ask).
 /// </summary>
 public static class KeyCheck
 {
-    /// <summary>The chords among <paramref name="rows"/>, in their order; <paramref name="pushToTalk"/>'s row as a bare key when given.</summary>
+    /// <summary>What stands between a chord's meanings: the Keys tab's own separator. Pinned.</summary>
+    public const string MeaningSeparator = " · ";
+
+    /// <summary>
+    /// The chords among <paramref name="rows"/>, in their order; <paramref name="pushToTalk"/>'s row as a bare key when given. A chord is
+    /// listed once (2026-12-28): a second row naming it adds its meaning to the first (Alt+V pastes on the line and is a pane's button).
+    /// </summary>
     public static IReadOnlyList<(string Label, string Meaning, KeyChord Chord)> Chords(IEnumerable<(string Key, string Meaning)> rows, ConsoleKey? pushToTalk)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        var chords = new List<(string, string, KeyChord)>();
+        var chords = new List<(string Label, string Meaning, KeyChord Chord)>();
+        void Add(string label, string meaning, KeyChord chord)
+        {
+            int at = chords.FindIndex(c => c.Chord == chord);
+            if (at < 0)
+            {
+                chords.Add((label, meaning, chord));
+            }
+            else
+            {
+                chords[at] = chords[at] with { Meaning = chords[at].Meaning + MeaningSeparator + meaning };
+            }
+        }
+
         foreach (var (label, meaning) in rows)
         {
             if (pushToTalk is { } key && string.Equals(label, key.ToString(), StringComparison.Ordinal))
             {
-                chords.Add((label, meaning, new KeyChord(false, false, false, key)));
+                Add(label, meaning, new KeyChord(false, false, false, key));
                 continue;
             }
 
             foreach (var (part, chord) in Parts(label))
             {
-                chords.Add((part, meaning, chord));
+                Add(part, meaning, chord);
             }
         }
 

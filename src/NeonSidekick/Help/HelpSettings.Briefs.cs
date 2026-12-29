@@ -16,7 +16,7 @@ public static partial class HelpSettings
     /// <summary>The row's short text as written here, every system's but where <see cref="HelpMac.Briefs"/> has a Mac text. In the menus' order.</summary>
     internal static string BriefAsWritten(SettingsField field) => field switch
     {
-        // /settings › Client › Chat
+        // /settings › Client › Interface
         SettingsField.Profile => "Switches to another profile for this run, or adds one from the top row. Each profile has its own settings, persona, memory, skills and sessions.",
         SettingsField.WorkingDirectory => "The folder the file and git tools work in. Empty uses the profile's own files folder. Enter opens a folder picker.",
         SettingsField.MemoryMode => "The model's long-term memory. read-write: it saves and recalls. read-only: it recalls only. off: none. Your /memory remember saves in every mode.",
@@ -44,7 +44,26 @@ public static partial class HelpSettings
         SettingsField.TranscriptThumbnails => "Thumbnails in the transcript of pictures you send, fetch, make or draw, from tiny (32×8 cells) to fullsize; off shows none. /view and the 📹 camera chip show theirs either way.",
         SettingsField.ReplyFooter => "Adds a dim line under each reply with its time, tokens, speed, tool calls and model.",
         SettingsField.WebFooter => "Adds a dim 📚 line under a reply listing the pages and files it read and its searches.",
+        SettingsField.ToolCollapseCount => "A run of more tool calls than this folds under one summary line (0–100; 0 = never fold).",
+        SettingsField.CodeCollapseCount => "A code block longer than this many lines folds to its label once complete (0–100; 0 = never fold). Needs Interface › Show markdown.",
+        SettingsField.ShowFileDiffs => "Shows a colored diff under each file edit. The model's result is the same either way.",
+        SettingsField.DiffMaxLines => "The most rows of an edit's diff shown (0–500; 0 = the summary line alone).",
+        SettingsField.DiffCollapseCount => "An edit's diff of more rows than this folds once its tool run ends (0–500; 0 = never fold).",
         SettingsField.CheckForUpdatesAtStart => "Checks GitHub for a new version at each launch and shows a notice when one is out. It sends no user data. Off, /update still works by hand.",
+
+        // /settings › Client › Mentions (2026-12-28)
+        SettingsField.FileAtMention => "Typing @ and part of a name on the input line lists the working directory's files; a pick writes @path. Off, paths after a command still complete. The Web UI's list also needs File tools.",
+        SettingsField.FileMentionFolderMode => "Picking a folder from the @ list, or from a command's paths (such as /read): remain keeps the list open inside it; apply writes the folder and closes.",
+        SettingsField.SkillHashMention => "Typing # and part of a name on the input line lists the loaded skills; a pick writes #name.",
+        SettingsField.ToolsDollarMention => "Typing $ and part of a name on the input line lists the tools the next turn offers; a pick writes $name.",
+        SettingsField.ComfyCaretMention => "Typing ^ and part of a name on the input line lists the offered workflows; a pick writes ^name to use that workflow.",
+        SettingsField.UncStarMention => "Typing an asterisk and part of a name on the input line lists the offered shares; a pick writes the share as a mention.",
+        SettingsField.SqlPercentMention => "Typing % and part of a name on the input line lists the SQL Server connections; a pick writes %name.",
+        SettingsField.MySqlPercentMention => "Typing % and part of a name also lists the MySQL connections; a pick writes %name.",
+        SettingsField.PostgresPercentMention => "Typing % and part of a name also lists the PostgreSQL connections; a pick writes %name.",
+        SettingsField.OraclePercentMention => "Typing % and part of a name also lists the Oracle connections; a pick writes %name.",
+        SettingsField.SqlitePercentMention => "Typing % and part of a name also lists the SQLite databases; a pick writes %name.",
+        SettingsField.DuckDbPercentMention => "Typing % and part of a name also lists the DuckDB databases; a pick writes %name.",
 
         // /settings › Client › Sessions
         SettingsField.SessionLogging => "Saves every finished turn, except a private conversation's, so /sessions can list, search and restore it.",
@@ -284,14 +303,6 @@ public static partial class HelpSettings
         SettingsField.AskMaxChoices => "The most options one question may offer (2–15).",
         SettingsField.HelpTools => "Gives the model neon_help, the app's own manual, to answer questions about the app.",
 
-        // /tools › Core › Options
-        SettingsField.ToolsDollarMention => "Typing $ and part of a name on the input line lists the tools the next turn offers; a pick writes $name.",
-        SettingsField.ToolCollapseCount => "A run of more tool calls than this folds under one summary line (0–100; 0 = never fold).",
-        SettingsField.CodeCollapseCount => "A code block longer than this many lines folds to its label once complete (0–100; 0 = never fold). Needs Chat › Show markdown.",
-        SettingsField.ShowFileDiffs => "Shows a colored diff under each file edit. The model's result is the same either way.",
-        SettingsField.DiffMaxLines => "The most rows of an edit's diff shown (0–500; 0 = the summary line alone).",
-        SettingsField.DiffCollapseCount => "An edit's diff of more rows than this folds once its tool run ends (0–500; 0 = never fold).",
-
         // /tools › Files › File
         SettingsField.FileTools => "Gives the model the file tools (read, write, patch, search, move, zip, PDF and Office files…). They reach only files under the working directory.",
         SettingsField.FileDeletesToRecycleBin => "Sends what the app deletes to the Recycle bin, where it can be restored, except on shares and removable drives. Off, they delete directly. A shell command's own deletes never follow it.",
@@ -301,7 +312,6 @@ public static partial class HelpSettings
         SettingsField.FileCheckpointLargestFileMegabytes => "The largest file a checkpoint copies (1–2,048 MB). A bigger file is still changed, but can't be undone.",
         SettingsField.FileTreeMaxLength => "The most entries expand all opens in /tree and /vault, and the text tree prints (1–10,000).",
         SettingsField.FileTreeShowSizes => "/tree and /vault show each file's size.",
-        SettingsField.FileMentionFolderMode => "Picking a folder from the @ list: remain keeps the list open inside it; apply writes @folder/ and closes.",
         SettingsField.FileBrowserMode => "Hidden files in the folder browsers and /tree: hide-hidden leaves out hidden and system entries and dot-folders; show-hidden lists them.",
         SettingsField.FileViewImageMaxPerCall => "The most pictures one view_image call loads, and pages one read_pdf call draws (1–100).",
         SettingsField.FileSearchMaxResults => "The most rows one search_files or unc_search call returns, whatever it asks for (1–5,000).",
@@ -324,7 +334,6 @@ public static partial class HelpSettings
         SettingsField.UncTools => "Gives the model the share tools (list, search, read, fetch) over the shares in unc.json.",
         SettingsField.UncWrites => "The master switch for changes on shares. On, a readwrite share also gets the write, move, copy and delete tools. Changes there are permanent.",
         SettingsField.UncSharesOffered => "Your shares from both unc.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
-        SettingsField.UncStarMention => "Typing an asterisk and part of a name on the input line lists the offered shares; a pick writes the share as a mention.",
 
         // /tools › Files › Git
         SettingsField.GitLibTools => "Gives the model the git tools (status, log, diff, blame, commit, stash…) for the working directory's repository, run inside the app with no git program. Leave off to allow the shell to manage git.",
@@ -343,7 +352,6 @@ public static partial class HelpSettings
         SettingsField.ComfyUrl => "The ComfyUI server's address, often another machine on your network (http://gpu-box:8188).",
         SettingsField.ComfyWorkflowsOffered => "Your installed workflows: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
         SettingsField.ComfyTest => "Checks the saved URL by asking the server for its version.",
-        SettingsField.ComfyCaretMention => "Typing ^ and part of a name on the input line lists the offered workflows; a pick writes ^name to use that workflow.",
         SettingsField.ComfyTimeoutSeconds => "The time the tool waits for one picture, queue included (10–3,600 s). The job may still finish in ComfyUI.",
         SettingsField.ComfyMaxPicturesPerCall => "The most pictures one generate_image call or /comfy imagine --count makes (1–16).",
         SettingsField.ComfyReinforceNegatives => "When the model writes the prompt, adds a few tags to the negative prompt where the image model tends to drift.",
@@ -402,7 +410,6 @@ public static partial class HelpSettings
         SettingsField.SqlMode => "read-only: the SQL tools only read. read-write: sql_execute is offered too, on readwrite connections; each change asks you first and is committed as it runs.",
         SettingsField.SqlStatementsAllowed => "Under SQL mode read-write, the kinds of statement sql_execute may run (changing data, deleting, creating, dropping…). With none ticked, it isn't offered.",
         SettingsField.SqlConnectionsOffered => "Your connections from both sql.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
-        SettingsField.SqlPercentMention => "Typing % and part of a name on the input line lists the database connections; a pick writes %name.",
         SettingsField.SqlQueryMaxRows => "The rows sql_query returns unless the call asks otherwise (1–100,000).",
         SettingsField.SqlQueryTimeoutSeconds => "The longest one SQL tool's batch may run on the server (1–600 s).",
         SettingsField.QueryResultMaxChars => "The most characters of table a database query result carries, every family (1,000–1,000,000). Rows past it are left off.",
@@ -412,7 +419,6 @@ public static partial class HelpSettings
         SettingsField.MySqlMode => "read-only: the MySQL tools only read. read-write: mysql_execute is offered too, on readwrite connections; each change asks you first and is committed as it runs.",
         SettingsField.MySqlStatementsAllowed => "Under MySQL mode read-write, the kinds of statement mysql_execute may run (changing data, deleting, creating, dropping…). With none ticked, it isn't offered.",
         SettingsField.MySqlConnectionsOffered => "Your connections from both mysql.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
-        SettingsField.MySqlPercentMention => "Typing % and part of a name also lists the MySQL connections; a pick writes %name.",
         SettingsField.MySqlQueryMaxRows => "The rows mysql_query returns unless the call asks otherwise (1–100,000).",
         SettingsField.MySqlQueryTimeoutSeconds => "The longest one MySQL statement may run (1–600 s).",
 
@@ -421,7 +427,6 @@ public static partial class HelpSettings
         SettingsField.PostgresMode => "read-only: the PostgreSQL tools only read. read-write: postgres_execute is offered too, on readwrite connections; each change asks you first and is committed as it runs.",
         SettingsField.PostgresStatementsAllowed => "Under PostgreSQL mode read-write, the kinds of statement postgres_execute may run (changing data, deleting, creating, dropping…). With none ticked, it isn't offered.",
         SettingsField.PostgresConnectionsOffered => "Your connections from both postgres.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
-        SettingsField.PostgresPercentMention => "Typing % and part of a name also lists the PostgreSQL connections; a pick writes %name.",
         SettingsField.PostgresQueryMaxRows => "The rows postgres_query returns unless the call asks otherwise (1–100,000).",
         SettingsField.PostgresQueryTimeoutSeconds => "The longest one PostgreSQL statement may run on the server (1–600 s).",
 
@@ -430,7 +435,6 @@ public static partial class HelpSettings
         SettingsField.OracleMode => "read-only: the Oracle tools only read. read-write: oracle_execute is offered too, on readwrite connections; each change asks you first and is committed as it runs.",
         SettingsField.OracleStatementsAllowed => "Under Oracle mode read-write, the kinds of statement oracle_execute may run (changing data, deleting, creating, dropping…). With none ticked, it isn't offered.",
         SettingsField.OracleConnectionsOffered => "Your connections from both oracle.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
-        SettingsField.OraclePercentMention => "Typing % and part of a name also lists the Oracle connections; a pick writes %name.",
         SettingsField.OracleQueryMaxRows => "The rows oracle_query returns unless the call asks otherwise (1–100,000).",
         SettingsField.OracleQueryTimeoutSeconds => "The longest one Oracle statement may run on the server (1–600 s).",
 
@@ -440,7 +444,6 @@ public static partial class HelpSettings
         SettingsField.SqliteStatementsAllowed => "Under SQLite mode read-write, the kinds of statement sqlite_execute may run (changing data, deleting, creating, dropping…). With none ticked, it isn't offered.",
         SettingsField.SqliteDatabasesOffered => "Your databases from both sqlite.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
         SettingsField.SqliteSandboxFiles => "Lets the model also open any SQLite file inside the working directory by its path.",
-        SettingsField.SqlitePercentMention => "Typing % and part of a name also lists the SQLite databases; a pick writes %name.",
         SettingsField.SqliteQueryMaxRows => "The rows sqlite_query returns unless the call asks otherwise (1–100,000).",
         SettingsField.SqliteQueryTimeoutSeconds => "The longest one SQLite statement may run before it is interrupted (1–600 s).",
 
@@ -450,7 +453,6 @@ public static partial class HelpSettings
         SettingsField.DuckDbStatementsAllowed => "Under DuckDB mode read-write, the kinds of statement duckdb_execute may run (changing data, deleting, creating, dropping…). With none ticked, it isn't offered.",
         SettingsField.DuckDbDatabasesOffered => "Your databases from both duckdb.json files: Space offers one to the model, Enter edits, tests, renames, moves or deletes it.",
         SettingsField.DuckDbSandboxFiles => "Lets the model also open any DuckDB file inside the working directory by its path, and query its CSV, Parquet and JSON files.",
-        SettingsField.DuckDbPercentMention => "Typing % and part of a name also lists the DuckDB databases; a pick writes %name.",
         SettingsField.DuckDbQueryMaxRows => "The rows duckdb_query returns unless the call asks otherwise (1–100,000).",
         SettingsField.DuckDbQueryTimeoutSeconds => "The longest one DuckDB statement may run before it is interrupted (1–600 s).",
 
@@ -501,7 +503,6 @@ public static partial class HelpSettings
         SettingsField.ProjectSkills => "Reads a repo's own skills once you trust its folder.",
         SettingsField.ProjectFile => "Reads NEON.md (else AGENTS.md, else CLAUDE.md) from the working directory into the prompt as project notes, whatever Agent skills says.",
         SettingsField.SkillCompactMode => "protected keeps a loaded skill's instructions through a prune; unprotected prunes them like any tool result.",
-        SettingsField.SkillHashMention => "Typing # and part of a name on the input line lists the loaded skills; a pick writes #name.",
 
         // /skills › Reflection
         SettingsField.ReflectionAutoLearn => "Lets the app learn from your work: after enough tool calls, or a tool error the model recovered from, a background reflection writes or improves a skill. Off, /learn still does it when you ask.",

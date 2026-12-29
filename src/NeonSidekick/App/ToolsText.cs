@@ -162,8 +162,6 @@ public static class ToolsText
     /// <summary><c>/tools</c> given a word that is no group. Pinned.</summary>
     public static readonly string SwitchUsageError = "/tools takes one of " + string.Join(", ", SwitchWordsHere) + ", or nothing for the pane.";   // this system's words since 2026-10-22
 
-    /// <summary>The last tab (second from later on 2026-09-19, the user's ask, until 2026-09-22, the user's ask again): the pane's own settings — the <c>$</c>-mention switch and the two folds — in the <c>/skills</c> Options tab's shape (<see cref="SettingsMenu.ToolsTabFields"/>' last list).</summary>
-    public const string OptionsTabTitle = "Options";
     public const string AskTabTitle = "Ask";
     /// <summary>The file tools' Offered heading and, since 2026-10-10 (the user's pick), the tab holding the File, UNC and GitLib menus (Image after File since later that day; Obsidian too until 2026-10-17, Apps' since); their tab until then.</summary>
     public const string FilesTabTitle = "Files";
@@ -313,7 +311,7 @@ public static class ToolsText
     /// The settings menus in <see cref="SettingsMenu.ToolsTabFields"/>' order, each list's title (2026-10-09): every one was a tab of its own
     /// until then, and the constants above stay its name — the Offered tab's group heading and <c>/usage</c>' group too. Pinned.
     /// </summary>
-    public static readonly IReadOnlyList<string> MenuTitles = [AskTabTitle, WebTabTitle, ShellTabTitle, FileMenuTitle, ImageMenuTitle, UncTabTitle, PrintTabTitle, CameraTabTitle, ScreenTabTitle, ObsidianTabTitle, SqlTabTitle, MySqlTabTitle, SqliteTabTitle, PostgresTabTitle, OracleTabTitle, DockerTabTitle, HomeAssistantTabTitle, ComfyTabTitle, YouTubeTabTitle, GitTabTitle, OptionsTabTitle, ShoppingMenuTitle, EventLogTabTitle, TimersMenuTitle, NetworkMenuTitle, ServicesMenuTitle, TasksMenuTitle, DirectoryMenuTitle, ClockMenuTitle, HelpMenuTitle, MonitorsMenuTitle, DuckDbTabTitle, VideoMenuTitle, SessionsMenuTitle, SkillsMenuTitle, HuggingFaceTabTitle];
+    public static readonly IReadOnlyList<string> MenuTitles = [AskTabTitle, WebTabTitle, ShellTabTitle, FileMenuTitle, ImageMenuTitle, UncTabTitle, PrintTabTitle, CameraTabTitle, ScreenTabTitle, ObsidianTabTitle, SqlTabTitle, MySqlTabTitle, SqliteTabTitle, PostgresTabTitle, OracleTabTitle, DockerTabTitle, HomeAssistantTabTitle, ComfyTabTitle, YouTubeTabTitle, GitTabTitle, ShoppingMenuTitle, EventLogTabTitle, TimersMenuTitle, NetworkMenuTitle, ServicesMenuTitle, TasksMenuTitle, DirectoryMenuTitle, ClockMenuTitle, HelpMenuTitle, MonitorsMenuTitle, DuckDbTabTitle, VideoMenuTitle, SessionsMenuTitle, SkillsMenuTitle, HuggingFaceTabTitle];
 
     /// <summary>
     /// The Skills menu on <c>/tools</c> › Core (2026-11-30, the user's pick: who writes skills, all here): Agent skills and Skill editor under one heading
@@ -355,7 +353,8 @@ public static class ToolsText
     /// 2026-10-23 (the monitors plan) Home is HomeAssistant, Shopping, Monitors (Monitors Windows only); later that day (the user's ask)
     /// Monitors is on Devices between Screen and Print (Camera, Screen, Monitors, Print), Home back to HomeAssistant, Shopping. Since
     /// 2026-11-21 (the user's ask) Core is Web, Shell, Clock, Timers, Sessions, Ask, Help, Options; since 2026-11-30 (the user's pick) Web, Shell, Clock,
-    /// Timers, Skills, Sessions, Ask, Help, Options; since 2026-12-13 (the user's order) Shell, Web, Skills, Sessions, Ask, Help, Clock, Timers, Options.</summary>
+    /// Timers, Skills, Sessions, Ask, Help, Options; since 2026-12-13 (the user's order) Shell, Web, Skills, Sessions, Ask, Help, Clock, Timers, Options; without Options since 2026-12-28 (the user's pick: its rows are
+    /// <c>/settings</c> › Client's, on Interface and Mentions).</summary>
     public static readonly IReadOnlyList<string> TabTitles = [OfferedTabTitle, CoreTabTitle, FilesTabTitle, AppsTabTitle, AdminTabTitle, DatabaseTabTitle, DevicesTabTitle, HomeTabTitle];
 
     /// <summary>
@@ -363,7 +362,7 @@ public static class ToolsText
     /// one for a plain tab, its rows the tab's; more for a group tab — <see cref="CoreTabTitle"/> (later on 2026-10-10), <see cref="FilesTabTitle"/>, <see cref="AppsTabTitle"/> (2026-10-10),
     /// <see cref="DatabaseTabTitle"/>, <see cref="DevicesTabTitle"/> and <see cref="HomeTabTitle"/> (2026-10-11) — whose menus are sub-tabs on a second strip (<see cref="ToolsMenu"/>). Pinned.
     /// </summary>
-    public static readonly IReadOnlyList<IReadOnlyList<int>> TabMenus = [[2, 1, 34, 33, 0, 29, 28, 23, 20], [3, 4, 32, 5, 19], [15, 17, 18, 9, 35], [24, 22, 25, 26, 27], [10, 11, 13, 14, 12, 31], [7, 8, 30, 6], [16, 21]];
+    public static readonly IReadOnlyList<IReadOnlyList<int>> TabMenus = [[2, 1, 33, 32, 0, 28, 27, 22], [3, 4, 31, 5, 19], [15, 17, 18, 9, 34], [23, 21, 24, 25, 26], [10, 11, 13, 14, 12, 30], [7, 8, 29, 6], [16, 20]];
 
     /// <summary>
     /// The menus whose family only Windows has (2026-10-22, the user's ask): Services and Tasks — a Mac has no Service Control Manager or
@@ -423,18 +422,12 @@ public static class ToolsText
     /// ask: the strip draws a menu whose switch is off dim and italic, <see cref="MenuTab.Off"/>, so one sees what is off without opening
     /// each): its first row (<see cref="SettingsMenu.ToolsTabFields"/>) when that is a switch, read as the row draws it; Shell's
     /// <c>Shell policy</c> on unless <c>off</c> (<see cref="Shell.CommandPolicy.TryParse"/>, not <c>Resolve</c>, so drawing logs no
-    /// warning; an unknown word reads off, as <c>Resolve</c> falls back to it); null for Options (<see cref="SettingsField.ToolsDollarMention"/>
-    /// is a mention's switch, not a group's) and any menu without one. Only the menu's own switch counts: not <c>Model › Offer tools</c>, not a
+    /// warning; an unknown word reads off, as <c>Resolve</c> falls back to it); null for a menu without one (none since Options went, 2026-12-28). Only the menu's own switch counts: not <c>Model › Offer tools</c>, not a
     /// tool turned off on Offered, not "needs Windows". Pure.
     /// </summary>
     public static bool? MenuSwitchOn(int menu, AppSettingsData saved)
     {
         ArgumentNullException.ThrowIfNull(saved);
-        if (MenuTitles[menu] == OptionsTabTitle)
-        {
-            return null;
-        }
-
         return SwitchOn(SettingsMenu.ToolsTabFields[menu][0], saved);
     }
 

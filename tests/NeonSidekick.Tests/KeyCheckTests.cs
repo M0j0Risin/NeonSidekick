@@ -127,6 +127,64 @@ public class KeyCheckTests
         }
     }
 
+    /// <summary>
+    /// The panes' Alt+ keys (2026-12-28, the user's ask): every row Alt and a key, none twice; 23 letters, <c>Alt+-</c> and, off a Mac, the six
+    /// named keys. No filtering pane has a button on J, Q or Z.
+    /// </summary>
+    [Theory]
+    [InlineData(false, 30)]
+    [InlineData(true, 24)]
+    public void PaneAltKeys_AreAltChords_EachOnce(bool mac, int count)
+    {
+        var rows = PaneAltKeys.Rows(mac);
+        var chords = KeyCheck.Chords(rows, null);
+
+        Assert.Equal(count, chords.Count);
+        Assert.All(chords, c => Assert.True(c.Chord is { Alt: true, Ctrl: false, Shift: false }, c.Label));
+        Assert.Equal(count, chords.Select(c => c.Chord).Distinct().Count());
+        Assert.DoesNotContain(chords, c => c.Meaning.Contains(") (", StringComparison.Ordinal));
+        Assert.Equal("ABCDEFGHIKLMNOPRSTUVWXY", string.Concat(chords.Where(c => c.Chord.Key is >= ConsoleKey.A and <= ConsoleKey.Z).Select(c => c.Chord.Key)));
+        Assert.Contains(chords, c => c.Label == "Alt+-" && c.Chord.Key == ConsoleKey.OemMinus);
+        Assert.Equal(!mac, chords.Any(c => c.Chord.Key is ConsoleKey.UpArrow or ConsoleKey.LeftArrow or ConsoleKey.Home));
+        Assert.Equal("refresh (/docker, /eventlog, /services, /tasks, /hf)", chords.Single(c => c.Label == "Alt+R").Meaning.Split(KeyCheck.MeaningSeparator)[0]);
+    }
+
+    /// <summary>Alt+V is a row of the Keys tab and a pane's button (2026-12-28): one chord with both meanings, in the Keys tab's place; the rest follow that tab's.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CheckedKeys_TheKeysTabsRowsThenThePanes_AltVOnce(bool mac)
+    {
+        var tab = KeyCheck.Chords(ChatScreen.KeyRows(false, ConsoleKey.F4, false, "", mac).Select(r => r.Pair), null);
+        var all = KeyCheck.Chords(ChatScreen.CheckedKeys(false, ConsoleKey.F4, false, "", mac), null);
+
+        Assert.Equal(tab.Select(c => c.Label), all.Take(tab.Count).Select(c => c.Label));
+        Assert.Equal((mac ? 23 : 29) + tab.Count, all.Count);
+        Assert.All(all.Skip(tab.Count), c => Assert.StartsWith("Alt+", c.Label, StringComparison.Ordinal));
+        string both = Assert.Single(all, c => c.Label == "Alt+V").Meaning;
+        Assert.StartsWith(tab.Single(c => c.Label == "Alt+V").Meaning + KeyCheck.MeaningSeparator, both, StringComparison.Ordinal);
+        Assert.Contains("view (/favorites, /view)", both);
+    }
+
+    /// <summary>Every Alt+letter INTERFACE.md names is asked about (2026-12-28): the Browser window's own Alt+D line and Alt+F4 aside. One way: Alt+Y isn't in the docs.</summary>
+    [Fact]
+    public void TheDocsAltLetters_AreAllInTheTable()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "NeonSidekick.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        string docs = File.ReadAllText(Path.Combine(dir.FullName, "docs", "INTERFACE.md"));
+        var named = System.Text.RegularExpressions.Regex.Matches(docs, @"(?<!Ctrl\+)Alt\+([A-Z])(?![0-9A-Za-z])").Select(m => m.Groups[1].Value).Distinct().ToList();
+        var asked = PaneAltKeys.Rows(mac: false).Select(r => r.Key).ToHashSet();
+
+        Assert.True(named.Count > 15);
+        Assert.All(named, letter => Assert.Contains("Alt+" + letter, asked));
+    }
+
     [Fact]
     public void Run_TheHeldOnesFirst_ThenTheRestInOrder_AndTheCount()
     {

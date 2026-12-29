@@ -9,7 +9,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 
 - [Panes](#panes)
 - [App settings (`/settings`)](#app-settings-settings):
-  - [Client](#client): [Chat](#chat), [Model](#model), [Sessions](#sessions), [Web UI](#web-ui), [TTS](#tts), [STT](#stt), [Layout](#layout)
+  - [Client](#client): [Interface](#interface), [Model](#model), [Sessions](#sessions), [Web UI](#web-ui), [TTS](#tts), [STT](#stt), [Layout](#layout), [Mentions](#mentions)
   - [Local](#local): [Embedded](#embedded), [Endpoints](#endpoints), [Docker](#docker), [Common](#common)
   - [Frontier](#frontier): [Anthropic](#anthropic), [OpenAI](#openai), [Gemini](#gemini), [OpenRouter](#openrouter)
   - [Agents](#agents): [Advisors](#advisors), [Plans](#plans), [Botchat](#botchat)
@@ -21,7 +21,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 
 ## Panes
 
-* `/settings`: the app, the LLM, voice, and the header, the menus and the bars (Client), the servers you run (Local), the hosted APIs and Claude (Frontier), advisors, and the gap review, code audit and Ralph loop (Agents).
+* `/settings`: the app, the LLM, voice, the header, the menus, the bars and the mentions (Client), the servers you run (Local), the hosted APIs and Claude (Frontier), advisors, and the gap review, code audit and Ralph loop (Agents).
 * `/skills`: agent skills and self-reflection. `/tools`: the model's tools, by the tabs below. `/mcp`: external MCP servers. `/commands`: your custom commands.
 * `/usage`: LLM usage statistics (tok/s, time to first token…), what fills the context, and a read-only view of what the model is sent; no settings.
 
@@ -29,7 +29,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 
 ### Client
 
-#### Chat
+#### Interface
 
 | Setting | What it does | Default |
 |---|---|---|
@@ -60,7 +60,14 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Show thumbnails | `off`, or the thumbnails' size in columns × rows: `tiny` 32×8, `small` 48×12, `medium` 64×16, `large` 80×20, `xlarge` 96×24, or `fullsize`. For pictures you send, a tool fetches or makes, or `/botchat` and `/comfy imagine` draw; `/view` and the 📹 camera chip show theirs either way. | `small` |
 | Reply footer | A dim line under each reply: time, tokens, speed, tool calls, model, and a tool's time from 2 s (not counting time you spent answering; PC only). | off |
 | Web footer | A dim 📚 line under a reply listing the pages and files it read and its searches, as links; also on the Web UI and in loaded sessions. | off |
+| Tool collapse count | A run of more tool calls than this folds to one summary line (0–100; 0 never folds). | 2 |
+| Code collapse count | A finished code block longer than this folds to its label (0–100; 0 never folds). Needs *Interface › Show markdown*. | 20 |
+| Show file diffs | A file edit shows its diff under its line, added lines on green, removed on red. The model's result is the same. | on |
+| Edit diff max lines | The most rows of an edit's diff shown (0–500; 0 shows the header line alone). | 10 |
+| Diff collapse count | A diff longer than this folds once its tool run ends (0–500; 0 never folds). | 10 |
 | Check for updates at start | Asks GitHub for a newer release at each start, sending nothing about you, and shows a line and the 📦 marker. Off, nothing is asked; [`/update`](COMMANDS.md#updating) still works. | on |
+
+To open a folded block or diff: click it, Ctrl+O, **⤡** or `/expand`.
 
 #### Model
 
@@ -170,6 +177,25 @@ The banner at the top, under **Header**, the menus' height, under **Menus**, the
 | Performance bar | Its meters and places: Enter (or `/perfbar edit`) opens the checklist. **look:** (Alt+L) or `/perfbar text`, `gauge` or `led` picks the look ([The performance bar](INTERFACE.md#the-performance-bar)); [**bar:**](INTERFACE.md#bar-checklists) (Alt+H) hides or shows it. | CPU, RAM, GPU, VRAM, CTX, TOKS, TTFT, `led` |
 | Home bar | Home Assistant rooms and devices, and the shopping list's 🛒, as chips on their own row. Enter (or `/homebar edit`) opens the [picker](INTERFACE.md#the-home-bar); [**bar:**](INTERFACE.md#bar-checklists) hides or shows it. | off |
 | Toolbar order | The order of the five bars under the input line. Enter opens the list; Shift+↑/↓ moves a bar. | `default` (hints bar, status bar, toolbar, performance bar, home bar) |
+
+#### Mentions
+
+What the input line lists as you type a sign and part of a name, here and in the Web UI's message box. Turn one off and its sign is plain text (`%` once all six are off).
+
+| Setting | What it does | Default |
+|---|---|---|
+| @ files | `@` lists the working directory's files and folders; a pick writes `@path`. Paths after a command (`/read`, `/view`) complete either way. The Web UI's list also needs *File tools*. | on |
+| @ folder pick | Picking a folder from the `@` list or a command's paths: `remain` opens it in the list; `apply` writes it and closes the list. | `remain` |
+| # skills | `#` lists the skills; a pick writes `#name`. Needs *Agent skills* and *Model › Offer tools*. | on |
+| $ tools | `$` lists the tools the next turn offers; a pick writes `$name`. Needs *Model › Offer tools*. | on |
+| ^ ComfyUI workflows | `^` lists the offered workflows; a pick writes `^name`. Needs *ComfyUI tools*, its URL and an offered workflow. | on |
+| \* UNC shares | `*` lists the offered shares; a pick writes `*name`. Needs *UNC tools*. | on |
+| % SQL | `%` lists the SQL Server connections; a pick writes `%name`. Each `%` row needs its own family's tools on. | on |
+| % MySQL | Lists the MySQL connections in the `%` list too. | on |
+| % PostgreSQL | Lists the PostgreSQL connections in the `%` list too. | on |
+| % Oracle | Lists the Oracle connections in the `%` list too. | on |
+| % SQLite | Lists the SQLite databases in the `%` list too. | on |
+| % DuckDB | Lists the DuckDB databases in the `%` list too. | on |
 
 ### Local
 
@@ -502,7 +528,6 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 | Project skills | Reads a repo's own `.agents/skills` and `.claude/skills` folders once you trust them ([Project skills and trust](#project-skills-and-trust)). Off, none are read; saved trust is kept. Needs *Agent skills*. | on |
 | Project file | Reads the working directory's `NEON.md`, else `AGENTS.md`, else `CLAUDE.md` (cut at 16,000 characters) into the prompt as project notes; never `.claude\CLAUDE.md` or `CLAUDE.local.md`, and `@path` imports read as plain text. Works whatever *Agent skills* says. | on |
 | Skill compact mode | `protected` keeps a loaded skill's instructions through a prune; `unprotected` prunes them like any tool result. | `protected` |
-| #-mention enabled | `#` and part of a name lists the skills; a pick writes `#name`. | on |
 
 ### Skill records and purging unused skills
 
@@ -562,7 +587,7 @@ Every tool, grouped, with the description the model reads. Enter or Space switch
 
 ### Core
 
-The tools most profiles use, and the pane's own options.
+The tools most profiles use.
 
 #### Shell
 
@@ -714,19 +739,6 @@ Reflection, installing and trust are on [`/skills`](#skills-settings-skills).
 | Command priority | How a timer's prompt (`/timer … -- <prompt>`) goes when it ends. `queue-bypass`: at the idle line, whatever *Queue mode* says. `queue-honor`: queued as a typed message, so `manual` holds it and *Queue cancel mode* applies. | queue-bypass |
 | Loop priority | A timer's prompt that ends during a Ralph loop, gap review, code audit or `/loop`. `loop-wait`: sent when the run ends. `loop-pause`: sent at once, pausing the run; a `/loop` ends after its pass. A `/loop end` or `/loop kill` prompt acts at once either way. | loop-wait |
 
-#### Options
-
-| Setting | What it does | Default |
-|---|---|---|
-| $-mention enabled | `$` and part of a name lists the tools the next turn offers; a pick writes `$name`. | on |
-| Tool collapse count | A run of more tool calls than this folds to one summary line (0–100; 0 never folds). | 2 |
-| Code collapse count | A finished code block longer than this folds to its label (0–100; 0 never folds). Needs *Chat › Show markdown*. | 20 |
-| Show file diffs | A file edit shows its diff under its line, added lines on green, removed on red. The model's result is the same. | on |
-| Edit diff max lines | The most rows of an edit's diff shown (0–500; 0 shows the header line alone). | 10 |
-| Diff collapse count | A diff longer than this folds once its tool run ends (0–500; 0 never folds). | 10 |
-
-To open a folded block or diff: click it, Ctrl+O, **⤡** or `/expand`.
-
 ### Files
 
 The file tools and the places beyond the working directory they reach.
@@ -744,7 +756,6 @@ The file tools and the places beyond the working directory they reach.
 | Hidden files | `hide-hidden` leaves hidden, system and dot entries out of the folder browsers and `/tree`; `show-hidden` lists them. | `show-hidden` |
 | Tree max entries | The most entries ⊞ expand all opens in `/tree` and `/vault`, and the text tree prints where there is no pane (1–10000). | 500 |
 | Tree show sizes | `/tree` and `/vault` show each file's size. | on |
-| @-mention folder mode | Picking a folder from the `@` list: `remain` opens it in the list; `apply` writes `@folder/` and closes it. | `remain` |
 | Max view image | Pictures one `view_image` call loads, and pages one `read_pdf` call with pictures draws (1–100). | 10 |
 | Max search results | The most rows one `search_files` or `unc_search` call returns (1–5000). | 200 |
 | Draft editor | The program `/draft` opens (`code --wait`, `notepad`…); it must wait for the file to close. Works with *File tools* off. | empty (the system's editor for `.txt` files) |
@@ -779,7 +790,6 @@ Network shares and folders outside the working directory ([UNC shares](TOOLS.md#
 | UNC tools | Offers `unc_shares`, `unc_search`, `unc_info`, `unc_read`, plus `unc_fetch` while *File tools* is on. | off |
 | UNC writes | The master switch for changes: a share with `access: readwrite` also gets the write, move, copy and delete tools. Changes are permanent. | off |
 | UNC shares | As *SQL connections*, over `unc.json`; Edit's test lists the root under its account. | empty |
-| UNC *-mention enabled | `*` and part of a name lists the offered shares; a pick writes `*name`. | on |
 
 #### Git
 
@@ -811,7 +821,6 @@ The apps and services the tools reach. `/claude`'s settings are on `/settings` �
 | URL | The ComfyUI server, often on your LAN (`http://gpu-box:8188`). | empty |
 | Test connection | Asks the server for its version with the saved URL. | — |
 | Workflows | Your installed workflows; the ticked ones are offered to the model, and `/comfy imagine <name>` can still use a hidden one. **+ New workflow** adds one ([Managing workflows](TOOLS.md#managing-workflows)). | none offered |
-| ^-mention enabled | `^` and part of a name lists the offered workflows; a pick writes `^name`. | on |
 | Timeout | How long to wait for one generation, queue included (10–3600). | 300 seconds |
 | Max images per call | The most pictures one `generate_image` call or `/comfy imagine --count` makes (1–16). | 5 |
 | Reinforce negatives | When the model writes the prompt, adds a few negative tags where the image model tends to drift. | on |
@@ -920,7 +929,6 @@ The six database families, each read-only unless you choose `read-write` and the
 | SQL mode | `read-only`: the tools only read. `read-write`: `sql_execute` too, on connections marked `"access": "readwrite"`, each change asking you ([Read-write mode](TOOLS.md#read-write-mode)). | `read-only` |
 | SQL statements allowed | Under `read-write`, the kinds of statement `sql_execute` may run (a checklist). | changing data, creating, reading |
 | SQL connections | Both `sql.json` files' connections: Space offers one (none until you do; a hidden one is invisible to every tool), Enter opens its actions, Del deletes it ([Managing connections](TOOLS.md#managing-connections)). | empty |
-| SQL %-mention enabled | `%` and part of a name lists the connections; a pick writes `%name`. | on |
 | SQL max rows | Rows `sql_query` returns unless the call says otherwise (1–100000). | 100 |
 | SQL query timeout | How long one batch may run on the server (1–600). A profile's passes share it. | 30 seconds |
 | SQL query result max chars | The most characters of table a database query or change returns, every family (1000–1000000). Explain and profile answers keep to 6,000 at most. | 32,000 |
@@ -935,7 +943,6 @@ The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `d
 | MySQL mode | As *SQL mode*, with `mysql_execute`. | `read-only` |
 | MySQL statements allowed | As *SQL statements allowed*, for `mysql_execute`. | changing data, creating, reading |
 | MySQL connections | As *SQL connections*; Edit's test warns when the account could change data. See [MySQL and MariaDB](TOOLS.md#mysql-and-mariadb). | empty |
-| MySQL %-mention enabled | Lists the MySQL connections in the `%` list too. | on |
 | MySQL max rows | As *SQL max rows*, for `mysql_query`. | 100 |
 | MySQL query timeout | How long one statement may run (1–600). A profile's passes share it. | 30 seconds |
 
@@ -947,7 +954,6 @@ The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `d
 | PostgreSQL mode | As *SQL mode*, with `postgres_execute`. | `read-only` |
 | PostgreSQL statements allowed | As *SQL statements allowed*, for `postgres_execute`. | changing data, creating, reading |
 | PostgreSQL connections | As *SQL connections*. In Edit the database is required, *Schemas* optional (none: every schema), the first ticked first on the search path ([keys](INTERFACE.md#pane-keys)); its test warns when the role could change data. See [PostgreSQL](TOOLS.md#postgresql). | empty |
-| PostgreSQL %-mention enabled | Lists the PostgreSQL connections in the `%` list too. | on |
 | PostgreSQL max rows | As *SQL max rows*, for `postgres_query`. | 100 |
 | PostgreSQL query timeout | How long one statement may run (1–600). A profile's passes share it. | 30 seconds |
 
@@ -959,7 +965,6 @@ The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `d
 | Oracle mode | As *SQL mode*, with `oracle_execute`. | `read-only` |
 | Oracle statements allowed | As *SQL statements allowed*, for `oracle_execute`. | changing data, creating, reading |
 | Oracle connections | As *SQL connections*. In Edit, *Schemas* ticks the ones the connection may reach (none: the user's own), the first ticked current ([keys](INTERFACE.md#pane-keys)); its test warns when the account could change data. See [Oracle](TOOLS.md#oracle). | empty |
-| Oracle %-mention enabled | Lists the Oracle connections in the `%` list too. | on |
 | Oracle max rows | As *SQL max rows*, for `oracle_query`. | 100 |
 | Oracle query timeout | How long one statement may run on the server (1–600). A profile's passes share it. | 30 seconds |
 
@@ -972,7 +977,6 @@ The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `d
 | SQLite statements allowed | Under `read-write`, the kinds of statement `sqlite_execute` may run (a checklist). | changing data, creating, reading |
 | SQLite databases | As *SQL connections*, over `sqlite.json`; Edit's test opens the file read-only and counts the tables. | empty |
 | SQLite sandbox files | The model may also open any SQLite file in the working directory by path, and create one there. | on |
-| SQLite %-mention enabled | Lists the SQLite databases in the `%` list too. | on |
 | SQLite max rows | As *SQL max rows*, for `sqlite_query`. | 100 |
 | SQLite query timeout | How long one statement may run before it is stopped (1–600). A profile's passes share it. | 30 seconds |
 
@@ -985,7 +989,6 @@ The other database tabs work like this one, over `mysql.json`, `sqlite.json`, `d
 | DuckDB statements allowed | Under `read-write`, the kinds of statement `duckdb_execute` may run (a checklist). | changing data, creating, reading |
 | DuckDB databases | As *SQL connections*, over `duckdb.json`; Edit's test opens the file read-only and counts the tables. | empty |
 | DuckDB sandbox files | The model may also read the working directory's DuckDB, CSV, Parquet and JSON files by path, and create a database there. | on |
-| DuckDB %-mention enabled | Lists the DuckDB databases in the `%` list too. | on |
 | DuckDB max rows | As *SQL max rows*, for `duckdb_query`. | 100 |
 | DuckDB query timeout | How long one statement may run before it is stopped (1–600). A profile's passes share it. | 30 seconds |
 

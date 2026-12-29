@@ -101,7 +101,7 @@ public enum SettingsField
 
     /// <summary>Model round trips a message may spend on tools (<see cref="Settings.AppSettingsData.LlmMaxToolIterations"/>). On the Model tab under <see cref="LlmOfferTools"/>, above the two timeouts (2026-10-01, the user's call); no reconnect (read at each turn).</summary>
     LlmMaxToolIterations,
-    /// <summary>A picker over <see cref="UI.ThumbnailSize.Names"/>: <c>off</c> or how big the transcript's thumbnails are (<see cref="Settings.AppSettingsData.TranscriptThumbnails"/>). On the Chat tab's Replies under <see cref="LlmShowThinking"/> since 2026-12-05 (the user's call: <c>Image thumbnail size</c> until then, under Thumbnails with the retired <c>Show image thumbnails</c> toggle); no reconnect (read at each turn).</summary>
+    /// <summary>A picker over <see cref="UI.ThumbnailSize.Names"/>: <c>off</c> or how big the transcript's thumbnails are (<see cref="Settings.AppSettingsData.TranscriptThumbnails"/>). On the Interface tab's Replies under <see cref="LlmShowThinking"/> since 2026-12-05 (the user's call: <c>Image thumbnail size</c> until then, under Thumbnails with the retired <c>Show image thumbnails</c> toggle); no reconnect (read at each turn).</summary>
     TranscriptThumbnails,
 
     /// <summary>Entries a <c>/tree</c> lists before it stops (<see cref="Settings.AppSettingsData.FileTreeMaxLength"/>). On the Files tab under <see cref="FileTools"/> (on General until 2026-09-15); no reconnect (read at each <c>/tree</c>).</summary>
@@ -155,7 +155,7 @@ public enum SettingsField
     /// <summary>A picker over <see cref="ModelStore.VoskModelNames"/>: the Vosk model the wake word and the interrupt listen with (<see cref="Settings.AppSettingsData.SttVoskModel"/>). The STT tab's row under the wake phrase, last of the Wake word run (2026-10-10, the user's ask; the tab's last row from 2026-09-16); never typed, no path form; a voice reconnect (<see cref="SettingsMenu.IsVoiceField"/>).</summary>
     SttVoskModel,
 
-    /// <summary>A picker over <see cref="Files.MentionFolderMode.Names"/>: what applying a folder from the line's @-mention list does (<see cref="Settings.AppSettingsData.FileMentionFolderMode"/>). The Files tab's last row (2026-09-17; General's row under Image thumbnail size before); no reconnect (read at each idle read).</summary>
+    /// <summary>A picker over <see cref="Files.MentionFolderMode.Names"/>: what applying a folder from the line's @-mention list does (<see cref="Settings.AppSettingsData.FileMentionFolderMode"/>). The Mentions tab, under <see cref="FileAtMention"/>, since 2026-12-28 (the File menu's until then); it decides in the command path lists too; no reconnect (read at each idle read).</summary>
     FileMentionFolderMode,
 
     /// <summary>A toggle: whether the model gets the skills and the two skill tools (<see cref="Settings.AppSettingsData.AgentSkills"/>); the project notes follow <see cref="ProjectFile"/> alone since 2026-11-30. The Options tab of <c>/skills</c>' first row (2026-09-16) until 2026-11-30, <c>/tools</c> › Core › Skills' since (the user's pick); no reconnect (read at each turn).</summary>
@@ -167,13 +167,13 @@ public enum SettingsField
     /// <summary>A picker over <see cref="Skills.SkillCompactMode.Names"/>: whether a loaded skill survives a prune (<see cref="Settings.AppSettingsData.SkillCompactMode"/>). The Options tab of <c>/skills</c>' third row (2026-09-16); no reconnect.</summary>
     SkillCompactMode,
 
-    /// <summary>A toggle: whether replies are shown as styled Markdown and asked for as such (<see cref="Settings.AppSettingsData.TranscriptMarkdown"/>). The Chat tab's first transcript row, above Paste preview lines (2026-10-01; under Image thumbnail size from 2026-09-16, once under @-mention folder mode; the last until Paste preview lines); no reconnect (read at each turn).</summary>
+    /// <summary>A toggle: whether replies are shown as styled Markdown and asked for as such (<see cref="Settings.AppSettingsData.TranscriptMarkdown"/>). The Interface tab's first transcript row, above Paste preview lines (2026-10-01; under Image thumbnail size from 2026-09-16, once under @-mention folder mode; the last until Paste preview lines); no reconnect (read at each turn).</summary>
     TranscriptMarkdown,
 
-    /// <summary>Lines of a collapsed paste the transcript shows under the sent line (<see cref="Settings.AppSettingsData.PastePreviewLines"/>); 0 = the label alone. The Chat tab's row under Chat › Show markdown (2026-10-01; its last row from 2026-09-16 until the two switches of 2026-09-18); no reconnect (read at each idle read).</summary>
+    /// <summary>Lines of a collapsed paste the transcript shows under the sent line (<see cref="Settings.AppSettingsData.PastePreviewLines"/>); 0 = the label alone. The Interface tab's row under Interface › Show markdown (2026-10-01; its last row from 2026-09-16 until the two switches of 2026-09-18); no reconnect (read at each idle read).</summary>
     PastePreviewLines,
 
-    /// <summary>A toggle: whether <c>#</c> and part of a name lists the loaded skills on the chat line (<see cref="Settings.AppSettingsData.SkillHashMention"/>). The Options tab of <c>/skills</c>' fourth row (2026-09-17; fifth until later on 2026-09-18, when Skill slash commands went); no reconnect (read at each keystroke).</summary>
+    /// <summary>A toggle: whether <c>#</c> and part of a name lists the loaded skills on the chat line (<see cref="Settings.AppSettingsData.SkillHashMention"/>). The Mentions tab since 2026-12-28 (<c>/skills</c> › Options' until then); no reconnect (read at each keystroke).</summary>
     SkillHashMention,
 
     /// <summary>A toggle: whether a turn of work is followed by a background reflection that writes or improves a skill (<see cref="Settings.AppSettingsData.ReflectionAutoLearn"/>). The Options tab of <c>/skills</c>' sixth row (2026-09-17); no reconnect (read at each turn's end).</summary>
@@ -191,25 +191,25 @@ public enum SettingsField
     /// <summary>Typed: the model requests one reflection may make before it is given up, 1 to 20 (<see cref="Settings.AppSettingsData.ReflectionMaxRequests"/>, <c>Skills.ReflectionMaxRequests</c>). The Options tab of <c>/skills</c>' tenth row (2026-09-17; the verbose switch under it until later still on 2026-09-19); no reconnect (read when a reflection starts).</summary>
     ReflectionMaxRequests,
 
-    /// <summary>A toggle: whether the <c>/</c> completion list shows <c>/exit</c>, the inverse of <see cref="Settings.AppSettingsData.HideExitAutocomplete"/> ("Hide /exit autocomplete" until 2026-10-13, the settings verbiage pass: a row reads on for what it shows). The Chat tab's input-line run's last row, under Command typo intercept (2026-10-01; after Paste preview lines from 2026-09-18); no reconnect (read at each keystroke).</summary>
+    /// <summary>A toggle: whether the <c>/</c> completion list shows <c>/exit</c>, the inverse of <see cref="Settings.AppSettingsData.HideExitAutocomplete"/> ("Hide /exit autocomplete" until 2026-10-13, the settings verbiage pass: a row reads on for what it shows). The Interface tab's input-line run's last row, under Command typo intercept (2026-10-01; after Paste preview lines from 2026-09-18); no reconnect (read at each keystroke).</summary>
     HideExitAutocomplete,
 
-    /// <summary>A toggle: whether a sent line that is a command's bare name offers the command first (<see cref="Settings.AppSettingsData.CommandTypoIntercept"/>). The Chat tab's row under Chat › Message history (2026-10-01; before Welcome splash from 2026-09-18); no reconnect (read at each Enter).</summary>
+    /// <summary>A toggle: whether a sent line that is a command's bare name offers the command first (<see cref="Settings.AppSettingsData.CommandTypoIntercept"/>). The Interface tab's row under Interface › Message history (2026-10-01; before Welcome splash from 2026-09-18); no reconnect (read at each Enter).</summary>
     CommandTypoIntercept,
 
-    /// <summary>A picker: how the splash greets you under the banner at startup — <c>image</c> / <c>robot</c> / <c>off</c> (since 2026-10-20; <c>fullsize</c> / <c>tiled</c> / <c>disabled</c> before) (<see cref="Settings.AppSettingsData.WelcomeSplashMode"/>; a toggle until 2026-09-24). The Chat tab's row under Theme (2026-10-01; before Show working directory from 2026-09-18, the user's order); no reconnect (read at each show).</summary>
+    /// <summary>A picker: how the splash greets you under the banner at startup — <c>image</c> / <c>robot</c> / <c>off</c> (since 2026-10-20; <c>fullsize</c> / <c>tiled</c> / <c>disabled</c> before) (<see cref="Settings.AppSettingsData.WelcomeSplashMode"/>; a toggle until 2026-09-24). The Interface tab's row under Theme (2026-10-01; before Show working directory from 2026-09-18, the user's order); no reconnect (read at each show).</summary>
     WelcomeSplash,
 
-    /// <summary>A toggle: whether the banner is drawn at all — startup, <c>/clear</c>, <c>/splash</c>, <c>/theme</c>, a profile switch (<see cref="Settings.AppSettingsData.ShowHeader"/>, on by default). The Chat tab's row under Welcome splash (2026-10-01, the user's ask); no reconnect (read at each banner draw). <c>/header</c> flips it too (later that day; Ctrl+Alt+H as well until 2026-10-18).</summary>
+    /// <summary>A toggle: whether the banner is drawn at all — startup, <c>/clear</c>, <c>/splash</c>, <c>/theme</c>, a profile switch (<see cref="Settings.AppSettingsData.ShowHeader"/>, on by default). The Interface tab's row under Welcome splash (2026-10-01, the user's ask); no reconnect (read at each banner draw). <c>/header</c> flips it too (later that day; Ctrl+Alt+H as well until 2026-10-18).</summary>
     ShowHeader,
 
-    /// <summary>A toggle: whether the working directory sits at the right edge of the banner's title line (<see cref="Settings.AppSettingsData.ShowWorkingDirectory"/>). The Chat tab's row under Show header (2026-10-01; before Draft editor from 2026-09-19, its last row until then); no reconnect (read at each banner draw).</summary>
+    /// <summary>A toggle: whether the working directory sits at the right edge of the banner's title line (<see cref="Settings.AppSettingsData.ShowWorkingDirectory"/>). The Interface tab's row under Show header (2026-10-01; before Draft editor from 2026-09-19, its last row until then); no reconnect (read at each banner draw).</summary>
     ShowWorkingDirectory,
 
-    /// <summary>A picker: how messages meet the queue — <c>automatic</c> / <c>manual</c> / <c>disabled</c> (<see cref="Settings.AppSettingsData.QueueMode"/>; the toggle <c>Queue messages</c> until 2026-10-09, the user's call). The Chat tab's input-line run's first row, after Memory (2026-10-01; after Working directory from 2026-09-18, the user's order); no reconnect (read at each Enter).</summary>
+    /// <summary>A picker: how messages meet the queue — <c>automatic</c> / <c>manual</c> / <c>disabled</c> (<see cref="Settings.AppSettingsData.QueueMode"/>; the toggle <c>Queue messages</c> until 2026-10-09, the user's call). The Interface tab's input-line run's first row, after Memory (2026-10-01; after Working directory from 2026-09-18, the user's order); no reconnect (read at each Enter).</summary>
     QueueMode,
 
-    /// <summary>A picker: what a cancelled reply does to the queue — <c>hold</c> / <c>drain</c> / <c>empty</c> (<see cref="Settings.AppSettingsData.QueueCancelMode"/>). The Chat tab's row after Queue mode (2026-09-18); no reconnect (read when a turn ends).</summary>
+    /// <summary>A picker: what a cancelled reply does to the queue — <c>hold</c> / <c>drain</c> / <c>empty</c> (<see cref="Settings.AppSettingsData.QueueCancelMode"/>). The Interface tab's row after Queue mode (2026-09-18); no reconnect (read when a turn ends).</summary>
     QueueCancelMode,
 
     /// <summary>A toggle: whether every completed turn is written to the profile's <c>sessions.db</c> (<see cref="Settings.AppSettingsData.SessionLogging"/>). The Sessions tab's first row (2026-09-18); no reconnect (read at each turn's end).</summary>
@@ -243,7 +243,7 @@ public enum SettingsField
     /// <summary>Typed: how many sessions a <c>session_manager</c> search or list without <c>max_results</c> returns, 1 to 20 (<see cref="Settings.AppSettingsData.SessionSearchMaxResults"/>). <c>/tools</c> › Core › Sessions' second row since 2026-11-21 (the user's ask; the Sessions tab's last row from 2026-09-18 until then, fourth that morning); no reconnect (read at each call).</summary>
     SessionSearchMaxResults,
 
-    /// <summary>A toggle: whether <c>$</c> and part of a name lists the tools the next turn offers on the chat line (<see cref="Settings.AppSettingsData.ToolsDollarMention"/>). The Options tab of <c>/tools</c>' one row (2026-09-19); no reconnect (read at each keystroke).</summary>
+    /// <summary>A toggle: whether <c>$</c> and part of a name lists the tools the next turn offers on the chat line (<see cref="Settings.AppSettingsData.ToolsDollarMention"/>). The Mentions tab since 2026-12-28 (<c>/tools</c> › Core › Options' until then); no reconnect (read at each keystroke).</summary>
     ToolsDollarMention,
 
     /// <summary>Typed: the minutes an automatic reflection waits after one wrote a skill, 0 (off) to 1440 (<see cref="Settings.AppSettingsData.ReflectionCooldownMinutes"/>, <c>Skills.ReflectionCooldown</c>). The Options tab of <c>/skills</c>' row after Reflection › Max requests (2026-09-19); no reconnect (read at each reply's end).</summary>
@@ -255,7 +255,7 @@ public enum SettingsField
     /// <summary>A picker over <see cref="Skills.ReflectionCooldownMode.Names"/>: what the cooldown holds back (<see cref="Settings.AppSettingsData.ReflectionCooldownMode"/>). The Options tab of <c>/skills</c>' row after the cooldown minutes (2026-09-19); no reconnect (read at each reply's end).</summary>
     ReflectionCooldownMode,
 
-    /// <summary>Typed: the command line <c>/draft</c> opens its file with, or empty for the shell's default (<see cref="Settings.AppSettingsData.DraftEditor"/>). The Chat tab's outside-apps run's first row, after Menus max height (2026-10-01; its last row from 2026-09-19); no reconnect (read at each <c>/draft</c>).</summary>
+    /// <summary>Typed: the command line <c>/draft</c> opens its file with, or empty for the shell's default (<see cref="Settings.AppSettingsData.DraftEditor"/>). The Interface tab's outside-apps run's first row, after Menus max height (2026-10-01; its last row from 2026-09-19); no reconnect (read at each <c>/draft</c>).</summary>
     DraftEditor,
 
     /// <summary>Typed: the most pictures one <c>view_image</c> call loads, 1 to 100 (<see cref="Settings.AppSettingsData.FileViewImageMaxPerCall"/>). The Files tab of <c>/tools</c>' last row (2026-09-19); no reconnect (read at each call).</summary>
@@ -318,10 +318,10 @@ public enum SettingsField
     /// <summary>A toggle: whether a command line, a script or text to a background process may name a path outside the working directory (<see cref="Settings.AppSettingsData.ShellPolice"/>). The Shell tab's third row (2026-09-22), under the list it guards beside; no reconnect (read at each call and each turn). Last in the enum, as every newcomer: the flat no-pane list's row numbers are pinned.</summary>
     ShellPolice,
 
-    /// <summary>Typed: how many lines of a tool run stay while it runs before it folds under its summary, 0 (off) to 100 (<see cref="Settings.AppSettingsData.ToolCollapseCount"/>). The Options tab of <c>/tools</c>, under <see cref="ToolsDollarMention"/> (2026-09-22, the user's place); no reconnect (read when a run opens). Last in the enum, as every newcomer.</summary>
+    /// <summary>Typed: how many lines of a tool run stay while it runs before it folds under its summary, 0 (off) to 100 (<see cref="Settings.AppSettingsData.ToolCollapseCount"/>). The Interface tab, first under Folding, since 2026-12-28 (<c>/tools</c> › Core › Options' until then); no reconnect (read when a run opens). Last in the enum, as every newcomer.</summary>
     ToolCollapseCount,
 
-    /// <summary>Typed: how many lines a top-level code block of a styled reply may have before it folds to its label line, 0 (off) to 100 (<see cref="Settings.AppSettingsData.CodeCollapseCount"/>). The Options tab of <c>/tools</c>, under <see cref="ToolCollapseCount"/> (2026-09-22, the user's place); no reconnect (read when a reply opens). Last in the enum, as every newcomer.</summary>
+    /// <summary>Typed: how many lines a top-level code block of a styled reply may have before it folds to its label line, 0 (off) to 100 (<see cref="Settings.AppSettingsData.CodeCollapseCount"/>). The Interface tab, under <see cref="ToolCollapseCount"/>, since 2026-12-28 (<c>/tools</c> › Core › Options' until then); no reconnect (read when a reply opens). Last in the enum, as every newcomer.</summary>
     CodeCollapseCount,
 
     /// <summary>A toggle: whether a turn offers the eight vault tools (<see cref="Settings.AppSettingsData.ObsidianTools"/>). The Obsidian tab of <c>/tools</c>' first row (2026-09-22); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
@@ -351,14 +351,14 @@ public enum SettingsField
 
 
 
-    /// <summary>A toggle: whether <c>%</c> and part of a name lists the SQL connections on the chat line (<see cref="Settings.AppSettingsData.SqlPercentMention"/>). The SQL tab's fourth row (later on 2026-09-23); no reconnect (read at each keystroke). Last in the enum, as every newcomer.</summary>
+    /// <summary>A toggle: whether <c>%</c> and part of a name lists the SQL connections on the chat line (<see cref="Settings.AppSettingsData.SqlPercentMention"/>). The Mentions tab since 2026-12-28 (the SQL menu's until then); no reconnect (read at each keystroke). Last in the enum, as every newcomer.</summary>
     SqlPercentMention,
 
     /// <summary>A checklist: which connections of <c>sql.json</c> this profile offers (<see cref="Settings.AppSettingsData.SqlConnectionsOffered"/>). The SQL tab's second row (later on 2026-09-23); no reconnect (read at each call). Last in the enum, as every newcomer.</summary>
     SqlConnectionsOffered,
 
 
-    /// <summary>A pick among <see cref="UI.ThemeName.Names"/>: the look (<see cref="Settings.AppSettingsData.Theme"/>, 2026-09-23). The Chat tab's screen run's first row, after Copy user prompt (2026-10-01; its last row before); a change puts the theme in force at once (the pane re-colours) and raises <see cref="SettingsChanges.Theme"/>, so the screen is drawn again in it when the pane closes, the conversation kept (2026-11-16; it started over as <c>/splash</c> does until then). No reconnect. Last in the enum, as every newcomer.</summary>
+    /// <summary>A pick among <see cref="UI.ThemeName.Names"/>: the look (<see cref="Settings.AppSettingsData.Theme"/>, 2026-09-23). The Interface tab's screen run's first row, after Copy user prompt (2026-10-01; its last row before); a change puts the theme in force at once (the pane re-colours) and raises <see cref="SettingsChanges.Theme"/>, so the screen is drawn again in it when the pane closes, the conversation kept (2026-11-16; it started over as <c>/splash</c> does until then). No reconnect. Last in the enum, as every newcomer.</summary>
     Theme,
 
     /// <summary>A toggle: whether a turn offers the image tools (<see cref="Settings.AppSettingsData.ComfyTools"/>). The ComfyUI tab of <c>/tools</c>' first row (2026-09-24); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
@@ -381,7 +381,7 @@ public enum SettingsField
     /// </summary>
     ComfyTest,
 
-    /// <summary>Typed (the <c>Image viewer</c> row, <c>Image editor</c> until later still on 2026-09-24): where a double-clicked picture opens: empty for the built-in viewer (later on 2026-09-27; the app Windows registers before), <c>system</c> for that app, else a command line (<see cref="Settings.AppSettingsData.ImageEditor"/>). The Chat tab, under <see cref="DraftEditor"/> (later on 2026-09-24); no reconnect (read at each double-click). Last in the enum, as every newcomer.</summary>
+    /// <summary>Typed (the <c>Image viewer</c> row, <c>Image editor</c> until later still on 2026-09-24): where a double-clicked picture opens: empty for the built-in viewer (later on 2026-09-27; the app Windows registers before), <c>system</c> for that app, else a command line (<see cref="Settings.AppSettingsData.ImageEditor"/>). The Interface tab, under <see cref="DraftEditor"/> (later on 2026-09-24); no reconnect (read at each double-click). Last in the enum, as every newcomer.</summary>
     ImageEditor,
 
     /// <summary>Typed: the most pictures one <c>generate_image</c> call or <c>/comfy imagine --count</c> makes, 1 to 16 (<see cref="Settings.AppSettingsData.ComfyMaxPicturesPerCall"/>). The ComfyUI tab, under the timeout (later on 2026-09-24); no reconnect. Last in the enum, as every newcomer.</summary>
@@ -393,7 +393,7 @@ public enum SettingsField
     /// <summary>A toggle: whether the prompt and negative sent to ComfyUI show under a picture's line (<see cref="Settings.AppSettingsData.ComfyShowPrompts"/>). The ComfyUI tab, under reinforce negatives (later still on 2026-09-24); no reconnect.</summary>
     ComfyShowPrompts,
 
-    /// <summary>A toggle: whether <c>^</c> and part of a name lists the offered ComfyUI workflows on the chat line (<see cref="Settings.AppSettingsData.ComfyCaretMention"/>). The ComfyUI tab, under the add-workflow wizard (later still on 2026-09-24); no reconnect (read at each keystroke).</summary>
+    /// <summary>A toggle: whether <c>^</c> and part of a name lists the offered ComfyUI workflows on the chat line (<see cref="Settings.AppSettingsData.ComfyCaretMention"/>). The Mentions tab since 2026-12-28 (the ComfyUI menu's until then); no reconnect (read at each keystroke).</summary>
     ComfyCaretMention,
 
     /// <summary>A toggle: whether the session's ComfyUI pictures stand in a strip over the input line (<see cref="Settings.AppSettingsData.ComfyPictureStrip"/>). The ComfyUI tab, under show prompts (later still on 2026-09-24); no reconnect (read at each draw).</summary>
@@ -414,7 +414,7 @@ public enum SettingsField
     /// <summary>A picker: what the busy row's token tally shows while a turn runs — <c>estimate</c> / <c>last-known</c> (<see cref="Settings.AppSettingsData.LlmMidTurnUsage"/>). On the Model tab under <see cref="LlmContextLength"/> (2026-09-25); no reconnect (read on every draw).</summary>
     LlmMidTurnUsage,
 
-    /// <summary>A toggle: whether the input line's Up/Down history is stored in <c>sessions.db</c> and recalled after a restart (<see cref="Settings.AppSettingsData.KeepMessageHistory"/>). The Chat tab's row under Queue cancel mode (2026-10-01; under Command typo intercept from 2026-09-25, the user's ask); no reconnect (read at each remembered line and each load).</summary>
+    /// <summary>A toggle: whether the input line's Up/Down history is stored in <c>sessions.db</c> and recalled after a restart (<see cref="Settings.AppSettingsData.KeepMessageHistory"/>). The Interface tab's row under Queue cancel mode (2026-10-01; under Command typo intercept from 2026-09-25, the user's ask); no reconnect (read at each remembered line and each load).</summary>
     KeepMessageHistory,
 
     /// <summary>Typed: the seconds <c>/botchat</c> rests after a reply when no voice plays, 0 (off) to 30 (<see cref="Settings.AppSettingsData.BotChatNonTtsDelaySeconds"/>). The Botchat tab's last row (2026-09-26, the user's ask); no reconnect (read per reply). Last in the enum, as every newcomer.</summary>
@@ -453,7 +453,7 @@ public enum SettingsField
     /// <summary>A toggle: whether the <c>/botchat</c> bots are shown the chat's pictures (<see cref="Settings.AppSettingsData.BotChatVision"/>). The Botchat tab's last row (2026-09-27, the user's ask); no reconnect (read per reply). Last in the enum, as every newcomer.</summary>
     BotChatVision,
 
-    /// <summary>A toggle (the <c>Themed external windows</c> row): whether the app's own windows — the built-in picture viewer, the camera's live window and the log window — wear the theme or stay black (<see cref="Settings.AppSettingsData.ThemedExternalWindows"/>). The Chat tab, under <see cref="ThemedBackground"/> since 2026-10-03 (the user's ask, name and place; <c>ThemedViewer</c>, <c>Themed image viewer</c>, the tab's last row under <see cref="ImageEditor"/> from later on 2026-09-27); no reconnect (read when a window opens or is focused). Last in the enum, as every newcomer.</summary>
+    /// <summary>A toggle (the <c>Themed external windows</c> row): whether the app's own windows — the built-in picture viewer, the camera's live window and the log window — wear the theme or stay black (<see cref="Settings.AppSettingsData.ThemedExternalWindows"/>). The Interface tab, under <see cref="ThemedBackground"/> since 2026-10-03 (the user's ask, name and place; <c>ThemedViewer</c>, <c>Themed image viewer</c>, the tab's last row under <see cref="ImageEditor"/> from later on 2026-09-27); no reconnect (read when a window opens or is focused). Last in the enum, as every newcomer.</summary>
     ThemedExternalWindows,
 
     /// <summary>A toggle: whether a reflection may write a skill's supporting files with <c>skill_editor</c>'s <c>write_file</c> / <c>edit_file</c> (<see cref="Settings.AppSettingsData.ReflectionEditsSupportingFiles"/>). The Reflection tab of <c>/skills</c>' last row (2026-09-27, the user's ask and name); no reconnect (read when a reflection is decided). Last in the enum, as every newcomer.</summary>
@@ -632,7 +632,7 @@ public enum SettingsField
 
 
 
-    /// <summary>A toggle: whether <c>%</c> and part of a name lists the Oracle connections too (<see cref="Settings.AppSettingsData.OraclePercentMention"/>). The Oracle tab's sixth row (2026-09-30); no reconnect.</summary>
+    /// <summary>A toggle: whether <c>%</c> and part of a name lists the Oracle connections too (<see cref="Settings.AppSettingsData.OraclePercentMention"/>). The Mentions tab since 2026-12-28; no reconnect.</summary>
     OraclePercentMention,
 
     /// <summary>Typed: how many rows an <c>oracle_query</c> without <c>max_rows</c> returns, 1 to 100,000 (<see cref="Settings.AppSettingsData.OracleQueryMaxRows"/>). The Oracle tab (2026-09-30); no reconnect.</summary>
@@ -657,7 +657,7 @@ public enum SettingsField
 
 
 
-    /// <summary>A toggle: whether <c>%</c> and part of a name lists the MySQL connections too (<see cref="Settings.AppSettingsData.MySqlPercentMention"/>). The MySQL tab (2026-09-30).</summary>
+    /// <summary>A toggle: whether <c>%</c> and part of a name lists the MySQL connections too (<see cref="Settings.AppSettingsData.MySqlPercentMention"/>). The Mentions tab since 2026-12-28.</summary>
     MySqlPercentMention,
 
     /// <summary>Typed: how many rows a <c>mysql_query</c> without <c>max_rows</c> returns, 1 to 100,000 (<see cref="Settings.AppSettingsData.MySqlQueryMaxRows"/>). The MySQL tab (2026-09-30).</summary>
@@ -679,7 +679,7 @@ public enum SettingsField
 
 
 
-    /// <summary>A toggle: whether <c>*</c> and part of a name lists the UNC shares (<see cref="Settings.AppSettingsData.UncStarMention"/>). The UNC tab (2026-09-30; its own <c>*</c> since 2026-10-01, was <c>%</c>).</summary>
+    /// <summary>A toggle: whether <c>*</c> and part of a name lists the UNC shares (<see cref="Settings.AppSettingsData.UncStarMention"/>). The Mentions tab since 2026-12-28 (its own <c>*</c> since 2026-10-01, was <c>%</c>).</summary>
     UncStarMention,
 
 
@@ -694,7 +694,7 @@ public enum SettingsField
     /// <summary>
     /// A picker: the most of the window a menu, info or folder pane takes — <c>half-screen</c> / <c>three-quarters</c> /
     /// <c>full-screen</c> (<see cref="Settings.AppSettingsData.MenuMaxHeight"/>, 2026-10-01, the user's ask, with every tab
-    /// held at its tallest tab's height). The Chat tab's screen run's last row, after Show performance bar (2026-10-01; after Theme before); no reconnect (read at each pane draw). Last in
+    /// held at its tallest tab's height). The Interface tab's screen run's last row, after Show performance bar (2026-10-01; after Theme before); no reconnect (read at each pane draw). Last in
     /// the enum until <see cref="ProjectFile"/>.
     /// </summary>
     MenuMaxHeight,
@@ -775,13 +775,13 @@ public enum SettingsField
     BotChatCamera,
 
 
-    /// <summary>A toggle (the <c>Themed background</c> row): whether the terminal's page wears the theme's background (<see cref="Settings.AppSettingsData.ThemedBackground"/>). The Chat tab, under <see cref="Theme"/> (2026-10-03, the user's ask, name and place); no reconnect (read on every frame). Last in the enum, as every newcomer.</summary>
+    /// <summary>A toggle (the <c>Themed background</c> row): whether the terminal's page wears the theme's background (<see cref="Settings.AppSettingsData.ThemedBackground"/>). The Interface tab, under <see cref="Theme"/> (2026-10-03, the user's ask, name and place); no reconnect (read on every frame). Last in the enum, as every newcomer.</summary>
     ThemedBackground,
 
-    /// <summary>A toggle: whether a file edit shows its diff under its 🛠️ line (<see cref="Settings.AppSettingsData.ShowFileDiffs"/>). The Options tab of <c>/tools</c>, under <see cref="CodeCollapseCount"/> (2026-10-03, the user's ask); no reconnect (read at each result). Last in the enum, as every newcomer.</summary>
+    /// <summary>A toggle: whether a file edit shows its diff under its 🛠️ line (<see cref="Settings.AppSettingsData.ShowFileDiffs"/>). The Interface tab, first under Diffs, since 2026-12-28 (<c>/tools</c> › Core › Options' until then); no reconnect (read at each result). Last in the enum, as every newcomer.</summary>
     ShowFileDiffs,
 
-    /// <summary>Typed: the most rows of an edit's diff the transcript shows, 0 (the header alone) to 500 (<see cref="Settings.AppSettingsData.DiffMaxLines"/>). The Options tab of <c>/tools</c>, under <see cref="ShowFileDiffs"/> (2026-10-03); no reconnect. Last in the enum, as every newcomer.</summary>
+    /// <summary>Typed: the most rows of an edit's diff the transcript shows, 0 (the header alone) to 500 (<see cref="Settings.AppSettingsData.DiffMaxLines"/>). The Interface tab, under <see cref="ShowFileDiffs"/> (2026-10-03); no reconnect. Last in the enum, as every newcomer.</summary>
     DiffMaxLines,
 
     /// <summary>A list the user types into: the strings the shell police refuses (<see cref="Settings.AppSettingsData.ShellPoliceForbiddenStrings"/>), its top row adding one and Enter on one removing it. The Shell tab, under <see cref="ShellPolice"/>, whose switch it rides (2026-10-03, the user's idea); the Shell tab's row edits it. No reconnect (read at each call). Last in the enum, as every newcomer.</summary>
@@ -850,7 +850,7 @@ public enum SettingsField
     SqliteSandboxFiles,
 
 
-    /// <summary>A toggle: whether <c>%</c> and part of a name lists the SQLite databases too (<see cref="Settings.AppSettingsData.SqlitePercentMention"/>). The SQLite tab (2026-10-04).</summary>
+    /// <summary>A toggle: whether <c>%</c> and part of a name lists the SQLite databases too (<see cref="Settings.AppSettingsData.SqlitePercentMention"/>). The Mentions tab since 2026-12-28.</summary>
     SqlitePercentMention,
 
     /// <summary>Typed: how many rows a <c>sqlite_query</c> without <c>max_rows</c> returns, 1 to 100,000 (<see cref="Settings.AppSettingsData.SqliteQueryMaxRows"/>). The SQLite tab (2026-10-04).</summary>
@@ -875,7 +875,7 @@ public enum SettingsField
 
 
 
-    /// <summary>A toggle: whether <c>%</c> and part of a name lists the PostgreSQL connections too (<see cref="Settings.AppSettingsData.PostgresPercentMention"/>). The PostgreSQL tab (2026-10-04).</summary>
+    /// <summary>A toggle: whether <c>%</c> and part of a name lists the PostgreSQL connections too (<see cref="Settings.AppSettingsData.PostgresPercentMention"/>). The Mentions tab since 2026-12-28.</summary>
     PostgresPercentMention,
 
     /// <summary>Typed: how many rows a <c>postgres_query</c> without <c>max_rows</c> returns, 1 to 100,000 (<see cref="Settings.AppSettingsData.PostgresQueryMaxRows"/>). The PostgreSQL tab (2026-10-04).</summary>
@@ -889,7 +889,7 @@ public enum SettingsField
     /// <summary>A checklist (the <c>Botchat limited workflows</c> row, <c>Botchat ComfyUI limited workflows</c> until 2026-10-27): the installed ComfyUI workflows the <c>/botchat</c> bots get (<see cref="Settings.AppSettingsData.BotChatLimitedComfyWorkflows"/>). The Botchat tab, after the multi-embedded rows (later on 2026-10-04, the user's ask: in place of <c>Botchat images enabled</c> and the two workflow pickers; its <c>Botchat ComfyUI enabled</c> switch above it retired 2026-10-27); no reconnect (read per reply).</summary>
     BotChatLimitedComfyWorkflows,
 
-    /// <summary>Typed: how many rows an edit's diff may have before it folds once its tool run is over, 0 (off) to 500 (<see cref="Settings.AppSettingsData.DiffCollapseCount"/>). The Options tab of <c>/tools</c>, under <see cref="DiffMaxLines"/> (2026-10-04, the user's ask and place); no reconnect (read at each result). Last in the enum, as every newcomer.</summary>
+    /// <summary>Typed: how many rows an edit's diff may have before it folds once its tool run is over, 0 (off) to 500 (<see cref="Settings.AppSettingsData.DiffCollapseCount"/>). The Interface tab, under <see cref="DiffMaxLines"/> (2026-10-04, the user's ask and place); no reconnect (read at each result). Last in the enum, as every newcomer.</summary>
     DiffCollapseCount,
 
     /// <summary>Typed: the quality <c>image_edit</c> writes a JPEG, JPEG XL or HEIF at when the call gives none, 1 to 100 (<see cref="Settings.AppSettingsData.ImageEditQuality"/>). The Files tab of <c>/tools</c>, after File › Max search results (2026-10-04, the user's pick, with the image tools); the Image menu's first row since 2026-10-10 (<c>/tools</c> › Files › Image, the user's ask); no reconnect (read at each call).</summary>
@@ -965,13 +965,13 @@ public enum SettingsField
     /// <summary>A list the user types into: the words that make a container an LLM server in <see cref="DockerServerContainers"/>' checklist (<see cref="Settings.AppSettingsData.DockerServerMatchWords"/>), its top row adding one, Enter on one removing it, a button restoring the defaults. The Docker tab, under the containers (2026-10-10, the user's ask); no reconnect. Last in the enum until <see cref="ModelAvatar"/>.</summary>
     DockerServerMatchWords,
 
-    /// <summary>A grid picker over the emoji catalog: the profile's avatar (<see cref="Settings.AppSettingsData.ModelAvatar"/>), opening its replies, its /botchat speaker line and the window title (2026-10-10, the user's ask). The Chat tab, right under Profile; no reconnect. "Avatar" until 2026-10-12 (the user's call, once <see cref="UserAvatar"/> came beside it: the row, the field and the key renamed, no migration). Last in the enum until <see cref="BotChatRecentContext"/>.</summary>
+    /// <summary>A grid picker over the emoji catalog: the profile's avatar (<see cref="Settings.AppSettingsData.ModelAvatar"/>), opening its replies, its /botchat speaker line and the window title (2026-10-10, the user's ask). The Interface tab, right under Profile; no reconnect. "Avatar" until 2026-10-12 (the user's call, once <see cref="UserAvatar"/> came beside it: the row, the field and the key renamed, no migration). Last in the enum until <see cref="BotChatRecentContext"/>.</summary>
     ModelAvatar,
 
     /// <summary>A toggle: whether the <c>/botchat</c> bots are told the main chat's last messages (<see cref="Settings.AppSettingsData.BotChatRecentContext"/>). The Botchat tab's last row (2026-10-10, the advisors' lesson); no reconnect (read when a chat starts). Last in the enum, as every newcomer.</summary>
     BotChatRecentContext,
 
-    /// <summary>A toggle: whether the draft row shows the emoji button (<see cref="Settings.AppSettingsData.EmojiPicker"/>). The Chat tab's input-line run's last row, under Hide /exit autocomplete (2026-10-11, the user's ask); no reconnect (read at each draw). Last in the enum, as every newcomer.</summary>
+    /// <summary>A toggle: whether the draft row shows the emoji button (<see cref="Settings.AppSettingsData.EmojiPicker"/>). The Interface tab's input-line run's last row, under Hide /exit autocomplete (2026-10-11, the user's ask); no reconnect (read at each draw). Last in the enum, as every newcomer.</summary>
     EmojiPicker,
 
     /// <summary>A toggle: whether a turn offers the shopping list's tools (<see cref="Settings.AppSettingsData.ShoppingTools"/>). The Shopping menu's first row on <c>/tools</c> › Core (2026-10-11, the user's ask); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
@@ -983,7 +983,7 @@ public enum SettingsField
     /// <summary>An action row: Enter opens the shopping list's pane, the bare <c>/shopping</c>'s (<see cref="ManageShoppingListAsync"/>). The Shopping menu's second row, above Shopping stores (2026-10-11, the user's ask). Last in the enum, as every newcomer.</summary>
     ShoppingList,
 
-    /// <summary>The model avatar's grid picker again, for the user's own (<see cref="Settings.AppSettingsData.UserAvatar"/>): it opens each of the user's lines in the transcript in place of <c>›</c>. The Chat tab, right under <see cref="ModelAvatar"/> (2026-10-12, the user's ask); no reconnect (read at each sent line). Last in the enum, as every newcomer.</summary>
+    /// <summary>The model avatar's grid picker again, for the user's own (<see cref="Settings.AppSettingsData.UserAvatar"/>): it opens each of the user's lines in the transcript in place of <c>›</c>. The Interface tab, right under <see cref="ModelAvatar"/> (2026-10-12, the user's ask); no reconnect (read at each sent line). Last in the enum, as every newcomer.</summary>
     UserAvatar,
 
     /// <summary>A picker over <see cref="Skills.ReflectionConfirmMode.Names"/>: which of a reflection's writes wait for the user (<see cref="Settings.AppSettingsData.ReflectionConfirmMode"/>). The Reflection tab of <c>/skills</c>, the first row of What it may change (2026-10-12, the user's ask and place); no reconnect (read when a reflection is decided). Last in the enum, as every newcomer.</summary>
@@ -1240,19 +1240,19 @@ public enum SettingsField
 
     /// <summary>
     /// Toggle: the rules around the input line and the pane headings shade along the theme's gradient (<see cref="Settings.AppSettingsData.GradientRules"/>).
-    /// The Chat tab under <see cref="ThemedExternalWindows"/> (2026-11-01, the user's looks pass); put in force at once by <see cref="SettingsMenu.SetToggleAsync"/>.
+    /// The Interface tab under <see cref="ThemedExternalWindows"/> (2026-11-01, the user's looks pass); put in force at once by <see cref="SettingsMenu.SetToggleAsync"/>.
     /// Last in the enum, as every newcomer.
     /// </summary>
     GradientRules,
 
     /// <summary>
     /// Toggle: a dim line under each reply with its time, tokens, speed, tool calls and model (<see cref="Settings.AppSettingsData.ReplyFooter"/>).
-    /// The Chat tab's Transcript run under <see cref="UserLineStyle"/> (2026-11-01, feature idea #4); read at each turn's end. Last in the enum.
+    /// The Interface tab's Transcript run under <see cref="UserLineStyle"/> (2026-11-01, feature idea #4); read at each turn's end. Last in the enum.
     /// </summary>
     ReplyFooter,
 
     /// <summary>
-    /// Toggle: ask GitHub for a new version at every launch (<see cref="Settings.AppSettingsData.CheckForUpdatesAtStart"/>, 2026-11-04, self-update). The Chat tab's first run, under <see cref="MemoryMode"/>'s line of app-wide behavior. Last in the enum.
+    /// Toggle: ask GitHub for a new version at every launch (<see cref="Settings.AppSettingsData.CheckForUpdatesAtStart"/>, 2026-11-04, self-update). The Interface tab's first run, under <see cref="MemoryMode"/>'s line of app-wide behavior. Last in the enum.
     /// </summary>
     CheckForUpdatesAtStart,
 
@@ -1271,7 +1271,7 @@ public enum SettingsField
     /// <summary>A toggle: whether starting a chosen container stops the other chosen ones first (<see cref="Settings.AppSettingsData.DockerServerOneAtATime"/>, 2026-11-10, the user's ask). The Docker tab, after <see cref="DockerServerReadyTimeoutSeconds"/>, so <see cref="DockerServerStopOnExit"/> stays its last row; no reconnect (read at each switch). Last in the enum, as every newcomer.</summary>
     DockerServerOneAtATime,
 
-    /// <summary>A toggle: whether the bound MIDI devices are listened to (<see cref="Settings.AppSettingsData.MidiInput"/>, 2026-11-12, the MIDI plan). The Chat tab's input-line run, after <see cref="EmojiPicker"/>; no reconnect (the board follows the save). Last in the enum until <see cref="VideoTools"/>.</summary>
+    /// <summary>A toggle: whether the bound MIDI devices are listened to (<see cref="Settings.AppSettingsData.MidiInput"/>, 2026-11-12, the MIDI plan). The Interface tab's input-line run, after <see cref="EmojiPicker"/>; no reconnect (the board follows the save). Last in the enum until <see cref="VideoTools"/>.</summary>
     MidiInput,
 
     /// <summary>
@@ -1417,10 +1417,10 @@ public enum SettingsField
     /// </summary>
     EmbeddedCpuLayers,
 
-    /// <summary>A toggle: whether the draft row shows the clear button while there is a draft (<see cref="Settings.AppSettingsData.ClearButton"/>). The Chat tab's Input run, right under <see cref="EmojiPicker"/> (2026-12-05, the user's ask); no reconnect (read at each draw).</summary>
+    /// <summary>A toggle: whether the draft row shows the clear button while there is a draft (<see cref="Settings.AppSettingsData.ClearButton"/>). The Interface tab's Input run, right under <see cref="EmojiPicker"/> (2026-12-05, the user's ask); no reconnect (read at each draw).</summary>
     ClearButton,
 
-    /// <summary>A toggle: whether the empty input row shows its dim ghost text (<see cref="Settings.AppSettingsData.InputGhost"/>). The Chat tab's Input run, right above <see cref="ClearButton"/> (2026-12-14, the user's ask and name); no reconnect (read at each draw).</summary>
+    /// <summary>A toggle: whether the empty input row shows its dim ghost text (<see cref="Settings.AppSettingsData.InputGhost"/>). The Interface tab's Input run, right above <see cref="ClearButton"/> (2026-12-14, the user's ask and name); no reconnect (read at each draw).</summary>
     InputGhost,
 
     /// <summary>Typed: the replies a <c>/botchat</c> ends after with no <c>--turns</c>, 0 (none) to 1000 (<see cref="Settings.AppSettingsData.BotChatMaxTurns"/>). The Botchat tab's Pace run, after the reading pause (2026-12-05, feature idea #38's limits); no reconnect (read at the chat's start).</summary>
@@ -1434,7 +1434,7 @@ public enum SettingsField
 
     /// <summary>
     /// A toggle: whether a model's foreground command streams its output into the transcript, folded when it ends
-    /// (<see cref="Settings.AppSettingsData.TranscriptCommandOutput"/>, 2026-12-06, the user's ask). The Chat tab's transcript rows under
+    /// (<see cref="Settings.AppSettingsData.TranscriptCommandOutput"/>, 2026-12-06, the user's ask). The Interface tab's transcript rows under
     /// <see cref="LlmShowThinking"/>; no reconnect (read at each run). Last in the enum, as every newcomer.
     /// </summary>
     TranscriptCommandOutput,
@@ -1488,6 +1488,12 @@ public enum SettingsField
     /// 2026-12-13, the user's ask), under <see cref="DraftEditor"/> in the File tab's Outside apps. Last in the enum, as every newcomer.
     /// </summary>
     CodeEditor,
+
+    /// <summary>
+    /// A toggle: whether <c>@</c> and part of a name lists the working directory's files on the chat line (<see cref="Settings.AppSettingsData.FileAtMention"/>,
+    /// 2026-12-28, the user's ask: the one mention with no off switch). The Mentions tab's first row; no reconnect (read at each keystroke). Last in the enum, as every newcomer.
+    /// </summary>
+    FileAtMention,
 }
 
 /// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Model, Sessions, Web UI, TTS, STT, Layout, Embedded, Endpoints, Docker, Common, Anthropic, OpenAI, Gemini, OpenRouter, Advisors, Plans, Botchat since 2026-12-18 — Self-hosted renamed Endpoints, Common after Docker, the user's asks; the same with Self-hosted and no Common since 2026-12-12 — Botchat the Agents group's third tab, the LLM tab renamed Model, the user's asks; the same with Botchat a root tab after Agents since 2026-12-07, the user's ask; Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the Model tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
@@ -1496,9 +1502,10 @@ public enum SettingsTab
     /// <summary>
     /// The profile, the input line, the transcript, the screen and the outside apps: what the chat itself looks and behaves like.
     /// "General" until 2026-10-10, renamed Chat (the user's call: "General" said nothing) and made the first tab of the Client group,
-    /// Sessions and Botchat beside it (<see cref="SettingsMenu.ClientTabTitle"/>).
+    /// Sessions and Botchat beside it (<see cref="SettingsMenu.ClientTabTitle"/>). Interface since 2026-12-28 (the user's pick): with the folds and
+    /// the diffs off <c>/tools</c> › Core › Options it is more than the chat, and "Chat" is the Web UI's tab too.
     /// </summary>
-    Chat,
+    Interface,
 
     /// <summary>
     /// The LLM rows every server reads, whatever its kind: the URL and model, the reasoning, the tools and limits, the context, the
@@ -1532,6 +1539,13 @@ public enum SettingsTab
     /// Under Client after STT since later on 2026-12-05 (the user's ask), the root strip down to four.
     /// </summary>
     Layout,
+
+    /// <summary>
+    /// What <c>@</c>, <c>#</c>, <c>$</c>, <c>^</c>, <c>*</c> and <c>%</c> list on the input line (2026-12-28, the user's ask: "We want people to be able to
+    /// turn these off if they get in the way"): eleven rows off <c>/tools</c>' File, UNC, ComfyUI, Options and database menus and <c>/skills</c>'
+    /// Options, and the new <see cref="SettingsField.FileAtMention"/>. The last of Client.
+    /// </summary>
+    Mentions,
 
     /// <summary>
     /// The embedded model's rows (2026-09-29): the <c>Embedded servers enabled</c> switch, the catalog door, the backend, the
@@ -1989,10 +2003,10 @@ internal sealed partial class SettingsMenu
     private static readonly SettingsField[] Fields = Enum.GetValues<SettingsField>().Where(f => !ShownOnly(f)).ToArray();   // the no-pane list: no shown-only row (2026-12-04)
 
     /// <summary>The leaf tabs' titles, one per <see cref="SettingsTab"/>, each a sub-tab of <see cref="StripTitles"/>' groups (five since 2026-09-19: Ask, Files and Web are <c>/tools</c>' tabs, <see cref="ToolsText.TabTitles"/>, and Skills is <c>/skills</c>' Options tab, <see cref="SkillsText.OptionsTabTitle"/>). Pinned.</summary>
-    public static readonly IReadOnlyList<string> TabTitles = [ChatTabTitle, LlmTabTitle, "Sessions", WebUiTabTitle, "TTS", "STT", LayoutTabTitle, EmbeddedTabTitle, SelfHostedTabTitle, DockerTabTitle, LocalCommonTabTitle, AnthropicTabTitle, OpenAITabTitle, GeminiTabTitle, OpenRouterTabTitle, AdvisorsTabTitle, PlansTabTitle, BotChatTabTitle];   // Web UI before Botchat, Toolbars last (2026-11-29, the user's asks), renamed Layout (2026-12-05, the user's pick); TTS, STT and Layout under Client and Common renamed LLM (2026-12-05, the user's asks); LLM second, Embedded before Self-hosted (2026-12-06, the user's asks); Botchat last, a root tab (2026-12-07, the user's ask)
+    public static readonly IReadOnlyList<string> TabTitles = [InterfaceTabTitle, LlmTabTitle, "Sessions", WebUiTabTitle, "TTS", "STT", LayoutTabTitle, MentionsTabTitle, EmbeddedTabTitle, SelfHostedTabTitle, DockerTabTitle, LocalCommonTabTitle, AnthropicTabTitle, OpenAITabTitle, GeminiTabTitle, OpenRouterTabTitle, AdvisorsTabTitle, PlansTabTitle, BotChatTabTitle];   // Web UI before Botchat, Toolbars last (2026-11-29, the user's asks), renamed Layout (2026-12-05, the user's pick); TTS, STT and Layout under Client and Common renamed LLM (2026-12-05, the user's asks); LLM second, Embedded before Self-hosted (2026-12-06, the user's asks); Botchat last, a root tab (2026-12-07, the user's ask)
 
-    /// <summary>The title of the tab of the chat's own rows: the profile, the input line, the transcript, the screen, the outside apps (2026-10-10, the user's pick; "General" until then). Pinned.</summary>
-    public const string ChatTabTitle = "Chat";
+    /// <summary>The title of the tab of the chat's own rows: the profile, the input line, the transcript, the screen, the outside apps ("General" until 2026-10-10, "Chat" from then until 2026-12-28, the user's picks). Pinned.</summary>
+    public const string InterfaceTabTitle = "Interface";
 
     /// <summary>The title of the tab of LLM rows every server reads: "LLM" until 2026-10-10, "Common" from then (the user's call) until 2026-12-05, "LLM" again until 2026-12-12, "Model" since (the user's pick). Pinned.</summary>
     public const string LlmTabTitle = "Model";
@@ -2005,6 +2019,9 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The title of the screen's tab, last (2026-11-21, the user's name Toolbars; Layout since 2026-12-05, the user's pick, with Chat's Layout rows). Pinned.</summary>
     public const string LayoutTabTitle = "Layout";
+
+    /// <summary>The title of the tab of what the input line lists as you type (2026-12-28, the user's word). Pinned.</summary>
+    public const string MentionsTabTitle = "Mentions";
 
     /// <summary>
     /// The title of the saved servers' tab, and of their section in <c>/server</c> (2026-12-18, the user's pick; "Self-hosted" from 2026-12-04, "Http" from
@@ -2080,6 +2097,9 @@ internal sealed partial class SettingsMenu
          SettingsField.QueueMode, SettingsField.QueueCancelMode,
          SettingsField.UserLineStyle, SettingsField.PastePreviewLines,
          SettingsField.TranscriptMarkdown, SettingsField.LlmShowThinking, SettingsField.TranscriptCommandOutput, SettingsField.TranscriptThumbnails, SettingsField.ReplyFooter, SettingsField.WebFooter,
+         // Folding and Diffs off /tools › Core › Options (2026-12-28, the user's pick): display only, as the rows above them.
+         SettingsField.ToolCollapseCount, SettingsField.CodeCollapseCount,
+         SettingsField.ShowFileDiffs, SettingsField.DiffMaxLines, SettingsField.DiffCollapseCount,
          SettingsField.CheckForUpdatesAtStart],
         // LLM second under Client, after Chat (2026-12-06, the user's change of mind).
         [SettingsField.LlmOneLocalModel, SettingsField.LlmUrl, SettingsField.LlmModel, SettingsField.LlmReasoning,   // One local model first since 2026-12-12 (the user's ask)
@@ -2099,6 +2119,9 @@ internal sealed partial class SettingsMenu
         // Layout since 2026-12-05 (the user's pick): Chat's Layout rows first, Header, Menus, Bars, Order in screen order.
         [SettingsField.ShowHeader, SettingsField.ShowWorkingDirectory, SettingsField.MenuMaxHeight,
          SettingsField.HintsBar, SettingsField.StatusBarItems, SettingsField.ToolbarItems, SettingsField.ShowPerformanceBar, SettingsField.ShowHomeBar, SettingsField.BarOrder],
+        // Mentions (2026-12-28, the user's ask): what each sign lists on the input line, the databases' six under a heading of their own.
+        [SettingsField.FileAtMention, SettingsField.FileMentionFolderMode, SettingsField.SkillHashMention, SettingsField.ToolsDollarMention, SettingsField.ComfyCaretMention, SettingsField.UncStarMention,
+         SettingsField.SqlPercentMention, SettingsField.MySqlPercentMention, SettingsField.PostgresPercentMention, SettingsField.OraclePercentMention, SettingsField.SqlitePercentMention, SettingsField.DuckDbPercentMention],
         // Embedded (2026-12-04, the user's ask): Server and models, Loading, Context, GPU (VRAM only above the budget and the layers it overrides,
         // CPU layers shown under GPU layers), Vision and drafting; after Self-hosted (ahead of it for part of that day); Local's first since 2026-12-06.
         [SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType,
@@ -2143,11 +2166,11 @@ internal sealed partial class SettingsMenu
     /// under the <c>/skills</c> strip (<see cref="SkillsMenu"/>), the pickers titled <c>Skills › …</c> (<see cref="Root"/>); none of
     /// them is <see cref="RefusedMidTurn"/>. With <see cref="TabFields"/> and <see cref="ToolsTabFields"/> they are every
     /// <see cref="SettingsField"/> once (pinned); the flat no-pane list keeps them all. Both headed since 2026-10-10 (<see cref="SkillsMenuSections"/>, the user's ask),
-    /// the sessions switch moved up under the reflection's window rows.
+    /// the sessions switch moved up under the reflection's window rows. The # list's row is on <c>/settings</c> › Client › Mentions since 2026-12-28 (the user's ask).
     /// </summary>
     public static readonly IReadOnlyList<IReadOnlyList<SettingsField>> SkillsTabFields =
     [
-        [SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode, SettingsField.SkillHashMention],
+        [SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode],
         // Regrouped 2026-11-28 (Item #13 of the /usage cleanup, the user's pick): when it runs, what it reads, its effort, what it may change.
         [SettingsField.ReflectionAutoLearn, SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionProfile, SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles],   // Reflection edit installed skills retired 2026-12-06 with /skills add
     ];
@@ -2179,6 +2202,7 @@ internal sealed partial class SettingsMenu
     /// On 2026-10-28 (the checkpoints plan, the user's ask) the File list's four file checkpoint rows went in after the Recycle bin row they work with.
     /// On 2026-12-04 (the user's ask) <c>/settings</c> › Chat's Outside apps moved here, each last under an Outside apps heading: the draft editor on File,
     /// the image viewer on Image. Both work with their group's tools off, so they sit under the switch without hanging on it.
+    /// On 2026-12-28 (the user's picks) the mention rows went to <c>/settings</c> › Client › Mentions, and Options' folds and diffs to Interface, so Options went.
     /// With <see cref="TabFields"/> and <see cref="SkillsTabFields"/> they are every <see cref="SettingsField"/> once (pinned); the flat no-pane list keeps them all.
     /// </summary>
     public static readonly IReadOnlyList<IReadOnlyList<SettingsField>> ToolsTabFields =
@@ -2186,24 +2210,23 @@ internal sealed partial class SettingsMenu
         [SettingsField.AskUser, SettingsField.AskRepeatGuard, SettingsField.AskMaxQuestions, SettingsField.AskMaxChoices],
         [SettingsField.WebTools, SettingsField.WebBrowserMode, SettingsField.WebBrowserPath, SettingsField.WebBrowserBotcheckWindow, SettingsField.WebBrowserHomePage, SettingsField.BrowserPrivacy, SettingsField.WebOpenLinksIn, SettingsField.WebBrowserNetworkMode, SettingsField.WebSearchMethod, SettingsField.WebSearchMaxResults, SettingsField.WebMetasearchEngines, SettingsField.WebMetasearchSafeSearch, SettingsField.WebMetasearchBraveApiKey, SettingsField.WebSearxngUrl, SettingsField.WebDownloadMaxMegabytes],
         [SettingsField.ShellCommandPolicy, SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceJurisdiction, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellIsolation, SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationHosts, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds, SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds],
-        [SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileBrowserMode, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults, SettingsField.DraftEditor, SettingsField.CodeEditor],
+        [SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileBrowserMode, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults, SettingsField.DraftEditor, SettingsField.CodeEditor],
         [SettingsField.ImageTools, SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditMode, SettingsField.ImageEditOutputFolder, SettingsField.ImageEditor],
-        [SettingsField.UncTools, SettingsField.UncWrites, SettingsField.UncSharesOffered, SettingsField.UncStarMention],
+        [SettingsField.UncTools, SettingsField.UncWrites, SettingsField.UncSharesOffered],
         [SettingsField.PrintTools, SettingsField.PrintActionPolicy, SettingsField.PrintDefaultPrinter, SettingsField.PrintFontSize, SettingsField.PdfEngine],
         [SettingsField.CameraTools, SettingsField.CameraShutter, SettingsField.CameraPreview, SettingsField.CameraKeepInSessions, SettingsField.CameraDevice, SettingsField.CameraResolution, SettingsField.CameraWatchSeconds, SettingsField.CameraWatchThreshold, SettingsField.CameraWatchUnprompted, SettingsField.CameraWatchMinGapSeconds],
         [SettingsField.ScreenTools, SettingsField.ScreenAsk, SettingsField.ScreenPreview, SettingsField.ScreenKeepInSessions],
         [SettingsField.ObsidianTools, SettingsField.ObsidianVault, SettingsField.ObsidianAllowDelete],
-        [SettingsField.SqlTools, SettingsField.SqlMode, SettingsField.SqlStatementsAllowed, SettingsField.SqlConnectionsOffered, SettingsField.SqlPercentMention, SettingsField.SqlQueryMaxRows, SettingsField.SqlQueryTimeoutSeconds, SettingsField.QueryResultMaxChars],
-        [SettingsField.MySqlTools, SettingsField.MySqlMode, SettingsField.MySqlStatementsAllowed, SettingsField.MySqlConnectionsOffered, SettingsField.MySqlPercentMention, SettingsField.MySqlQueryMaxRows, SettingsField.MySqlQueryTimeoutSeconds],
-        [SettingsField.SqliteTools, SettingsField.SqliteMode, SettingsField.SqliteStatementsAllowed, SettingsField.SqliteDatabasesOffered, SettingsField.SqliteSandboxFiles, SettingsField.SqlitePercentMention, SettingsField.SqliteQueryMaxRows, SettingsField.SqliteQueryTimeoutSeconds],
-        [SettingsField.PostgresTools, SettingsField.PostgresMode, SettingsField.PostgresStatementsAllowed, SettingsField.PostgresConnectionsOffered, SettingsField.PostgresPercentMention, SettingsField.PostgresQueryMaxRows, SettingsField.PostgresQueryTimeoutSeconds],
-        [SettingsField.OracleTools, SettingsField.OracleMode, SettingsField.OracleStatementsAllowed, SettingsField.OracleConnectionsOffered, SettingsField.OraclePercentMention, SettingsField.OracleQueryMaxRows, SettingsField.OracleQueryTimeoutSeconds],
+        [SettingsField.SqlTools, SettingsField.SqlMode, SettingsField.SqlStatementsAllowed, SettingsField.SqlConnectionsOffered, SettingsField.SqlQueryMaxRows, SettingsField.SqlQueryTimeoutSeconds, SettingsField.QueryResultMaxChars],
+        [SettingsField.MySqlTools, SettingsField.MySqlMode, SettingsField.MySqlStatementsAllowed, SettingsField.MySqlConnectionsOffered, SettingsField.MySqlQueryMaxRows, SettingsField.MySqlQueryTimeoutSeconds],
+        [SettingsField.SqliteTools, SettingsField.SqliteMode, SettingsField.SqliteStatementsAllowed, SettingsField.SqliteDatabasesOffered, SettingsField.SqliteSandboxFiles, SettingsField.SqliteQueryMaxRows, SettingsField.SqliteQueryTimeoutSeconds],
+        [SettingsField.PostgresTools, SettingsField.PostgresMode, SettingsField.PostgresStatementsAllowed, SettingsField.PostgresConnectionsOffered, SettingsField.PostgresQueryMaxRows, SettingsField.PostgresQueryTimeoutSeconds],
+        [SettingsField.OracleTools, SettingsField.OracleMode, SettingsField.OracleStatementsAllowed, SettingsField.OracleConnectionsOffered, SettingsField.OracleQueryMaxRows, SettingsField.OracleQueryTimeoutSeconds],
         [SettingsField.DockerTools, SettingsField.DockerWrites, SettingsField.DockerEnginePipe],
         [SettingsField.HomeAssistantTools, SettingsField.HomeAssistantUrl, SettingsField.HomeAssistantToken, SettingsField.HomeAssistantTest, SettingsField.HomeAssistantActionPolicy, SettingsField.HomeAssistantAssistAgent, SettingsField.HomeAssistantTimeoutSeconds],
-        [SettingsField.ComfyTools, SettingsField.ComfyUrl, SettingsField.ComfyTest, SettingsField.ComfyWorkflowsOffered, SettingsField.ComfyCaretMention, SettingsField.ComfyTimeoutSeconds, SettingsField.ComfyMaxPicturesPerCall, SettingsField.ComfyReinforceNegatives, SettingsField.ComfyShowPrompts, SettingsField.ComfyPictureStrip],
+        [SettingsField.ComfyTools, SettingsField.ComfyUrl, SettingsField.ComfyTest, SettingsField.ComfyWorkflowsOffered, SettingsField.ComfyTimeoutSeconds, SettingsField.ComfyMaxPicturesPerCall, SettingsField.ComfyReinforceNegatives, SettingsField.ComfyShowPrompts, SettingsField.ComfyPictureStrip],
         [SettingsField.YouTubeTools, SettingsField.YouTubeApiKey, SettingsField.YouTubeSearchMaxResults, SettingsField.YouTubeSearchOrder, SettingsField.YouTubeSafeSearch, SettingsField.YouTubeRegion, SettingsField.YouTubeLanguage, SettingsField.YouTubeOpenLinksIn, SettingsField.YouTubeAutoplay, SettingsField.YouTubeVoice],
         [SettingsField.GitLibTools, SettingsField.GitLibDiffMaxLines, SettingsField.GitLibLogMaxCommits, SettingsField.GitLibEmail, SettingsField.GitLibName],
-        [SettingsField.ToolsDollarMention, SettingsField.ToolCollapseCount, SettingsField.CodeCollapseCount, SettingsField.ShowFileDiffs, SettingsField.DiffMaxLines, SettingsField.DiffCollapseCount],
         [SettingsField.ShoppingTools, SettingsField.ShoppingList, SettingsField.ShoppingStores],
         [SettingsField.EventLogTools, SettingsField.EventLogComputersOffered, SettingsField.EventLogMaxEvents, SettingsField.EventLogScanLimit],
         [SettingsField.TimerTools, SettingsField.TimerTone, SettingsField.TimerCommandPriority, SettingsField.TimerLoopPriority],   // the tone under the switch since 2026-10-18, the timed prompts' two since 2026-11-29
@@ -2219,7 +2242,7 @@ internal sealed partial class SettingsMenu
         // under it since 2026-11-30.
         [SettingsField.MonitorTools, SettingsField.MonitorProfileSetup],
         // DuckDB (2026-10-25, the DuckDB plan): on Databases after SQLite, SQLite's rows over duckdb.json.
-        [SettingsField.DuckDbTools, SettingsField.DuckDbMode, SettingsField.DuckDbStatementsAllowed, SettingsField.DuckDbDatabasesOffered, SettingsField.DuckDbSandboxFiles, SettingsField.DuckDbPercentMention, SettingsField.DuckDbQueryMaxRows, SettingsField.DuckDbQueryTimeoutSeconds],
+        [SettingsField.DuckDbTools, SettingsField.DuckDbMode, SettingsField.DuckDbStatementsAllowed, SettingsField.DuckDbDatabasesOffered, SettingsField.DuckDbSandboxFiles, SettingsField.DuckDbQueryMaxRows, SettingsField.DuckDbQueryTimeoutSeconds],
         // Video (2026-11-12, the video-files plan): on Files after Image, the video tools' switch and where a file plays.
         [SettingsField.VideoTools, SettingsField.VideoFilesPlayIn],
         // Sessions (2026-11-21, the user's ask): on Core between Timers and Ask, the switch and the search cap off /settings' Sessions tab.
@@ -2907,7 +2930,7 @@ internal sealed partial class SettingsMenu
             or SettingsField.FileTreeShowSizes or SettingsField.LlmOfferTools or SettingsField.LlmOneLocalModel or SettingsField.LlmUseFunVerbs or SettingsField.LlmShowThinking or SettingsField.TranscriptCommandOutput or SettingsField.LlmPreserveThinking or SettingsField.LlmSamplingCards
             or SettingsField.WebTools or SettingsField.TtsVoicePreview or SettingsField.FileTools or SettingsField.AskUser or SettingsField.AskRepeatGuard
             or SettingsField.AgentSkills or SettingsField.GlobalSkills or SettingsField.GlobalCommands or SettingsField.ExternalSkills or SettingsField.ProjectSkills or SettingsField.ProjectFile or SettingsField.TranscriptMarkdown
-            or SettingsField.SkillHashMention or SettingsField.ReflectionAutoLearn or SettingsField.SkillEditor or SettingsField.CommandEditor
+            or SettingsField.FileAtMention or SettingsField.SkillHashMention or SettingsField.ReflectionAutoLearn or SettingsField.SkillEditor or SettingsField.CommandEditor
             or SettingsField.HideExitAutocomplete or SettingsField.EmojiPicker or SettingsField.InputGhost or SettingsField.ClearButton or SettingsField.MidiInput or SettingsField.CommandTypoIntercept or SettingsField.KeepMessageHistory or SettingsField.ShowHeader or SettingsField.ShowWorkingDirectory or SettingsField.ThemedExternalWindows or SettingsField.ThemedBackground or SettingsField.GradientRules or SettingsField.ReplyFooter or SettingsField.WebFooter or SettingsField.CheckForUpdatesAtStart
             or SettingsField.SessionLogging or SettingsField.SessionTool or SettingsField.SessionSaveThinking or SettingsField.PrivateAtStart or SettingsField.PrivateLearning
             or SettingsField.ToolsDollarMention or SettingsField.ShowFileDiffs or SettingsField.ReflectionIncludesSessions or SettingsField.ReflectionYieldsToTurns or SettingsField.ReflectionEditsSupportingFiles or SettingsField.McpServers or SettingsField.GitLibTools
@@ -3122,7 +3145,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ComfyMaxPicturesPerCall => "Max images per call",   // "ComfyUI max images per call" until 2026-12-12 (the user's ask)
         SettingsField.ComfyReinforceNegatives => "Reinforce negatives",   // "ComfyUI reinforce negatives" until 2026-12-12 (the user's ask)
         SettingsField.ComfyShowPrompts => "Show prompts",   // "ComfyUI show prompts" until 2026-12-12 (the user's ask)
-        SettingsField.ComfyCaretMention => "^-mention enabled",   // "ComfyUI ^-mention enabled" until 2026-12-12 (the user's ask)
+        SettingsField.ComfyCaretMention => "^ ComfyUI workflows",   // "^-mention enabled" until 2026-12-28, when the mentions got their own tab (the user's ask)
         SettingsField.ComfyPictureStrip => "Picture strip",   // "ComfyUI picture strip" until 2026-12-12 (the user's ask)
         SettingsField.BotChatLlmMode => "Botchat servers",   // "Botchat LLM mode" until 2026-12-05 (the user's pick: whose server, model and reasoning the bots use)
         SettingsField.BotChatMultiEmbedded => "Botchat embedded mode",
@@ -3142,7 +3165,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ComfyWorkflowsOffered => "Workflows",   // "ComfyUI workflows offered" until 2026-11-25 (the workflow manager); "ComfyUI workflows" until 2026-12-12 (the user's ask)
         SettingsField.ComfyTest => "Test connection",   // "ComfyUI test connection" until 2026-12-12 (the user's ask)
         SettingsField.SqlConnectionsOffered => "SQL connections",   // "SQL connections offered" until 2026-11-27 (the connection managers)
-        SettingsField.SqlPercentMention => "SQL %-mention enabled",
+        SettingsField.SqlPercentMention => "% SQL",
         SettingsField.SqlQueryMaxRows => "SQL max rows",
         SettingsField.SqlQueryTimeoutSeconds => "SQL query timeout",
         SettingsField.QueryResultMaxChars => "SQL query result max chars",
@@ -3150,14 +3173,14 @@ internal sealed partial class SettingsMenu
         SettingsField.OracleMode => "Oracle mode",
         SettingsField.OracleStatementsAllowed => "Oracle statements allowed",
         SettingsField.OracleConnectionsOffered => "Oracle connections",   // "Oracle connections offered" until 2026-11-27 (the connection managers)
-        SettingsField.OraclePercentMention => "Oracle %-mention enabled",
+        SettingsField.OraclePercentMention => "% Oracle",
         SettingsField.OracleQueryMaxRows => "Oracle max rows",
         SettingsField.OracleQueryTimeoutSeconds => "Oracle query timeout",
         SettingsField.MySqlTools => "MySQL tools",
         SettingsField.MySqlMode => "MySQL mode",
         SettingsField.MySqlStatementsAllowed => "MySQL statements allowed",
         SettingsField.MySqlConnectionsOffered => "MySQL connections",   // "MySQL connections offered" until 2026-11-27 (the connection managers)
-        SettingsField.MySqlPercentMention => "MySQL %-mention enabled",
+        SettingsField.MySqlPercentMention => "% MySQL",
         SettingsField.MySqlQueryMaxRows => "MySQL max rows",
         SettingsField.MySqlQueryTimeoutSeconds => "MySQL query timeout",
         SettingsField.SqliteTools => "SQLite tools",
@@ -3165,7 +3188,7 @@ internal sealed partial class SettingsMenu
         SettingsField.SqliteStatementsAllowed => "SQLite statements allowed",
         SettingsField.SqliteDatabasesOffered => "SQLite databases",   // "SQLite databases offered" until 2026-11-27 (the connection managers)
         SettingsField.SqliteSandboxFiles => "SQLite sandbox files",
-        SettingsField.SqlitePercentMention => "SQLite %-mention enabled",
+        SettingsField.SqlitePercentMention => "% SQLite",
         SettingsField.SqliteQueryMaxRows => "SQLite max rows",
         SettingsField.SqliteQueryTimeoutSeconds => "SQLite query timeout",
         SettingsField.DuckDbTools => "DuckDB tools",
@@ -3173,20 +3196,20 @@ internal sealed partial class SettingsMenu
         SettingsField.DuckDbStatementsAllowed => "DuckDB statements allowed",
         SettingsField.DuckDbDatabasesOffered => "DuckDB databases",   // "DuckDB databases offered" until 2026-11-27 (the connection managers)
         SettingsField.DuckDbSandboxFiles => "DuckDB sandbox files",
-        SettingsField.DuckDbPercentMention => "DuckDB %-mention enabled",
+        SettingsField.DuckDbPercentMention => "% DuckDB",
         SettingsField.DuckDbQueryMaxRows => "DuckDB max rows",
         SettingsField.DuckDbQueryTimeoutSeconds => "DuckDB query timeout",
         SettingsField.PostgresTools => "PostgreSQL tools",
         SettingsField.PostgresMode => "PostgreSQL mode",
         SettingsField.PostgresStatementsAllowed => "PostgreSQL statements allowed",
         SettingsField.PostgresConnectionsOffered => "PostgreSQL connections",   // "PostgreSQL connections offered" until 2026-11-27 (the connection managers)
-        SettingsField.PostgresPercentMention => "PostgreSQL %-mention enabled",
+        SettingsField.PostgresPercentMention => "% PostgreSQL",
         SettingsField.PostgresQueryMaxRows => "PostgreSQL max rows",
         SettingsField.PostgresQueryTimeoutSeconds => "PostgreSQL query timeout",
         SettingsField.UncTools => "UNC tools",
         SettingsField.UncWrites => "UNC writes",
         SettingsField.UncSharesOffered => "UNC shares",   // "UNC shares offered" until 2026-11-27 (the connection managers)
-        SettingsField.UncStarMention => "UNC *-mention enabled",
+        SettingsField.UncStarMention => "* UNC shares",
         SettingsField.DockerTools => "Docker tools",
         SettingsField.EventLogTools => "Event log tools",
         SettingsField.EventLogComputersOffered => "Computers",   // "Event log computers offered" until 2026-11-27 (the connection managers); "Event log computers" until 2026-12-12 (the user's ask)
@@ -3287,7 +3310,8 @@ internal sealed partial class SettingsMenu
         SettingsField.AskRepeatGuard => "Ask repeat guard",
         SettingsField.AskMaxQuestions => "Max questions",   // "Ask max questions" until 2026-12-12 (the user's ask)
         SettingsField.AskMaxChoices => "Max choices per question",   // "Ask max choices per question" until 2026-12-12 (the user's ask)
-        SettingsField.FileMentionFolderMode => "@-mention folder mode",   // "File @-mention folder mode" until 2026-12-12 (the user's ask)
+        SettingsField.FileAtMention => "@ files",
+        SettingsField.FileMentionFolderMode => "@ folder pick",   // "@-mention folder mode" until 2026-12-28 (the Mentions tab)
         SettingsField.FileBrowserMode => "Hidden files",   // "File browser mode" until 2026-09-23, when /tree came to follow it (the user's call); "File browser/tree mode" until 2026-12-12 (the user's ask)
         SettingsField.AgentSkills => "Agent skills",
         SettingsField.GlobalSkills => "Global skills",
@@ -3298,8 +3322,8 @@ internal sealed partial class SettingsMenu
         SettingsField.TranscriptMarkdown => "Show markdown",   // "Transcript markdown" until 2026-12-12 (the user's ask)
         SettingsField.SkillCompactMode => "Skill compact mode",
         SettingsField.PastePreviewLines => "Paste preview lines",
-        SettingsField.SkillHashMention => "#-mention enabled",
-        SettingsField.ToolsDollarMention => "$-mention enabled",
+        SettingsField.SkillHashMention => "# skills",
+        SettingsField.ToolsDollarMention => "$ tools",
         SettingsField.ToolCollapseCount => "Tool collapse count",
         SettingsField.CodeCollapseCount => "Code collapse count",
         SettingsField.ShowFileDiffs => "Show file diffs",
@@ -3721,6 +3745,7 @@ internal sealed partial class SettingsMenu
             SettingsField.TranscriptMarkdown => OnOff(data.TranscriptMarkdown),
             SettingsField.SkillCompactMode => data.SkillCompactMode,
             SettingsField.PastePreviewLines => Lines(data.PastePreviewLines),
+            SettingsField.FileAtMention => OnOff(data.FileAtMention),
             SettingsField.SkillHashMention => OnOff(data.SkillHashMention),
             SettingsField.ToolsDollarMention => OnOff(data.ToolsDollarMention),
             SettingsField.ToolCollapseCount => Lines(data.ToolCollapseCount),
@@ -4988,7 +5013,7 @@ internal sealed partial class SettingsMenu
     public static string TtsSourceLabel(string name) =>
         Markup.Escape(name.PadRight(11)) + Theme.DimMarkup(Speech.TtsSource.Describe(name));
 
-    /// <summary>One row of the <c>Chat › Show thumbnails</c> picker: <c>off</c> or the size, and its box (padded to nine: <c>fullsize</c> is eight). Pinned.</summary>
+    /// <summary>One row of the <c>Interface › Show thumbnails</c> picker: <c>off</c> or the size, and its box (padded to nine: <c>fullsize</c> is eight). Pinned.</summary>
     public static string TranscriptThumbnailsLabel(string name) =>
         Markup.Escape(name.PadRight(9)) + Theme.DimMarkup(ThumbnailSize.Describe(name));
 
@@ -10371,6 +10396,7 @@ internal sealed partial class SettingsMenu
             SettingsField.ProjectSkills => data.ProjectSkills,
             SettingsField.ProjectFile => data.ProjectFile,
             SettingsField.TranscriptMarkdown => data.TranscriptMarkdown,
+            SettingsField.FileAtMention => data.FileAtMention,
             SettingsField.SkillHashMention => data.SkillHashMention,
             SettingsField.ToolsDollarMention => data.ToolsDollarMention,
             SettingsField.ShowFileDiffs => data.ShowFileDiffs,
@@ -10533,6 +10559,7 @@ internal sealed partial class SettingsMenu
             case SettingsField.ProjectSkills: data.ProjectSkills = on; break;
             case SettingsField.ProjectFile: data.ProjectFile = on; break;
             case SettingsField.TranscriptMarkdown: data.TranscriptMarkdown = on; break;
+            case SettingsField.FileAtMention: data.FileAtMention = on; break;
             case SettingsField.SkillHashMention: data.SkillHashMention = on; break;
             case SettingsField.ToolsDollarMention: data.ToolsDollarMention = on; break;
             case SettingsField.ShowFileDiffs: data.ShowFileDiffs = on; break;
@@ -10688,7 +10715,7 @@ internal sealed partial class SettingsMenu
         SettingsField.BotChatMemory => on ? "the bots remember (Botchat memory mode says whose memories)" : "the bots remember nothing",
         SettingsField.BotChatVision => on ? "each bot sees the pictures shown since it last spoke (vision models)" : "the bots see text alone",
         SettingsField.BotChatMultiEmbeddedKill => on ? "the extra servers stop when the botchat ends" : "extra servers stay up for later botchats until /botchat --kill or exit",
-        SettingsField.SqlPercentMention => on ? "% and part of a name lists the SQL connections on the line" : "% is ordinary text",
+        SettingsField.SqlPercentMention => on ? "% and part of a name lists the SQL connections on the line" : "% lists no SQL connection",
         SettingsField.LlmCompactShowSummary => on ? "the summary or the pruned results, then how many messages were kept" : "just the one compact notice",
         SettingsField.AgentSkills => on ? "the skills catalog, load_skill and skill_editor are offered" : "no skills reach the model",   // the notes their own since 2026-11-30
         SettingsField.GlobalSkills => on ? "every profile's global skills are read too" : "only this profile's skills; the global ones are hidden and left alone",
@@ -10706,6 +10733,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ProjectSkills => on ? "the repo's skills are read once you trust them" : "no project skills; saved trust is kept",
         SettingsField.ExternalSkills => on ? (OperatingSystem.IsMacOS() ? "~/.agents/skills is read too" : "%USERPROFILE%\\.agents\\skills is read too") : "no external skills",   // the Mac's home, 2026-10-06
         SettingsField.ProjectFile => on ? "use the working directory's NEON.md, AGENTS.md or CLAUDE.md" : "project files in the working directory are ignored",   // the user's wording, 2026-10-01; CLAUDE.md 2026-10-18 (reworded to fit the row's 72)
+        SettingsField.FileAtMention => on ? "@ and part of a name lists the working directory's files on the line" : "@ is ordinary text; paths after a command still complete",
         SettingsField.SkillHashMention => on ? "# and part of a name lists the loaded skills on the line" : "# is ordinary text",
         SettingsField.ToolsDollarMention => on ? "$ and part of a name lists the offered tools on the line" : "$ is ordinary text",
         SettingsField.ShowFileDiffs => on ? "a file edit shows its diff under its line" : "a file edit shows its one line",
@@ -13039,7 +13067,7 @@ internal sealed partial class SettingsMenu
         return true;
     }
 
-    /// <summary>The <c>Chat › Show thumbnails</c> picker under the settings list: one <see cref="TranscriptThumbnailsLabel"/> row per <see cref="ThumbnailSize.Names"/> entry (<c>off</c> first), the saved one under the cursor.</summary>
+    /// <summary>The <c>Interface › Show thumbnails</c> picker under the settings list: one <see cref="TranscriptThumbnailsLabel"/> row per <see cref="ThumbnailSize.Names"/> entry (<c>off</c> first), the saved one under the cursor.</summary>
     private async Task<bool> PickTranscriptThumbnailsAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var page = new MenuPage(Crumb(QualifiedName(SettingsField.TranscriptThumbnails)), ThumbnailSize.Names.Select(TranscriptThumbnailsLabel).ToList(), PickKeys);

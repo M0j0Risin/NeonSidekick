@@ -301,7 +301,7 @@ public static class HelpCommands
         ]),
         new("/keycheck",
         [
-            new("/keycheck", "List the app's key chords and whether another program holds each as a global hotkey, the held ones first; `/help`'s Keys tab shows this list too. A held chord may not reach the app (one it has received this session reads `held · passed`): free it in the program that holds it, such as a graphics card's overlay. Only hotkeys registered with the system show; a keyboard hook or a terminal key binding can still take a key."),
+            new("/keycheck", "List the app's key chords and the Alt+ keys of the panes' buttons, and whether another program holds each as a global hotkey, the held ones first; `/help`'s Keys tab shows this list too. A held chord may not reach the app (one it has received this session reads `held · passed`): free it in the program that holds it, such as a graphics card's overlay. Only hotkeys registered with the system show; a keyboard hook or a terminal key binding can still take a key."),
         ]),
         new("/learn",
         [
@@ -459,7 +459,7 @@ public static class HelpCommands
             new("/profile push|pull statusbar <name>", "Copy the Status bar's setup (its sections, their order and sides) and *Hints bar* to another profile or from it, after a yes, replacing the target's."),
             new("/profile push|pull barorder <name>", "Copy *Toolbar order* (the bars' top-to-bottom order) to another profile or from it, after a yes, replacing the target's."),
             new("/profile push|pull allowed <name> [overwrite]", "Copy *Shell › Allowed commands* to another profile or from it, after a yes: added to the target's list, or replacing it with `overwrite`."),
-            new("/profile push|pull history <name> [overwrite]", "Copy the message history to another profile or from it: added to the target's, or replacing it with `overwrite`. Refused while the target has *Chat › Message history* off."),
+            new("/profile push|pull history <name> [overwrite]", "Copy the message history to another profile or from it: added to the target's, or replacing it with `overwrite`. Refused while the target has *Interface › Message history* off."),
             new("/profile push|pull memory <name> [overwrite]", "Copy the memories to another profile or from it, after a yes: added to the target's (duplicates skipped), or replacing them with `overwrite`. *Memory mode* has no say."),
             new("/profile push|pull prompts <name> [overwrite]", "Copy your prompts (`/prompts`) to another profile or from it, after a yes: added to the target's (ones it has skipped), or replacing them with `overwrite`."),
             new("/profile push|pull mcp <name> [overwrite]", "Copy the profile's own MCP servers (its `mcp.json`, not the home's) to another profile or from it, after a yes: servers the target lacks are added, its comments kept, and a same-named one is replaced only with `overwrite`. Their env, headers and args go as written. A copied server takes the place of a home server of that name, and a pull reconnects."),

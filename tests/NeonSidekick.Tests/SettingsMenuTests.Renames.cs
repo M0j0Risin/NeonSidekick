@@ -23,7 +23,9 @@ public partial class SettingsMenuTests
     [InlineData(SettingsField.ShellPolice, "Police", "Shell › Police")]
     [InlineData(SettingsField.ShellCommandAllowed, "Allowed commands", "Shell › Allowed commands")]
     [InlineData(SettingsField.FileBrowserMode, "Hidden files", "File › Hidden files")]
-    [InlineData(SettingsField.DiffMaxLines, "Edit diff max lines", "Options › Edit diff max lines")]
+    [InlineData(SettingsField.DiffMaxLines, "Edit diff max lines", "Interface › Edit diff max lines")]
+    [InlineData(SettingsField.FileAtMention, "@ files", "Mentions › @ files")]   // 2026-12-28, the Mentions tab
+    [InlineData(SettingsField.SqlPercentMention, "% SQL", "Mentions › % SQL")]
     [InlineData(SettingsField.GitLibDiffMaxLines, "Diff max lines", "Git › Diff max lines")]
     [InlineData(SettingsField.HuggingFaceApiKey, "Access token", "HuggingFace › Access token")]
     [InlineData(SettingsField.LlmUrl, "Server", "Model › Server")]
@@ -34,7 +36,7 @@ public partial class SettingsMenuTests
     [InlineData(SettingsField.LlmSampling, "Sampling", "Common › Sampling")]
     [InlineData(SettingsField.LlmSamplingCards, "Sampling cards", "Common › Sampling cards")]
     [InlineData(SettingsField.LlmServers, "Saved servers", "Saved servers")]   // unique: bare everywhere
-    [InlineData(SettingsField.KeepMessageHistory, "Message history", "Chat › Message history")]
+    [InlineData(SettingsField.KeepMessageHistory, "Message history", "Interface › Message history")]
     [InlineData(SettingsField.WebUiReach, "Reach", "Web UI › Reach")]
     [InlineData(SettingsField.CodeAuditPasses, "Max passes", "Plans › Code audit › Max passes")]   // three Max passes on Plans: the section too
     [InlineData(SettingsField.PlanGapPasses, "Max passes", "Plans › Gap review › Max passes")]
@@ -71,8 +73,8 @@ public partial class SettingsMenuTests
         Assert.Equal(["Files", "Checkpoints", "Browsing", "Limits", "Outside apps"], MenuSections(ToolsText.FileMenuTitle).Select(s => s.Title));
         Assert.Equal(SettingsField.FileBrowserMode, MenuSections(ToolsText.FileMenuTitle)[2].First);
         var file = MenuFields(ToolsText.FileMenuTitle).ToList();
-        Assert.Equal([SettingsField.FileBrowserMode, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode],
-            file.Skip(file.IndexOf(SettingsField.FileBrowserMode)).Take(4));
+        Assert.Equal([SettingsField.FileBrowserMode, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes],
+            file.Skip(file.IndexOf(SettingsField.FileBrowserMode)).Take(3));
         Assert.Equal(["Editing", "Outside apps"], MenuSections(ToolsText.ImageMenuTitle).Select(s => s.Title));   // Folders went 2026-12-13 (fixed picture folders)
         Assert.Equal(SettingsField.ImageEditor, MenuSections(ToolsText.ImageMenuTitle)[1].First);   // Edit output ends Editing
         Assert.Equal(["Access", "Searches"], MenuSections(ToolsText.EventLogTabTitle).Select(s => s.Title));

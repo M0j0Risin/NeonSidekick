@@ -28,11 +28,11 @@ Elsewhere:
 
 | Command | What it does |
 |---|---|
-| `/help` | The commands (everyday ones on Basic, the rest on Advanced) and the keys; on the Keys tab, `k` swaps in `/keycheck`'s list. |
+| `/help` | The commands (everyday ones on Basic, the rest on Advanced) and the keys; on the Keys tab, Alt+K swaps in `/keycheck`'s list. |
 | `/help <words>` | Asks the model to look the words up in the app's manual (`neon_help`); with no model, or `neon_help` off, the manual answers. Waits during a reply. |
 | `/help <your command>` | Shows one of your [custom commands](#custom-commands): its description and file, or why a skipped file doesn't run. No model is asked; more words ask the manual (`/help about review`). |
 | `/about` | The version, runtime, folders, components and the licenses. |
-| `/keycheck` | Lists the app's key chords and whether another program holds each (a held chord may not reach the app; one the app has received this session reads `held · passed`). On a Mac, also macOS shortcuts and an Option key that types characters. |
+| `/keycheck` | Lists the app's key chords, the panes' Alt+ keys too, and whether another program holds each. A held chord may not reach the app; one received this session reads `held · passed`. On a Mac, also macOS shortcuts and an Option key that types characters. |
 | `/update` | Shows the newest release's notes, with Install and Later; Install downloads and checks it, and it installs when you quit. With one under way, offers to cancel it ([Updating](#updating)). |
 | `/update notes` | Prints the release notes of the version running. Works offline. |
 | `/update rollback` | Goes back to the earlier version when you quit, after checking its files. Warns what that can turn off and asks nothing; `/update cancel` takes it back. |
@@ -131,7 +131,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/profile push\|pull homeassistant <name>` | Replaces the target's Home Assistant settings (API key included) and home bar. |
 | `/profile push\|pull toolbar <name>`, `/profile push\|pull perfbar <name>`, `/profile push\|pull statusbar <name>`, `/profile push\|pull barorder <name>` | Replaces the target's toolbar, performance bar or Status bar setup, or the bars' order. |
 | `/profile push\|pull allowed <name> [overwrite]`, `/profile push\|pull policestrings <name> [overwrite]` | Copies *Shell › Allowed commands* or *Shell › Police forbidden*. |
-| `/profile push\|pull history <name> [overwrite]`, `/profile push\|pull memory <name> [overwrite]`, `/profile push\|pull prompts <name> [overwrite]` | Copies the message history (refused while the target has *Chat › Message history* off), the memories or your prompts. |
+| `/profile push\|pull history <name> [overwrite]`, `/profile push\|pull memory <name> [overwrite]`, `/profile push\|pull prompts <name> [overwrite]` | Copies the message history (refused while the target has *Interface › Message history* off), the memories or your prompts. |
 | `/profile push\|pull persona <name> [overwrite]`, `/profile push\|pull operata <name> [overwrite]`, `/profile push\|pull vocalia <name> [overwrite]` | Copies `persona.md`, `operata.md` (the operating rules) or `vocalia.md` (the spoken-reply directive). |
 | `/profile push\|pull avatar user\|model <name>` | Copies the *User avatar* or the *Model avatar*. |
 | `/profile push\|pull mcp <name> [overwrite]` | Copies the profile's own MCP servers as written (env, headers, args, oauth), keeping the target's comments; `overwrite` replaces same-named ones. |
@@ -390,7 +390,7 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/midi` | Opens the [MIDI pane](INTERFACE.md#the-midi-pane): your MIDI bindings and inputs. Without the pane, prints the bindings. |
 | `/midi learn [<command> or <action>]` | Press a pedal, pad or button, then pick the [action](INTERFACE.md#the-midi-pane) or command it runs, or name it here (`/midi learn talk-hold`). Turns *MIDI input* on. |
 | `/midi list` | Prints the bindings, numbered. |
-| `/midi on\|off` | Turns [*MIDI input*](SETTINGS.md#chat) on or off. |
+| `/midi on\|off` | Turns [*MIDI input*](SETTINGS.md#interface) on or off. |
 | `/midi forget <n>` | Removes binding *n*. |
 | `/log` | Opens the [log window](INTERFACE.md#the-log-window). |
 | `/log file`, `/log path` | Opens the `--log` file in your editor, or copies its path (only when started with `--log`). |

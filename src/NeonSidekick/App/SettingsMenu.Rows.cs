@@ -32,13 +32,15 @@ internal sealed partial class SettingsMenu
             // Eight since 2026-12-05 (the user's calls): Thumbnails folded into Replies (Chat › Show thumbnails), Layout gone to the Layout tab.
             // Six later that day (the user's calls): a message's way, Input, Queue, Transcript, every heading a noun; Workspace was Profile;
             // the avatars end Theme; Prompts and Replies one Transcript.
-            [SettingsTab.Chat] =
+            [SettingsTab.Interface] =
             [
                 (SettingsField.Profile, "Workspace"),
                 (SettingsField.Theme, "Theme"),
                 (SettingsField.KeepMessageHistory, "Input"),
                 (SettingsField.QueueMode, "Queue"),
                 (SettingsField.UserLineStyle, "Transcript"),
+                (SettingsField.ToolCollapseCount, "Folding"),   // with Diffs off /tools › Core › Options (2026-12-28, the user's pick)
+                (SettingsField.ShowFileDiffs, "Diffs"),
                 (SettingsField.CheckForUpdatesAtStart, "Updates"),
             ],
             [SettingsTab.Llm] =
@@ -129,6 +131,11 @@ internal sealed partial class SettingsMenu
                 (SettingsField.HintsBar, "Bars"),   // Chat's Tool bars until 2026-11-21
                 (SettingsField.BarOrder, "Order"),
             ],
+            [SettingsTab.Mentions] =   // 2026-12-28, the user's ask
+            [
+                (SettingsField.FileAtMention, "Lists"),
+                (SettingsField.SqlPercentMention, "% databases"),
+            ],
             [SettingsTab.Advisors] =
             [
                 (SettingsField.Advisors, "Advisors"),   // "The panel" until 2026-12-12 (the user's pick)
@@ -166,7 +173,6 @@ internal sealed partial class SettingsMenu
         [(SettingsField.ComfyTools, "Server"), (SettingsField.ComfyWorkflowsOffered, "Workflows"), (SettingsField.ComfyTimeoutSeconds, "Runs")],   // Pictures folded into Runs 2026-12-13
         [(SettingsField.YouTubeTools, "Connection"), (SettingsField.YouTubeSearchMaxResults, "Search"), (SettingsField.YouTubeOpenLinksIn, "Playing")],
         [(SettingsField.GitLibTools, "Tools"), (SettingsField.GitLibEmail, "Git identity · /gituser, isolated git")],
-        [(SettingsField.ToolsDollarMention, "Mentions"), (SettingsField.ToolCollapseCount, "Folding"), (SettingsField.ShowFileDiffs, "Diffs")],
         [(SettingsField.ShoppingTools, "Shopping")],   // "The list" until 2026-12-12 (the user's ask)
         [(SettingsField.EventLogTools, "Access"), (SettingsField.EventLogMaxEvents, "Searches")],   // Access and Computers one section since 2026-12-12 (the user's ask)
         [(SettingsField.TimerTools, "Timers"), (SettingsField.TimerCommandPriority, "Timed prompts")],
@@ -194,7 +200,7 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public static readonly IReadOnlyList<IReadOnlyList<(SettingsField First, string Title)>> SkillsMenuSections =
     [
-        [(SettingsField.GlobalSkills, "Sources"), (SettingsField.ProjectFile, "Project notes"), (SettingsField.SkillCompactMode, "Prompt and mentions")],
+        [(SettingsField.GlobalSkills, "Sources"), (SettingsField.ProjectFile, "Project notes"), (SettingsField.SkillCompactMode, "Prompt")],
         [(SettingsField.ReflectionAutoLearn, "When it runs"), (SettingsField.ReflectionWindow, "What it reads"), (SettingsField.ReflectionProfile, "Where it runs"), (SettingsField.ReflectionReasoning, "Effort"), (SettingsField.ReflectionMode, "What it may change")],   // What it may change: Reflection › Writes, then the confirm mode (2026-10-12, the user's place; Reflection › Writes above it since 2026-10-16)
     ];
 
@@ -335,22 +341,22 @@ internal sealed partial class SettingsMenu
     /// </summary>
     internal static readonly HashSet<SettingsField> Shortened =
     [
-        // /tools › Core › Web, Shell, Timers, Ask, Options
+        // /tools › Core › Web, Shell, Timers, Ask
         SettingsField.WebBrowserMode, SettingsField.WebBrowserPath, SettingsField.WebBrowserBotcheckWindow, SettingsField.WebBrowserHomePage, SettingsField.BrowserPrivacy,
         SettingsField.WebOpenLinksIn, SettingsField.WebBrowserNetworkMode, SettingsField.WebSearchMethod, SettingsField.WebSearchMaxResults, SettingsField.WebMetasearchEngines,
         SettingsField.WebMetasearchSafeSearch, SettingsField.WebMetasearchBraveApiKey, SettingsField.WebSearxngUrl, SettingsField.WebDownloadMaxMegabytes,
         SettingsField.ShellCommandAllowed, SettingsField.ShellPolice, SettingsField.ShellPoliceJurisdiction, SettingsField.ShellPoliceForbiddenStrings, SettingsField.ShellIsolation,
         SettingsField.ShellIsolationNetwork, SettingsField.ShellIsolationHosts, SettingsField.ShellIsolationReadFolders, SettingsField.ShellPreferNative, SettingsField.ShellDefault, SettingsField.ShellTimeoutSeconds,
         SettingsField.ShellForegroundCapSeconds, SettingsField.ShellOutputMaxChars, SettingsField.ShellCodeLanguages, SettingsField.ShellCodeTimeoutSeconds,
-        SettingsField.TimerCommandPriority, SettingsField.TimerLoopPriority, SettingsField.AskMaxQuestions, SettingsField.AskMaxChoices, SettingsField.DiffMaxLines,
+        SettingsField.TimerCommandPriority, SettingsField.TimerLoopPriority, SettingsField.AskMaxQuestions, SettingsField.AskMaxChoices,
         // /tools › Files › File, Image, Video, Git
-        SettingsField.FileBrowserMode, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileCheckpoints,
+        SettingsField.FileBrowserMode, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileCheckpoints,
         SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileDeletesToRecycleBin,
         SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults,
         SettingsField.ImageEditQuality, SettingsField.ImageEditMetadata, SettingsField.ImageEditMode, SettingsField.ImageEditOutputFolder, SettingsField.VideoFilesPlayIn,
         SettingsField.GitLibDiffMaxLines, SettingsField.GitLibLogMaxCommits, SettingsField.GitLibEmail, SettingsField.GitLibName,
         // /tools › Apps
-        SettingsField.ComfyUrl, SettingsField.ComfyTest, SettingsField.ComfyWorkflowsOffered, SettingsField.ComfyCaretMention, SettingsField.ComfyTimeoutSeconds,
+        SettingsField.ComfyUrl, SettingsField.ComfyTest, SettingsField.ComfyWorkflowsOffered, SettingsField.ComfyTimeoutSeconds,
         SettingsField.ComfyMaxPicturesPerCall, SettingsField.ComfyReinforceNegatives, SettingsField.ComfyShowPrompts, SettingsField.ComfyPictureStrip,
         SettingsField.YouTubeApiKey, SettingsField.YouTubeSearchMaxResults, SettingsField.YouTubeSearchOrder, SettingsField.YouTubeSafeSearch, SettingsField.YouTubeRegion,
         SettingsField.YouTubeLanguage, SettingsField.YouTubeOpenLinksIn, SettingsField.YouTubeAutoplay, SettingsField.YouTubeVoice,
@@ -366,8 +372,8 @@ internal sealed partial class SettingsMenu
         SettingsField.PrintActionPolicy, SettingsField.PrintDefaultPrinter, SettingsField.PrintFontSize,
         SettingsField.HomeAssistantUrl, SettingsField.HomeAssistantToken, SettingsField.HomeAssistantTest, SettingsField.HomeAssistantActionPolicy, SettingsField.HomeAssistantAssistAgent,
         SettingsField.HomeAssistantTimeoutSeconds,
-        // /settings › Client › Chat, Model, Sessions, Web UI
-        SettingsField.KeepMessageHistory, SettingsField.TranscriptMarkdown, SettingsField.LlmShowThinking, SettingsField.TranscriptCommandOutput, SettingsField.TranscriptThumbnails,
+        // /settings › Client › Interface, Model, Sessions, Web UI
+        SettingsField.KeepMessageHistory, SettingsField.TranscriptMarkdown, SettingsField.LlmShowThinking, SettingsField.TranscriptCommandOutput, SettingsField.TranscriptThumbnails, SettingsField.DiffMaxLines,
         SettingsField.LlmUrl, SettingsField.LlmModel, SettingsField.LlmReasoning, SettingsField.LlmOneLocalModel, SettingsField.LlmOfferTools, SettingsField.LlmMaxToolIterations,
         SettingsField.LlmRequestTimeoutSeconds, SettingsField.LlmTurnTimeoutSeconds, SettingsField.LlmContextLength, SettingsField.LlmMidTurnUsage, SettingsField.LlmMaxTurns,
         SettingsField.LlmAutoCompactPercent, SettingsField.LlmCompactType, SettingsField.LlmCompactKeepRecent, SettingsField.LlmCompactShowSummary, SettingsField.LlmToolCompactType,
@@ -376,6 +382,9 @@ internal sealed partial class SettingsMenu
         SettingsField.WebUiPort, SettingsField.WebUiReach, SettingsField.WebUiHttpsAddress, SettingsField.WebUiSignInMode, SettingsField.WebUiCommands, SettingsField.WebUiConnectionDetails,
         SettingsField.WebUiBotCheckControl, SettingsField.WebUiProfileTheme, SettingsField.WebUiChatControls, SettingsField.WebUiVoice, SettingsField.WebUiHomeControls,
         SettingsField.WebUiShoppingControls, SettingsField.WebUiYouTubeControls,
+        // /settings › Client › Mentions (2026-12-28): "# skills" alone reads as the skills themselves
+        SettingsField.FileAtMention, SettingsField.FileMentionFolderMode, SettingsField.SkillHashMention, SettingsField.ToolsDollarMention, SettingsField.ComfyCaretMention, SettingsField.UncStarMention,
+        SettingsField.SqlPercentMention, SettingsField.MySqlPercentMention, SettingsField.PostgresPercentMention, SettingsField.OraclePercentMention, SettingsField.SqlitePercentMention, SettingsField.DuckDbPercentMention,
         // /settings › Local › Common (2026-12-18)
         SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingCards,
         // /settings › Frontier › Anthropic, Agents › Advisors, Plans

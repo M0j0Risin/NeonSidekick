@@ -279,7 +279,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// Markdown written as a reply is, styled per <c>Chat › Show markdown</c> (the <c>/echo</c> path): <c>/bench</c>'s tables. Never spoken, never
+    /// Markdown written as a reply is, styled per <c>Interface › Show markdown</c> (the <c>/echo</c> path): <c>/bench</c>'s tables. Never spoken, never
     /// in the history. <paramref name="cellMark"/> (2026-11-29) colors a table cell's first glyph, the run table's Verdict marks.
     /// </summary>
     private void WriteMarkdownReply(string markdown, Func<string, Spectre.Console.Style?>? cellMark = null)

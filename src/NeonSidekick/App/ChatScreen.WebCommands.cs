@@ -647,7 +647,7 @@ internal sealed partial class ChatScreen
             () => connections,
             () => workflows,
             () => shares,
-            query => files ? wd.Complete(query) : empty);
+            query => files && effective.FileAtMention ? wd.Complete(query) : empty);   // Mentions › @ files too since 2026-12-28
         var lists = new CompletionLists(true, true, files, true, true, true, true, true);
         bool remains = Files.MentionFolderMode.Resolve(effective) == Files.MentionFolderAction.Remain;
         return new WebCompletionSnapshot(sources, lists, _input.PathArgument, remains, settings, effective.WebUiConnectionDetails);

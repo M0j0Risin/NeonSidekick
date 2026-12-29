@@ -8,7 +8,7 @@ namespace NeonSidekick.Tests;
 /// <summary>
 /// The draft row's buttons on the screen (2026-12-05, the user's asks): the ✕ clears the draft as Esc does (↑ or Ctrl+Z brings it back),
 /// at the idle line and under a reply, which runs on; the ☺ and Ctrl+J open the picker over a reply, the pick landing in the live draft;
-/// and <c>/comfy imagine</c> under <c>Chat › Show thumbnails</c> off draws nothing in the transcript.
+/// and <c>/comfy imagine</c> under <c>Interface › Show thumbnails</c> off draws nothing in the transcript.
 /// </summary>
 public partial class ChatScreenTests
 {
@@ -109,7 +109,7 @@ public partial class ChatScreenTests
         Assert.Contains(ScreenPane.EmojiGlyph, output);
     }
 
-    /// <summary><c>Chat › Input ghost</c> off (2026-12-14, the user's ask): the empty input row has no ghost text, the lead nor its commands.</summary>
+    /// <summary><c>Interface › Input ghost</c> off (2026-12-14, the user's ask): the empty input row has no ghost text, the lead nor its commands.</summary>
     [Fact]
     public async Task TheInputGhost_Off_LeavesTheEmptyRowClean()
     {
@@ -291,7 +291,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// <c>/comfy imagine</c> under *Chat › Show thumbnails* off (2026-12-05, the user's call: off means off): the picture's line but no picture in
+    /// <c>/comfy imagine</c> under *Interface › Show thumbnails* off (2026-12-05, the user's call: off means off): the picture's line but no picture in
     /// the transcript; the file saved and the picture still riding with the next message.
     /// </summary>
     [WindowsFact]

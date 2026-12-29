@@ -239,8 +239,8 @@ public partial class SkillsMenuTests : IDisposable
     /// <summary>The shadowed skills' heading (2026-10-10; <c>Shadowed (a higher root holds the name):</c> until then), after the gap row.</summary>
     private static string ShadowedHead(int count) => "  \n" + Head(SkillsText.ShadowedTitle + " · " + count + " ── " + SkillsText.ShadowedNote);
 
-    /// <summary>The Options tab's six rows at their defaults, padded to the tab's own column (38: the external-skills label), as the pane prints them; Project file third since 2026-10-01, Global skills second since 2026-10-13. Pinned.</summary>
-    private static readonly string OptionsRows = Head("Sources") + "\n▸ Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n  \n" + Head("Project notes") + "\n  Project file                      on\n  \n" + Head("Prompt and mentions") + "\n  Skill compact mode                protected\n  #-mention enabled                 on\n";   // under its two headings since 2026-10-10   // Allow skill delete, the fifth, went on 2026-09-23 (delete always offered)
+    /// <summary>The Options tab's five rows (# skills on /settings › Client › Mentions since 2026-12-28) at their defaults, padded to the tab's own column (38: the external-skills label), as the pane prints them; Project file third since 2026-10-01, Global skills second since 2026-10-13. Pinned.</summary>
+    private static readonly string OptionsRows = Head("Sources") + "\n▸ Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n  \n" + Head("Project notes") + "\n  Project file                      on\n  \n" + Head("Prompt") + "\n  Skill compact mode                protected\n";   // under its two headings since 2026-10-10   // Allow skill delete, the fifth, went on 2026-09-23 (delete always offered)
 
     /// <summary>The Reflection tab's rows at their defaults (the confirm mode since 2026-10-12) (later on 2026-09-19), padded to its own column (33: the downloaded skills label since 2026-10-12). Pinned.</summary>
     private static readonly string ReflectionRows = Head("When it runs") + "\n▸ Auto-run                          on\n  Tool-call threshold               4 tool calls\n  Cooldown                          5 minutes\n  Cooldown mode                     last-written-skill\n  Yield to turns                    on\n  \n" + Head("What it reads") + "\n  Window                            3 turns\n  Include sessions                  on\n  \n" + Head("Where it runs") + "\n  Profile                           this profile\n  \n" + Head("Effort") + "\n  Reasoning                         profile\n  Max requests                      4 requests\n  \n" + Head("What it may change") + "\n  Writes                            create-update\n  Confirm mode                      all\n  Edit supporting files             off\n";   // Reflection edit installed skills gone on 2026-12-06 with /skills add   // under When it runs, What it reads, Effort and What it may change since 2026-11-28 (Item #13 of the /usage cleanup; four other headings from 2026-10-10), the confirm mode all by default since then
@@ -1831,7 +1831,7 @@ public partial class SkillsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         // In the strip's order: Offered, Reflection, Options last (2026-09-22; Options second from 2026-09-19, Reflection later that day), every row as `label: value`; the Project file row among the Options since 2026-10-01 (a Project section of its own until then), no Roots section.
-        Assert.Contains("  · Offered\n  ·   haiku  profile  Writes haiku.\n  · Reflection\n  ·   Auto-run: on\n  ·   Tool-call threshold: 4 tool calls\n  ·   Cooldown: 5 minutes\n  ·   Cooldown mode: last-written-skill\n  ·   Yield to turns: on\n  ·   Window: 3 turns\n  ·   Include sessions: on\n  ·   Profile: this profile\n  ·   Reasoning: profile\n  ·   Max requests: 4 requests\n  ·   Writes: create-update\n  ·   Confirm mode: all\n  ·   Edit supporting files: off\n  · Options\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n  ·   Skill compact mode: protected\n  ·   #-mention enabled: on\n", Output);
+        Assert.Contains("  · Offered\n  ·   haiku  profile  Writes haiku.\n  · Reflection\n  ·   Auto-run: on\n  ·   Tool-call threshold: 4 tool calls\n  ·   Cooldown: 5 minutes\n  ·   Cooldown mode: last-written-skill\n  ·   Yield to turns: on\n  ·   Window: 3 turns\n  ·   Include sessions: on\n  ·   Profile: this profile\n  ·   Reasoning: profile\n  ·   Max requests: 4 requests\n  ·   Writes: create-update\n  ·   Confirm mode: all\n  ·   Edit supporting files: off\n  · Options\n  ·   Global skills: on\n  ·   " + SettingsMenu.ExternalSkillsName + ": off\n  ·   Project skills: on\n  ·   Project file: on\n  ·   Skill compact mode: protected\n", Output);
         Assert.DoesNotContain("Roots", Output);
     }
 
@@ -1891,15 +1891,15 @@ public partial class SkillsMenuTests : IDisposable
         Put(SkillScope.Profile, "haiku", "Writes haiku.");
         var (menu, pane) = PaneMenu();
         Push(Keys.Enter);                                       // haiku: the scope page refused
-        Push(Keys.Left, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);    // Options (the strip wrapped), #-mention enabled (fifth since 2026-10-01, sixth since Global skills on 2026-10-13, seventh since Project skills on 2026-11-23, sixth since Agent skills left on 2026-11-30): the page (the cursor on the saved on row, the default), off picked — Allow skill delete, the row this used until it went on 2026-09-23
+        Push(Keys.Left, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);    // Options (the strip wrapped), Project file (# skills until 2026-12-28, when it went to /settings › Client › Mentions): the page (the cursor on the saved on row, the default), off picked
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None, midTurn: true);
 
-        Assert.False(_settings.Current.SkillHashMention);
+        Assert.False(_settings.Current.ProjectFile);
         Assert.Contains("  · " + SettingsMenu.NotWhileReplyRunsNotice + "\n", Output);
         Assert.DoesNotContain(SkillsMenu.ScopeTitle("haiku"), Output);
-        Assert.Contains("\n" + Titled(SkillsText.Label + " › #-mention enabled") + "\n", Output);
+        Assert.Contains("\n" + Titled(SkillsText.Label + " › Project file") + "\n", Output);
         pane.Dispose();
     }
 

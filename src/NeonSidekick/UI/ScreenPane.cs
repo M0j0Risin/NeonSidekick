@@ -199,7 +199,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     // in-place rewrite blanks them like a draft's, so the first key takes the ghost text away.
     private int _shownGhostCells;
     private string _placeholder = "";
-    // Whether the ghost may show at all (2026-12-14, Chat › Input ghost): off keeps the empty row clean.
+    // Whether the ghost may show at all (2026-12-14, Interface › Input ghost): off keeps the empty row clean.
     private Func<bool> _ghostShown = static () => true;
     // The ghost's rotating tail (2026-12-12, the user's ask): the commands after the lead, where this showing starts in them, how many it
     // drew, and whether the row shows the ghost now (both draw sites set it), so a showing advances the start once, never per redraw.
@@ -2046,7 +2046,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     }
 
     /// <summary>
-    /// Whether the empty row shows <see cref="Placeholder"/> and its tail at all (2026-12-14, the user's ask: <c>Chat › Input ghost</c>); false
+    /// Whether the empty row shows <see cref="Placeholder"/> and its tail at all (2026-12-14, the user's ask: <c>Interface › Input ghost</c>); false
     /// keeps the row clean, plan mode's ghosts too. True (the default). Read at each draw, so a flip in the settings pane shows when it closes.
     /// </summary>
     public Func<bool> GhostShown

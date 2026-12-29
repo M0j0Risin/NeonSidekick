@@ -910,7 +910,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The page's ghost text (2026-12-26, the user's pick: the terminal's, made of what the page can run): the lead, and the commands the page
-    /// shows as many of as fit; plan mode's own while planning, nothing with <i>Chat › Input ghost</i> off, no commands with <i>Web UI ›
+    /// shows as many of as fit; plan mode's own while planning, nothing with <i>Interface › Input ghost</i> off, no commands with <i>Web UI ›
     /// Commands</i> off. Any thread.
     /// </summary>
     private (string Lead, IReadOnlyList<string> Commands) WebGhostNow(AppSettingsData effective)

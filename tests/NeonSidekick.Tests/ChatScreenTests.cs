@@ -5252,7 +5252,6 @@ public partial class ChatScreenTests : IDisposable
         _console.Input.PushKey(Keys.Right);     // Print (later on 2026-09-28)
         _console.Input.PushKey(Keys.Right);     // YouTube (2026-10-05)
         _console.Input.PushKey(Keys.Right);     // Image (2026-10-10: the File menu's picture rows, a menu of their own)
-        _console.Input.PushKey(Keys.Right);     // Options (second until later on 2026-09-22, last since — the user's ask)
         _console.Input.PushKey(Keys.Right);     // Network, Services, Tasks, Directory (later still on 2026-10-15, the admin-tools plan): four leaves more, so the walk ends where it did
         _console.Input.PushKey(Keys.Right);
         _console.Input.PushKey(Keys.Right);
@@ -5270,7 +5269,6 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n" + HeadingRow("── Clock · 3") + "\n  get_current_time      on   ", output);
         Assert.Equal([CameraCaptureTool.ToolName], _settings.Current.ToolsDisabled);
         Assert.Contains("\n" + ToolsText.OfferedToolsKeys, output);
-        Assert.Contains("\n▸ $-mention enabled           on\n  \n" + HeadingRow("── Folding") + "\n  Tool collapse count         off\n  Code collapse count         off\n", output);   // the fixture's 0s (2026-09-22)
         Assert.Contains("\n▸ Ask user                    on\n", output);
         Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileDeletesToRecycleBin).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
         Assert.Contains("\n▸ Image tools            off\n  Edit quality           90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
@@ -5312,7 +5310,6 @@ public partial class ChatScreenTests : IDisposable
         _console.Input.PushKey(Keys.Right);     // Print (later on 2026-09-28)
         _console.Input.PushKey(Keys.Right);     // YouTube (2026-10-05)
         _console.Input.PushKey(Keys.Right);     // Image (2026-10-10: the File menu's picture rows, a menu of their own)
-        _console.Input.PushKey(Keys.Right);     // Options (second until later on 2026-09-22, last since — the user's ask)
         _console.Input.PushKey(Keys.Right);     // Network, Services, Tasks, Directory (later still on 2026-10-15, the admin-tools plan): four leaves more, so the walk ends where it did
         _console.Input.PushKey(Keys.Right);
         _console.Input.PushKey(Keys.Right);
@@ -5330,7 +5327,6 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("\n" + HeadingRow("── Clock · 3") + "\n  get_current_time      on   ", output);
         Assert.Equal([CameraCaptureTool.ToolName], _settings.Current.ToolsDisabled);
         Assert.Contains("\n" + ToolsText.OfferedToolsKeys, output);
-        Assert.Contains("\n▸ $-mention enabled           on\n  \n" + HeadingRow("── Folding") + "\n  Tool collapse count         off\n  Code collapse count         off\n", output);   // the fixture's 0s (2026-09-22)
         Assert.Contains("\n▸ Ask user                    on\n", output);
         Assert.Contains("\n▸ " + "File tools".PadRight(SettingsMenu.FieldName(SettingsField.FileDeletesToRecycleBin).Length + 2) + "on\n", output);   // the bin's row widened the column later on 2026-10-15, the file checkpoint rows on 2026-10-28
         Assert.Contains("\n▸ Image tools            off\n  Edit quality           90\n", output);   // the Image menu (2026-10-10), its switch first, padded to its own column
@@ -5708,7 +5704,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("  ·   Files (19 of 20)\n", output);   // the Office converters, 2026-10-29
         Assert.Contains("  ·     zip                   off  ", output);
         Assert.Contains("  ·   Questions (1) (off: no pane)\n", output);
-        Assert.Contains("  ·   Options\n  ·     $-mention enabled: on\n", output);
+        Assert.Contains("  ·   Timers\n  ·     Timer tools: ", output);
         Assert.Contains("  · Core\n  ·   Shell\n", output);   // Shell first since 2026-12-13 (the user's order; Web from 2026-10-16, Ask until then)
         Assert.Contains("  ·   Ask\n  ·     Ask user: on\n", output);
         Assert.Contains("  · Files\n  ·   File\n  ·     File tools: on\n", output);   // the Files group's File menu since 2026-10-10
@@ -5764,7 +5760,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("  ·   Files (19 of 20)\n", output);   // pdf_edit's, as on Windows (2026-10-17, the Mac pass); read_office's, 2026-10-28; the Office converters, 2026-10-29
         Assert.Contains("  ·     zip                   off  ", output);
         Assert.Contains("  ·   Questions (1) (off: no pane)\n", output);
-        Assert.Contains("  ·   Options\n  ·     $-mention enabled: on\n", output);
+        Assert.Contains("  ·   Timers\n  ·     Timer tools: ", output);
         Assert.Contains("  · Core\n  ·   Shell\n", output);   // Shell first since 2026-12-13 (the user's order; Web from 2026-10-16, Ask until then)
         Assert.Contains("  ·   Ask\n  ·     Ask user: on\n", output);
         Assert.Contains("  · Files\n  ·   File\n  ·     File tools: on\n", output);   // the Files group's File menu since 2026-10-10
@@ -6750,7 +6746,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.DoesNotContain(GetCurrentTimeTool.ToolName, _chat.Requests[0][0].Text!);
     }
 
-    // ── Chat › Show markdown (2026-09-16) ────────────────────────────────────
+    // ── Interface › Show markdown (2026-09-16) ────────────────────────────────────
 
     [Fact]
     public async Task WithGeometry_TranscriptMarkdown_SendsTheMarkdownRule_AndConsumesTheMarkers()
@@ -7123,7 +7119,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         const string strip = SettingsMenu.Title + " │ Client · Local · Frontier · Agents ";   // Local, Frontier and Agents since 2026-12-06 (the user's asks); TTS, STT and Layout under Client since 2026-12-05; the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
-        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout"], 1, 240)[0]) + "\n  · 🖥️ Offer tools: off\n", output);   // under the Client group's second strip since 2026-12-06 (the Servers group's from 2026-10-10)
+        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Mentions"], 1, 240)[0]) + "\n  · 🖥️ Offer tools: off\n", output);   // under the Client group's second strip since 2026-12-06 (the Servers group's from 2026-10-10)
         Assert.Contains("  · " + ChatScreen.ToolsChangedNotice(false) + "\n", output);
         Assert.Equal("(Model › Offer tools off; conversation cleared)", ChatScreen.ToolsChangedNotice(false));
         Assert.Equal("(Model › Offer tools on; conversation cleared)", ChatScreen.ToolsChangedNotice(true));
@@ -8219,7 +8215,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.True(Profiles.ReadProfileFile(Profiles.ProfileFile(_dir, Profiles.DefaultName)).ShortcutOffered);
         Assert.Equal("", Profiles.ReadProfileFile(Profiles.ProfileFile(_dir, "work")).WebUiToken);   // never the source's sign-in token (2026-10-20)
         Assert.Equal(new[] { Profiles.FileName }, ProfileFiles(ProfileDir("work")));   // the default profile here has no memories, persona, operating rules or voice directive to copy
-        Assert.True(File.Exists(Path.Combine(ProfileDir("work"), SessionStore.FolderName, SessionStore.FileName)));   // the /exit typed there (Chat › Message history, 2026-09-25), under db\sessions since 2026-10-10, never copied
+        Assert.True(File.Exists(Path.Combine(ProfileDir("work"), SessionStore.FolderName, SessionStore.FileName)));   // the /exit typed there (Interface › Message history, 2026-09-25), under db\sessions since 2026-10-10, never copied
         // Startup discovery, then the reconnect after the switch (LLM, TTS and voice).
         Assert.Equal(2, ModelProbes);   // the fixture's URL, copied into the new profile: one probe each
         Assert.Equal(2, _synth.ListCalls);
@@ -9427,7 +9423,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(
             Placed(McpConfigFile.FileName, MemoryStore.FileName, OperataFile.FileName, PersonaFile.FileName, Profiles.FileName, VocaliaFile.FileName),
             ProfileFiles(ProfileDir("office")));
-        Assert.True(File.Exists(Path.Combine(ProfileDir("office"), SessionStore.FolderName, SessionStore.FileName)));   // the /exit typed there (Chat › Message history, 2026-09-25) moved with the folder
+        Assert.True(File.Exists(Path.Combine(ProfileDir("office"), SessionStore.FolderName, SessionStore.FileName)));   // the /exit typed there (Interface › Message history, 2026-09-25) moved with the folder
         // The rename alone changed nothing about the running app: the title and the connections
         // stayed until the switch that followed.
         int renamedAt = output.IndexOf(ChatScreen.ProfileRenamedNotice("work", "office"), StringComparison.Ordinal);
@@ -10937,7 +10933,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("sk-ant-x", work.AnthropicApiKey);
     }
 
-    // ── Chat › Message history, /clear history and /profile push|pull history (2026-09-25) ──
+    // ── Interface › Message history, /clear history and /profile push|pull history (2026-09-25) ──
 
     private string[] StoredHistory(string profileDirectory)
     {
@@ -11128,8 +11124,8 @@ public partial class ChatScreenTests : IDisposable
     {
         Assert.Equal("(nothing to copy: this profile has no message history)", ChatScreen.ProfileHistoryNothingNotice("work"));
         Assert.Equal("(nothing to copy: \"work\" has no message history)", ChatScreen.ProfileHistoryNothingNotice("work", pull: true));
-        Assert.Equal("\"work\" has Chat › Message history off, so its next load would drop the messages; switch it on there first.", ChatScreen.ProfileHistoryOffError("work"));
-        Assert.Equal("This profile has Chat › Message history off, so its next load would drop the messages; switch it on first.", ChatScreen.ProfileHistoryOffError("work", pull: true));
+        Assert.Equal("\"work\" has Interface › Message history off, so its next load would drop the messages; switch it on there first.", ChatScreen.ProfileHistoryOffError("work"));
+        Assert.Equal("This profile has Interface › Message history off, so its next load would drop the messages; switch it on first.", ChatScreen.ProfileHistoryOffError("work", pull: true));
         Assert.Equal("Copy 3 messages from the message history into \"work\"?", ChatScreen.ProfileHistoryPrompt(3, "work", overwrite: false));
         Assert.Equal("Replace \"work\"'s message history with these 1 message?", ChatScreen.ProfileHistoryPrompt(1, "work", overwrite: true));
         Assert.Equal("Copy 3 messages from \"work\"'s message history into this profile?", ChatScreen.ProfileHistoryPrompt(3, "work", overwrite: false, pull: true));
@@ -11143,7 +11139,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("(nothing to clear: the message history is empty)", ChatScreen.MsgClearNothingNotice);
         Assert.Equal("Clear 2 messages from the message history?", ChatScreen.MsgClearPrompt(2));
         Assert.Equal("(cleared 1 message)", ChatScreen.MsgClearedNotice(1));
-        Assert.Equal("Chat › Message history is off: dropped 2 messages from sessions.db.", ChatScreen.MessageHistoryDroppedLogLine(2));
+        Assert.Equal("Interface › Message history is off: dropped 2 messages from sessions.db.", ChatScreen.MessageHistoryDroppedLogLine(2));
     }
 
     // ── /shell (2026-12-01): lands on the Shell tab's policy row, the allowed-commands list the row under it (/cmdlist from later on 2026-09-21, then
@@ -12344,10 +12340,10 @@ public partial class ChatScreenTests : IDisposable
         string rule = new(ScreenPane.RuleGlyph, 240);
         // The list in the pane under the rule, its tab strip and its own hint; the toggle and the save on its status line.
         const string strip = SettingsMenu.Title + " │ Client · Local · Frontier · Agents ";   // Local, Frontier and Agents since 2026-12-06 (the user's asks); TTS, STT and Layout under Client since 2026-12-05; the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
-        Assert.Contains(rule + "\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout"], 0, 240)[0]) + "\n \n" + HeadingRow("── Workspace") + "\n▸ Profile", output);   // Workspace since 2026-12-05   // the Client group's second strip (later on 2026-10-10)
+        Assert.Contains(rule + "\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Mentions"], 0, 240)[0]) + "\n \n" + HeadingRow("── Workspace") + "\n▸ Profile", output);   // Workspace since 2026-12-05   // the Client group's second strip (later on 2026-10-10)
         AssertPaneEnds(output, rule + "\n" + SettingsMenu.SettingsTabKeys);   // on the Hints bar (2026-10-14)
-        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout"], 0, 240)[0]) + "\n  · Memory mode: read-only\n", output);
-        string servers = Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout"], 1, 240)[0]);   // LLM since 2026-12-05   // the Client group's second strip since 2026-12-06 (the Servers group's from 2026-10-10)
+        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Mentions"], 0, 240)[0]) + "\n  · Memory mode: read-only\n", output);
+        string servers = Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Mentions"], 1, 240)[0]);   // LLM since 2026-12-05   // the Client group's second strip since 2026-12-06 (the Servers group's from 2026-10-10)
         Assert.Contains("\n" + Titled(strip) + "\n" + servers + "\n  · 🖥️ Max tool iterations: 20 round trips\n", output);
         // The typed edit ran in the pane: the edit keys in the hint row, no › line in the transcript.
         Assert.Contains(rule + "\n" + SettingsMenu.EditKeys + "\n", output);   // on the Hints bar (2026-10-14)
@@ -12754,7 +12750,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         const string strip = SettingsMenu.Title + " │ Client · Local · Frontier · Agents ";   // Local, Frontier and Agents since 2026-12-06 (the user's asks); TTS, STT and Layout under Client since 2026-12-05; the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
-        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Chat", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout"], 6, 240)[0]) + "\n", output);   // the Client group's second strip (later on 2026-10-10), on Layout since 2026-12-18: the status bar's page opened over it
+        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Mentions"], 6, 240)[0]) + "\n", output);   // the Client group's second strip (later on 2026-10-10), on Layout since 2026-12-18: the status bar's page opened over it
         Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.StatusBarItems), output);
         Assert.DoesNotContain("› /settings", output);
         Assert.Contains("› hi!", output);
@@ -27055,7 +27051,7 @@ public partial class ChatScreenTests : IDisposable
     [Fact]
     public async Task SessionLoggingOff_WritesNothing_AndTheToolIsStillOffered()
     {
-        // Chat › Message history off too (2026-09-25): on, the sent lines alone would make the file.
+        // Interface › Message history off too (2026-09-25): on, the sent lines alone would make the file.
         _settings.Update(d => { d.TtsOutput = false; d.SessionLogging = false; d.KeepMessageHistory = false; });
         _chat.EnqueueText("Hello.");
         PushLine("hi");

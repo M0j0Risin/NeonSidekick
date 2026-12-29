@@ -328,7 +328,7 @@ public static class ImageText
     /// Added to <see cref="SplashSet"/> while <c>Welcome splash</c> is <c>robot</c> (2026-10-20): the pictures show at neither the start nor
     /// <c>/splash</c> then. Pinned.
     /// </summary>
-    public const string SplashRobotNote = "; Welcome splash is robot, so the pictures show only when it is image (/settings › Client › Chat)";
+    public const string SplashRobotNote = "; Welcome splash is robot, so the pictures show only when it is image (/settings › Client › Interface)";
 
     /// <summary>A splash source that is no picture. Pinned.</summary>
     public static string SplashNotAnImage(string relative) => $"Error: '{relative}' is not a picture the splash can show (png, jpg, gif, webp or bmp)";

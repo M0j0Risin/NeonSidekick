@@ -167,7 +167,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// A restored session's pictures in the transcript (2026-10-10, the user's ask), under <c>Chat › Show thumbnails</c>: the
+    /// A restored session's pictures in the transcript (2026-10-10, the user's ask), under <c>Interface › Show thumbnails</c>: the
     /// <c>/comfy imagine</c> picture before its message's row, the <c>generate_image</c> one after the tool line and before the reply.
     /// Off, none is drawn.
     /// </summary>

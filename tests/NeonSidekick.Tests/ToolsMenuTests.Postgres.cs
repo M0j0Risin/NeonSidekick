@@ -17,7 +17,7 @@ public partial class ToolsMenuTests
         Assert.Equal(ToolsText.MenuIndex(ToolsText.SqliteTabTitle) + 1, ToolsText.MenuIndex(ToolsText.PostgresTabTitle));   // menus on Database since 2026-10-09
         Assert.True(InGroup(ToolsText.PostgresTabTitle));
         Assert.Equal(
-            [SettingsField.PostgresTools, SettingsField.PostgresMode, SettingsField.PostgresStatementsAllowed, SettingsField.PostgresConnectionsOffered, SettingsField.PostgresPercentMention, SettingsField.PostgresQueryMaxRows, SettingsField.PostgresQueryTimeoutSeconds],
+            [SettingsField.PostgresTools, SettingsField.PostgresMode, SettingsField.PostgresStatementsAllowed, SettingsField.PostgresConnectionsOffered, SettingsField.PostgresQueryMaxRows, SettingsField.PostgresQueryTimeoutSeconds],
             TabFields(ToolsText.PostgresTabTitle));
     }
 

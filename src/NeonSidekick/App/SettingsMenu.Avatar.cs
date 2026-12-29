@@ -6,7 +6,7 @@ using Spectre.Console;
 
 namespace NeonSidekick.App;
 
-// ── The avatar picker: /settings › Client › Chat › Model avatar and /avatar model (2026-10-10), User avatar and /avatar user (2026-10-12) ──
+// ── The avatar picker: /settings › Client › Interface › Model avatar and /avatar model (2026-10-10), User avatar and /avatar user (2026-10-12) ──
 
 internal sealed partial class SettingsMenu
 {

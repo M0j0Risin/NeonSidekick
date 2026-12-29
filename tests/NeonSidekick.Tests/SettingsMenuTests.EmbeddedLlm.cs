@@ -30,7 +30,7 @@ public partial class SettingsMenuTests
         int tab = (int)SettingsTab.Embedded;
         Assert.Equal("Embedded", SettingsMenu.TabTitles[tab]);
         Assert.Equal((1, 0), SettingsMenu.PlaceOf(SettingsTab.Embedded));   // Local's first since 2026-12-06 (the user's ask)
-        Assert.Equal("Layout", SettingsMenu.TabTitles[tab - 1]);   // the Client group's last before it since 2026-12-06
+        Assert.Equal("Mentions", SettingsMenu.TabTitles[tab - 1]);   // Layout until 2026-12-28; the Client group's last before it since 2026-12-06
         Assert.Equal("Endpoints", SettingsMenu.TabTitles[tab + 1]);   // before Self-hosted since 2026-12-06; after Self-hosted until then (Http until 2026-12-04; back after it later that day, the user's change of mind, right after Common for part of the day); third since 2026-10-04 (the user's order: LLM second); second from later on 2026-09-29, after STT until then
         Assert.Equal("Docker", SettingsMenu.TabTitles[tab + 2]);   // the Docker servers' tab (2026-10-02, the user's ask: next to Embedded; Self-hosted between since 2026-12-06)
         Assert.Equal("Common", SettingsMenu.TabTitles[tab + 3]);   // what every local server reads (2026-12-18)

@@ -1090,7 +1090,7 @@ public partial class SidekickAppTests : IDisposable
         Assert.Equal(Assistant.OpeningMemoryCallId, Assert.Single(_chat.Requests[2][7].Contents.OfType<FunctionResultContent>()).CallId);
         Assert.Equal(MemoryPrompt.Heading + "\n- Their name is Chris.\n- They live in Leeds.", Assert.Single(_chat.Requests[2][7].Contents.OfType<FunctionResultContent>()).Result);
         Assert.Equal(1, _chat.Requests[2].Count(m => m.Contents.OfType<FunctionResultContent>().Any(r => r.CallId == Assistant.OpeningMemoryCallId)));
-        // Headless has no pane and no slot: the plain-text rule whatever Chat › Show markdown (on by default) says.
+        // Headless has no pane and no slot: the plain-text rule whatever Interface › Show markdown (on by default) says.
         Assert.True(_settings.Current.TranscriptMarkdown);
         Assert.Contains(Assistant.PlainTextRule, _chat.Requests[0][0].Text!);
         Assert.DoesNotContain(Assistant.MarkdownRule, _chat.Requests[0][0].Text!);

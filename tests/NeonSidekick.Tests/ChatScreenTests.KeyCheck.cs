@@ -25,7 +25,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        int total = KeyCheck.Chords(ChatScreen.KeyRows(false, ConsoleKey.F4, false, "").Select(r => r.Pair), null).Count;
+        int total = CheckedTotal();
         string header = KeyCheckText.Header(1, total);
         Assert.Contains(KeyCheckText.Label, output);
         Assert.Contains(header, output);
@@ -58,10 +58,35 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        int total = KeyCheck.Chords(ChatScreen.KeyRows(false, ConsoleKey.F4, false, "").Select(r => r.Pair), null).Count;
+        int total = CheckedTotal();
         Assert.Contains(KeyCheckText.Header(0, total, reached: 1), output);
         Assert.Contains(KeyCheckText.HeldWord + " · " + KeyCheckText.PassedWord, output);
         Assert.DoesNotContain(KeyCheckText.Header(1, total), output);
+    }
+
+    /// <summary>What a check asks about with voice off: the Keys tab's chords and the panes' Alt+ keys (2026-12-28).</summary>
+    private static int CheckedTotal() => KeyCheck.Chords(ChatScreen.CheckedKeys(false, ConsoleKey.F4, false, "", OperatingSystem.IsMacOS()), null).Count;
+
+    /// <summary>A pane's Alt+ key held elsewhere (2026-12-28, the user's ask: the NVIDIA overlay's Alt+R) leads the list, with the panes it is a button on.</summary>
+    [Fact]
+    public async Task KeyCheck_APanesAltKeyHeld_LeadsTheList_WithItsPanes()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _hotkeyProbe = new FakeHotkeyProbe();
+        _hotkeyProbe.Held.Add(new KeyChord(false, true, false, ConsoleKey.R));
+        _console.Profile.Width = 120;
+        _console.Profile.Height = 60;
+        _geometry = new ScreenGeometry(() => null);
+        PushLine("/keycheck");
+        _console.Input.PushKey(Keys.Escape);
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(KeyCheckText.Header(1, CheckedTotal()), output);
+        int held = output.IndexOf("Alt+R ", StringComparison.Ordinal);
+        Assert.True(held >= 0 && output.IndexOf("Ctrl+.", StringComparison.Ordinal) > held, output);
+        Assert.Contains("refresh (/docker, /eventlog", output);
     }
 
     /// <summary>Without the keystroke the held chord stays held, under the "may take" header (2026-12-08).</summary>
@@ -76,7 +101,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        int total = KeyCheck.Chords(ChatScreen.KeyRows(false, ConsoleKey.F4, false, "").Select(r => r.Pair), null).Count;
+        int total = CheckedTotal();
         Assert.Contains("· " + KeyCheckText.Header(1, total), output);
         Assert.Contains("may take those keys", output);
         Assert.DoesNotContain(KeyCheckText.PassedWord, output);
@@ -92,7 +117,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        int total = KeyCheck.Chords(ChatScreen.KeyRows(false, ConsoleKey.F4, false, "").Select(r => r.Pair), null).Count;
+        int total = CheckedTotal();
         Assert.Contains("· " + KeyCheckText.Header(0, total), output);
         Assert.Contains("free  Ctrl+Alt+M", output);
     }
@@ -115,7 +140,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        int total = KeyCheck.Chords(ChatScreen.KeyRows(false, ConsoleKey.F4, false, "").Select(r => r.Pair), null).Count;
+        int total = CheckedTotal();
         Assert.Contains(KeyCheckText.MacHeader(1, total), output);
         Assert.Contains(KeyCheckText.MacCaveat[..60], output);
         Assert.Contains("Use Option as Meta key is on", output);
@@ -160,7 +185,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        int total = KeyCheck.Chords(ChatScreen.KeyRows(false, ConsoleKey.F4, false, "").Select(r => r.Pair), null).Count;
+        int total = CheckedTotal();
         Assert.Equal(total, _hotkeyProbe.Asked.Count);   // once: the open, the measure and the swap back never probe
         int strip = output.IndexOf(" │ " + KeyCheckText.ToggleTitle + " ", StringComparison.Ordinal);
         Assert.True(strip >= 0, output);

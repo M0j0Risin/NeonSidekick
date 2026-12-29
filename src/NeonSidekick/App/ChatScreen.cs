@@ -1998,7 +1998,7 @@ internal sealed partial class ChatScreen
         // The @-mention list asks the sandbox as it stands at the keystroke (the root is a live read too);
         // the command and #-mention lists the catalog and the two Skills-tab switches (2026-09-17);
         // Ctrl+C over a selection writes the clipboard with /copy's writer.
-        _input = new InputLine(_pane, keys, clipboard, _transcript, clipboardImage, query => _files.Complete(query), CommandChoices, ArgumentChoices, HashChoices, DollarChoices, _copy, PercentChoices, CaretChoices, StarChoices)
+        _input = new InputLine(_pane, keys, clipboard, _transcript, clipboardImage, AtChoices, CommandChoices, ArgumentChoices, HashChoices, DollarChoices, _copy, PercentChoices, CaretChoices, StarChoices)
         {
         };
         _input.PathArgument = TakesPathArgument;   // a mention in any other command's text completes (2026-09-30)
@@ -5987,8 +5987,15 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
+    /// The input line's <c>@</c>-mention list: the working directory's paths matching <paramref name="query"/> while <c>Mentions › @ files</c> says so
+    /// (2026-12-28, the user's ask: "We want people to be able to turn these off if they get in the way"), else none, and <c>@</c> is ordinary text.
+    /// The commands' path arguments (<c>/read</c>, <c>/view</c>) ask <see cref="WorkingDirectory.Complete"/> themselves, so they complete either way.
+    /// </summary>
+    private MentionResult AtChoices(string query) => _effective().FileAtMention ? _files.Complete(query) : new MentionResult(FileOutcome.Ok, [], false);
+
+    /// <summary>
     /// The input line's <c>#</c>-mention list (2026-09-17): <see cref="SkillChoices"/> while
-    /// <c>#-mention enabled</c> says so, else nothing — read at the keystroke, so the switch needs no
+    /// <c>Mentions › # skills</c> says so, else nothing — read at the keystroke, so the switch needs no
     /// reconnect. A pick is text (<c>#name</c>), nothing is seeded.
     /// </summary>
     private IReadOnlyList<CompletionItem> HashChoices() => _effective().SkillHashMention ? SkillChoices() : [];
@@ -6025,15 +6032,15 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The input line's <c>$</c>-mention list (2026-09-19): <see cref="ToolChoices"/> while
-    /// <c>$-mention enabled</c> says so, else nothing — read at the keystroke, so the switch needs no
+    /// <c>Mentions › $ tools</c> says so, else nothing — read at the keystroke, so the switch needs no
     /// reconnect. A pick is text (<c>$name</c>), nothing is seeded.
     /// </summary>
     private IReadOnlyList<CompletionItem> DollarChoices() => _effective().ToolsDollarMention ? ToolChoices() : [];
 
     /// <summary>
     /// The input line's <c>%</c>-mention list (later on 2026-09-23): <see cref="SqlChoices"/> while the setting
-    /// <c>SQL %-mention enabled</c> and <c>SQL tools</c> are both on, then (2026-09-30) <see cref="OracleChoices"/> while
-    /// <c>Oracle %-mention enabled</c> and <c>Oracle tools</c> are, and the MySQL connections likewise — nothing from any, and
+    /// <c>Mentions › % SQL</c> and <c>SQL tools</c> are both on, then (2026-09-30) <see cref="OracleChoices"/> while
+    /// <c>Mentions › % Oracle</c> and <c>Oracle tools</c> are, and the MySQL connections likewise — nothing from any, and
     /// <c>%</c> is ordinary text. The UNC shares were here too until 2026-10-01; they have their own <see cref="StarChoices"/>.
     /// </summary>
     private IReadOnlyList<CompletionItem> PercentChoices()
@@ -6050,7 +6057,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The input line's <c>*</c>-mention list (2026-10-01, the user's ask: the UNC shares off the database connections' <c>%</c>):
-    /// <see cref="UncChoices"/> over the offered shares while <c>UNC *-mention enabled</c> and <c>UNC tools</c> are both on, else
+    /// <see cref="UncChoices"/> over the offered shares while <c>Mentions › * UNC shares</c> and <c>UNC tools</c> are both on, else
     /// nothing, and <c>*</c> is ordinary text. On a Mac too since 2026-10-14 (the user's ask, found by the docs pass): the
     /// 2026-10-06 gate that left a Mac's list empty outlived UNC's arrival there on 2026-10-11 (the shares mounted through
     /// <see cref="Unc.MacMountSystem"/>), so a Mac offered the shares as tools but never on the line.
@@ -6112,7 +6119,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The input line's <c>^</c>-mention list (later still on 2026-09-24): the offered ComfyUI workflows (<see cref="ComfyChoices"/>)
-    /// while the setting <c>ComfyUI › ^-mention enabled</c> is on and the image tools are offered (<see cref="ComfyOffered"/>), else
+    /// while the setting <c>Mentions › ^ ComfyUI workflows</c> is on and the image tools are offered (<see cref="ComfyOffered"/>), else
     /// nothing — <c>^</c> is ordinary text then. A hidden workflow is left out: the model could not run it.
     /// </summary>
     private IReadOnlyList<CompletionItem> CaretChoices()
@@ -7510,7 +7517,7 @@ internal sealed partial class ChatScreen
     /// the rest a name prefix, folders first and the files the command can take alone — the text
     /// files (<see cref="ArgumentSources.TextFiles"/>) or the image files
     /// (<see cref="ArgumentSources.ImageFiles"/>), so a pick always reads; a folder pick follows
-    /// <c>File › @-mention folder mode</c>. Null for every other command.
+    /// <c>Mentions › @ folder pick</c>. Null for every other command.
     /// An argument ending in whitespace lists nothing — the argument is done: a folder applied
     /// under <c>Apply</c> (<c>docs/ </c>), a name followed by a space — and the next letter reopens
     /// it (a name with a space inside completes on); a path typed in full (one match, equal to
@@ -8345,7 +8352,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The profile's message history onto the input line (2026-09-25, <c>Chat › Message history</c>), at startup and after
+    /// The profile's message history onto the input line (2026-09-25, <c>Interface › Message history</c>), at startup and after
     /// every switch — the user's call: Up recalls the loaded profile's lines, never the last one's. Off, the stored lines
     /// go (the setting's promise: deleted at the next load) and the line starts empty.
     /// </summary>
@@ -8368,7 +8375,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// A line the input line's history gained, stored while <c>Chat › Message history</c> is on (2026-09-25) — unless it holds
+    /// A line the input line's history gained, stored while <c>Interface › Message history</c> is on (2026-09-25) — unless it holds
     /// a collapsed paste or a picture, whose block is this session's alone. <see cref="_sessions"/> is read at each line, so
     /// the store follows a profile switch.
     /// </summary>
@@ -8388,9 +8395,9 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>The Debug line when a load with <c>Chat › Message history</c> off drops the stored lines. Pinned.</summary>
+    /// <summary>The Debug line when a load with <c>Interface › Message history</c> off drops the stored lines. Pinned.</summary>
     public static string MessageHistoryDroppedLogLine(int count) =>
-        $"Chat › Message history is off: dropped {HistoryMessages(count)} from {SessionStore.FileName}.";
+        $"Interface › Message history is off: dropped {HistoryMessages(count)} from {SessionStore.FileName}.";
 
     /// <summary>The session tool (<c>session_manager</c>, 2026-09-18), offered while the setting <c>Session tools</c> is on; the conversation on screen (<paramref name="current"/>) is left out of its answers. Shared with headless.</summary>
     public static IReadOnlyList<AIFunction> SessionTools(SessionStore store, Func<AppSettingsData> effective, Func<long?> current, TimeProvider time) => new AIFunction[]
@@ -9460,7 +9467,7 @@ internal sealed partial class ChatScreen
     };
 
     /// <summary>
-    /// The transcript's view of a model's foreground run (2026-12-06, Item #9, the user's ask): while <c>Chat › Show command output</c> is on and the
+    /// The transcript's view of a model's foreground run (2026-12-06, Item #9, the user's ask): while <c>Interface › Show command output</c> is on and the
     /// styled path draws a reply, the run's header and last lines stream under it, folded to its line count when it ends; null otherwise (the
     /// tool waits as before). Read at each run, so the setting needs no reconnect.
     /// </summary>
@@ -9477,7 +9484,7 @@ internal sealed partial class ChatScreen
         ShellViewFor(session, start, ShellText.CmdOutputCutWaited);
 
     /// <summary>
-    /// The view both share: null while <c>Chat › Show command output</c> is off or the styled path doesn't draw, else the block begun under the
+    /// The view both share: null while <c>Interface › Show command output</c> is off or the styled path doesn't draw, else the block begun under the
     /// reply with <paramref name="cut"/>'s note at the cap.
     /// </summary>
     private NeonShellRunView? ShellViewFor(ProcessSession session, long start, Func<int, string> cut)
@@ -9708,7 +9715,7 @@ internal sealed partial class ChatScreen
     /// into the prompt tools or not, and — tools on — <c>skill_editor</c> offered after the memory
     /// tool with <c>load_skill</c> ahead of it while any skill is installed, the catalog in the prompt
     /// (<see cref="Skills.SkillsPrompt"/>); off, none of it. With <paramref name="markdown"/> (2026-09-16:
-    /// the setting <c>Chat › Show markdown</c> on, the pane on, the turn not spoken — the screen's
+    /// the setting <c>Interface › Show markdown</c> on, the pane on, the turn not spoken — the screen's
     /// decision, the same one that styles the reply) the default rules ask for light Markdown
     /// (<see cref="Assistant.MarkdownRule"/>) instead of plain text; headless never passes it, its
     /// stdout being plain. The screen's own styling is decided apart (<see cref="StyledReply"/>). Since 2026-09-19
@@ -10046,7 +10053,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Whether a turn's reply is <em>asked for</em> as light Markdown (<see cref="Assistant.MarkdownRule"/>):
-    /// the setting <c>Chat › Show markdown</c>, the pane on the screen, and no speaker — a spoken turn
+    /// the setting <c>Interface › Show markdown</c>, the pane on the screen, and no speaker — a spoken turn
     /// keeps the plain-text rule, since the reply is read aloud. The screen is a separate question (<see cref="StyledReply"/>): what a model
     /// writes anyway is styled whatever the prompt asked for. Pure; pinned by tests.
     /// </summary>
@@ -10781,7 +10788,7 @@ internal sealed partial class ChatScreen
     /// notice — the user's row, one <c>🛠️ N tool calls</c> line when the model called any, the reply
     /// through the live slot as <c>/read</c> prints a file (styled as a live reply would be). The
     /// pictures come back too (2026-10-10, the user's ask; until then they were not redrawn): the ComfyUI ones into the strip
-    /// and, with <c>Chat › Show thumbnails</c> not <c>off</c>, every kept one into its turn (<see cref="RestoredPictures"/>,
+    /// and, with <c>Interface › Show thumbnails</c> not <c>off</c>, every kept one into its turn (<see cref="RestoredPictures"/>,
     /// <see cref="ReplayPictures"/>). New turns append to the restored row. The one on screen
     /// already is <see cref="SessionsMenu.CurrentNotice"/>. True when the conversation was replaced (2026-10-13, the code review: the
     /// hand-over skips the turn's tail only then); false for the one already on screen, a missing or unreadable session.
@@ -11163,10 +11170,10 @@ internal sealed partial class ChatScreen
     /// <summary><c>history</c> with nothing to copy: <c>(nothing to copy: this profile has no message history)</c>, or <c>"work"</c> on a pull.</summary>
     public static string ProfileHistoryNothingNotice(string profile, bool pull = false) => $"(nothing to copy: {SourceName(profile, pull)} has no message history)";
 
-    /// <summary><c>history</c> into a profile whose <c>Chat › Message history</c> is off: its next load would drop the lines.</summary>
+    /// <summary><c>history</c> into a profile whose <c>Interface › Message history</c> is off: its next load would drop the lines.</summary>
     public static string ProfileHistoryOffError(string profile, bool pull = false) => pull
-        ? "This profile has Chat › Message history off, so its next load would drop the messages; switch it on first."
-        : $"\"{profile}\" has Chat › Message history off, so its next load would drop the messages; switch it on there first.";
+        ? "This profile has Interface › Message history off, so its next load would drop the messages; switch it on first."
+        : $"\"{profile}\" has Interface › Message history off, so its next load would drop the messages; switch it on there first.";
 
     /// <summary>The question before a <c>history</c> copy (the yes/no pane's title; <see cref="TypedConfirm"/> where menus cannot open).</summary>
     public static string ProfileHistoryPrompt(int count, string profile, bool overwrite, bool pull = false) => (pull, overwrite) switch
@@ -11702,7 +11709,7 @@ internal sealed partial class ChatScreen
     /// <c>history [overwrite]</c> (<c>/cmdcopy --history</c> 2026-09-25, a section since 2026-10-09): the source's stored message history
     /// into the target's <c>sessions.db</c> — appended, a line equal to the one before it skipped, or in place of it — after a
     /// confirmation. The stored lines, not the line's list: what the setting keeps is what is copied. Refused when the target has
-    /// <c>Chat › Message history</c> off (its next load would drop them). The other profile's store is opened for the copy alone; a pull
+    /// <c>Interface › Message history</c> off (its next load would drop them). The other profile's store is opened for the copy alone; a pull
     /// puts the loaded one's lines back on the input line, as a load does.
     /// </summary>
     private async Task CopyCommandHistoryAsync(string home, string other, bool overwrite, bool pull, CancellationToken cancellationToken)
@@ -11789,7 +11796,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// <c>/clear history</c> (<c>/cmdclear</c> from 2026-09-25, the user's ask, until 2026-10-10): one confirmation, then the stored message history and the input line's
-    /// list both emptied (the user's call: Up recalls nothing after it), whatever <c>Chat › Message history</c> says. The count
+    /// list both emptied (the user's call: Up recalls nothing after it), whatever <c>Interface › Message history</c> says. The count
     /// asked about is the larger of the two, so a session with the setting off still has something to clear.
     /// </summary>
     private async Task MsgClearAsync(CancellationToken cancellationToken)
@@ -13393,7 +13400,7 @@ internal sealed partial class ChatScreen
     /// small picture stays small — centred in the window, the picture alone, nothing above or below it (the user's picks).
     /// The file goes through <see cref="WorkingDirectory.ReadImage"/> as <c>view_image</c>'s do (the
     /// sandbox rule, the bytes deciding, the model's downscale), and a bad path is the same
-    /// <c>Error:</c> line. The model never sees it, and <c>Chat › Show thumbnails</c> is not
+    /// <c>Error:</c> line. The model never sees it, and <c>Interface › Show thumbnails</c> is not
     /// consulted: the command is the ask. Refused mid-turn.
     /// </summary>
     private void DrawView(string path)
@@ -15907,7 +15914,7 @@ internal sealed partial class ChatScreen
     /// shape (<see cref="ThumbnailSize.Fit"/> with the flow's rows, <see cref="ScreenPane.FlowRow"/>, reserved too), so the aspect is
     /// kept and the banner stays. Behind <see cref="AppSettingsData.WelcomeSplashMode"/> and the pane;
     /// nothing without a picture source (headless, tests that pass none) or a picture the codecs
-    /// refuse (logged at Trace by the loader). <c>Chat › Show thumbnails</c> is not consulted.
+    /// refuse (logged at Trace by the loader). <c>Interface › Show thumbnails</c> is not consulted.
     /// <paramref name="force"/> is <c>/splash</c>'s (later on 2026-09-19, the user's ask): the
     /// picture whatever <c>Welcome splash</c> says, and the arrows walk it whatever it says too
     /// (<see cref="CycleSplash"/> reads <c>_splashForced</c>). Since 2026-09-24 <c>Welcome splash</c> is
@@ -20225,7 +20232,7 @@ internal sealed partial class ChatScreen
                 int next = last is null ? 0 : BotChat.NextSpeaker(cast.Count, last, _random, BotChat.Addressed(lines, castNames), away);
                 var bot = cast[next];
                 var others = castNames.Where((name, i) => !away.Contains(i) && !Profiles.NameEquals(name, bot.Name)).ToList();
-                // Read per turn: a /tts or Chat › Show markdown switch mid-chat holds from the next reply.
+                // Read per turn: a /tts or Interface › Show markdown switch mid-chat holds from the next reply.
                 effective = _effective();
                 // Where this bot speaks (2026-11-13, Design 2b): a page-started chat on its page while that page's 🔊 is on, else the PC's rule.
                 var botVoice = BotVoiceTarget(effective);
@@ -21180,7 +21187,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// One app picture in the transcript (2026-09-25), <see cref="HandleImagineAsync"/>'s tail: a failure as an error, else the
     /// result lines, the strip, the picture. <paramref name="late"/> (drawn after later lines, <c>Botchat image async</c>) heads it
-    /// with <see cref="BotChat.PictureNotice"/>, whose reply it pictures. Drawn at <c>Chat › Show thumbnails</c> (none under <c>off</c>) (later on
+    /// with <see cref="BotChat.PictureNotice"/>, whose reply it pictures. Drawn at <c>Interface › Show thumbnails</c> (none under <c>off</c>) (later on
     /// 2026-09-25, the user's report: <see cref="ShowPictures"/>, <c>/comfy imagine</c>'s drawer, filled the window whatever the
     /// setting said), as a bot's own <c>generate_image</c> result is; <c>fullsize</c> is the window's box. With <c>Show image
     /// thumbnails</c> off (2026-09-28, the user's report: botchat drew its pictures whatever the toggle said) the transcript gets
@@ -21206,7 +21213,7 @@ internal sealed partial class ChatScreen
         AddToPictureStrip(generation.Images);
         if (ThumbnailSize.Resolve(_effective(), WindowBox()) is not { } box)
         {
-            WebOnlyPictures(generation.Images, sandbox: true);   // Chat › Show thumbnails off
+            WebOnlyPictures(generation.Images, sandbox: true);   // Interface › Show thumbnails off
             return;
         }
 
@@ -22267,7 +22274,7 @@ internal sealed partial class ChatScreen
         _tailInterrupt = armed;
 
         // The pictures under the user's line, before the spinner (nothing writes while it runs);
-        // with Chat › Show thumbnails off nothing is even decoded. Read once: a picture a
+        // with Interface › Show thumbnails off nothing is even decoded. Read once: a picture a
         // tool fetches mid-turn is drawn (or not, under off) at the same size.
         ThumbnailBox? thumbnails = ThumbnailSize.Resolve(effective, WindowBox());
         // Not a /botchat turn's (2026-09-27, Botchat vision enabled): its pictures were drawn when they were made.
@@ -22809,7 +22816,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// Pictures the PC does not draw offered to the Web UI's page alone (later on 2026-10-14, the user's call: always offered, even with
-    /// <c>Chat › Show thumbnails</c> <c>off</c>): each registered web-only, the feed's entry written, nothing at the PC. An attached PDF is skipped.
+    /// <c>Interface › Show thumbnails</c> <c>off</c>): each registered web-only, the feed's entry written, nothing at the PC. An attached PDF is skipped.
     /// </summary>
     private void WebOnlyPictures(IReadOnlyList<ImageAttachment>? images, bool sandbox)
     {
@@ -22828,7 +22835,7 @@ internal sealed partial class ChatScreen
     /// The pictures ComfyUI made (a <c>generate_image</c> result, an <c>/comfy imagine</c>) into the strip over the input line,
     /// in the order they came, so the last one lands leftmost; each registered for a double-click as the transcript's are.
     /// Kept whatever <c>ComfyUI › Picture strip</c> says — the setting hides the strip, it does not stop the gathering, so a
-    /// flip back on shows the session's pictures. <c>Chat › Show thumbnails</c> is not consulted. Any thread.
+    /// flip back on shows the session's pictures. <c>Interface › Show thumbnails</c> is not consulted. Any thread.
     /// Each goes in by its file's creation time (2026-10-04, the user's report: a <c>Botchat image async</c> picture drawn
     /// late landed left of later ones, out of the viewer's order); a file not found or not read has no time and goes by when it
     /// came, just newer than the picture added before it (<see cref="PictureFileStamp"/>, <see cref="PictureStrip.Add"/>).
@@ -23261,7 +23268,7 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <param name="thumbnails">The thumbnail box, read once at the turn's start (null with <c>Chat › Show thumbnails</c> <c>off</c>): the pictures a tool fetched are drawn under its 🛠️ line the way sent ones are drawn under the user's.</param>
+    /// <param name="thumbnails">The thumbnail box, read once at the turn's start (null with <c>Interface › Show thumbnails</c> <c>off</c>): the pictures a tool fetched are drawn under its 🛠️ line the way sent ones are drawn under the user's.</param>
     private void Render(TurnEvent evt, SpeechOutput? speaker, StringBuilder reply, ChatLog.ThoughtTrail thoughts, ThumbnailBox? thumbnails)
     {
         if (evt is TurnEvent.ToolCall counted)
@@ -23575,7 +23582,7 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>The pictures a tool fetched or made, drawn under its line (null <paramref name="thumbnails"/> with <c>Chat › Show thumbnails</c> <c>off</c>).</summary>
+    /// <summary>The pictures a tool fetched or made, drawn under its line (null <paramref name="thumbnails"/> with <c>Interface › Show thumbnails</c> <c>off</c>).</summary>
     private void ToolThumbnails(TurnEvent.ToolResult result, ThumbnailBox? thumbnails)
     {
         if (thumbnails is { } box && result.Images is { Count: > 0 } fetched)

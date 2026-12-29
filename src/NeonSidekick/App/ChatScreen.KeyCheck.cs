@@ -14,7 +14,8 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// <c>/keycheck</c> (2026-10-04, the user's ask, after the NVIDIA overlay was found holding Ctrl+Alt+M and Ctrl+Alt+R): every
-    /// chord of <c>/help</c>'s Keys tab (<see cref="KeyRows"/>, the push-to-talk key too while voice is on) asked of Windows — free,
+    /// chord of <c>/help</c>'s Keys tab (<see cref="KeyRows"/>, the push-to-talk key too while voice is on) and, since 2026-12-28, every
+    /// Alt+ key a pane's button needs (<see cref="PaneAltKeys"/>) asked of Windows — free,
     /// or held by another program — on the info pane, the held ones first; without the pane, the same as lines through
     /// <paramref name="sink"/>. On a Mac (2026-10-11) the same over <see cref="MacHotkeyProbe"/>, in a Mac's words; elsewhere, an
     /// error. The probe is synchronous and quick (a register and a release per chord; on a Mac a list read first).
@@ -40,12 +41,19 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>Every chord of the Keys tab as it stands asked of <paramref name="probe"/>: <c>/keycheck</c>'s and the Keys tab's toggle's (2026-10-12) one report.</summary>
+    /// <summary>
+    /// What a key check asks about: the Keys tab's rows (<see cref="KeyRows(bool, ConsoleKey, bool, string, bool)"/>), then the panes' Alt+ keys (2026-12-28,
+    /// the user's ask). The Keys tab and <c>neon_help</c> read <see cref="KeyRows(bool, ConsoleKey, bool, string)"/> alone.
+    /// </summary>
+    public static IReadOnlyList<(string Key, string Meaning)> CheckedKeys(bool voiceOn, ConsoleKey pushToTalk, bool wakeReady, string wakePhrase, bool mac) =>
+        [.. KeyRows(voiceOn, pushToTalk, wakeReady, wakePhrase, mac).Select(r => r.Pair), .. PaneAltKeys.Rows(mac)];
+
+    /// <summary>Every one of <see cref="CheckedKeys"/> as it stands asked of <paramref name="probe"/>: <c>/keycheck</c>'s and the Keys tab's toggle's (2026-10-12) one report.</summary>
     private KeyCheckReport RunKeyCheck(IHotkeyProbe probe)
     {
-        var rows = KeyRows(_voice.Enabled, _voice.PushToTalk, _voice.WakeReady, _voice.WakePhrase);
+        var rows = CheckedKeys(_voice.Enabled, _voice.PushToTalk, _voice.WakeReady, _voice.WakePhrase, OperatingSystem.IsMacOS());
         // The chords the console delivered this session (2026-12-08, the user's pick): a held one that arrived reads "held · passed".
-        return KeyCheck.Run(rows.Select(r => r.Pair), _voice.Enabled ? _voice.PushToTalk : null, probe, _keys.Arrived);
+        return KeyCheck.Run(rows, _voice.Enabled ? _voice.PushToTalk : null, probe, _keys.Arrived);
     }
 
     /// <summary>

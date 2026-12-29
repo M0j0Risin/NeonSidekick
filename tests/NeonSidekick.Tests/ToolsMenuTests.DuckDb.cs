@@ -26,7 +26,7 @@ public partial class ToolsMenuTests
         Assert.Equal(databases.IndexOf(ToolsText.MenuIndex(ToolsText.SqliteTabTitle)) + 1, databases.IndexOf(ToolsText.MenuIndex(ToolsText.DuckDbTabTitle)));
         Assert.True(InGroup(ToolsText.DuckDbTabTitle));
         Assert.Equal(
-            [SettingsField.DuckDbTools, SettingsField.DuckDbMode, SettingsField.DuckDbStatementsAllowed, SettingsField.DuckDbDatabasesOffered, SettingsField.DuckDbSandboxFiles, SettingsField.DuckDbPercentMention, SettingsField.DuckDbQueryMaxRows, SettingsField.DuckDbQueryTimeoutSeconds],
+            [SettingsField.DuckDbTools, SettingsField.DuckDbMode, SettingsField.DuckDbStatementsAllowed, SettingsField.DuckDbDatabasesOffered, SettingsField.DuckDbSandboxFiles, SettingsField.DuckDbQueryMaxRows, SettingsField.DuckDbQueryTimeoutSeconds],
             TabFields(ToolsText.DuckDbTabTitle));
         Assert.Equal("Opened 'lake' read-only: 3 tables and views.", SettingsMenu.DuckDbWizardTestOk("lake", 3));
         Assert.Equal("none of 2", SettingsMenu.DuckDbOfferedValue(null, new DuckDbCatalog([new("a", new() { Path = "a.duckdb" }, "x.json"), new("b", new() { Path = "b.duckdb" }, "x.json")], [])));

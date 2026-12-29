@@ -153,13 +153,13 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains(MemoryMode.Describe("off"), Output);   // the picker's rows, each with its hint
     }
 
-    /// <summary>Reply footer (2026-11-01, feature idea #4): off by default, a toggle under Chat › Show thumbnails (under Transcript thinking until 2026-12-05; Replies, since 2026-12-04; User line style until then), saved by a flip.</summary>
+    /// <summary>Reply footer (2026-11-01, feature idea #4): off by default, a toggle under Interface › Show thumbnails (under Transcript thinking until 2026-12-05; Replies, since 2026-12-04; User line style until then), saved by a flip.</summary>
     [Fact]
     public async Task Toggle_ReplyFooter_IsOffByDefault_AndPersists()
     {
         Assert.False(_settings.Current.ReplyFooter);
         var (menu, pane) = PaneMenu();
-        var chat = SettingsMenu.TabFields[(int)SettingsTab.Chat].ToList();
+        var chat = SettingsMenu.TabFields[(int)SettingsTab.Interface].ToList();
         Assert.Equal(chat.IndexOf(SettingsField.LlmShowThinking) + 1, chat.IndexOf(SettingsField.TranscriptCommandOutput));   // 2026-12-06, the user's ask
         Assert.Equal(chat.IndexOf(SettingsField.TranscriptCommandOutput) + 1, chat.IndexOf(SettingsField.TranscriptThumbnails));   // 2026-12-05; command output between since 2026-12-06
         Assert.Equal(chat.IndexOf(SettingsField.TranscriptThumbnails) + 1, chat.IndexOf(SettingsField.ReplyFooter));
@@ -181,7 +181,7 @@ public partial class SettingsMenuTests : IDisposable
     {
         Assert.False(_settings.Current.WebFooter);
         var (menu, pane) = PaneMenu();
-        var chat = SettingsMenu.TabFields[(int)SettingsTab.Chat].ToList();
+        var chat = SettingsMenu.TabFields[(int)SettingsTab.Interface].ToList();
         Assert.Equal(chat.IndexOf(SettingsField.ReplyFooter) + 1, chat.IndexOf(SettingsField.WebFooter));
         Assert.Equal("Web footer", SettingsMenu.FieldName(SettingsField.WebFooter));
         Down(chat.IndexOf(SettingsField.WebFooter));
@@ -207,7 +207,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.True(_settings.Current.GradientRules);
         Assert.NotNull(Theme.RuleStops);
         var (menu, pane) = PaneMenu();
-        Down(SettingsMenu.TabFields[(int)SettingsTab.Chat].ToList().IndexOf(SettingsField.GradientRules));
+        Down(SettingsMenu.TabFields[(int)SettingsTab.Interface].ToList().IndexOf(SettingsField.GradientRules));
         Push(Keys.Enter, Keys.Down, Keys.Enter, Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
@@ -1284,6 +1284,7 @@ public partial class SettingsMenuTests : IDisposable
                 SettingsField.ReflectionProfile,   // /skills › Reflection › Where it runs (2026-12-11)
                 SettingsField.CommandEditor,   // /tools › Core › Skills, under Skill editor (2026-12-13)
                 SettingsField.CodeEditor,   // /tools › Files › File, under Draft editor (2026-12-13)
+                SettingsField.FileAtMention,   // /settings › Client › Mentions, its first row (2026-12-28)
             },
             Enum.GetValues<SettingsField>());
         // The compact rows: on the Model tab after the context length but no reconnect; the type a picker, the two others typed.
@@ -1297,7 +1298,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("Mid-turn usage", SettingsMenu.FieldName(SettingsField.LlmMidTurnUsage));
         Assert.Equal("last-known", SettingsMenu.FieldValue(SettingsField.LlmMidTurnUsage, data, _settings.ProfileDirectory));
         Assert.Equal("estimate", SettingsMenu.FieldValue(SettingsField.LlmMidTurnUsage, new AppSettingsData { LlmMidTurnUsage = "estimate" }, _settings.ProfileDirectory));
-        // Chat › Message history (2026-09-25): a General toggle, on by default, no reconnect; under Queue cancel mode since 2026-10-01 (the typo intercept's until then).
+        // Interface › Message history (2026-09-25): a General toggle, on by default, no reconnect; under Queue cancel mode since 2026-10-01 (the typo intercept's until then).
         Assert.True(SettingsMenu.IsToggle(SettingsField.KeepMessageHistory));
         Assert.Equal("Message history", SettingsMenu.FieldName(SettingsField.KeepMessageHistory));
         Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.KeepMessageHistory, data, _settings.ProfileDirectory));
@@ -1305,7 +1306,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.KeepMessageHistory));
         Assert.Equal("message history enabled", SettingsMenu.ToggleDescribe(SettingsField.KeepMessageHistory, true));
         Assert.Equal("message history disabled", SettingsMenu.ToggleDescribe(SettingsField.KeepMessageHistory, false));
-        Assert.Equal(SettingsField.KeepMessageHistory, SettingsMenu.TabFields[(int)SettingsTab.Chat][SettingsMenu.TabFields[(int)SettingsTab.Chat].ToList().IndexOf(SettingsField.UserAvatar) + 1]);   // Input's first row, right after Theme's run ends (2026-12-05)
+        Assert.Equal(SettingsField.KeepMessageHistory, SettingsMenu.TabFields[(int)SettingsTab.Interface][SettingsMenu.TabFields[(int)SettingsTab.Interface].ToList().IndexOf(SettingsField.UserAvatar) + 1]);   // Input's first row, right after Theme's run ends (2026-12-05)
         // The show-summary toggle (2026-09-21): right under keep recent, no reconnect, off by default.
         Assert.False(SettingsMenu.IsLlmField(SettingsField.LlmCompactShowSummary));
         Assert.True(SettingsMenu.IsToggle(SettingsField.LlmCompactShowSummary));
@@ -1381,9 +1382,9 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("32768", SettingsMenu.EditableValue(SettingsField.LlmContextLength, new AppSettingsData { LlmContextLength = 32_768 }));
         Assert.Equal(SettingsField.LlmContextLength, SettingsMenu.TabFields[(int)SettingsTab.Llm][SettingsMenu.TabFields[(int)SettingsTab.Llm].ToList().IndexOf(SettingsField.LlmTurnTimeoutSeconds) + 1]);   // the context run's first row, under the turn timeout again since 2026-10-21 (the plan, Ralph and audit rows on Automation); under the code audit's last row before (its stop tone since 2026-10-21; its pass tool calls from 2026-10-18; the plan gap ask user before, earlier that day), the plan gap clean passes before it (2026-10-17), the plan gap passes before it (the tools run's last since 2026-10-14, the user's ask), the turn timeout before it since 2026-10-01 (the user's call); [^16] before: the reasoning estimate since 2026-09-29; the mid-turn usage picker, the four compact rows, the turn cap, the tools, the tool-compact picker, the cap, the fun verbs, show thinking, preserve thinking, sampling and sampling from Hugging Face follow it
         // The pane's tabs (five since 2026-09-19: Ask, Files and Web are /tools' tabs, Skills is /skills' Options tab): General, Sessions, LLM in their own order, TTS / STT the enum order of their session's fields; every field on exactly one tab of the three panes.
-        Assert.Equal(["Chat", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Embedded", "Endpoints", "Docker", "Common", "Anthropic", "OpenAI", "Gemini", "OpenRouter", "Advisors", "Plans", "Botchat"], SettingsMenu.TabTitles);   // Gemini and OpenRouter since 2026-12-11;   // Botchat last, a root tab, since 2026-12-07 (the user's ask); LLM second and Embedded before Self-hosted since 2026-12-06 (the user's asks: Client, Local, Frontier, Agents); Web UI before Botchat and Toolbars a root tab last since 2026-11-29 (the user's asks); Toolbars after Web UI since 2026-11-21; Automation between Advisors and Voice since 2026-10-21 (the user's ask); Advisors before Voice later still on 2026-10-10 (the user's order); Chat (General until then), Sessions and Botchat first, under Client, since later on 2026-10-10 (the user's call); Common and Http for LLM since 2026-10-10 (the user's call); LLM second since 2026-10-04 (the user's order); Claude and OpenAI after Docker since 2026-10-03 (the user's place); the user's order since later on 2026-09-29 (Embedded second, Sessions after STT); Embedded LLM since 2026-09-29; Claude (API) before Botchat since later on 2026-09-27; Claude last since 2026-09-27; Botchat last from 2026-09-25;   // Sessions right after General (2026-09-18); Web last until 2026-09-19, Skills third until later that day
+        Assert.Equal(["Interface", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Mentions", "Embedded", "Endpoints", "Docker", "Common", "Anthropic", "OpenAI", "Gemini", "OpenRouter", "Advisors", "Plans", "Botchat"], SettingsMenu.TabTitles);   // Gemini and OpenRouter since 2026-12-11;   // Botchat last, a root tab, since 2026-12-07 (the user's ask); LLM second and Embedded before Self-hosted since 2026-12-06 (the user's asks: Client, Local, Frontier, Agents); Web UI before Botchat and Toolbars a root tab last since 2026-11-29 (the user's asks); Toolbars after Web UI since 2026-11-21; Automation between Advisors and Voice since 2026-10-21 (the user's ask); Advisors before Voice later still on 2026-10-10 (the user's order); Chat (General until then), Sessions and Botchat first, under Client, since later on 2026-10-10 (the user's call); Common and Http for LLM since 2026-10-10 (the user's call); LLM second since 2026-10-04 (the user's order); Claude and OpenAI after Docker since 2026-10-03 (the user's place); the user's order since later on 2026-09-29 (Embedded second, Sessions after STT); Embedded LLM since 2026-09-29; Claude (API) before Botchat since later on 2026-09-27; Claude last since 2026-09-27; Botchat last from 2026-09-25;   // Sessions right after General (2026-09-18); Web last until 2026-09-19, Skills third until later that day
         // The Options tab of /skills (2026-09-19; the Skills tab of /settings from 2026-09-16 until then): the skills switch, the external-folder switch and the compact-mode picker, then (2026-09-17) the #-mention switch, the delete switch, then the auto-learn switch and the reflection rows; none a reconnect.
-        Assert.Equal([SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode, SettingsField.SkillHashMention], SettingsMenu.SkillsTabFields[0]);   // Agent skills and Reflection › Auto-run to /tools › Core › Skills on 2026-11-30; the Options tab (Project skills after External skills since 2026-11-23); the reflection rows on their own tab since later on 2026-09-19
+        Assert.Equal([SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode], SettingsMenu.SkillsTabFields[0]);   // Agent skills and Reflection › Auto-run to /tools › Core › Skills on 2026-11-30; the Options tab (Project skills after External skills since 2026-11-23); the reflection rows on their own tab since later on 2026-09-19
         Assert.Equal([SettingsField.ReflectionAutoLearn, SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionProfile, SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles], SettingsMenu.SkillsTabFields[1]);   // Reflection › Profile under Where it runs since 2026-12-11   // regrouped 2026-11-28 (Item #13): when it runs, what it reads, effort, what it may change   // the confirm mode heads What it may change since 2026-10-12, Reflection › Writes above it since 2026-10-16   // the Reflection tab: the sessions switch under the window rows since 2026-10-10 (What it reads), the cooldown and its mode after
         // Reflection › Tool-call threshold (2026-09-17): the tab's last row and the enum's last member, typed 3–20; the error door stays one recovered error.
         Assert.False(SettingsMenu.IsToggle(SettingsField.ReflectionMinToolCalls));
@@ -1462,7 +1463,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(1, (int)SettingsTab.Llm);   // Client's second since 2026-12-06 (the user's change of mind); after the Client group's seven from 2026-12-05 (TTS, STT and Layout; LLM, Common until then); its four again since 2026-11-29 (Toolbars a root tab, last); its five from 2026-11-21 (Toolbars); its four since 2026-10-14 (Web UI); its three since later on 2026-10-10; second since 2026-10-04 (the user's order); sixth from 2026-10-03 (Claude and OpenAI before it); fourth since 2026-10-02 (Docker before it); third since 2026-09-19 (Skills sat between from 2026-09-18 until then; the Options tab of /skills now)
         Assert.True(SettingsMenu.IsToggle(SettingsField.AgentSkills) && SettingsMenu.IsToggle(SettingsField.ExternalSkills));
         Assert.True(SettingsMenu.IsToggle(SettingsField.SkillHashMention));
-        Assert.Equal("#-mention enabled", SettingsMenu.FieldName(SettingsField.SkillHashMention));
+        Assert.Equal("# skills", SettingsMenu.FieldName(SettingsField.SkillHashMention));
         Assert.False(SettingsMenu.IsToggle(SettingsField.SkillCompactMode));
         Assert.All(SettingsMenu.SkillsTabFields.SelectMany(t => t), f => Assert.False(SettingsMenu.IsLlmField(f) || SettingsMenu.IsTtsField(f) || SettingsMenu.IsVoiceField(f) || SettingsMenu.RefusedMidTurn(f)));
         Assert.Equal("Agent skills", SettingsMenu.FieldName(SettingsField.AgentSkills));
@@ -1481,11 +1482,11 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("unprotected", SettingsMenu.FieldValue(SettingsField.SkillCompactMode, new AppSettingsData { SkillCompactMode = "unprotected" }, _settings.ProfileDirectory));
         Assert.Equal("protected   [#9A8BB8]loaded skills are kept through a prune, during a reply too[/]", SettingsMenu.SkillCompactModeLabel("protected"));
         Assert.Equal("unprotected [#9A8BB8]loaded skills prune like any tool result[/]", SettingsMenu.SkillCompactModeLabel("unprotected"));
-        Assert.Equal(18, SettingsMenu.TabFields.Count);   // Common under Local since 2026-12-18; Gemini and OpenRouter since 2026-12-11; Toolbars since 2026-11-21; Plans (Automation until 2026-12-05) since 2026-10-21; Web UI since 2026-10-14; the Model tab two (Common and Http) and Advisors since 2026-10-10; Claude and OpenAI since 2026-10-03; Docker since 2026-10-02; the Claude (API) tab went to /tools' Claude tab on 2026-09-29; Embedded LLM since 2026-09-29; Claude (API) since later on 2026-09-27; Claude on 2026-09-27 until later that day (to /tools); Botchat since 2026-09-25; 9 until 2026-09-19, when Ask, Files and Web moved to /tools (ToolsTabFields) and, later that day, Skills to /skills (SkillsTabFields)
-        Assert.Equal(36, SettingsMenu.ToolsTabFields.Count);   // HuggingFace 2026-12-05; Skills 2026-11-30; Sessions 2026-11-21; Video 2026-11-12; DuckDB 2026-10-25; Monitors 2026-10-23; Clock and Help 2026-10-18; Network, Services, Tasks and Directory later still on 2026-10-15; Timers later on 2026-10-15; EventLog 2026-10-15; Shopping 2026-10-11; ClaudeCode gone later on 2026-10-10; Image 2026-10-10; YouTube 2026-10-05; Screen, SQLite and Postgres 2026-10-04; Camera and Docker 2026-10-02; UNC later still on 2026-09-30; MySQL and Oracle since 2026-09-30; Print since later on 2026-09-28; Home Assistant since 2026-09-28; Claude since 2026-09-27; Images since 2026-09-24; SQL since 2026-09-23; Obsidian since 2026-09-22 and Options last later that day (first since later on 2026-09-19); Git between Files and Web since 2026-09-20; Shell between Git and Web since 2026-09-21
+        Assert.Equal(19, SettingsMenu.TabFields.Count);   // Common under Local since 2026-12-18; Gemini and OpenRouter since 2026-12-11; Toolbars since 2026-11-21; Plans (Automation until 2026-12-05) since 2026-10-21; Web UI since 2026-10-14; the Model tab two (Common and Http) and Advisors since 2026-10-10; Claude and OpenAI since 2026-10-03; Docker since 2026-10-02; the Claude (API) tab went to /tools' Claude tab on 2026-09-29; Embedded LLM since 2026-09-29; Claude (API) since later on 2026-09-27; Claude on 2026-09-27 until later that day (to /tools); Botchat since 2026-09-25; 9 until 2026-09-19, when Ask, Files and Web moved to /tools (ToolsTabFields) and, later that day, Skills to /skills (SkillsTabFields)
+        Assert.Equal(35, SettingsMenu.ToolsTabFields.Count);   // Options gone 2026-12-28; HuggingFace 2026-12-05; Skills 2026-11-30; Sessions 2026-11-21; Video 2026-11-12; DuckDB 2026-10-25; Monitors 2026-10-23; Clock and Help 2026-10-18; Network, Services, Tasks and Directory later still on 2026-10-15; Timers later on 2026-10-15; EventLog 2026-10-15; Shopping 2026-10-11; ClaudeCode gone later on 2026-10-10; Image 2026-10-10; YouTube 2026-10-05; Screen, SQLite and Postgres 2026-10-04; Camera and Docker 2026-10-02; UNC later still on 2026-09-30; MySQL and Oracle since 2026-09-30; Print since later on 2026-09-28; Home Assistant since 2026-09-28; Claude since 2026-09-27; Images since 2026-09-24; SQL since 2026-09-23; Obsidian since 2026-09-22 and Options last later that day (first since later on 2026-09-19); Git between Files and Web since 2026-09-20; Shell between Git and Web since 2026-09-21
         Assert.Equal(2, SettingsMenu.SkillsTabFields.Count);   // Options and Reflection, since later on 2026-09-19 (one list of 11, then 14, before)
-        Assert.Equal(19, SettingsMenu.SkillsTabFields.Sum(t => t.Count));   // Reflection › Profile came on 2026-12-11; 18 when Reflection edit installed skills went on 2026-12-06 with /skills add; 19 from 2026-12-02, when Reflection › Auto-run came back; 18 from 2026-11-30, when it and Agent skills went to /tools › Core › Skills; 20 until then; 19 until Project skills came on 2026-11-23; 18 until Reflection › Writes came on 2026-10-16; 17 until Global skills came on 2026-10-13; 16 until Reflection › Confirm mode came on 2026-10-12; 15 until Reflection downloaded skills (then Reflection installed skills) came on 2026-10-02; 14 until Project file came off the Project tab on 2026-10-01; 13 until Reflection › Edit supporting files came on 2026-09-27; 12 until Reflection › Yield to turns came on 2026-09-24; 13 until Allow skill delete went on 2026-09-23; 14 until Reflection verbose went later still on 2026-09-19
-        Assert.Equal(new[] { SettingsField.Profile, SettingsField.WorkingDirectory, SettingsField.MemoryMode, SettingsField.Theme, SettingsField.ThemedBackground, SettingsField.ThemedExternalWindows, SettingsField.GradientRules, SettingsField.WelcomeSplash, SettingsField.ModelAvatar, SettingsField.UserAvatar, SettingsField.KeepMessageHistory, SettingsField.CommandTypoIntercept, SettingsField.HideExitAutocomplete, SettingsField.InputGhost, SettingsField.ClearButton, SettingsField.EmojiPicker, SettingsField.MidiInput, SettingsField.QueueMode, SettingsField.QueueCancelMode, SettingsField.UserLineStyle, SettingsField.PastePreviewLines, SettingsField.TranscriptMarkdown, SettingsField.LlmShowThinking, SettingsField.TranscriptCommandOutput, SettingsField.TranscriptThumbnails, SettingsField.ReplyFooter, SettingsField.WebFooter, SettingsField.CheckForUpdatesAtStart }, SettingsMenu.TabFields[(int)SettingsTab.Chat]);   // a message's way, Input, Queue, Transcript: the queue's two after MIDI input and Clear button before Emoji picker, later on 2026-12-05; Clear button under Emoji picker, /copy user prompt retired, Chat › Show thumbnails under Chat › Show thinking (the two thumbnail rows' heir) and the Layout rows to the Layout tab, 2026-12-05; Web footer under Reply footer and the Tool bars run the Toolbars tab, 2026-11-21; Reply footer under User line style, later on 2026-11-01; Gradient rules under Themed external windows, 2026-11-01; the four bars a run of their own after Menus max height, Tool bars, later on 2026-10-12; Toolbar order under Show home bar and Show home bar under Show performance bar, 2026-10-12; Themed external windows under Themed background (the last row before), later on 2026-10-03; Themed background under Theme, 2026-10-03; five runs since 2026-10-01 (the user's call): who and where, the input line, the transcript, the screen, the outside apps; before that: Menus max height under Theme, 2026-10-01; Image editor under Draft editor, later on 2026-09-24; Chat › Message history under the typo intercept, 2026-09-25; Theme under Show toolbar and Themed image viewer last, later on 2026-09-27; Show performance bar under Show toolbar, 2026-09-29
+        Assert.Equal(18, SettingsMenu.SkillsTabFields.Sum(t => t.Count));   // # skills went to /settings › Client › Mentions on 2026-12-28; Reflection › Profile came on 2026-12-11; 18 when Reflection edit installed skills went on 2026-12-06 with /skills add; 19 from 2026-12-02, when Reflection › Auto-run came back; 18 from 2026-11-30, when it and Agent skills went to /tools › Core › Skills; 20 until then; 19 until Project skills came on 2026-11-23; 18 until Reflection › Writes came on 2026-10-16; 17 until Global skills came on 2026-10-13; 16 until Reflection › Confirm mode came on 2026-10-12; 15 until Reflection downloaded skills (then Reflection installed skills) came on 2026-10-02; 14 until Project file came off the Project tab on 2026-10-01; 13 until Reflection › Edit supporting files came on 2026-09-27; 12 until Reflection › Yield to turns came on 2026-09-24; 13 until Allow skill delete went on 2026-09-23; 14 until Reflection verbose went later still on 2026-09-19
+        Assert.Equal(new[] { SettingsField.Profile, SettingsField.WorkingDirectory, SettingsField.MemoryMode, SettingsField.Theme, SettingsField.ThemedBackground, SettingsField.ThemedExternalWindows, SettingsField.GradientRules, SettingsField.WelcomeSplash, SettingsField.ModelAvatar, SettingsField.UserAvatar, SettingsField.KeepMessageHistory, SettingsField.CommandTypoIntercept, SettingsField.HideExitAutocomplete, SettingsField.InputGhost, SettingsField.ClearButton, SettingsField.EmojiPicker, SettingsField.MidiInput, SettingsField.QueueMode, SettingsField.QueueCancelMode, SettingsField.UserLineStyle, SettingsField.PastePreviewLines, SettingsField.TranscriptMarkdown, SettingsField.LlmShowThinking, SettingsField.TranscriptCommandOutput, SettingsField.TranscriptThumbnails, SettingsField.ReplyFooter, SettingsField.WebFooter, SettingsField.ToolCollapseCount, SettingsField.CodeCollapseCount, SettingsField.ShowFileDiffs, SettingsField.DiffMaxLines, SettingsField.DiffCollapseCount, SettingsField.CheckForUpdatesAtStart }, SettingsMenu.TabFields[(int)SettingsTab.Interface]);   // a message's way, Input, Queue, Transcript: the queue's two after MIDI input and Clear button before Emoji picker, later on 2026-12-05; Clear button under Emoji picker, /copy user prompt retired, Interface › Show thumbnails under Interface › Show thinking (the two thumbnail rows' heir) and the Layout rows to the Layout tab, 2026-12-05; Web footer under Reply footer and the Tool bars run the Toolbars tab, 2026-11-21; Reply footer under User line style, later on 2026-11-01; Gradient rules under Themed external windows, 2026-11-01; the four bars a run of their own after Menus max height, Tool bars, later on 2026-10-12; Toolbar order under Show home bar and Show home bar under Show performance bar, 2026-10-12; Themed external windows under Themed background (the last row before), later on 2026-10-03; Themed background under Theme, 2026-10-03; five runs since 2026-10-01 (the user's call): who and where, the input line, the transcript, the screen, the outside apps; before that: Menus max height under Theme, 2026-10-01; Image editor under Draft editor, later on 2026-09-24; Interface › Message history under the typo intercept, 2026-09-25; Theme under Show toolbar and Themed image viewer last, later on 2026-09-27; Show performance bar under Show toolbar, 2026-09-29
         // Show performance bar (2026-09-29): a picker of five looks, off by default, no reconnect; the four in led by default since 2026-10-02 (the user's ask).
         Assert.False(SettingsMenu.IsToggle(SettingsField.ShowPerformanceBar));
         Assert.Equal("Performance bar", SettingsMenu.FieldName(SettingsField.ShowPerformanceBar));   // "Show performance bar" until 2026-10-12, the user's name
@@ -1622,25 +1623,25 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.PastePreviewLines, new AppSettingsData { PastePreviewLines = 0 }, _settings.ProfileDirectory));
         Assert.Equal("25", SettingsMenu.EditableValue(SettingsField.PastePreviewLines, data));
         Assert.Equal("must be 0 to 200 lines", SettingsMenu.PastePreviewLinesRangeError);
-        // Chat › Show markdown (2026-09-16): the General tab's row above it, a toggle on by default, no reconnect, allowed mid-turn.
+        // Interface › Show markdown (2026-09-16): the General tab's row above it, a toggle on by default, no reconnect, allowed mid-turn.
         Assert.True(SettingsMenu.IsToggle(SettingsField.TranscriptMarkdown));
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.TranscriptMarkdown));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.TranscriptMarkdown) || SettingsMenu.IsTtsField(SettingsField.TranscriptMarkdown) || SettingsMenu.IsVoiceField(SettingsField.TranscriptMarkdown));
         Assert.Equal("Show markdown", SettingsMenu.FieldName(SettingsField.TranscriptMarkdown));
         Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.TranscriptMarkdown, data, _settings.ProfileDirectory));
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.TranscriptMarkdown, new AppSettingsData { TranscriptMarkdown = false }, _settings.ProfileDirectory));
-        // The @-mention folder mode (2026-09-16): the Files tab's last row since 2026-09-17 (General's row under the thumbnail size before), a picker, no reconnect, allowed mid-turn.
+        // The @-mention folder mode (2026-09-16; @ folder pick on the Mentions tab since 2026-12-28): the Files tab's last row since 2026-09-17 (General's row under the thumbnail size before), a picker, no reconnect, allowed mid-turn.
         Assert.False(SettingsMenu.IsToggle(SettingsField.FileMentionFolderMode));
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.FileMentionFolderMode));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.FileMentionFolderMode) || SettingsMenu.IsTtsField(SettingsField.FileMentionFolderMode) || SettingsMenu.IsVoiceField(SettingsField.FileMentionFolderMode));
-        Assert.Equal("@-mention folder mode", SettingsMenu.FieldName(SettingsField.FileMentionFolderMode));
+        Assert.Equal("@ folder pick", SettingsMenu.FieldName(SettingsField.FileMentionFolderMode));
         Assert.Equal("remain", SettingsMenu.FieldValue(SettingsField.FileMentionFolderMode, data, _settings.ProfileDirectory));   // the default since 2026-09-19
         Assert.Equal("apply", SettingsMenu.FieldValue(SettingsField.FileMentionFolderMode, new AppSettingsData { FileMentionFolderMode = "apply" }, _settings.ProfileDirectory));
         Assert.Equal("apply  " + Theme.DimMarkup("insert @folder/ and close the list"), SettingsMenu.MentionFolderModeLabel("apply"));
         Assert.Equal("remain " + Theme.DimMarkup("insert @folder/ and keep listing inside it"), SettingsMenu.MentionFolderModeLabel("remain"));
         // The Files tab (2026-09-15; /tools' second since 2026-09-19): the file-tools switch first (the Safe edits switch under it from 2026-09-17 until 2026-10-01, when File safe edits went),
         // then the two /tree rows that were General's last two, then the @-mention folder mode (General's until 2026-09-17); none a reconnect, none refused mid-turn (read at each tool call).
-        Assert.Equal(new[] { SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileBrowserMode, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileMentionFolderMode, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults, SettingsField.DraftEditor, SettingsField.CodeEditor }, ToolsMenuTests.TabFields(ToolsText.FileMenuTitle));   // the five picture rows on the Image menu since 2026-10-10; the pasted pictures' folder last (2026-10-09); image_edit's three last (2026-10-04); the search cap (2026-10-01), the view_image cap before it (2026-09-19); the browser mode under the folder mode, 2026-09-21
+        Assert.Equal(new[] { SettingsField.FileTools, SettingsField.FileDeletesToRecycleBin, SettingsField.FileCheckpoints, SettingsField.FileCheckpointKeepDays, SettingsField.FileCheckpointMaxMegabytes, SettingsField.FileCheckpointLargestFileMegabytes, SettingsField.FileBrowserMode, SettingsField.FileTreeMaxLength, SettingsField.FileTreeShowSizes, SettingsField.FileViewImageMaxPerCall, SettingsField.FileSearchMaxResults, SettingsField.DraftEditor, SettingsField.CodeEditor }, ToolsMenuTests.TabFields(ToolsText.FileMenuTitle));   // the five picture rows on the Image menu since 2026-10-10; the pasted pictures' folder last (2026-10-09); image_edit's three last (2026-10-04); the search cap (2026-10-01), the view_image cap before it (2026-09-19); the browser mode under the folder mode, 2026-09-21
         Assert.True(SettingsMenu.IsToggle(SettingsField.FileTools));
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.FileTools));
         Assert.Equal("File tools", SettingsMenu.FieldName(SettingsField.FileTools));
@@ -1786,7 +1787,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("http    [#9A8BB8]the HTTP client alone, with browser-like headers[/]", SettingsMenu.BrowserModeLabel("http"));
         Assert.Equal("browser [#9A8BB8]a headless Edge, Chrome or Brave for every page; a PDF over HTTP[/]", SettingsMenu.BrowserModeLabel("browser"));
         Assert.Equal("Browser path: (auto: msedge.exe)", SettingsMenu.SavedNotice(SettingsField.WebBrowserPath, data, _settings.ProfileDirectory, FakeBrowserPath));
-        // Chat › Show thumbnails (2026-12-05: Image thumbnail size, with the retired Show image thumbnails toggle's off): a Chat-tab picker, no reconnect.
+        // Interface › Show thumbnails (2026-12-05: Image thumbnail size, with the retired Show image thumbnails toggle's off): a Chat-tab picker, no reconnect.
         Assert.False(SettingsMenu.IsToggle(SettingsField.TranscriptThumbnails));
         Assert.Equal("Show thumbnails", SettingsMenu.FieldName(SettingsField.TranscriptThumbnails));
         Assert.Equal("small", SettingsMenu.FieldValue(SettingsField.TranscriptThumbnails, data, _settings.ProfileDirectory));
@@ -1852,11 +1853,11 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("off", SettingsMenu.FieldValue(SettingsField.LlmUseFunVerbs, data, _settings.ProfileDirectory));
         Assert.Equal("on", SettingsMenu.FieldValue(SettingsField.LlmUseFunVerbs, new AppSettingsData { LlmUseFunVerbs = true }, _settings.ProfileDirectory));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.LlmUseFunVerbs) || SettingsMenu.IsTtsField(SettingsField.LlmUseFunVerbs) || SettingsMenu.IsVoiceField(SettingsField.LlmUseFunVerbs));
-        // Show thinking (2026-09-26): Chat › Show thinking under Chat › Show markdown on Chat › Replies since 2026-12-04 (the user's ask; the key LlmShowThinking kept);
+        // Show thinking (2026-09-26): Interface › Show thinking under Interface › Show markdown on Interface › Replies since 2026-12-04 (the user's ask; the key LlmShowThinking kept);
         // under Model › Reasoning on Common from 2026-10-01 (the user's call; under the fun verbs before), a toggle on by default, no reconnect, the user's descriptions.
         Assert.True(SettingsMenu.IsToggle(SettingsField.LlmShowThinking));
         Assert.Equal("Show thinking", SettingsMenu.FieldName(SettingsField.LlmShowThinking));
-        Assert.Equal(SettingsField.LlmShowThinking, SettingsMenu.TabFields[(int)SettingsTab.Chat][SettingsMenu.TabFields[(int)SettingsTab.Chat].ToList().IndexOf(SettingsField.TranscriptMarkdown) + 1]);
+        Assert.Equal(SettingsField.LlmShowThinking, SettingsMenu.TabFields[(int)SettingsTab.Interface][SettingsMenu.TabFields[(int)SettingsTab.Interface].ToList().IndexOf(SettingsField.TranscriptMarkdown) + 1]);
         Assert.DoesNotContain(SettingsField.LlmShowThinking, SettingsMenu.TabFields[(int)SettingsTab.Llm]);
         // Preserve thinking (2026-09-28): under show thinking (the Model tab's last row that day), a toggle off by default, no reconnect.
         Assert.True(SettingsMenu.IsToggle(SettingsField.LlmPreserveThinking));
@@ -1931,9 +1932,9 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("chat", SettingsMenu.FieldValue(SettingsField.SttDestination, data, _settings.ProfileDirectory));
         Assert.Equal("draft", SettingsMenu.FieldValue(SettingsField.SttDestination, new AppSettingsData { SttDestination = "draft" }, _settings.ProfileDirectory));
         // The Ask tab (2026-09-15; /tools' first settings tab since 2026-09-19): the question tool's switch and its two caps, none a reconnect.
-        Assert.Equal(["Chat", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Embedded", "Endpoints", "Docker", "Common", "Anthropic", "OpenAI", "Gemini", "OpenRouter", "Advisors", "Plans", "Botchat"], SettingsMenu.TabTitles);   // Gemini and OpenRouter since 2026-12-11;   // Botchat last, a root tab, since 2026-12-07 (the user's ask); LLM second and Embedded before Self-hosted since 2026-12-06 (the user's asks: Client, Local, Frontier, Agents); Web UI before Botchat and Toolbars a root tab last since 2026-11-29 (the user's asks); Toolbars after Web UI since 2026-11-21; Automation between Advisors and Voice since 2026-10-21 (the user's ask); Advisors before Voice later still on 2026-10-10 (the user's order); Chat (General until then), Sessions and Botchat first, under Client, since later on 2026-10-10 (the user's call); Common and Http for LLM since 2026-10-10 (the user's call); LLM second since 2026-10-04 (the user's order); Claude and OpenAI after Docker since 2026-10-03 (the user's place); the user's order since later on 2026-09-29 (Embedded second, Sessions after STT); Embedded LLM since 2026-09-29; Claude (API) before Botchat since later on 2026-09-27; Claude last since 2026-09-27; Botchat last from 2026-09-25;   // five since 2026-09-19
+        Assert.Equal(["Interface", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Mentions", "Embedded", "Endpoints", "Docker", "Common", "Anthropic", "OpenAI", "Gemini", "OpenRouter", "Advisors", "Plans", "Botchat"], SettingsMenu.TabTitles);   // Gemini and OpenRouter since 2026-12-11;   // Botchat last, a root tab, since 2026-12-07 (the user's ask); LLM second and Embedded before Self-hosted since 2026-12-06 (the user's asks: Client, Local, Frontier, Agents); Web UI before Botchat and Toolbars a root tab last since 2026-11-29 (the user's asks); Toolbars after Web UI since 2026-11-21; Automation between Advisors and Voice since 2026-10-21 (the user's ask); Advisors before Voice later still on 2026-10-10 (the user's order); Chat (General until then), Sessions and Botchat first, under Client, since later on 2026-10-10 (the user's call); Common and Http for LLM since 2026-10-10 (the user's call); LLM second since 2026-10-04 (the user's order); Claude and OpenAI after Docker since 2026-10-03 (the user's place); the user's order since later on 2026-09-29 (Embedded second, Sessions after STT); Embedded LLM since 2026-09-29; Claude (API) before Botchat since later on 2026-09-27; Claude last since 2026-09-27; Botchat last from 2026-09-25;   // five since 2026-09-19
         // The Options tab of /skills (2026-09-19; the Skills tab of /settings from 2026-09-16 until then): the skills switch, the external-folder switch and the compact-mode picker, then (2026-09-17) the #-mention switch, the delete switch, then the auto-learn switch and the reflection rows; none a reconnect.
-        Assert.Equal([SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode, SettingsField.SkillHashMention], SettingsMenu.SkillsTabFields[0]);   // Agent skills and Reflection › Auto-run to /tools › Core › Skills on 2026-11-30; the Options tab (Project skills after External skills since 2026-11-23); the reflection rows on their own tab since later on 2026-09-19
+        Assert.Equal([SettingsField.GlobalSkills, SettingsField.ExternalSkills, SettingsField.ProjectSkills, SettingsField.ProjectFile, SettingsField.SkillCompactMode], SettingsMenu.SkillsTabFields[0]);   // Agent skills and Reflection › Auto-run to /tools › Core › Skills on 2026-11-30; the Options tab (Project skills after External skills since 2026-11-23); the reflection rows on their own tab since later on 2026-09-19
         Assert.Equal([SettingsField.ReflectionAutoLearn, SettingsField.ReflectionMinToolCalls, SettingsField.ReflectionCooldownMinutes, SettingsField.ReflectionCooldownMode, SettingsField.ReflectionYieldsToTurns, SettingsField.ReflectionWindow, SettingsField.ReflectionIncludesSessions, SettingsField.ReflectionProfile, SettingsField.ReflectionReasoning, SettingsField.ReflectionMaxRequests, SettingsField.ReflectionMode, SettingsField.ReflectionConfirmMode, SettingsField.ReflectionEditsSupportingFiles], SettingsMenu.SkillsTabFields[1]);   // Reflection › Profile under Where it runs since 2026-12-11   // regrouped 2026-11-28 (Item #13): when it runs, what it reads, effort, what it may change   // the confirm mode heads What it may change since 2026-10-12, Reflection › Writes above it since 2026-10-16   // the Reflection tab: the sessions switch under the window rows since 2026-10-10 (What it reads), the cooldown and its mode after
         // Reflection › Tool-call threshold (2026-09-17): the tab's last row and the enum's last member, typed 3–20; the error door stays one recovered error.
         Assert.False(SettingsMenu.IsToggle(SettingsField.ReflectionMinToolCalls));
@@ -1973,7 +1974,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(1, (int)SettingsTab.Llm);   // Client's second since 2026-12-06 (the user's change of mind); after the Client group's seven from 2026-12-05 (TTS, STT and Layout; LLM, Common until then); its four again since 2026-11-29 (Toolbars a root tab, last); its five from 2026-11-21 (Toolbars); its four since 2026-10-14 (Web UI); its three since later on 2026-10-10; second since 2026-10-04 (the user's order); sixth from 2026-10-03 (Claude and OpenAI before it); fourth since 2026-10-02 (Docker before it); third since 2026-09-19 (Skills sat between from 2026-09-18 until then; the Options tab of /skills now)
         Assert.True(SettingsMenu.IsToggle(SettingsField.AgentSkills) && SettingsMenu.IsToggle(SettingsField.ExternalSkills));
         Assert.True(SettingsMenu.IsToggle(SettingsField.SkillHashMention));
-        Assert.Equal("#-mention enabled", SettingsMenu.FieldName(SettingsField.SkillHashMention));
+        Assert.Equal("# skills", SettingsMenu.FieldName(SettingsField.SkillHashMention));
         Assert.False(SettingsMenu.IsToggle(SettingsField.SkillCompactMode));
         Assert.All(SettingsMenu.SkillsTabFields.SelectMany(t => t), f => Assert.False(SettingsMenu.IsLlmField(f) || SettingsMenu.IsTtsField(f) || SettingsMenu.IsVoiceField(f) || SettingsMenu.RefusedMidTurn(f)));
         Assert.Equal("Agent skills", SettingsMenu.FieldName(SettingsField.AgentSkills));
@@ -1992,7 +1993,6 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("unprotected", SettingsMenu.FieldValue(SettingsField.SkillCompactMode, new AppSettingsData { SkillCompactMode = "unprotected" }, _settings.ProfileDirectory));
         Assert.Equal("protected   [#9A8BB8]loaded skills are kept through a prune, during a reply too[/]", SettingsMenu.SkillCompactModeLabel("protected"));
         Assert.Equal("unprotected [#9A8BB8]loaded skills prune like any tool result[/]", SettingsMenu.SkillCompactModeLabel("unprotected"));
-        Assert.Equal([SettingsField.ToolsDollarMention, SettingsField.ToolCollapseCount, SettingsField.CodeCollapseCount, SettingsField.ShowFileDiffs, SettingsField.DiffMaxLines, SettingsField.DiffCollapseCount], ToolsMenuTests.TabFields(ToolsText.OptionsTabTitle));   // the Options tab, later on 2026-09-19 (index 7 since the SQL tab, 2026-09-23, 9 since the Claude tab, 2026-09-27, 11 since the Print tab, 2026-09-28); the fold's count under the switch 2026-09-22, the code fold's under it later that day
         Assert.Equal([SettingsField.AskUser, SettingsField.AskRepeatGuard, SettingsField.AskMaxQuestions, SettingsField.AskMaxChoices], ToolsMenuTests.TabFields(ToolsText.AskTabTitle));   // the Ask tab: second after Options until later on 2026-09-21, between Shell and Git (native) since
         Assert.True(SettingsMenu.IsToggle(SettingsField.AskUser));
         Assert.False(SettingsMenu.IsToggle(SettingsField.AskMaxQuestions) || SettingsMenu.IsToggle(SettingsField.AskMaxChoices));
@@ -2012,8 +2012,9 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal("must be 1 to 10 questions", SettingsMenu.AskMaxQuestionsRangeError);
         Assert.Equal("must be 2 to 15 choices", SettingsMenu.AskMaxChoicesRangeError);
         Assert.Equal(Enum.GetValues<SettingsField>().Order(), SettingsMenu.TabFields.Concat(SettingsMenu.SkillsTabFields).Concat(SettingsMenu.ToolsTabFields).Concat(SettingsMenu.McpTabFields).Concat(SettingsMenu.CommandsTabFields).SelectMany(t => t).Order());   // the five panes together, every field once (/commands since 2026-11-29)
-        Assert.Equal(28, SettingsMenu.TabLabelWidth(SettingsTab.Chat));   // "Show /exit in autocomplete", 26, since Working directory in header left for Layout (2026-12-05); "Working directory in header", 27 (2026-09-21; "Hide /exit autocomplete", 23, from 2026-09-18; "Show image thumbnails", 21, before)
+        Assert.Equal(28, SettingsMenu.TabLabelWidth(SettingsTab.Interface));   // "Show /exit in autocomplete", 26, since Working directory in header left for Layout (2026-12-05); "Working directory in header", 27 (2026-09-21; "Hide /exit autocomplete", 23, from 2026-09-18; "Show image thumbnails", 21, before)
         Assert.Equal(29, SettingsMenu.TabLabelWidth(SettingsTab.Layout));   // "Working directory in header" (2026-12-05, Chat's Layout rows; "Performance bar", 15, before)
+        Assert.Equal(21, SettingsMenu.TabLabelWidth(SettingsTab.Mentions));   // "^ ComfyUI workflows" (2026-12-28)
         Assert.Equal(22, SettingsMenu.TabLabelWidth(SettingsTab.Llm));       // "Compact show summary" since 2026-12-12 (the Model tab's rows lost "LLM "); "Model › Compact show summary" again since 2026-10-21 (the plan, Ralph and audit rows moved to Automation); "LLM code audit pass tool calls", 32 (2026-10-18); "LLM plan gap clean passes", 27 (2026-10-17; "Model › Compact show summary", 26, from 2026-10-10, the Http tab's rows gone; "LLM sampling from Hugging Face", 32, from 2026-09-28; "Model › Compact show summary", 24, from 2026-09-21; "Model › Request timeout (s)", 23, before)
         Assert.Equal(25, SettingsMenu.TabLabelWidth(SettingsTab.Plans));       // "Confirm focus by change" since 2026-12-12 (the rows lost their section's words); "Plans › Low keeps streak" (2026-11-17); "Plans › Pass tool calls" and "Plans › Max step passes" (2026-10-21, their rows without "LLM "); "LLM code audit pass tool calls", 32, off Common earlier that day
         Assert.Equal(19, SettingsMenu.TabLabelWidth(SettingsTab.LocalCommon));       // "Preserve thinking" and "Thinking estimate" (2026-12-18)
@@ -2021,7 +2022,6 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(19, SettingsMenu.TabLabelWidth(SettingsTab.Tts));       // "TTS voice preview"
         Assert.Equal(26, SettingsMenu.TabLabelWidth(SettingsTab.Stt));       // "STT interrupt echo guard" (no unit in a name since 2026-12-20)
         Assert.Equal(28, SettingsMenu.TabLabelWidth(SettingsTab.BotChat));   // "Botchat stop extra servers" and "Botchat image mention mode" (2026-10-27, when "Botchat ComfyUI limited workflows", 35, became "Botchat limited workflows"; that one from later on 2026-10-04; "Botchat stop extra servers", 29, from later on 2026-09-29; "Botchat txt2img workflow" from 2026-09-27, "Botchat images enabled" before)
-        Assert.Equal(21, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.OptionsTabTitle)));   // the Options tab (index 7 since SQL, 2026-09-23): "Tool collapse count" (2026-09-22; "$-mention enabled", 19, the Options tab's one row from later on 2026-09-19)
         Assert.Equal(26, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.WebTabTitle)));   // "Metasearch Brave API key" since 2026-12-12 (the rows lost "Web "); "Web › Metasearch Brave API key" (2026-11-07, the user's name); "Web › Browser botcheck window", 29 (2026-10-13); "Web › Browser network mode", 26, until then (the Web-prefixed labels, later still on 2026-09-19; "Web › Search max results", 24, before)
         Assert.Equal(SettingsMenu.FieldName(SettingsField.FileDeletesToRecycleBin).Length + 2, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.FileMenuTitle)));   // "Checkpoints per file (MB)" since 2026-10-28; "File deletes to Recycle bin" from later on 2026-10-15; "Max view image" (the File-prefixed labels, later still on 2026-09-19; "Stale line number guard", 25, that morning; "Always return line numbers", 28, from 2026-09-17 until it went; "Tree max length", 17, before)
         Assert.Equal(22, SettingsMenu.LabelWidthOf(ToolsMenuTests.TabFields(ToolsText.ShellTabTitle)));   // "Code default timeout" since 2026-12-24 (the read folders' row lost "read"); "Isolation read folders" since 2026-12-20; "Code default timeout (s)" since 2026-12-12 (the rows lost "Shell "); "Shell › Police forbidden" (2026-10-03; "Shell tool bridge max calls", 29, before) (the Shell tab, 2026-09-21; the row was "Shell code max tool calls", 27, until later that day)
@@ -2030,7 +2030,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(34, SettingsMenu.LabelWidthOf(SettingsMenu.SkillsTabFields[0]));   // "External skills (.agents\\skills)"
         Assert.Equal(23, SettingsMenu.LabelWidthOf(SettingsMenu.SkillsTabFields[1]));   // "Edit supporting files" since 2026-12-12 (the prefix gone, the user's ask); "Reflection › Edit supporting files" alone since 2026-12-06 (the installed row gone); it and "Reflection edit installed skills" (2026-11-28); "Reflection edit installed skills", 35 (2026-10-12); "Reflection › Edit supporting files", 34 (2026-09-27; "Reflection › Cooldown (min)", 31, from later on 2026-09-19)
         Assert.Equal("TTS speed          [#EFE6FF]1.2[/]", SettingsMenu.FieldLabel(SettingsField.TtsSpeed, data, _settings.ProfileDirectory, null, SettingsMenu.TabLabelWidth(SettingsTab.Tts)));   // 1.0 until 2026-09-18
-        Assert.Equal(@"Profile                     [#EFE6FF]work[/][#9A8BB8] (D:\home\profiles\work)[/]", SettingsMenu.ProfileLabel("work", @"D:\home\profiles\work", SettingsMenu.TabLabelWidth(SettingsTab.Chat)));
+        Assert.Equal(@"Profile                     [#EFE6FF]work[/][#9A8BB8] (D:\home\profiles\work)[/]", SettingsMenu.ProfileLabel("work", @"D:\home\profiles\work", SettingsMenu.TabLabelWidth(SettingsTab.Interface)));
         Assert.False(SettingsMenu.IsToggle(SettingsField.WorkingDirectory));
         Assert.False(SettingsMenu.IsLlmField(SettingsField.WorkingDirectory));
         Assert.False(SettingsMenu.IsTtsField(SettingsField.WorkingDirectory));
@@ -2200,20 +2200,20 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains("keeping 400", Output);
     }
 
-    // ── Chat › Show thumbnails (Image thumbnail size until 2026-12-05) ───────
+    // ── Interface › Show thumbnails (Image thumbnail size until 2026-12-05) ───────
 
     [Fact]
     public async Task TranscriptThumbnails_IsRow33_APicker_NoReconnect()
     {
         Down(32);
-        Push(Keys.Enter);                           // Chat › Show thumbnails: the picker opens on small, off and tiny above it
+        Push(Keys.Enter);                           // Interface › Show thumbnails: the picker opens on small, off and tiny above it
         Push(Keys.Down, Keys.Enter);                // medium
         Push(Keys.Escape);
 
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
 
         Assert.Equal("medium", _settings.Current.TranscriptThumbnails);
-        Assert.Contains(Breadcrumb("Chat › Show thumbnails"), Output);
+        Assert.Contains(Breadcrumb("Interface › Show thumbnails"), Output);
         Assert.Contains("  · Show thumbnails: medium", Output);
         Assert.Equal(0, _synth.ListCalls);          // no server is consulted
     }
@@ -2496,8 +2496,8 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
 
         Assert.Equal("apply", _settings.Current.FileMentionFolderMode);
-        Assert.Contains(Breadcrumb("File › @-mention folder mode"), Output);
-        Assert.Contains("  · @-mention folder mode: apply", Output);
+        Assert.Contains(Breadcrumb("Mentions › @ folder pick"), Output);
+        Assert.Contains("  · @ folder pick: apply", Output);
         Assert.Contains("insert @folder/ and close the list", Output);
     }
 
@@ -4013,12 +4013,12 @@ public partial class SettingsMenuTests : IDisposable
 
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
-        // Chat (General until later on 2026-10-10, under Client's second strip since): its rows in their own order (eight runs since 2026-12-05, the user's calls: Profile, Theme, Avatars, Queue, Input, Prompts, Replies, Updates, Thumbnails folded into Replies and Layout gone to the Layout tab; ten from 2026-12-04, the user's picks; five runs from 2026-10-01, the user's call: who and where, the input line, the transcript, the screen, the outside apps; Chat › Message history under Command typo intercept, 2026-09-25; Mouse in menus gone, 2026-09-21; Draft editor last, 2026-09-19; Show toolbar after Show working directory, 2026-09-21) (the six web rows moved to the Web tab and the two /tree rows to Files, 2026-09-15; Chat › Show markdown and Paste preview lines, 2026-09-16; the @-mention folder mode to Files, 2026-09-17; the two line switches, Welcome splash, then Show working directory last, and the queue's two rows under Working directory, 2026-09-18), padded to the tab's own column (28 since 2026-12-05), nothing of the other tabs.
+        // Chat (General until later on 2026-10-10, under Client's second strip since): its rows in their own order (eight runs since 2026-12-05, the user's calls: Profile, Theme, Avatars, Queue, Input, Prompts, Replies, Updates, Thumbnails folded into Replies and Layout gone to the Layout tab; ten from 2026-12-04, the user's picks; five runs from 2026-10-01, the user's call: who and where, the input line, the transcript, the screen, the outside apps; Interface › Message history under Command typo intercept, 2026-09-25; Mouse in menus gone, 2026-09-21; Draft editor last, 2026-09-19; Show toolbar after Show working directory, 2026-09-21) (the six web rows moved to the Web tab and the two /tree rows to Files, 2026-09-15; Interface › Show markdown and Paste preview lines, 2026-09-16; the @-mention folder mode to Files, 2026-09-17; the two line switches, Welcome splash, then Show working directory last, and the queue's two rows under Working directory, 2026-09-18), padded to the tab's own column (28 since 2026-12-05), nothing of the other tabs.
         string cwd = SettingsMenu.DefaultWorkingDirectoryLabel(_settings.ProfileDirectory);
         Assert.StartsWith("(", cwd);
         Assert.EndsWith(@"\profiles\neon\files)", cwd);
         // The rows and the footer, then blank rows to the tallest tab's height (Common since its Ralph loop run, 2026-10-18), then the rule.
-        Assert.Matches(new System.Text.RegularExpressions.Regex(System.Text.RegularExpressions.Regex.Escape(Rule(240) + "\n" + Head(SettingsTab.Chat) + "\n \n" + MenuLayout.Heading("Workspace", 240) + "\n▸ Profile                      neon (" + _settings.ProfileDirectory + ")\n  Working directory (cwd)      " + cwd + "\n  Memory mode                  read-only\n  \n" + MenuLayout.Heading("Theme", 240) + "\n  Theme                        cyberpunk\n  Themed background            on\n  Themed external windows      on\n  Gradient rules               on\n  Welcome splash               image\n  Model avatar                 🤖 robot\n  User avatar                  🙊 speak-no-evil monkey\n  \n" + MenuLayout.Heading("Input", 240) + "\n  Message history              on\n  Command typo intercept       on\n  Show /exit in autocomplete   off\n  Input ghost                  on\n  Clear button                 on\n  Emoji picker                 off\n  MIDI input                   off\n  \n" + MenuLayout.Heading("Queue", 240) + "\n  Queue mode                   automatic\n  Queue cancel mode            hold\n  \n" + MenuLayout.Heading("Transcript", 240) + "\n  User line style              bold\n  Paste preview lines          25 lines\n  Show markdown                on\n  Show thinking                off\n  Show command output          off\n  Show thumbnails              small\n  Reply footer                 off\n  Web footer                   off\n  \n" + MenuLayout.Heading("Updates", 240) + "\n  Check for updates at start   on\n" + MenuLayout.Footer(SettingsField.Profile, 240)) + "(?: *\\n)*" + System.Text.RegularExpressions.Regex.Escape(Rule(240) + "\n" + SettingsMenu.SettingsTabKeys + "\n")), Output);
+        Assert.Matches(new System.Text.RegularExpressions.Regex(System.Text.RegularExpressions.Regex.Escape(Rule(240) + "\n" + Head(SettingsTab.Interface) + "\n \n" + MenuLayout.Heading("Workspace", 240) + "\n▸ Profile                      neon (" + _settings.ProfileDirectory + ")\n  Working directory (cwd)      " + cwd + "\n  Memory mode                  read-only\n  \n" + MenuLayout.Heading("Theme", 240) + "\n  Theme                        cyberpunk\n  Themed background            on\n  Themed external windows      on\n  Gradient rules               on\n  Welcome splash               image\n  Model avatar                 🤖 robot\n  User avatar                  🙊 speak-no-evil monkey\n  \n" + MenuLayout.Heading("Input", 240) + "\n  Message history              on\n  Command typo intercept       on\n  Show /exit in autocomplete   off\n  Input ghost                  on\n  Clear button                 on\n  Emoji picker                 off\n  MIDI input                   off\n  \n" + MenuLayout.Heading("Queue", 240) + "\n  Queue mode                   automatic\n  Queue cancel mode            hold\n  \n" + MenuLayout.Heading("Transcript", 240) + "\n  User line style              bold\n  Paste preview lines          25 lines\n  Show markdown                on\n  Show thinking                off\n  Show command output          off\n  Show thumbnails              small\n  Reply footer                 off\n  Web footer                   off\n  \n" + MenuLayout.Heading("Folding", 240) + "\n  Tool collapse count          2 lines\n  Code collapse count          20 lines\n  \n" + MenuLayout.Heading("Diffs", 240) + "\n  Show file diffs              on\n  Edit diff max lines          10 lines\n  Diff collapse count          10 lines\n  \n" + MenuLayout.Heading("Updates", 240) + "\n  Check for updates at start   on\n" + MenuLayout.Footer(SettingsField.Profile, 240)) + "(?: *\\n)*" + System.Text.RegularExpressions.Regex.Escape(Rule(240) + "\n" + SettingsMenu.SettingsTabKeys + "\n")), Output);
         Assert.DoesNotContain("File › Tree max entries", Output);   // the Files tab's since 2026-09-15
         Assert.DoesNotContain("Model › Server", Output);
         Assert.False(pane.OverlayOpen);
@@ -4038,12 +4038,12 @@ public partial class SettingsMenuTests : IDisposable
 
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
-        // Chat (General until later on 2026-10-10, under Client's second strip since): its rows in their own order (eight runs since 2026-12-05, the user's calls: Profile, Theme, Avatars, Queue, Input, Prompts, Replies, Updates, Thumbnails folded into Replies and Layout gone to the Layout tab; ten from 2026-12-04, the user's picks; five runs from 2026-10-01, the user's call: who and where, the input line, the transcript, the screen, the outside apps; Chat › Message history under Command typo intercept, 2026-09-25; Mouse in menus gone, 2026-09-21; Draft editor last, 2026-09-19; Show toolbar after Show working directory, 2026-09-21) (the six web rows moved to the Web tab and the two /tree rows to Files, 2026-09-15; Chat › Show markdown and Paste preview lines, 2026-09-16; the @-mention folder mode to Files, 2026-09-17; the two line switches, Welcome splash, then Show working directory last, and the queue's two rows under Working directory, 2026-09-18), padded to the tab's own column (28 since 2026-12-05), nothing of the other tabs.
+        // Chat (General until later on 2026-10-10, under Client's second strip since): its rows in their own order (eight runs since 2026-12-05, the user's calls: Profile, Theme, Avatars, Queue, Input, Prompts, Replies, Updates, Thumbnails folded into Replies and Layout gone to the Layout tab; ten from 2026-12-04, the user's picks; five runs from 2026-10-01, the user's call: who and where, the input line, the transcript, the screen, the outside apps; Interface › Message history under Command typo intercept, 2026-09-25; Mouse in menus gone, 2026-09-21; Draft editor last, 2026-09-19; Show toolbar after Show working directory, 2026-09-21) (the six web rows moved to the Web tab and the two /tree rows to Files, 2026-09-15; Interface › Show markdown and Paste preview lines, 2026-09-16; the @-mention folder mode to Files, 2026-09-17; the two line switches, Welcome splash, then Show working directory last, and the queue's two rows under Working directory, 2026-09-18), padded to the tab's own column (28 since 2026-12-05), nothing of the other tabs.
         string cwd = SettingsMenu.DefaultWorkingDirectoryLabel(_settings.ProfileDirectory);
         Assert.StartsWith("(", cwd);
         Assert.EndsWith(@"/profiles/neon/files)", cwd);
         // The rows and the footer, then blank rows to the tallest tab's height (Common since its Ralph loop run, 2026-10-18), then the rule.
-        Assert.Matches(new System.Text.RegularExpressions.Regex(System.Text.RegularExpressions.Regex.Escape(Rule(240) + "\n" + Head(SettingsTab.Chat) + "\n \n" + MenuLayout.Heading("Workspace", 240) + "\n▸ Profile                      neon (" + _settings.ProfileDirectory + ")\n  Working directory (cwd)      " + cwd + "\n  Memory mode                  read-only\n  \n" + MenuLayout.Heading("Theme", 240) + "\n  Theme                        cyberpunk\n  Themed background            on\n  Themed external windows      on\n  Gradient rules               on\n  Welcome splash               image\n  Model avatar                 🤖 robot\n  User avatar                  🙊 speak-no-evil monkey\n  \n" + MenuLayout.Heading("Input", 240) + "\n  Message history              on\n  Command typo intercept       on\n  Show /exit in autocomplete   off\n  Input ghost                  on\n  Clear button                 on\n  Emoji picker                 off\n  MIDI input                   off\n  \n" + MenuLayout.Heading("Queue", 240) + "\n  Queue mode                   automatic\n  Queue cancel mode            hold\n  \n" + MenuLayout.Heading("Transcript", 240) + "\n  User line style              bold\n  Paste preview lines          25 lines\n  Show markdown                on\n  Show thinking                off\n  Show command output          off\n  Show thumbnails              small\n  Reply footer                 off\n  Web footer                   off\n  \n" + MenuLayout.Heading("Updates", 240) + "\n  Check for updates at start   on\n" + MenuLayout.Footer(SettingsField.Profile, 240)) + "(?: *\\n)*" + System.Text.RegularExpressions.Regex.Escape(Rule(240) + "\n" + SettingsMenu.SettingsTabKeys + "\n")), Output);
+        Assert.Matches(new System.Text.RegularExpressions.Regex(System.Text.RegularExpressions.Regex.Escape(Rule(240) + "\n" + Head(SettingsTab.Interface) + "\n \n" + MenuLayout.Heading("Workspace", 240) + "\n▸ Profile                      neon (" + _settings.ProfileDirectory + ")\n  Working directory (cwd)      " + cwd + "\n  Memory mode                  read-only\n  \n" + MenuLayout.Heading("Theme", 240) + "\n  Theme                        cyberpunk\n  Themed background            on\n  Themed external windows      on\n  Gradient rules               on\n  Welcome splash               image\n  Model avatar                 🤖 robot\n  User avatar                  🙊 speak-no-evil monkey\n  \n" + MenuLayout.Heading("Input", 240) + "\n  Message history              on\n  Command typo intercept       on\n  Show /exit in autocomplete   off\n  Input ghost                  on\n  Clear button                 on\n  Emoji picker                 off\n  MIDI input                   off\n  \n" + MenuLayout.Heading("Queue", 240) + "\n  Queue mode                   automatic\n  Queue cancel mode            hold\n  \n" + MenuLayout.Heading("Transcript", 240) + "\n  User line style              bold\n  Paste preview lines          25 lines\n  Show markdown                on\n  Show thinking                off\n  Show command output          off\n  Show thumbnails              small\n  Reply footer                 off\n  Web footer                   off\n  \n" + MenuLayout.Heading("Folding", 240) + "\n  Tool collapse count          2 lines\n  Code collapse count          20 lines\n  \n" + MenuLayout.Heading("Diffs", 240) + "\n  Show file diffs              on\n  Edit diff max lines          10 lines\n  Diff collapse count          10 lines\n  \n" + MenuLayout.Heading("Updates", 240) + "\n  Check for updates at start   on\n" + MenuLayout.Footer(SettingsField.Profile, 240)) + "(?: *\\n)*" + System.Text.RegularExpressions.Regex.Escape(Rule(240) + "\n" + SettingsMenu.SettingsTabKeys + "\n")), Output);
         Assert.DoesNotContain("File › Tree max entries", Output);   // the Files tab's since 2026-09-15
         Assert.DoesNotContain("Model › Server", Output);
         Assert.False(pane.OverlayOpen);
@@ -4056,7 +4056,7 @@ public partial class SettingsMenuTests : IDisposable
     public async Task OnThePane_EveryTab_ShowsItsRowsInOrder()
     {
         var (menu, pane) = PaneMenu();
-        Push(Enumerable.Repeat(Keys.Right, 16).Append(Keys.Escape).ToArray());   // every tab (sixteen since Frontier's Gemini and OpenRouter, 2026-12-11), the arrows walking the Client group's tabs first since later on 2026-10-10 (LLM among them since 2026-12-06, then Local's, Frontier's and Agents') (fourteen to reach STT since the Toolbars tab, 2026-11-21; thirteen since the Automation tab, 2026-10-21; twelve since the Web UI tab, 2026-10-14; eleven until then; Advisors before Voice since later still); the Servers and Voice groups' tabs in turn since 2026-10-10 (Common and Http for LLM later that day); until then LLM, Embedded (Tab; LLM second since 2026-10-04), then Docker, Anthropic, OpenAI (2026-10-03), TTS, STT, Sessions; until 2026-10-04 Embedded, Docker (Tab), then Claude, OpenAI, LLM, TTS, STT, Sessions (Docker since 2026-10-02) (the user's order, 2026-09-29; the three tool tabs left for /tools on 2026-09-19, the Skills tab for /skills later that day)
+        Push(Enumerable.Repeat(Keys.Right, 17).Append(Keys.Escape).ToArray());   // every tab (seventeen since Mentions, 2026-12-28; sixteen since Frontier's Gemini and OpenRouter, 2026-12-11), the arrows walking the Client group's tabs first since later on 2026-10-10 (LLM among them since 2026-12-06, then Local's, Frontier's and Agents') (fourteen to reach STT since the Toolbars tab, 2026-11-21; thirteen since the Automation tab, 2026-10-21; twelve since the Web UI tab, 2026-10-14; eleven until then; Advisors before Voice since later still); the Servers and Voice groups' tabs in turn since 2026-10-10 (Common and Http for LLM later that day); until then LLM, Embedded (Tab; LLM second since 2026-10-04), then Docker, Anthropic, OpenAI (2026-10-03), TTS, STT, Sessions; until 2026-10-04 Embedded, Docker (Tab), then Claude, OpenAI, LLM, TTS, STT, Sessions (Docker since 2026-10-02) (the user's order, 2026-09-29; the three tool tabs left for /tools on 2026-09-19, the Skills tab for /skills later that day)
 
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
@@ -4069,6 +4069,8 @@ public partial class SettingsMenuTests : IDisposable
         // The Layout tab (Toolbars from 2026-11-21, the user's ask and headings, until 2026-12-05): Chat's Layout rows first since then, in screen order (the user's pick):
         // Header, Menus, Bars, Order, padded to Working directory in header (27) and the gap (Performance bar's 15 until then).
         AssertTabEnds("\n \n" + MenuLayout.Heading("Header", 120) + "\n▸ Show header                  on\n  Working directory in header  off\n  \n" + MenuLayout.Heading("Menus", 120) + "\n  Menus max height             full\n  \n" + MenuLayout.Heading("Bars", 120) + "\n  Hints bar                    auto\n  Status bar                   default\n  Tool bar                     20 of 54\n  Performance bar              CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX, TOKS, TTFT · led\n  Home bar                     off\n  \n" + MenuLayout.Heading("Order", 120) + "\n  Toolbar order                default\n", 120);
+        // The Mentions tab (2026-12-28, the user's ask): every mention's switch in one place, @'s own first, padded to the Client group's column (29).
+        AssertTabEnds("\n \n" + MenuLayout.Heading("Lists", 120) + "\n▸ @ files                      on\n  @ folder pick                remain\n  # skills                     on\n  $ tools                      on\n  ^ ComfyUI workflows          on\n  * UNC shares                 on\n  \n" + MenuLayout.Heading("% databases", 120) + "\n  % SQL                        on\n  % MySQL                      on\n  % PostgreSQL                 on\n  % Oracle                     on\n  % SQLite                     on\n  % DuckDB                     on\n", 120);
         // The Common tab (2026-10-10, the user's call; the Model tab before): whole names, no row starting "Common ", in the Model tab's five runs (2026-10-01, the user's call).
         AssertTabEnds("\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ One local model              on\n  Server                       (not set; your saved servers)\n  Model ID                     (first listed)\n  Reasoning                    none\n  \n" + MenuLayout.Heading("Tools and limits", 120) + "\n  Offer tools                  on\n  Max tool iterations          10,000 round trips\n  Request timeout              3,600 seconds\n  Turn timeout                 21,600 seconds\n  \n" + MenuLayout.Heading("Context", 120) + "\n  Context length               (from the server)\n  Mid-turn usage               last-known\n  Turns kept                   auto\n  Auto compact                 90 %\n  Compact end-turn             summary\n  Compact mid-turn             compact\n  Compact keep recent          2 turns\n  Compact show summary         off\n  \n" + MenuLayout.Heading("Pictures and verbs", 120) + "\n  Max images                   20 pictures\n  Max images size              24 MB\n  Fun verbs                    off\n", 120);
         // Endpoints and Common (2026-12-18, the user's asks and mockups; one Self-hosted tab in three runs until then).
@@ -4080,7 +4082,7 @@ public partial class SettingsMenuTests : IDisposable
         AssertTabEnds("\n \n" + MenuLayout.Heading("Text-to-speech", 120) + "\n▸ Output                       on\n  Source                       http\n  URL                          http://localhost:8880/v1\n  \n" + MenuLayout.Heading("Voices", 120) + "\n  Voice preview                on\n  Voice preset                 neon\n  Voice                        af_heart\n  Voice 2                      am_eric\n  Voice mix                    80 % / 20 %\n  Speed                        1.2\n", 120);
         AssertTabEnds("\n \n" + MenuLayout.Heading("Speech-to-text", 120) + "\n▸ Input                        off\n  Destination                  chat\n  Push-to-talk key             F4\n  Whisper model                ggml-base.en.bin\n  \n" + MenuLayout.Heading("Wake word", 120) + "\n  Wake                         off\n  Wake phrase                  hey neon\n  Vosk model                   vosk-model-small-en-us-0.15\n  \n" + MenuLayout.Heading("Interruptions", 120) + "\n  Interrupt                    off\n  Interrupt echo guard         100 %\n  Interrupt hold               200 ms\n", 120);
         Assert.DoesNotContain("Ask repeat guard", Output);   // /tools' Ask tab since 2026-09-19 ("Ask user" is Plans' own row too since 2026-12-12)
-        Assert.DoesNotContain("File tools", Output);
+        Assert.DoesNotMatch(@"\n[▸ ] File tools ", Output);   // the row; @ files' own description names it (2026-12-28)
         Assert.DoesNotContain("Web tools", Output);
         Assert.DoesNotContain("Agent skills", Output);   // /skills' Options tab since 2026-09-19
         Assert.DoesNotMatch(@"[ ▲]▼ \d+–\d+ of \d+", Output);
@@ -4123,8 +4125,8 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
         Assert.Equal("read-write", _settings.Current.MemoryMode);
-        Assert.Contains("\n" + Titled(GroupBreadcrumb(SettingsTab.Chat, "Memory mode")) + "\n \n▸ read-write  ", Output);
-        Assert.Contains("\n" + Head(SettingsTab.Chat) + "\n \n", Output);
+        Assert.Contains("\n" + Titled(GroupBreadcrumb(SettingsTab.Interface, "Memory mode")) + "\n \n▸ read-write  ", Output);
+        Assert.Contains("\n" + Head(SettingsTab.Interface) + "\n \n", Output);
         Assert.False(pane.OverlayOpen);
         Assert.True(input.IsAvailable);
         pane.Dispose();
@@ -4146,8 +4148,8 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
         Assert.Equal("read-only", _settings.Current.MemoryMode);
-        Assert.Contains("\n" + Titled(GroupBreadcrumb(SettingsTab.Chat, "Memory mode")) + "\n \n▸ read-write  " + MemoryMode.Describe("read-write") + "\n  read-only   " + MemoryMode.Describe("read-only") + "\n", Output);
-        Assert.Contains("\n" + Head(SettingsTab.Chat) + "\n  · Memory mode: read-only\n" + MenuLayout.Heading("Workspace", 240) + "\n  Profile                      neon (", Output);
+        Assert.Contains("\n" + Titled(GroupBreadcrumb(SettingsTab.Interface, "Memory mode")) + "\n \n▸ read-write  " + MemoryMode.Describe("read-write") + "\n  read-only   " + MemoryMode.Describe("read-only") + "\n", Output);
+        Assert.Contains("\n" + Head(SettingsTab.Interface) + "\n  · Memory mode: read-only\n" + MenuLayout.Heading("Workspace", 240) + "\n  Profile                      neon (", Output);
         Assert.Contains("\n▸ Memory mode                  read-only\n", Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -4176,7 +4178,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.False(pane.Dismissed);
         Assert.True(input.IsAvailable);
         // Nothing after the page's draw: the unwinding drew no list.
-        int page = Output.LastIndexOf(Titled(GroupBreadcrumb(SettingsTab.Chat, "Memory mode")), StringComparison.Ordinal);
+        int page = Output.LastIndexOf(Titled(GroupBreadcrumb(SettingsTab.Interface, "Memory mode")), StringComparison.Ordinal);
         Assert.True(page > mark);
         Assert.DoesNotContain(Titled(Strip), Output[page..]);
         Assert.Equal(0, pane.FlowRow);
@@ -4191,7 +4193,7 @@ public partial class SettingsMenuTests : IDisposable
         Push(Keys.Enter);                       // Profile: refused
         Push(Keys.Down, Keys.Enter);            // Working directory: refused (right under Profile since 2026-10-11; past Avatar from 2026-10-10)
         Push(Keys.Down, Keys.Enter, Keys.Down, Keys.Enter);   // Memory mode (right under Working directory since 2026-10-01): a Chat picker, its page opens, read-only picked, saved
-        GoFrom(SettingsTab.Chat, SettingsTab.Llm); Push(Keys.Down, Keys.Enter);   // Server, under One local model since 2026-12-12 (the Model tab's first row until then (Common 2026-10-10 to 2026-12-05): refused; Client's second since 2026-12-06, so first in the walk (last until then)
+        GoFrom(SettingsTab.Interface, SettingsTab.Llm); Push(Keys.Down, Keys.Enter);   // Server, under One local model since 2026-12-12 (the Model tab's first row until then (Common 2026-10-10 to 2026-12-05): refused; Client's second since 2026-12-06, so first in the walk (last until then)
         GoFrom(SettingsTab.Llm, SettingsTab.Tts); Push(Keys.Enter);   // TTS output: refused (under Client since 2026-12-05)
         Push(Keys.Right, Keys.Enter);           // STT input: refused
         Push(Keys.Escape);
@@ -4202,7 +4204,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.True(_settings.Current.TtsOutput);
         Assert.False(_settings.Current.SttInput);
         // The refusal on the status line under the strip (a redraw repeats it, so no count), the toggle's own line too.
-        Assert.Contains("\n" + Head(SettingsTab.Chat) + "\n  · " + SettingsMenu.NotWhileReplyRunsNotice + "\n" + MenuLayout.Heading("Workspace", 120) + "\n▸ Profile", Output);
+        Assert.Contains("\n" + Head(SettingsTab.Interface) + "\n  · " + SettingsMenu.NotWhileReplyRunsNotice + "\n" + MenuLayout.Heading("Workspace", 120) + "\n▸ Profile", Output);
         Assert.Contains("  · " + SettingsMenu.NotWhileReplyRunsNotice + "\n" + MenuLayout.Heading("Text-to-speech", 120) + "\n▸ Output", Output);
         Assert.Contains("  · " + SettingsMenu.NotWhileReplyRunsNotice + "\n" + MenuLayout.Heading("Speech-to-text", 120) + "\n▸ Input", Output);
         Assert.Contains("  · Memory mode: read-only", Output);
@@ -4449,7 +4451,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Matches(new System.Text.RegularExpressions.Regex(System.Text.RegularExpressions.Regex.Escape(Rule(240) + "\n" + Titled(Breadcrumb("Profile")) + "\n \n  " + ProfileText.AddProfileRow + "\n")
             + " *─+ *\\n" + System.Text.RegularExpressions.Regex.Escape("▸ 🤖 neon\n  🤖 work\n") + "\n*" + System.Text.RegularExpressions.Regex.Escape(Rule(240))), Output);
         Assert.Contains(Rule(240) + "\n" + SettingsMenu.SwitchKeys + "\n", Output);
-        Assert.Contains("\n" + Head(SettingsTab.Chat) + "\n \n" + MenuLayout.Heading("Workspace", 240) + "\n▸ Profile                      neon (", Output);
+        Assert.Contains("\n" + Head(SettingsTab.Interface) + "\n \n" + MenuLayout.Heading("Workspace", 240) + "\n▸ Profile                      neon (", Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -5080,7 +5082,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
 
         Assert.False(_settings.Current.SkillHashMention);
-        Assert.Contains("  · #-mention enabled: off", Output);
+        Assert.Contains("  · # skills: off", Output);
         Assert.Contains("# is ordinary text", Output);
         Assert.Equal(0, _synth.ListCalls);
     }
@@ -5095,11 +5097,11 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
 
         Assert.False(_settings.Current.ToolsDollarMention);
-        Assert.Contains("  · $-mention enabled: off", Output);
+        Assert.Contains("  · $ tools: off", Output);
         Assert.Contains("$ is ordinary text", Output);
         Assert.True(SettingsMenu.IsToggle(SettingsField.ToolsDollarMention));
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.ToolsDollarMention));
-        Assert.Equal("$-mention enabled", SettingsMenu.FieldName(SettingsField.ToolsDollarMention));
+        Assert.Equal("$ tools", SettingsMenu.FieldName(SettingsField.ToolsDollarMention));
         Assert.Equal("$ and part of a name lists the offered tools on the line", SettingsMenu.ToggleDescribe(SettingsField.ToolsDollarMention, true));
         Assert.Equal(0, _synth.ListCalls);
     }
@@ -5150,7 +5152,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.ReflectionMaxRequests));
     }
 
-    // ── Chat › Show markdown (2026-09-16) ────────────────────────────────────
+    // ── Interface › Show markdown (2026-09-16) ────────────────────────────────────
 
     [Fact]
     public async Task Toggle_TranscriptMarkdown_IsRow55_OnByDefault_NoReconnect()
@@ -5273,11 +5275,11 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsTab.Llm, (SettingsTab)1);   // Client's second since 2026-12-06 (the user's change of mind)
         Assert.Equal(SettingsTab.Sessions, (SettingsTab)2);   // after LLM since 2026-12-06; under Client after Chat since later on 2026-10-10 (the user's order); ninth from the Model tab's split, 2026-10-10; eighth until then; seventh until Claude and OpenAI, 2026-10-03; fifth until Docker, 2026-10-02
         Assert.Equal(SettingsTab.WebUi, (SettingsTab)3);         // before Botchat since 2026-11-29 (the user's ask); after it from 2026-10-14
-        Assert.Equal(SettingsTab.BotChat, (SettingsTab)17);   // 17 since Common (2026-12-18); 16 since Gemini and OpenRouter (2026-12-11); last, a root tab after Agents, since 2026-12-07 (the user's ask); 4 until then
+        Assert.Equal(SettingsTab.BotChat, (SettingsTab)18);   // 18 since Mentions (2026-12-28); 17 since Common (2026-12-18); 16 since Gemini and OpenRouter (2026-12-11); last, a root tab after Agents, since 2026-12-07 (the user's ask); 4 until then
         Assert.Equal(SettingsTab.Layout, (SettingsTab)6);      // 6 since Botchat left Client (2026-12-07), 7 until then; Client's last, after TTS and STT, since 2026-12-05 (the user's ask); a root tab, last, 2026-11-29..12-05; Client's last from 2026-11-21
-        Assert.Equal(SettingsTab.Embedded, (SettingsTab)7);   // 7 since 2026-12-07 (8 until then); Local's first since 2026-12-06 (the user's ask); LLM second under Client (above), after the Client group's seven 2026-12-05..06
-        Assert.Equal(SettingsTab.LocalCommon, (SettingsTab)10);   // Local's last, after Docker (2026-12-18, the user's ask)
-        Assert.Equal(SettingsTab.SelfHosted, (SettingsTab)8);      // 8 since 2026-12-07 (9 until then); after Embedded since 2026-12-06; right after LLM until then (Http from 2026-10-10; after Embedded for part of 2026-12-04, then back, the user's change of mind)
+        Assert.Equal(SettingsTab.Embedded, (SettingsTab)8);   // 8 since Mentions (2026-12-28); 7 since 2026-12-07 (8 until then); Local's first since 2026-12-06 (the user's ask); LLM second under Client (above), after the Client group's seven 2026-12-05..06
+        Assert.Equal(SettingsTab.LocalCommon, (SettingsTab)11);   // Local's last, after Docker (2026-12-18, the user's ask)
+        Assert.Equal(SettingsTab.SelfHosted, (SettingsTab)9);      // 9 since Mentions (2026-12-28); 8 since 2026-12-07 (9 until then); after Embedded since 2026-12-06; right after LLM until then (Http from 2026-10-10; after Embedded for part of 2026-12-04, then back, the user's change of mind)
         Assert.Equal([SettingsField.SessionLogging, SettingsField.SessionSaveThinking, SettingsField.SessionRetentionDays, SettingsField.SessionNamingMode, SettingsField.SessionShowName, SettingsField.SessionTabTitle, SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateDeletes, SettingsField.PrivateLearning], SettingsMenu.TabFields[(int)SettingsTab.Sessions]);   // the Private rows 2026-11-25   // the tool switch and the search cap on /tools › Core › Sessions since 2026-11-21
         // Save thinking (2026-09-28): a toggle off by default; the Sessions tab's last row until 2026-10-10, under the logging switch since.
         Assert.True(SettingsMenu.IsToggle(SettingsField.SessionSaveThinking));
@@ -6358,8 +6360,8 @@ public partial class SettingsMenuTests : IDisposable
     public async Task OnThePane_SpaceFlipsASwitch_AndIsNothingOnAnotherRow()
     {
         var (menu, pane) = PaneMenu();
-        Down(Array.IndexOf(SettingsMenu.TabFields[(int)SettingsTab.Chat].ToArray(), SettingsField.KeepMessageHistory));
-        Push(Keys.Char(' '));                    // Chat › Message history: off at once (/copy user prompt until it retired, 2026-12-05)
+        Down(Array.IndexOf(SettingsMenu.TabFields[(int)SettingsTab.Interface].ToArray(), SettingsField.KeepMessageHistory));
+        Push(Keys.Char(' '));                    // Interface › Message history: off at once (/copy user prompt until it retired, 2026-12-05)
         Push(Keys.Up, Keys.Char(' '));           // Queue cancel mode: a picker, nothing
         Push(Keys.Escape);
 
@@ -6368,7 +6370,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.False(_settings.Current.KeepMessageHistory);
         Assert.Equal("hold", _settings.Current.QueueCancelMode);   // the default since 2026-12-12, untouched
         Assert.Contains("  · Message history: off\n", Output);
-        Assert.DoesNotContain(Breadcrumb("Chat › Message history"), Output);   // no page
+        Assert.DoesNotContain(Breadcrumb("Interface › Message history"), Output);   // no page
         Assert.DoesNotContain(Breadcrumb("Queue cancel mode"), Output);
         pane.Dispose();
     }
@@ -6394,7 +6396,7 @@ public partial class SettingsMenuTests : IDisposable
     [Fact]
     public void Sections_RowNames_AndTheFooter_ArePinned()
     {
-        Assert.Equal(["Workspace", "Theme", "Input", "Queue", "Transcript", "Updates"], SettingsMenu.TabSections[SettingsTab.Chat].Select(s => s.Title));   // six since later on 2026-12-05 (a message's way: Input, Queue, Transcript; Workspace was Profile); eight from 2026-12-05 (Thumbnails folded into Replies, Layout the Layout tab's); ten from 2026-12-04 (the user's picks); Who and where, Input line, Transcript, Screen and Outside apps until then   // Tool bars the Toolbars tab since 2026-11-21
+        Assert.Equal(["Workspace", "Theme", "Input", "Queue", "Transcript", "Folding", "Diffs", "Updates"], SettingsMenu.TabSections[SettingsTab.Interface].Select(s => s.Title));   // eight since 2026-12-28 (Folding and Diffs off /tools › Core › Options); six since later on 2026-12-05 (a message's way: Input, Queue, Transcript; Workspace was Profile); eight from 2026-12-05 (Thumbnails folded into Replies, Layout the Layout tab's); ten from 2026-12-04 (the user's picks); Who and where, Input line, Transcript, Screen and Outside apps until then   // Tool bars the Toolbars tab since 2026-11-21
         Assert.Equal(["Header", "Menus", "Bars", "Order"], SettingsMenu.TabSections[SettingsTab.Layout].Select(s => s.Title));   // screen order since 2026-12-05 (the user's pick); Bars and Order from 2026-11-21, the user's headings
         Assert.Equal([SettingsField.ShowHeader, SettingsField.MenuMaxHeight, SettingsField.HintsBar, SettingsField.BarOrder], SettingsMenu.TabSections[SettingsTab.Layout].Select(s => s.First));
         Assert.Equal(["Connection", "Tools and limits", "Context", "Pictures and verbs"], SettingsMenu.TabSections[SettingsTab.Llm].Select(s => s.Title));   // Plan mode, Ralph loop and Code audit on Automation since 2026-10-21
@@ -6419,22 +6421,22 @@ public partial class SettingsMenuTests : IDisposable
         Assert.All(SettingsMenu.TabSections, tab => Assert.Equal(SettingsMenu.TabFields[(int)tab.Key][0], tab.Value[0].First));   // each opens on a heading
         Assert.All(SettingsMenu.TabSections, tab => Assert.All(tab.Value, s => Assert.Contains(s.First, SettingsMenu.TabFields[(int)tab.Key])));
         // The rows: a heading is null, every field once and in the tab's order.
-        var general = SettingsMenu.TabRows((int)SettingsTab.Chat);
+        var general = SettingsMenu.TabRows((int)SettingsTab.Interface);
         Assert.Null(general[0]);
         Assert.Equal(SettingsField.Profile, general[1]);
-        Assert.Equal(SettingsMenu.TabFields[(int)SettingsTab.Chat], general.OfType<SettingsField>());
-        Assert.Equal(11, general.Count(r => r is null));   // six headings and five gaps since later on 2026-12-05 (Workspace, Theme, Input, Queue, Transcript, Updates); eight and seven earlier that day; ten headings and nine gaps from 2026-12-04 (the user's picks); five headings since Tool bars became the Toolbars tab, 2026-11-21 (the sixth from later on 2026-10-12), and a gap before each but the first (2026-12-02)
+        Assert.Equal(SettingsMenu.TabFields[(int)SettingsTab.Interface], general.OfType<SettingsField>());
+        Assert.Equal(15, general.Count(r => r is null));   // eight headings and seven gaps since 2026-12-28 (Folding and Diffs before Updates, off /tools › Core › Options); six headings and five gaps since later on 2026-12-05 (Workspace, Theme, Input, Queue, Transcript, Updates); eight and seven earlier that day; ten headings and nine gaps from 2026-12-04 (the user's picks); five headings since Tool bars became the Toolbars tab, 2026-11-21 (the sixth from later on 2026-10-12), and a gap before each but the first (2026-12-02)
         Assert.Equal(SettingsMenu.TabFields[(int)SettingsTab.Tts].Count + 3, SettingsMenu.TabRows((int)SettingsTab.Tts).Count);   // two headings there (none until later on 2026-10-10) and the gap between them (2026-12-02)
         Assert.Equal(SettingsMenu.TabFields[(int)SettingsTab.Tts], SettingsMenu.TabRows((int)SettingsTab.Tts).OfType<SettingsField>());
-        Assert.Equal(1, SettingsMenu.RowOf((int)SettingsTab.Chat, SettingsField.Profile));
-        Assert.Equal(-1, SettingsMenu.RowOf((int)SettingsTab.Chat, SettingsField.LlmUrl));
+        Assert.Equal(1, SettingsMenu.RowOf((int)SettingsTab.Interface, SettingsField.Profile));
+        Assert.Equal(-1, SettingsMenu.RowOf((int)SettingsTab.Interface, SettingsField.LlmUrl));
         // The names: the tab's title off the front, the first letter raised; anything else whole.
         Assert.Equal("Servers", SettingsMenu.RowName(SettingsField.BotChatLlmMode, "Botchat"));   // "LLM mode" until 2026-12-05
         Assert.Equal("Output", SettingsMenu.RowName(SettingsField.TtsOutput, "TTS"));
         Assert.Equal("Servers enabled", SettingsMenu.RowName(SettingsField.DockerServers, "Docker"));
         Assert.Equal("Saved servers", SettingsMenu.RowName(SettingsField.LlmServers, SettingsMenu.SelfHostedTabTitle));   // whole on the Http tab (2026-10-10)
         Assert.Equal("Session logging", SettingsMenu.RowName(SettingsField.SessionLogging, "Sessions"));
-        Assert.Equal("Theme", SettingsMenu.RowName(SettingsField.Theme, SettingsMenu.ChatTabTitle));
+        Assert.Equal("Theme", SettingsMenu.RowName(SettingsField.Theme, SettingsMenu.InterfaceTabTitle));
         // The footer: the brief without its Markdown, the default on its own line.
         var footer = SettingsMenu.FieldFooter(SettingsField.MemoryMode);
         Assert.DoesNotContain("`", footer.Text);
@@ -6474,8 +6476,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(["Policy", "Police", "Isolation", "Commands", "Scripts"], SettingsMenu.ToolsMenuSections[2].Select(s => s.Title));
         Assert.Equal(["Access", "Connections", "Queries"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.SqlTabTitle)].Select(s => s.Title));
         Assert.Equal(["Connection", "Search", "Playing"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.YouTubeTabTitle)].Select(s => s.Title));
-        Assert.Equal(["Mentions", "Folding", "Diffs"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.OptionsTabTitle)].Select(s => s.Title));
-        Assert.Equal(["Sources", "Project notes", "Prompt and mentions"], SettingsMenu.SkillsMenuSections[0].Select(s => s.Title));   // Project notes since 2026-11-30 (Project file no skill source)
+        Assert.Equal(["Sources", "Project notes", "Prompt"], SettingsMenu.SkillsMenuSections[0].Select(s => s.Title));   // Project notes since 2026-11-30 (Project file no skill source)
         Assert.Equal(["Skills", "Commands"], SettingsMenu.ToolsMenuSections[ToolsText.MenuIndex(ToolsText.SkillsMenuTitle)].Select(s => s.Title));   // Core › Skills, 2026-11-30; Commands since 2026-12-20
         Assert.Equal([SettingsField.AgentSkills, SettingsField.SkillEditor, SettingsField.CommandEditor], SettingsMenu.ToolsTabFields[ToolsText.MenuIndex(ToolsText.SkillsMenuTitle)]);   // Command editor since 2026-12-13   // Reflection › Auto-run back on /skills › Reflection since 2026-12-02
         Assert.Equal(["When it runs", "What it reads", "Where it runs", "Effort", "What it may change"], SettingsMenu.SkillsMenuSections[1].Select(s => s.Title));   // Where it runs since 2026-12-11 (Reflection › Profile)   // 2026-11-28 (Learning, What it reads, Pace, What it may change from 2026-10-10)
@@ -6509,14 +6510,14 @@ public partial class SettingsMenuTests : IDisposable
     public async Task OnThePane_Words_SearchEverySetting_AndEnterEditsTheRowFound()
     {
         var (menu, pane) = PaneMenu();
-        Push(Keys.Enter, Keys.Down, Keys.Enter);   // Chat › Message history: its page, off picked (/copy user prompt until 2026-12-05)
+        Push(Keys.Enter, Keys.Down, Keys.Enter);   // Interface › Message history: its page, off picked (/copy user prompt until 2026-12-05)
         Push(Keys.Escape, Keys.Escape);            // the words cleared, then closed
 
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None, midTurn: false, words: "keep message history"));
 
         Assert.False(_settings.Current.KeepMessageHistory);
         Assert.Contains(Titled(Breadcrumb(SettingsMenu.SearchCrumbLabel("keep message history"))), Output);
-        Assert.Matches(@"▸ Message history +on +/settings › Client › Chat", Output);   // the value column aligned (2026-11-24)
+        Assert.Matches(@"▸ Message history +on +/settings › Client › Interface", Output);   // the value column aligned (2026-11-24)
         Assert.Contains("  · Message history: off", Output);
         Assert.Contains(SettingsMenu.SearchEmptyLine, Output);   // the words cleared
         Assert.False(pane.OverlayOpen);
@@ -6710,7 +6711,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains(Titled(Breadcrumb(SettingsMenu.ChangedLabel) + " │ " + SettingsMenu.ResetButton + " "), Output);
         // Under the pane's heading (2026-11-24, the user's pick), so the tail drops the pane.
         Assert.Contains(SettingsMenu.PaneLabel("/settings") + SectionRule.CountSeparator + "1", Output);
-        Assert.Matches(@"▸ Message history +off  Default: on  Client › Chat", Output);
+        Assert.Matches(@"▸ Message history +off  Default: on  Client › Interface", Output);
         Assert.Contains("  · Message history: on", Output);
         Assert.Contains(SettingsMenu.NothingChangedLine, Output);
         pane.Dispose();
@@ -6753,7 +6754,7 @@ public partial class SettingsMenuTests : IDisposable
         var fresh = new AppSettingsData();
         string url = "http://a-very-long-host-name.example.internal:30000/v1/with/a/long/path";
         _settings.Update(d => { foreach (var p in Settings.SettingsJsonContext.Default.AppSettingsData.Properties) { if (p.Get is not null && p.Set is not null) { p.Set(d, p.Get(fresh)); } } d.KeepMessageHistory = false; d.ShellPreferNative = false; d.LlmUrl = url; });
-        Push(Keys.Down, Keys.Escape);   // the URL's row, under Chat › Message history
+        Push(Keys.Down, Keys.Escape);   // the URL's row, under Interface › Message history
 
         await menu.ShowAsync(CancellationToken.None, midTurn: false, words: "changed");
 
@@ -6807,7 +6808,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains(SettingsMenu.PaneLabel("/settings") + SectionRule.CountSeparator + "2", Output);
         // No pane: the value whole (2026-12-07); the self-hosted form (2026-12-09) is long enough that its Default wraps to the next line.
         Assert.Contains(SettingsMenu.FieldValue(SettingsField.LlmUrl, _settings.Current, _settings.ProfileDirectory) + "  Default: ", Output.Replace("\n      ", "", StringComparison.Ordinal));
-        Assert.Matches(@"  Message history +off +Default: on +Client ›\s+Chat", Output);   // the place may wrap: the URL's Default, (not set; your saved servers), is wide (2026-12-11)
-        Assert.Matches(@"· Message history +off +/settings › Client › Chat", Output);
+        Assert.Matches(@"  Message history +off +Default: on +Client ›\s+Interface", Output);   // the place may wrap: the URL's Default, (not set; your saved servers), is wide (2026-12-11)
+        Assert.Matches(@"· Message history +off +/settings › Client › Interface", Output);
     }
 }

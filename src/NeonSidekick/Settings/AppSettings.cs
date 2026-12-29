@@ -1297,6 +1297,7 @@ public sealed class AppSettings : IDisposable
         ScreenPreview = source.ScreenPreview,
         ScreenKeepInSessions = source.ScreenKeepInSessions,
         FileMentionFolderMode = source.FileMentionFolderMode,
+        FileAtMention = source.FileAtMention,
         FileBrowserMode = source.FileBrowserMode,
         FileTools = source.FileTools,
         FileTreeMaxLength = source.FileTreeMaxLength,

@@ -234,15 +234,15 @@ public class NeonHelpTests
     {
         Assert.Equal("/tools › Devices › Camera › Watch interval", HelpLocation.Of(SettingsField.CameraWatchSeconds).Path);   // a menu on Media since 2026-10-09
         Assert.Equal("/tools › Databases › PostgreSQL › PostgreSQL mode", HelpLocation.Of(SettingsField.PostgresMode).Path);
-        Assert.Equal("/settings › Client › Layout › Hints bar", HelpLocation.Of(SettingsField.HintsBar).Path);   // under Client since 2026-12-05 (a root tab Layout earlier that day); a root tab since 2026-11-29; Client › Toolbars from 2026-11-21; Client › Chat until then
+        Assert.Equal("/settings › Client › Layout › Hints bar", HelpLocation.Of(SettingsField.HintsBar).Path);   // under Client since 2026-12-05 (a root tab Layout earlier that day); a root tab since 2026-11-29; Client › Toolbars from 2026-11-21; Client › Interface until then
         Assert.Equal("/settings › Client › Layout › Toolbar order", HelpLocation.Of(SettingsField.BarOrder).Path);
         Assert.Equal("/settings › Client › Layout › Show header", HelpLocation.Of(SettingsField.ShowHeader).Path);   // Client › Chat until 2026-12-05
         Assert.Equal("/tools › Core › Sessions › Session tools", HelpLocation.Of(SettingsField.SessionTool).Path);   // /settings › Client › Sessions › Session tool until 2026-11-21
         Assert.Equal("/tools › Core › Sessions › Session search max results", HelpLocation.Of(SettingsField.SessionSearchMaxResults).Path);
         Assert.Equal("/tools › Core › Shell › Police", HelpLocation.Of(SettingsField.ShellPolice).Path);   // a menu on Standard since 2026-10-10 (a plain tab until then)
         Assert.Equal("Shell", HelpLocation.Of(SettingsField.ShellPolice).Menu);
-        Assert.Equal("/tools › Core › Options › Tool collapse count", HelpLocation.Of(SettingsField.ToolCollapseCount).Path);   // Options last on Standard
-        Assert.Equal("/settings › Client › Chat › Profile", HelpLocation.Of(SettingsField.Profile).Path);   // General's until later on 2026-10-10
+        Assert.Equal("/settings › Client › Interface › Tool collapse count", HelpLocation.Of(SettingsField.ToolCollapseCount).Path);   // /tools › Core › Options until 2026-12-28
+        Assert.Equal("/settings › Client › Interface › Profile", HelpLocation.Of(SettingsField.Profile).Path);   // General's until later on 2026-10-10
         Assert.Equal("/settings › Agents › Botchat › Botchat camera", HelpLocation.Of(SettingsField.BotChatCamera).Path);   // under Agents since 2026-12-12; a root tab from 2026-12-07 (› Client › Botchat until then)
         Assert.Equal("/settings › Agents › Advisors › Advisor list", HelpLocation.Of(SettingsField.AdvisorList).Path);   // under the Agents group since 2026-12-06 (a plain tab, naming no menu, until then)
         Assert.Equal("/skills › Reflection › Auto-run", HelpLocation.Of(SettingsField.ReflectionAutoLearn).Path);   // /tools › Core › Skills from 2026-11-30 to 2026-12-02 (the user's ask: back)
@@ -420,8 +420,8 @@ public class NeonHelpTests
         Assert.Contains("\n- Oracle: Oracle tools, ", text);
         Assert.EndsWith("\nAsk for one menu (/tools sql) for its rows' defaults and what each does.", text, StringComparison.Ordinal);
         Assert.Equal("the menus Print, Camera (a second row of tabs under the tab; ←/→ step through them)", HelpText.MenusTab(["Print", "Camera"]));
-        Assert.Equal([(ToolsText.CoreTabTitle, "Shell"), (ToolsText.CoreTabTitle, "Web"), (ToolsText.CoreTabTitle, ToolsText.SkillsMenuTitle), (ToolsText.CoreTabTitle, ToolsText.SessionsMenuTitle), (ToolsText.CoreTabTitle, "Ask"), (ToolsText.CoreTabTitle, ToolsText.HelpMenuTitle), (ToolsText.CoreTabTitle, ToolsText.ClockMenuTitle), (ToolsText.CoreTabTitle, ToolsText.TimersMenuTitle), (ToolsText.CoreTabTitle, "Options"), (ToolsText.FilesTabTitle, "File")], HelpLocation.Menus("/tools").Take(10));   // Skills after Timers since 2026-11-30 (the user's pick); Sessions between Timers and Ask since 2026-11-21; Clock and Help since 2026-10-18   // the user's order since 2026-10-16 (Network to Admin)   // Network after Web later still on 2026-10-15 (the admin-tools plan)   // Timers before Options since later on 2026-10-15   // the Standard group first since later on 2026-10-10, then Files; Shopping before Options on 2026-10-11 until it went to Home later that day
-        Assert.Equal([(SettingsMenu.ClientTabTitle, "Chat"), (SettingsMenu.ClientTabTitle, SettingsMenu.LlmTabTitle), (SettingsMenu.ClientTabTitle, "Sessions"), (SettingsMenu.ClientTabTitle, SettingsMenu.WebUiTabTitle), (SettingsMenu.ClientTabTitle, "TTS"), (SettingsMenu.ClientTabTitle, "STT")], HelpLocation.Menus("/settings").Take(6));   // Botchat off Client, a root tab, since 2026-12-07   // LLM second under Client since 2026-12-06   // TTS and STT under Client since 2026-12-05   // Self-hosted after Common (Embedded there for part of 2026-12-04)   // Web UI before Botchat, Toolbars a root tab, 2026-11-29   // the Servers and Voice groups since 2026-10-10; Common and Http (the Model tab) later that day; the Client group first later still; Web UI under Client since 2026-10-14; Toolbars after it since 2026-11-21
+        Assert.Equal([(ToolsText.CoreTabTitle, "Shell"), (ToolsText.CoreTabTitle, "Web"), (ToolsText.CoreTabTitle, ToolsText.SkillsMenuTitle), (ToolsText.CoreTabTitle, ToolsText.SessionsMenuTitle), (ToolsText.CoreTabTitle, "Ask"), (ToolsText.CoreTabTitle, ToolsText.HelpMenuTitle), (ToolsText.CoreTabTitle, ToolsText.ClockMenuTitle), (ToolsText.CoreTabTitle, ToolsText.TimersMenuTitle), (ToolsText.FilesTabTitle, "File")], HelpLocation.Menus("/tools").Take(9));   // Skills after Timers since 2026-11-30 (the user's pick); Sessions between Timers and Ask since 2026-11-21; Clock and Help since 2026-10-18   // the user's order since 2026-10-16 (Network to Admin)   // Network after Web later still on 2026-10-15 (the admin-tools plan)   // Timers before Options since later on 2026-10-15   // the Standard group first since later on 2026-10-10, then Files; Shopping before Options on 2026-10-11 until it went to Home later that day
+        Assert.Equal([(SettingsMenu.ClientTabTitle, "Interface"), (SettingsMenu.ClientTabTitle, SettingsMenu.LlmTabTitle), (SettingsMenu.ClientTabTitle, "Sessions"), (SettingsMenu.ClientTabTitle, SettingsMenu.WebUiTabTitle), (SettingsMenu.ClientTabTitle, "TTS"), (SettingsMenu.ClientTabTitle, "STT")], HelpLocation.Menus("/settings").Take(6));   // Botchat off Client, a root tab, since 2026-12-07   // LLM second under Client since 2026-12-06   // TTS and STT under Client since 2026-12-05   // Self-hosted after Common (Embedded there for part of 2026-12-04)   // Web UI before Botchat, Toolbars a root tab, 2026-11-29   // the Servers and Voice groups since 2026-10-10; Common and Http (the Model tab) later that day; the Client group first later still; Web UI under Client since 2026-10-14; Toolbars after it since 2026-11-21
     }
 
     [Fact]
@@ -522,6 +522,74 @@ public class NeonHelpTests
         }
 
         Assert.StartsWith("Setting Context length\n", Invoke("llm context length"), StringComparison.Ordinal);
+    }
+
+    /// <summary>The Interface tab (Chat until 2026-12-28) answers to its old name, its rows to theirs, and Options' five to where they were.</summary>
+    [Fact]
+    public void TheInterfaceTab_AnswersToItsOldName_AndItsRowsToTheirOldTabs()
+    {
+        string expected = "Tab /settings › " + SettingsMenu.ClientTabTitle + " › " + SettingsMenu.InterfaceTabTitle + ":";
+        foreach (string asked in new[] { "/settings interface", "/settings chat" })
+        {
+            Assert.StartsWith(expected, Invoke(asked), StringComparison.Ordinal);
+        }
+
+        Assert.StartsWith("Setting Show markdown\n", Invoke("chat show markdown"), StringComparison.Ordinal);
+        Assert.StartsWith("Setting Show file diffs\n", Invoke("options show file diffs"), StringComparison.Ordinal);
+        Assert.Contains(NeonHelp.FindSettings("chat"), r => r.Field == SettingsField.Theme);
+        var options = NeonHelp.FindSettings("options").Select(r => r.Field).ToList();
+        Assert.All(new[] { SettingsField.ToolCollapseCount, SettingsField.CodeCollapseCount, SettingsField.ShowFileDiffs, SettingsField.DiffMaxLines, SettingsField.DiffCollapseCount, SettingsField.ToolsDollarMention, SettingsField.SkillHashMention },
+            f => Assert.Contains(f, options));
+    }
+
+    /// <summary>The Mentions tab (2026-12-28): each row answers to its old name, its signs too, and to its tab's name with its own.</summary>
+    [Theory]
+    [InlineData("@-mention folder mode", SettingsField.FileMentionFolderMode)]
+    [InlineData("#-mention enabled", SettingsField.SkillHashMention)]
+    [InlineData("$-mention enabled", SettingsField.ToolsDollarMention)]
+    [InlineData("^-mention enabled", SettingsField.ComfyCaretMention)]
+    [InlineData("UNC *-mention enabled", SettingsField.UncStarMention)]
+    [InlineData("SQL %-mention enabled", SettingsField.SqlPercentMention)]
+    [InlineData("MySQL %-mention enabled", SettingsField.MySqlPercentMention)]
+    [InlineData("PostgreSQL %-mention enabled", SettingsField.PostgresPercentMention)]
+    [InlineData("Oracle %-mention enabled", SettingsField.OraclePercentMention)]
+    [InlineData("SQLite %-mention enabled", SettingsField.SqlitePercentMention)]
+    [InlineData("DuckDB %-mention enabled", SettingsField.DuckDbPercentMention)]
+    public void AMentionRow_AnswersToItsOldName(string old, SettingsField field)
+    {
+        string row = "Setting " + SettingsMenu.FieldName(field) + "\n";
+        foreach (string query in new[] { old, "mentions " + SettingsMenu.FieldName(field) })
+        {
+            string answer = Invoke(query);
+            Assert.StartsWith(row, answer, StringComparison.Ordinal);
+            Assert.DoesNotContain("\n\nSetting ", answer, StringComparison.Ordinal);   // that row alone
+        }
+
+        Assert.Contains(NeonHelp.FindSettings(old), r => r.Field == field);
+        Assert.Contains(NeonHelp.FindSettings("mentions"), r => r.Field == field);
+    }
+
+    /// <summary>A mention's sign is let go in a search, so "% SQL" must not be the one answer to a bare "sql", nor "$ tools" to "tools".</summary>
+    [Theory]
+    [InlineData("sql")]
+    [InlineData("mysql")]
+    [InlineData("postgresql")]
+    [InlineData("oracle")]
+    [InlineData("sqlite")]
+    [InlineData("duckdb")]
+    [InlineData("tools")]
+    [InlineData("skills")]
+    [InlineData("files")]
+    [InlineData("unc shares")]
+    [InlineData("comfyui workflows")]
+    public void AMentionRow_IsNeverTheLoneAnswerToItsPlainWord(string word)
+    {
+        foreach (string? kind in new[] { null, "setting" })
+        {
+            string bare = Invoke(word, kind);
+            Assert.False(bare.StartsWith("Setting ", StringComparison.Ordinal) && bare.Contains("› " + SettingsMenu.MentionsTabTitle + " ›", StringComparison.Ordinal)
+                && !bare.Contains("\n\n", StringComparison.Ordinal), bare);
+        }
     }
 
     /// <summary>

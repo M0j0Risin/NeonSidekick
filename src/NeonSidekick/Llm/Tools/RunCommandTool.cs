@@ -80,7 +80,7 @@ public sealed class RunCommandTool : AIFunction
     public Func<string, IDisposable>? Preparing { get; init; }
 
     /// <summary>
-    /// The view a foreground run streams into (2026-12-06, Item #9: the screen's transcript block, while <c>Chat › Show command output</c> is on
+    /// The view a foreground run streams into (2026-12-06, Item #9: the screen's transcript block, while <c>Interface › Show command output</c> is on
     /// and the styled path draws); null (headless, the tests, the plain path) waits as before, showing nothing until the end.
     /// </summary>
     public Func<ProcessSession, IShellRunView?>? Watching { get; init; }
