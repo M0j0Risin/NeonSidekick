@@ -116,7 +116,7 @@ The file tools are restricted to the working directory by design, so they police
 
 ### What you need
 
-- **A 64-bit Windows 10 or 11 PC** with an Intel or AMD processor with AVX2 (from about 2015 on), or an Apple Silicon Mac (M1 and later). No .NET runtime to install.
+- **A 64-bit Windows 10 or 11 PC** with an Intel or AMD processor with AVX2 (from about 2015 on), or an **Apple Silicon Mac** (M1 and later). No .NET runtime required.
 - **Windows Terminal:** the app is built for it. It comes with Windows 11; on Windows 10, install it from the Microsoft Store. On a Mac, [iTerm2](https://iterm2.com) works best ([why](docs/MAC.md#install-and-first-run)); Terminal.app works, with less.
 - **A language model:** an [embedded](#embedded-models) one the app runs itself, one on [your own server](#local-servers), or a [frontier model](#frontier-models).
 - **For local models, a graphics card with 16 GB of VRAM or more** (NVIDIA with driver 580 or newer, or any Vulkan card) **or an Apple Silicon Mac.**

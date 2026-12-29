@@ -253,7 +253,7 @@ internal sealed class SamplingMenu
 
     /// <summary>
     /// A caption (2026-12-26). On a model since 2026-12-29 (the user's ask) a line each: <see cref="SamplingTab.This"/> the current model's whole id, whether
-    /// its card is in use on the sub-tab <paramref name="sub"/> (on Both, for the mode in force) and where the server's values came from; on
+    /// its card is in use on the sub-tab <paramref name="sub"/> (on Both, for the mode in force; for the other mode, only whether it applies) and where the server's values came from; on
     /// <see cref="SamplingTab.Others"/>, for one of them, that it isn't the current one, then whether its card applies. A server that ignores sampling, or the
     /// variable, says so in place of the lines after the first; an off model's last line is what off means. On <see cref="SamplingTab.Any"/> one sentence, what the tab is for.
     /// </summary>
@@ -280,7 +280,7 @@ internal sealed class SamplingMenu
         string? last = off ? CaptionIndent + SamplingText.OffCaption(anyTab: false)
             : here && current.Server is { } server ? SamplingText.ServerLine(server)
             : null;
-        return model + "\n" + SamplingText.CardLine(card, state, mode, here) + (last is null ? "" : "\n" + last);
+        return model + "\n" + SamplingText.CardLine(card, state, mode, here && mode == view.InForce) + (last is null ? "" : "\n" + last);
     }
 
     /// <summary>A sentence among the caption's lines starts under their labels.</summary>
@@ -292,7 +292,7 @@ internal sealed class SamplingMenu
             field.Get(card.For(mode)) is not { } value || (field.Get(entry?.Set(mode)) is { } own && SamplingField.Format(own) == SamplingField.Format(value))));
 
     /// <summary>
-    /// Whether <paramref name="role"/>'s values are sent now, so its mode in force may say so (2026-12-26): a model there whose server takes
+    /// Whether <paramref name="role"/>'s values are sent now, so the set left out may be dim (2026-12-26): a model there whose server takes
     /// sampling and whose tab isn't off; for <c>*</c>, itself not off either, and a server sent more than the model's own. Never while the variable rules.
     /// </summary>
     private static bool Sent(Dictionary<string, LlmSamplingEntry>? map, SamplingTab role, Current current) =>
@@ -314,8 +314,9 @@ internal sealed class SamplingMenu
             if (role == SamplingTab.Others)
             {
                 var others = OtherKeys(map, current.Model, kept);
-                return new MenuTab(SamplingText.OthersTabTitle(others.Count), OtherRows(map, others))
+                return new MenuTab(SamplingText.OthersTabTitle, OtherRows(map, others))
                 {
+                    Badge = SettingsMenu.ChangedBadge(others.Count),
                     Caption = SamplingText.OthersCaption,
                     Hint = SamplingText.OthersKeys,
                     Removes = true,
@@ -327,7 +328,7 @@ internal sealed class SamplingMenu
             bool sent = Sent(map, role, current);
             var headings = new HashSet<int> { ClearRuleRow };
             var subTabs = SamplingText.SubModes
-                .Select(m => new MenuTab(SamplingText.SubTitleShown(m, view.InForce, sent), Rows(map, key, reported, m, view, current.OwnOnly)) { Caption = CaptionOf(map, role, key, current, view, m), Headings = headings })
+                .Select(m => new MenuTab(SamplingText.SubTitle(m), Rows(map, key, reported, m, view, current.OwnOnly)) { Caption = CaptionOf(map, role, key, current, view, m), Headings = headings, Off = SamplingText.Unsent(m, view.InForce, sent) })
                 .ToList();
             int sub = Math.Clamp(subs?.GetValueOrDefault(role) ?? 0, 0, subTabs.Count - 1);
             string title = role == SamplingTab.This ? SamplingText.ThisModelTabTitle : SamplingText.AnyModelTabTitle;

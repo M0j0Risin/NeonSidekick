@@ -20,8 +20,11 @@ public static class SamplingText
     /// <summary>The <c>*</c> entry's tab title, <c>any model (*)</c> until 2026-12-26: the strip names roles, and nothing on it explained the star. Pinned.</summary>
     public const string AnyModelTabTitle = "Any model";
 
-    /// <summary>The title of the tab listing the other models that hold something (2026-12-26, the user's pick: in a list, not a tab each). Pinned.</summary>
-    public static string OthersTabTitle(int count) => $"Other models ({count})";
+    /// <summary>
+    /// The title of the tab listing the other models that hold something (2026-12-26, the user's pick: in a list, not a tab each). Their count is the tab's
+    /// badge, <c>Other models²</c>, since 2026-12-29 (the user's ask: the raised numbers <c>/tools</c> has); <c>Other models (2)</c> until then. Pinned.
+    /// </summary>
+    public const string OthersTabTitle = "Other models";
 
     /// <summary>
     /// The key as a notice or a question names it (2026-12-26): a model's id, or <c>the Any model tab</c> for <c>*</c>. Never plain "any model":
@@ -267,15 +270,12 @@ public static class SamplingText
         _ => "Both",
     };
 
-    /// <summary>What the mode in use wears on the strip (2026-12-26): the reasoning glyph before it read as a level, not as "active". Pinned.</summary>
-    public const string InUseMark = " ● in use";
-
     /// <summary>
-    /// A sub-tab's title on the strip: <c>Thinking ● in use</c> for the mode in force (<see cref="InUseMark"/>), while the tab's values are sent
-    /// (<paramref name="sent"/>). Pinned.
+    /// Whether <paramref name="mode"/>'s set is the one left out now, so its sub-tab is dim (<see cref="UI.MenuTab.Off"/>, 2026-12-29, the user's pick; the
+    /// mode in force said <c>● in use</c> until then, words in a title that moved the tab beside it): the tab's values are <paramref name="sent"/> and
+    /// the other mode is in force. Never Both, which goes with either.
     /// </summary>
-    public static string SubTitleShown(SamplingMode mode, SamplingMode inForce, bool sent) =>
-        sent && mode == inForce && mode != SamplingMode.Both ? SubTitle(mode) + InUseMark : SubTitle(mode);
+    public static bool Unsent(SamplingMode mode, SamplingMode inForce, bool sent) => sent && mode != SamplingMode.Both && mode != inForce;
 
     /// <summary>How much of a model's card is in effect (2026-12-29): the mark its line opens with.</summary>
     public enum CardUse
@@ -356,7 +356,7 @@ public static class SamplingText
     /// <summary>
     /// The card's line of a values tab's caption (2026-12-29): <c>✓ Card     in use for thinking, from your saved copy · Qwen3</c>, <c>◐ Card     partly in use for
     /// thinking, all but top_k · Qwen3</c>, <c>✗ Card     not in use: your own values replace it · Qwen3</c>, or <c>– Card     none known for this model</c>. The
-    /// card's name ends it, so a narrow window cuts that first. On another model's page (<paramref name="current"/> false) nothing is in use: it applies, or doesn't. Pinned.
+    /// card's name ends it, so a narrow window cuts that first. On another model's page, or for the mode not in force (<paramref name="current"/> false), nothing is in use: it applies, or doesn't. Pinned.
     /// </summary>
     public static string CardLine(SamplingCard? card, CardState state, SamplingMode mode, bool current)
     {

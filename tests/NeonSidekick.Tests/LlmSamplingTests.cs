@@ -435,9 +435,9 @@ public sealed class LlmSamplingTests : IDisposable
         var map = With(("zeta", new() { TopK = 1 }), ("*", new() { TopK = 2 }), ("Alpha", new() { TopK = 3 }), ("qwen3", new() { TopK = 4 }), ("empty", new())).LlmSampling;
         Assert.Equal(["Alpha", "zeta"], SamplingMenu.OtherKeys(map, "QWEN3"));   // ignoring case; an entry that says nothing is no entry
         Assert.Equal(["Alpha", "qwen3", "zeta"], SamplingMenu.OtherKeys(map, "new-model"));
-        Assert.Equal(["This model", "Any model", "Other models (2)"], Titles(map, "QWEN3"));
+        Assert.Equal(["This model", "Any model", "Other models²"], Titles(map, "QWEN3"));
         Assert.Equal(["This model", "Any model"], Titles(null, "qwen3"));
-        Assert.Equal(["Any model", "Other models (3)"], Titles(map, null));        // nothing connected: no tab for it
+        Assert.Equal(["Any model", "Other models³"], Titles(map, null));        // nothing connected: no tab for it
         Assert.Equal(["Any model"], Titles(null, null));
 
         // The last other model cleared while its tab was on show: any model's.
@@ -445,7 +445,7 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal(0, SamplingMenu.Page(null, new(null)).Tab);
 
         static IEnumerable<string> Titles(Dictionary<string, LlmSamplingEntry>? map, string? model) =>
-            SamplingMenu.Page(map, new(model)).Tabs!.Select(t => t.Title);
+            SamplingMenu.Page(map, new(model)).Tabs!.Select(t => t.Title + t.Badge);
     }
 
     [Fact]
@@ -497,7 +497,7 @@ public sealed class LlmSamplingTests : IDisposable
     }
 
     [Fact]
-    public void InUse_IsSaidOnlyWhereTheTabsValuesAreSent()
+    public void TheSetLeftOut_IsDim_OnlyWhereTheTabsValuesAreSent()
     {
         var view = new SamplingMenu.View(SamplingMode.Thinking, Cards: false);
         Assert.Equal((true, true), InUse(null, new("m")));
@@ -511,7 +511,13 @@ public sealed class LlmSamplingTests : IDisposable
         {
             var tabs = SamplingMenu.Page(map, current, view: view).Tabs!;
             return (Says("This"), Says("Any"));
-            bool Says(string role) => tabs.FirstOrDefault(t => t.Title.StartsWith(role, StringComparison.Ordinal))?.SubTabs![1].Title == "Thinking ● in use";
+            bool Says(string role)
+            {
+                var subs = tabs.FirstOrDefault(t => t.Title.StartsWith(role, StringComparison.Ordinal))?.SubTabs;
+                Assert.False(subs?[0].Off ?? false);   // Both goes with either
+                Assert.False(subs?[1].Off ?? false);   // the mode in force
+                return subs?[2].Off ?? false;
+            }
         }
     }
 
@@ -711,7 +717,7 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.True(map["beta"].Off);
         Assert.False(map["alpha"].Off);
         Assert.False(map.ContainsKey("mistral-7b"));
-        Assert.Contains("Other models (2)", rig.Console.Output, StringComparison.Ordinal);
+        Assert.Contains("Other models²", rig.Console.Output, StringComparison.Ordinal);
         Assert.Contains(SamplingText.ModelTitle("beta"), rig.Console.Output, StringComparison.Ordinal);
         Assert.Contains(SamplingText.SavedNotice("beta (thinking)", "temperature", "0.5"), rig.Console.Output, StringComparison.Ordinal);
     }
@@ -754,7 +760,7 @@ public sealed class LlmSamplingTests : IDisposable
         string says = SamplingText.OverriddenCaption(EnvironmentOverrides.LlmSamplingVariable);
         var tabs = SamplingMenu.Page(map, current).Tabs!;
         Assert.Equal([SamplingText.ModelLine("m") + "\n  " + says, says], tabs.Take(2).Select(t => t.Caption));
-        Assert.All(tabs.Take(2).SelectMany(t => t.SubTabs!), t => Assert.DoesNotContain(SamplingText.InUseMark, t.Title, StringComparison.Ordinal));
+        Assert.All(tabs.Take(2).SelectMany(t => t.SubTabs!), t => Assert.False(t.Off));
         Assert.Equal(SamplingText.OtherModelLine("other") + "\n  " + says, SamplingMenu.ModelPage(map, "other", 0, SamplingMenu.View.Plain, current).Caption);
         Assert.Equal(SamplingText.OpenAIApiCaption, SamplingMenu.Page(map, current with { Ignored = SamplingText.OpenAIApiCaption }).Tabs![1].Caption);   // sent nothing, the variable included
     }
@@ -766,7 +772,6 @@ public sealed class LlmSamplingTests : IDisposable
         rig.Push(Keys.Escape);
         await rig.Menu.ShowAsync(CancellationToken.None);
         Assert.Contains(EnvironmentOverrides.LlmSamplingVariable + " is what is sent", rig.Console.Output, StringComparison.Ordinal);
-        Assert.DoesNotContain(SamplingText.InUseMark, rig.Console.Output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1125,16 +1130,19 @@ public sealed class LlmSamplingTests : IDisposable
     }
 
     [Fact]
-    public void ThePage_HasTheSubStrip_TheModeInUseMarked_AndTheCaptionNamesTheCard()
+    public void ThePage_HasTheSubStrip_TheSetLeftOutDim_AndTheCaptionNamesTheCard()
     {
         var server = new ServerSampling(new Dictionary<SamplingKey, double> { [SamplingKey.TopK] = 40 }, ServerSamplingSource.LlamaProps);
         var view = new SamplingMenu.View(SamplingMode.Thinking, Cards: true);
         var page = SamplingMenu.Page(null, new("qwen3-8b", server), view: view);
         var subs = page.Tabs![0].SubTabs!;
-        Assert.Equal(["Both", "Thinking ● in use", "No thinking"], subs.Select(s => s.Title));
+        Assert.Equal([("Both", false), ("Thinking", false), ("No thinking", true)], subs.Select(s => (s.Title, s.Off)));
         Assert.Equal("  Model    qwen3-8b\n✓ Card     in use for thinking · Qwen3\n  Server   llama.cpp's /props gives the values marked (server)", subs[1].Caption);
-        Assert.Equal("✓ Card     in use for no thinking · Qwen3", subs[2].Caption!.Split('\n')[1]);   // each sub-tab says its own mode's
-        Assert.Equal(["Both", "Thinking", "No thinking ● in use"], SamplingMenu.Page(null, new("qwen3-8b"), view: view with { InForce = SamplingMode.NoThinking }).Tabs![0].SubTabs!.Select(s => s.Title));
+        Assert.Equal("✓ Card     applies for no thinking · Qwen3", subs[2].Caption!.Split('\n')[1]);   // each sub-tab says its own mode's, "in use" the one in force alone
+        var other = SamplingMenu.Page(null, new("qwen3-8b"), view: view with { InForce = SamplingMode.NoThinking }).Tabs![0].SubTabs!;
+        Assert.Equal([("Both", false), ("Thinking", true), ("No thinking", false)], other.Select(s => (s.Title, s.Off)));   // the same titles, so no tab moves with the mode
+        Assert.Equal(["✓ Card     applies for thinking · Qwen3", "✓ Card     in use for no thinking · Qwen3"], other.Skip(1).Select(s => s.Caption!.Split('\n')[1]));
+        Assert.All(SamplingMenu.ModelPage(null, "qwen3-8b", 0, view).Tabs!, t => Assert.False(t.Off));   // another model's sets: none is sent, none left out
         Assert.Equal("✗ Card     not in use: Sampling cards is off (/settings › Local › Common) · Qwen3", CardLineOf(SamplingMenu.Page(null, new("qwen3-8b"), view: view with { Cards = false })));
         Assert.Equal("  Model    mistral-7b\n– Card     none known for this model", SamplingMenu.Page(null, new("mistral-7b"), view: view).Tabs![0].Caption);   // no card, no server
         Assert.Equal(SamplingText.AnyModelCaption, page.Tabs[1].Caption);                                                              // * has no card

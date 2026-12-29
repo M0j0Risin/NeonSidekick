@@ -290,7 +290,7 @@ Until you set something, sampling is left to the server and the model.
   * **This model:** the current model's values. The lines under the tabs give its name, whether its card is in use (below) and where the server's own values were read.
   * **Any model:** fills in what a model's own tab leaves blank.
   * **Other models:** the rest you've set something for, a row each. Enter opens one; its values apply when you switch to it.
-* **Both · Thinking · No thinking:** each model's three sets. Thinking is used while the model thinks, No thinking while it doesn't, and Both in either. The mode being sent now reads **● in use**.
+* **Both · Thinking · No thinking:** each model's three sets. Thinking is used while the model thinks, No thinking while it doesn't, and Both in either. The set not being sent now is dim.
 * **Each field** comes from the first of these that sets it, else isn't sent:
   1. the model's set for the mode in use
   2. the model's Both
