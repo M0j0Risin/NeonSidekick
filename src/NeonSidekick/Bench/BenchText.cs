@@ -712,7 +712,7 @@ public static partial class BenchText
             "whether the model keeps an exact running state over several steps and reports it in the asked format. Off-by-one counts are the usual failure."),
         "needle" => (
             "Hides one sentence (the made-up name of a coffee blend) halfway through filler text sized to the model's context window, then asks for the name.",
-            "the answer contains QUANTUM_BANANA_77.",
+            "the answer contains FRUIT_CUPS_97.",
             "whether the model really reads a long context, not just its start and end. It's sized to the window, so it takes longer on a big one."),
         "multihop" => (
             "Hides two facts far apart (10% and 90% of the way) in a window-sized context: a project's name is the CEO's favorite fruit plus their graduation year, and the CEO likes mangoes and graduated in 1998.",

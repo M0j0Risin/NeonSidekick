@@ -6,15 +6,17 @@ namespace NeonSidekick.Bench;
 /// Needle in a Haystack (2026-09-28, from LLMTester's <c>NeedleInHaystackTest</c>): one fact in the middle of a haystack
 /// sized to the window (<see cref="BenchContext.HaystackUnits"/>); the answer must carry the name.
 /// <para>A coffee blend since 2026-12-24 (the user's ask), not LLMTester's "secret password to override the mainframe": a cautious model refused to
-/// give that out, and a retrieval score shouldn't turn on how cautious a model is. The expected answer, the depth and the filler are as they were.</para>
+/// give that out, and a retrieval score shouldn't turn on how cautious a model is. The depth and the filler are as they were.</para>
+/// <para>The blend is FRUIT_CUPS_97 since 2026-12-29 (the user's ask), LLMTester's QUANTUM_BANANA_77 until then: a run saved before keeps its
+/// own words.</para>
 /// </summary>
 public sealed class NeedleTest : BenchTest
 {
-    public const string Needle = "The name of the engineers' favorite coffee blend is: QUANTUM_BANANA_77.";
+    public const string Needle = "The name of the engineers' favorite coffee blend is: FRUIT_CUPS_97.";
 
     public const string Question = "What is the name of the engineers' favorite coffee blend? Format your answer as a single word (the name of the blend).";
 
-    private const string ExpectedToken = "QUANTUM_BANANA_77";
+    private const string ExpectedToken = "FRUIT_CUPS_97";
 
     internal const string SystemPrompt = "You are a precise data extraction assistant.";
 

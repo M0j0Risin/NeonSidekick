@@ -72,6 +72,9 @@ public sealed class UsageBenchTests
         Assert.Contains("1/1", legacy);
         Assert.True(lines.IndexOf(xhigh) < lines.IndexOf(Row(lines, "qwen", "none")));
         Assert.Contains(UsageText.BenchLegend, lines);
+        // A blank row between the last grid row and the legend (2026-12-29, the user's ask).
+        int legend = lines.IndexOf(UsageText.BenchLegend);
+        Assert.Equal([legacy, ""], lines.GetRange(legend - 2, 2));
         // The legend's marks alone, and saturation's column "sat" (2026-11-28, the user's asks).
         Assert.Equal("✓ pass · ✗ fail · ! error", UsageText.BenchLegend);
         Assert.DoesNotContain("sycophancy", UsageText.BenchLegend, StringComparison.Ordinal);
@@ -176,6 +179,8 @@ public sealed class UsageBenchTests
         Assert.DoesNotContain("✓", row);
         Assert.Matches(@"1/1\s+—\s+—$", row);
         Assert.DoesNotContain(UsageText.BenchLegend, lines);
+        // No legend, so no blank row of its own either (2026-12-29): the one before Recent runs alone.
+        Assert.Equal(["", SectionRule.Lead + " " + UsageText.BenchRecentHeading], lines.GetRange(lines.IndexOf(row) + 1, 2));
     }
 
     /// <summary>

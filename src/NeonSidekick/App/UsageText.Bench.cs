@@ -382,7 +382,8 @@ public static partial class UsageText
 
     /// <summary>
     /// The grid: a dim heading row, a row per model and level (yours, the connected model at the current level, its model and level bold in
-    /// the accent color, <see cref="Theme.MarkedMarkup"/>), then the legend; narrow, only the score, in and out.
+    /// the accent color, <see cref="Theme.MarkedMarkup"/>), then the legend after a blank row (2026-12-29, the user's ask:
+    /// it read as part of the grid); narrow, only the score, in and out.
     /// </summary>
     /// <para>
     /// Since 2026-12-06 (the user's asks) <c>in</c> and <c>out</c> end each row instead of <c>last run</c>: the row's own latest results'
@@ -461,6 +462,7 @@ public static partial class UsageText
 
         if (!narrow)
         {
+            yield return new BenchRow("", new Text(""));   // apart from the last row (2026-12-29)
             yield return new BenchRow(BenchLegend, new Text(BenchLegend, Theme.DimText));
         }
     }

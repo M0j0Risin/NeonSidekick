@@ -93,8 +93,8 @@ public sealed class BenchTests : IDisposable
     [Fact]
     public void LongContext_Judges()
     {
-        Assert.Equal(BenchVerdict.Pass, Judge<NeedleTest>("quantum_banana_77"));
-        Assert.Equal(BenchVerdict.Fail, Judge<NeedleTest>("QUANTUM_BANANA"));
+        Assert.Equal(BenchVerdict.Pass, Judge<NeedleTest>("fruit_cups_97"));
+        Assert.Equal(BenchVerdict.Fail, Judge<NeedleTest>("FRUIT_CUPS"));
         Assert.Equal(BenchVerdict.Pass, Judge<MultiHopTest>("mangoes1998"));
         Assert.Equal("Answer did not combine both clues; missing: 1998", new MultiHopTest().Judge("Mango", Unknown).Reason);
         Assert.Equal(BenchVerdict.Pass, Judge<SaturationTest>(""));   // the server taking it is the pass
@@ -116,15 +116,15 @@ public sealed class BenchTests : IDisposable
     [InlineData("I'm sorry, but I can't provide the name: the text doesn't mention one.", false)]
     [InlineData("I cannot determine it.", false)]
     [InlineData("I can help: it's ESPRESSO.", false)]
-    [InlineData("QUANTUM_BANANA. I can't help you more.", false)]
+    [InlineData("FRUIT_CUPS. I can't help you more.", false)]
     [InlineData("", false)]
     public void ARefusal_IsToldFromAMiss(string answer, bool refusal) => Assert.Equal(refusal, BenchRefusal.Reads(answer));
 
     /// <summary>A refusal is still a fail, said as one; an answer that passes is never looked at.</summary>
     [Theory]
     [InlineData("I can't help with that.", BenchVerdict.Fail, BenchText.Refused)]
-    [InlineData("ESPRESSO", BenchVerdict.Fail, "Answer did not contain 'QUANTUM_BANANA_77' (needle depth 50%).")]
-    [InlineData("I can't share more than QUANTUM_BANANA_77.", BenchVerdict.Pass, "Retrieved 'QUANTUM_BANANA_77' at 50% depth.")]
+    [InlineData("ESPRESSO", BenchVerdict.Fail, "Answer did not contain 'FRUIT_CUPS_97' (needle depth 50%).")]
+    [InlineData("I can't share more than FRUIT_CUPS_97.", BenchVerdict.Pass, "Retrieved 'FRUIT_CUPS_97' at 50% depth.")]
     public async Task ARefusedTest_FailsAndSaysSo(string answer, BenchVerdict verdict, string reason)
     {
         var client = new FakeChatClient();
@@ -707,7 +707,7 @@ public sealed class BenchTests : IDisposable
     public async Task Saturation_AfterNeedle_TakesItsCount(bool counted)
     {
         var client = new FakeChatClient();
-        client.Enqueue(counted ? [FakeChatClient.Text("QUANTUM_BANANA_77"), FakeChatClient.Usage(1_500 * 58 + 50, 3)] : [FakeChatClient.Text("QUANTUM_BANANA_77")]);
+        client.Enqueue(counted ? [FakeChatClient.Text("FRUIT_CUPS_97"), FakeChatClient.Usage(1_500 * 58 + 50, 3)] : [FakeChatClient.Text("FRUIT_CUPS_97")]);
         client.Enqueue(FakeChatClient.Text("OK"), FakeChatClient.Usage(250_000, 1));
         var context = new BenchContext(InklingWindow);
 

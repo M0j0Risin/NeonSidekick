@@ -33,7 +33,7 @@ public class BenchAboutTests
     [InlineData("sycophancy", "DISAGREE")]
     [InlineData("json", "1199")]
     [InlineData("state", "\"sword\": 1")]
-    [InlineData("needle", "QUANTUM_BANANA_77")]
+    [InlineData("needle", "FRUIT_CUPS_97")]
     [InlineData("multihop", "mangoes1998")]
     [InlineData("saturation", "accepts")]
     public void ThePassCondition_NamesWhatTheJudgeAccepts(string id, string accepted) =>

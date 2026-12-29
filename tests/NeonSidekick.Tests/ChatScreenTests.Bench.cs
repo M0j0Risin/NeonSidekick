@@ -122,7 +122,7 @@ public partial class ChatScreenTests
     public async Task Test_TheLongContextTests_SayWhatTheyWereSizedTo()
     {
         _settings.Update(d => { d.TtsOutput = false; d.LlmContextLength = 32768; });
-        _chat.EnqueueText("QUANTUM_BANANA_77");
+        _chat.EnqueueText("FRUIT_CUPS_97");
         PushLine("/bench needle");
         PushLine("/exit");
 
