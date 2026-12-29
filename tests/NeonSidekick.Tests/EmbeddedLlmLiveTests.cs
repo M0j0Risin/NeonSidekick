@@ -477,14 +477,16 @@ public class EmbeddedLlmLiveTests
     /// <summary>
     /// Embedded VRAM only for real (2026-10-01, the user's ask), on the model the spike that day measured: Qwen3.8 27B NVFP4
     /// on a 32 GB card does not fit with 262144 tokens and every layer on the GPU, and does with the context left to fit
-    /// (137984 tokens). Runs where that model and CUDA are installed and the card is at most 32 GB; else returns.
+    /// (137984 tokens). Runs where that model, or its smaller <c>high</c> build (2026-12-29: 15.8 GB of weights beside a 24 GB cache), and CUDA are
+    /// installed and the card is at most 32 GB; else returns.
     /// </summary>
     [EmbeddedLlmFact]
     [Trait("Category", EmbeddedLlmTestModels.LoadsModelCategory)]
     public async Task VramOnly_RefusesALoadThatDoesNotFit_AndKeepsOneThatDoes()
     {
-        var model = EmbeddedModelCatalog.Find("qwen3.8-27b-nvfp4-highest")!;
         var files = new EmbeddedModels(EmbeddedLlmTestModels.EmbeddedModelsDirectory, EmbeddedLlmTestModels.LlamaDirectory, new HttpClient());
+        var highest = EmbeddedModelCatalog.Find("qwen3.8-27b-nvfp4-highest")!;
+        var model = files.State(highest).IsInstalled ? highest : EmbeddedModelCatalog.Find("qwen3.8-27b-nvfp4-high")!;
         if (!files.State(model).IsInstalled || !files.RuntimeInstalled(LlamaBackend.Cuda) || NeonSidekick.Perf.GpuMemory.DedicatedBytes() is not (> 0 and <= 34L << 30))
         {
             return;   // an embedded gate: the model, CUDA and a card it overflows
@@ -493,7 +495,7 @@ public class EmbeddedLlmLiveTests
         var host = new LlamaServerHost();
         await using var service = new EmbeddedLlmService(files, host, _ => new BackendChoice(LlamaBackend.Cuda, "test"));
 
-        var ex = await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(model, new AppSettingsData { EmbeddedVramOnly = true, EmbeddedContextSize = 262_144, EmbeddedVision = false }, null, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<EmbeddedLlmException>(() => service.StartAsync(model, new AppSettingsData { EmbeddedVramOnly = true, EmbeddedContextSize = 262_144, EmbeddedKvCache = EmbeddedKvCache.Sixteen, EmbeddedVision = false }, null, CancellationToken.None));   // 16-bit: the default's fit takes an 8-bit cache, which fits (2026-12-29)
         Assert.True(ex.VramOnlyRefused, ex.Message);
         Assert.StartsWith(EmbeddedLlmText.StartFailed("it "), ex.Message);
         Assert.Null(host.Running);

@@ -5,9 +5,9 @@
 ![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat&logo=windows&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?logo=apple&logoColor=white)
 
-Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, software development, smart home and creative projects.  
+Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, software development, smart home and creative projects.
 
-Native tools help models work efficiently. Tools are included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, download files, create documents, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images, play videos and many more. Special tools are provided to edit skills and commands with and without the model's help. Automatic reflection learns and improves skills as you work. 
+Native tools help models work efficiently. Tools are included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, download files, create documents, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images, play videos and many more. Special tools are provided to edit skills and commands with and without the model's help. Automatic reflection learns and improves skills as you work.
 
 Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add more unique options for accessibility.
 
@@ -45,10 +45,11 @@ On Windows or an Apple Silicon Mac, the app can run a model itself, privately, o
 - A starter catalog of suggested models is included, ready to download; each with tools, vision and drafter support.
 - Browse Hugging Face (`/hf`) with simple filters, see which quants fit your computer, and install more into your own catalog.
 - GPU layers, KV cache and context adjust automatically to fit your VRAM budget and quality preferences.
+- `VRAM-only` mode keeps models tightly bound to the GPU; no unexpected spills into system RAM.
+- Available reasoning levels adjust automatically per-model.
+- Sampling settings adjust automatically for thinking and non-thinking modes.
 - Selectable vision projectors and drafters.
-- Reasoning levels adujust automatically per-model.
-- Independent per-model sampling adjusts automatically for thinking and non-thinking modes.
-- Simple name aliasing for local models with extremely long or complex names.
+- Simple aliasing for local models with extremely long or complex names.
 - Support for optimized NVFP4 quants on NVIDIA Blackwell GPUs, RTX 50 series or newer (Windows only).
 
 ## Local servers
@@ -66,7 +67,7 @@ Your LLM servers in Docker containers can be managed too (Windows only).
 
 ## Frontier models
 
-Connect a frontier model as your main model, an advisor or both; an advisor gets read-only tools. Claude Code is a subscription, so you must have logged in as your account first. The other APIs simply use the key you provide and bill per message. 
+Connect a frontier model as your main model, an advisor or both; an advisor gets read-only tools. Claude Code is a subscription, so you must have logged in as your account first. The other APIs simply use the key you provide and bill per message.
 
 - Claude Code: your Claude subscription, via MCP through the CLI; the selected model works with Neon's skills and tools only.
 - Anthropic API
@@ -90,7 +91,7 @@ The file tools are restricted to the working directory by design, so they police
 - 👮 **patrol** (default): checks each command's text before it runs.
 - 🕵️ **detective**: as patrol, and watches any other programs a command starts (Windows only).
 
-**Jurisdictions:** areas the shell police may monitor for infractions when enabled, all on by default. 
+**Jurisdictions:** areas the shell police must monitor for infractions when enabled, all on by default.
 
 - 🚧 **Outside and trusted paths (required for police)**: the model can't name a path outside the working directory or the app's own files in a shell command.
 - 🤐 **Forbidden strings**: the model can't run a command holding a blocklisted string, such as a disk wipe or a force push, in any case or spacing.
@@ -118,7 +119,7 @@ The file tools are restricted to the working directory by design, so they police
 - **A 64-bit Windows 10 or 11 PC** with an Intel or AMD processor with AVX2 (from about 2015 on), or an Apple Silicon Mac (M1 and later). No .NET runtime to install.
 - **Windows Terminal:** the app is built for it. It comes with Windows 11; on Windows 10, install it from the Microsoft Store. On a Mac, [iTerm2](https://iterm2.com) works best ([why](docs/MAC.md#install-and-first-run)); Terminal.app works, with less.
 - **A language model:** an [embedded](#embedded-models) one the app runs itself, one on [your own server](#local-servers), or a [frontier model](#frontier-models).
-- **For local models, a graphics card with 16 GB of VRAM or more** (NVIDIA with driver 580 or newer, or any Vulkan card) **or an Apple Silicon Mac.** Without one they run slowly.
+- **For local models, a graphics card with 16 GB of VRAM or more** (NVIDIA with driver 580 or newer, or any Vulkan card) **or an Apple Silicon Mac.**
 
 Only for some features:
 

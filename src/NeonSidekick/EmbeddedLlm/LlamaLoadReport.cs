@@ -12,7 +12,8 @@ namespace NeonSidekick.EmbeddedLlm;
 /// <item><c>load_tensors: offloaded 66/66 layers to GPU</c>, once per model loaded (the weights, a drafter): fewer than all
 /// is layers in system RAM. Each one opens a load of its own.</item>
 /// <item><c>CUDA_Host compute buffer size = 154.77 MiB</c> and <c>CUDA_Host  output buffer size = 0.95 MiB</c>
-/// (<c>Vulkan_Host</c> on Vulkan): pinned host memory llama.cpp asks for itself, which Windows counts as the process's shared
+/// (<c>Vulkan_Host</c> on Vulkan), and <c>CUDA_Host model buffer size = 272.81 MiB</c>, the input embeddings of a load that doesn't map the file
+/// (2026-12-29, <see cref="LlamaArguments.Unmapped"/>; <c>CPU_Mapped</c>, not counted, with it mapped): pinned host memory llama.cpp asks for itself, which Windows counts as the process's shared
 /// GPU memory — the part of that reading that is not a spill. Kept per load and per buffer, the last size winning (the
 /// same day's review): the spike's logs, fit's probe passes included, print each buffer once per context, but a second
 /// reserve of the same buffer replaces it rather than adding to it, so a repeated line cannot widen the allowance and hide

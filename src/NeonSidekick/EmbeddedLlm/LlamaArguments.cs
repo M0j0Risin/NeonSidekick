@@ -89,6 +89,9 @@ public sealed record LlamaLaunch(
 /// llama.cpp's defaults.</item>
 /// <item><c>-ctk</c>/<c>-ctv</c> (2026-12-02, <i>Embedded KV cache</i>): <c>q8_0</c> or <c>q4_0</c> for a quantized cache; nothing for f16,
 /// llama.cpp's default. A quantized V cache needs flash attention, which <c>-fa auto</c> (the default, not passed) turns on where it can.</item>
+/// <item><c>--load-mode none</c> with <see cref="LlamaLaunch.VramOnly"/> on CUDA and Vulkan (2026-12-29, the user's ask: the app "munches RAM"; b13146's
+/// name for what was <c>--no-mmap</c>, which it refuses): the weights are read into the GPU without mapping the file, whose pages otherwise stay in RAM
+/// beside the copy on the GPU (<see cref="Unmapped"/>, with the measurements).</item>
 /// </list>
 /// </summary>
 public static class LlamaArguments
@@ -150,6 +153,21 @@ public static class LlamaArguments
         }
 
         return (launch.FitTargetMiB ?? 1024) + draft;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="launch"/> loads without mapping the model file (2026-12-29): VRAM only, on a GPU with memory of its own. Measured that day
+    /// on b13146, RTX 5090, the file in Windows' cache: Ornith 1.5 35B Q4_K_M on CUDA held 1.9 GB of RAM instead of 21.1 and was ready in 4.4–4.8 s instead
+    /// of 8.9–13.5, on Vulkan 0.8 instead of 20.0 and 9.2 s instead of 14.1; Qwen3.8 27B NVFP4 on CUDA 2.9 instead of 17.4 and 4.9 s instead of 11.6; the
+    /// same tokens/s and GPU memory. The input embeddings then sit in a pinned <c>CUDA_Host model</c> buffer, which is shared GPU memory, and
+    /// <see cref="LlamaLoadReport"/> counts it: the shared memory stayed 19 to 85 MiB beyond the buffers either way, so <see cref="VramSpill"/> is unmoved.
+    /// <para>Not where layers may run from RAM (VRAM only off): the mapped file's pages are memory Windows can take back, a plain buffer's aren't. Not on
+    /// Metal, where the GPU shares the computer's memory and nothing was measured.</para>
+    /// </summary>
+    public static bool Unmapped(LlamaLaunch launch)
+    {
+        ArgumentNullException.ThrowIfNull(launch);
+        return launch.VramOnly && launch.Backend is (LlamaBackend.Cuda or LlamaBackend.Vulkan);
     }
 
     /// <summary>Whether <paramref name="backend"/> takes <see cref="CudaBatch"/>: CUDA alone, the one measured.</summary>
@@ -220,6 +238,11 @@ public static class LlamaArguments
             "--top-p", Number(launch.Sampling.TopP),
             "--top-k", launch.Sampling.TopK.ToString(CultureInfo.InvariantCulture),
         ]);
+        if (Unmapped(launch))
+        {
+            args.AddRange(["--load-mode", "none"]);
+        }
+
         AddMemoryFlags(args, launch, kv, explicitFull: false);
         args.Add("-lv");
         args.Add(LoadVerbosity);

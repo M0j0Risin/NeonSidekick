@@ -836,6 +836,27 @@ public class EmbeddedLlmCoreTests
         Assert.NotEqual(Launch(), Launch() with { VramOnly = true });   // a toggle restarts the server
     }
 
+    /// <summary>
+    /// The model file isn't mapped where every layer goes on a GPU with memory of its own (2026-12-29, the user's ask: 21 GB of RAM became 2), and is
+    /// everywhere else: layers may run from RAM with VRAM only off, and a Mac's GPU shares the computer's memory. Never on the probe's line.
+    /// </summary>
+    [Theory]
+    [InlineData(LlamaBackend.Cuda, true, true)]
+    [InlineData(LlamaBackend.Vulkan, true, true)]
+    [InlineData(LlamaBackend.Metal, true, false)]
+    [InlineData(LlamaBackend.Cpu, true, false)]
+    [InlineData(LlamaBackend.Cuda, false, false)]
+    [InlineData(LlamaBackend.Vulkan, false, false)]
+    public void Arguments_TheFileIsNotMapped_WithVramOnlyOnAGpuOfItsOwn(LlamaBackend backend, bool vramOnly, bool unmapped)
+    {
+        var launch = Launch(layers: "all") with { Backend = backend, VramOnly = vramOnly };
+        var args = LlamaArguments.Build(launch, 1, "k").ToList();
+        Assert.Equal(unmapped, LlamaArguments.Unmapped(launch));
+        Assert.Equal(unmapped ? ["--load-mode", "none"] : [], args.SkipWhile(a => a != "--load-mode").Take(2));
+        Assert.DoesNotContain("--no-mmap", args);   // b13146 refuses the old name
+        Assert.DoesNotContain("--load-mode", LlamaArguments.FitProbe(launch, KvPrecision.Sixteen, 1024));
+    }
+
     /// <summary>b11258's load lines at -lv 4, as the 2026-10-01 spike logged them on an RTX 5090 (Qwen3.8 27B NVFP4, CUDA).</summary>
     private static readonly string[] CudaLoad =
     [
@@ -901,6 +922,28 @@ public class EmbeddedLlmCoreTests
         Assert.Equal(371.14, report.HostBufferMiB, 2);   // the two CUDA_Host buffers
         Assert.False(report.OutOfMemory);
         Assert.True(report.Loaded);
+    }
+
+    /// <summary>
+    /// An unmapped load's lines (2026-12-29, Ornith 1.5 35B on b13146, CUDA): its embeddings are in a pinned <c>CUDA_Host model</c> buffer, which counts,
+    /// so the shared memory measured with it (1,442 MiB) is no spill, and one past the slack still is.
+    /// </summary>
+    [Fact]
+    public void ALoadReport_CountsAnUnmappedLoadsPinnedModelBuffer()
+    {
+        var report = LlamaLoadReport.Parse(
+        [
+            "0.00.769.056 I load_tensors: loading model tensors, this can take a while... (load_mode = none)",
+            "0.00.842.653 I load_tensors: offloaded 42/42 layers to GPU",
+            "0.00.842.658 I load_tensors:        CUDA0 model buffer size = 19902.90 MiB",
+            "0.00.842.659 I load_tensors:    CUDA_Host model buffer size =   272.81 MiB",
+            "0.03.666.000 I llama_context: constructing llama_context",
+            "0.03.666.368 I llama_context:  CUDA_Host  output buffer size =     0.95 MiB",
+            "0.03.817.969 I sched_reserve:  CUDA_Host compute buffer size =  1088.09 MiB",
+        ]);
+        Assert.Equal(1361.85, report.HostBufferMiB, 2);
+        Assert.Null(VramSpill.Check(report, 1442L * 1_048_576));
+        Assert.Equal(new VramSpill(0, 42, 338), VramSpill.Check(report, 1700L * 1_048_576));
     }
 
     /// <summary>
