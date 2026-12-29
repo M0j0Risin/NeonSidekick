@@ -31,7 +31,7 @@ For developers, tools are provided for planning, building and auditing code proj
 
 - One self-contained app: it installs no services or background daemons and requires no .Net runtime.
 - Optimized for local, single-GPU workflows.
-- Purpose-built tools recover when a small local model fumbles a call.
+- Purpose-built tools recover when small local models fumble a call.
 - Flexible auto-compaction for local and frontier models alike.
 - `Profiles` and `advisors` allow local and frontier models to be freely mixed for any workflow.
 - Keys, passwords and sign-ins are saved encrypted and never put in the conversation.
@@ -47,7 +47,7 @@ On Windows or an Apple Silicon Mac, the app can run a model itself, privately, o
 - GPU layers, KV cache and context adjust automatically to fit your VRAM budget and quality preferences.
 - `VRAM-only` mode keeps models tightly bound to the GPU; no unexpected spills into system RAM.
 - Available reasoning levels adjust automatically per-model.
-- Sampling settings adjust automatically for thinking and non-thinking modes.
+- Customizable sampling settings adjust automatically for thinking and non-thinking modes.
 - Selectable vision projectors and drafters.
 - Simple aliasing for local models with extremely long or complex names.
 - Support for optimized NVFP4 quants on NVIDIA Blackwell GPUs, RTX 50 series or newer (Windows only).
