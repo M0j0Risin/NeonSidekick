@@ -124,7 +124,7 @@ public sealed class PdfConverter
         bool named = to.Length > 0 && !to.EndsWith('/') && !to.EndsWith('\\') &&!_files.IsExistingDirectory(to);
         // The user's own /pdf with overwrite still replaces its default file: the rule is the model's (it named no file to replace).
         bool overwrite = (named || request.ByUser) && request.Overwrite;
-        if (!named && !overwrite && _files.Resolve(target, forWrite: false, out string wanted) == FileOutcome.Ok)
+        if (!named && !overwrite && _files.ResolveAsWritten(target, out string wanted) == FileOutcome.Ok)
         {
             target = _files.Relative(WorkingDirectory.FirstFree(wanted));
         }

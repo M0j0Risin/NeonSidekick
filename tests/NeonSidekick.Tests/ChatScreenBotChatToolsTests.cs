@@ -41,6 +41,9 @@ public partial class ChatScreenTests
         Assert.Equal([GetCurrentTimeTool.ToolName, "web_search"], ToolNames(_chat.Options[1]).Order(StringComparer.Ordinal));
         Assert.Contains(Assistant.WebRule, SystemText(_chat.Requests[1]));
         Assert.Contains("in a group chat with ada and the user", SystemText(_chat.Requests[1]));
+        // What the mention signs mean is the main chat's alone (2026-12-29).
+        Assert.Contains("In the user's message, @path", SystemText(_chat.Requests[0]));
+        Assert.DoesNotContain("In the user's message, ", SystemText(_chat.Requests[1]));
     }
 
     /// <summary>

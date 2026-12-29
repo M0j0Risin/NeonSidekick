@@ -509,7 +509,7 @@ public sealed class AppSettingsData
     /// <summary>
     /// The toolbar's order (2026-10-12, the user's ask: the home bar picker's move keys on the <c>Show toolbar</c> checklist):
     /// every id of <see cref="App.ToolbarItems.Names"/>, checked or not, in the order the strip draws them (the path always last until
-    /// 2026-10-13; each side's order since, <see cref="ToolbarRight"/>) (<see cref="App.ToolbarItems.Order"/>). Null (the default) is <see cref="App.ToolbarItems.DefaultOrder"/> (the neon profile's order with its dividers since 2026-11-23, again since 2026-12-13), which the
+    /// 2026-10-13; each side's order since, <see cref="ToolbarRight"/>) (<see cref="App.ToolbarItems.Order"/>). Null (the default) is <see cref="App.ToolbarItems.DefaultOrder"/> (the neon profile's order with its dividers since 2026-11-23, again since 2026-12-13 and 2026-12-29), which the
     /// checklist's <c>⊡ default</c> puts back with the checks; an id it leaves out goes in after the one before it there. Apart
     /// from <see cref="ToolbarItems"/>, so <c>/toolbar</c> and the checks never touch it. No settings row of its own, no variable.
     /// </summary>
@@ -2498,14 +2498,14 @@ public sealed class AppSettingsData
     public List<string>? SqlConnectionsOffered { get; set; }
 
     /// <summary>
-    /// Whether <c>%</c> and part of a name on the chat line lists the SQL connections of <c>sql.json</c> (later on
-    /// 2026-09-23, the user's ask: "similar to the @-, #- and $-mention … to recall configured SQL database connection
-    /// names"), as <c>$</c> lists the tools: each name with its server, database and description, a pick writes
-    /// <c>%name</c> into the draft — text the model reads (and passes as <c>connection</c>), nothing seeded. Offered only
-    /// while <see cref="SqlTools"/> is on, since the names mean nothing to a turn without the tools. Off = <c>%</c> is
-    /// ordinary text. Read at each keystroke, no reconnect; <c>/settings</c> › Client › Mentions. No variable.
+    /// Whether <c>%</c> and part of a name on the chat line lists the offered databases (2026-12-29, the user's ask: "consolidate them all down into one
+    /// setting"), of every type whose tools are on: the connections of <c>sql.json</c>, <c>oracle.json</c>, <c>mysql.json</c> and <c>postgres.json</c>, the
+    /// databases of <c>sqlite.json</c> and <c>duckdb.json</c>, each with its server, database and description. A pick writes <c>%name</c> into the
+    /// draft — text the model reads (and passes as <c>connection</c>), nothing seeded. Which are listed is each type's <i>Offered</i> list. Off = <c>%</c> is
+    /// ordinary text. Read at each keystroke, no reconnect; <c>/settings</c> › Client › Mentions. No variable. One switch a type
+    /// (<c>SqlPercentMention</c> …, from 2026-09-23) until then; the old keys are skipped on load.
     /// </summary>
-    public bool SqlPercentMention { get; set; } = true;
+    public bool DatabasePercentMention { get; set; } = true;
 
     /// <summary>
     /// The most rows one <c>sql_query</c> returns (2026-09-23): <see cref="MinSqlQueryMaxRows"/> to
@@ -2578,14 +2578,6 @@ public sealed class AppSettingsData
     public List<string>? OracleConnectionsOffered { get; set; }
 
     /// <summary>
-    /// Whether <c>%</c> and part of a name on the chat line lists the Oracle connections too (2026-09-30), beside the SQL
-    /// ones <see cref="SqlPercentMention"/> lists, each marked <c>Oracle ·</c>; a pick writes <c>%name</c> into the draft.
-    /// Offered only while <see cref="OracleTools"/> is on. Read at each keystroke, no reconnect; <c>/settings</c> ›
-    /// Client › Mentions. No variable.
-    /// </summary>
-    public bool OraclePercentMention { get; set; } = true;
-
-    /// <summary>
     /// The most rows one <c>oracle_query</c> returns (2026-09-30): <see cref="MinSqlQueryMaxRows"/> to
     /// <see cref="MaxSqlQueryMaxRows"/>, the SQL tools' range (1000 until 2026-10-01); the argument <c>max_rows</c> overrides it
     /// up to the same cap. Past it the header says more exist and the cursor is closed (the rest is never fetched).
@@ -2622,9 +2614,6 @@ public sealed class AppSettingsData
 
     /// <summary>Which connections of <c>mysql.json</c> this profile offers the model (2026-09-30), <see cref="OracleConnectionsOffered"/>'s twin: exactly those names; null or empty offers none (2026-10-01; null was all until then). No variable.</summary>
     public List<string>? MySqlConnectionsOffered { get; set; }
-
-    /// <summary>Whether <c>%</c> and part of a name lists the MySQL connections too (2026-09-30), each marked <c>MySQL ·</c>; offered only while <see cref="MySqlTools"/> is on. No variable.</summary>
-    public bool MySqlPercentMention { get; set; } = true;
 
     /// <summary>The most rows one <c>mysql_query</c> returns (2026-09-30): the SQL tools' range; <c>max_rows</c> overrides it up to the same cap.</summary>
     public int MySqlQueryMaxRows { get; set; } = DefaultSqlQueryMaxRows;
@@ -2667,9 +2656,6 @@ public sealed class AppSettingsData
     /// </summary>
     public bool SqliteSandboxFiles { get; set; } = true;
 
-    /// <summary>Whether <c>%</c> and part of a name lists the <c>sqlite.json</c> databases on the input line too; on by default.</summary>
-    public bool SqlitePercentMention { get; set; } = true;
-
     /// <summary>The rows a <c>sqlite_query</c> without <c>max_rows</c> returns: <see cref="MinSqlQueryMaxRows"/>–<see cref="MaxSqlQueryMaxRows"/>.</summary>
     public int SqliteQueryMaxRows { get; set; } = DefaultSqlQueryMaxRows;
 
@@ -2707,9 +2693,6 @@ public sealed class AppSettingsData
     /// </summary>
     public bool DuckDbSandboxFiles { get; set; } = true;
 
-    /// <summary>Whether <c>%</c> and part of a name lists the <c>duckdb.json</c> databases on the input line too; on by default.</summary>
-    public bool DuckDbPercentMention { get; set; } = true;
-
     /// <summary>The rows a <c>duckdb_query</c> without <c>max_rows</c> returns: <see cref="MinSqlQueryMaxRows"/>–<see cref="MaxSqlQueryMaxRows"/>.</summary>
     public int DuckDbQueryMaxRows { get; set; } = DefaultSqlQueryMaxRows;
 
@@ -2740,9 +2723,6 @@ public sealed class AppSettingsData
 
     /// <summary>The connections of <c>postgres.json</c> this profile offers; null or empty offers none, as for <see cref="MySqlConnectionsOffered"/>.</summary>
     public List<string>? PostgresConnectionsOffered { get; set; }
-
-    /// <summary>Whether <c>%</c> and part of a name lists the PostgreSQL connections on the input line too; on by default.</summary>
-    public bool PostgresPercentMention { get; set; } = true;
 
     /// <summary>The rows a <c>postgres_query</c> without <c>max_rows</c> returns: <see cref="MinSqlQueryMaxRows"/>–<see cref="MaxSqlQueryMaxRows"/>.</summary>
     public int PostgresQueryMaxRows { get; set; } = DefaultSqlQueryMaxRows;
@@ -2775,12 +2755,12 @@ public sealed class AppSettingsData
     public List<string>? UncSharesOffered { get; set; }
 
     /// <summary>
-    /// Whether <c>*</c> and part of a name lists the UNC shares on the input line; offered only while <see cref="UncTools"/> is on.
-    /// No variable. 2026-09-30 as <c>UncPercentMention</c>, the shares marked <c>UNC ·</c> in the database connections' <c>%</c> list;
-    /// 2026-10-01 their own <c>*</c> (the user's call: "I'm fine with sharing the %-mention for the database tools"), renamed, so
-    /// a saved value of the old name falls back to on.
+    /// Whether <c>^</c> and part of a name lists the UNC shares on the input line; offered only while <see cref="UncTools"/> is on.
+    /// No variable. 2026-09-30 as <c>UncPercentMention</c>, in the database connections' <c>%</c> list; their own <c>*</c> from 2026-10-01
+    /// (<c>UncStarMention</c>); <c>^</c> since 2026-12-29 (the user's ask: <c>^</c> back, for the shares). Renamed each time, so a saved value of an
+    /// old name is skipped and falls back to on.
     /// </summary>
-    public bool UncStarMention { get; set; } = true;
+    public bool UncCaretMention { get; set; } = true;
 
     // ─── Docker ─────────────────────────────────────────────────────────────────
     // The Docker tools and /docker (2026-10-02, the user's ask: control Docker Desktop from the app; the user's call: the
@@ -3034,15 +3014,16 @@ public sealed class AppSettingsData
     public List<string>? ComfyWorkflowsOffered { get; set; }
 
     /// <summary>
-    /// Whether <c>^</c> and part of a name on the chat line lists the ComfyUI workflows (later still on 2026-09-24, the
+    /// Whether <c>*</c> and part of a name on the chat line lists the ComfyUI workflows (<c>^</c>, as <c>ComfyCaretMention</c>, until
+    /// 2026-12-29, the user's ask; a saved value of the old name is skipped and falls back to on). Later still on 2026-09-24, the
     /// user's ask: "similar to the @-mention or $-mention … autocomplete comfyui workflow names to mention in chat to
-    /// prompt the model which workflow to use"), as <c>%</c> lists the SQL connections: each name with its family,
-    /// shape and size, a pick writes <c>^name</c> into the draft — text the model reads (and passes as <c>workflow</c>),
+    /// prompt the model which workflow to use": as <c>%</c> lists the SQL connections: each name with its family,
+    /// shape and size, a pick writes <c>*name</c> into the draft — text the model reads (and passes as <c>workflow</c>),
     /// nothing seeded. Only the offered ones (<see cref="ComfyWorkflowsOffered"/>) and only while the image tools are
-    /// offered at all, since a hidden workflow is one the model cannot run. Off = <c>^</c> is ordinary text. Read at each
+    /// offered at all, since a hidden workflow is one the model cannot run. Off = <c>*</c> is ordinary text. Read at each
     /// keystroke, no reconnect; <c>/settings</c> › Client › Mentions. No variable.
     /// </summary>
-    public bool ComfyCaretMention { get; set; } = true;
+    public bool ComfyStarMention { get; set; } = true;
 
     /// <summary>
     /// Seconds one generation may take, queue wait included, before the tool gives up waiting (2026-09-24; the job

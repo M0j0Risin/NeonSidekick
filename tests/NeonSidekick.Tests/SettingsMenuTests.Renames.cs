@@ -25,7 +25,7 @@ public partial class SettingsMenuTests
     [InlineData(SettingsField.FileBrowserMode, "Hidden files", "File › Hidden files")]
     [InlineData(SettingsField.DiffMaxLines, "Edit diff max lines", "Interface › Edit diff max lines")]
     [InlineData(SettingsField.FileAtMention, "@ files", "Mentions › @ files")]   // 2026-12-28, the Mentions tab
-    [InlineData(SettingsField.SqlPercentMention, "% SQL", "Mentions › % SQL")]
+    [InlineData(SettingsField.DatabasePercentMention, "% databases", "Mentions › % databases")]
     [InlineData(SettingsField.GitLibDiffMaxLines, "Diff max lines", "Git › Diff max lines")]
     [InlineData(SettingsField.HuggingFaceApiKey, "Access token", "HuggingFace › Access token")]
     [InlineData(SettingsField.LlmUrl, "Server", "Model › Server")]

@@ -80,7 +80,7 @@ internal sealed partial class SettingsMenu
 
     /// <summary>
     /// <paramref name="footer"/> with why a mention's list is empty (<see cref="MentionNote"/>), for the Mentions tab's rows (2026-12-28): on the
-    /// family's own tab the switch was right above, here it isn't. The workflows are read from disk for <c>^</c> alone, as its count on <c>/tools</c> is.
+    /// family's own tab the switch was right above, here it isn't. The workflows are read from disk for <c>*</c> alone, as its count on <c>/tools</c> is.
     /// </summary>
     private MenuFooter WithMentionNote(SettingsField field, AppSettingsData saved, MenuFooter footer)
     {
@@ -105,23 +105,17 @@ internal sealed partial class SettingsMenu
         }
 
         static string Off(SettingsField source, string what) => QualifiedName(source) + " is off, so " + what + ".";
-        const string connections = "% lists none of its connections";
-        const string databases = "% lists none of its databases";
         return field switch
         {
             SettingsField.SkillHashMention when !effective.AgentSkills => Off(SettingsField.AgentSkills, "# lists nothing"),
             SettingsField.SkillHashMention when !effective.LlmOfferTools => Off(SettingsField.LlmOfferTools, "# lists nothing"),
             SettingsField.ToolsDollarMention when !effective.LlmOfferTools => Off(SettingsField.LlmOfferTools, "$ lists nothing"),
-            SettingsField.UncStarMention when !effective.UncTools => Off(SettingsField.UncTools, "* lists nothing"),
-            SettingsField.ComfyCaretMention when !effective.ComfyTools => Off(SettingsField.ComfyTools, "^ lists nothing"),
-            SettingsField.ComfyCaretMention when ComfyStudio.ServerOf(effective) is null => QualifiedName(SettingsField.ComfyUrl) + " isn't set, so ^ lists nothing.",
-            SettingsField.ComfyCaretMention when !workflowOffered() => "No ComfyUI workflow is offered, so ^ lists nothing.",
-            SettingsField.SqlPercentMention when !effective.SqlTools => Off(SettingsField.SqlTools, connections),
-            SettingsField.MySqlPercentMention when !effective.MySqlTools => Off(SettingsField.MySqlTools, connections),
-            SettingsField.PostgresPercentMention when !effective.PostgresTools => Off(SettingsField.PostgresTools, connections),
-            SettingsField.OraclePercentMention when !effective.OracleTools => Off(SettingsField.OracleTools, connections),
-            SettingsField.SqlitePercentMention when !effective.SqliteTools => Off(SettingsField.SqliteTools, databases),
-            SettingsField.DuckDbPercentMention when !effective.DuckDbTools => Off(SettingsField.DuckDbTools, databases),
+            SettingsField.DatabasePercentMention when !(effective.SqlTools || effective.OracleTools || effective.MySqlTools || effective.SqliteTools || effective.DuckDbTools || effective.PostgresTools)
+                => "Every database's tools are off, so % lists nothing.",   // one row for the six since 2026-12-29
+            SettingsField.UncCaretMention when !effective.UncTools => Off(SettingsField.UncTools, "^ lists nothing"),
+            SettingsField.ComfyStarMention when !effective.ComfyTools => Off(SettingsField.ComfyTools, "* lists nothing"),
+            SettingsField.ComfyStarMention when ComfyStudio.ServerOf(effective) is null => QualifiedName(SettingsField.ComfyUrl) + " isn't set, so * lists nothing.",
+            SettingsField.ComfyStarMention when !workflowOffered() => "No ComfyUI workflow is offered, so * lists nothing.",
             _ => null,
         };
     }

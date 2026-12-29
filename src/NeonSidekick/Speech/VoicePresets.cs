@@ -10,7 +10,7 @@ public sealed record VoicePreset(string Name, string Voice, string Voice2, int M
 
 /// <summary>
 /// The TTS voice presets (2026-09-27, the user's ask): named blends of <c>TTS voice</c>, <c>TTS voice 2</c>,
-/// <c>TTS voice mix</c> and <c>TTS speed</c>, picked on the TTS tab's <c>TTS voice preset</c> row, which writes
+/// <c>TTS voice mix</c> and <c>TTS speed</c>, picked on the Voice tab's <c>TTS voice preset</c> row, which writes
 /// all four in one save. Nothing about the preset is persisted — the row shows the preset whose four values
 /// match the saved ones (<see cref="Match"/>), or <c>(custom)</c>, so a hand edit of any of the four can never
 /// leave a stale name behind (the user's call).

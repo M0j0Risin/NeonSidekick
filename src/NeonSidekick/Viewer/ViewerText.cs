@@ -16,7 +16,7 @@ public static class ViewerText
     /// U+FE0F so Windows Terminal draws it as the two-cell emoji <c>TextCells</c> counts. Pinned.</summary>
     public const string StripButton = "🎞️";
 
-    /// <summary>The <c>/comfy</c> argument that opens the window, as the toolbar's 🎞️ does. Pinned.</summary>
+    /// <summary>The <c>/comfy</c> argument that opens the window, as Ctrl+Alt+U does. Pinned.</summary>
     public const string ViewWord = "view";
 
     /// <summary>The argument-list note for <see cref="ViewWord"/>. Pinned.</summary>

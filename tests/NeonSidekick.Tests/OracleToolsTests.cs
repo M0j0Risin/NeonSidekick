@@ -205,7 +205,7 @@ public sealed class OracleToolsTests
         Assert.Equal(["free", "ledger"], items.Select(i => i.Text));
         Assert.Equal(["Oracle · localhost:1521/FREEPDB1 / HR — the container", "Oracle · db:1521/LEDGER / RO"], items.Select(i => i.Note));   // the account's own schema when none is named (2026-10-09)
         Assert.Empty(ChatScreen.OracleChoices(OracleCatalog.Empty));
-        Assert.True(new AppSettingsData().OraclePercentMention);
+        Assert.True(new AppSettingsData().DatabasePercentMention);
         Assert.False(new AppSettingsData().OracleTools);   // off by default, as SQL tools is
     }
 

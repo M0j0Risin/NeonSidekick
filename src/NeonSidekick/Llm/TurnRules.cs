@@ -7,7 +7,7 @@ namespace NeonSidekick.Llm;
 /// <c>Assistant.DefaultRules</c> takes, worked out once from the tools a turn offers (<c>ChatScreen.ComposeTurnTools</c>) so the main chat and a bot read
 /// them the same way. Memory, skills, the project notes and plan mode's directive are not here: each prompt decides those itself.
 /// <paramref name="DatabasesPoliced"/> (2026-12-04, the police's jurisdiction) keeps the database rules' shell clause, and
-/// <paramref name="ObsidianReadme"/> (2026-12-18) sends the model to the vault's README; last, so the positional shapes still read the same.
+/// <paramref name="ObsidianReadme"/> (2026-12-18) sends the model to the vault's README, and <paramref name="Mentions"/> (2026-12-29) explains the mention signs; last, so the positional shapes still read the same.
 /// </summary>
 public sealed record TurnRules(
     bool Web = false,
@@ -47,9 +47,10 @@ public sealed record TurnRules(
     bool DuckDb = false,
     bool DuckDbWrite = false,
     bool DatabasesPoliced = true,
-    bool ObsidianReadme = false)
+    bool ObsidianReadme = false,
+    MentionSigns Mentions = MentionSigns.None)
 {
     /// <summary>The default operating rules for <paramref name="markdown"/>: <c>Assistant.DefaultRules</c> with these flags and tools on. Pure.</summary>
     public string DefaultRules(bool markdown) =>
-        Assistant.DefaultRules(markdown, tools: true, Files, Web, Ask, Sessions, Download, Delete, Mcp, Timers, Git, Shell, Police, Obsidian, ObsidianDelete, Sql, Native, HomeAssistant, Oracle, MySql, Unc, UncFetch, UncWrite, Docker, DockerWrite, Help, Sqlite, Postgres, Sqlite && SqliteWrite, ServerWrites, Images, Advisors, Shopping, EventLog, Admin, clock: Clock, duckDb: DuckDb, duckDbWrite: DuckDb && DuckDbWrite, databasesPoliced: DatabasesPoliced, obsidianReadme: ObsidianReadme);
+        Assistant.DefaultRules(markdown, tools: true, Files, Web, Ask, Sessions, Download, Delete, Mcp, Timers, Git, Shell, Police, Obsidian, ObsidianDelete, Sql, Native, HomeAssistant, Oracle, MySql, Unc, UncFetch, UncWrite, Docker, DockerWrite, Help, Sqlite, Postgres, Sqlite && SqliteWrite, ServerWrites, Images, Advisors, Shopping, EventLog, Admin, clock: Clock, duckDb: DuckDb, duckDbWrite: DuckDb && DuckDbWrite, databasesPoliced: DatabasesPoliced, obsidianReadme: ObsidianReadme, mentions: Mentions);
 }

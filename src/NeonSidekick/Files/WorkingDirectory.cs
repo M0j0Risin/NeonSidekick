@@ -1262,7 +1262,39 @@ public sealed class WorkingDirectory
     /// or symlink under the root whose target lies outside it (<see cref="LinkEscape"/>) is <see cref="FileOutcome.OutsideRoot"/>,
     /// so <c>link\x</c> with <c>link → C:\</c> is refused as <c>C:\x</c> would be; until that day the spelling alone decided.
     /// </summary>
-    public FileOutcome Resolve(string relative, bool forWrite, out string full) => Resolve(relative, forWrite, linkItself: false, out full);
+    /// <remarks>
+    /// Since 2026-12-29 a read of a path passed as the user's mention of it (<c>@notes.txt</c>, <c>@"my notes.txt"</c>) that isn't there finds it
+    /// without the sign, through the same checks; an <c>@types</c> folder that exists wins. A write or a delete keeps the path as written, and so does
+    /// what is asked on a write's behalf (<see cref="ResolveAsWritten"/>).
+    /// </remarks>
+    public FileOutcome Resolve(string relative, bool forWrite, out string full)
+    {
+        var outcome = Resolve(relative, forWrite, linkItself: false, out full);
+        if (forWrite || outcome == FileOutcome.RootGone || (outcome == FileOutcome.Ok && Path.Exists(full))
+            || Llm.MentionName.Without(relative, '@') is not { } mentioned)
+        {
+            return outcome;
+        }
+
+        if (mentioned.Length > 2 && mentioned[0] == '"' && mentioned[^1] == '"')
+        {
+            mentioned = mentioned[1..^1];
+        }
+
+        if (Resolve(mentioned, forWrite: false, linkItself: false, out string bare) != FileOutcome.Ok || !Path.Exists(bare))
+        {
+            return outcome;
+        }
+
+        full = bare;
+        return FileOutcome.Ok;
+    }
+
+    /// <summary>
+    /// <see cref="Resolve(string, bool, out string)"/> for a read that settles where a write goes (2026-12-29): the path exactly as written, so a
+    /// download to <c>@docs</c> never lands in <c>docs</c>.
+    /// </summary>
+    public FileOutcome ResolveAsWritten(string relative, out string full) => Resolve(relative, forWrite: false, linkItself: false, out full);
 
     /// <summary>
     /// <see cref="Resolve(string, bool, out string)"/>, with <paramref name="linkItself"/> for a caller that acts on the last
@@ -2597,7 +2629,7 @@ public sealed class WorkingDirectory
     /// </summary>
     public bool WasSeen(string relative)
     {
-        if (s_seenOff.Value || Resolve(relative, forWrite: false, out string full) != FileOutcome.Ok)
+        if (s_seenOff.Value || ResolveAsWritten(relative, out string full) != FileOutcome.Ok)
         {
             return false;
         }
@@ -3213,7 +3245,7 @@ public sealed class WorkingDirectory
     /// </summary>
     public bool IsExistingDirectory(string relative)
     {
-        if (Resolve(relative, forWrite: false, out string full) != FileOutcome.Ok)
+        if (ResolveAsWritten(relative, out string full) != FileOutcome.Ok)
         {
             return false;
         }

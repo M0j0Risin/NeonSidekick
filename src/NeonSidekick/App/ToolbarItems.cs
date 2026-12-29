@@ -31,7 +31,8 @@ namespace NeonSidekick.App;
 /// <see cref="RightDefaults"/> the path and the model's name, the row as it was), each side in the order's own order. 🎭 System prompt retired on
 /// 2026-11-07 (the user's ask: <c>/sys</c>' pane folded into <c>/usage</c>, 📊): a saved <c>sys</c> is an unknown word, dropped as <c>perf</c> and
 /// <c>liveview</c> are, so a profile that had 🎭 simply loses it. 🎹 MIDI after 💬 on 2026-11-12 (the user's ask, off by default): <c>/midi</c>'s
-/// pane, on the off slab while <c>MIDI input</c> is off.
+/// pane, on the off slab while <c>MIDI input</c> is off. 🎞️ the Comfy viewer and 🪟 the Comfy thumb viewer left on 2026-12-29 (the user's ask,
+/// "for now"): <c>/comfy view</c>, <c>/comfy thumbs</c> and Ctrl+Alt+U still open them; a saved <c>comfyview</c> or <c>comfythumbs</c> is dropped as <c>perf</c> is.
 /// </summary>
 public static class ToolbarItems
 {
@@ -84,10 +85,8 @@ public static class ToolbarItems
     // The windows (2026-10-03, the user's ask): each opens or closes its window as its Ctrl+Alt chord does.
     public const string Log = "log";
     public const string Process = "process";         // 2026-10-05, the user's ask: ⚡, /process's list (a pane)
-    public const string ComfyView = "comfyview";
-    public const string ComfyThumbs = "comfythumbs"; // 2026-10-04, the user's ask: 🪟, /comfy thumbs
-    public const string Favorites = "favorites";     // 2026-11-29, the user's ask and pick: 💖, /favorites (a pane; after 🪟, off by default)
-    public const string YouTube = "youtube";         // 2026-10-08, the user's ask: 📺, /youtube list (a pane; after 🪟 later that day)
+    public const string Favorites = "favorites";     // 2026-11-29, the user's ask and pick: 💖, /favorites (a pane; after ⚡, off by default)
+    public const string YouTube = "youtube";         // 2026-10-08, the user's ask: 📺, /youtube list (a pane)
     public const string BrowserLinks = "browserlinks";   // later on 2026-10-13, the user's ask: ⭐, /browser links (a pane), after 📺, off by default
     public const string Prompts = "prompts";             // 2026-10-13, the user's ask: 📣, /prompts (a pane), after ⭐, off by default; after 💾 and checked by default since 2026-10-14 (the user's ask)
     public const string ShoppingList = "shoppinglist"; // 2026-10-11, the user's ask: 🛒, /shopping's list (a pane), after 📺; the Shopping tools switch (id shopping, after Print) until later that day
@@ -107,17 +106,18 @@ public static class ToolbarItems
     /// Memory (2026-10-13, the user's ask); Saved links after YouTube (later that day, the user's ask); Saved prompts after Saved links (later still), after Memory
     /// since 2026-10-14 (the user's ask); the Web UI after Themes (later that day, the user's ask); MIDI after Sessions (2026-11-12, the user's ask);
     /// Favorites after the Comfy thumb viewer (2026-11-29, the user's ask); the KV cache before the model's name (2026-12-05, the user's ask); Hugging
-    /// Face last (later on 2026-12-05, the user's ask: "at the end of the list for now"); 📥 Downloads after it (2026-12-08, the user's ask). Pinned.
+    /// Face last (later on 2026-12-05, the user's ask: "at the end of the list for now"); 📥 Downloads after it (2026-12-08, the user's ask); the two
+    /// Comfy viewers gone (2026-12-29, the user's ask). Pinned.
     /// </summary>
     public static readonly string[] Names =
     [
         Settings, Profile, Themes, WebUi, Tools, Mcp, Skills, Commands, Sessions, Midi, Usage, Memory, Prompts, Queue, Ask, CmdList, Police, Isolation, IsolationNetwork,
         Files, Image, Web, Advisors, Docker, EventLog, Network, Services, Tasks, Directory, Obsidian, Sql, Oracle, MySql, Sqlite, DuckDb, Postgres, Unc, Ha, Comfy, Camera, Print,
-        Log, Process, ComfyView, ComfyThumbs, Favorites, YouTube, BrowserLinks, ShoppingList, HuggingFace, Downloads, Path, Kv, Model,
+        Log, Process, Favorites, YouTube, BrowserLinks, ShoppingList, HuggingFace, Downloads, Path, Kv, Model,
     ];
 
     /// <summary>
-    /// What a profile that never chose shows: since 2026-12-13 (the user's ask) the neon profile's checklist again, 20 of 54: Ask, UNC and HuggingFace
+    /// What a profile that never chose shows: since 2026-12-13 (the user's ask) the neon profile's checklist again, 20 of 52 (of 54 until 2026-12-29): Ask, UNC and HuggingFace
     /// in, Themes, Sessions and Queue out; existing profiles keep what they saved. From 2026-11-23 (the user's ask) to 2026-12-13 the neon profile's checklist then, <c>⚙️ 🪪 🧮 📱 🛠️ 🎓 🪄 💬 📊 💾 📣 ⏳
     /// 🔒 👮 🐚 📁 🌐 🦉</c> and the path (Profile, Themes, Sessions and Advisors joined; Ask and Image left). Before it (2026-10-05, the user's pick): Settings, the Web UI (2026-10-17, the user's ask; drawn after Web,
     /// <see cref="DefaultOrder"/>), Tools, Skills, Commands, Usage (2026-11-07, the user's ask, with Ask), Memory, Saved prompts (2026-10-14, the user's ask),
@@ -178,8 +178,6 @@ public static class ToolbarItems
         Print => ChatScreen.PrintToolGlyph,
         Log => ChatScreen.LogToolGlyph,
         Process => ChatScreen.ProcessToolGlyph,
-        ComfyView => ChatScreen.ComfyViewToolGlyph,
-        ComfyThumbs => ChatScreen.ComfyThumbsToolGlyph,
         Favorites => ChatScreen.FavoritesToolGlyph,
         YouTube => ChatScreen.YouTubeToolGlyph,
         HuggingFace => ChatScreen.HuggingFaceToolGlyph,
@@ -236,8 +234,6 @@ public static class ToolbarItems
         Print => "Print",
         Log => "Log",
         Process => "Process",
-        ComfyView => "Comfy viewer",
-        ComfyThumbs => "Comfy thumb viewer",
         Favorites => "Favorites",
         YouTube => "YouTube",
         HuggingFace => "HuggingFace",
@@ -276,8 +272,6 @@ public static class ToolbarItems
         IsolationNetwork => Shell.ShellText.IsolationNetworkLandingLine,   // 2026-12-09 (Item #13): its row, as /shell isolation network lands
         Log => ChatScreen.LogToolLine,
         Process => Viewer.ProcessWindowText.Word,
-        ComfyView => ChatScreen.ComfyViewToolLine,
-        ComfyThumbs => ChatScreen.ComfyThumbsToolLine,
         Favorites => ChatScreen.FavoritesToolLine,
         YouTube => ChatScreen.YouTubeToolLine,
         HuggingFace => ChatScreen.HuggingFaceToolLine,
@@ -372,13 +366,15 @@ public static class ToolbarItems
     }
 
     /// <summary>
-    /// The default order since 2026-12-13 (the user's ask): the neon profile's again, eight groups, the seven dividers numbered from the left (neon's own
-    /// numbers differ, so neon is untouched): Settings, Tools and Usage; Saved prompts, Commands and Skills; Profile, Advisors and Ask; Web, Files and UNC;
-    /// Memory, the Web UI and HuggingFace; the links, favorites and YouTube; ComfyUI, Image and the camera; then every other item, the shell switches and the
-    /// path at the end, so a new profile draws <c>⚙️ 🛠️ 📊 │ … │ 💾 📱 🤗 │ 🔒 👮 🫧 🧱</c> and the path. A divider whose neighbours are hidden is not drawn, so a
-    /// new profile shows five (<see cref="ItemOrder.ShownDividers"/>). Pinned.
+    /// The default order since 2026-12-29 (the user's ask): the neon profile's again, seven groups, six dividers numbered from the left: Settings, Tools and
+    /// Usage; Saved prompts, Commands and Skills; Profile, Advisors and Ask; Web, Files and UNC; Memory, the Web UI and HuggingFace; the shell switches; then
+    /// every item left out of <see cref="Defaults"/>, the path, the KV cache and the model's name at the end. A new profile draws
+    /// <c>⚙️ 🛠️ 📊 │ 📣 🪄 🎓 │ 🪪 🦉 🙋 │ 🌐 📁 🔗 │ 💾 📱 🤗 │ 🚫 👮 🦋 🧱</c> (Shell policy and Isolation are off there) and the path, as before; an item checked
+    /// later lands to the right of the shell switches. A divider whose neighbours are hidden is not drawn, so it shows five (<see cref="ItemOrder.ShownDividers"/>). Pinned.
     /// </summary>
     /// <remarks>
+    /// 2026-12-13 to 2026-12-29: the neon profile's then, eight groups and seven dividers, the links, favorites and YouTube and then ComfyUI, Image and the
+    /// camera after HuggingFace, every other item after them, and the shell switches in that last group, ahead of the path.
     /// 2026-11-23 to 2026-12-13: the neon profile's then, every item in fifteen groups, the fourteen dividers numbered from the left
     /// (neon's two back to back after Advisors as one), so a new profile draws <c>⚙️ 🛠️ 💬 │ 🪪 🧮 📊 │ 💾 🎓 🦉 │ 🪄 📣 ⏳ │ 📁 🌐 📱 │ 🔒 👮 🐚</c>
     /// and the path.
@@ -396,10 +392,9 @@ public static class ToolbarItems
         [Profile, Advisors, Ask],
         [Web, Files, Unc],
         [Memory, WebUi, HuggingFace],
-        [BrowserLinks, Favorites, YouTube],
-        [Comfy, Image, Camera],
-        [Process, Log, Sessions, Queue, Mcp, Themes, ComfyView, ComfyThumbs, Midi, Print, Ha, Docker, Obsidian, Network, EventLog, Services, Tasks, Directory,
-            Sql, Oracle, MySql, Sqlite, DuckDb, Postgres, ShoppingList, Downloads, CmdList, Police, Isolation, IsolationNetwork, Path, Kv, Model],
+        [CmdList, Police, Isolation, IsolationNetwork],
+        [Favorites, Comfy, Image, Camera, BrowserLinks, YouTube, Process, Log, Sessions, Queue, Mcp, Themes, Midi, Print, Ha, Docker, Obsidian, Network, EventLog,
+            Services, Tasks, Directory, Sql, Oracle, MySql, Sqlite, DuckDb, Postgres, ShoppingList, Downloads, Path, Kv, Model],
     ]);
 
     /// <summary>The groups as one order, a divider between each two, numbered from the left (2026-11-23).</summary>

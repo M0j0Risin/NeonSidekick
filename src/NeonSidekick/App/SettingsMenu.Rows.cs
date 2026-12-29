@@ -91,13 +91,10 @@ internal sealed partial class SettingsMenu
                 (SettingsField.ConfirmFocusByChange, "Gap reviews and code audits"),   // "Gap reviews and audits" until 2026-12-12 (the user's ask)   // 2026-11-23, the user's ask: the one row both read, out of Plan mode, under a heading that says so
                 (SettingsField.RalphLoopReviewer, "Ralph loop"),   // later on 2026-10-18: the loop's seven rows, a section of their own (they would swamp Plan mode's three, four since 2026-10-21); last since 2026-12-05, the user's order (second until then)
             ],
-            [SettingsTab.Tts] =
+            [SettingsTab.Voice] =   // two tabs, TTS and STT, until 2026-12-29 (the user's ask)
             [
                 (SettingsField.TtsOutput, "Text-to-speech"),   // 2026-10-21, the user's ask; "Read aloud" until then
                 (SettingsField.TtsVoicePreview, "Voices"),
-            ],
-            [SettingsTab.Stt] =
-            [
                 (SettingsField.SttInput, "Speech-to-text"),   // 2026-10-21, the user's ask; "Listening" until then
                 (SettingsField.SttWake, "Wake word"),
                 (SettingsField.SttInterrupt, "Interruptions"),
@@ -111,8 +108,8 @@ internal sealed partial class SettingsMenu
             [SettingsTab.BotChat] =
             [
                 (SettingsField.BotChatLlmMode, "Threads and servers"),   // "Models" until 2026-12-05 (the user's ask: Advisors' heading for its rows of the same kind)
+                (SettingsField.BotChatNonTtsDelaySeconds, "Pace"),   // above Pictures since 2026-12-29 (the user's ask)
                 (SettingsField.BotChatLimitedComfyWorkflows, "Pictures"),   // Botchat ComfyUI enabled until 2026-10-27
-                (SettingsField.BotChatNonTtsDelaySeconds, "Pace"),
                 (SettingsField.BotChatLimitedTools, "Tools and skills"),
                 (SettingsField.BotChatMemory, "Memory"),
                 (SettingsField.BotChatVision, "Seeing"),
@@ -133,8 +130,7 @@ internal sealed partial class SettingsMenu
             ],
             [SettingsTab.Mentions] =   // 2026-12-28, the user's ask
             [
-                (SettingsField.FileAtMention, "Lists"),
-                (SettingsField.SqlPercentMention, "% databases"),
+                (SettingsField.FileAtMention, "Autocomplete"),   // 2026-12-29 (the user's point: "Lists" said nothing alone); "Lists", then "% databases", until then
             ],
             [SettingsTab.Advisors] =
             [
@@ -318,12 +314,18 @@ internal sealed partial class SettingsMenu
     /// A row's name on a tab titled <paramref name="tabTitle"/> (2026-10-04, the UI review: the Botchat tab said "Botchat" seventeen
     /// times): <see cref="FieldName"/> without a leading <c>&lt;tab title&gt; </c>, its first letter raised (<c>Botchat servers</c> is
     /// <c>Servers</c> there, <c>TTS output</c> is <c>Output</c>); the full name everywhere else — notices, help, the README. A
-    /// <c>/settings</c> tab uses it only when every row carries the title (<see cref="FieldsTab"/>). Pure.
+    /// <c>/settings</c> tab uses it only when every row carries the title (<see cref="FieldsTab"/>). The Voice tab's rows carry "TTS" or
+    /// "STT", its two old titles, and drop that (2026-12-29); no two of them come out the same. Pure.
     /// </summary>
     public static string RowName(SettingsField field, string tabTitle)
     {
         ArgumentNullException.ThrowIfNull(tabTitle);
         string name = FieldName(field);
+        if (string.Equals(tabTitle, VoiceTabTitle, StringComparison.Ordinal))
+        {
+            tabTitle = name.StartsWith("STT ", StringComparison.Ordinal) ? "STT" : "TTS";
+        }
+
         if (tabTitle.Length == 0 || name.Length <= tabTitle.Length + 1
             || !name.StartsWith(tabTitle + " ", StringComparison.OrdinalIgnoreCase))
         {
@@ -383,8 +385,8 @@ internal sealed partial class SettingsMenu
         SettingsField.WebUiBotCheckControl, SettingsField.WebUiProfileTheme, SettingsField.WebUiChatControls, SettingsField.WebUiVoice, SettingsField.WebUiHomeControls,
         SettingsField.WebUiShoppingControls, SettingsField.WebUiYouTubeControls,
         // /settings › Client › Mentions (2026-12-28): "# skills" alone reads as the skills themselves
-        SettingsField.FileAtMention, SettingsField.FileMentionFolderMode, SettingsField.SkillHashMention, SettingsField.ToolsDollarMention, SettingsField.ComfyCaretMention, SettingsField.UncStarMention,
-        SettingsField.SqlPercentMention, SettingsField.MySqlPercentMention, SettingsField.PostgresPercentMention, SettingsField.OraclePercentMention, SettingsField.SqlitePercentMention, SettingsField.DuckDbPercentMention,
+        SettingsField.FileAtMention, SettingsField.FileMentionFolderMode, SettingsField.SkillHashMention, SettingsField.ToolsDollarMention, SettingsField.DatabasePercentMention,
+        SettingsField.UncCaretMention, SettingsField.ComfyStarMention,
         // /settings › Local › Common (2026-12-18)
         SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingCards,
         // /settings › Frontier › Anthropic, Agents › Advisors, Plans

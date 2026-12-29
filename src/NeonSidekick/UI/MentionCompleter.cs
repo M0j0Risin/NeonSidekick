@@ -62,7 +62,7 @@ public sealed record MentionList(int Start, int End, string Query, IReadOnlyList
     /// <summary>The dim note per match (a command's summary, a skill's description); null on the path list.</summary>
     public IReadOnlyList<string>? Notes { get; init; }
 
-    /// <summary>What a pick writes ahead of the match (2026-09-17): <c>@</c> on the path list, <c>#</c> on the skill-mention list, <c>$</c> on the tool-mention list (2026-09-19), <c>%</c> on the SQL connections' (2026-09-23), <c>^</c> on the ComfyUI workflows' (2026-09-24), <c>*</c> on the UNC shares' (2026-10-01), nothing on a command or argument list.</summary>
+    /// <summary>What a pick writes ahead of the match (2026-09-17): <c>@</c> on the path list, <c>#</c> on the skill-mention list, <c>$</c> on the tool-mention list (2026-09-19), <c>%</c> on the SQL connections' (2026-09-23), <c>^</c> on the UNC shares' and <c>*</c> on the ComfyUI workflows' (the other way around until 2026-12-29), nothing on a command or argument list.</summary>
     public string Prefix { get; init; } = "";
 
     /// <summary>Whether this is a word list with notes (a command, an argument, a <c>#</c>skill), drawn by <see cref="MentionCompleter.WordRows"/>; else the path list.</summary>
@@ -107,7 +107,8 @@ public static class MentionCompleter
     /// it is a mention when it starts with <c>@</c> and the cursor sits after the <c>@</c> and
     /// no later than its end. <paramref name="query"/> is the text between the <c>@</c> and the
     /// cursor. <c>a@b.com</c> is no mention (the <c>@</c> is inside a word); a bare <c>@</c> is
-    /// one with an empty query.
+    /// one with an empty query. A quote straight after the <c>@</c> keeps the word's blanks (2026-12-29, <see cref="QuotedAt"/>), and the query
+    /// leaves the quotes out.
     /// </summary>
     public static bool TryFind(string text, int cursor, out int start, out int end, out string query) =>
         TryFind(text, cursor, '@', out start, out end, out query);
@@ -120,6 +121,13 @@ public static class MentionCompleter
     {
         ArgumentNullException.ThrowIfNull(text);
         cursor = Math.Clamp(cursor, 0, text.Length);
+        if (QuotedAt(text, cursor, out start, out end))
+        {
+            // Inside a quoted path no other sign opens its list: @"my #1 file is the files' alone.
+            bool path = trigger == '@';
+            query = path ? text[(start + 1)..cursor].Replace("\"", "", StringComparison.Ordinal) : "";
+            return path;
+        }
 
         start = cursor;
         while (start > 0 && !IsBoundary(text[start - 1]))
@@ -142,6 +150,77 @@ public static class MentionCompleter
         query = "";
         return false;
     }
+
+    /// <summary>
+    /// Whether the cursor stands in a quoted path mention (2026-12-29, the user's ask: a path with spaces is written <c>@"my notes.txt"</c>): a word
+    /// starting <c>@"</c>, its blanks its own up to the closing quote — the next one with no blank before it, so another word's opening quote is not
+    /// taken for it — and on to the word's end. Not closed yet, the word reaches the line's end for the cursor, and <paramref name="end"/> is the
+    /// end of the piece the cursor is in, so a pick never takes the text typed after it. <c>chat.js</c>' <c>wordEnd</c> is the same rule. Pure.
+    /// </summary>
+    internal static bool QuotedAt(string text, int cursor, out int start, out int end)
+    {
+        int i = 0;
+        while (i < cursor)
+        {
+            if (IsBoundary(text[i]))
+            {
+                i++;
+                continue;
+            }
+
+            start = i;
+            if (text[i] == '@' && i + 1 < text.Length && text[i + 1] == '"')
+            {
+                int close = i + 2;
+                while (close < text.Length && text[close] != '"' && !IsLineEnd(text[close]))
+                {
+                    close++;
+                }
+
+                bool closed = close < text.Length && text[close] == '"' && !char.IsWhiteSpace(text[close - 1]);
+                if (!closed)
+                {
+                    while (close < text.Length && !IsLineEnd(text[close]))
+                    {
+                        close++;
+                    }
+                }
+
+                end = closed ? WordEnd(text, close) : close;
+                if (cursor <= end)
+                {
+                    end = closed ? end : WordEnd(text, cursor);
+                    return true;
+                }
+
+                i = end;
+                continue;
+            }
+
+            i = WordEnd(text, i);
+        }
+
+        start = end = cursor;
+        return false;
+    }
+
+    private static int WordEnd(string text, int at)
+    {
+        while (at < text.Length && !IsBoundary(text[at]))
+        {
+            at++;
+        }
+
+        return at;
+    }
+
+    private static bool IsLineEnd(char c) => c is '\n' or '\r' || PasteBlocks.IsToken(c);
+
+    /// <summary>
+    /// What a pick writes (2026-12-29): the list's sign and the match, a path with a blank in quotes after its <c>@</c>
+    /// (<see cref="CompletionWord.Quoted"/>); a command's own path list, with no sign, as it is. Pure.
+    /// </summary>
+    public static string Written(string prefix, string match) => prefix + (prefix == "@" ? CompletionWord.Quoted(match) : match);
 
     /// <summary>The blank cells between a word and its note on a command or skill row.</summary>
     public const int NoteGap = 2;
@@ -391,8 +470,8 @@ public static class MentionCompleter
     private static bool IsBoundary(char c) => char.IsWhiteSpace(c) || PasteBlocks.IsToken(c);
 
     /// <summary>
-    /// The characters that start a mention: <c>@</c> a path, <c>#</c> a skill, <c>$</c> a tool, <c>%</c> a database connection, <c>^</c> a workflow,
-    /// <c>*</c> a UNC share (2026-10-01). Pinned. (<c>~</c> listed the picture favorites for a day, 2026-11-29: gone, the user's call, since it
+    /// The characters that start a mention: <c>@</c> a path, <c>#</c> a skill, <c>$</c> a tool, <c>%</c> a database connection, <c>^</c> a UNC share,
+    /// <c>*</c> a ComfyUI workflow (those two the other way around until 2026-12-29). Pinned. (<c>~</c> listed the picture favorites for a day, 2026-11-29: gone, the user's call, since it
     /// collided with "about ~20" and <c>~/</c> paths.)
     /// </summary>
     public const string Triggers = "@#$%^*";

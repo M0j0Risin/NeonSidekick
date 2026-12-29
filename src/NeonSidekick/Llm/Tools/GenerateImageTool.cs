@@ -56,7 +56,7 @@ public sealed class GenerateImageTool : AIFunction, IWrittenCallAliases
           "type": "object",
           "properties": {
             "prompt": { "type": "string", "description": "The positive prompt, in the dialect of the workflow's family — or the user's own prompt, exactly as they gave it, with verbatim true. Leave it out only for a workflow marked 'no prompt'." },
-            "workflow": { "type": "string", "description": "Which workflow to run, by name from the list; a ^name in the user's message is that workflow (pass it without the ^). May be left out when only one fits (one taking an image when image is given, one not taking an image otherwise)." },
+            "workflow": { "type": "string", "description": "Which workflow to run, by name from the list. May be left out when only one fits (one taking an image when image is given, one not taking an image otherwise)." },
             "negative": { "type": "string", "description": "The negative prompt. Left out, the workflow's default is used (none with verbatim true unless the workflow names one)." },
             "negative_extra": { "type": "string", "description": "A few tags appended to the workflow's own negative to reinforce your prompt: the opposites of what it asks, where the model tends to drift. Only for your own prompts, and only for workflows marked 'negative reinforced'." },
             "verbatim": { "type": "boolean", "description": "True when prompt (and negative) are the user's own text passed through unchanged; nothing is added to them but the workflow's LoRA trigger words, in front." },

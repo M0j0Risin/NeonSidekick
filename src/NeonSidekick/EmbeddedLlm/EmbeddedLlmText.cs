@@ -291,11 +291,10 @@ public static class EmbeddedLlmText
     }
 
     /// <summary>
-    /// The capability part of a legend (2026-12-09, Item #6): the glyphs some shown model carries, in the columns' order; <paramref name="uncensored"/>
-    /// false leaves ⛓️‍💥 out whatever is shown (<c>/server</c>, whose lit button says it, 2026-12-06); <paramref name="yours"/> (2026-12-10, the
+    /// The capability part of a legend (2026-12-09, Item #6): the glyphs some shown model carries, in the columns' order; <paramref name="yours"/> (2026-12-10, the
     /// catalog's) adds <see cref="YoursLegend"/> when a shown model is from your catalog. Null when none. Pinned.
     /// </summary>
-    public static string? CapabilityLegendOf(IEnumerable<EmbeddedModel> shown, bool uncensored = true, bool yours = false)
+    public static string? CapabilityLegendOf(IEnumerable<EmbeddedModel> shown, bool yours = false)
     {
         ArgumentNullException.ThrowIfNull(shown);
         var models = shown.ToList();
@@ -303,10 +302,16 @@ public static class EmbeddedLlmText
         if (models.Any(m => m.HasMtp)) parts.Add(DrafterGlyph + " drafter");
         if (models.Any(m => m.Vision)) parts.Add(VisionGlyph + " vision");
         if (models.Any(m => m.ToolCalls)) parts.Add(ToolsGlyph + " tools");
-        if (uncensored && models.Any(m => m.Uncensored)) parts.Add(UncensoredGlyph + " uncensored");
+        if (models.Any(m => m.Uncensored)) parts.Add(UncensoredGlyph + " uncensored");
         if (yours && models.Any(m => m.Yours)) parts.Add(YoursLegend);
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
+
+    /// <summary>
+    /// A model's context in its details line (2026-12-29): <c>context ~168k</c>, <c>context ~256k 16-bit</c>, from its row's <paramref name="cell"/>; null for
+    /// none or a dash (it won't fit). Pinned.
+    /// </summary>
+    public static string? ContextPart(string? cell) => string.IsNullOrWhiteSpace(cell) || cell == HuggingFace.HfReport.NoContext ? null : "context " + cell;
 
     /// <summary>
     /// A fit legend's lines (2026-12-09, Items #6 and #15, the user's asks): the marks, the capabilities and <paramref name="gpu"/> (<c>GPU 31.4 GiB</c>)
@@ -353,20 +358,18 @@ public static class EmbeddedLlmText
 
     /// <summary>
     /// The settings row's two buttons (three until 2026-12-10) over <paramref name="data"/> (the effective settings, or <c>/hf</c>'s compare values), the first starting a row
-    /// (<see cref="UI.MenuButton.RowStart"/>). Setting buttons show a value and are never lit, but where <paramref name="lit"/> says so (<c>/hf</c>'s
+    /// (<see cref="UI.MenuButton.RowStart"/>). <paramref name="budget"/> false leaves the VRAM budget out: <c>/server</c>'s, since 2026-12-29 (the user's ask: it
+    /// stays in the catalog and on <c>/hf</c>). Setting buttons show a value and are never lit, but where <paramref name="lit"/> says so (<c>/hf</c>'s
     /// compare values that differ from the saved ones).
     /// </summary>
-    public static IReadOnlyList<UI.MenuButton> SettingsButtons(Settings.AppSettingsData data, (bool Kv, bool Budget) lit = default)
+    public static IReadOnlyList<UI.MenuButton> SettingsButtons(Settings.AppSettingsData data, (bool Kv, bool Budget) lit = default, bool budget = true)
     {
         ArgumentNullException.ThrowIfNull(data);
-        return
-        [
-            new UI.MenuButton(KvButton(data.EmbeddedKvCache, data.EmbeddedFitContext), KvKey, lit.Kv) { RowStart = true, OnAnyPage = true },
-            new UI.MenuButton(VramBudgetButton(data.EmbeddedVramBudget), VramBudgetKey, lit.Budget) { OnAnyPage = true },
-        ];
+        var kv = new UI.MenuButton(KvButton(data.EmbeddedKvCache, data.EmbeddedFitContext), KvKey, lit.Kv) { RowStart = true, OnAnyPage = true };
+        return budget ? [kv, new UI.MenuButton(VramBudgetButton(data.EmbeddedVramBudget), VramBudgetKey, lit.Budget) { OnAnyPage = true }] : [kv];
     }
 
-    /// <summary>How many buttons <see cref="SettingsButtons"/> gives: a press under it is a setting's, one at or past it the filter's.</summary>
+    /// <summary>How many buttons <see cref="SettingsButtons"/> gives with the budget's (the catalog's): a press under it is a setting's, one at or past it the filter's.</summary>
     public const int SettingsButtonCount = 2;
 
     /// <summary>The catalog's caption when no mark is given, saying why (2026-11-16, #43). Pinned.</summary>

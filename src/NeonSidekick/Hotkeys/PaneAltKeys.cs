@@ -36,7 +36,7 @@ public static class PaneAltKeys
         ('a', "attach", Pictures),
         (SavedPromptText.AddKey, "add", "/prompts, /browser links"),
 
-        (EmbeddedLlmText.VramBudgetKey, "VRAM budget", "/server, /catalog, /hf"),
+        (EmbeddedLlmText.VramBudgetKey, "VRAM budget", "/catalog, /hf"),
         ('b', "album", Pictures),
 
         (EventLogMenu.CopyAction.Key, "copy", "/eventlog, /services, /tasks, /ad, /webui"),

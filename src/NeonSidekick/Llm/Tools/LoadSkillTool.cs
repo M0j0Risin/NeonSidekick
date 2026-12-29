@@ -108,6 +108,13 @@ public sealed class LoadSkillTool : AIFunction
         }
 
         var skill = _catalog.Find(name);
+        if (skill is null && MentionName.Without(name, '#') is { } bare)
+        {
+            // Passed with its mention sign (2026-12-29): taken off here, so a repo's skill not offered still answers in its own words below.
+            name = bare;
+            skill = _catalog.Find(name);
+        }
+
         if (skill is null || (_only is not null && !_only.Contains(skill.Name)) || !_catalog.Roots.Reads(skill.Scope))
         {
             // A repo's skill listed but not offered (2026-11-23): said in its own words, never read, never "no such skill".

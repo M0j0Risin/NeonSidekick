@@ -43,8 +43,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        bool IsFolder(string target) => _files.Resolve(target, forWrite: false, out string full) == FileOutcome.Ok && Directory.Exists(full);
-        if (OutputNames.Refusal(to, UsageText.ExportExtension, IsFolder) is { } refusal)
+        if (OutputNames.Refusal(to, UsageText.ExportExtension, _files.IsExistingDirectory) is { } refusal)
         {
             _transcript.Error(refusal);
             return;
@@ -66,7 +65,7 @@ internal sealed partial class ChatScreen
             _files.Root);
         byte[] bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(UsageExport.Markdown(facts));
 
-        bool intoFolder = OutputNames.IntoFolder(to, IsFolder);
+        bool intoFolder = OutputNames.IntoFolder(to, _files.IsExistingDirectory);
         string folder = intoFolder ? (to ?? "").Trim().TrimEnd('/', '\\') : "";
         if (intoFolder && to is not null && folder.Length == 0)
         {

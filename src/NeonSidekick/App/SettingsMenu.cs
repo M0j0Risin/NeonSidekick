@@ -351,9 +351,6 @@ public enum SettingsField
 
 
 
-    /// <summary>A toggle: whether <c>%</c> and part of a name lists the SQL connections on the chat line (<see cref="Settings.AppSettingsData.SqlPercentMention"/>). The Mentions tab since 2026-12-28 (the SQL menu's until then); no reconnect (read at each keystroke). Last in the enum, as every newcomer.</summary>
-    SqlPercentMention,
-
     /// <summary>A checklist: which connections of <c>sql.json</c> this profile offers (<see cref="Settings.AppSettingsData.SqlConnectionsOffered"/>). The SQL tab's second row (later on 2026-09-23); no reconnect (read at each call). Last in the enum, as every newcomer.</summary>
     SqlConnectionsOffered,
 
@@ -392,9 +389,6 @@ public enum SettingsField
 
     /// <summary>A toggle: whether the prompt and negative sent to ComfyUI show under a picture's line (<see cref="Settings.AppSettingsData.ComfyShowPrompts"/>). The ComfyUI tab, under reinforce negatives (later still on 2026-09-24); no reconnect.</summary>
     ComfyShowPrompts,
-
-    /// <summary>A toggle: whether <c>^</c> and part of a name lists the offered ComfyUI workflows on the chat line (<see cref="Settings.AppSettingsData.ComfyCaretMention"/>). The Mentions tab since 2026-12-28 (the ComfyUI menu's until then); no reconnect (read at each keystroke).</summary>
-    ComfyCaretMention,
 
     /// <summary>A toggle: whether the session's ComfyUI pictures stand in a strip over the input line (<see cref="Settings.AppSettingsData.ComfyPictureStrip"/>). The ComfyUI tab, under show prompts (later still on 2026-09-24); no reconnect (read at each draw).</summary>
     ComfyPictureStrip,
@@ -632,9 +626,6 @@ public enum SettingsField
 
 
 
-    /// <summary>A toggle: whether <c>%</c> and part of a name lists the Oracle connections too (<see cref="Settings.AppSettingsData.OraclePercentMention"/>). The Mentions tab since 2026-12-28; no reconnect.</summary>
-    OraclePercentMention,
-
     /// <summary>Typed: how many rows an <c>oracle_query</c> without <c>max_rows</c> returns, 1 to 100,000 (<see cref="Settings.AppSettingsData.OracleQueryMaxRows"/>). The Oracle tab (2026-09-30); no reconnect.</summary>
     OracleQueryMaxRows,
 
@@ -657,9 +648,6 @@ public enum SettingsField
 
 
 
-    /// <summary>A toggle: whether <c>%</c> and part of a name lists the MySQL connections too (<see cref="Settings.AppSettingsData.MySqlPercentMention"/>). The Mentions tab since 2026-12-28.</summary>
-    MySqlPercentMention,
-
     /// <summary>Typed: how many rows a <c>mysql_query</c> without <c>max_rows</c> returns, 1 to 100,000 (<see cref="Settings.AppSettingsData.MySqlQueryMaxRows"/>). The MySQL tab (2026-09-30).</summary>
     MySqlQueryMaxRows,
 
@@ -678,9 +666,6 @@ public enum SettingsField
     UncSharesOffered,
 
 
-
-    /// <summary>A toggle: whether <c>*</c> and part of a name lists the UNC shares (<see cref="Settings.AppSettingsData.UncStarMention"/>). The Mentions tab since 2026-12-28 (its own <c>*</c> since 2026-10-01, was <c>%</c>).</summary>
-    UncStarMention,
 
 
 
@@ -850,9 +835,6 @@ public enum SettingsField
     SqliteSandboxFiles,
 
 
-    /// <summary>A toggle: whether <c>%</c> and part of a name lists the SQLite databases too (<see cref="Settings.AppSettingsData.SqlitePercentMention"/>). The Mentions tab since 2026-12-28.</summary>
-    SqlitePercentMention,
-
     /// <summary>Typed: how many rows a <c>sqlite_query</c> without <c>max_rows</c> returns, 1 to 100,000 (<see cref="Settings.AppSettingsData.SqliteQueryMaxRows"/>). The SQLite tab (2026-10-04).</summary>
     SqliteQueryMaxRows,
 
@@ -874,9 +856,6 @@ public enum SettingsField
     PostgresConnectionsOffered,
 
 
-
-    /// <summary>A toggle: whether <c>%</c> and part of a name lists the PostgreSQL connections too (<see cref="Settings.AppSettingsData.PostgresPercentMention"/>). The Mentions tab since 2026-12-28.</summary>
-    PostgresPercentMention,
 
     /// <summary>Typed: how many rows a <c>postgres_query</c> without <c>max_rows</c> returns, 1 to 100,000 (<see cref="Settings.AppSettingsData.PostgresQueryMaxRows"/>). The PostgreSQL tab (2026-10-04).</summary>
     PostgresQueryMaxRows,
@@ -1204,9 +1183,6 @@ public enum SettingsField
     DuckDbSandboxFiles,
 
 
-    /// <summary>A toggle: whether <c>%</c> and part of a name lists the DuckDB databases too (<see cref="Settings.AppSettingsData.DuckDbPercentMention"/>).</summary>
-    DuckDbPercentMention,
-
     /// <summary>Typed: how many rows a <c>duckdb_query</c> without <c>max_rows</c> returns, 1 to 100,000 (<see cref="Settings.AppSettingsData.DuckDbQueryMaxRows"/>).</summary>
     DuckDbQueryMaxRows,
 
@@ -1494,9 +1470,22 @@ public enum SettingsField
     /// 2026-12-28, the user's ask: the one mention with no off switch). The Mentions tab's first row; no reconnect (read at each keystroke). Last in the enum, as every newcomer.
     /// </summary>
     FileAtMention,
+
+    /// <summary>
+    /// A toggle: whether <c>%</c> and part of a name lists the offered databases on the chat line, of every type whose tools are on
+    /// (<see cref="Settings.AppSettingsData.DatabasePercentMention"/>, 2026-12-29, the user's ask: a switch per type wasn't useful, six until then).
+    /// The Mentions tab; no reconnect (read at each keystroke). Last in the enum, as every newcomer.
+    /// </summary>
+    DatabasePercentMention,
+
+    /// <summary>A toggle: whether <c>^</c> and part of a name lists the offered UNC shares on the chat line (<see cref="Settings.AppSettingsData.UncCaretMention"/>, 2026-12-29, the user's ask; <c>*</c> until then). The Mentions tab.</summary>
+    UncCaretMention,
+
+    /// <summary>A toggle: whether <c>*</c> and part of a name lists the offered ComfyUI workflows on the chat line (<see cref="Settings.AppSettingsData.ComfyStarMention"/>, 2026-12-29, the user's ask; <c>^</c> until then). The Mentions tab.</summary>
+    ComfyStarMention,
 }
 
-/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Chat, Model, Sessions, Web UI, TTS, STT, Layout, Embedded, Endpoints, Docker, Common, Anthropic, OpenAI, Gemini, OpenRouter, Advisors, Plans, Botchat since 2026-12-18 — Self-hosted renamed Endpoints, Common after Docker, the user's asks; the same with Self-hosted and no Common since 2026-12-12 — Botchat the Agents group's third tab, the LLM tab renamed Model, the user's asks; the same with Botchat a root tab after Agents since 2026-12-07, the user's ask; Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the Model tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
+/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Interface, Model, Sessions, Web UI, Voice, Layout, Mentions, Embedded, Endpoints, Docker, Common, Anthropic, OpenAI, Gemini, OpenRouter, Advisors, Plans, Botchat since 2026-12-29 — TTS and STT one tab, Voice, the user's ask; Chat, Model, Sessions, Web UI, TTS, STT, Layout, Embedded, Endpoints, Docker, Common, Anthropic, OpenAI, Gemini, OpenRouter, Advisors, Plans, Botchat since 2026-12-18 — Self-hosted renamed Endpoints, Common after Docker, the user's asks; the same with Self-hosted and no Common since 2026-12-12 — Botchat the Agents group's third tab, the LLM tab renamed Model, the user's asks; the same with Botchat a root tab after Agents since 2026-12-07, the user's ask; Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the Model tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
 public enum SettingsTab
 {
     /// <summary>
@@ -1524,11 +1513,12 @@ public enum SettingsTab
     /// <summary>The Web UI's rows (2026-10-14, the user's ask: a Web UI tab under Client, after Botchat; between Sessions and Botchat since 2026-11-29, the user's ask; before TTS since Botchat left Client, 2026-12-07) in three runs since 2026-10-16 (the user's ask): Server (the switch, the port and the reach), Guardrails (commands, connection notes) and Tabs (the theme and each tab's switch).</summary>
     WebUi,
 
-    /// <summary>The speech-output rows: under Voice with STT from 2026-10-10, under Client after Botchat since 2026-12-05 (the user's ask: the Voice group gone, TTS and STT two tabs); after Web UI since Botchat left Client (2026-12-07).</summary>
-    Tts,
-
-    /// <summary>The voice rows, last since 2026-09-19 (Ask, Files and Web after it until then) until the Sessions and Botchat tabs came after them; before Advisors since Sessions and Botchat moved under Client (2026-10-10); last again since later that day (Advisors before Voice, the user's order), until Toolbars came after it (2026-11-29); under Client after TTS since 2026-12-05 (the user's ask).</summary>
-    Stt,
+    /// <summary>
+    /// The speech-output rows, then the voice-input ones (2026-12-29, the user's ask: TTS and STT "into one tab called Voice"), where TTS stood: after Web UI.
+    /// Two tabs until then, under a Voice group from 2026-10-10 and under Client since 2026-12-05 (after Botchat until it left Client, 2026-12-07); STT the
+    /// last tab of all from 2026-09-19 until the tabs that came after it. Their names elsewhere (<c>TTS output</c>, <c>STT wake</c>), <c>/tts</c> and <c>/stt</c> stay.
+    /// </summary>
+    Voice,
 
     /// <summary>
     /// The bars under the input line (2026-11-21, the user's ask: off the Chat tab, which had grown long, onto a tab of its own last
@@ -2003,7 +1993,7 @@ internal sealed partial class SettingsMenu
     private static readonly SettingsField[] Fields = Enum.GetValues<SettingsField>().Where(f => !ShownOnly(f)).ToArray();   // the no-pane list: no shown-only row (2026-12-04)
 
     /// <summary>The leaf tabs' titles, one per <see cref="SettingsTab"/>, each a sub-tab of <see cref="StripTitles"/>' groups (five since 2026-09-19: Ask, Files and Web are <c>/tools</c>' tabs, <see cref="ToolsText.TabTitles"/>, and Skills is <c>/skills</c>' Options tab, <see cref="SkillsText.OptionsTabTitle"/>). Pinned.</summary>
-    public static readonly IReadOnlyList<string> TabTitles = [InterfaceTabTitle, LlmTabTitle, "Sessions", WebUiTabTitle, "TTS", "STT", LayoutTabTitle, MentionsTabTitle, EmbeddedTabTitle, SelfHostedTabTitle, DockerTabTitle, LocalCommonTabTitle, AnthropicTabTitle, OpenAITabTitle, GeminiTabTitle, OpenRouterTabTitle, AdvisorsTabTitle, PlansTabTitle, BotChatTabTitle];   // Web UI before Botchat, Toolbars last (2026-11-29, the user's asks), renamed Layout (2026-12-05, the user's pick); TTS, STT and Layout under Client and Common renamed LLM (2026-12-05, the user's asks); LLM second, Embedded before Self-hosted (2026-12-06, the user's asks); Botchat last, a root tab (2026-12-07, the user's ask)
+    public static readonly IReadOnlyList<string> TabTitles = [InterfaceTabTitle, LlmTabTitle, "Sessions", WebUiTabTitle, VoiceTabTitle, LayoutTabTitle, MentionsTabTitle, EmbeddedTabTitle, SelfHostedTabTitle, DockerTabTitle, LocalCommonTabTitle, AnthropicTabTitle, OpenAITabTitle, GeminiTabTitle, OpenRouterTabTitle, AdvisorsTabTitle, PlansTabTitle, BotChatTabTitle];   // TTS and STT one tab, Voice (2026-12-29, the user's ask); Web UI before Botchat, Toolbars last (2026-11-29, the user's asks), renamed Layout (2026-12-05, the user's pick); TTS, STT and Layout under Client and Common renamed LLM (2026-12-05, the user's asks); LLM second, Embedded before Self-hosted (2026-12-06, the user's asks); Botchat last, a root tab (2026-12-07, the user's ask)
 
     /// <summary>The title of the tab of the chat's own rows: the profile, the input line, the transcript, the screen, the outside apps ("General" until 2026-10-10, "Chat" from then until 2026-12-28, the user's picks). Pinned.</summary>
     public const string InterfaceTabTitle = "Interface";
@@ -2016,6 +2006,9 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The title of the Web UI's tab, under Client after Botchat (2026-10-14, the user's name). Pinned.</summary>
     public const string WebUiTabTitle = "Web UI";
+
+    /// <summary>The speech-output and voice-input tab's title (2026-12-29, the user's ask: TTS and STT merged). Its rows drop "TTS " or "STT " (<see cref="RowName"/>). Pinned.</summary>
+    public const string VoiceTabTitle = "Voice";
 
     /// <summary>The title of the screen's tab, last (2026-11-21, the user's name Toolbars; Layout since 2026-12-05, the user's pick, with Chat's Layout rows). Pinned.</summary>
     public const string LayoutTabTitle = "Layout";
@@ -2110,18 +2103,20 @@ internal sealed partial class SettingsMenu
          SettingsField.SessionNamingMode, SettingsField.SessionShowName, SettingsField.SessionTabTitle,
          SettingsField.PrivateAtStart, SettingsField.PrivatePictures, SettingsField.PrivateDeletes, SettingsField.PrivateLearning],
         [SettingsField.WebUi, SettingsField.WebUiPort, SettingsField.WebUiReach, SettingsField.WebUiHttpsAddress, SettingsField.WebUiSignInMode, SettingsField.WebUiCommands, SettingsField.WebUiConnectionDetails, SettingsField.WebUiBotCheckControl, SettingsField.WebUiProfileTheme, SettingsField.WebUiChatControls, SettingsField.WebUiVoice, SettingsField.WebUiHomeControls, SettingsField.WebUiShoppingControls, SettingsField.WebUiYouTubeControls],
+        // Voice (2026-12-29, the user's ask): TTS's rows, then STT's, two tabs until then.
         // TTS, STT and Layout under Client after Botchat (2026-12-05, the user's ask), the Voice group gone; after Web UI since Botchat left (2026-12-07).
-        [SettingsField.TtsOutput, SettingsField.TtsSource, SettingsField.TtsHttpUrl, SettingsField.TtsVoicePreview, SettingsField.TtsVoicePreset, SettingsField.TtsVoice, SettingsField.TtsVoice2, SettingsField.TtsVoiceMix, SettingsField.TtsSpeed],
-        [SettingsField.SttInput, SettingsField.SttDestination, SettingsField.SttPushToTalkKey, SettingsField.SttWhisperModel,
+        [SettingsField.TtsOutput, SettingsField.TtsSource, SettingsField.TtsHttpUrl, SettingsField.TtsVoicePreview, SettingsField.TtsVoicePreset, SettingsField.TtsVoice, SettingsField.TtsVoice2, SettingsField.TtsVoiceMix, SettingsField.TtsSpeed,
+         SettingsField.SttInput, SettingsField.SttDestination, SettingsField.SttPushToTalkKey, SettingsField.SttWhisperModel,
          SettingsField.SttWake, SettingsField.SttWakePhrase, SettingsField.SttVoskModel,
          SettingsField.SttInterrupt, SettingsField.SttInterruptEchoGuard, SettingsField.SttInterruptConfirmMs],
         // Toolbars (2026-11-21, the user's ask): Chat's Tool bars run as it was, Bars then Order; a root tab last from 2026-11-29 until 2026-12-05.
         // Layout since 2026-12-05 (the user's pick): Chat's Layout rows first, Header, Menus, Bars, Order in screen order.
         [SettingsField.ShowHeader, SettingsField.ShowWorkingDirectory, SettingsField.MenuMaxHeight,
          SettingsField.HintsBar, SettingsField.StatusBarItems, SettingsField.ToolbarItems, SettingsField.ShowPerformanceBar, SettingsField.ShowHomeBar, SettingsField.BarOrder],
-        // Mentions (2026-12-28, the user's ask): what each sign lists on the input line, the databases' six under a heading of their own.
-        [SettingsField.FileAtMention, SettingsField.FileMentionFolderMode, SettingsField.SkillHashMention, SettingsField.ToolsDollarMention, SettingsField.ComfyCaretMention, SettingsField.UncStarMention,
-         SettingsField.SqlPercentMention, SettingsField.MySqlPercentMention, SettingsField.PostgresPercentMention, SettingsField.OraclePercentMention, SettingsField.SqlitePercentMention, SettingsField.DuckDbPercentMention],
+        // Mentions (2026-12-28, the user's ask): what each sign lists on the input line. One % row for every database since 2026-12-29 (the user's ask and
+        // place, above ^), six under a heading of their own until then; ^ and * traded lists the same day.
+        [SettingsField.FileAtMention, SettingsField.FileMentionFolderMode, SettingsField.SkillHashMention, SettingsField.ToolsDollarMention, SettingsField.DatabasePercentMention,
+         SettingsField.UncCaretMention, SettingsField.ComfyStarMention],
         // Embedded (2026-12-04, the user's ask): Server and models, Loading, Context, GPU (VRAM only above the budget and the layers it overrides,
         // CPU layers shown under GPU layers), Vision and drafting; after Self-hosted (ahead of it for part of that day); Local's first since 2026-12-06.
         [SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedModels, SettingsField.EmbeddedHfDownloadType,
@@ -2149,8 +2144,8 @@ internal sealed partial class SettingsMenu
          SettingsField.CodeAuditPasses, SettingsField.CodeAuditCleanPasses, SettingsField.CodeAuditLowKeepsStreak, SettingsField.CodeAuditAskUser, SettingsField.CodeAuditFocus, SettingsField.CodeAuditWebResearch, SettingsField.CodeAuditPassToolCalls, SettingsField.CodeAuditStopTone,
          SettingsField.ConfirmFocusByChange,
          SettingsField.RalphLoopReviewer, SettingsField.RalphLoopCheckpoint, SettingsField.RalphLoopPasses, SettingsField.RalphLoopPassesPerStep, SettingsField.RalphLoopCheckTimeoutSeconds, SettingsField.RalphLoopTokenBudget, SettingsField.RalphLoopStopTone],
-        // Botchat, a plain root tab last (2026-12-07, the user's ask).
-        [SettingsField.BotChatLlmMode, SettingsField.BotChatMultiEmbedded, SettingsField.BotChatMultiEmbeddedKill, SettingsField.BotChatLimitedComfyWorkflows, SettingsField.BotChatImageMode, SettingsField.BotChatImg2ImgMode, SettingsField.BotChatImageAsync, SettingsField.BotChatNonTtsDelaySeconds, SettingsField.BotChatMaxTurns, SettingsField.BotChatLimitedTools, SettingsField.BotChatLimitedSkills, SettingsField.BotChatMemory, SettingsField.BotChatMemoryMode, SettingsField.BotChatVision, SettingsField.BotChatCamera, SettingsField.BotChatRecentContext],
+        // Botchat, a plain root tab last (2026-12-07, the user's ask). Pace above Pictures since 2026-12-29 (the user's ask).
+        [SettingsField.BotChatLlmMode, SettingsField.BotChatMultiEmbedded, SettingsField.BotChatMultiEmbeddedKill, SettingsField.BotChatNonTtsDelaySeconds, SettingsField.BotChatMaxTurns, SettingsField.BotChatLimitedComfyWorkflows, SettingsField.BotChatImageMode, SettingsField.BotChatImg2ImgMode, SettingsField.BotChatImageAsync, SettingsField.BotChatLimitedTools, SettingsField.BotChatLimitedSkills, SettingsField.BotChatMemory, SettingsField.BotChatMemoryMode, SettingsField.BotChatVision, SettingsField.BotChatCamera, SettingsField.BotChatRecentContext],
     ];
 
     /// <summary>
@@ -2734,7 +2729,14 @@ internal sealed partial class SettingsMenu
     /// (2026-12-06, <see cref="NeonSidekick.Claude.ClaudeCliText.BandDetail"/>). A model from your catalog adds <c>· hf</c> (2026-12-10, the user's pick:
     /// out of the row, whose size it pushed out of line). Pinned.
     /// </summary>
-    public static MenuFooter ServerFooter(LlmServer server, IReadOnlyList<SelfHostedServer>? saved = null)
+    /// <remarks>
+    /// An embedded model's last line says its row's marks in words (2026-12-29, the user's ask: the marks' legend stood between the models and
+    /// <i>Manage catalog…</i>): <c>18.9 GB · context ~168k · ✅ fits · 👁️ vision · 🛠️ tools</c>, from <paramref name="fit"/> and <paramref name="context"/>, the
+    /// row's own mark and cell, built from the catalog's legend so the words can't drift; no model count. <paramref name="gpu"/> (<c>GPU 31.4 GiB</c>) ends it
+    /// where no Embedded heading says it.
+    /// </remarks>
+    public static MenuFooter ServerFooter(LlmServer server, IReadOnlyList<SelfHostedServer>? saved = null, NeonSidekick.EmbeddedLlm.FitMark? fit = null,
+        string? context = null, string? gpu = null)
     {
         ArgumentNullException.ThrowIfNull(server);
         if (saved is not null && SelfHostedServers.IsSelfHosted(server.BaseUrl))
@@ -2749,6 +2751,17 @@ internal sealed partial class SettingsMenu
         string where = NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(server.BaseUrl) && ids.Count > 0
             ? server.Name + " · " + ids[0]
             : server.Name + " · " + server.BaseUrl;
+        if (IsEmbeddedRow(server) && EmbeddedRowModel(server) is { } model)
+        {
+            return new MenuFooter(where, NeonSidekick.EmbeddedLlm.EmbeddedLlmText.JoinParts(
+                server.Result.Detail,
+                model.Yours ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.HfWord : null,
+                NeonSidekick.EmbeddedLlm.EmbeddedLlmText.ContextPart(context),
+                fit is { } mark ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.FitMarksLegendOf([mark]) : null,
+                NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityLegendOf([model]),
+                gpu));
+        }
+
         string models = ids.Count switch
         {
             0 => "",
@@ -2756,8 +2769,7 @@ internal sealed partial class SettingsMenu
             _ => " · " + ids.Count.ToString(CultureInfo.InvariantCulture) + " models",
         };
         string detail = NeonSidekick.Claude.ClaudeCliEndpoint.IsClaudeCli(server.BaseUrl) ? NeonSidekick.Claude.ClaudeCliText.BandDetail : server.Result.Detail;
-        string hf = IsYoursRow(server) ? " · " + NeonSidekick.EmbeddedLlm.EmbeddedLlmText.HfWord : "";
-        return new MenuFooter(where, detail + hf + models);
+        return new MenuFooter(where, detail + models);
     }
 
     /// <summary>
@@ -2935,18 +2947,18 @@ internal sealed partial class SettingsMenu
             or SettingsField.SessionLogging or SettingsField.SessionTool or SettingsField.SessionSaveThinking or SettingsField.PrivateAtStart or SettingsField.PrivateLearning
             or SettingsField.ToolsDollarMention or SettingsField.ShowFileDiffs or SettingsField.ReflectionIncludesSessions or SettingsField.ReflectionYieldsToTurns or SettingsField.ReflectionEditsSupportingFiles or SettingsField.McpServers or SettingsField.GitLibTools
             or SettingsField.LlmCompactShowSummary or SettingsField.ShellPreferNative or SettingsField.ShellIsolation
-            or SettingsField.ObsidianTools or SettingsField.ObsidianAllowDelete or SettingsField.SqlTools or SettingsField.SqlPercentMention or SettingsField.ComfyTools or SettingsField.ComfyReinforceNegatives or SettingsField.ComfyShowPrompts or SettingsField.ComfyCaretMention or SettingsField.ComfyPictureStrip
+            or SettingsField.ObsidianTools or SettingsField.ObsidianAllowDelete or SettingsField.SqlTools or SettingsField.DatabasePercentMention or SettingsField.ComfyTools or SettingsField.ComfyReinforceNegatives or SettingsField.ComfyShowPrompts or SettingsField.ComfyStarMention or SettingsField.ComfyPictureStrip
             or SettingsField.BotChatImageAsync or SettingsField.BotChatMemory or SettingsField.BotChatVision or SettingsField.BotChatMultiEmbeddedKill
             or SettingsField.AnthropicApi or SettingsField.AnthropicApiPromptCaching or SettingsField.ClaudeCodeServer or SettingsField.OpenAIApi or SettingsField.GeminiApi or SettingsField.OpenRouterApi or SettingsField.EmbeddedVision or SettingsField.EmbeddedLlmServer or SettingsField.EmbeddedDrafter or SettingsField.EmbeddedVramOnly
             or SettingsField.EmbeddedWarmup
-            or SettingsField.HomeAssistantTools or SettingsField.PrintTools or SettingsField.OracleTools or SettingsField.OraclePercentMention or SettingsField.MySqlTools or SettingsField.MySqlPercentMention
-            or SettingsField.UncTools or SettingsField.UncWrites or SettingsField.UncStarMention
+            or SettingsField.HomeAssistantTools or SettingsField.PrintTools or SettingsField.OracleTools or SettingsField.MySqlTools
+            or SettingsField.UncTools or SettingsField.UncWrites or SettingsField.UncCaretMention
             or SettingsField.DockerTools or SettingsField.DockerWrites or SettingsField.DockerServers or SettingsField.DockerServerOneAtATime or SettingsField.DockerServerStopOnExit
             or SettingsField.CameraTools or SettingsField.CameraKeepInSessions or SettingsField.McpKeepInSessions or SettingsField.CameraWatchUnprompted or SettingsField.BotChatCamera or SettingsField.BotChatRecentContext
             or SettingsField.ScreenTools or SettingsField.ScreenPreview or SettingsField.ScreenKeepInSessions or SettingsField.ImageTools
-            or SettingsField.SqliteTools or SettingsField.SqliteSandboxFiles or SettingsField.SqlitePercentMention
-            or SettingsField.DuckDbTools or SettingsField.DuckDbSandboxFiles or SettingsField.DuckDbPercentMention
-            or SettingsField.PostgresTools or SettingsField.PostgresPercentMention
+            or SettingsField.SqliteTools or SettingsField.SqliteSandboxFiles
+            or SettingsField.DuckDbTools or SettingsField.DuckDbSandboxFiles
+            or SettingsField.PostgresTools
             or SettingsField.YouTubeTools or SettingsField.YouTubeAutoplay or SettingsField.VideoTools or SettingsField.HuggingFaceTools
             or SettingsField.Advisors or SettingsField.AdvisorConfirm
             or SettingsField.ShoppingTools or SettingsField.EventLogTools or SettingsField.MonitorTools
@@ -3145,7 +3157,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ComfyMaxPicturesPerCall => "Max images per call",   // "ComfyUI max images per call" until 2026-12-12 (the user's ask)
         SettingsField.ComfyReinforceNegatives => "Reinforce negatives",   // "ComfyUI reinforce negatives" until 2026-12-12 (the user's ask)
         SettingsField.ComfyShowPrompts => "Show prompts",   // "ComfyUI show prompts" until 2026-12-12 (the user's ask)
-        SettingsField.ComfyCaretMention => "^ ComfyUI workflows",   // "^-mention enabled" until 2026-12-28, when the mentions got their own tab (the user's ask)
+        SettingsField.ComfyStarMention => "* ComfyUI workflows",   // ^ until 2026-12-29 (the user's ask); "^-mention enabled" until 2026-12-28, when the mentions got their own tab
         SettingsField.ComfyPictureStrip => "Picture strip",   // "ComfyUI picture strip" until 2026-12-12 (the user's ask)
         SettingsField.BotChatLlmMode => "Botchat servers",   // "Botchat LLM mode" until 2026-12-05 (the user's pick: whose server, model and reasoning the bots use)
         SettingsField.BotChatMultiEmbedded => "Botchat embedded mode",
@@ -3165,7 +3177,7 @@ internal sealed partial class SettingsMenu
         SettingsField.ComfyWorkflowsOffered => "Workflows",   // "ComfyUI workflows offered" until 2026-11-25 (the workflow manager); "ComfyUI workflows" until 2026-12-12 (the user's ask)
         SettingsField.ComfyTest => "Test connection",   // "ComfyUI test connection" until 2026-12-12 (the user's ask)
         SettingsField.SqlConnectionsOffered => "SQL connections",   // "SQL connections offered" until 2026-11-27 (the connection managers)
-        SettingsField.SqlPercentMention => "% SQL",
+        SettingsField.DatabasePercentMention => "% databases",   // "% SQL", one row of six, until 2026-12-29 (the user's ask)
         SettingsField.SqlQueryMaxRows => "SQL max rows",
         SettingsField.SqlQueryTimeoutSeconds => "SQL query timeout",
         SettingsField.QueryResultMaxChars => "SQL query result max chars",
@@ -3173,14 +3185,12 @@ internal sealed partial class SettingsMenu
         SettingsField.OracleMode => "Oracle mode",
         SettingsField.OracleStatementsAllowed => "Oracle statements allowed",
         SettingsField.OracleConnectionsOffered => "Oracle connections",   // "Oracle connections offered" until 2026-11-27 (the connection managers)
-        SettingsField.OraclePercentMention => "% Oracle",
         SettingsField.OracleQueryMaxRows => "Oracle max rows",
         SettingsField.OracleQueryTimeoutSeconds => "Oracle query timeout",
         SettingsField.MySqlTools => "MySQL tools",
         SettingsField.MySqlMode => "MySQL mode",
         SettingsField.MySqlStatementsAllowed => "MySQL statements allowed",
         SettingsField.MySqlConnectionsOffered => "MySQL connections",   // "MySQL connections offered" until 2026-11-27 (the connection managers)
-        SettingsField.MySqlPercentMention => "% MySQL",
         SettingsField.MySqlQueryMaxRows => "MySQL max rows",
         SettingsField.MySqlQueryTimeoutSeconds => "MySQL query timeout",
         SettingsField.SqliteTools => "SQLite tools",
@@ -3188,7 +3198,6 @@ internal sealed partial class SettingsMenu
         SettingsField.SqliteStatementsAllowed => "SQLite statements allowed",
         SettingsField.SqliteDatabasesOffered => "SQLite databases",   // "SQLite databases offered" until 2026-11-27 (the connection managers)
         SettingsField.SqliteSandboxFiles => "SQLite sandbox files",
-        SettingsField.SqlitePercentMention => "% SQLite",
         SettingsField.SqliteQueryMaxRows => "SQLite max rows",
         SettingsField.SqliteQueryTimeoutSeconds => "SQLite query timeout",
         SettingsField.DuckDbTools => "DuckDB tools",
@@ -3196,20 +3205,18 @@ internal sealed partial class SettingsMenu
         SettingsField.DuckDbStatementsAllowed => "DuckDB statements allowed",
         SettingsField.DuckDbDatabasesOffered => "DuckDB databases",   // "DuckDB databases offered" until 2026-11-27 (the connection managers)
         SettingsField.DuckDbSandboxFiles => "DuckDB sandbox files",
-        SettingsField.DuckDbPercentMention => "% DuckDB",
         SettingsField.DuckDbQueryMaxRows => "DuckDB max rows",
         SettingsField.DuckDbQueryTimeoutSeconds => "DuckDB query timeout",
         SettingsField.PostgresTools => "PostgreSQL tools",
         SettingsField.PostgresMode => "PostgreSQL mode",
         SettingsField.PostgresStatementsAllowed => "PostgreSQL statements allowed",
         SettingsField.PostgresConnectionsOffered => "PostgreSQL connections",   // "PostgreSQL connections offered" until 2026-11-27 (the connection managers)
-        SettingsField.PostgresPercentMention => "% PostgreSQL",
         SettingsField.PostgresQueryMaxRows => "PostgreSQL max rows",
         SettingsField.PostgresQueryTimeoutSeconds => "PostgreSQL query timeout",
         SettingsField.UncTools => "UNC tools",
         SettingsField.UncWrites => "UNC writes",
         SettingsField.UncSharesOffered => "UNC shares",   // "UNC shares offered" until 2026-11-27 (the connection managers)
-        SettingsField.UncStarMention => "* UNC shares",
+        SettingsField.UncCaretMention => "^ UNC shares",   // * until 2026-12-29 (the user's ask)
         SettingsField.DockerTools => "Docker tools",
         SettingsField.EventLogTools => "Event log tools",
         SettingsField.EventLogComputersOffered => "Computers",   // "Event log computers offered" until 2026-11-27 (the connection managers); "Event log computers" until 2026-12-12 (the user's ask)
@@ -3585,7 +3592,7 @@ internal sealed partial class SettingsMenu
             SettingsField.ComfyMaxPicturesPerCall => ComfyPictures(data.ComfyMaxPicturesPerCall),
             SettingsField.ComfyReinforceNegatives => OnOff(data.ComfyReinforceNegatives),
             SettingsField.ComfyShowPrompts => OnOff(data.ComfyShowPrompts),
-            SettingsField.ComfyCaretMention => OnOff(data.ComfyCaretMention),
+            SettingsField.ComfyStarMention => OnOff(data.ComfyStarMention),
             SettingsField.ComfyPictureStrip => OnOff(data.ComfyPictureStrip),
             SettingsField.BotChatLlmMode => data.BotChatLlmMode,
             SettingsField.BotChatMultiEmbedded => data.BotChatMultiEmbedded,
@@ -3605,7 +3612,7 @@ internal sealed partial class SettingsMenu
             SettingsField.ComfyWorkflowsOffered => ComfyWorkflowsValue(data.ComfyWorkflowsOffered, InstalledComfyWorkflows(profileDirectory)),
             SettingsField.ComfyTest => ComfyTestConnectionLabel,
             SettingsField.SqlConnectionsOffered => OfferedRowValue(SqlOfferedValue(data.SqlConnectionsOffered, Sql.SqlConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory)))),
-            SettingsField.SqlPercentMention => OnOff(data.SqlPercentMention),
+            SettingsField.DatabasePercentMention => OnOff(data.DatabasePercentMention),
             SettingsField.SqlQueryMaxRows => SqlRows(data.SqlQueryMaxRows),
             SettingsField.SqlQueryTimeoutSeconds => SecondsValue(data.SqlQueryTimeoutSeconds),
             SettingsField.QueryResultMaxChars => Chars(data.QueryResultMaxChars),
@@ -3613,14 +3620,12 @@ internal sealed partial class SettingsMenu
             SettingsField.OracleMode => data.OracleMode,
             SettingsField.OracleStatementsAllowed => WriteStatementsValue(data.OracleStatementsAllowed, data.OracleMode),
             SettingsField.OracleConnectionsOffered => OfferedRowValue(OracleOfferedValue(data.OracleConnectionsOffered, Oracle.OracleConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory)))),
-            SettingsField.OraclePercentMention => OnOff(data.OraclePercentMention),
             SettingsField.OracleQueryMaxRows => SqlRows(data.OracleQueryMaxRows),
             SettingsField.OracleQueryTimeoutSeconds => SecondsValue(data.OracleQueryTimeoutSeconds),
             SettingsField.MySqlTools => OnOff(data.MySqlTools),
             SettingsField.MySqlMode => data.MySqlMode,
             SettingsField.MySqlStatementsAllowed => WriteStatementsValue(data.MySqlStatementsAllowed, data.MySqlMode),
             SettingsField.MySqlConnectionsOffered => OfferedRowValue(MySqlOfferedValue(data.MySqlConnectionsOffered, MySql.MySqlConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory)))),
-            SettingsField.MySqlPercentMention => OnOff(data.MySqlPercentMention),
             SettingsField.MySqlQueryMaxRows => SqlRows(data.MySqlQueryMaxRows),
             SettingsField.MySqlQueryTimeoutSeconds => SecondsValue(data.MySqlQueryTimeoutSeconds),
             SettingsField.SqliteTools => OnOff(data.SqliteTools),
@@ -3628,7 +3633,6 @@ internal sealed partial class SettingsMenu
             SettingsField.SqliteStatementsAllowed => SqliteStatementsValue(data.SqliteStatementsAllowed, data.SqliteMode),
             SettingsField.SqliteDatabasesOffered => OfferedRowValue(SqliteOfferedValue(data.SqliteDatabasesOffered, Sqlite.SqliteConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory)))),
             SettingsField.SqliteSandboxFiles => OnOff(data.SqliteSandboxFiles),
-            SettingsField.SqlitePercentMention => OnOff(data.SqlitePercentMention),
             SettingsField.SqliteQueryMaxRows => SqlRows(data.SqliteQueryMaxRows),
             SettingsField.SqliteQueryTimeoutSeconds => SecondsValue(data.SqliteQueryTimeoutSeconds),
             SettingsField.DuckDbTools => OnOff(data.DuckDbTools),
@@ -3636,20 +3640,18 @@ internal sealed partial class SettingsMenu
             SettingsField.DuckDbStatementsAllowed => DuckDbStatementsValue(data.DuckDbStatementsAllowed, data.DuckDbMode),
             SettingsField.DuckDbDatabasesOffered => OfferedRowValue(DuckDbOfferedValue(data.DuckDbDatabasesOffered, DuckDb.DuckDbConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory)))),
             SettingsField.DuckDbSandboxFiles => OnOff(data.DuckDbSandboxFiles),
-            SettingsField.DuckDbPercentMention => OnOff(data.DuckDbPercentMention),
             SettingsField.DuckDbQueryMaxRows => SqlRows(data.DuckDbQueryMaxRows),
             SettingsField.DuckDbQueryTimeoutSeconds => SecondsValue(data.DuckDbQueryTimeoutSeconds),
             SettingsField.PostgresTools => OnOff(data.PostgresTools),
             SettingsField.PostgresMode => data.PostgresMode,
             SettingsField.PostgresStatementsAllowed => WriteStatementsValue(data.PostgresStatementsAllowed, data.PostgresMode),
             SettingsField.PostgresConnectionsOffered => OfferedRowValue(PostgresOfferedValue(data.PostgresConnectionsOffered, Postgres.PostgresConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory)))),
-            SettingsField.PostgresPercentMention => OnOff(data.PostgresPercentMention),
             SettingsField.PostgresQueryMaxRows => SqlRows(data.PostgresQueryMaxRows),
             SettingsField.PostgresQueryTimeoutSeconds => SecondsValue(data.PostgresQueryTimeoutSeconds),
             SettingsField.UncTools => OnOff(data.UncTools),
             SettingsField.UncWrites => OnOff(data.UncWrites),
             SettingsField.UncSharesOffered => OfferedRowValue(UncOfferedValue(data.UncSharesOffered, Unc.UncConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory)))),
-            SettingsField.UncStarMention => OnOff(data.UncStarMention),
+            SettingsField.UncCaretMention => OnOff(data.UncCaretMention),
             SettingsField.DockerTools => OnOff(data.DockerTools),
             SettingsField.EventLogTools => OnOff(data.EventLogTools),
             SettingsField.EventLogComputersOffered => OfferedRowValue(EventLogOfferedValue(data.EventLogComputersOffered, EventLog.EventLogConfigFile.LoadCatalog(profileDirectory, Profiles.HomeOf(profileDirectory)))),
@@ -4506,7 +4508,7 @@ internal sealed partial class SettingsMenu
     public const string SessionRowTag = " (this session)";
 
     /// <summary>The forbidden strings' footer's last line under a string (2026-10-07). Pinned.</summary>
-    public const string ForbiddenStringNote = "a command that holds this is refused, whatever the policy says";
+    public const string ForbiddenStringNote = "a command that holds this is refused, even under yolo";
 
     /// <summary>
     /// The allowed-commands list's hint while nothing is allowed: the add row alone (2026-12-01; the policy buttons' keys until then). Pinned.
@@ -6447,11 +6449,13 @@ internal sealed partial class SettingsMenu
     /// Since 2026-12-09 (Items #2, #6, #11 and #15, the user's asks) the settings row (<paramref name="settings"/>: set right here through
     /// <see cref="EditAsync"/>, the marks and cells read again after a save) sits under the Embedded heading; the buttons answer Alt+letter and typing filters.
     /// Since 2026-12-10 (Items #5 and #7, the user's asks and picks) the settings and filter buttons share one control row, split by │ (two rows when
-    /// their widest titles don't fit the window, <see cref="ControlRowJoins"/>); the legend of the marks and glyphs the shown rows carry sits under the
-    /// models after a blank row (a tail of <c>RuledRows.Of</c>);
-    /// the GPU size is on the Embedded heading (at the legend's end when no heading is drawn); and <see cref="ManageCatalogRow"/> ends the section,
+    /// their widest titles don't fit the window, <see cref="ControlRowJoins"/>);
+    /// the GPU size is on the Embedded heading (at the end of a model's details line when no heading is drawn); and <see cref="ManageCatalogRow"/> ends the section,
     /// after a blank row, as <see cref="ManageServersRow"/> ends Endpoints: Enter there or Alt+C (a hidden button) opens the catalog.
     /// A save sets <see cref="TakeEmbeddedChangedOnServer"/>, so the screen reloads a running model when the pane closes.
+    /// Since 2026-12-29 (the user's asks) no legend sits under the models: the details box says the highlighted one's marks in words
+    /// (<see cref="ServerFooter"/>), and only why no mark can be given stays there, dim, after a blank row (a tail of <c>RuledRows.Of</c>). The settings row
+    /// is the KV cache alone; the VRAM budget is set in the catalog, on <c>/hf</c> and in <c>/settings</c>.
     /// </summary>
     private async Task<LlmServer?> PickFilteredServerAsync(IReadOnlyList<LlmServer> initial, string title, string keys, int cursor, CancellationToken cancellationToken,
         (string Row, string Band)? lead, bool close, int inUse = -1, bool settings = false, Func<IReadOnlyList<LlmServer>>? embeddedRows = null)
@@ -6537,17 +6541,14 @@ internal sealed partial class SettingsMenu
                     (groups[2], actions) = (actions, []);
                 }
 
-                // The GPU size on the Embedded heading (2026-12-10, Item #7, the user's pick); with no heading, at the legend's end as the catalog's.
+                // The GPU size on the Embedded heading (2026-12-10, Item #7, the user's pick); with no heading, at the end of a model's details line.
                 string? gpuPart = marks.Note is null && marks.Gpu is { } gpuBytes ? NeonSidekick.HuggingFace.HfText.GpuPart(gpuBytes) : null;
                 IReadOnlyList<string?> headings = headed
                     ? [null, gpuPart is null ? ServerSectionTitles[0] : ServerSectionTitles[0] + " · " + gpuPart, .. ServerSectionTitles.Skip(1)]
                     : [null, null, null, null, null];
                 // Under the Embedded heading (2026-12-10, Item #7): the control row, then the note when no model shows; under the models, after a
-                // blank, the legend of what the shown rows carry, dim.
-                var shownModels = groups[1].Select(i => EmbeddedRowModel(servers[i])).OfType<NeonSidekick.EmbeddedLlm.EmbeddedModel>().ToList();
-                var legendRows = groups[1].Count == 0 ? []
-                    : FitLegendRows(marks, shownModels, groups[1].Select(i => MarkOf(servers[i])), uncensored: false, gpu: !headed);
-                bool joined = !settings || ControlRowJoins(NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.WidestButtons(uncensored: uncensoredListed), _pane.ListWidth(false));
+                // blank, why no marks are given, dim (the marks' legend too until 2026-12-29).
+                bool joined = !settings || ControlRowJoins(NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.WidestButtons(uncensored: uncensoredListed), _pane.ListWidth(false), budget: false);
                 int buttonRows = !embedded ? 0 : joined ? 1 : 2;
                 string? note = groups[1].Count > 0 ? null
                     : embedded ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.NoFilterMatch
@@ -6555,7 +6556,7 @@ internal sealed partial class SettingsMenu
                 IReadOnlyList<IReadOnlyList<string>>? embeddedLeads = embeddedShown
                     ? [[.. Enumerable.Repeat("", buttonRows)], note is null ? [] : [Theme.DimMarkup(note)]]
                     : null;
-                IReadOnlyList<IReadOnlyList<string>>? embeddedTails = embeddedShown && legendRows.Count > 0 ? [legendRows] : null;
+                IReadOnlyList<IReadOnlyList<string>>? embeddedTails = groups[1].Count > 0 && marks.Note is { } noMarks ? [[Theme.DimMarkup(noMarks)]] : null;
                 var labels = headed ? headedLabels : plainLabels;
                 IReadOnlyList<IReadOnlyList<string>>? dockerLeads = dockerShown && groups[3].Count == 0 ? [[Theme.DimMarkup(NeonSidekick.Docker.DockerServerText.NoContainersLabel)]] : null;
                 var placed = new List<List<int>> { groups[0], groups[1], catalogActions, groups[2], actions, groups[3], containerActions, groups[4] };
@@ -6579,14 +6580,15 @@ internal sealed partial class SettingsMenu
                             : ReferenceEquals(servers[order[item]], ManageCatalogRow) ? new MenuFooter(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.ManageCatalogBand)
                             : ReferenceEquals(servers[order[item]], ManageServersRow) ? new MenuFooter(ManageServersBand)
                             : ReferenceEquals(servers[order[item]], ManageContainersRow) ? new MenuFooter(NeonSidekick.Docker.DockerServerText.ManageContainersBand)
-                            : ServerFooter(servers[order[item]], _settings.Current.LlmServers ?? []))
+                            : ServerFooter(servers[order[item]], _settings.Current.LlmServers ?? [], MarkOf(servers[order[item]]), marks.Context?.Invoke(servers[order[item]]), headed ? null : gpuPart))
                         : null,
                 };
                 // The buttons draw on their row under Embedded; while that section is gone their keys stay, drawn nowhere. The settings buttons first
                 // (2026-12-09, Item #2), then the filter buttons, after │ on the same row (2026-12-10, Item #7) or starting a row of their own.
                 var filterRow = filter.Buttons(uncensored: uncensoredListed);
+                IReadOnlyList<MenuButton> settingsRow = embedded && settings ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.SettingsButtons(EffectiveNow(), budget: false) : [];
                 IReadOnlyList<MenuButton> rowButtons = !embedded ? []
-                    : settings ? [.. NeonSidekick.EmbeddedLlm.EmbeddedLlmText.SettingsButtons(EffectiveNow()),
+                    : settings ? [.. settingsRow,
                         .. filterRow.Select((b, k) => k > 0 ? b : joined ? b with { GroupStart = true } : b with { RowStart = true })]
                     : filterRow;
                 if (catalogRow)
@@ -6643,9 +6645,9 @@ internal sealed partial class SettingsMenu
                     continue;
                 }
 
-                if (pick.Button >= 0 && settings && pick.Button < NeonSidekick.EmbeddedLlm.EmbeddedLlmText.SettingsButtonCount)
+                if (pick.Button >= 0 && pick.Button < settingsRow.Count)
                 {
-                    // A setting's button (2026-12-09, Item #2): its picker or typed slot over the pane; a save reads the marks and cells again.
+                    // The KV cache's button (2026-12-09, Item #2): its picker over the pane; a save reads the marks and cells again.
                     if (await PressFitSettingAsync(pick.Button, page with { Buttons = buttons }, ruled.RowOf(Math.Max(0, order.IndexOf(cursor))), cancellationToken).ConfigureAwait(false))
                     {
                         marks = FitMarks();
@@ -6658,13 +6660,13 @@ internal sealed partial class SettingsMenu
 
                 if (pick.Button >= 0)
                 {
-                    filter = filter.Press(pick.Button - (settings ? NeonSidekick.EmbeddedLlm.EmbeddedLlmText.SettingsButtonCount : 0), marks.CanFit);
+                    filter = filter.Press(pick.Button - settingsRow.Count, marks.CanFit);
                     continue;
                 }
 
                 if (picked < 0 || picked >= order.Count)
                 {
-                    // A heading, a blank, a note, the legend or the buttons' row (2026-12-06): no server, so no return of a cursor kept from before.
+                    // A heading, a blank, a note or the buttons' row (2026-12-06): no server, so no return of a cursor kept from before.
                     continue;
                 }
 
@@ -6738,15 +6740,16 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// Whether a fit pane's settings buttons and its <paramref name="filterWidest"/> share one control row (2026-12-10, Items #7 and #10, the user's
     /// pick): decided on each button's widest title (<see cref="NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.WidestButtons"/>, the KV and budget
-    /// buttons' widest values), never the ones shown, so a press never makes the row jump; the window decides, read per draw. Pure.
+    /// buttons' widest values), never the ones shown, so a press never makes the row jump; the window decides, read per draw.
+    /// <paramref name="budget"/> false is <c>/server</c>'s row, which has no budget button since 2026-12-29 (the user's ask). Pure.
     /// </summary>
-    public static bool ControlRowJoins(IReadOnlyList<MenuButton> filterWidest, int listWidth)
+    public static bool ControlRowJoins(IReadOnlyList<MenuButton> filterWidest, int listWidth, bool budget = true)
     {
         ArgumentNullException.ThrowIfNull(filterWidest);
         string kv = KvCacheChoices().Select(c => NeonSidekick.EmbeddedLlm.EmbeddedLlmText.KvButton(c.Word, c.Target ?? NeonSidekick.EmbeddedLlm.EmbeddedFitContext.Default)).MaxBy(TextCells.Width)!;
-        string budget = new[] { NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Max, NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Off, NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Fit }
+        string widestBudget = new[] { NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Max, NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Off, NeonSidekick.EmbeddedLlm.EmbeddedVramBudget.Fit }
             .Select(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.VramBudgetButton).MaxBy(TextCells.Width)!;
-        IReadOnlyList<MenuButton> row = [new(kv, null), new(budget, null), .. filterWidest.Select((b, k) => k == 0 ? b with { GroupStart = true } : b)];
+        IReadOnlyList<MenuButton> row = [new(kv, null), .. budget ? [new MenuButton(widestBudget, null)] : Array.Empty<MenuButton>(), .. filterWidest.Select((b, k) => k == 0 ? b with { GroupStart = true } : b)];
         return TextCells.Width(MenuPane.ButtonRowLead + MenuPane.ButtonRowText(row)) <= listWidth;
     }
 
@@ -10298,20 +10301,15 @@ internal sealed partial class SettingsMenu
             SettingsField.ObsidianAllowDelete => data.ObsidianAllowDelete,
             SettingsField.SqlTools => data.SqlTools,
             SettingsField.OracleTools => data.OracleTools,
-            SettingsField.OraclePercentMention => data.OraclePercentMention,
             SettingsField.MySqlTools => data.MySqlTools,
-            SettingsField.MySqlPercentMention => data.MySqlPercentMention,
             SettingsField.SqliteTools => data.SqliteTools,
             SettingsField.SqliteSandboxFiles => data.SqliteSandboxFiles,
-            SettingsField.SqlitePercentMention => data.SqlitePercentMention,
             SettingsField.DuckDbTools => data.DuckDbTools,
             SettingsField.DuckDbSandboxFiles => data.DuckDbSandboxFiles,
-            SettingsField.DuckDbPercentMention => data.DuckDbPercentMention,
             SettingsField.PostgresTools => data.PostgresTools,
-            SettingsField.PostgresPercentMention => data.PostgresPercentMention,
             SettingsField.UncTools => data.UncTools,
             SettingsField.UncWrites => data.UncWrites,
-            SettingsField.UncStarMention => data.UncStarMention,
+            SettingsField.UncCaretMention => data.UncCaretMention,
             SettingsField.DockerTools => data.DockerTools,
             SettingsField.EventLogTools => data.EventLogTools,
             SettingsField.DockerWrites => data.DockerWrites,
@@ -10336,7 +10334,7 @@ internal sealed partial class SettingsMenu
             SettingsField.PrintTools => data.PrintTools,
             SettingsField.ComfyReinforceNegatives => data.ComfyReinforceNegatives,
             SettingsField.ComfyShowPrompts => data.ComfyShowPrompts,
-            SettingsField.ComfyCaretMention => data.ComfyCaretMention,
+            SettingsField.ComfyStarMention => data.ComfyStarMention,
             SettingsField.ComfyPictureStrip => data.ComfyPictureStrip,
             SettingsField.Advisors => data.Advisors,
             SettingsField.AdvisorConfirm => data.AdvisorConfirm,
@@ -10354,7 +10352,7 @@ internal sealed partial class SettingsMenu
             SettingsField.BotChatMemory => data.BotChatMemory,
             SettingsField.BotChatVision => data.BotChatVision,
             SettingsField.BotChatMultiEmbeddedKill => data.BotChatMultiEmbeddedKill,
-            SettingsField.SqlPercentMention => data.SqlPercentMention,
+            SettingsField.DatabasePercentMention => data.DatabasePercentMention,
             SettingsField.LlmCompactShowSummary => data.LlmCompactShowSummary,
             SettingsField.TtsVoicePreview => data.TtsVoicePreview,
             SettingsField.FileTools => data.FileTools,
@@ -10459,20 +10457,15 @@ internal sealed partial class SettingsMenu
             case SettingsField.ObsidianAllowDelete: data.ObsidianAllowDelete = on; break;
             case SettingsField.SqlTools: data.SqlTools = on; break;
             case SettingsField.OracleTools: data.OracleTools = on; break;
-            case SettingsField.OraclePercentMention: data.OraclePercentMention = on; break;
             case SettingsField.MySqlTools: data.MySqlTools = on; break;
-            case SettingsField.MySqlPercentMention: data.MySqlPercentMention = on; break;
             case SettingsField.SqliteTools: data.SqliteTools = on; break;
             case SettingsField.SqliteSandboxFiles: data.SqliteSandboxFiles = on; break;
-            case SettingsField.SqlitePercentMention: data.SqlitePercentMention = on; break;
             case SettingsField.DuckDbTools: data.DuckDbTools = on; break;
             case SettingsField.DuckDbSandboxFiles: data.DuckDbSandboxFiles = on; break;
-            case SettingsField.DuckDbPercentMention: data.DuckDbPercentMention = on; break;
             case SettingsField.PostgresTools: data.PostgresTools = on; break;
-            case SettingsField.PostgresPercentMention: data.PostgresPercentMention = on; break;
             case SettingsField.UncTools: data.UncTools = on; break;
             case SettingsField.UncWrites: data.UncWrites = on; break;
-            case SettingsField.UncStarMention: data.UncStarMention = on; break;
+            case SettingsField.UncCaretMention: data.UncCaretMention = on; break;
             case SettingsField.DockerTools: data.DockerTools = on; break;
             case SettingsField.EventLogTools: data.EventLogTools = on; break;
             case SettingsField.CameraTools: data.CameraTools = on; break;
@@ -10497,7 +10490,7 @@ internal sealed partial class SettingsMenu
             case SettingsField.PrintTools: data.PrintTools = on; break;
             case SettingsField.ComfyReinforceNegatives: data.ComfyReinforceNegatives = on; break;
             case SettingsField.ComfyShowPrompts: data.ComfyShowPrompts = on; break;
-            case SettingsField.ComfyCaretMention: data.ComfyCaretMention = on; break;
+            case SettingsField.ComfyStarMention: data.ComfyStarMention = on; break;
             case SettingsField.ComfyPictureStrip: data.ComfyPictureStrip = on; break;
             case SettingsField.Advisors: data.Advisors = on; break;
             case SettingsField.AdvisorConfirm: data.AdvisorConfirm = on; break;
@@ -10517,7 +10510,7 @@ internal sealed partial class SettingsMenu
             case SettingsField.BotChatMemory: data.BotChatMemory = on; break;
             case SettingsField.BotChatVision: data.BotChatVision = on; break;
             case SettingsField.BotChatMultiEmbeddedKill: data.BotChatMultiEmbeddedKill = on; break;
-            case SettingsField.SqlPercentMention: data.SqlPercentMention = on; break;
+            case SettingsField.DatabasePercentMention: data.DatabasePercentMention = on; break;
             case SettingsField.LlmCompactShowSummary: data.LlmCompactShowSummary = on; break;
             case SettingsField.TtsVoicePreview: data.TtsVoicePreview = on; break;
             case SettingsField.FileTools: data.FileTools = on; break;
@@ -10658,20 +10651,15 @@ internal sealed partial class SettingsMenu
         SettingsField.ObsidianAllowDelete => on ? "vault_delete may move a note or attachment to the vault's .trash" : "vault_delete is disabled",
         SettingsField.SqlTools => on ? "SQL tools enabled" : "SQL tools disabled",
         SettingsField.OracleTools => on ? "Oracle tools enabled" : "Oracle tools disabled",
-        SettingsField.OraclePercentMention => on ? "% and part of a name lists the Oracle connections on the line" : "% lists no Oracle connection",
         SettingsField.MySqlTools => on ? "MySQL tools enabled" : "MySQL tools disabled",
-        SettingsField.MySqlPercentMention => on ? "% and part of a name lists the MySQL connections on the line" : "% lists no MySQL connection",
         SettingsField.SqliteTools => on ? "SQLite tools enabled" : "SQLite tools disabled",
         SettingsField.SqliteSandboxFiles => on ? "a SQLite file in the working directory can be named by its path" : "only the databases of sqlite.json",
-        SettingsField.SqlitePercentMention => on ? "% and part of a name lists the SQLite databases on the line" : "% lists no SQLite database",
         SettingsField.DuckDbTools => on ? "DuckDB tools enabled" : "DuckDB tools disabled",
         SettingsField.DuckDbSandboxFiles => on ? "a DuckDB or data file in the working directory can be named by its path" : "only the databases of duckdb.json",
-        SettingsField.DuckDbPercentMention => on ? "% and part of a name lists the DuckDB databases on the line" : "% lists no DuckDB database",
         SettingsField.PostgresTools => on ? "PostgreSQL tools enabled" : "PostgreSQL tools disabled",
-        SettingsField.PostgresPercentMention => on ? "% and part of a name lists the PostgreSQL connections on the line" : "% lists no PostgreSQL connection",
         SettingsField.UncTools => on ? "UNC tools enabled" : "UNC tools disabled",
         SettingsField.UncWrites => on ? "readwrite shares can be changed" : "every share is read-only",
-        SettingsField.UncStarMention => on ? "* and part of a name lists the UNC shares on the line" : "* is ordinary text",
+        SettingsField.UncCaretMention => on ? "^ and part of a name lists the UNC shares on the line" : "^ is ordinary text",
         SettingsField.DockerTools => on ? "docker tools enabled" : "docker tools disabled",   // the user's wording, 2026-10-03
         SettingsField.EventLogTools => on ? "event log tools enabled" : "event log tools disabled",
         SettingsField.CameraTools => on ? "camera tool enabled" : "camera tool disabled",   // the user's wording, 2026-10-03
@@ -10697,7 +10685,7 @@ internal sealed partial class SettingsMenu
         SettingsField.PrintTools => on ? "print tool enabled" : "print tool disabled",   // the user's wording, 2026-10-03
         SettingsField.ComfyReinforceNegatives => on ? "the model adds a few opposite tags to a workflow's negative prompt" : "the workflow's negative prompt is left as it is",
         SettingsField.ComfyShowPrompts => on ? "the prompts and parameters sent to ComfyUI show under each picture" : "just the picture's line",
-        SettingsField.ComfyCaretMention => on ? "^ and part of a name lists the offered workflows on the line" : "^ is ordinary text",
+        SettingsField.ComfyStarMention => on ? "* and part of a name lists the offered workflows on the line" : "* is ordinary text",
         SettingsField.ComfyPictureStrip => on ? "the session's pictures in a strip above the input line" : "no strip",
         SettingsField.Advisors => on ? "the model may consult the advisors; /advisor works either way" : "no advisor tool; /advisor still asks",
         SettingsField.AdvisorConfirm => on ? "each neon_advisor call waits for your yes" : "neon_advisor runs without asking",
@@ -10715,14 +10703,14 @@ internal sealed partial class SettingsMenu
         SettingsField.BotChatMemory => on ? "the bots remember (Botchat memory mode says whose memories)" : "the bots remember nothing",
         SettingsField.BotChatVision => on ? "each bot sees the pictures shown since it last spoke (vision models)" : "the bots see text alone",
         SettingsField.BotChatMultiEmbeddedKill => on ? "the extra servers stop when the botchat ends" : "extra servers stay up for later botchats until /botchat --kill or exit",
-        SettingsField.SqlPercentMention => on ? "% and part of a name lists the SQL connections on the line" : "% lists no SQL connection",
+        SettingsField.DatabasePercentMention => on ? "% and part of a name lists the databases on the line" : "% is plain text",
         SettingsField.LlmCompactShowSummary => on ? "the summary or the pruned results, then how many messages were kept" : "just the one compact notice",
         SettingsField.AgentSkills => on ? "the skills catalog, load_skill and skill_editor are offered" : "no skills reach the model",   // the notes their own since 2026-11-30
         SettingsField.GlobalSkills => on ? "every profile's global skills are read too" : "only this profile's skills; the global ones are hidden and left alone",
         SettingsField.GlobalCommands => on ? "every profile's global commands are read too" : "only this profile's commands; the global ones are hidden and left alone",
         SettingsField.WebUi => on ? "web server enabled" : "web server disabled",   // the user's wording, 2026-10-14
         SettingsField.WebUiCommands => on ? "the page runs the commands it may, and completes them" : "the page sends messages; its dropdown offers the mentions alone",
-        SettingsField.WebUiConnectionDetails => on ? "the page's dropdown shows the % and * connections' notes" : "the page's dropdown names the connections alone",
+        SettingsField.WebUiConnectionDetails => on ? "the page's dropdown shows the % and ^ connections' notes" : "the page's dropdown names the connections alone",
         SettingsField.WebUiBotCheckControl => on ? "a page's bot check card shows the Browser window and drives it" : "a page's bot check card can only allow or give up",
         SettingsField.WebUiHomeControls => on ? "the Home tab toggles, runs scenes, asks Assist and plays the video" : "there is no Home tab",
         SettingsField.WebUiChatControls => on ? "the page has its Chat tab" : "there is no Chat tab, and no voice; / goes to the first tab that is on",
@@ -10868,7 +10856,7 @@ internal sealed partial class SettingsMenu
             bool joined = ControlRowJoins(NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.WidestButtons(withInstalled: true), _pane.ListWidth(false));
             List<string> block = paned ? [.. Enumerable.Repeat("", joined ? 1 : 2), ""] : [];
             var legendRows = paned && shown.Count > 0
-                ? FitLegendRows(marks, [.. shown.Select(i => embedded.Catalog[i])], shown.Select(i => marks.Fit?.Invoke(embedded.Catalog[i])), uncensored: true, yours: true)
+                ? FitLegendRows(marks, [.. shown.Select(i => embedded.Catalog[i])], shown.Select(i => marks.Fit?.Invoke(embedded.Catalog[i])))
                 : [];
             List<string> legend = legendRows.Count > 0 ? ["", .. legendRows] : [];
             List<string> rows = shown.Count > 0 ? [.. shown.Select(i => labels[i])]
@@ -11176,22 +11164,20 @@ internal sealed partial class SettingsMenu
         Func<LlmServer, string?>? Context);
 
     /// <summary>
-    /// A fit pane's legend rows, dim (2026-12-09, Items #6 and #15, the user's asks): the marks and capability glyphs the <paramref name="shown"/> rows
-    /// carry, one line ending with the GPU size, broken once between the marks and the rest when wider than the list; with no marks given, the note
-    /// why and the capability line under it. <paramref name="uncensored"/> false leaves ⛓️‍💥 out (<c>/server</c>). Empty when nothing is to say.
-    /// <paramref name="gpu"/> false leaves the GPU size out (2026-12-10, Item #7: a headed <c>/server</c>, whose Embedded heading carries it);
-    /// <paramref name="yours"/> adds <c>🤗 hf</c> (the catalog's, Item #10).
+    /// The catalog's legend rows, dim (2026-12-09, Items #6 and #15, the user's asks): the marks and capability glyphs the <paramref name="shown"/> rows
+    /// carry, <c>🤗 hf</c> among them (Item #10), one line ending with the GPU size, broken once between the marks and the rest when wider than the list;
+    /// with no marks given, the note why and the capability line under it. Empty when nothing is to say. <c>/server</c>'s too until 2026-12-29, when the
+    /// highlighted model's own words took its place (<see cref="ServerFooter"/>).
     /// </summary>
-    private List<string> FitLegendRows(FitRead marks, IReadOnlyList<NeonSidekick.EmbeddedLlm.EmbeddedModel> shown, IEnumerable<NeonSidekick.EmbeddedLlm.FitMark?> shownMarks, bool uncensored,
-        bool gpu = true, bool yours = false)
+    private List<string> FitLegendRows(FitRead marks, IReadOnlyList<NeonSidekick.EmbeddedLlm.EmbeddedModel> shown, IEnumerable<NeonSidekick.EmbeddedLlm.FitMark?> shownMarks)
     {
-        string? capabilities = NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityLegendOf(shown, uncensored, yours);
+        string? capabilities = NeonSidekick.EmbeddedLlm.EmbeddedLlmText.CapabilityLegendOf(shown, yours: true);
         if (marks.Note is { } note)
         {
             return [Theme.DimMarkup(note), .. capabilities is null ? Array.Empty<string>() : [Theme.DimMarkup(capabilities)]];
         }
 
-        string? gpuPart = gpu && marks.Gpu is { } bytes ? NeonSidekick.HuggingFace.HfText.GpuPart(bytes) : null;
+        string? gpuPart = marks.Gpu is { } bytes ? NeonSidekick.HuggingFace.HfText.GpuPart(bytes) : null;
         return [.. NeonSidekick.EmbeddedLlm.EmbeddedLlmText.LegendLines(NeonSidekick.EmbeddedLlm.EmbeddedLlmText.FitMarksLegendOf(shownMarks.OfType<NeonSidekick.EmbeddedLlm.FitMark>()),
             capabilities, gpuPart, Math.Max(1, _pane.ListWidth(false) - 2)).Select(line => Theme.DimMarkup(line))];
     }

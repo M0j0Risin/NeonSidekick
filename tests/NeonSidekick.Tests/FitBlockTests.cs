@@ -1,5 +1,6 @@
 using NeonSidekick.EmbeddedLlm;
 using NeonSidekick.HuggingFace;
+using NeonSidekick.Llm;
 using NeonSidekick.Settings;
 using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
@@ -24,6 +25,7 @@ public sealed class FitBlockTests
         Assert.All(buttons, b => Assert.False(b.On));
         Assert.True(buttons[0].RowStart);
         Assert.Equal(EmbeddedLlmText.SettingsButtonCount, buttons.Count);
+        Assert.Equal(["🎚️ KV: 8-bit"], EmbeddedLlmText.SettingsButtons(data, budget: false).Select(b => b.Title));   // /server's (2026-12-29)
         Assert.Equal("🎯 VRAM budget: off", EmbeddedLlmText.VramBudgetButton(0));
         Assert.StartsWith("🎚️ KV: fit ", EmbeddedLlmText.KvButton("fit", 131072));
         Assert.All([EmbeddedLlmText.KvButtonGlyph, EmbeddedLlmText.VramBudgetButtonGlyph], g => Assert.Equal(2, TextCells.Width(g)));
@@ -40,13 +42,32 @@ public sealed class FitBlockTests
         var uncensored = FixtureCatalog.Model("gemma-4-e2b-uncensored");
         Assert.Equal("⚡ drafter · 👁️ vision · 🛠️ tools", EmbeddedLlmText.CapabilityLegendOf([e2b]));
         Assert.EndsWith("⛓️‍💥 uncensored", EmbeddedLlmText.CapabilityLegendOf([uncensored]));
-        Assert.DoesNotContain("uncensored", EmbeddedLlmText.CapabilityLegendOf([uncensored], uncensored: false));
         Assert.Null(EmbeddedLlmText.CapabilityLegendOf([]));
 
         Assert.Equal(["✅ fits · ⚡ drafter · GPU 12.0 GiB"], EmbeddedLlmText.LegendLines("✅ fits", "⚡ drafter", "GPU 12.0 GiB", 120));
         Assert.Equal(["✅ fits", "⚡ drafter · GPU 12.0 GiB"], EmbeddedLlmText.LegendLines("✅ fits", "⚡ drafter", "GPU 12.0 GiB", 20));
         Assert.Equal(["GPU 12.0 GiB"], EmbeddedLlmText.LegendLines(null, null, "GPU 12.0 GiB", 120));   // no ` · ` before it
         Assert.Empty(EmbeddedLlmText.LegendLines(null, null, null, 120));
+    }
+
+    /// <summary>
+    /// An embedded model's details line on <c>/server</c> (2026-12-29, the user's ask: the legend left the list): its size, <c>hf</c>, its context, its fit
+    /// mark and its capabilities in the catalog legend's words, the GPU's size last when no heading says it; what it hasn't is left out.
+    /// </summary>
+    [Fact]
+    public void TheServerFooter_SaysTheModelsMarksInWords()
+    {
+        static LlmServer Row(string id) => new(EmbeddedEndpoint.BaseUrl, EmbeddedEndpoint.ServerName, new ProbeResult(true, [id], "4.3 GB"));
+        var e2b = Row("gemma-4-e2b");
+        var full = NeonSidekick.App.SettingsMenu.ServerFooter(e2b, null, FitMark.Fits, "~168k");
+        Assert.Equal("Embedded · gemma-4-e2b", full.Text);
+        Assert.Equal("4.3 GB · context ~168k · ✅ fits · ⚡ drafter · 👁️ vision · 🛠️ tools", full.Last);
+        Assert.Equal("4.3 GB · context ~256k 16-bit · ⚠️ small context only · ⚡ drafter · 👁️ vision · 🛠️ tools · GPU 12.0 GiB",
+            NeonSidekick.App.SettingsMenu.ServerFooter(e2b, null, FitMark.SmallContext, "~256k 16-bit", "GPU 12.0 GiB").Last);
+        Assert.Equal("4.3 GB · 🚫 won't fit · ⚡ drafter · 👁️ vision · 🛠️ tools", NeonSidekick.App.SettingsMenu.ServerFooter(e2b, null, FitMark.WontFit, HfReport.NoContext).Last);
+        Assert.Equal("4.3 GB · ⚡ drafter · 👁️ vision · 🛠️ tools", NeonSidekick.App.SettingsMenu.ServerFooter(e2b).Last);   // no GPU read: no mark, no "1 model"
+        Assert.Null(EmbeddedLlmText.ContextPart(null));
+        Assert.Null(EmbeddedLlmText.ContextPart(HfReport.NoContext));
     }
 
     [Fact]

@@ -1314,6 +1314,24 @@ public class SystemPromptSummaryTests : IDisposable
             field => Assert.Same(all, all.Without(field)));
     }
 
+    /// <summary>A group switched off takes its mention sign out of the sentence (2026-12-29); % stays while one database family is left.</summary>
+    [Fact]
+    public void Without_AGroup_TakesItsMentionSignOut()
+    {
+        const MentionSigns Every = MentionSigns.File | MentionSigns.Skill | MentionSigns.Tool | MentionSigns.Database | MentionSigns.Share | MentionSigns.Workflow;
+        var all = new SystemPromptFacts(null, null, null, Memory: false, Memories: [], TtsOutput: false, SpeechReady: false,
+            SqlEnabled: true, SqlTools: 1, DuckDbEnabled: true, DuckDbTools: 1, UncEnabled: true, UncTools: 1, Mentions: Every);
+
+        Assert.EndsWith(" " + Assistant.MentionRule(Every), SystemPromptSummary.SystemPrompt(all with { SkillsEnabled = false }), StringComparison.Ordinal);
+        Assert.Equal(Every & ~MentionSigns.File, all.Without(SettingsField.FileTools).Mentions);
+        Assert.Equal(Every & ~MentionSigns.Skill, all.Without(SettingsField.AgentSkills).Mentions);
+        Assert.Equal(Every & ~MentionSigns.Share, all.Without(SettingsField.UncTools).Mentions);
+        Assert.Equal(Every & ~MentionSigns.Workflow, all.Without(SettingsField.ComfyTools).Mentions);
+        Assert.Equal(Every, all.Without(SettingsField.SqlTools).Mentions);
+        Assert.Equal(Every & ~MentionSigns.Database, all.Without(SettingsField.SqlTools).Without(SettingsField.DuckDbTools).Mentions);
+        Assert.DoesNotContain("In the user's message, @path", SystemPromptSummary.SystemPrompt(all with { ToolsEnabled = false }), StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// The Prompt tab renders its text as Markdown (2026-11-29, Item #25, the user's pick): no <c>#</c> or <c>-</c> left, a link as
     /// <c>text (url)</c>, a hidden link-definition line warned of, the warning ending at "hidden text." since the source toggle went (2026-12-13).

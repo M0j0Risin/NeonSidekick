@@ -116,7 +116,7 @@ public sealed class DocxConverter
         // alone; the user's own /docx with overwrite still replaces its default file.
         bool named = !OutputNames.IntoFolder(request.To, _files.IsExistingDirectory);
         bool overwrite = (named || request.ByUser) && request.Overwrite;
-        if (!named && !overwrite && _files.Resolve(target, forWrite: false, out string wanted) == FileOutcome.Ok)
+        if (!named && !overwrite && _files.ResolveAsWritten(target, out string wanted) == FileOutcome.Ok)
         {
             target = _files.Relative(WorkingDirectory.FirstFree(wanted));
         }

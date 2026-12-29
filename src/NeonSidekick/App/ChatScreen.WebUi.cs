@@ -1353,7 +1353,7 @@ internal sealed partial class ChatScreen
     ];
 
     /// <summary><c>/webui browser</c>'s flag's note for the completion list.</summary>
-    public const string ExternalNote = "in the default browser, whatever Web › Browser open says";
+    public const string ExternalNote = "in the default browser, ignoring Web › Browser open";
 
     /// <summary>
     /// <c>/webui [on|off|copy|reset]</c> (2026-10-14): bare, the pane with the state and the sign-in links (an info pane, so the token stays

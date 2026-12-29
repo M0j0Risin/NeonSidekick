@@ -9,7 +9,8 @@ namespace NeonSidekick.Tests;
 /// <summary>
 /// The fit panes' settings row (2026-12-09, Items #2, #4 and #15, the user's asks): on <c>/server</c> and the catalog, Alt+K and Alt+B open
 /// <i>Embedded KV cache</i>'s picker and <i>Embedded VRAM budget</i>'s typed slot, saving through the row's own step; a save is reported for the
-/// reload. <i>Embedded VRAM only</i> left the row on 2026-12-10 (the user's asks): Alt+V does nothing there. The startup picker has no settings
+/// reload. <i>Embedded VRAM only</i> left the row on 2026-12-10 (the user's asks): Alt+V does nothing there; the budget left <c>/server</c>'s on 2026-12-29,
+/// so Alt+B does nothing there either and the catalog types it. The startup picker has no settings
 /// row. The catalog types to filter.
 /// </summary>
 public partial class SettingsMenuTests
@@ -35,30 +36,70 @@ public partial class SettingsMenuTests
     }
 
     [Fact]
-    public async Task Server_AltV_DoesNothing_AndAltB_TypesTheBudget_ABadOneSavesNothing()
+    public async Task Server_AltV_AndAltB_DoNothing_AndNoBudgetIsDrawn()
     {
         _console.Profile.Width = 240;
         _console.Profile.Height = 50;
         var (menu, pane) = PaneMenu();
         menu.EmbeddedLlm = new FakeEmbeddedLlm();
         var servers = new[] { Server(1234, "LM Studio", "lm"), EmbeddedRow("gemma-4-e2b") };
-        bool before = _settings.Current.EmbeddedVramOnly;
+        int budget = _settings.Current.EmbeddedVramBudget;
+        bool vramOnly = _settings.Current.EmbeddedVramOnly;
 
-        Push(Keys.Alt('v'));                         // no VRAM only button since 2026-12-10: nothing opens, nothing is typed
+        Push(Keys.Alt('v'), Keys.Alt('b'));          // no VRAM only button since 2026-12-10, no budget since 2026-12-29: nothing opens, nothing is typed
+        Push(Keys.Enter);                            // so Enter still picks the row the pane opened on
+        Assert.Same(servers[0], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
+
+        Assert.Equal(vramOnly, _settings.Current.EmbeddedVramOnly);
+        Assert.Equal(budget, _settings.Current.EmbeddedVramBudget);
+        Assert.DoesNotContain("🕳️", Output);
+        Assert.DoesNotContain(EmbeddedLlmText.VramBudgetButtonGlyph, Output);
+        Assert.DoesNotContain("b budget", Output);
+        Assert.Contains(EmbeddedLlmText.KvButtonGlyph + " KV: ", Output);
+        Assert.False(menu.TakeEmbeddedChangedOnServer());
+        pane.Dispose();
+    }
+
+    /// <summary>With one settings button on <c>/server</c> (2026-12-29) each filter key still presses its own, and Alt+C still opens the catalog.</summary>
+    [Fact]
+    public async Task Server_TheFilterKeys_StillPressTheirOwnButtons()
+    {
+        _console.Profile.Width = 240;
+        _console.Profile.Height = 50;
+        var (menu, pane) = PaneMenu();
+        menu.EmbeddedLlm = new FakeEmbeddedLlm { Gpu = TwelveGiB };
+        var servers = new[] { Server(1234, "LM Studio", "lm"), EmbeddedRow("gemma-4-e2b") };
+
+        Push(Keys.Alt('s'), Keys.Alt('o'));          // size: fits, then sort (size)
+        Push(Keys.Alt('c'), Keys.Escape);            // the catalog and back
+        Push(Keys.Escape);
+        Assert.Null(await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None, embeddedRows: () => [EmbeddedRow("gemma-4-e2b")]));
+
+        Assert.Contains("📏 size: fits · ⇅ sort (name)", Output);
+        Assert.Contains("📏 size: fits · ⇅ sort (size)", Output);
+        Assert.Contains(SettingsMenu.EmbeddedCatalogCrumb, Output);
+        Assert.Contains(EmbeddedLlmText.VramBudgetButtonGlyph, Output[Output.IndexOf(SettingsMenu.EmbeddedCatalogCrumb, StringComparison.Ordinal)..]);   // the catalog keeps it
+        pane.Dispose();
+    }
+
+    [Fact]
+    public async Task TheCatalog_AltB_TypesTheBudget_ABadOneSavesNothing()
+    {
+        var (menu, pane, _) = EmbeddedPane(new FakeEmbeddedLlm { Catalog = [EmbeddedModelCatalog.Find("gemma-4-e2b")!] });
+        GoTo(SettingsTab.Embedded);
+        Push(Keys.Down, Keys.Enter);                 // the catalog
         Push(Keys.Alt('b'), Keys.Backspace, Keys.Backspace, Keys.Backspace);   // "fit", the default since 2026-12-11
         _console.Input.PushText("85");
         Push(Keys.Enter);
         Push(Keys.Alt('b'), Keys.Backspace, Keys.Backspace);
         _console.Input.PushText("9");                // under the minimum, 10 since 2026-12-11
-        Push(Keys.Enter, Keys.Escape);
-        Assert.Null(await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
+        Push(Keys.Enter, Keys.Escape, Keys.Escape, Keys.Escape);
 
-        Assert.Equal(before, _settings.Current.EmbeddedVramOnly);
-        Assert.DoesNotContain("🕳️", Output);
+        await menu.ShowAsync(CancellationToken.None);
+
         Assert.Equal(85, _settings.Current.EmbeddedVramBudget);
         Assert.Contains(EmbeddedLlmText.VramBudgetButton(85), Output);
         Assert.Contains(EmbeddedVramBudget.Error, Output);   // 9: its usual error, 85 kept
-        Assert.True(menu.TakeEmbeddedChangedOnServer());
         pane.Dispose();
     }
 

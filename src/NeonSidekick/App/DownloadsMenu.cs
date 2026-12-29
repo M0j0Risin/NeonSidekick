@@ -8,14 +8,15 @@ using Spectre.Console;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// What the <c>/downloads</c> pane asks of the screen (2026-12-07): the partials on disk, the free space, the embedded queue's order and acts, a
+/// What the <c>/downloads</c> pane asks of the screen (2026-12-07): the partials on disk, the models drive, the embedded queue's order and acts, a
 /// resume, a delete. Funcs, so the tests hand it fakes. Since 2026-12-08 (the review): whether a delete goes to the bin (#72, null: it does), the
 /// acts the screen left for the idle line run after each act at the idle pane (#96, null: none), and 🧹's clear with the Paused rows nothing can
-/// resume (#22, null: the finished alone).
+/// resume (#22, null: the finished alone). <paramref name="Drive"/> is the models drive's size and free space, <paramref name="PendingBytes"/> what the
+/// running and queued downloads still write to it (2026-12-29, the drive row; null: none); both read the drive, so never on the input thread.
 /// </summary>
 internal sealed record DownloadsHost(
     Func<IReadOnlyList<PartialFile>> ScanPartials,
-    Func<long?> FreeBytes,
+    Func<Speech.ModelStore.DriveSpace?> Drive,
     Func<IReadOnlyList<int>> QueuedRows,
     Func<DownloadEntry, PartialFile?, bool> CanResume,
     Func<DownloadEntry, PartialFile?, CancellationToken, Task> ResumeAsync,
@@ -25,14 +26,16 @@ internal sealed record DownloadsHost(
     Func<PartialFile, string?> Delete,
     Func<bool>? DeletesToBin = null,
     Func<Task>? Settle = null,
-    Func<IReadOnlyList<PartialFile>, int>? Clear = null);
+    Func<IReadOnlyList<PartialFile>, int>? Clear = null,
+    Func<long>? PendingBytes = null);
 
 /// <summary>
 /// The <c>/downloads</c> pane (2026-12-07, the user's ask): every download of this run (<see cref="DownloadRegistry"/>) and the partials on disk,
 /// under Running, Queued, Paused and Finished headings, live as <c>/process</c> is (built again every <see cref="Tick"/>, or as a row changes,
-/// at most every <see cref="DownloadRegistry.ProgressThrottle"/>). The title row's buttons are the cursor's row's own: ⏸  pause or ▶ resume, ✕ cancel,
-/// ⏵ start now (a queued pick), 🗑️ delete (a partial), then 🧹 clear and 🗑️ purge orphans while there are any. Shift+↑/↓ move a queued pick. The band
-/// under the list is the row's host, target, current file and error; the caption the models drive's free space and what the partials hold.
+/// at most every <see cref="DownloadRegistry.ProgressThrottle"/>). The title row's buttons (2026-12-29, the user's pick: they stay put) are the page's
+/// own first, 🧹 clear and 🗑️ purge orphans while there are any, then the cursor's row's: ✕ cancel or 🗑️ delete, then ‖ pause, ▶ resume or ⏵ start now;
+/// the hint row names the same keys. Shift+↑/↓ move a queued pick. The band under the list is the row's host, target, current file and error; the
+/// caption the models drive with its used and free space on a bar, and what the partials hold.
 /// </summary>
 internal sealed class DownloadsMenu
 {
@@ -104,44 +107,14 @@ internal sealed class DownloadsMenu
         return lines;
     }
 
-    /// <summary>The acts the cursor's <paramref name="line"/> takes, in button order, then the page's own (clear, purge) when they apply. Pure.</summary>
+    /// <summary>
+    /// The page's own acts (clear, purge) when they apply, then those the cursor's <paramref name="line"/> takes, in button order (2026-12-29, the user's
+    /// pick: moving the cursor never moves a button; the row's led until then): cancel or delete, then pause, resume or start now, so what changes
+    /// with the row is the last one alone. Pure.
+    /// </summary>
     public static IReadOnlyList<Act> ActsFor(Line? line, bool canResume, bool anyFinished, bool anyOrphans)
     {
         var acts = new List<Act>();
-        if (line?.Entry is { } e)
-        {
-            if (line.Partial is { } partial)
-            {
-                if (canResume && !partial.Orphan)
-                {
-                    acts.Add(Act.Resume);
-                }
-
-                acts.Add(Act.Delete);
-            }
-            else
-            {
-                if (e.CanPause)
-                {
-                    acts.Add(Act.Pause);
-                }
-                else if (e.State == DownloadState.Paused && canResume)
-                {
-                    acts.Add(Act.Resume);
-                }
-
-                if (e.CanCancel)
-                {
-                    acts.Add(Act.Cancel);
-                }
-
-                if (e.State == DownloadState.Queued)
-                {
-                    acts.Add(Act.StartNow);
-                }
-            }
-        }
-
         if (anyFinished)
         {
             acts.Add(Act.Clear);
@@ -152,8 +125,55 @@ internal sealed class DownloadsMenu
             acts.Add(Act.Purge);
         }
 
+        if (line?.Entry is not { } e)
+        {
+            return acts;
+        }
+
+        if (line.Partial is { } partial)
+        {
+            acts.Add(Act.Delete);
+            if (canResume && !partial.Orphan)
+            {
+                acts.Add(Act.Resume);
+            }
+
+            return acts;
+        }
+
+        if (e.CanCancel)
+        {
+            acts.Add(Act.Cancel);
+        }
+
+        if (e.CanPause)
+        {
+            acts.Add(Act.Pause);
+        }
+        else if (e.State == DownloadState.Paused && canResume)
+        {
+            acts.Add(Act.Resume);
+        }
+
+        if (e.State == DownloadState.Queued)
+        {
+            acts.Add(Act.StartNow);
+        }
+
         return acts;
     }
+
+    /// <summary>The hint row for <paramref name="acts"/> (<see cref="DownloadText.KeysFor"/>, 2026-12-29): each act's key and word, as its button has them. Pure.</summary>
+    public static string KeysFor(IReadOnlyList<Act> acts, bool moves) => DownloadText.KeysFor(acts.Select(act => act switch
+    {
+        Act.Pause => DownloadText.PauseKey + " = pause",
+        Act.Resume => DownloadText.PauseKey + " = resume",
+        Act.Cancel => DownloadText.CancelKey + " = cancel",
+        Act.StartNow => DownloadText.StartNowKey + " = start now",
+        Act.Delete => DownloadText.DeleteKey + " = delete",
+        Act.Clear => DownloadText.ClearKey + " = clear",
+        _ => DownloadText.PurgeKey + " = purge",
+    }), moves);
 
     /// <summary>An act's button: its title and key. Pinned through <see cref="DownloadText"/>.</summary>
     public static MenuButton ButtonOf(Act act) => act switch
@@ -167,7 +187,10 @@ internal sealed class DownloadsMenu
         _ => new(DownloadText.PurgeButton, DownloadText.PurgeKey),
     };
 
-    /// <summary>A row's markup: the plain row escaped, a finished one dim; a heading as the section rule.</summary>
+    /// <summary>
+    /// A row's markup: its words escaped and its bar in the theme's LEDs (<see cref="LedMeter"/>, 2026-12-29, the user's pick; █ and ░ in the text's color
+    /// until then), a finished one or an orphan dim whole; a heading as the section rule.
+    /// </summary>
     public static string RowMarkup(Line line, int nameCells)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -177,21 +200,25 @@ internal sealed class DownloadsMenu
         }
 
         var entry = line.Entry!;
-        string row = DownloadText.Row(entry, nameCells);
-        return entry.Finished || line.Partial is { Orphan: true } ? Theme.DimMarkup(row) : Markup.Escape(row);
+        var (head, bar, tail) = DownloadText.RowParts(entry, nameCells);
+        int lit = bar ? DownloadText.BarFilled(entry.Fraction) : 0;
+        int cells = bar ? DownloadText.BarCells : 0;
+        return entry.Finished || line.Partial is { Orphan: true }
+            ? Theme.DimMarkup(head + LedMeter.Text(lit, 0, cells) + tail)
+            : Markup.Escape(head) + LedMeter.Markup(lit, 0, cells) + Markup.Escape(tail);
     }
 
     // ── Screen ─────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Shows the list until Esc; live while open, empty or not. The disk (the partials and the free space) is read off the input thread
+    /// Shows the list until Esc; live while open, empty or not. The disk (the partials and the drive) is read off the input thread
     /// (<see cref="DiskScan"/>, 2026-12-11): the page waits <see cref="ScanWait"/> at most, then draws with the last scan (none at first, the
     /// caption saying so) and draws again when the scan lands.
     /// </summary>
     public async Task ShowAsync(CancellationToken cancellationToken)
     {
         long opened = Stopwatch.GetTimestamp();
-        var disk = new DiskScan(_host);
+        var disk = new DiskScan(_host, _time);
         await WaitBrieflyAsync(disk.Request()).ConfigureAwait(false);
         string? key = null;
         Line? last = null;
@@ -211,13 +238,19 @@ internal sealed class DownloadsMenu
                     await WaitBrieflyAsync(disk.Request()).ConfigureAwait(false);
                 }
 
+                else if (entries.Any(e => e.Active))
+                {
+                    disk.RequestDrive();   // "used" and "to come" move on while a download runs (2026-12-29); this draw has the last read's
+                }
+
                 int landings = disk.Landings;
-                var (partials, free, scanned) = disk.Latest;
+                var (partials, drive, pending, scanned) = disk.Latest;
                 var lines = Lines(entries, partials, _host.QueuedRows());
                 int cursor = CursorOf(lines, key, last, lastRow);
                 var under = cursor >= 0 && cursor < lines.Count ? lines[cursor] : null;
                 var acts = ActsFor(under, under?.Entry is { } ue && _host.CanResume(ue, under.Partial), AnyToClear(entries, partials), partials.Any(p => p.Orphan));
-                var page = PageOf(lines, acts, scanned ? DownloadText.DiskLine(free, partials.Count, DownloadPartials.Bytes(partials)) : DownloadText.CheckingDisk);
+                bool moves = under?.Entry is { State: DownloadState.Queued } && lines.Count(l => l.Entry is { State: DownloadState.Queued }) > 1;
+                var page = PageOf(lines, acts, moves, scanned ? drive : null, scanned ? pending : 0, scanned ? partials : null, _pane.ListWidth(side: false));
                 if (!drawn)
                 {
                     drawn = true;
@@ -291,31 +324,55 @@ internal sealed class DownloadsMenu
         }
     }
 
-    private static MenuPage PageOf(IReadOnlyList<Line> lines, IReadOnlyList<Act> acts, string caption)
+    /// <summary>
+    /// The page. <paramref name="partials"/> null: the first disk scan still runs, and the caption says so. The box under the list has the rows its
+    /// fullest listed row's details take, from <see cref="MinFooterRows"/> to the pane's most (2026-12-29, the user's pick; always five until then),
+    /// over every row, so it keeps its size as the cursor moves.
+    /// </summary>
+    internal static MenuPage PageOf(IReadOnlyList<Line> lines, IReadOnlyList<Act> acts, bool moves, Speech.ModelStore.DriveSpace? drive, long pending, IReadOnlyList<PartialFile>? partials, int width)
     {
+        string caption = MenuPane.NoPointer + DownloadText.CheckingDisk;
+        (int, int)? meter = null;
+        if (partials is not null)
+        {
+            (caption, meter) = DownloadText.DriveLine(drive, pending, width < DownloadText.DriveWideWidth - 1 ? DownloadText.DriveCells / 2 : DownloadText.DriveCells);
+            caption = MenuPane.NoPointer + caption
+                + (partials.Count == 0 ? "" : "\n" + MenuPane.NoPointer + DownloadText.PartialsLine(partials.Count, DownloadPartials.Bytes(partials)));
+        }
+
         if (lines.Count == 0)
         {
             return new MenuPage(DownloadText.Title, [Theme.DimMarkup(DownloadText.NoneYet)], MenuPane.EmptyKeys)
             {
                 Placeholder = true,
                 Caption = caption,
+                CaptionKeepLines = true,
+                CaptionColumns = true,
+                CaptionMeter = meter,
                 Buttons = acts.Count > 0 ? [.. acts.Select(ButtonOf)] : null,
             };
         }
 
         int cells = DownloadText.NameCells(lines.Where(l => l.Entry is not null).Select(l => l.Entry!));
         var headings = new HashSet<int>(lines.Select((l, i) => (l, i)).Where(x => x.l.Heading is not null).Select(x => x.i));
-        return new MenuPage(DownloadText.Title, [.. lines.Select(l => RowMarkup(l, cells))], DownloadText.Keys)
+        return new MenuPage(DownloadText.Title, [.. lines.Select(l => RowMarkup(l, cells))], KeysFor(acts, moves))
         {
             Buttons = [.. acts.Select(ButtonOf)],
             Caption = caption,
+            CaptionKeepLines = true,
+            CaptionColumns = true,
+            CaptionMeter = meter,
             Headings = headings,
             Moves = true,
+            FooterRows = Math.Clamp(lines.Max(l => l.Entry is { } e ? DownloadText.Footer(e).Count : 0), MinFooterRows, MenuPane.FooterRows),
             Footer = (_, row) => row >= 0 && row < lines.Count && lines[row].Entry is { } e
                 ? new MenuFooter(string.Join('\n', DownloadText.Footer(e))) { KeepLines = true }
                 : null,
         };
     }
+
+    /// <summary>The fewest rows the box under the list has: a host, a target and a line more.</summary>
+    internal const int MinFooterRows = 3;
 
     // Del's act on a row: ✕ for a queued pick, 🗑️ for a partial; none for anything else.
     private static Act? RemoveAct(Line? line) =>
@@ -416,7 +473,7 @@ internal sealed class DownloadsMenu
             }
         }
 
-        // A scan that lands while the page is up draws it again at once (2026-12-11): its partials and free space, or a changed set.
+        // A scan that lands while the page is up draws it again at once (2026-12-11): its partials and the drive, or a changed set.
         void Landed()
         {
             try
@@ -471,31 +528,35 @@ internal sealed class DownloadsMenu
     }
 
     /// <summary>
-    /// The disk as <c>/downloads</c> last read it (2026-12-11): the partials and the free space, each read on a pool thread, one scan at a time;
+    /// The disk as <c>/downloads</c> last read it (2026-12-11): the partials and the models drive, each read on a pool thread, one scan at a time;
     /// a request while one runs makes it run once more when it ends, so the task a request returns ends after a scan begun after it. A scan
     /// that throws ends its task faulted (a draw's brief wait ignores that; a delete's wait sees it) and the next request starts afresh.
+    /// The drive alone is read by <see cref="RequestDrive"/> too (2026-12-29), while a download runs.
     /// </summary>
-    private sealed class DiskScan(DownloadsHost host)
+    private sealed class DiskScan(DownloadsHost host, TimeProvider time)
     {
         private readonly Lock _gate = new();
         private Task? _running;
         private bool _again;
         private IReadOnlyList<PartialFile> _partials = [];
-        private long? _free;
+        private Speech.ModelStore.DriveSpace? _drive;
+        private long _pending;
+        private long _driveAsked = time.GetTimestamp();
+        private bool _driveReading;
         private bool _scanned;
         private int _landings;
 
         /// <summary>Told on the scanning thread after each scan lands.</summary>
         public event Action? Landed;
 
-        /// <summary>The last scan's partials and free space, and whether any scan has landed yet.</summary>
-        public (IReadOnlyList<PartialFile> Partials, long? Free, bool Scanned) Latest
+        /// <summary>The last scan's partials, the drive and what is still to come on it as last read, and whether any scan has landed yet.</summary>
+        public (IReadOnlyList<PartialFile> Partials, Speech.ModelStore.DriveSpace? Drive, long Pending, bool Scanned) Latest
         {
             get
             {
                 lock (_gate)
                 {
-                    return (_partials, _free, _scanned);
+                    return (_partials, _drive, _pending, _scanned);
                 }
             }
         }
@@ -528,6 +589,43 @@ internal sealed class DownloadsMenu
             }
         }
 
+        /// <summary>
+        /// The drive and what is still to come, read again on a pool thread, at most once a <see cref="Tick"/> however often the page is drawn. Its
+        /// landing tells no one: the next draw takes it, or each landing would draw and each draw would read again.
+        /// </summary>
+        public void RequestDrive()
+        {
+            lock (_gate)
+            {
+                if (_driveReading || _running is not null || time.GetElapsedTime(_driveAsked) < Tick)
+                {
+                    return;
+                }
+
+                _driveReading = true;
+                _driveAsked = time.GetTimestamp();
+            }
+
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    var (drive, pending) = (host.Drive(), host.PendingBytes?.Invoke() ?? 0);
+                    lock (_gate)
+                    {
+                        (_drive, _pending) = (drive, pending);
+                    }
+                }
+                finally
+                {
+                    lock (_gate)
+                    {
+                        _driveReading = false;
+                    }
+                }
+            });
+        }
+
         private void Scan()
         {
             bool ended = false;
@@ -539,14 +637,14 @@ internal sealed class DownloadsMenu
                     var partials = host.ScanPartials();
                     double scanMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                     start = Stopwatch.GetTimestamp();
-                    long? free = host.FreeBytes();
+                    var (drive, pending) = (host.Drive(), host.PendingBytes?.Invoke() ?? 0);
                     double freeMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                     DiagnosticLog.Debug("Downloads", string.Create(CultureInfo.InvariantCulture,
-                        $"The partials scan took {scanMs:0} ms ({partials.Count} found), the free-space read {freeMs:0} ms."));
+                        $"The partials scan took {scanMs:0} ms ({partials.Count} found), the drive read {freeMs:0} ms."));
                     lock (_gate)
                     {
                         _partials = partials;
-                        _free = free;
+                        (_drive, _pending) = (drive, pending);
                         _scanned = true;
                         _landings++;
                         ended = !_again;

@@ -23,6 +23,9 @@ internal sealed record TurnToolInputs
     public bool MemorySave { get; init; } = true;
     public IReadOnlyList<AIFunction> Skills { get; init; } = [];
 
+    /// <summary>The mention signs whose <c>Mentions</c> switch is on (2026-12-29); <see cref="ChatScreen.ComposeTurnTools"/> keeps those whose tools the turn offers. None for headless, a bot and an advisor.</summary>
+    public MentionSigns Mentions { get; init; }
+
     /// <summary>
     /// <c>command_editor</c> (2026-12-13, the user's idea): after the skills, under the turn's switched-off and withheld tools as every group (Command
     /// editor off, a private conversation, plan mode); null where it is never built (headless, a bot: it needs a pane to ask on).
@@ -495,7 +498,15 @@ internal sealed partial class ChatScreen
         tools = ask is not null ? [.. tools, .. askTools!] : tools;
         // … and the rules say so after the shell sentence, naming the groups offered.
         bool native = shell && inputs.ShellNative;
-        var rules = new TurnRules(web, files, ask, sessions, download, delete, mcp, timers, git, shell, police, obsidian, obsidianDelete, sql, native, home, oracle, mysql, unc, uncFetch, uncWrite, docker, dockerWrite, help, sqlite, postgres, sqliteWrite, ServerWritesOf(tools), images, advisors, shopping, eventLog, admin, clock, duckDb, duckDbWrite, DatabasesPoliced: databasesPoliced, ObsidianReadme: obsidianReadme);
+        // Last of all, what the mention signs mean (2026-12-29, the user's ask): each only with something of its kind to pass the name to.
+        var mentions = inputs.Mentions
+            & ~(files ? MentionSigns.None : MentionSigns.File)
+            & ~(tools.Any(t => string.Equals(t.Name, LoadSkillTool.ToolName, StringComparison.Ordinal)) ? MentionSigns.None : MentionSigns.Skill)
+            & ~(tools.Count > 0 ? MentionSigns.None : MentionSigns.Tool)
+            & ~(sql || oracle || mysql || sqlite || duckDb || postgres ? MentionSigns.None : MentionSigns.Database)
+            & ~(unc ? MentionSigns.None : MentionSigns.Share)
+            & ~(comfy ? MentionSigns.None : MentionSigns.Workflow);
+        var rules = new TurnRules(web, files, ask, sessions, download, delete, mcp, timers, git, shell, police, obsidian, obsidianDelete, sql, native, home, oracle, mysql, unc, uncFetch, uncWrite, docker, dockerWrite, help, sqlite, postgres, sqliteWrite, ServerWritesOf(tools), images, advisors, shopping, eventLog, admin, clock, duckDb, duckDbWrite, DatabasesPoliced: databasesPoliced, ObsidianReadme: obsidianReadme, Mentions: mentions);
         return new TurnToolSet(
             tools,
             offered,

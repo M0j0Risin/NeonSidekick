@@ -143,9 +143,17 @@ public sealed class SqliteAccess
             return NotDuckDb(new SqliteTarget(named.Name, named.FullPath), out refused);
         }
 
+        // The name with its mention sign still on (2026-12-29): %shop is shop, unless a file in the working directory is called that.
+        if (Llm.MentionName.Without(wanted, '%') is { } bare && catalog.Named(bare) is { } signed
+            && !(sandbox is not null && sandbox.ResolveAsWritten(wanted, out string file) == FileOutcome.Ok && File.Exists(file)))
+        {
+            return NotDuckDb(new SqliteTarget(signed.Name, signed.FullPath), out refused);
+        }
+
         if (sandbox is not null)
         {
-            var outcome = sandbox.Resolve(wanted, forWrite: false, out string full);
+            string full;
+            var outcome = create ? sandbox.ResolveAsWritten(wanted, out full) : sandbox.Resolve(wanted, forWrite: false, out full);
             if (outcome == FileOutcome.Ok && _unticked?.Invoke() is { Count: > 0 } unticked && unticked.Any(n => string.Equals(n, full, StringComparison.OrdinalIgnoreCase)))
             {
                 refused = SqlRun.Refused(SqlOutcome.UnknownConnection, SqliteText.UntickedDatabase(wanted), wanted);

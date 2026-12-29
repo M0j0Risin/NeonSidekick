@@ -300,7 +300,7 @@ public static class UncText
     }
 
     /// <summary>
-    /// A share's note on the <c>*</c>-mention list: where it points, read or read-write, then its description. Pinned. Until
+    /// A share's note on the <c>^</c>-mention list (<c>*</c> until 2026-12-29): where it points, read or read-write, then its description. Pinned. Until
     /// 2026-10-01 it began <c>UNC ·</c> to read apart in the database connections' <c>%</c> list; the shares' own list needs none.
     /// </summary>
     public static string MentionNote(UncNamedShare share)

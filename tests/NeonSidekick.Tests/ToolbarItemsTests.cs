@@ -16,9 +16,9 @@ public sealed class ToolbarItemsTests
         [
             "settings", "profile", "themes", "webui", "tools", "mcp", "skills", "commands", "sessions", "midi", "usage", "memory", "prompts", "queue", "ask", "cmdlist", "police", "isolation",
             "isolationnet", "files", "image", "web", "advisors", "docker", "eventlog", "network", "services", "tasks", "directory", "obsidian", "sql", "oracle", "mysql", "sqlite", "duckdb", "postgres", "unc", "ha", "comfy", "camera", "print",
-            "log", "process", "comfyview", "comfythumbs", "favorites", "youtube", "browserlinks", "shoppinglist", "huggingface", "downloads", "path", "kv", "model",
+            "log", "process", "favorites", "youtube", "browserlinks", "shoppinglist", "huggingface", "downloads", "path", "kv", "model",
         ], ToolbarItems.Names);   // "isolationnet" after "isolation" (2026-12-09, Item #13); "downloads" after "huggingface" (2026-12-08, /downloads); "huggingface" after "shoppinglist" (2026-12-05, /hf); "shell" after "police" until 🐚 left the strip (2026-12-01, the user's pick); the model's name after the path (2026-10-12, the user's ask); "perf" before the path until it was retired (2026-10-14); "sys" after "commands" until it was (2026-11-07); "midi" after "sessions" since 2026-11-12 (the user's ask)
-        Assert.Equal("⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊 💾 📣 ⏳ 🙋 🔒 👮 🫧 🧱 📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒 🤗 📥 📂", string.Join(" ", ToolbarItems.Names.SkipLast(2).Select(ToolbarItems.Glyph)));   // the KV cache and the name drawn as text (2026-12-05)   // 💖 after 🪟 (2026-11-29)   // the folder since 2026-09-29
+        Assert.Equal("⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊 💾 📣 ⏳ 🙋 🔒 👮 🫧 🧱 📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 💖 📺 ⭐ 🛒 🤗 📥 📂", string.Join(" ", ToolbarItems.Names.SkipLast(2).Select(ToolbarItems.Glyph)));   // the KV cache and the name drawn as text (2026-12-05)   // 💖 after 🪟 (2026-11-29)   // the folder since 2026-09-29
         Assert.Equal("", ToolbarItems.Glyph(ToolbarItems.Model));   // no glyph: the name itself
         Assert.Equal(ChatScreen.ToolbarStrip, string.Join(" ", ToolbarItems.Names.Where(id => id is not ("cmdlist" or "police" or "isolation" or "isolationnet" or "path" or "kv" or "model")).Select(ToolbarItems.Glyph)));   // one source for the glyphs
         Assert.Equal(FolderText.FolderGlyph, ToolbarItems.Glyph(ToolbarItems.Path));   // the Folders pane's, one source
@@ -120,14 +120,14 @@ public sealed class ToolbarItemsTests
     }
 
     /// <summary>
-    /// 💖 Favorites (2026-11-29, the user's ask and pick): after 🪟 in the default order, beside 🪟 wherever a saved order without it moved it,
+    /// 💖 Favorites (2026-11-29, the user's ask and pick): after ⚡ (🪟 until 2026-12-29) in the list, beside ⚡ wherever a saved order without it moved it,
     /// not among the defaults, double-clicked to <c>/favorites</c>, the glyph that heads the pane.
     /// </summary>
     [Fact]
-    public void TheFavoritesItem_FollowsTheComfyThumbViewer_OffByDefault()
+    public void TheFavoritesItem_FollowsTheProcessItem_OffByDefault()
     {
-        var saved = ToolbarItems.Names.Where(n => n != ToolbarItems.Favorites && n != ToolbarItems.ComfyThumbs).Prepend(ToolbarItems.ComfyThumbs).ToList();
-        Assert.Equal([ToolbarItems.ComfyThumbs, ToolbarItems.Favorites], ToolbarItems.Order(saved).Take(2));
+        var saved = ToolbarItems.Names.Where(n => n != ToolbarItems.Favorites && n != ToolbarItems.Process).Prepend(ToolbarItems.Process).ToList();
+        Assert.Equal([ToolbarItems.Process, ToolbarItems.Favorites], ToolbarItems.Order(saved).Take(2));
         Assert.DoesNotContain(ToolbarItems.Favorites, ToolbarItems.Defaults);
         Assert.Equal("💖", ToolbarItems.Glyph(ToolbarItems.Favorites));
         Assert.Equal(Favorites.FavoritesText.PaneGlyph, ToolbarItems.Glyph(ToolbarItems.Favorites));
@@ -164,10 +164,10 @@ public sealed class ToolbarItemsTests
     [Fact]
     public void Value_AndLabels_ArePinned()
     {
-        Assert.Equal("20 of 54", ToolbarItems.Value(null));   // 20 of 54 since 🧱 the isolation network (2026-12-09); of 52 until 📥 (2026-12-08); of 51 since the KV cache (2026-12-05);   // 🫧 a default since 2026-12-02;   // the defaults (19 of 50 until 🐚 went, 2026-12-01; of 49 until 💖, 2026-11-29; 17 until neon's became them, 2026-11-23; of 48 until 🎹, 2026-11-12; 14 until 🪄, 📊 and 🙋 became defaults, of 49 until 🎭 went, 2026-11-07; of 48 until 🪄, 2026-11-01; of 47 until 🦆, 2026-10-25; 13 until 📱, 2026-10-17; of 43 until 📡 🧩 📅 🏢, later still on 2026-10-15; of 42 until 🪵, 2026-10-15; of 41 since 📈 went, 2026-10-14; 📣 2026-10-14; ⏳ 2026-10-13, of 40 with it; 🌄 2026-10-10; 2026-10-05; 7 from 2026-10-03, 3 from 2026-10-02, of 13 until 2026-10-03; of 37 since 🙋, 2026-10-09; of 39 since Model name, 2026-10-12)
+        Assert.Equal("20 of 52", ToolbarItems.Value(null));   // of 52 since the Comfy viewers left (2026-12-29); 20 of 54 since 🧱 the isolation network (2026-12-09); of 52 until 📥 (2026-12-08); of 51 since the KV cache (2026-12-05);   // 🫧 a default since 2026-12-02;   // the defaults (19 of 50 until 🐚 went, 2026-12-01; of 49 until 💖, 2026-11-29; 17 until neon's became them, 2026-11-23; of 48 until 🎹, 2026-11-12; 14 until 🪄, 📊 and 🙋 became defaults, of 49 until 🎭 went, 2026-11-07; of 48 until 🪄, 2026-11-01; of 47 until 🦆, 2026-10-25; 13 until 📱, 2026-10-17; of 43 until 📡 🧩 📅 🏢, later still on 2026-10-15; of 42 until 🪵, 2026-10-15; of 41 since 📈 went, 2026-10-14; 📣 2026-10-14; ⏳ 2026-10-13, of 40 with it; 🌄 2026-10-10; 2026-10-05; 7 from 2026-10-03, 3 from 2026-10-02, of 13 until 2026-10-03; of 37 since 🙋, 2026-10-09; of 39 since Model name, 2026-10-12)
         Assert.Equal("all", ToolbarItems.Value([.. ToolbarItems.Names]));
         Assert.Equal("off", ToolbarItems.Value([]));
-        Assert.Equal("2 of 54", ToolbarItems.Value(["usage", "path"]));   // of 52 until 📥 (2026-12-08); of 50 until the KV cache (2026-12-05); until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); of 48 until 🎹 (2026-11-12); of 49 until 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01)
+        Assert.Equal("2 of 52", ToolbarItems.Value(["usage", "path"]));   // of 52 until 📥 (2026-12-08); of 50 until the KV cache (2026-12-05); until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); of 48 until 🎹 (2026-11-12); of 49 until 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01)
         Assert.Equal("[[x]] ⚙️  Settings                " + Theme.DimMarkup("/settings"), ToolbarItems.Label("settings", true));
         Assert.Equal("[[ ]] 📂  Working directory path  " + Theme.DimMarkup("/cwd browse"), ToolbarItems.Label("path", false));
         Assert.Equal("[[x]] 💾  Memory                  " + Theme.DimMarkup("/memory"), ToolbarItems.Label("memory", true));
@@ -180,7 +180,7 @@ public sealed class ToolbarItemsTests
         Assert.Equal(ToolbarItems.Order(["settings", "divider:1", "tools"]), ToolbarItems.Order(["settings", "sys", "divider:1", "tools"]));
         Assert.DoesNotContain("sys", ToolbarItems.Order(["sys"]));
         Assert.DoesNotContain("sys", ToolbarItems.ResolveRight(["sys", "path"]));
-        Assert.Equal("1 of 54", ToolbarItems.Value(["sys", "files"]));
+        Assert.Equal("1 of 52", ToolbarItems.Value(["sys", "files"]));
         // 🐚 Shell until it left the strip (2026-12-01, the user's pick: the policy slot says off, ask and yolo): a saved one is dropped, in the checks and the order.
         Assert.Equal(["files"], ToolbarItems.Resolve(["shell", "files"]));
         Assert.DoesNotContain("shell", ToolbarItems.Order(["shell", "files"]));
@@ -190,15 +190,38 @@ public sealed class ToolbarItemsTests
         Assert.Equal("[[x]] 📁  Files                   " + Theme.DimMarkup("/tools files"), ToolbarItems.Label("files", true));
         Assert.DoesNotContain("claude", ToolbarItems.Resolve(["claude", "files"]));   // ✴️ the Claude Code advisor until it was retired (2026-10-10): a saved one is dropped
         Assert.Equal("[[ ]] 🛢️  SQL                     " + Theme.DimMarkup("/tools sql"), ToolbarItems.Label("sql", false));   // 🪟 until 2026-10-04
-        // Themes and the Comfy thumb viewer (2026-10-04, the user's ask).
+        // Themes (2026-10-04, the user's ask).
         Assert.Equal("[[ ]] 🧮  Themes                  " + Theme.DimMarkup("/theme"), ToolbarItems.Label("themes", false));
-        Assert.Equal("[[ ]] 🪟  Comfy thumb viewer      " + Theme.DimMarkup("/comfy thumbs"), ToolbarItems.Label("comfythumbs", false));
         Assert.Equal("[[ ]] 🏠  Home                    " + Theme.DimMarkup("/tools ha"), ToolbarItems.Label("ha", false));   // "HA" until 2026-10-09 (the user's ask)
         Assert.Equal("[[ ]] 🎨  ComfyUI                 " + Theme.DimMarkup("/tools comfy"), ToolbarItems.Label("comfy", false));
         Assert.Equal("[[ ]] 📄  Log                     " + Theme.DimMarkup("/log"), ToolbarItems.Label("log", false));
         Assert.Equal("[[ ]] ⚡  Process                 " + Theme.DimMarkup("/process"), ToolbarItems.Label("process", false));   // 2026-10-05, the user's ask
         Assert.Equal("[[ ]] 📺  YouTube                 " + Theme.DimMarkup("/youtube list"), ToolbarItems.Label("youtube", false));   // the Camera live viewer's place until 2026-10-08
-        Assert.Equal("[[ ]] 🎞️  Comfy viewer            " + Theme.DimMarkup("/comfy view"), ToolbarItems.Label("comfyview", false));
+    }
+
+    /// <summary>
+    /// The two Comfy viewers left the toolbar on 2026-12-29 (the user's ask): a saved check and place of either is dropped, and every other item
+    /// keeps its own. The neon profile's order as it was saved that day, both in it, is the default order now (the user's ask) and saves as null.
+    /// </summary>
+    [Fact]
+    public void TheComfyViewers_AreDroppedFromASavedBar_AndNeonsOrderIsTheDefault()
+    {
+        string[] neon =
+        [
+            "settings", "tools", "usage", "divider:1", "prompts", "commands", "skills", "divider:2", "profile", "advisors", "ask", "divider:3", "web", "files", "unc", "divider:4",
+            "memory", "webui", "huggingface", "divider:5", "cmdlist", "police", "isolation", "isolationnet", "divider:6", "favorites", "comfy", "image", "camera", "browserlinks", "youtube",
+            "process", "log", "sessions", "queue", "mcp", "themes", "comfyview", "comfythumbs", "midi", "print", "ha", "docker", "obsidian", "network", "eventlog", "services", "tasks",
+            "directory", "sql", "oracle", "mysql", "sqlite", "duckdb", "postgres", "shoppinglist", "downloads", "path", "kv", "model",
+        ];
+
+        Assert.Equal(52, ToolbarItems.Names.Length);
+        Assert.Equal(["log", "themes"], ToolbarItems.Resolve(["log", "comfyview", "comfythumbs", "themes"]).Order(StringComparer.Ordinal));
+        Assert.Equal(ToolbarItems.DefaultOrder, ToolbarItems.Order(neon));
+        Assert.Null(ToolbarItems.SaveOrder(ToolbarItems.Order(neon)));
+        Assert.Equal(["themes", "midi", "log"], ToolbarItems.Order(["themes", "comfyview", "midi", "comfythumbs", "log"]).Where(id => id is "themes" or "midi" or "log" or "comfyview" or "comfythumbs"));
+        // An item of the last group, checked, draws after the shell switches and a divider.
+        Assert.Equal(["⚙️", ScreenPane.DividerGlyph, "🔒", ScreenPane.DividerGlyph, "🎨"],
+            ChatScreen.ToolbarPartsFor(ToolbarItems.Resolve(["settings", "cmdlist", "comfy"]), new Settings.AppSettingsData { ShellCommandPolicy = "ask" }, "", "", "").Left.Select(i => i.Text));
     }
 
     /// <summary>

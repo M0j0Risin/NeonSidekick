@@ -27,6 +27,42 @@ public class MentionCompleterTests
         Assert.Equal(query, q);
     }
 
+    /// <summary>A quoted path's blanks are its own (2026-12-29): inside the quotes, after them, not closed yet, and beside another word's quote.</summary>
+    [Theory]
+    [InlineData("@\"my no\"", 6, 0, 8, "my n")]                      // inside: the whole word replaced
+    [InlineData("see @\"my docs/\" now", 15, 4, 15, "my docs/")]      // after the closing quote: the folder lists again
+    [InlineData("see @\"my no", 11, 4, 11, "my no")]                 // not closed yet
+    [InlineData("@\"my is broken", 4, 0, 4, "my")]                   // not closed: a pick never takes the words after
+    [InlineData("say @\"my no and \"x\" too", 11, 4, 11, "my no")]     // the next quote opens another word, so this one isn't closed
+    [InlineData("a \"b c\" @\"d e\"", 13, 8, 14, "d e")]             // a quote earlier in the text
+    [InlineData("@\"a b\" @x", 9, 7, 9, "x")]                        // a plain mention after a quoted one
+    [InlineData("@\"a b\nsee @no", 13, 10, 13, "no")]                 // an unclosed one ends with its line
+    [InlineData("@\"", 2, 0, 2, "")]
+    public void TryFind_AQuotedPath_KeepsItsBlanks(string text, int cursor, int start, int end, string query)
+    {
+        Assert.True(MentionCompleter.TryFind(text, cursor, out int s, out int e, out string q));
+        Assert.Equal((start, end, query), (s, e, q));
+    }
+
+    /// <summary>No other sign opens its list inside a quoted path, and one outside still does.</summary>
+    [Fact]
+    public void InsideAQuotedPath_NoOtherSignIsAMention()
+    {
+        const string Text = "@\"my #1 file";
+        Assert.False(MentionCompleter.TryFind(Text, 6, '#', out _, out _, out _));
+        Assert.Equal('@', MentionCompleter.TriggerAt(Text, 6));
+        Assert.Equal('#', MentionCompleter.TriggerAt("@\"my file\" #s", 13));
+    }
+
+    [Theory]
+    [InlineData("@", "notes.txt", "@notes.txt")]
+    [InlineData("@", "my notes.txt", "@\"my notes.txt\"")]
+    [InlineData("@", "my docs/", "@\"my docs/\"")]
+    [InlineData("", "my notes.txt", "my notes.txt")]   // a command's own path list, as it was
+    [InlineData("#", "haiku", "#haiku")]
+    public void Written_QuotesAPathWithABlank(string prefix, string match, string written) =>
+        Assert.Equal(written, MentionCompleter.Written(prefix, match));
+
     [Theory]
     [InlineData("", 0)]
     [InlineData("hello", 5)]
@@ -275,8 +311,8 @@ public class MentionCompleterTests
     [InlineData("/plan add #sk", 13, '#')]
     [InlineData("x $re", 5, '$')]
     [InlineData("x %db", 5, '%')]
-    [InlineData("x ^wf", 5, '^')]
-    [InlineData("x *sh", 5, '*')]
+    [InlineData("x ^sh", 5, '^')]
+    [InlineData("x *wf", 5, '*')]
     [InlineData("x @", 3, '@')]
     public void TriggerAt_TheWordsFirstCharacter_WhenItIsAMention(string text, int cursor, char trigger)
     {

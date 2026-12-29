@@ -148,7 +148,7 @@ public abstract class FileTool : AIFunction
         }
 
         bool folder = to.EndsWith('/') || to.EndsWith('\\')
-            || (Files.Resolve(to, forWrite: false, out string full) == FileOutcome.Ok && Directory.Exists(full));
+            || Files.IsExistingDirectory(to);
         string name = folder ? to.TrimEnd('/', '\\') + "/" + Path.GetFileName(from.TrimEnd('/', '\\')) : to;
         return ShoppingListRefusal(name);
     }

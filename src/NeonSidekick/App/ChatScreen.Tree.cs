@@ -91,7 +91,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The mention for a row's full path (2026-12-05), spelled as a pick from the <c>@</c> list writes one: relative, <c>/</c>-spelled, a
-    /// folder with a trailing <c>/</c>, a space after; null for the root, which has no name to mention.
+    /// folder with a trailing <c>/</c>, in quotes with a blank in it, a space after; null for the root, which has no name to mention.
     /// </summary>
     private string? MentionOf(string full)
     {
@@ -102,7 +102,7 @@ internal sealed partial class ChatScreen
             return null;
         }
 
-        return "@" + relative + (folder && !relative.EndsWith('/') ? "/" : "") + " ";
+        return MentionCompleter.Written("@", relative + (folder && !relative.EndsWith('/') ? "/" : "")) + " ";
     }
 
     /// <summary>

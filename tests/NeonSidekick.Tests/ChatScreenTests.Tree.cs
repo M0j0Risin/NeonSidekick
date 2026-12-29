@@ -53,6 +53,24 @@ public partial class ChatScreenTests
         Assert.Contains("notes.txt", UserText(_chat.Requests[0]));
     }
 
+    /// <summary>A name with a blank is mentioned in quotes (2026-12-29), as a pick from the @ list writes it.</summary>
+    [Fact]
+    public async Task Tree_AltM_ANameWithABlank_IsInQuotes()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        TreeScreen();
+        SandboxFiles("my notes.txt");
+        StepsWhenIdle(
+            Line("/tree"),
+            input => input.Push(Keys.Down, AltM, Keys.Enter),
+            Line("/exit"));
+
+        await RunAsync();
+
+        Assert.Single(_chat.Requests);
+        Assert.Contains("@\"my notes.txt\"", UserText(_chat.Requests[0]));
+    }
+
     /// <summary>Del on a row in 🌳 asks; Yes sends it to the bin and takes the row out, the pane staying; No keeps it.</summary>
     [Fact]
     public async Task Tree_Del_AsksFirst_YesDeletes_NoKeeps()

@@ -267,7 +267,7 @@
     <!-- The icon a Mac's /shortcut gives its .command file (2026-10-08, MacShortcutWriter): ApplicationIcon is a Win32
          resource only, so a Mac build reads the same file from here. -->
     <EmbeddedResource Include="Assets\app.ico" LogicalName="app.ico" Visible="false" />
-    <!-- The TTS voice presets (2026-09-27): the TTS tab's TTS voice preset picker (Speech/VoicePresets). One file per
+    <!-- The TTS voice presets (2026-09-27): the Voice tab's TTS voice preset picker (Speech/VoicePresets). One file per
          built-in since 2026-10-02 (the user's call); a <home>\voices\<name>.json of the user's overrides the built-in of
          that name or adds a preset, as the themes folder does. -->
     <EmbeddedResource Include="..\..\assets\voices\built-in\*.json" LogicalName="voices/built-in/%(Filename)%(Extension)" Visible="false" />

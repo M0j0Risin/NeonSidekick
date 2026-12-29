@@ -278,17 +278,29 @@ public sealed class DownloadRegistry
         return ActiveOn(root, except).Sum(e => Math.Max(0, e.Total!.Value - e.Received));
     }
 
+    /// <summary>
+    /// What the running and the queued downloads on <paramref name="root"/>'s volume still have to write (2026-12-29, <c>/downloads</c>' "to come"); one
+    /// with no known total adds nothing. The disk checks keep <see cref="PendingBytesOn"/>: a queued one is checked when it starts. Reads the drive.
+    /// </summary>
+    public long BytesToComeOn(string root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        return RowsOn(root, null, e => e.Active || e.State == DownloadState.Queued).Sum(e => Math.Max(0, e.Total!.Value - e.Received));
+    }
+
     /// <summary>The name of a running download on <paramref name="root"/>'s volume, but <paramref name="except"/>'s, for a disk refusal to name.</summary>
     public string? OtherOn(string root, DownloadHandle? except = null) => ActiveOn(root, except).FirstOrDefault()?.Name;
 
     // The running rows with a total on root's volume, but except's: copied under the lock, the volumes worked out outside it (2026-12-08, review
     // #30: SameRoot reads the drive, a network share's slowly, and every row's progress waited on it).
-    private List<DownloadEntry> ActiveOn(string root, DownloadHandle? except)
+    private List<DownloadEntry> ActiveOn(string root, DownloadHandle? except) => RowsOn(root, except, e => e.Active);
+
+    private List<DownloadEntry> RowsOn(string root, DownloadHandle? except, Func<DownloadEntry, bool> which)
     {
         List<DownloadEntry> active;
         lock (_gate)
         {
-            active = [.. _rows.Where(r => !ReferenceEquals(r, except) && !ReferenceEquals(r, except?.Root)).Select(r => r.Entry()).Where(e => e.Active && e.Total is > 0)];
+            active = [.. _rows.Where(r => !ReferenceEquals(r, except) && !ReferenceEquals(r, except?.Root)).Select(r => r.Entry()).Where(e => e.Total is > 0 && which(e))];
         }
 
         return active.FindAll(e => SameRoot(e.Target, root));

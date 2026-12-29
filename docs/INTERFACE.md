@@ -42,7 +42,7 @@ From top to bottom:
 * **Scrolled up**, a row under the transcript counts the rows written since you left the bottom and names the top message; a double-click goes back down.
 * **Links and paths:** Ctrl+click opens a link in your browser, or a path in `/tree`; hovering shows where it goes. A Mac's chord differs ([MAC.md](MAC.md#keys--mouse)).
 * **Sources:** with [Web footer](SETTINGS.md#interface) on, under a reply that read a page or saved a file, 📚 lists the first five (📥 for a file), each title with its site, then how many more and how many searches. Each title is a link, opened as above.
-* **The picture strip**, while there are ComfyUI pictures: × closes it. The [picture viewer](#the-picture-viewer) opens from the toolbar's 🎞️.
+* **The picture strip**, while there are ComfyUI pictures: × closes it. The [picture viewer](#the-picture-viewer) opens with Ctrl+Alt+U.
 * **The upper rule:** the session's name (a double-click renames it), **⤡** (a click folds or unfolds everything, like Ctrl+O), and 🎞️ (a click closes or opens the picture strip).
 * **[The input line](#the-input-line).** A dim ✕ at its right end clears the draft (*Clear button*), and a ☺ after it opens the emoji picker (*Emoji picker*).
 * **The lower rule** shows the pictures under way, the queued count and the timers at its left and the running jobs at its right, whatever the Status section shows: `─ 🖼️  00:38 ── 📤 2 queued ── ⏰ pasta 07:12 ── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── ⠋ 📥 42% ── ⠋ 🔌 1/3 ── ⠋ 🎙️ 42% ── ⠋ 🔈 ── ⠋ 🫖 ── ⠋ 🧠 ── 🧟 ── 📷 ── 📌 pets 12 ── ⚡ 1 ─`.
@@ -88,7 +88,7 @@ Over an open pane, 📥, 📤, ⚡ and 📦 close it and open their own (or only
   * An earlier message you change is kept: ↓ goes on to the draft you left, and ↑ comes back to the change.
 * **Copy and paste:** Ctrl+A or a drag selects, Ctrl+C copies, Ctrl+X cuts, Ctrl+V pastes text. A right-click on the line, or Alt+V, pastes pictures too.
 * **Ctrl+C** with nothing selected stops the speech, else cancels the reply; twice at an idle line, it exits.
-* **Lists:** `/` commands, `@` files, `#` skills, `$` tools, `%` database connections, `^` ComfyUI › Workflows, `*` UNC shares. They work inside a command's text too, except in `/read`, `/view`, `/print`, `/pdf` and `/docx` ([Completion lists](#completion-lists)).
+* **Lists:** `/` commands, `@` files, `#` skills, `$` tools, `%` database connections, `^` UNC shares, `*` ComfyUI › Workflows. They work inside a command's text too, except in `/read`, `/view`, `/print`, `/pdf` and `/docx` ([Completion lists](#completion-lists)).
 * **Drop a picture** from the picture strip or the transcript onto the input row to attach it (**🖼️ drop on line**).
 * **During a reply** Enter queues the message. Esc stops the speech, then closes an open list, then cancels the reply; it never clears your draft.
 * **At the idle line** Esc clears the draft (↑ brings it back); Esc twice on an empty line opens `/rewind`.
@@ -119,6 +119,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 
 * **Keys:** ↑/↓ move the highlight, Enter or Tab applies it, Esc closes the list (it stays closed for that word).
 * **Mouse:** the row under the pointer is marked. A click highlights a row, a double-click applies it. The wheel over the list moves the highlight; elsewhere it scrolls the transcript. A click on the `▲▼` row pages.
+* **A path with spaces** is written in quotes (`@"my notes.txt"`), so the assistant sees where it ends.
 * **Keys with values:** a pick ending in `:` or `=` (`state:`, `to=`) adds no space, so its values list next.
 * **Options in any order** (`/services`, `/eventlog`, `/ad`, `/code audit`…): each is offered once; the list still opens at every blank with what's left.
 * **Turn one off** (`@`, `#`, `$`, `%`, `^`, `*`) on [`/settings` › Client › Mentions](SETTINGS.md#mentions), if it gets in the way.
@@ -216,7 +217,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | An MCP call's approval | `d` deny · `o` once · `s` session · `v` the arguments · Esc denies |
 | The project file's approval | `d` deny · `o` once · `s` session · Esc denies: the model's change to `NEON.md`, `AGENTS.md` or `CLAUDE.md` |
 | **Servers and processes** | |
-| `/server`, `/model` | Enter chooses · type to filter · on `/server`'s Embedded section Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+O sort · Alt+X uncensored (when one is installed) · *📦 Manage catalog…* ends the section and opens the catalog (Alt+C too; Esc back) · *🐳 Manage LLM containers…* ends the Docker section and opens *Docker server containers* (Esc back to the list) |
+| `/server`, `/model` | Enter chooses · type to filter · on `/server`'s Embedded section Alt+K KV cache · Alt+S size · Alt+O sort · Alt+X uncensored (when one is installed) · *📦 Manage catalog…* ends the section and opens the catalog (Alt+C too; Esc back) · *🐳 Manage LLM containers…* ends the Docker section and opens *Docker server containers* (Esc back to the list) |
 | `/model` on OpenRouter | Alt+M maker · Alt+P price · Alt+C context · Alt+R reasoning · Alt+I pictures · Alt+O sort · the maker list's Esc goes back; the buttons stay set until the app closes |
 | `/catalog` (*Embedded catalog*) | type to filter (name or alias, quantization or `installed`) · Enter opens the model's page · Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+I installed or not · Alt+O sort · Alt+D drafter · Alt+X uncensored |
 | Model page (`/catalog`, `/hf`) | Enter on a row: *Use now*, *Remove*, *Install and use*, *Install only*, *Stop the download*, *Alias* (shown in the lists as typed, and as an id such as `qwen3.8-27b-turbo-fable` on the bars, `/usage` and the Web UI; not on /hf), *Vision*, *Drafter* (this build only), *Forget* (🤗 hf), the other view's link, *Copy file name* |
@@ -326,7 +327,7 @@ Windows only. `/monitors` or a right-click on the home bar's 🖥️.
 * **Which pedals:** `talk` suits pads, momentary pedals and program changes. On a latching pedal use `talk-hold`: on listens, off finishes. A program change has no release, so it can't use `talk-hold`.
 * **Works backwards?** If the Devices tab shows *release* as your foot goes down, flip the pedal's polarity switch.
 * **A pedal pulled out while held** counts as let go within a few seconds, so the microphone never stays open.
-* **With text on the line** a talk button does nothing, unless [*STT destination*](SETTINGS.md#stt) is `draft`.
+* **With text on the line** a talk button does nothing, unless [*STT destination*](SETTINGS.md#voice) is `draft`.
 
 ### Folder picker
 
@@ -479,7 +480,6 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | 🧩 📅 | dark while off; Windows only ([MAC.md](MAC.md#what-works)) | `/tools services`, `tasks` |
 | 🏢 | dark while off, or on a system other than Windows or macOS | `/tools directory` |
 | 📄 ⚡ | always | the [log window](#the-log-window); `/process` |
-| 🎞️ 🪟 | always | the [picture viewer](#the-picture-viewer); the [thumbnail browser](#the-thumbnail-browser) (ComfyUI's folder) |
 | 💖 | always | `/favorites` ([picture favorites](COMMANDS.md#picture-favorites)) |
 | 📺 🤗 📥 ⭐ 🛒 | always | `/youtube list`, `/hf`, `/downloads`, `/browser links`, `/shopping` |
 | the working directory (`~` for your user folder) | pinned right | `/cwd browse` |
@@ -544,7 +544,7 @@ The *Status bar*, *Tool bar* (`/toolbar edit`) and *Performance bar* (`/perfbar 
 * Shift+↑/↓ (or Alt+↑/↓) moves it a place, crossing into the next group at the edge; Shift+Home/End to its group's top or bottom.
 * **Performance bar:** **look:** on the title row (Alt+L) steps text, gauge, led.
 * **Status bar:** the Spinner can only be moved, not unchecked. The row reads `default`, `all`, `none`, or the left group's sections, `|`, then the right group's.
-* **Tool bar dividers:** Alt+V (*+ divider* on the title row) puts a dim `│` after the item under the cursor; it moves like an item, and Del takes it out. The default draws five: `⚙️ 🛠️ 💬 │ 🪪 🧮 📊 │ 💾 🎓 🦉 │ 🪄 📣 ⏳ │ 📁 🌐 📱 │ 🔒 👮`.
+* **Tool bar dividers:** Alt+V (*+ divider* on the title row) puts a dim `│` after the item under the cursor; it moves like an item, and Del takes it out. The default draws five: `⚙️ 🛠️ 📊 │ 📣 🪄 🎓 │ 🪪 🦉 🙋 │ 🌐 📁 🔗 │ 💾 📱 🤗 │ 🚫 👮 🦋 🧱`.
 
 *Toolbar order* orders the five bars: Shift+↑/↓ (or Alt+↑/↓) moves the bar under the cursor, Shift+Home/End to the top or bottom, `d` the default. A bar that is off keeps its place.
 
@@ -562,7 +562,7 @@ The *Status bar*, *Tool bar* (`/toolbar edit`) and *Performance bar* (`/perfbar 
 * The whole picture shows, never cropped, centered in the room above the draft line, and it is fitted again when you resize the window.
 * *Welcome splash* `robot`: a robot above the draft line follows the mouse (where the terminal reports it) and your typing; your first line takes it away. Short of room it shows just its head, or nothing.
 * **Your own pictures** in the profile's `images\splash\` replace the built-in ones; the [picture menu](#the-picture-menu) adds one, `/splash browse`, `view` or `thumbs` opens the folder, `/splash purge` empties it.
-* `/splash` shows the splash whatever *Welcome splash* says (the picture when it's `off`).
+* `/splash` shows the splash even when *Welcome splash* is `off` (the picture then).
 * **On the Web UI** the picture leads the transcript until the first message from either side; the robot isn't shown.
 
 ## The app's windows
@@ -605,7 +605,7 @@ A right-click in the viewer or the thumbnail browser.
 
 ### The thumbnail browser
 
-`/view <folder> --thumbs`, `/comfy thumbs` (🪟), `/camera thumbs`, `/screen thumbs`, `/splash thumbs`, `/pasted thumbs`, `/render thumbs`, `/ha stills thumbs` and the picture pane show a folder's pictures, oldest first, new ones at the end.
+`/view <folder> --thumbs`, `/comfy thumbs`, `/camera thumbs`, `/screen thumbs`, `/splash thumbs`, `/pasted thumbs`, `/render thumbs`, `/ha stills thumbs` and the picture pane show a folder's pictures, oldest first, new ones at the end.
 
 | Key | Action |
 |---|---|
@@ -807,7 +807,7 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 * **On a desktop** the message box takes the keyboard when the page opens, when you come to its window and when you click an empty spot; selected text stays selected.
 * **📎 Attach:** up to 4 pictures or PDFs go with your next message: 20 MB each, 60 MB in all, counting waiting messages'.
 * **Attachments are saved** in the profile's `images\pasted` folder, a picture's location data stripped. An iPhone's HEIC photo needs Windows' HEIF extension, or *Most Compatible* in its camera settings (Windows only; [MAC.md](MAC.md#what-works)).
-* **The dropdown** completes the `@ # $ % ^ *` mentions and, with *Web UI › Commands* on, the commands the page may run. `@` lists files only while *File tools* and *Mentions › @ files* are on. *Web UI › Connection notes* adds a `%` or `*` connection's server and database.
+* **The dropdown** completes the `@ # $ % ^ *` mentions and, with *Web UI › Commands* on, the commands the page may run. `@` lists files only while *File tools* and *Mentions › @ files* are on. *Web UI › Connection notes* adds a `%` or `^` connection's server and database.
 * **Queued:** a message goes after the PC's queue. During a reply it waits (in Queued and in the [Queue panel](#the-pages-sheet), not in `/queue`) and goes when the reply ends. At most 20 wait, 48 KB each. Over the message box the first three show, then *+n more*.
 * **Under *Queue mode* `manual`** a message joins the PC's `/queue`, after the reply if one runs, until *Send now* in the Queue panel or `/queue send`. Commands and spoken messages still go at once.
 * **After a cancel** under *Queue cancel mode* `hold`, waiting messages are held under a **Resume** banner; a new message runs first.
@@ -866,7 +866,7 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 
 #### Voice
 
-With *Web UI › Voice* on, the Chat tab talks both ways. While the tab is on, the PC readies its voice models for the page, whatever *TTS output* and *STT input* say.
+With *Web UI › Voice* on, the Chat tab talks both ways. While the tab is on, the PC readies its voice models for the page, even with *TTS output* and *STT input* off.
 
 * **🎤** listens, on a circle as 🔊 is while on, until you stop talking; a second tap sends at once, and Cancel (or Esc on a desktop) drops it. It needs the HTTPS address ([HTTPS through Tailscale Serve](#https-through-tailscale-serve)).
 * **What you said** goes where *STT destination* says: sent as a message (never a command), or put in this page's box. A message takes the attached pictures along and waits for one still uploading.
@@ -911,7 +911,7 @@ With *Web UI › Voice* on, the Chat tab talks both ways. While the tab is on, t
 
 * **Where plays go:** the model's plays go to the tab while *YouTube › Open links in* is `webui-window`.
 * **The fallback:** with *Web UI › Video* off (the default), or the Web UI not serving, `webui-window` plays in the PC's video window. Without a video window (a Mac before macOS 14) there is no tab.
-* **With it on**, the tab shows whatever *YouTube › Open links in* says: a video you start there plays there; `youtube_play`, `/youtube` and `open_url` follow the setting.
+* **With it on**, the tab ignores *YouTube › Open links in*: a video you start there plays there; `youtube_play`, `/youtube` and `open_url` follow the setting.
 * **The jump:** a play with no Video tab in view waits for one, and the open pages go there; while you're typing or answering, a *▶ A video is waiting — Watch* banner shows instead. Unopened, it goes after 10 minutes.
 * **Which tab plays:** the one shown most recently; a playing tab keeps playing, even hidden. The others offer *Play here*, taking the video over from about 3 seconds back.
 * **Sound:** a phone starts a video only after a tap on it. The tab tries with sound, then muted, else asks for the tap.
@@ -920,7 +920,7 @@ With *Web UI › Voice* on, the Chat tab talks both ways. While the tab is on, t
 * **Video files** from the PC play here under *Video › Video player* `webui-window`, tagged *file on the PC*. Only that file is served, to a signed-in page, over Tailscale Funnel too.
 * **A file's keys:** Space or K pause and play, ← → go 5 s, M mutes, F full screen; a focused button keeps its own keys.
 * **On an iPhone** a file's volume is the phone's buttons: Home hides quieter and louder for it; mute works.
-* **Saved videos** (`/youtube list`'s) sit under the player: a tap plays one here, whatever the setting says; ⋯ moves or removes it. Above the player, ☆ saves the playing video, or the playing playlist (▤, resumed at its entry).
+* **Saved videos** (`/youtube list`'s) sit under the player: a tap always plays one here; ⋯ moves or removes it. Above the player, ☆ saves the playing video, or the playing playlist (▤, resumed at its entry).
 * **⛶ Fill window** fills the browser's window with the video under a slim bar (YouTube's own button is still full screen). ✕ Exit, Esc or Back leave (after a tap on the video, Esc is YouTube's).
 * **Limits:** on an iPhone *YouTube › While speaking* `duck` does nothing (`pause` works).
 * `/youtube` typed in Chat is refused, except bare `/youtube` and `/youtube list`, which point to this tab's saved videos; ask the model to play instead.

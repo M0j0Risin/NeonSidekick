@@ -116,8 +116,8 @@ public static class CompletionQuery
                     '#' => sources.Skills(),
                     '$' => sources.Tools(),
                     '%' => sources.Connections(),
-                    '^' => sources.Workflows(),
-                    _ => sources.Shares(),
+                    '^' => sources.Shares(),   // * until 2026-12-29 (the user's ask), when the two signs traded lists
+                    _ => sources.Workflows(),
                 };
                 words = MentionCompleter.Matches(list, route.Query);
                 break;

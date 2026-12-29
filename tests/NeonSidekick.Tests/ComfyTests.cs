@@ -1014,7 +1014,7 @@ public sealed class ComfyTests : IDisposable
     }
 
     [Fact]
-    public void TheCaretMention_ListsEachOfferedWorkflow_WithWhatItIs()
+    public void TheStarMention_ListsEachOfferedWorkflow_WithWhatItIs()
     {
         Workflow("pony-txt2img", Txt2Img);
         Workflow("juggernaut-xl", Txt2Img);
@@ -1025,7 +1025,7 @@ public sealed class ComfyTests : IDisposable
         Assert.Equal(["pony-txt2img"], items.Select(i => i.Text));   // the hidden one is no mention: the model could not run it
         Assert.Equal(["pony · text → image · 1024×1024"], items.Select(i => i.Note));
         Assert.Empty(ChatScreen.ComfyChoices([]));
-        Assert.True(new AppSettingsData().ComfyCaretMention);
+        Assert.True(new AppSettingsData().ComfyStarMention);
     }
 
     [Theory]

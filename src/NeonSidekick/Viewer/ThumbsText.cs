@@ -63,7 +63,7 @@ public static class ThumbsText
     /// <summary>The keys line for this system: <see cref="KeysMac"/> on a Mac, <see cref="Keys"/> elsewhere.</summary>
     public static string KeysHere => OperatingSystem.IsMacOS() ? KeysMac : Keys;
 
-    /// <summary>The transcript's line after the toolbar's 🪟 closed the window (2026-10-04), <see cref="ViewerText.Closed"/>'s twin. Pinned.</summary>
+    /// <summary>The transcript's line after a MIDI button's second press closed the window (2026-10-04, the toolbar's 🪟 until 2026-12-29), <see cref="ViewerText.Closed"/>'s twin. Pinned.</summary>
     public const string Closed = "(🖼️ thumbnails closed)";
 
     /// <summary>The transcript's error when there is no window to open (neither Windows nor a Mac). Pinned.</summary>

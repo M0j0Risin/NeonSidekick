@@ -571,8 +571,8 @@ internal sealed partial class ChatScreen
         var skills = HashChoices();
         var tools = DollarChoices();
         var connections = PercentChoices();
-        var workflows = CaretChoices();
-        var shares = StarChoices();
+        var workflows = StarChoices();
+        var shares = CaretChoices();
         var profiles = Settings.Profiles.List(_settings.StorageDirectory);
         var board = _timers.Snapshot();   // one read for the timers and the stopwatches (2026-10-27, the review)
         var timers = board.Select(timer => timer.Name).ToList();

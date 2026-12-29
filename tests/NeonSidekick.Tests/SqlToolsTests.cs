@@ -263,7 +263,7 @@ public sealed class SqlToolsTests
         Assert.Equal(["aw", "corp"], items.Select(i => i.Text));
         Assert.Equal(["SQL Server · 127.0.0.1,1433 / AdventureWorks2022 — the sample", "SQL Server · corp\\inst / Reports"], items.Select(i => i.Note));
         Assert.Empty(ChatScreen.SqlChoices(SqlCatalog.Empty));
-        Assert.True(new AppSettingsData().SqlPercentMention);
+        Assert.True(new AppSettingsData().DatabasePercentMention);
     }
 
     [Fact]

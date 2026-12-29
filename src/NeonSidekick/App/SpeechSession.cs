@@ -58,7 +58,7 @@ internal sealed class SpeechSession : IDisposable
 
     private static string Origin(string? page) => page is null ? "the PC" : "page " + page;
 
-    /// <summary>The detail after a connect cancelled by the caller (Ctrl+C under the spinner, 2026-09-17): what the status line and the TTS tab say until the next connect.</summary>
+    /// <summary>The detail after a connect cancelled by the caller (Ctrl+C under the spinner, 2026-09-17): what the status line and the Voice tab say until the next connect.</summary>
     public const string ConnectCancelledDetail = "canceled";
 
     private readonly Func<SynthesizerRequest, ISpeechSynthesizer> _synthesizerFactory;
@@ -137,7 +137,7 @@ internal sealed class SpeechSession : IDisposable
     /// in <see cref="NoServerLine"/>'s place, which would read "no server at  (…)". Pinned.
     /// </summary>
     public static readonly string NoUrlLine =
-        $"{ChatScreen.TtsGlyph} TTS: http has no URL (/settings › Client › TTS › URL); speech off until /tts";   // the row "HTTP URL" until 2026-12-12
+        $"{ChatScreen.TtsGlyph} TTS: http has no URL (/settings › Client › Voice › URL); speech off until /tts";   // the tab TTS until 2026-12-29; the row "HTTP URL" until 2026-12-12
 
     /// <summary>The detail an <c>http</c> connect without a URL leaves (<see cref="NoUrlLine"/>).</summary>
     public const string NoUrlDetail = "no TTS URL is set";   // "no HTTP URL is set" until 2026-12-12 (the row renamed)

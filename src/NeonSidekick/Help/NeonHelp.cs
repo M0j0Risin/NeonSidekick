@@ -370,7 +370,8 @@ internal static class NeonHelp
         || (string.Equals(tab, ToolsText.HomeAssistantTabTitle, StringComparison.Ordinal) && words is "home assistant")   // "homeassistant" is the title itself since 2026-10-10
         || (string.Equals(tab, SettingsMenu.SelfHostedTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "self-hosted" or "self hosted" or "selfhosted" or "http")   // Self-hosted until 2026-12-18, Http until 2026-12-04
         || (string.Equals(tab, SettingsMenu.LlmTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "llm")   // LLM until 2026-12-12
-        || (string.Equals(tab, SettingsMenu.InterfaceTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "chat");   // Chat until 2026-12-28
+        || (string.Equals(tab, SettingsMenu.InterfaceTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "chat")   // Chat until 2026-12-28
+        || (string.Equals(tab, SettingsMenu.VoiceTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "tts" or "stt");   // two tabs until 2026-12-29
 
     private static bool IsKeysWord(string q) => q.ToLowerInvariant() is "keys" or "key" or "keyboard" or "shortcuts" or "keyboard shortcuts" or "hotkeys" or "key bindings";
 
@@ -429,7 +430,8 @@ internal static class NeonHelp
     /// <summary>
     /// The settings rows <paramref name="q"/> finds (2026-10-04, the UI review: <c>/settings &lt;words&gt;</c> and typing on a settings
     /// tab), by <see cref="Scored"/>'s rule over the settings alone — three points for a word in the row's name or tab, one for a
-    /// word only in its description, the shorter name first on a tie — at most <paramref name="max"/>; none for no word.
+    /// word only in its description; on a tie the row whose own name says more of them (<see cref="NameScore"/>), then the shorter name — at most
+    /// <paramref name="max"/>; none for no word.
     /// </summary>
     public static IReadOnlyList<HelpRow> FindSettings(string q, int max = 40)
     {
@@ -444,6 +446,7 @@ internal static class NeonHelp
             .Select((row, index) => (Row: row, Score: Score(words, HelpLocation.SearchName(row), HelpSettings.Describe(row.Field)), Index: index))
             .Where(i => i.Score > 0 && !SettingsMenu.ShownOnly(i.Row.Field))   // a shown-only row is nothing to set (2026-12-04)
             .OrderByDescending(i => i.Score)
+            .ThenByDescending(i => NameScore(words, i.Row))
             .ThenBy(i => HelpLocation.NameLength(i.Row))
             .ThenBy(i => i.Index)
             .Take(max)
@@ -454,8 +457,8 @@ internal static class NeonHelp
     /// <summary>
     /// Plain words, scored: per query word, three points when it is in an item's name (a command's syntax, a setting's
     /// label, a key), one when only in its text; a word of four letters or more matches by prefix, and a trailing <c>s</c>
-    /// is let go. Items that miss every word drop out; of two that tie the shorter name wins (TTS voice over TTS voice preview),
-    /// then the catalog's order. Each answer is built only once it is kept, so <paramref name="live"/> is asked only when a kept
+    /// is let go. Items that miss every word drop out; of two that tie, a setting found only by its tab's name goes after (<see cref="NameScore"/>), then the
+    /// shorter name wins (TTS voice over TTS voice preview), then the catalog's order. Each answer is built only once it is kept, so <paramref name="live"/> is asked only when a kept
     /// match is a tool or a group switch.
     /// </summary>
     /// <remarks>Since 2026-10-30 (session 836) a tool's and a group switch's answer here carry the live line as everywhere else: the plain
@@ -468,13 +471,13 @@ internal static class NeonHelp
             return [];
         }
 
-        var items = new List<(int Score, int Length, Func<string> Text)>();
+        var items = new List<(int Score, int Name, int Length, Func<string> Text)>();
         if (kind is "any" or "setting")
         {
             foreach (var row in HelpLocation.RowsFor(windows))
             {
                 string description = HelpSettings.Describe(row.Field);
-                items.Add((Score(words, HelpLocation.SearchName(row), description), HelpLocation.NameLength(row), () => SwitchSetting(row.Field, live, windows)));
+                items.Add((Score(words, HelpLocation.SearchName(row), description), NameScore(words, row), HelpLocation.NameLength(row), () => SwitchSetting(row.Field, live, windows)));
             }
         }
 
@@ -484,7 +487,7 @@ internal static class NeonHelp
             {
                 foreach (var form in command.Forms)
                 {
-                    items.Add((Score(words, form.Syntax, form.Meaning), form.Syntax.Length, () => HelpText.Command(command with { Forms = [form] })));
+                    items.Add((Score(words, form.Syntax, form.Meaning), Score(words, form.Syntax, ""), form.Syntax.Length, () => HelpText.Command(command with { Forms = [form] })));
                 }
             }
         }
@@ -493,7 +496,7 @@ internal static class NeonHelp
         {
             foreach (var (key, meaning) in KeyRows())
             {
-                items.Add((Score(words, key, meaning), key.Length, () => HelpText.Key(key, meaning)));
+                items.Add((Score(words, key, meaning), Score(words, key, ""), key.Length, () => HelpText.Key(key, meaning)));
             }
         }
 
@@ -501,7 +504,7 @@ internal static class NeonHelp
         {
             foreach (var pane in HelpLocation.Panes)
             {
-                items.Add((Score(words, pane.Command + " " + string.Join(' ', pane.Tabs), pane.Summary), pane.Command.Length, () => HelpText.Pane(pane, tab => HelpLocation.OnTab(pane.Command, tab))));
+                items.Add((Score(words, pane.Command + " " + string.Join(' ', pane.Tabs), pane.Summary), Score(words, pane.Command + " " + string.Join(' ', pane.Tabs), ""), pane.Command.Length, () => HelpText.Pane(pane, tab => HelpLocation.OnTab(pane.Command, tab))));
             }
         }
 
@@ -510,7 +513,7 @@ internal static class NeonHelp
         {
             foreach (var entry in HelpToolCatalog.Entries(windows))
             {
-                items.Add((Score(words, entry.Name + " " + entry.Group, entry.Does), entry.Name.Length, () => HelpToolCatalog.Answer(entry, live(), windows, mac)));
+                items.Add((Score(words, entry.Name + " " + entry.Group, entry.Does), Score(words, entry.Name + " " + entry.Group, ""), entry.Name.Length, () => HelpToolCatalog.Answer(entry, live(), windows, mac)));
             }
         }
 
@@ -518,19 +521,26 @@ internal static class NeonHelp
             .Concat(kind is "any" or "startup" ? HelpStartup.Items(windows, mac) : [])
             .Concat(kind is "any" or "files" ? HelpFiles.Items(windows, mac) : []))
         {
-            items.Add((Score(words, item.Name, item.Text), item.Name.Length, item.Answer));
+            items.Add((Score(words, item.Name, item.Text), Score(words, item.Name, ""), item.Name.Length, item.Answer));
         }
 
         return items
-            .Select((item, index) => (item.Score, item.Length, item.Text, Index: index))
+            .Select((item, index) => (item.Score, item.Name, item.Length, item.Text, Index: index))
             .Where(i => i.Score > 0)
             .OrderByDescending(i => i.Score)
+            .ThenByDescending(i => i.Name)
             .ThenBy(i => i.Length)
             .ThenBy(i => i.Index)
             .Take(HelpText.MaxMatches)
             .Select(i => i.Text())
             .ToList();
     }
+
+    /// <summary>
+    /// A setting's score by its own name alone, the one it wore before counted, never its tab's (2026-12-29): with TTS and STT one tab, "voice" is in the place
+    /// of all nineteen rows there, so the shorter <c>STT wake</c> would come before <c>TTS voice</c>. A tie between rows goes by it first.
+    /// </summary>
+    private static int NameScore(IReadOnlyList<string> words, HelpRow row) => Score(words, row.Label + " " + HelpLocation.OldName(row.Field), "");
 
     /// <summary>
     /// Three points for a word in the name, one for a word only in the text. A word with a synonym (2026-10-25, <see cref="HelpText.Synonyms"/>)

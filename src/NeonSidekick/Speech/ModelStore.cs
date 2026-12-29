@@ -852,7 +852,16 @@ public sealed class ModelStore
     /// The free bytes on the volume holding <paramref name="directory"/>, or null when they can't be read (a UNC path throws in <see cref="DriveInfo"/>). Asks about the folder itself, or the nearest one that exists, not its root
     /// (2026-11-04, self-update): on a Mac <c>/</c> is the wrong volume for an external disk, and .NET's Unix code calls <c>statfs</c> on the path it's given.
     /// </summary>
-    public static long? FreeBytesOn(string directory)
+    public static long? FreeBytesOn(string directory) => DriveSpaceOn(directory)?.Free;
+
+    /// <summary>
+    /// A volume's name, size and free bytes in one read (2026-12-29, <c>/downloads</c>' drive row). <paramref name="Name"/> is the drive's root on Windows
+    /// (<c>C:</c>) and empty elsewhere; <paramref name="Total"/> is 0 when only the free space could be read.
+    /// </summary>
+    public readonly record struct DriveSpace(string Name, long Total, long Free);
+
+    /// <summary>The volume holding <paramref name="directory"/>, found as <see cref="FreeBytesOn"/> says; null when it can't be read.</summary>
+    public static DriveSpace? DriveSpaceOn(string directory)
     {
         try
         {
@@ -862,7 +871,24 @@ public sealed class ModelStore
                 folder = System.IO.Path.GetDirectoryName(folder);
             }
 
-            return string.IsNullOrEmpty(folder) ? null : new DriveInfo(folder).AvailableFreeSpace;
+            if (string.IsNullOrEmpty(folder))
+            {
+                return null;
+            }
+
+            var drive = new DriveInfo(folder);
+            long free = drive.AvailableFreeSpace;
+            long total = 0;
+            try
+            {
+                total = drive.TotalSize;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The free space alone still answers the disk checks.
+            }
+
+            return new DriveSpace(OperatingSystem.IsWindows() ? drive.Name.TrimEnd('\\') : "", total, free);
         }
         catch
         {

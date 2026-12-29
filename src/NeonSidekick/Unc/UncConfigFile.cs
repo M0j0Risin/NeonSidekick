@@ -30,16 +30,19 @@ public sealed record UncCatalog(IReadOnlyList<UncNamedShare> Shares, IReadOnlyLi
     /// <summary>
     /// The share a call means: <paramref name="name"/> when given (case-insensitive), else the only one when just one is offered
     /// (2026-10-09, the user's call: <c>UNC default share</c> is gone). Null when nothing matches, or when several are and none is named.
+    /// A name passed with its mention sign (<c>^eng</c>) finds <c>eng</c> once nothing has it as written (2026-12-29).
     /// </summary>
     public UncNamedShare? Find(string? name)
     {
         if (!string.IsNullOrWhiteSpace(name))
         {
-            return Shares.FirstOrDefault(s => string.Equals(s.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
+            return Named(name.Trim()) ?? (Llm.MentionName.Without(name, '^') is { } bare ? Named(bare) : null);
         }
 
         return Shares.Count == 1 ? Shares[0] : null;
     }
+
+    private UncNamedShare? Named(string name) => Shares.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The share a full path lies in (2026-09-30: the model may pass <c>\\fs01\eng\specs\a.md</c> rather than a share's name and a
@@ -113,7 +116,7 @@ public sealed class UncConfigFile
     /// </summary>
     private static string MacEmptyText =>
         "{\n" +
-        "  // One entry per share. Its name is what the model passes as \"share\", and what *name picks on the input line.\n" +
+        "  // One entry per share. Its name is what the model passes as \"share\", and what ^name picks on the input line.\n" +
         "  // \"path\" is required: smb://server/share, a folder under it, or a local folder. The app mounts an smb:// share itself\n" +
         "  // (under /Volumes, hidden from Finder, until it exits); \\\\server\\share from a Windows file reads as smb://server/share.\n" +
         "  // Remove the leading // from an example to use it, and put it inside \"shares\" below.\n" +
@@ -138,7 +141,7 @@ public sealed class UncConfigFile
     /// <summary>What a fresh file holds on Windows (and off macOS): <see cref="EmptyText"/>'s text before the macOS build. Pinned.</summary>
     public const string WindowsEmptyText =
         "{\n" +
-        "  // One entry per share. Its name is what the model passes as \"share\", and what *name picks on the input line.\n" +
+        "  // One entry per share. Its name is what the model passes as \"share\", and what ^name picks on the input line.\n" +
         "  // \"path\" is required: \\\\server\\share, a folder under it, or a local folder. In JSON a backslash is doubled\n" +
         "  // (\"\\\\\\\\fs01\\\\eng\") or written as / (\"//fs01/eng\"). Remove the leading // from an example to use it, and put it\n" +
         "  // inside \"shares\" below.\n" +

@@ -9,7 +9,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 
 - [Panes](#panes)
 - [App settings (`/settings`)](#app-settings-settings):
-  - [Client](#client): [Interface](#interface), [Model](#model), [Sessions](#sessions), [Web UI](#web-ui), [TTS](#tts), [STT](#stt), [Layout](#layout), [Mentions](#mentions)
+  - [Client](#client): [Interface](#interface), [Model](#model), [Sessions](#sessions), [Web UI](#web-ui), [Voice](#voice), [Layout](#layout), [Mentions](#mentions)
   - [Local](#local): [Embedded](#embedded), [Endpoints](#endpoints), [Docker](#docker), [Common](#common)
   - [Frontier](#frontier): [Anthropic](#anthropic), [OpenAI](#openai), [Gemini](#gemini), [OpenRouter](#openrouter)
   - [Agents](#agents): [Advisors](#advisors), [Plans](#plans), [Botchat](#botchat)
@@ -120,7 +120,7 @@ A browser front end for this profile, on this computer or (with *Reach* `lan` or
 | HTTPS address | `auto` (or empty) offers Tailscale Serve's address (Windows only; on a Mac, type it), `off` none (and no **Set up HTTPS** tab in `/webui`), or your proxy's `https://host[:port]`. `/webui browser` opens there when it answers. Its link holds the token: type only an address that reaches this computer. | `auto` |
 | Sign-in mode | How `/webui browser` and a double-click on `/webui`'s link or QR code sign your default browser in: `one-time-link` (good once, for a minute, so history keeps no token) or `url-with-token` (the usual link, which history may keep). See [Web UI](INTERFACE.md#web-ui). | `one-time-link` |
 | Commands | Chat tab: lets the page run the slash commands that work from a phone ([Commands from the page](INTERFACE.md#commands-from-the-page)). Off, it only sends messages. | off |
-| Connection notes | Chat tab: the page's dropdown shows the `%` and `*` connections' server and database, not just names. The chat shows what the model says either way. | off |
+| Connection notes | Chat tab: the page's dropdown shows the `%` and `^` connections' server and database, not just names. The chat shows what the model says either way. | off |
 | Bot check | Chat tab: the page shows a running bot check live and your taps and typing go into it ([A bot check from the page](INTERFACE.md#a-bot-check-from-the-page)). Off: only the allow question and *Give up*. | off |
 | Theme | Dresses the pages in the profile's theme, following a `/theme` at once; your lines and review lines take the terminal's colors. Off, they keep their own look. | on |
 | Chat | Shows the Chat tab: transcript, message line and the app's questions. Off, the page opens on another [tab](INTERFACE.md#web-ui), with no voice; the PC is unchanged. | on |
@@ -129,9 +129,9 @@ A browser front end for this profile, on this computer or (with *Reach* `lan` or
 | Shopping | Shows the Shopping tab: add, tick, change, place and remove lines, and change the store. `/shopping` at the PC is unchanged. | off |
 | Video | Shows the [Video tab](INTERFACE.md#the-video-tab) (macOS 14+ on a Mac): it plays videos started there and keeps the saved list. Off, `webui-window` (either setting) plays in the PC's video window. | off |
 
-#### TTS
+#### Voice
 
-Speech output sets up in the background (🔈 on the lower rule); replies are text only until it's ready.
+Speech output sets up in the background (🔈 on the lower rule); replies are text only until it's ready. Voice input does too (🎙️).
 
 | Setting | What it does | Default |
 |---|---|---|
@@ -144,13 +144,6 @@ Speech output sets up in the background (🔈 on the lower rule); replies are te
 | TTS voice 2 | A second voice blended in; `(none)` for the first alone. | `am_eric` |
 | TTS voice mix | The first voice's share of the blend (0–100). | 80 % |
 | TTS speed | How fast the voice speaks (0.5–2.0). | 1.2 |
-
-#### STT
-
-Voice input sets up in the background (🎙️ on the lower rule).
-
-| Setting | What it does | Default |
-|---|---|---|
 | STT input | Turns the microphone on: the push-to-talk key records a message (`/stt`). On a Mac, macOS asks once whether your terminal may use it. | off |
 | STT destination | `chat` sends what you say to the model; `draft` puts it on the input line to edit (`/stt destination`). | `chat` |
 | STT push-to-talk key | `F1`–`F8`, `Insert`, `Home`, `End`, `PageUp` or `PageDown` (`/stt pttkey`). | `F4` |
@@ -173,14 +166,14 @@ The banner at the top, under **Header**, the menus' height, under **Menus**, the
 | Menus max height | How much of the window a pane may take: `half`, `three-quarters` or `full`. Longer lists scroll. | `full` |
 | Hints bar | `auto` (its own bar over the status bar while there is a hint, held until the next send), `always`, or `off` (hints share the status bar). See [The hints bar](INTERFACE.md#the-hints-bar). | `auto` |
 | Status bar | The status bar's sections, order and sides. Enter opens the [checklist](INTERFACE.md#bar-checklists); see [The status bar](INTERFACE.md#the-status-bar). | `default`: every section but Working directory; Usage, KV cache, Model and Working directory pinned right |
-| Tool bar | The toolbar's icons, order and sides: Enter (or `/toolbar edit`) opens [the checklist](INTERFACE.md#the-toolbar), whose [**bar:**](INTERFACE.md#bar-checklists) hides it. | Settings, Profile, Web UI, Tools, Skills, Commands, Usage, Memory, Prompts, Ask, Shell policy, Shell police, Shell isolation, Shell isolation network, Files, Web, Advisors, UNC, HuggingFace, path (20 of 54), with five dividers |
+| Tool bar | The toolbar's icons, order and sides: Enter (or `/toolbar edit`) opens [the checklist](INTERFACE.md#the-toolbar), whose [**bar:**](INTERFACE.md#bar-checklists) hides it. | Settings, Profile, Web UI, Tools, Skills, Commands, Usage, Memory, Prompts, Ask, Shell policy, Shell police, Shell isolation, Shell isolation network, Files, Web, Advisors, UNC, HuggingFace, path (20 of 52), with five dividers |
 | Performance bar | Its meters and places: Enter (or `/perfbar edit`) opens the checklist. **look:** (Alt+L) or `/perfbar text`, `gauge` or `led` picks the look ([The performance bar](INTERFACE.md#the-performance-bar)); [**bar:**](INTERFACE.md#bar-checklists) (Alt+H) hides or shows it. | CPU, RAM, GPU, VRAM, CTX, TOKS, TTFT, `led` |
 | Home bar | Home Assistant rooms and devices, and the shopping list's 🛒, as chips on their own row. Enter (or `/homebar edit`) opens the [picker](INTERFACE.md#the-home-bar); [**bar:**](INTERFACE.md#bar-checklists) hides or shows it. | off |
 | Toolbar order | The order of the five bars under the input line. Enter opens the list; Shift+↑/↓ moves a bar. | `default` (hints bar, status bar, toolbar, performance bar, home bar) |
 
 #### Mentions
 
-What the input line lists as you type a sign and part of a name, here and in the Web UI's message box. Turn one off and its sign is plain text (`%` once all six are off).
+What the input line lists as you type a sign and part of a name, here and in the Web UI's message box. Turn one off and its sign is plain text.
 
 | Setting | What it does | Default |
 |---|---|---|
@@ -188,14 +181,9 @@ What the input line lists as you type a sign and part of a name, here and in the
 | @ folder pick | Picking a folder from the `@` list or a command's paths: `remain` opens it in the list; `apply` writes it and closes the list. | `remain` |
 | # skills | `#` lists the skills; a pick writes `#name`. Needs *Agent skills* and *Model › Offer tools*. | on |
 | $ tools | `$` lists the tools the next turn offers; a pick writes `$name`. Needs *Model › Offer tools*. | on |
-| ^ ComfyUI workflows | `^` lists the offered workflows; a pick writes `^name`. Needs *ComfyUI tools*, its URL and an offered workflow. | on |
-| \* UNC shares | `*` lists the offered shares; a pick writes `*name`. Needs *UNC tools*. | on |
-| % SQL | `%` lists the SQL Server connections; a pick writes `%name`. Each `%` row needs its own family's tools on. | on |
-| % MySQL | Lists the MySQL connections in the `%` list too. | on |
-| % PostgreSQL | Lists the PostgreSQL connections in the `%` list too. | on |
-| % Oracle | Lists the Oracle connections in the `%` list too. | on |
-| % SQLite | Lists the SQLite databases in the `%` list too. | on |
-| % DuckDB | Lists the DuckDB databases in the `%` list too. | on |
+| % databases | `%` lists the offered databases of every type whose tools are on; a pick writes `%name`. | on |
+| ^ UNC shares | `^` lists the offered shares; a pick writes `^name`. Needs *UNC tools*. | on |
+| \* ComfyUI workflows | `*` lists the offered workflows; a pick writes `*name`. Needs *ComfyUI tools*, its URL and an offered workflow. | on |
 
 ### Local
 
@@ -211,7 +199,7 @@ A model the app downloads and runs itself on llama.cpp's `llama-server`, on Wind
 * **Use:** `/server` and the startup picker list an **Embedded** row per installed model; `/model` picks between them.
 * **Loading:** the status bar shows `🦙 loading <model>`; Esc, Ctrl+C or a double-click on the spinner cancels.
 * **Each row:** the name, quantization, size and state (`installed`, `download`, `partial · 42%`, `update` when the catalog has replaced the file), the context it got at its last load with these settings, else an estimate (`~`) (installed models), a fit mark for this GPU alone (`✅` fits, `⚠️` small context only, `🚫` won't fit, `🐢` partly on the CPU), then ⚡ a drafter, 👁️ images, 🛠️ tool calls, ⛓️‍💥 uncensored, 🤗 installed from `/hf`.
-* **Layout** (here, on `/server` and on `/hf`'s Files tab): one control row above the rows, *Embedded KV cache* and *Embedded VRAM budget* then the filter buttons (two rows in a narrow window). Below the rows, a legend of the marks shown and the GPU's size (on `/server`, the size is on the Embedded heading).
+* **Layout** (here, on `/server` and on `/hf`'s Files tab): one control row above the rows, *Embedded KV cache* and *Embedded VRAM budget* (not on `/server`) then the filter buttons (two rows in a narrow window). Below the rows, a legend of the marks shown and the GPU's size. `/server` has the size on the Embedded heading and says the highlighted model's marks in the details box.
 * **Buttons** filter by size (any, `fits` when the GPU is read, up to 8 GB, up to 16 GB) and installed or not, sort by name or size, and filter by drafter; uncensored builds show only under **uncensored**. Typing filters the rows; the model in use is marked. Keys: [Pane keys](INTERFACE.md#pane-keys).
 * **The catalog opens on `fits`** when the GPU is read, or on `any` when the model in use isn't marked ✅ or ⚠️, so its row shows. The marks follow *Embedded KV cache*.
 
@@ -299,7 +287,7 @@ What every local server reads: the embedded model, your endpoints and Docker con
 Until you set something, sampling is left to the server and the model.
 
 * `/sampling` (or *Common › Sampling*) has up to three tabs:
-  * **This model:** the current model's values, its name in the line under the tabs.
+  * **This model:** the current model's values. The lines under the tabs give its name, whether its card is in use (below) and where the server's own values were read.
   * **Any model:** fills in what a model's own tab leaves blank.
   * **Other models:** the rest you've set something for, a row each. Enter opens one; its values apply when you switch to it.
 * **Both · Thinking · No thinking:** each model's three sets. Thinking is used while the model thinks, No thinking while it doesn't, and Both in either. The mode being sent now reads **● in use**.
@@ -310,7 +298,8 @@ Until you set something, sampling is left to the server and the model.
   4. *Any model*'s Both
   5. the model card's values for the mode, while *Common › Sampling cards* is on and the server is local (embedded, Docker or llama.cpp)
 * A blank row shows dim what would be sent and where from (`(from Both)`, `(from Any model)`, `(card)`). Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
-* **Model cards:** Qwen3, Qwen3.5, Qwen3.6, Qwen3.8, Qwen4, Gemma 4 and Muse Glimmer are known. *apply card values* copies the card into Thinking and No thinking, asking first when it replaces yours.
+* **Model cards:** Qwen3, Qwen3.5, Qwen3.6, Qwen3.8, Qwen4, Gemma 4 and Muse Glimmer are known. *Copy card values* copies the card into Thinking and No thinking, asking first when it replaces yours; the row then reads **Card values copied ✓**.
+* **The Card line** says how much of the card is in effect for the mode shown: `✓` all of it, `◐` part, `✗` none, with the reason. An embedded model starts with its card's temperature, top_p and top_k, so it can be in use with *Sampling cards* off.
 * **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults (no card either), an off *Any model* lends nothing, and your values are kept.
 
 | Field | Accepts | Sent as | Servers that honor it |
@@ -465,12 +454,12 @@ What `/botchat` bots get. See [Bot conversations](COMMANDS.md#bot-conversations)
 | Botchat servers | `single`: every bot uses this profile's server, model and reasoning. `multi`: each uses its own profile's (a blank URL borrows this one's server). | `single` |
 | Botchat embedded mode | Under `multi`, bots on another embedded model: `parent-server` shares the running model; `multi-server` runs one more `llama-server` per model (more memory). | `parent-server` |
 | Botchat stop extra servers | Stops the bots' `multi-server` extras when the chat ends (never an advisor's). Off, they run until `/botchat --kill`, *Embedded idle unload*, or you quit. | on |
+| Botchat reading pause | A pause to read each reply while no voice plays (*TTS output* off, or a page-started chat's 🔊 off; 0–30); a line you send ends it. | 5 seconds |
+| Botchat max turns | Ends a chat after this many replies when `/botchat` has no `--turns` (0–1000; 0 is no limit). A resume goes on for as many again. | 0 |
 | Botchat limited workflows | The installed workflows the bots draw with (a checklist); needs *ComfyUI tools* and a *ComfyUI › URL*. None ticked: no pictures. | none |
 | Botchat image mode | `automatic`: the app writes a prompt from each reply and draws it. `autonomous`: the bots get `generate_image` ([Botchat pictures](#botchat-pictures)). | `autonomous` |
 | Botchat rework source | What a rework may start from: the `latest` picture, or any of the last 8 (`chat-history`). Needs an image → image workflow. | `latest` |
 | Botchat image async | On: the next bot speaks while a picture renders. Off: each reply waits for its picture. | on |
-| Botchat reading pause | A pause to read each reply while no voice plays (*TTS output* off, or a page-started chat's 🔊 off; 0–30); a line you send ends it. | 5 seconds |
-| Botchat max turns | Ends a chat after this many replies when `/botchat` has no `--turns` (0–1000; 0 is no limit). A resume goes on for as many again. | 0 |
 | Botchat limited tools | The bots' tools, from the Camera, Clock, Image, Questions, Screen, Timers, Web and YouTube groups (a checklist). None ticked: no tools. | none |
 | Botchat limited skills | The skills the bots may load (a checklist); needs *Agent skills*. None ticked: no skill tool. | none |
 | Botchat memory enabled | Gives every bot `save_memory` and `recall_memory`, overriding every profile's *Memory mode* inside `/botchat`. | off |
@@ -526,7 +515,7 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 | Global skills | Reads the home folder's `skills` folder, shared by every profile. Off, this profile sees and writes only its own; `/skills new --global` is refused. | on |
 | External skills (.agents\skills) | Also reads `%USERPROFILE%\.agents\skills` (`~/.agents/skills` on a Mac), read-only. | off |
 | Project skills | Reads a repo's own `.agents/skills` and `.claude/skills` folders once you trust them ([Project skills and trust](#project-skills-and-trust)). Off, none are read; saved trust is kept. Needs *Agent skills*. | on |
-| Project file | Reads the working directory's `NEON.md`, else `AGENTS.md`, else `CLAUDE.md` (cut at 16,000 characters) into the prompt as project notes; never `.claude\CLAUDE.md` or `CLAUDE.local.md`, and `@path` imports read as plain text. Works whatever *Agent skills* says. | on |
+| Project file | Reads the working directory's `NEON.md`, else `AGENTS.md`, else `CLAUDE.md` (cut at 16,000 characters) into the prompt as project notes; never `.claude\CLAUDE.md` or `CLAUDE.local.md`, and `@path` imports read as plain text. Works even with [*Agent skills*](#skills) off. | on |
 | Skill compact mode | `protected` keeps a loaded skill's instructions through a prune; `unprotected` prunes them like any tool result. | `protected` |
 
 ### Skill records and purging unused skills
@@ -736,7 +725,7 @@ Reflection, installing and trust are on [`/skills`](#skills-settings-skills).
 |---|---|---|
 | Timer tools | Offers `start_timer`, `stop_timer` and `list_timers`. Off, the prompt drops the timer sentence; `/timer` and running timers keep working. `/tools timers` opens its on/off page. | off |
 | Timer tone | What a timer rings at each repeat until silenced or stopped, mid-reply too: `silent`, `chime`, `bell`, `beep` or `alarm`. For `/timer`'s and the model's timers, even with *Timer tools* off; never a stopwatch or on the Web UI. The picker plays each. | silent |
-| Command priority | How a timer's prompt (`/timer … -- <prompt>`) goes when it ends. `queue-bypass`: at the idle line, whatever *Queue mode* says. `queue-honor`: queued as a typed message, so `manual` holds it and *Queue cancel mode* applies. | queue-bypass |
+| Command priority | How a timer's prompt (`/timer … -- <prompt>`) goes when it ends. `queue-bypass`: at the idle line, in every *Queue mode*. `queue-honor`: queued as a typed message, so `manual` holds it and *Queue cancel mode* applies. | queue-bypass |
 | Loop priority | A timer's prompt that ends during a Ralph loop, gap review, code audit or `/loop`. `loop-wait`: sent when the run ends. `loop-pause`: sent at once, pausing the run; a `/loop` ends after its pass. A `/loop end` or `/loop kill` prompt acts at once either way. | loop-wait |
 
 ### Files
@@ -1027,7 +1016,7 @@ Windows only.
 | Setting | What it does | Default |
 |---|---|---|
 | Monitor tools | Offers the [monitor tools](TOOLS.md#monitors) (`monitor_list`, `monitor_input`, `monitor_layout`, `monitor_setup`); changes ask first, and only with the pane. `/monitors` works either way. | off |
-| Profile monitor setup | The saved monitor setup applied when this profile loads, at start or on a switch; `none` leaves the monitors alone. Works whatever *Monitor tools* says. | none |
+| Profile monitor setup | The saved monitor setup applied when this profile loads, at start or on a switch; `none` leaves the monitors alone. Works even with *Monitor tools* off. | none |
 
 Each monitor's input names, hidden inputs, *This PC's input* and the saved setups are set per profile on the [monitors pane](INTERFACE.md#the-monitors-pane); a plain `/profile reset` keeps them, and `/settings import` drops the PC's input picks and the setups.
 

@@ -325,12 +325,12 @@ public sealed partial class InputLine
     /// <paramref name="connections"/> is the <c>%</c>-mention list's source (later on 2026-09-23; <c>ChatScreen.PercentChoices</c>:
     /// the SQL connections of <c>sql.json</c> with their server, database and description, empty while the setting or the
     /// SQL tools are off), the <c>$</c> shape: a pick writes <c>%name</c> and a space; null = that list never opens.
-    /// <paramref name="workflows"/> is the <c>^</c>-mention list's source (later still on 2026-09-24; <c>ChatScreen.CaretChoices</c>:
+    /// <paramref name="workflows"/> is the <c>*</c>-mention list's source (<c>^</c> from later still on 2026-09-24 until 2026-12-29; <c>ChatScreen.StarChoices</c>:
     /// the ComfyUI workflows the model is offered with their family, shape and size, empty while the setting is off or the
-    /// image tools are not offered), the same shape: a pick writes <c>^name</c> and a space; null = that list never opens.
-    /// <paramref name="shares"/> is the <c>*</c>-mention list's source (2026-10-01, the user's ask: the UNC shares off the database
-    /// connections' <c>%</c>; <c>ChatScreen.StarChoices</c>: the offered shares of <c>unc.json</c> with their root and description,
-    /// empty while the setting or the UNC tools are off), the same shape: a pick writes <c>*name</c> and a space; null = that list never opens.
+    /// image tools are not offered), the same shape: a pick writes <c>*name</c> and a space; null = that list never opens.
+    /// <paramref name="shares"/> is the <c>^</c>-mention list's source (<c>*</c> from 2026-10-01, when the UNC shares left the database
+    /// connections' <c>%</c>, until 2026-12-29; <c>ChatScreen.CaretChoices</c>: the offered shares of <c>unc.json</c> with their root and description,
+    /// empty while the setting or the UNC tools are off), the same shape: a pick writes <c>^name</c> and a space; null = that list never opens.
     /// <paramref name="copyToClipboard"/> is what Ctrl+C over a selection writes the selected text
     /// with (2026-09-17; <see cref="WindowsClipboard.TrySetText"/> in the app, the same writer as
     /// <c>/copy</c>'s; tests record the text), true on success; null = every copy fails and says so.

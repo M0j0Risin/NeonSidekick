@@ -1,0 +1,42 @@
+namespace NeonSidekick.Llm;
+
+/// <summary>
+/// The mention signs a turn's rules explain (2026-12-29, the user's ask: "does the model interpret them correctly?"): those whose <c>Mentions</c>
+/// switch is on and whose tools the turn offers (<c>ChatScreen.ComposeTurnTools</c>). One value through the rules' plumbing
+/// (<see cref="TurnRules"/>, <c>Assistant.DefaultRules</c>, <c>SystemPromptFacts</c>), <see cref="ServerWrites"/>' shape. A bot, an advisor and
+/// headless have none: nobody picks from a list there.
+/// </summary>
+[Flags]
+public enum MentionSigns
+{
+    None = 0,
+
+    /// <summary><c>@path</c>, a file or folder of the working directory.</summary>
+    File = 1,
+
+    /// <summary><c>#name</c>, a skill.</summary>
+    Skill = 2,
+
+    /// <summary><c>$name</c>, a tool.</summary>
+    Tool = 4,
+
+    /// <summary><c>%name</c>, a database connection of any family.</summary>
+    Database = 8,
+
+    /// <summary><c>^name</c>, a UNC share.</summary>
+    Share = 16,
+
+    /// <summary><c>*name</c>, a ComfyUI workflow.</summary>
+    Workflow = 32,
+}
+
+/// <summary>A name a model passed with its mention sign still on (2026-12-29): the lookups try it bare once the name as written finds nothing.</summary>
+public static class MentionName
+{
+    /// <summary><paramref name="name"/> trimmed and without one leading <paramref name="sign"/>; null when it doesn't start with one or nothing follows. Pure.</summary>
+    public static string? Without(string? name, char sign)
+    {
+        string text = (name ?? "").Trim();
+        return text.Length > 1 && text[0] == sign && text[1..].Trim() is { Length: > 0 } bare ? bare : null;
+    }
+}

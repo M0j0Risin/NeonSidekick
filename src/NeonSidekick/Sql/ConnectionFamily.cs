@@ -100,7 +100,8 @@ public static class ConnectionCatalog
     /// <summary>
     /// The connection a call means: <paramref name="name"/> when given (case-insensitive), else the only one when just one is
     /// offered. Null (default) when nothing matches, or when several are offered and the call names none (2026-10-09, the
-    /// user's call: the default-connection settings are gone, and a call must name its connection unless there is one).
+    /// user's call: the default-connection settings are gone, and a call must name its connection unless there is one). A name passed with
+    /// its mention sign (<c>%main</c>) finds <c>main</c> once nothing has it as written (2026-12-29).
     /// </summary>
     public static TNamed? Find<TNamed>(IReadOnlyList<TNamed> connections, string? name)
         where TNamed : class, INamedConnection
@@ -108,11 +109,16 @@ public static class ConnectionCatalog
         ArgumentNullException.ThrowIfNull(connections);
         if (!string.IsNullOrWhiteSpace(name))
         {
-            return connections.FirstOrDefault(c => string.Equals(c.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
+            return Named(connections, name.Trim())
+                ?? (Llm.MentionName.Without(name, '%') is { } bare ? Named(connections, bare) : null);
         }
 
         return connections.Count == 1 ? connections[0] : null;
     }
+
+    private static TNamed? Named<TNamed>(IReadOnlyList<TNamed> connections, string name)
+        where TNamed : class, INamedConnection =>
+        connections.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>

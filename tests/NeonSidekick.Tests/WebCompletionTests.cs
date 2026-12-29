@@ -179,7 +179,9 @@ public sealed class WebCompletionTests
     {
         Assert.Equal("sql · server=db01", Snapshot().Complete("ask %p", 6, 1).Items.Single().Note);
         Assert.Null(Snapshot(details: false).Complete("ask %p", 6, 1).Items.Single().Note);
-        Assert.Null(Snapshot(details: false).Complete("on *n", 5, 1).Items.Single().Note);
+        Assert.Null(Snapshot(details: false).Complete("on ^n", 5, 1).Items.Single().Note);   // a share's path; * until 2026-12-29
+        Assert.Equal("\\\\nas\\share", Snapshot().Complete("on ^n", 5, 1).Items.Single().Note);
+        Assert.Equal("text to image", Snapshot(details: false).Complete("with *p", 7, 1).Items.Single().Note);   // a workflow's note is no connection detail
         Assert.Equal("sums things up", Snapshot(details: false).Complete("use #s", 6, 1).Items.Single().Note);
     }
 
@@ -192,6 +194,21 @@ public sealed class WebCompletionTests
 
         Assert.Equal(insert, items.First(i => i.Text == "docs/").Insert);
         Assert.Equal("@notes.md ", items.First(i => i.Text == "notes.md").Insert);
+    }
+
+    /// <summary>A path with a blank goes back in quotes (2026-12-29), and a folder picked under remain lists again from inside them.</summary>
+    [Fact]
+    public void APathWithABlank_IsInsertedInQuotes()
+    {
+        var asked = new List<string>();
+        var snapshot = new WebCompletionSnapshot(Sources(mentions: q => { asked.Add(q); return new MentionResult(FileOutcome.Ok, ["my docs/", "my notes.txt"], false); }), All, null, true, On, true);
+
+        var items = snapshot.Complete("see @my", 7, 1).Items;
+        var again = snapshot.Complete("see @\"my docs/\"", 15, 1);
+
+        Assert.Equal(["@\"my docs/\"", "@\"my notes.txt\" "], items.Select(i => i.Insert));
+        Assert.Equal((4, 15), (again.Start, again.End));
+        Assert.Equal(["my", "my docs/"], asked);
     }
 
     [Fact]

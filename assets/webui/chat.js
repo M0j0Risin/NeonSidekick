@@ -3873,9 +3873,31 @@ let completeSeq = 0;
 let completeTimer = null;
 let composing = false;
 
-function wordEnd(text, at) {
+function plainEnd(text, at) {
   while (at < text.length && !/\s/.test(text[at])) at++;
   return at;
+}
+
+// A quoted path's blanks are the word's own (2026-12-29): @"my notes.txt" goes up whole. The PC's rule, MentionCompleter.QuotedAt: the closing quote
+// is the next one with no blank before it, and an unclosed one leaves the end where the plain word's is.
+function wordEnd(text, at) {
+  let i = 0;
+  while (i < at) {
+    if (/\s/.test(text[i])) { i++; continue; }
+    if (text[i] === '@' && text[i + 1] === '"') {
+      let close = i + 2;
+      while (close < text.length && !/["\r\n]/.test(text[close])) close++;
+      if (text[close] === '"' && !/\s/.test(text[close - 1])) {
+        i = plainEnd(text, close);
+        if (at <= i) return i;
+      } else {
+        while (i < text.length && !/[\r\n]/.test(text[i])) i++;
+      }
+      continue;
+    }
+    i = plainEnd(text, i);
+  }
+  return plainEnd(text, at);
 }
 
 // The list away, and an answer on its way with it (2026-12-26, the last-10 review's #52: it opened the list again behind an Esc).

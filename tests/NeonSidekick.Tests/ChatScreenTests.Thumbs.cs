@@ -11,7 +11,7 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// The thumbnail browser on the screen (2026-10-04): <c>/view &lt;path&gt; --thumbs</c> (<c>/thumbs</c> until later that day), <c>/comfy
-/// thumbs</c> and the toolbar's 🪟 open it, and the chat keeps it, the viewer
+/// thumbs</c> opens it, and the chat keeps it, the viewer
 /// and the strip on one picture; the picture menu's attach, print and lines arrive from a window's thread.
 /// </summary>
 public partial class ChatScreenTests
@@ -164,29 +164,75 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// The toolbar's 🪟 (2026-10-04, the user's ask): a double-click opens the browser on the <c>comfy</c> folder, the next closes
-    /// it, as 🎞️ does the viewer; the typed <c>/comfy thumbs</c> only opens. 🧮 opens <c>/theme</c>'s picker, which wears it.
+    /// A MIDI button's <c>/comfy thumbs</c> opens the browser on the <c>comfy</c> folder and its next press closes it, as a chord does its window (the toolbar's
+    /// 🪟 did until 2026-12-29); the typed <c>/comfy thumbs</c> only opens. 🧮 (2026-10-04, the user's ask) opens <c>/theme</c>'s picker, which wears it.
     /// </summary>
     [Fact]
-    public async Task TheToolbarsWindow_OpensAndClosesTheComfyThumbs_AndTheAbacusOpensTheThemes()
+    public async Task AMidiButton_OpensAndClosesTheComfyThumbs_AndTheAbacusOpensTheThemes()
     {
-        _settings.Update(d => { d.TtsOutput = false; d.ToolbarItems = [ToolbarItems.Themes, ToolbarItems.ComfyThumbs]; });
+        var fake = MidiFixture(pane: true);
+        MidiBind(Fs80, "/comfy thumbs");
+        _settings.Update(d => d.ToolbarItems = [ToolbarItems.Themes]);
         _console.Profile.Height = 40;
         _console.Profile.Width = 240;
         _geometry = new ScreenGeometry(() => null, () => 100);   // an empty line: row 100, the rule 101, the hint row 102, the toolbar 103
         bool open = false;
         var opened = new List<string>();
         int closed = 0;
-        _openThumbs = (folder, _) => { opened.Add(folder); open = true; };
-        _closeThumbs = () => { bool was = open; open = false; closed += was ? 1 : 0; return was; };
-        StepsWhenIdle(
-            input => { input.PushClick(3, 103); input.PushClick(3, 103); },   // 🪟: opened
-            input => { input.PushClick(3, 103); input.PushClick(3, 103); },   // 🪟 again: closed
-            Line("/comfy thumbs"),                                            // typed: opened
-            Line("/comfy thumbs"),                                            // typed again: brought forward, never closed
-            input => { input.PushClick(0, 103); input.PushClick(0, 103); },   // 🧮: the theme picker
-            Key(Keys.Escape),
-            Line("/exit"));
+        // A gate is judged once a read, and a press starts no new one: so the opened window sends the second press, and the closed one the typed line.
+        _openThumbs = (folder, _) =>
+        {
+            opened.Add(folder);
+            open = true;
+            if (opened.Count == 1)
+            {
+                fake.Send("FS-4", MidiUp80);   // a held button is one press
+                Assert.True(fake.Send("FS-4", MidiDown80));   // again: closed
+            }
+        };
+        var input = Scripted();
+        _closeThumbs = () =>
+        {
+            bool was = open;
+            open = false;
+            if (was)
+            {
+                closed++;
+                Line("/comfy thumbs")(input);   // typed: opened
+            }
+
+            return was;
+        };
+        int step = 0;
+        input.OnWait = () =>
+        {
+            if (step == 0)
+            {
+                step = 1;
+                Press(fake, MidiDown80);   // opened
+            }
+            else if (step == 1 && opened.Count == 2 && AtTheLine)
+            {
+                step = 2;
+                Line("/comfy thumbs")(input);   // typed again: brought forward, never closed
+            }
+            else if (step == 2 && opened.Count == 3 && AtTheLine)
+            {
+                step = 3;
+                input.PushClick(0, 103);
+                input.PushClick(0, 103);   // 🧮: the theme picker
+            }
+            else if (step == 3 && Output.Contains(SettingsMenu.ThemeTitle, StringComparison.Ordinal))
+            {
+                step = 4;
+                input.Push(Keys.Escape);
+            }
+            else if (step == 4 && AtTheLine)
+            {
+                step = 5;
+                Line("/exit")(input);
+            }
+        };
 
         string output = await RunAsync();
 
@@ -195,7 +241,7 @@ public partial class ChatScreenTests
         Assert.True(open);
         Assert.Contains(ThumbsText.Closed, output);
         Assert.Contains(SettingsMenu.ThemeTitle, output);
-        Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ThemeToolGlyph + " " + ChatScreen.ComfyThumbsToolGlyph, "", 239), output);
+        Assert.Contains("\n" + ScreenPane.ToolbarRow(ChatScreen.ThemeToolGlyph, "", 239), output);
         Assert.Empty(_chat.Requests);
     }
 

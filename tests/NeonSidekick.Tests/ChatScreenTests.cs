@@ -346,8 +346,12 @@ public partial class ChatScreenTests : IDisposable
     private static string MemoryResult(IReadOnlyList<ChatMessage> request) =>
         (string)Assert.Single(request.SelectMany(m => m.Contents.OfType<FunctionResultContent>()), r => r.CallId == Assistant.OpeningMemoryCallId).Result!;
 
-    private static string SkilledPrompt(bool speechOutput, IReadOnlyList<string>? memories, string? persona = null, string? operatingRules = null, string? voiceDirective = null, bool tools = true, bool web = false, bool files = true, AskLimits? ask = null, ProjectNotes? project = null, IReadOnlyList<Skill>? skills = null, bool markdown = false, bool sessions = true, bool download = true, bool recall = true, bool mcp = false, bool timers = true, bool git = true, bool shell = true, bool help = true, bool clock = true, bool memoryHere = true) =>
-        Assistant.SystemPrompt(speechOutput, memories, persona, operatingRules, voiceDirective, tools, web, files, ask, project, skills ?? [], markdown, sessions: sessions && tools, download: download, recall: recall, mcp: mcp && tools, timers: timers, git: git && tools, shell: shell && tools, native: shell && tools, help: help && tools, clock: clock, memoryHere: memoryHere);   // Shell › Prefer native tools on by default (2026-09-26); neon_help standing (2026-10-02)
+    /// <summary>The mention signs a fixture's turn explains (2026-12-29): every switch is on, the databases, UNC and ComfyUI off by default.</summary>
+    private static MentionSigns PromptMentions(bool files = true, bool skills = false) =>
+        MentionSigns.Tool | (files ? MentionSigns.File : MentionSigns.None) | (skills ? MentionSigns.Skill : MentionSigns.None);
+
+    private static string SkilledPrompt(bool speechOutput, IReadOnlyList<string>? memories, string? persona = null, string? operatingRules = null, string? voiceDirective = null, bool tools = true, bool web = false, bool files = true, AskLimits? ask = null, ProjectNotes? project = null, IReadOnlyList<Skill>? skills = null, bool markdown = false, bool sessions = true, bool download = true, bool recall = true, bool mcp = false, bool timers = true, bool git = true, bool shell = true, bool help = true, bool clock = true, bool memoryHere = true, MentionSigns? mentions = null) =>
+        Assistant.SystemPrompt(speechOutput, memories, persona, operatingRules, voiceDirective, tools, web, files, ask, project, skills ?? [], markdown, sessions: sessions && tools, download: download, recall: recall, mcp: mcp && tools, timers: timers, git: git && tools, shell: shell && tools, native: shell && tools, help: help && tools, clock: clock, memoryHere: memoryHere, mentions: mentions ?? PromptMentions(files, skills is { Count: > 0 }));   // Shell › Prefer native tools on by default (2026-09-26); neon_help standing (2026-10-02)
 
     private async Task<string> RunAsync(IAnsiConsoleInput input, CancellationToken cancellationToken = default)
     {
@@ -4854,7 +4858,7 @@ public partial class ChatScreenTests : IDisposable
         var offered = _chat.Options[0]!.Tools!.Cast<AIFunction>().Select(t => t.Name).ToArray();
         Assert.Equal(["pipe__echo", "pipe__fail"], offered[^2..]);
         Assert.Equal(SessionManagerTool.ToolName, offered[^3]);
-        Assert.Contains(" " + Assistant.SessionRule + " " + Assistant.McpRule + "\n\n", _chat.Requests[0][0].Text);
+        Assert.Contains(" " + Assistant.SessionRule + " " + Assistant.McpRule + " " + Assistant.MentionRule(PromptMentions()) + "\n\n", _chat.Requests[0][0].Text);
         Assert.Equal(SkilledPrompt(false, [], web: true, mcp: true), _chat.Requests[0][0].Text);   // memory on: the directive, the list on the opening call
         // Not a quiet tool: the call line with its arguments, then the result line.
         Assert.Contains("  🛠️ pipe__echo ping\n", output);   // the call's values (2026-10-04)
@@ -5198,17 +5202,17 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>
-    /// <c>*</c> and part of a name lists the offered UNC shares on every OS (2026-10-14): a Mac's list was empty until then, a
+    /// <c>^</c> (<c>*</c> until 2026-12-29) and part of a name lists the offered UNC shares on every OS (2026-10-14): a Mac's list was empty until then, a
     /// gate from before UNC came to the Mac. A plain <see cref="FactAttribute"/>, so the Mac run proves it there.
     /// </summary>
     [Fact]
-    public async Task WithGeometry_StarMention_ListsTheOfferedShares()
+    public async Task WithGeometry_CaretMention_ListsTheOfferedShares()
     {
         WriteProfileConfig("unc.json", "{ \"shares\": { \"zebrashare\": { \"path\": \"" + _dir.Replace("\\", "/", StringComparison.Ordinal) + "\" } } }");
         _settings.Update(d => { d.TtsOutput = false; d.UncTools = true; d.UncSharesOffered = ["zebrashare"]; });
         _console.Profile.Height = 80;
         _geometry = new ScreenGeometry(() => null);
-        foreach (char c in "*zeb")
+        foreach (char c in "^zeb")
         {
             _console.Input.PushKey(Keys.Char(c));
         }
@@ -7119,7 +7123,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         const string strip = SettingsMenu.Title + " │ Client · Local · Frontier · Agents ";   // Local, Frontier and Agents since 2026-12-06 (the user's asks); TTS, STT and Layout under Client since 2026-12-05; the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
-        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Mentions"], 1, 240)[0]) + "\n  · 🖥️ Offer tools: off\n", output);   // under the Client group's second strip since 2026-12-06 (the Servers group's from 2026-10-10)
+        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "Voice", "Layout", "Mentions"], 1, 240)[0]) + "\n  · 🖥️ Offer tools: off\n", output);   // under the Client group's second strip since 2026-12-06 (the Servers group's from 2026-10-10)
         Assert.Contains("  · " + ChatScreen.ToolsChangedNotice(false) + "\n", output);
         Assert.Equal("(Model › Offer tools off; conversation cleared)", ChatScreen.ToolsChangedNotice(false));
         Assert.Equal("(Model › Offer tools on; conversation cleared)", ChatScreen.ToolsChangedNotice(true));
@@ -11401,16 +11405,16 @@ public partial class ChatScreenTests : IDisposable
         var items = ToolbarItems.Resolve(["settings", "cmdlist", "police", "shell", "web", "sql", "log"]);
         var shown = new AppSettingsData { WebTools = true, SqlTools = false, ShellCommandPolicy = "off" };
         var (strip, off) = ChatScreen.ToolbarStripFor(items, shown);
-        Assert.Equal("⚙️ 🌐 📄 🛢️ 🚫 👮", strip);   // the shell switches after the log and SQL in the default order since 2026-12-13 (neon's defaults)   // 🚫 bright and the officer on the slab under off (2026-12-01; the closed lock on it too from 2026-11-23); the default order neon's since that day; a saved "shell" dropped
+        Assert.Equal("⚙️ 🌐 🚫 👮 📄 🛢️", strip);   // the shell switches ahead of what is off by default since 2026-12-29 (neon's again); after the log and SQL in the default order since 2026-12-13 (neon's defaults)   // 🚫 bright and the officer on the slab under off (2026-12-01; the closed lock on it too from 2026-11-23); the default order neon's since that day; a saved "shell" dropped
         Assert.Equal([3, 5], off);
         shown.ShellCommandPolicy = "ask";
         (strip, off) = ChatScreen.ToolbarStripFor(items, shown);
-        Assert.Equal("⚙️ 🌐 📄 🛢️ 🔒 👮", strip);
-        Assert.Equal([3], off);
+        Assert.Equal("⚙️ 🌐 🔒 👮 📄 🛢️", strip);
+        Assert.Equal([5], off);
         Assert.Equal("⚙️ 🔒 👮 🌐 🛢️ 📄", ChatScreen.ToolbarStripFor(items, CommandPolicyMode.Ask, shown.ShellPolice));   // the pure strip in Names' order (the same text as the settings' until the default order became neon's, 2026-11-23)
         Assert.True(ChatScreen.ToolbarItemOff("advisors", new AppSettingsData { Advisors = false }));
         Assert.False(ChatScreen.ToolbarItemOff("advisors", new AppSettingsData { Advisors = true }));
-        Assert.All(new[] { "settings", "themes", "log", "comfyview", "comfythumbs", "favorites", "youtube", "shoppinglist", "path" }, id => Assert.False(ChatScreen.ToolbarItemOff(id, new AppSettingsData { MemoryMode = "off", ShellCommandPolicy = "off" })));
+        Assert.All(new[] { "settings", "themes", "log", "favorites", "youtube", "shoppinglist", "path" }, id => Assert.False(ChatScreen.ToolbarItemOff(id, new AppSettingsData { MemoryMode = "off", ShellCommandPolicy = "off" })));
         // The disk on the slab while Memory is off (later on 2026-10-03, the user's ask: always drawn, telling which).
         Assert.True(ChatScreen.ToolbarItemOff("memory", new AppSettingsData { MemoryMode = "off" }));
         Assert.False(ChatScreen.ToolbarItemOff("memory", new AppSettingsData { MemoryMode = "read-only" }));   // 2026-10-04: read-only is still memory
@@ -12340,10 +12344,10 @@ public partial class ChatScreenTests : IDisposable
         string rule = new(ScreenPane.RuleGlyph, 240);
         // The list in the pane under the rule, its tab strip and its own hint; the toggle and the save on its status line.
         const string strip = SettingsMenu.Title + " │ Client · Local · Frontier · Agents ";   // Local, Frontier and Agents since 2026-12-06 (the user's asks); TTS, STT and Layout under Client since 2026-12-05; the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
-        Assert.Contains(rule + "\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Mentions"], 0, 240)[0]) + "\n \n" + HeadingRow("── Workspace") + "\n▸ Profile", output);   // Workspace since 2026-12-05   // the Client group's second strip (later on 2026-10-10)
+        Assert.Contains(rule + "\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "Voice", "Layout", "Mentions"], 0, 240)[0]) + "\n \n" + HeadingRow("── Workspace") + "\n▸ Profile", output);   // Workspace since 2026-12-05   // the Client group's second strip (later on 2026-10-10)
         AssertPaneEnds(output, rule + "\n" + SettingsMenu.SettingsTabKeys);   // on the Hints bar (2026-10-14)
-        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Mentions"], 0, 240)[0]) + "\n  · Memory mode: read-only\n", output);
-        string servers = Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Mentions"], 1, 240)[0]);   // LLM since 2026-12-05   // the Client group's second strip since 2026-12-06 (the Servers group's from 2026-10-10)
+        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "Voice", "Layout", "Mentions"], 0, 240)[0]) + "\n  · Memory mode: read-only\n", output);
+        string servers = Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "Voice", "Layout", "Mentions"], 1, 240)[0]);   // LLM since 2026-12-05   // the Client group's second strip since 2026-12-06 (the Servers group's from 2026-10-10)
         Assert.Contains("\n" + Titled(strip) + "\n" + servers + "\n  · 🖥️ Max tool iterations: 20 round trips\n", output);
         // The typed edit ran in the pane: the edit keys in the hint row, no › line in the transcript.
         Assert.Contains(rule + "\n" + SettingsMenu.EditKeys + "\n", output);   // on the Hints bar (2026-10-14)
@@ -12750,7 +12754,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         const string strip = SettingsMenu.Title + " │ Client · Local · Frontier · Agents ";   // Local, Frontier and Agents since 2026-12-06 (the user's asks); TTS, STT and Layout under Client since 2026-12-05; the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
-        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "TTS", "STT", "Layout", "Mentions"], 6, 240)[0]) + "\n", output);   // the Client group's second strip (later on 2026-10-10), on Layout since 2026-12-18: the status bar's page opened over it
+        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "Voice", "Layout", "Mentions"], 5, 240)[0]) + "\n", output);   // the Client group's second strip (later on 2026-10-10), on Layout since 2026-12-18: the status bar's page opened over it
         Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.StatusBarItems), output);
         Assert.DoesNotContain("› /settings", output);
         Assert.Contains("› hi!", output);
@@ -13343,7 +13347,7 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("⚙️ 🚀", ChatScreen.ToolbarStripFor(Items("cmdlist", "settings"), CommandPolicyMode.Yolo, true));   // strip order, not the list's
         Assert.Equal("🚫 👮", ChatScreen.ToolbarStripFor(Items("cmdlist", "police"), CommandPolicyMode.Off, true));   // drawn under off since 2026-11-23 (the user's ask); 🚫 in the dark lock's place since 2026-12-01 (the user's pick)
         Assert.Equal("", ChatScreen.ToolbarStripFor(Items("path"), CommandPolicyMode.Ask, true));
-        Assert.Equal("⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊 📣 ⏳ 🙋 🔒 👮 🦋 🧱 📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒 🤗 📥", ChatScreen.ToolbarStripFor(Items([.. ToolbarItems.Names.Where(n => n != "memory")]), CommandPolicyMode.Ask, true));   // the user's order (2026-10-03); 📥 last (2026-12-08); 🤗 last (2026-12-05); 💖 after 🪟 (2026-11-29); 📈 last until it was retired (2026-10-14)
+        Assert.Equal("⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊 📣 ⏳ 🙋 🔒 👮 🦋 🧱 📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 💖 📺 ⭐ 🛒 🤗 📥", ChatScreen.ToolbarStripFor(Items([.. ToolbarItems.Names.Where(n => n != "memory")]), CommandPolicyMode.Ask, true));   // the user's order (2026-10-03); 📥 last (2026-12-08); 🤗 last (2026-12-05); 💖 after 🪟 (2026-11-29); 📈 last until it was retired (2026-10-14)
         Assert.Equal("🌐", ChatScreen.ToolbarStripFor(Items("web", "shell"), CommandPolicyMode.Off, true));   // the switches always drawn; a saved 🐚 dropped since it went (2026-12-01)
         Assert.Equal("🪪 📄", ChatScreen.ToolbarStripFor(Items("log", "profile"), CommandPolicyMode.Ask, true));   // strip order (later on 2026-09-29; the rising chart's pair until 2026-10-14)
     }
@@ -13464,7 +13468,7 @@ public partial class ChatScreenTests : IDisposable
         // 2026-09-29; the ID card and the rising chart later that day; the tool switches, the log and the viewers in the user's
         // order, the rising chart behind the log, 2026-10-03, and behind the viewers later that day.
         const string Panes = "⚙️ 🪪 🧮 📱 🛠️ 🔌 🎓 🪄 💬 🎹 📊";   // 🧮 Themes 2026-10-04; 📱 the Web UI 2026-10-14; 🪄 the custom commands 2026-11-01; 🎭 after 🪄 until it went, 2026-11-07; 🎹 MIDI 2026-11-12
-        const string Rest = "📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 🎞️ 🪟 💖 📺 ⭐ 🛒 🤗 📥";   // 📥 last, 2026-12-08 (/downloads); 🤗 last, 2026-12-05; 🐚 first until it went, 2026-12-01; 💖 after 🪟, 2026-11-29; 📈 last until it was retired (2026-10-14); 🛢️ SQL (🪟 until then) and 🪟 the Comfy thumb viewer, 2026-10-04; 🛒 the shopping list after 📺, 2026-10-11
+        const string Rest = "📁 🖼️ 🌐 🦉 🐳 🪵 📡 🧩 📅 🏢 💎 🛢️ 🔮 🐬 🪶 🦆 🐘 🔗 🏠 🎨 📸 🖨️ 📄 ⚡ 💖 📺 ⭐ 🛒 🤗 📥";   // 📥 last, 2026-12-08 (/downloads); 🤗 last, 2026-12-05; 🐚 first until it went, 2026-12-01; 💖 after 🪟, 2026-11-29; 📈 last until it was retired (2026-10-14); 🛢️ SQL (🪟 until then) and 🪟 the Comfy thumb viewer, 2026-10-04; 🛒 the shopping list after 📺, 2026-10-11
         Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 " + Rest, ChatScreen.ToolbarStrip);   // the disk always drawn since later on 2026-10-03 (the user's ask); 🙋 after it, 2026-10-09; 📣 after the disk since 2026-10-14
         Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🚫 🥷 🦋 🧱 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Off, false));   // 🚫 and the ninja under off (2026-12-01, the user's pick; the closed lock from 2026-11-23)
         Assert.Equal(Panes + " 💾 📣 ⏳ 🙋 🔒 🥷 🦋 🧱 " + Rest, ChatScreen.ToolbarStripFor(CommandPolicyMode.Ask, false));   // the ninja while the police is off (2026-10-02, the user's ask)
@@ -13521,31 +13525,30 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("/youtube list", ChatScreen.ToolbarWord(ChatScreen.YouTubeToolGlyph));
         Assert.Equal("/shopping", ChatScreen.ToolbarWord(ChatScreen.ShoppingToolGlyph));   // the list's pane (2026-10-11, the user's call; /tools shopping earlier that day)   // the Camera live viewer's until 2026-10-08
         Assert.False(ChatScreen.TogglesWindow("/youtube list") || ChatScreen.TogglesWindow("/camera live"));
-        Assert.Equal("/comfy view", ChatScreen.ToolbarWord(ChatScreen.ComfyViewToolGlyph));
-        // The abacus and the window (2026-10-04, the user's ask): the theme picker, which wears it, and /comfy thumbs' browser.
+        Assert.Null(ChatScreen.ToolbarWord(NeonSidekick.Viewer.ViewerText.StripButton));   // the two Comfy viewers' items went on 2026-12-29 (the user's ask)
+        Assert.Null(ChatScreen.ToolbarWord("🪟"));
+        // The abacus (2026-10-04, the user's ask): the theme picker, which wears it.
         Assert.Equal("🧮", ChatScreen.ThemeToolGlyph);
         Assert.Equal("/theme", ChatScreen.ToolbarWord(ChatScreen.ThemeToolGlyph));
         Assert.Equal("/webui", ChatScreen.ToolbarWord(ChatScreen.WebUiToolGlyph));   // the Web UI's pane, 2026-10-14
         Assert.Equal("📱", ChatScreen.WebUiToolGlyph);
         Assert.Equal(ChatScreen.ThemeToolGlyph + " Theme", SettingsMenu.ThemeTitle);
-        Assert.Equal("🪟", ChatScreen.ComfyThumbsToolGlyph);
-        Assert.Equal("/comfy thumbs", ChatScreen.ToolbarWord(ChatScreen.ComfyThumbsToolGlyph));
         Assert.Equal("🛢️", ChatScreen.SqlToolGlyph);
         // The bolt (2026-10-05, the user's ask; ⏳ for a few hours): /process's list, a pane, so no window toggle; the list pane wears it.
         Assert.Equal("⚡", ChatScreen.ProcessToolGlyph);
         Assert.Equal("/process", ChatScreen.ToolbarWord(ChatScreen.ProcessToolGlyph));
         Assert.False(ChatScreen.TogglesWindow("/process"));
         Assert.Equal(ChatScreen.ProcessToolGlyph + " Process", ProcessMenu.Title);
-        Assert.Equal(NeonSidekick.Viewer.ViewerText.StripButton, ChatScreen.ComfyViewToolGlyph);   // the upper rule's, one source
         Assert.Equal(NeonSidekick.Docker.DockerText.Glyph, ChatScreen.DockerToolGlyph);
         Assert.All(ToolsText.SwitchWords.Where(w => w is not (ToolsText.ShellSwitchWord or ToolsText.ShoppingSwitchWord or ToolsText.TimersSwitchWord or ToolsText.ClockSwitchWord or ToolsText.HelpSwitchWord or ToolsText.MonitorsSwitchWord or ToolsText.SessionsSwitchWord or ToolsText.SkillsSwitchWord)), word => Assert.Equal(ToolsText.SwitchLine(word), ChatScreen.ToolbarWord(ToolbarItems.Glyph(word))));   // 💾 opens /sessions (2026-11-21), 🎓 /skills (2026-11-30)   // shopping has no switch glyph: 🛒 opens the list (2026-10-11)
-        Assert.True(ChatScreen.TogglesWindow("/log") && ChatScreen.TogglesWindow("/comfy view") && ChatScreen.TogglesWindow("/comfy thumbs"));
+        Assert.True(ChatScreen.TogglesWindow("/log"));
+        Assert.False(ChatScreen.TogglesWindow("/comfy view") || ChatScreen.TogglesWindow("/comfy thumbs"));
         Assert.False(ChatScreen.TogglesWindow("/tools web") || ChatScreen.TogglesWindow("/log file") || ChatScreen.TogglesWindow(null));
         Assert.Null(ChatScreen.ToolbarWord("📂"));
         Assert.Null(ChatScreen.ToolbarWord(ChatScreen.TtsGlyph));
         Assert.Null(ChatScreen.ToolbarWord(""));
         string[] glyphs = ChatScreen.ToolbarStrip.Split(' ');
-        Assert.Equal(47, glyphs.Length);   // 📥 2026-12-08 (/downloads); 🤗 2026-12-05 (/hf); 🐚 gone 2026-12-01 (the policy slot says off, ask and yolo); 💖 2026-11-29 (the favorites); 🎹 2026-11-12 (MIDI); 🎭 gone 2026-11-07 (its tabs went to /usage); 🪄 2026-11-01 (the custom commands); 🦆 2026-10-25 (the DuckDB tools); 📡 🧩 📅 🏢 later still on 2026-10-15 (the admin-tools plan); 🪵 2026-10-15 (the event logs); 📱 2026-10-14 (the Web UI); 📈 gone 2026-10-14 (the performance item retired); 📣 later still on 2026-10-13 (the saved prompts); ⭐ later on 2026-10-13 (the saved links); ⏳ 2026-10-13 (the queue); 🛒 2026-10-11 (the shopping list); ✴️ gone later on 2026-10-10 (the Claude Code advisor tool retired); 🦉 2026-10-10 (the advisors); 🪶 SQLite and 🐘 PostgreSQL since 2026-10-04, 🧮 and 🪟 later that day, ⚡ 2026-10-05, 🙋 2026-10-09, 🌄 2026-10-10
+        Assert.Equal(45, glyphs.Length);   // 🎞️ and 🪟 gone 2026-12-29; 📥 2026-12-08 (/downloads); 🤗 2026-12-05 (/hf); 🐚 gone 2026-12-01 (the policy slot says off, ask and yolo); 💖 2026-11-29 (the favorites); 🎹 2026-11-12 (MIDI); 🎭 gone 2026-11-07 (its tabs went to /usage); 🪄 2026-11-01 (the custom commands); 🦆 2026-10-25 (the DuckDB tools); 📡 🧩 📅 🏢 later still on 2026-10-15 (the admin-tools plan); 🪵 2026-10-15 (the event logs); 📱 2026-10-14 (the Web UI); 📈 gone 2026-10-14 (the performance item retired); 📣 later still on 2026-10-13 (the saved prompts); ⭐ later on 2026-10-13 (the saved links); ⏳ 2026-10-13 (the queue); 🛒 2026-10-11 (the shopping list); ✴️ gone later on 2026-10-10 (the Claude Code advisor tool retired); 🦉 2026-10-10 (the advisors); 🪶 SQLite and 🐘 PostgreSQL since 2026-10-04, 🧮 and 🪟 later that day, ⚡ 2026-10-05, 🙋 2026-10-09, 🌄 2026-10-10
         for (int i = 0; i < glyphs.Length; i++)
         {
             Assert.Equal(2, TextCells.Width(glyphs[i]));
@@ -24035,7 +24038,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Equal((string[])[.. StandingAndFileTools, LoadSkillTool.ToolName, SkillEditorTool.ToolName, SessionManagerTool.ToolName], _chat.Options[0]!.Tools!.Cast<AIFunction>().Select(t => t.Name).ToArray());
         var haiku = new Skill("haiku", "Writes haiku. Use when asked for one.", SkillScope.Profile, directory);
-        Assert.Equal(Assistant.SystemPrompt(false, [], web: true, skills: [haiku], sessions: true, git: true, shell: true, native: true, help: true, memoryHere: true), _chat.Requests[0][0].Text);
+        Assert.Equal(Assistant.SystemPrompt(false, [], web: true, skills: [haiku], sessions: true, git: true, shell: true, native: true, help: true, memoryHere: true, mentions: PromptMentions(skills: true)), _chat.Requests[0][0].Text);
         Assert.Contains("<name>haiku</name>", _chat.Requests[0][0].Text);
         Assert.DoesNotContain("deploy", _chat.Requests[0][0].Text);
     }
@@ -24051,7 +24054,7 @@ public partial class ChatScreenTests : IDisposable
 
         await RunAsync();
 
-        Assert.Equal(Assistant.SystemPrompt(false, [], web: true, skills: [new Skill("deploy", "Deploys the site.", SkillScope.External, directory)], sessions: true, git: true, shell: true, native: true, help: true, memoryHere: true), _chat.Requests[0][0].Text);
+        Assert.Equal(Assistant.SystemPrompt(false, [], web: true, skills: [new Skill("deploy", "Deploys the site.", SkillScope.External, directory)], sessions: true, git: true, shell: true, native: true, help: true, memoryHere: true, mentions: PromptMentions(skills: true)), _chat.Requests[0][0].Text);
     }
 
     [Fact]
@@ -24084,7 +24087,7 @@ public partial class ChatScreenTests : IDisposable
         await RunAsync();
 
         Assert.Equal((string[])[.. StandingAndFileTools, SessionManagerTool.ToolName], _chat.Options[0]!.Tools!.Cast<AIFunction>().Select(t => t.Name).ToArray());
-        Assert.Equal(Assistant.SystemPrompt(false, [], web: true, sessions: true, git: true, shell: true, native: true, help: true, memoryHere: true, project: new ProjectNotes("NEON.md", "Project notes.")), _chat.Requests[0][0].Text);
+        Assert.Equal(Assistant.SystemPrompt(false, [], web: true, sessions: true, git: true, shell: true, native: true, help: true, memoryHere: true, project: new ProjectNotes("NEON.md", "Project notes."), mentions: PromptMentions()), _chat.Requests[0][0].Text);
     }
 
     /// <summary>Agent skills and Project file both off (2026-11-30): neither the notes nor the skills reach the model.</summary>
@@ -24102,7 +24105,7 @@ public partial class ChatScreenTests : IDisposable
 
         await RunAsync();
 
-        Assert.Equal(Assistant.SystemPrompt(false, [], web: true, sessions: true, git: true, shell: true, native: true, help: true, memoryHere: true), _chat.Requests[0][0].Text);
+        Assert.Equal(Assistant.SystemPrompt(false, [], web: true, sessions: true, git: true, shell: true, native: true, help: true, memoryHere: true, mentions: PromptMentions()), _chat.Requests[0][0].Text);
         Assert.DoesNotContain("Project notes.", _chat.Requests[0][0].Text);
         _settings.Update(d => d.ProjectFile = true);
     }

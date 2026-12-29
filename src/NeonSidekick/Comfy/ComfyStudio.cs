@@ -222,7 +222,9 @@ public sealed class ComfyStudio : IDisposable
         ArgumentNullException.ThrowIfNull(workflows);
         if (!string.IsNullOrWhiteSpace(name))
         {
-            var named = workflows.FirstOrDefault(w => string.Equals(w.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
+            // Passed with its mention sign (2026-12-29): no workflow's name holds a *, so *portrait can only mean portrait.
+            string wanted = Llm.MentionName.Without(name, '*') ?? name.Trim();
+            var named = workflows.FirstOrDefault(w => string.Equals(w.Name, wanted, StringComparison.OrdinalIgnoreCase));
             return named is null ? (null, ComfyText.UnknownWorkflow(name.Trim(), workflows)) : (named, null);
         }
 

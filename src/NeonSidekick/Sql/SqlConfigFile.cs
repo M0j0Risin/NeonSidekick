@@ -38,15 +38,7 @@ public sealed record SqlCatalog(IReadOnlyList<SqlNamedConnection> Connections, I
     /// The connection a call means: <paramref name="name"/> when given (case-insensitive), else the only one when just one is
     /// offered (2026-10-09, <see cref="ConnectionCatalog.Find"/>'s rule). Null when nothing matches, or when several are and none is named.
     /// </summary>
-    public SqlNamedConnection? Find(string? name)
-    {
-        if (!string.IsNullOrWhiteSpace(name))
-        {
-            return Connections.FirstOrDefault(c => string.Equals(c.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
-        }
-
-        return Connections.Count == 1 ? Connections[0] : null;
-    }
+    public SqlNamedConnection? Find(string? name) => ConnectionCatalog.Find(Connections, name);
 }
 
 /// <summary>

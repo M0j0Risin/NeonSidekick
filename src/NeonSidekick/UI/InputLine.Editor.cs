@@ -185,7 +185,7 @@ public sealed partial class InputLine
         private int _pressedPicture = -1;
         private (int X, int Y) _pressedAt;
         private bool _draggingPicture;
-        // The completion list (@-mention, command, argument, #skill, $tool, %connection, ^workflow): open while `_list` is
+        // The completion list (@-mention, command, argument, #skill, $tool, %connection, ^share, *workflow): open while `_list` is
         // set; `_dismissed` is the word ESC closed it on, so a cursor move over the same word does not bring it straight back.
         private MentionList? _list;
         // How many matches the drawn list shows (2026-10-14, the mouse on the list): its rows from the overlay's first, then the more row.
@@ -247,8 +247,8 @@ public sealed partial class InputLine
             _hashing = onPane && _line._skills is not null;
             _dollaring = onPane && _line._tools is not null;
             _percenting = onPane && _line._connections is not null;
-            _careting = onPane && _line._workflows is not null;
-            _starring = onPane && _line._shares is not null;
+            _careting = onPane && _line._shares is not null;
+            _starring = onPane && _line._workflows is not null;
             _goalCol = -1;
             _walking = false;
             _deleteSpent = false;
@@ -2054,7 +2054,7 @@ public sealed partial class InputLine
         }
 
         // The highlighted word in place of the typed one — a command or a skill name with a space
-        // after it, a path as @path, a skill mention as #name; the redraw then closes the list (a word and a space, a file,
+        // after it, a path as @path (@"my path" with a blank in it, 2026-12-29), a skill mention as #name; the redraw then closes the list (a word and a space, a file,
         // or a folder under folder-apply) or re-lists the folder (folder-remain). A command applied
         // as /skill lands the cursor on its argument, so the skill list opens on the same redraw.
         private void ApplyMention(MentionList open)
@@ -2062,7 +2062,7 @@ public sealed partial class InputLine
             string pick = open.Matches[open.Cursor];
             // A folder ends in '/', or in '\' on /cwd's list of any drive's folders (2026-10-05).
             bool remain = !open.IsWordList && (pick.EndsWith('/') || pick.EndsWith('\\')) && _o.Mentions == MentionFolderAction.Remain;
-            (string replaced, int at) = MentionCompleter.Apply(_text.ToString(), open.Start, open.End, open.Prefix + pick, !remain && MentionCompleter.TakesSpace(pick, open.IsWordList));
+            (string replaced, int at) = MentionCompleter.Apply(_text.ToString(), open.Start, open.End, MentionCompleter.Written(open.Prefix, pick), !remain && MentionCompleter.TakesSpace(pick, open.IsWordList));
             _text.Clear().Append(replaced);
             _cursor = at;
             _anchor = -1;

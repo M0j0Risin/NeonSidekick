@@ -185,12 +185,12 @@ public class ItemOrderTests
         Assert.Equal(1, at);
 
         // The neon profile's order since 2026-11-23 (the user's ask): fifteen groups, the dividers numbered from the left; three dividers
-        // from 2026-10-13 until then, the first ahead of 📊 since 2026-11-07. Eight groups, seven dividers since 2026-12-13 (neon's defaults).
+        // from 2026-10-13 until then, the first ahead of 📊 since 2026-11-07. Eight groups, seven dividers from 2026-12-13; seven groups, six dividers since 2026-12-29 (neon's again).
         Assert.Equal([ToolbarItems.Settings, ToolbarItems.Tools, ToolbarItems.Usage, "divider:1", ToolbarItems.Prompts, ToolbarItems.Commands, ToolbarItems.Skills, "divider:2"], ToolbarItems.DefaultOrder.Take(8));
         Assert.Equal([ToolbarItems.Ask, "divider:3", ToolbarItems.Web], ToolbarItems.DefaultOrder.SkipWhile(id => id != ToolbarItems.Ask).Take(3));
-        Assert.Equal([ToolbarItems.Camera, "divider:7", ToolbarItems.Process], ToolbarItems.DefaultOrder.SkipWhile(id => id != ToolbarItems.Camera).Take(3));
-        Assert.Equal([ToolbarItems.CmdList, ToolbarItems.Police, ToolbarItems.Isolation, ToolbarItems.IsolationNetwork, ToolbarItems.Path, ToolbarItems.Kv, ToolbarItems.Model], ToolbarItems.DefaultOrder[^7..]);   // the shell switches and the path at the end (2026-12-13); the KV cache before the name since 2026-12-05
-        Assert.Equal(ToolbarItems.Names.Length + 7, ToolbarItems.DefaultOrder.Length);
+        Assert.Equal([ToolbarItems.HuggingFace, "divider:5", ToolbarItems.CmdList, ToolbarItems.Police, ToolbarItems.Isolation, ToolbarItems.IsolationNetwork, "divider:6", ToolbarItems.Favorites], ToolbarItems.DefaultOrder.SkipWhile(id => id != ToolbarItems.HuggingFace).Take(8));   // the shell switches a group of their own (2026-12-29); at the end from 2026-12-13
+        Assert.Equal([ToolbarItems.Path, ToolbarItems.Kv, ToolbarItems.Model], ToolbarItems.DefaultOrder[^3..]);   // the KV cache before the name since 2026-12-05
+        Assert.Equal(ToolbarItems.Names.Length + 6, ToolbarItems.DefaultOrder.Length);
         Assert.Equal(ToolbarItems.Names.Order(StringComparer.Ordinal), ToolbarItems.DefaultOrder.Where(id => !ItemOrder.IsDivider(id)).Order(StringComparer.Ordinal));   // every item once
         Assert.Null(ToolbarItems.SaveOrder(ToolbarItems.DefaultOrder));
         Assert.Equal(ToolbarItems.Names, ToolbarItems.Order([.. ToolbarItems.Names]));   // a saved order without them stays without

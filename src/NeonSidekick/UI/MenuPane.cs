@@ -279,6 +279,19 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     public bool CaptionKeepLines { get; init; }
 
     /// <summary>
+    /// Under <see cref="CaptionKeepLines"/>, a line with a run of two or more spaces after its indent is columns (2026-12-29, the user's asks:
+    /// <c>/downloads</c>' drive row and <c>/sampling</c>'s lines): drawn as written on one row, cut with an ellipsis when it doesn't fit. A line without
+    /// one wraps as ever. False (every other page): runs of spaces read as one.
+    /// </summary>
+    public bool CaptionColumns { get; init; }
+
+    /// <summary>
+    /// The lit and pending cells of the <see cref="LedMeter"/> in the caption (2026-12-29, <c>/downloads</c>' drive row): its first run of LEDs is drawn
+    /// in the theme's gradient, the pending ones and the rest dim. Null (every other page): none.
+    /// </summary>
+    public (int Lit, int Pending)? CaptionMeter { get; init; }
+
+    /// <summary>
     /// A dim line before the <see cref="Caption"/>, wrapped the same way (2026-11-20, the user's pick: the fit marks' estimate with their
     /// legend; over it since later that day, the user's call). The first cut when the rows run out (<see cref="MenuPane.CaptionLines"/>).
     /// A blank row sits over it, apart from the title (2026-11-27, the user's ask), outside the caption's room. Null for none.
@@ -1100,11 +1113,17 @@ public sealed class MenuPane : INoticeSink
     /// <summary>
     /// A plain caption row's markup: escaped, its <see cref="CaptionRow.LinkStart"/> span (<paramref name="link"/>'s text) in
     /// <see cref="Theme.TabIdle"/>, as an unlit button (2026-12-06, <see cref="MenuPage.CaptionLink"/>), and a <paramref name="goodMark"/> it opens with
-    /// (<see cref="MenuPage.CaptionGoodMark"/>) in <see cref="Theme.GoodText"/>. Pure.
+    /// (<see cref="MenuPage.CaptionGoodMark"/>) in <see cref="Theme.GoodText"/>; a row holding a <paramref name="meter"/>'s LEDs
+    /// (<see cref="MenuPage.CaptionMeter"/>, 2026-12-29) has them in the theme's colors. Pure.
     /// </summary>
-    public static string CaptionRowMarkup(CaptionRow row, string? link, string? goodMark = null)
+    public static string CaptionRowMarkup(CaptionRow row, string? link, string? goodMark = null, (int Lit, int Pending)? meter = null)
     {
         ArgumentNullException.ThrowIfNull(row);
+        if (meter is { } leds && LedMeter.Find(row.Text) is { } run)
+        {
+            return Markup.Escape(row.Text[..run.Start]) + LedMeter.Markup(leds.Lit, leds.Pending, run.Cells) + Markup.Escape(row.Text[(run.Start + run.Cells)..]);
+        }
+
         if (goodMark is { Length: > 0 } && row.LinkStart < 0 && row.Text.StartsWith(goodMark, StringComparison.Ordinal))
         {
             return Theme.StyleMarkup(Theme.GoodText, goodMark) + Markup.Escape(row.Text[goodMark.Length..]);
@@ -1222,6 +1241,9 @@ public sealed class MenuPane : INoticeSink
     public static string ButtonRowText(IReadOnlyList<MenuButton> buttons) =>
         string.Concat(buttons.Select((b, i) => (i == 0 ? "" : b.GroupStart ? InfoPane.GroupSeparator : InfoPane.TitleSeparator) + " " + TextCells.Spaced(b.Title) + " "));
 
+    // A line of columns under MenuPage.CaptionColumns: two spaces or more between its words (2026-12-29).
+    private static bool IsColumns(MenuPage page, string line) => page.CaptionColumns && line.Trim().Contains("  ", StringComparison.Ordinal);
+
     /// <summary><see cref="CaptionLayout"/> under <see cref="MenuPage.CaptionKeepLines"/> (2026-12-06).</summary>
     private static List<CaptionRow> KeptLayout(MenuPage page, int width, int maxRows)
     {
@@ -1230,7 +1252,7 @@ public sealed class MenuPane : INoticeSink
         if (page.Caption is { } caption)
         {
             var all = caption.ReplaceLineEndings("\n").Split('\n');
-            int full = all.Sum(line => line.Trim().Length == 0 ? 1 : CaptionRows(line, width, int.MaxValue).Count);
+            int full = all.Sum(line => line.Trim().Length == 0 || IsColumns(page, line) ? 1 : CaptionRows(line, width, int.MaxValue).Count);
             bool spaced = full <= maxRows && width > 0;
             var lines = spaced ? all : [.. all.Where(line => line.Trim().Length > 0)];
             int lastLine = Array.FindLastIndex(lines, line => line.Trim().Length > 0);
@@ -1259,6 +1281,12 @@ public sealed class MenuPane : INoticeSink
                 if (i == lastLine)
                 {
                     linkFrom = rows.Count;
+                }
+
+                if (IsColumns(page, lines[i]))
+                {
+                    rows.Add((ScreenPane.Fit(lines[i].TrimEnd(), width), false));   // as written, on its one row (2026-12-29)
+                    continue;
                 }
 
                 // A line's own indent is kept, its wrapped rows under it (2026-12-24, the isolation hosts' "Press c" under its ⚠ line).
@@ -2695,7 +2723,7 @@ public sealed class MenuPane : INoticeSink
             : row.Rule
             ? new Markup(Theme.StyleMarkup(Theme.PaneRule, new string(ScreenPane.RuleGlyph, Math.Max(1, _listWidth)))).Overflow(Overflow.Crop)   // 2026-12-06
             : (IRenderable)new Markup(
-                row.Text.Length == 0 ? " " : CaptionRowMarkup(row, page.CaptionLink?.Text, page.CaptionGoodMark) + (ghost is { } g && g.Row == at ? Theme.DimMarkup(g.Ghost) : "")
+                row.Text.Length == 0 ? " " : CaptionRowMarkup(row, page.CaptionLink?.Text, page.CaptionGoodMark, page.CaptionMeter) + (ghost is { } g && g.Row == at ? Theme.DimMarkup(g.Ghost) : "")
                     + ClearEnd(at, row.Text + (ghost is { } h && h.Row == at ? h.Ghost : "")),
                 row.Dim ? Theme.DimText : Theme.Body).Overflow(Overflow.Ellipsis)).ToList(), _sideWidth > 0);
         _captionRows = captionLines.Count;

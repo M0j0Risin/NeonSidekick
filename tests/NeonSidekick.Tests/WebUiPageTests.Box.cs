@@ -364,6 +364,37 @@ public sealed partial class WebUiPageTests
         Assert.Equal("/help", _backend.Sent.Single().Text);
     }
 
+    /// <summary>The page cuts a draft where the PC's line does (2026-12-29): a quoted path's blanks are the word's own, chat.js' wordEnd and MentionCompleter.QuotedAt the same rule.</summary>
+    [WindowsFact]
+    public async Task TheWordsEnd_IsThePcs_AQuotedPathsToo()
+    {
+        if (await ListPageAsync() is not { } page)
+        {
+            return;
+        }
+
+        foreach (string text in new[] { "see @no now", "@\"my no\" x", "see @\"my docs/\"now x", "@\"my is broken", "say @\"my no and \"x\" too", "a \"b c\" @\"d e\"", "@\"a b\nsee @no", "@\"\" y", "a@\"b c\"" })
+        {
+            for (int at = 0; at <= text.Length; at++)
+            {
+                int end = at;
+                if (!UI.MentionCompleter.QuotedAt(text, at, out _, out int quoted))
+                {
+                    while (end < text.Length && !char.IsWhiteSpace(text[end]))
+                    {
+                        end++;
+                    }
+                }
+                else
+                {
+                    end = quoted;
+                }
+
+                Assert.Equal(end, (await page.EvalAsync("wordEnd(" + JsonSerializer.Serialize(text) + ", " + at.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")")).GetInt32());
+            }
+        }
+    }
+
     [WindowsFact]
     public async Task EscOnTheList_KeepsItClosed_WhateverWasOnItsWay()   // #52
     {

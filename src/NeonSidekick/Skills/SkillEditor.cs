@@ -561,7 +561,7 @@ public static class SkillEditor
 
         var files = new WorkingDirectory(() => directory, time);
         // The skill's own protected files first (2026-10-22): the write guard refuses a .git too, and the skill's sentence is the clearer one.
-        if (files.Resolve(relative, forWrite: false, out string full) == FileOutcome.Ok && IsProtected(files.Root, full))
+        if (files.ResolveAsWritten(relative, out string full) == FileOutcome.Ok && IsProtected(files.Root, full))
         {
             return new SkillEditResult(SkillEditOutcome.ProtectedFile, name, scope, Path: relative);
         }

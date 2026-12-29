@@ -139,7 +139,7 @@ Under *Web › Browser open* `browser-control`, the model reads and uses the pag
 * **Cookies:** sites the model reached hand no cookies to the web tools, even one you visited before, until you visit it again yourself.
 * **Page text is data:** names and text come fenced (`⟪ ⟫`). Once a site is allowed, text on it can still steer the model's clicks there.
 * **Older pages shrink:** each answer lists the page as it is; an older one keeps its first line, and an older screenshot is left out.
-* **Private conversations:** a screenshot goes to a temp file, deleted at the end whatever *Private pictures* says.
+* **Private conversations:** a screenshot goes to a temp file, deleted at the end even when *Private pictures* is `keep`.
 * **Unattended passes** (Ralph, a gap or audit pass that may not ask) ask nobody: the acts are left out or refused, except on a site you allowed for the session.
 * **Sign-in popups** open in the same page, so a sign-in that needs a second window fails.
 * **A page's dialog** (`alert()`, print) stalls the tools until you close it in the window.
@@ -321,7 +321,7 @@ With *File › Checkpoints* on, each turn keeps what the file tools changed, so 
 
 #### Editing PDFs
 
-`pdf_edit` and `/pdf merge|extract|delete|rotate` change PDFs in the working directory, in the same network-less browser as [reading](#reading-pdfs), whatever *PDF engine* says.
+`pdf_edit` and `/pdf merge|extract|delete|rotate` change PDFs in the working directory, in the same network-less browser as [reading](#reading-pdfs), even when *PDF engine* is `printer`.
 
 * **`merge`** joins `paths` in order (20 at most, 64 MB together). **`extract`** copies pages, in the order given, to a new PDF; **`delete`** copies without them (never all). **`rotate`** turns pages by `angle` (90, 180, 270, -90), all when `pages` is left out.
 * **`fill_form`** sets `fields` by name: text, `true`/`false`, an option, or a list. An unknown name or option is refused with the real ones, writing nothing. `flatten: true` bakes values in; an XFA form is refused.
@@ -377,7 +377,7 @@ Under *Video tools* (`/tools` › Files › Video); off in a new profile. They p
 
 * **The default app:** a file goes there when no window can play it; the app can't see or control it there.
 * **The Web UI** streams only the video playing, to a signed-in page, over Tailscale Funnel too; a file the model made opens from the page's 🗂️ sheet ([Files](INTERFACE.md#the-pages-sheet)).
-* `/view clip.mp4` and `/video` play a file whatever *Video tools* says ([COMMANDS.md](COMMANDS.md#pictures-camera-and-screen)).
+* `/view clip.mp4` and `/video` play a file even with *Video tools* off ([COMMANDS.md](COMMANDS.md#pictures-camera-and-screen)).
 * A file's own title (its metadata) reaches the model fenced (`⟪ ⟫`); `/video` shows it bare.
 
 #### Video files on a Mac
@@ -896,7 +896,7 @@ The same tools, `/ad` and `--ad-check`, read-only as on Windows.
 
 ### What the shell may not do while these are on
 
-While *Service tools*, *Task tools*, *Directory tools* or *Event log tools* is on, *Shell › Police* (while *Shell › Police jurisdiction*'s Admin commands is on) refuses a `run_command` line, a script it runs, an `execute_code` script or a `process` write that would change one of them, before any approval, whatever *Shell policy* says.
+While *Service tools*, *Task tools*, *Directory tools* or *Event log tools* is on, *Shell › Police* (while *Shell › Police jurisdiction*'s Admin commands is on) refuses a `run_command` line, a script it runs, an `execute_code` script or a `process` write that would change one of them, before any approval, even when *Shell policy* is `yolo`.
 
 * **Refused,** changing:
   * a service (`sc stop`, `net stop`, `Restart-Service`, a `ServiceController`'s `.Stop()`, WMI's `StopService`, its registry key…)

@@ -10,7 +10,7 @@ namespace NeonSidekick.Tests;
 /// The fit marks in the pickers (2026-11-16, plan lucid-roaming-lantern #43): the catalog's rows marked with the legend as the caption (two
 /// lines and a dim note since 2026-11-20, the capability legend over any embedded list), S
 /// stopping at <c>size: fits</c> to keep the ones that fit; with no GPU read no mark, the caption saying why and S skipping the stop;
-/// <c>/server</c>'s embedded rows marked with the legend, the typed filter's caption over it while text is typed; a row's mark pinned.
+/// <c>/server</c>'s embedded rows marked, the highlighted one's marks in words in the details box (the legend until 2026-12-29); a row's mark pinned.
 /// </summary>
 public partial class SettingsMenuTests
 {
@@ -187,8 +187,10 @@ public partial class SettingsMenuTests
         // with no uncensored build listed. Since 2026-12-09 (Items #6 and #15) only what the shown rows carry, one line; the GPU's size on the
         // Embedded heading since 2026-12-10 (Item #7, the user's pick), the legend's end then.
         var e2bModel = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
-        string capabilities = EmbeddedLlmText.CapabilityLegendOf([e2bModel], uncensored: false)!;
-        Assert.Contains(EmbeddedLlmText.FitMarksLegendOf([FitMark.Fits]) + " · " + capabilities + "\n", Output);
+        // Since 2026-12-29 (the user's ask) in the details box, as the cursor reaches the model, never under the rows.
+        string capabilities = EmbeddedLlmText.CapabilityLegendOf([e2bModel])!;
+        Assert.Contains("installed · " + EmbeddedLlmText.FitMarksLegendOf([FitMark.Fits]) + " · " + capabilities, Output);
+        Assert.DoesNotContain("\n  " + EmbeddedLlmText.FitMarksLegendOf([FitMark.Fits]) + " · ", Output);
         Assert.Contains("── Embedded · " + HuggingFace.HfText.GpuPart(TwelveGiB) + " ─", Output);
         Assert.DoesNotContain("🐢 partly on the CPU", Output);
         Assert.DoesNotContain("🛠️ tools · ⛓️‍💥 uncensored", Output);
@@ -205,9 +207,9 @@ public partial class SettingsMenuTests
         int buttons = last.IndexOf("📏 size: any · ", StringComparison.Ordinal);
         int model = last.IndexOf("Gemma 4 E2B", StringComparison.Ordinal);
         int legendAt = last.IndexOf(capabilities, StringComparison.Ordinal);
-        Assert.True(buttons >= 0 && buttons < model && model < legendAt);   // the buttons, the row, then the legend (2026-12-10, Item #7)
+        Assert.True(buttons >= 0 && buttons < model && model < legendAt);   // the buttons, the row, then the box with its words (2026-12-29)
         Assert.DoesNotContain("── Embedded", last);   // one section left: no heading
-        Assert.Contains(capabilities + " · " + HuggingFace.HfText.GpuPart(TwelveGiB), last);   // so the GPU's size ends the legend
+        Assert.Contains(capabilities + " · " + HuggingFace.HfText.GpuPart(TwelveGiB), last);   // so the GPU's size ends the line
         pane.Dispose();
     }
 
@@ -388,7 +390,7 @@ public partial class SettingsMenuTests
     }
 
     [Fact]
-    public async Task Server_OnThePane_WithNoMark_ShowsTheCapabilityLegendAlone()
+    public async Task Server_OnThePane_WithNoMark_SaysWhyUnderTheRows_AndTheModelsWordsInTheBox()
     {
         _console.Profile.Width = 240;
         var (menu, pane) = PaneMenu();
@@ -400,9 +402,18 @@ public partial class SettingsMenuTests
         Assert.DoesNotContain("An estimate for this GPU", Output);
         Assert.Contains("No fit marks: ", Output);   // why no marks (the CPU backend, or VRAM only on it), as the catalog and /hf say it (2026-12-09, Item #15)
         Assert.DoesNotContain(EmbeddedLlmText.FitMarksLegendFor(false), Output);
-        Assert.Contains(EmbeddedLlmText.CapabilityLegendOf([EmbeddedModelCatalog.Find("gemma-4-e2b")!], uncensored: false)!, Output);   // an embedded row is listed: its glyphs explained
-        Assert.DoesNotContain("🛠️ tools · ⛓️‍💥 uncensored", Output);
+        string words = EmbeddedLlmText.CapabilityLegendOf([EmbeddedModelCatalog.Find("gemma-4-e2b")!])!;
+        Assert.DoesNotContain(words, Output);   // on LM Studio the box says nothing of a model
         Assert.Contains("📏 size: 8GB · ", Output);
+
+        int mark = Output.Length;
+        Push(Keys.Up, Keys.Enter);              // the model: its words in the box, the reason still under the rows
+        Assert.Same(servers[1], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
+        string last = Output[Output.LastIndexOf("── Embedded", StringComparison.Ordinal)..];
+        Assert.Contains("installed · " + words, Output[mark..]);
+        int row = last.IndexOf("Gemma 4 E2B", StringComparison.Ordinal);
+        int why = last.IndexOf("No fit marks: ", StringComparison.Ordinal);
+        Assert.True(row >= 0 && why > row && why < last.IndexOf("── Endpoints", StringComparison.Ordinal), last);
         pane.Dispose();
     }
 }

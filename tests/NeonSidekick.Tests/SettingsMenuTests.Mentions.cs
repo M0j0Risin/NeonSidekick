@@ -19,8 +19,8 @@ public partial class SettingsMenuTests
 
     private static readonly SettingsField[] s_mentions =
     [
-        SettingsField.FileAtMention, SettingsField.FileMentionFolderMode, SettingsField.SkillHashMention, SettingsField.ToolsDollarMention, SettingsField.ComfyCaretMention, SettingsField.UncStarMention,
-        SettingsField.SqlPercentMention, SettingsField.MySqlPercentMention, SettingsField.PostgresPercentMention, SettingsField.OraclePercentMention, SettingsField.SqlitePercentMention, SettingsField.DuckDbPercentMention,
+        SettingsField.FileAtMention, SettingsField.FileMentionFolderMode, SettingsField.SkillHashMention, SettingsField.ToolsDollarMention,
+        SettingsField.DatabasePercentMention, SettingsField.UncCaretMention, SettingsField.ComfyStarMention,   // one % row, and ^ and * traded (2026-12-29)
     ];
 
     /// <summary>A new mention setting first fails here: it goes on the Mentions tab, not on its family's.</summary>
@@ -32,8 +32,8 @@ public partial class SettingsMenuTests
         var elsewhere = SettingsMenu.TabFields.Where((_, tab) => tab != (int)SettingsTab.Mentions).Concat(SettingsMenu.ToolsTabFields)
             .Concat(SettingsMenu.SkillsTabFields).Concat(SettingsMenu.McpTabFields).Concat(SettingsMenu.CommandsTabFields).SelectMany(t => t);
         Assert.Empty(elsewhere.Intersect(s_mentions));
-        Assert.Equal(["@ files", "@ folder pick", "# skills", "$ tools", "^ ComfyUI workflows", "* UNC shares", "% SQL", "% MySQL", "% PostgreSQL", "% Oracle", "% SQLite", "% DuckDB"], s_mentions.Select(SettingsMenu.FieldName));
-        Assert.Equal(["Lists", "% databases"], SettingsMenu.TabSections[SettingsTab.Mentions].Select(s => s.Title));
+        Assert.Equal(["@ files", "@ folder pick", "# skills", "$ tools", "% databases", "^ UNC shares", "* ComfyUI workflows"], s_mentions.Select(SettingsMenu.FieldName));
+        Assert.Equal(["Autocomplete"], SettingsMenu.TabSections[SettingsTab.Mentions].Select(s => s.Title));
         Assert.Equal("Mentions", SettingsMenu.TabTitles[(int)SettingsTab.Mentions]);
         // Every one but the folder pick is an on/off row, on by default, and read at the keystroke.
         var fresh = new AppSettingsData();
@@ -44,14 +44,9 @@ public partial class SettingsMenuTests
     [Theory]
     [InlineData(SettingsField.SkillHashMention, "Agent skills is off, so # lists nothing.")]
     [InlineData(SettingsField.ToolsDollarMention, "Model › Offer tools is off, so $ lists nothing.")]
-    [InlineData(SettingsField.UncStarMention, "UNC tools is off, so * lists nothing.")]
-    [InlineData(SettingsField.ComfyCaretMention, "ComfyUI tools is off, so ^ lists nothing.")]
-    [InlineData(SettingsField.SqlPercentMention, "SQL tools is off, so % lists none of its connections.")]
-    [InlineData(SettingsField.MySqlPercentMention, "MySQL tools is off, so % lists none of its connections.")]
-    [InlineData(SettingsField.PostgresPercentMention, "PostgreSQL tools is off, so % lists none of its connections.")]
-    [InlineData(SettingsField.OraclePercentMention, "Oracle tools is off, so % lists none of its connections.")]
-    [InlineData(SettingsField.SqlitePercentMention, "SQLite tools is off, so % lists none of its databases.")]
-    [InlineData(SettingsField.DuckDbPercentMention, "DuckDB tools is off, so % lists none of its databases.")]
+    [InlineData(SettingsField.UncCaretMention, "UNC tools is off, so ^ lists nothing.")]
+    [InlineData(SettingsField.ComfyStarMention, "ComfyUI tools is off, so * lists nothing.")]
+    [InlineData(SettingsField.DatabasePercentMention, "Every database's tools are off, so % lists nothing.")]
     public void AMentionWhoseSourceIsOff_SaysSo(SettingsField field, string expected)
     {
         var off = new AppSettingsData { AgentSkills = false, LlmOfferTools = false, UncTools = false, ComfyTools = false, SqlTools = false, MySqlTools = false, PostgresTools = false, OracleTools = false, SqliteTools = false, DuckDbTools = false };
@@ -68,13 +63,27 @@ public partial class SettingsMenuTests
     {
         var data = new AppSettingsData { AgentSkills = true, LlmOfferTools = false, ComfyTools = true, ComfyUrl = "" };
         Assert.Equal("Model › Offer tools is off, so # lists nothing.", SettingsMenu.MentionNote(SettingsField.SkillHashMention, data, () => true));
-        Assert.Equal("ComfyUI › URL isn't set, so ^ lists nothing.", SettingsMenu.MentionNote(SettingsField.ComfyCaretMention, data, () => true));
+        Assert.Equal("ComfyUI › URL isn't set, so * lists nothing.", SettingsMenu.MentionNote(SettingsField.ComfyStarMention, data, () => true));
         data.ComfyUrl = "http://gpu-box:8188";
-        Assert.Equal("No ComfyUI workflow is offered, so ^ lists nothing.", SettingsMenu.MentionNote(SettingsField.ComfyCaretMention, data, () => false));
+        Assert.Equal("No ComfyUI workflow is offered, so * lists nothing.", SettingsMenu.MentionNote(SettingsField.ComfyStarMention, data, () => false));
         data.SkillHashMention = false;
         Assert.Null(SettingsMenu.MentionNote(SettingsField.SkillHashMention, data, () => true));
         Assert.Null(SettingsMenu.MentionNote(SettingsField.FileAtMention, data, () => false));   // @ needs nothing on the PC
         Assert.Null(SettingsMenu.MentionNote(SettingsField.Theme, data, () => false));
+    }
+
+    /// <summary>One % row for the six families (2026-12-29): any one with its tools on is something to list, so the note waits for all six.</summary>
+    [Fact]
+    public void TheDatabasesNote_SaysNothing_WhileOneFamilysToolsAreOn()
+    {
+        Action<AppSettingsData>[] on = [d => d.SqlTools = true, d => d.OracleTools = true, d => d.MySqlTools = true, d => d.SqliteTools = true, d => d.DuckDbTools = true, d => d.PostgresTools = true];
+        Assert.All(on, set =>
+        {
+            var data = new AppSettingsData { SqlTools = false, OracleTools = false, MySqlTools = false, SqliteTools = false, DuckDbTools = false, PostgresTools = false };
+            Assert.NotNull(SettingsMenu.MentionNote(SettingsField.DatabasePercentMention, data, () => true));
+            set(data);
+            Assert.Null(SettingsMenu.MentionNote(SettingsField.DatabasePercentMention, data, () => true));
+        });
     }
 
     [Fact]

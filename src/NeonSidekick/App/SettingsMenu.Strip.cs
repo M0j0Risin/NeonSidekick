@@ -43,7 +43,7 @@ internal sealed partial class SettingsMenu
     /// 2026-10-21 (the user's ask: plan mode's gap review, the Ralph loop and code audits off Servers › Common, a plain tab of their own);
     /// Toolbars last since 2026-11-29 (the user's ask and pick: off Client, a plain root tab after Voice); Automation renamed Plans on 2026-12-05 (the user's pick);
     /// Toolbars renamed Layout on 2026-12-05 (the user's pick); Client, Servers, Advisors, Plans later that day (the user's ask: TTS, STT and Layout
-    /// under Client after Botchat, the Voice group's name gone; one row of sub-tabs, so TTS and STT stay two tabs, the user's pick); Client, Local,
+    /// under Client after Botchat, the Voice group's name gone; one row of sub-tabs, so TTS and STT stay two tabs, the user's pick, and one, Voice, since 2026-12-29, the user's ask); Client, Local,
     /// Frontier, Agents since 2026-12-06 (the user's asks: Servers split into the servers you run and the hosted APIs, its Model tab second under
     /// Client, Advisors and Plans grouped), every root tab a group; Botchat last from 2026-12-07 (the user's ask: off Client), the one plain root tab, until
     /// 2026-12-12 (the user's ask), when it became the Agents group's third sub-tab, after Plans: every root tab a group again.
@@ -56,7 +56,7 @@ internal sealed partial class SettingsMenu
     /// <summary>The tabs each of <see cref="StripTitles"/> holds, in <see cref="SettingsTab"/> order (the enum follows the walk): one for a plain tab, more for a group. Pinned.</summary>
     public static readonly IReadOnlyList<IReadOnlyList<SettingsTab>> StripTabs =
     [
-        [SettingsTab.Interface, SettingsTab.Llm, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.Tts, SettingsTab.Stt, SettingsTab.Layout, SettingsTab.Mentions],   // Mentions last since 2026-12-28 (the user's ask)   // TTS, STT, Layout since 2026-12-05; LLM second since 2026-12-06; Botchat off it since 2026-12-07 (the user's asks)
+        [SettingsTab.Interface, SettingsTab.Llm, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.Voice, SettingsTab.Layout, SettingsTab.Mentions],   // TTS and STT one tab, Voice, since 2026-12-29; Mentions last since 2026-12-28 (the user's asks)   // TTS, STT, Layout since 2026-12-05; LLM second since 2026-12-06; Botchat off it since 2026-12-07 (the user's asks)
         [SettingsTab.Embedded, SettingsTab.SelfHosted, SettingsTab.Docker, SettingsTab.LocalCommon],   // Local (2026-12-06, the user's ask): Embedded first again; Common last since 2026-12-18 (the user's ask)
         [SettingsTab.Anthropic, SettingsTab.OpenAI, SettingsTab.Gemini, SettingsTab.OpenRouter],   // Frontier (2026-12-06); Gemini and OpenRouter since 2026-12-11 (the hosted-providers plan)
         [SettingsTab.Advisors, SettingsTab.Plans, SettingsTab.BotChat],   // Agents (2026-12-06); Botchat under Agents since 2026-12-12, the user's ask (a plain root tab 2026-12-07 to 2026-12-12)

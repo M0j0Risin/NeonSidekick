@@ -153,6 +153,22 @@ public sealed class DownloadRegistryTests
         Assert.Equal(500, registry.PendingBytesOn(Path.GetTempPath()));
     }
 
+    /// <summary>What the drive row says is to come (2026-12-29): the queued ones too, which the disk checks leave out; an ended, paused or unsized one adds nothing.</summary>
+    [Fact]
+    public void BytesToComeOn_CountsTheQueued_TheDiskChecksDoNot()
+    {
+        var registry = new DownloadRegistry(_time);
+        DownloadHandle Begin(string name, long? total, bool queued = false) =>
+            registry.Begin(name, DownloadKind.Model, Path.Combine(Path.GetTempPath(), name), total, resumable: true, owner: () => { }, queued: queued);
+        Begin("running", 1000).Wrap((IProgress<(long, long?)>?)null).Report((400, 1000));
+        Begin("queued", 500, queued: true);
+        Begin("unsized", null, queued: true);
+        Begin("paused", 70).End(DownloadState.Paused);
+
+        Assert.Equal(600 + 500, registry.BytesToComeOn(Path.GetTempPath()));
+        Assert.Equal(600, registry.PendingBytesOn(Path.GetTempPath()));
+    }
+
     [Fact]
     public void IsRunning_CoversTheTargetsFolderAndItsPartials()
     {

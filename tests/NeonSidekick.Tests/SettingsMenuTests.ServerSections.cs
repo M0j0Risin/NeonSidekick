@@ -56,7 +56,7 @@ public partial class SettingsMenuTests
     }
 
     [Fact]
-    public async Task Server_OnThePane_TheRowsSitUnderTheirHeadings_TheButtonsAndLegendUnderEmbedded()
+    public async Task Server_OnThePane_TheRowsSitUnderTheirHeadings_TheButtonsUnderEmbedded_NoLegend()
     {
         _console.Profile.Width = 240;
         _console.Profile.Height = 50;
@@ -69,18 +69,18 @@ public partial class SettingsMenuTests
         int embedded = Output.IndexOf("── Embedded", StringComparison.Ordinal);
         int buttons = Output.IndexOf("📏 size: any · ", StringComparison.Ordinal);
         int settingsRow = Output.IndexOf(EmbeddedLlmText.KvButtonGlyph + " KV: ", StringComparison.Ordinal);
-        int legend = Output.IndexOf(EmbeddedLlmText.CapabilityLegendOf([EmbeddedModelCatalog.Find("gemma-4-e2b")!], uncensored: false)!, StringComparison.Ordinal);
         int model = Output.IndexOf("Gemma 4 E2B", StringComparison.Ordinal);   // the row shows the display name
         int selfHosted = Output.IndexOf("── Endpoints", StringComparison.Ordinal);
         int studio = Output.IndexOf("LM Studio", StringComparison.Ordinal);
         int docker = Output.IndexOf("── Docker", StringComparison.Ordinal);
         int frontier = Output.IndexOf("── Frontier", StringComparison.Ordinal);
-        // Under the heading (2026-12-10, Item #7, the user's pick): the settings and filter buttons on one control row, │ between them, the rows, then
-        // the legend after a blank row.
-        Assert.True(embedded >= 0 && embedded < settingsRow && settingsRow < buttons && buttons < model && model < legend && legend < selfHosted, Output);
+        // Under the heading (2026-12-10, Item #7, the user's pick): the settings and filter buttons on one control row, │ between them, then the rows; no
+        // legend under them since 2026-12-29 (the user's ask): the cursor is on LM Studio, so nothing says a model's marks.
+        Assert.True(embedded >= 0 && embedded < settingsRow && settingsRow < buttons && buttons < model && model < selfHosted, Output);
+        Assert.DoesNotContain(EmbeddedLlmText.CapabilityLegendOf([EmbeddedModelCatalog.Find("gemma-4-e2b")!])!, Output);
         string controlRow = Output[settingsRow..Output.IndexOf('\n', settingsRow)];
         Assert.Contains(" │ 📏 size: any · ", controlRow);
-        Assert.Contains(EmbeddedLlmText.VramBudgetButtonGlyph, controlRow);
+        Assert.DoesNotContain(EmbeddedLlmText.VramBudgetButtonGlyph, controlRow);   // left /server on 2026-12-29 (the user's ask)
         Assert.DoesNotContain("Embedded       Gemma", Output);   // under its heading the row has no Embedded name (2026-12-06)
         Assert.True(selfHosted < studio && studio < docker && docker < frontier, Output);
         Assert.True(Output.IndexOf("Claude Code", frontier, StringComparison.Ordinal) > frontier);
@@ -89,8 +89,9 @@ public partial class SettingsMenuTests
         Assert.Same(claude, await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
         Assert.Contains(ClaudeCliText.BandDetail, Output);   // on the band under its row
 
-        Push(Keys.Up, Keys.Enter);              // up from LM Studio, past its heading, the blanks and the legend under the rows: the model
+        Push(Keys.Up, Keys.Enter);              // up from LM Studio, past its heading and the blank: the model
         Assert.Same(servers[2], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
+        Assert.Contains(EmbeddedLlmText.CapabilityLegendOf([EmbeddedModelCatalog.Find("gemma-4-e2b")!])!, Output);   // the model's own words, in the box
         pane.Dispose();
     }
 
@@ -166,7 +167,7 @@ public partial class SettingsMenuTests
     /// </summary>
     [Theory]
     [InlineData(240, true)]
-    [InlineData(60, false)]
+    [InlineData(50, false)]   // 60 until 2026-12-29: the row has no budget button now
     public async Task Server_OnThePane_OneControlRowWhenItFits_TwoWhenNarrow_APressNeverChangesIt(int width, bool joined)
     {
         _console.Profile.Width = width;

@@ -56,14 +56,9 @@ public static partial class HelpSettings
         SettingsField.FileMentionFolderMode => "Picking a folder from the @ list, or from a command's paths (such as /read): remain keeps the list open inside it; apply writes the folder and closes.",
         SettingsField.SkillHashMention => "Typing # and part of a name on the input line lists the loaded skills; a pick writes #name.",
         SettingsField.ToolsDollarMention => "Typing $ and part of a name on the input line lists the tools the next turn offers; a pick writes $name.",
-        SettingsField.ComfyCaretMention => "Typing ^ and part of a name on the input line lists the offered workflows; a pick writes ^name to use that workflow.",
-        SettingsField.UncStarMention => "Typing an asterisk and part of a name on the input line lists the offered shares; a pick writes the share as a mention.",
-        SettingsField.SqlPercentMention => "Typing % and part of a name on the input line lists the SQL Server connections; a pick writes %name.",
-        SettingsField.MySqlPercentMention => "Typing % and part of a name also lists the MySQL connections; a pick writes %name.",
-        SettingsField.PostgresPercentMention => "Typing % and part of a name also lists the PostgreSQL connections; a pick writes %name.",
-        SettingsField.OraclePercentMention => "Typing % and part of a name also lists the Oracle connections; a pick writes %name.",
-        SettingsField.SqlitePercentMention => "Typing % and part of a name also lists the SQLite databases; a pick writes %name.",
-        SettingsField.DuckDbPercentMention => "Typing % and part of a name also lists the DuckDB databases; a pick writes %name.",
+        SettingsField.DatabasePercentMention => "Typing % and part of a name lists your offered databases, of every type whose tools are on; a pick writes %name.",
+        SettingsField.UncCaretMention => "Typing ^ and part of a name on the input line lists the offered shares; a pick writes ^name.",
+        SettingsField.ComfyStarMention => "Typing an asterisk and part of a name on the input line lists the offered workflows; a pick writes the workflow as a mention, to use that one.",
 
         // /settings › Client › Sessions
         SettingsField.SessionLogging => "Saves every finished turn, except a private conversation's, so /sessions can list, search and restore it.",
@@ -81,15 +76,15 @@ public static partial class HelpSettings
         SettingsField.BotChatLlmMode => "Whose server, model and reasoning the bots use. single: this profile's, for every bot. multi: each bot's own profile's.",
         SettingsField.BotChatMultiEmbedded => "With Servers on multi, a bot whose profile names another embedded model: parent-server uses the running model; multi-server starts an extra server for it (more memory).",
         SettingsField.BotChatMultiEmbeddedKill => "Stops the extra embedded servers when the botchat ends. Off keeps them running for later botchats until /botchat --kill, the idle unload, or you quit.",
+        SettingsField.BotChatNonTtsDelaySeconds => "A pause after each reply when no voice plays, so you have time to read it (0–30 s; 0 = no pause). Sending a line ends the pause.",
+        SettingsField.BotChatMaxTurns => "Ends a botchat after this many replies when /botchat has no --turns (0 = no limit).",
         SettingsField.BotChatLimitedComfyWorkflows => "The ComfyUI workflows the bots may draw with. With none ticked, the chat is talk only. Needs ComfyUI tools on and a ComfyUI URL.",
         SettingsField.BotChatImageMode => "Who draws: automatic, the app draws a picture from each reply; autonomous, the bots get generate_image and draw when they choose.",
         SettingsField.BotChatImg2ImgMode => "Which picture a rework starts from: the latest one, or any of the last 8 (chat-history). Needs an image-to-image workflow among the bots' workflows.",
         SettingsField.BotChatImageAsync => "Lets the next bot speak while a picture renders; the picture appears when nothing is streaming. Off holds each reply until its picture is drawn.",
-        SettingsField.BotChatMaxTurns => "Ends a botchat after this many replies when /botchat has no --turns (0 = no limit).",
-        SettingsField.BotChatNonTtsDelaySeconds => "A pause after each reply when no voice plays, so you have time to read it (0–30 s; 0 = no pause). Sending a line ends the pause.",
         SettingsField.BotChatLimitedTools => "The tools the bots get: camera, clock, image, questions, screen, timers, web and YouTube. A tool is offered only while this chat would offer it too.",
         SettingsField.BotChatLimitedSkills => "The skills the bots may load. With none ticked, the bots get no skill tool. Needs Agent skills.",
-        SettingsField.BotChatMemory => "Gives every bot long-term memory, whatever each profile's Memory mode says. Botchat memory mode says whose memories they use.",
+        SettingsField.BotChatMemory => "Gives every bot long-term memory, even one whose profile has Memory mode off. Botchat memory mode says whose memories they use.",
         SettingsField.BotChatMemoryMode => "Whose memories the bots use: shared-parent, the starting profile's for every bot; independent, each bot its own profile's.",
         SettingsField.BotChatVision => "Shows each bot the chat's newest pictures on its turn. Only for models that read images: a text-only server fails the turn; skipped when the app knows the model can't.",
         SettingsField.BotChatCamera => "Lets the bots see you: each bot's turn gets a fresh photo. Needs a model that reads images; off when the app knows the model can't, and for a chat started from the Web UI.",
@@ -231,7 +226,7 @@ public static partial class HelpSettings
         SettingsField.CodeAuditPassToolCalls => "The tool calls an audit pass is asked to report within (0–500; 0 = no budget). Guidance only: the next pass picks up what one left.",
         SettingsField.CodeAuditStopTone => "The tone played when a /code audit stops on its own: silent, chime, bell, beep or alarm. Never for a stop you caused. This PC only.",
 
-        // /settings › Client › TTS
+        // /settings › Client › Voice, the speech output's
         SettingsField.TtsOutput => "Reads replies aloud. Code blocks and tables are never read.",
         SettingsField.TtsSource => "in-process runs the Kokoro voice inside the app (downloaded on first use); http uses a Kokoro-FastAPI server at TTS URL.",
         SettingsField.TtsHttpUrl => "The Kokoro-FastAPI server's base URL, used while TTS source is http.",
@@ -242,7 +237,7 @@ public static partial class HelpSettings
         SettingsField.TtsVoiceMix => "The first voice's share of the blend (0–100 %).",
         SettingsField.TtsSpeed => "The speaking speed, as a multiplier (0.5–2.0).",
 
-        // /settings › Client › STT
+        // /settings › Client › Voice, the voice input's
         SettingsField.SttInput => "Turns the microphone on: the push-to-talk key records a spoken message.",
         SettingsField.SttDestination => "Where your speech goes: chat sends it to the model at once; draft adds it to the input line for you to edit and send.",
         SettingsField.SttPushToTalkKey => "The key that records: F1–F8, Insert, Home, End, PageUp or PageDown.",
@@ -284,7 +279,7 @@ public static partial class HelpSettings
         SettingsField.ShellPreferNative => "Sends a shell command back to the model, once a turn, when one of the app's own tools covers it (cat → read_file, curl → web_fetch).",
         SettingsField.ShellDefault => "The shell run_command uses when the call names none: powershell, cmd or bash.",
         SettingsField.ShellTimeoutSeconds => "The time a foreground command without its own timeout may run before it is killed (1–3,600 s).",
-        SettingsField.ShellForegroundCapSeconds => "The longest any foreground command may run, whatever its timeout says (10–3,600 s).",
+        SettingsField.ShellForegroundCapSeconds => "The longest any foreground command may run, even when it asks for a longer timeout (10–3,600 s).",
         SettingsField.ShellOutputMaxChars => "The most output one command result carries back (2,000–500,000 characters). Past it the start and end are kept, and the whole goes to a log file.",
         SettingsField.ShellCodeLanguages => "The languages execute_code may run: powershell, python, node. A language is offered only while its interpreter is found.",
         SettingsField.ShellCodeTimeoutSeconds => "The time an execute_code script without its own timeout may run before it is killed (1–3,600 s).",
@@ -314,7 +309,7 @@ public static partial class HelpSettings
         SettingsField.FileTreeShowSizes => "/tree and /vault show each file's size.",
         SettingsField.FileBrowserMode => "Hidden files in the folder browsers and /tree: hide-hidden leaves out hidden and system entries and dot-folders; show-hidden lists them.",
         SettingsField.FileViewImageMaxPerCall => "The most pictures one view_image call loads, and pages one read_pdf call draws (1–100).",
-        SettingsField.FileSearchMaxResults => "The most rows one search_files or unc_search call returns, whatever it asks for (1–5,000).",
+        SettingsField.FileSearchMaxResults => "The most rows one search_files or unc_search call returns, even when it asks for more (1–5,000).",
         SettingsField.CodeEditor => "The program /code opens a folder or file with (such as cursor). Empty finds VS Code. Works with File tools off.",
         SettingsField.DraftEditor => "The program /draft opens your draft in (such as code --wait); it must wait until the file is closed. Empty uses your default editor for .txt files. Works with File tools off.",
 
@@ -474,7 +469,7 @@ public static partial class HelpSettings
         SettingsField.ScreenPreview => "Opens the picture viewer on each screenshot taken, so you see exactly what was sent.",
         SettingsField.ScreenKeepInSessions => "Keeps screenshots in saved sessions. Off, a saved session keeps only a line naming the file, since a screenshot can hold anything that was on the screen.",
         SettingsField.MonitorTools => "Gives the model tools to list monitors, switch a monitor's input, change the layout and apply a saved setup. Each change asks you first.",
-        SettingsField.MonitorProfileSetup => "The saved monitor setup applied when this profile loads, at start or on a switch; none leaves the monitors alone. Works whatever Monitor tools says.",
+        SettingsField.MonitorProfileSetup => "The saved monitor setup applied when this profile loads, at start or on a switch; none leaves the monitors alone. Works even with Monitor tools off.",
         SettingsField.PrintTools => "Gives the model list_printers and print_file. /print works either way.",
         SettingsField.PrintActionPolicy => "Printing by the model: off lists printers but never prints; ask waits for your yes on each print; allow prints without asking.",
         SettingsField.PrintDefaultPrinter => "The printer a print goes to when none is named.",
@@ -501,7 +496,7 @@ public static partial class HelpSettings
         SettingsField.GlobalCommands => "Also reads the global custom commands every profile shares. Off, this profile sees and writes only its own.",
         SettingsField.ExternalSkills => "Also reads, read-only, the skills in the .agents folder in your user folder.",
         SettingsField.ProjectSkills => "Reads a repo's own skills once you trust its folder.",
-        SettingsField.ProjectFile => "Reads NEON.md (else AGENTS.md, else CLAUDE.md) from the working directory into the prompt as project notes, whatever Agent skills says.",
+        SettingsField.ProjectFile => "Reads NEON.md (else AGENTS.md, else CLAUDE.md) from the working directory into the prompt as project notes. Works even with Agent skills (/tools › Core › Skills) off.",
         SettingsField.SkillCompactMode => "protected keeps a loaded skill's instructions through a prune; unprotected prunes them like any tool result.",
 
         // /skills › Reflection

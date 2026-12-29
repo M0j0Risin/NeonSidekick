@@ -13,10 +13,15 @@ public static class DownloadText
     public const string Title = "📥 Downloads";
 
     /// <summary>
-    /// The pane's hint row. Pinned; fits 119 cells. <c>d</c> and <c>o</c> named too (2026-12-08, review fix #73: the delete and the purge had
-    /// buttons but no word here); <c>c</c> reads "clear" and <c>o</c> "purge" to keep the row in the cells (the buttons say the rest).
+    /// The pane's hint row for what the cursor's row takes (2026-12-29, the user's pick: hints that match the row, in place of one row naming every key):
+    /// <paramref name="words"/>, a <c>key = word</c> an act in the buttons' order, then the move keys on a queued row that has another to pass, then
+    /// Esc. Fits 119 cells with every act. Pinned.
     /// </summary>
-    public const string Keys = "p = pause/resume · x = cancel · s = start now · Shift+↑/↓ = move · d = delete · o = purge · c = clear · Esc = close";
+    public static string KeysFor(IEnumerable<string> words, bool moves) =>
+        string.Join(" · ", [.. words, .. moves ? [MoveWord] : Array.Empty<string>(), "Esc = close"]);
+
+    /// <summary>The hint row's move keys. Pinned.</summary>
+    public const string MoveWord = "Shift+↑/↓ = move";
 
     /// <summary><c>/downloads</c>' one argument and its completion note. Pinned.</summary>
     public const string ClearWord = "clear";
@@ -44,11 +49,10 @@ public static class DownloadText
     // ── The title row's buttons, each shown only where it applies to the cursor's row ──
 
     /// <summary>
-    /// ⏸ with two spaces (2026-12-08, the user's ask, as <c>/hf</c>'s "⧉  copy"): Windows Terminal draws U+23F8 two cells wide where
-    /// <c>TextCells</c> counts one, so a single space was drawn over and the title row read "⏸pause". <c>TextCells</c> stays as it is: this is
-    /// the one place it's drawn. Pinned.
+    /// The home bar's own paused mark (2026-12-29, the user's ask: ⏸ is drawn as a blue emoji among one-color marks): one cell, in the text's color, so
+    /// the two spaces ⏸ needed went with it. Pinned.
     /// </summary>
-    public const string PauseButton = "⏸  pause";
+    public const string PauseButton = HomeAssistant.HomeBarText.PausedMark + "pause";
 
     public const string ResumeButton = "▶ resume";
 
@@ -197,13 +201,48 @@ public static class DownloadText
     /// <summary>The caption while <c>/downloads</c>' first disk scan runs (2026-12-11: the page draws first, the scan lands after). Pinned.</summary>
     public const string CheckingDisk = "checking the disk…";
 
-    /// <summary>The caption's disk line: <c>models drive 412 GB free · 3 partials hold 18.2 GB</c>. Pinned.</summary>
-    public static string DiskLine(long? free, int partials, long partialBytes)
+    /// <summary>The drive row's bar, in cells: <see cref="DriveCells"/>, half in a window under <see cref="DriveWideWidth"/> columns (2026-12-29).</summary>
+    public const int DriveCells = 20;
+
+    public const int DriveWideWidth = 100;
+
+    /// <summary>
+    /// The caption's drive row (2026-12-29, the user's ask: "why not have a bar there that shows the used and free space too"):
+    /// <c>models drive C:  ▰▰▰▱▱  1,793.8 GB used · 253 GB free · 23 GB to come</c>, <paramref name="pending"/> (what the running and queued downloads still
+    /// write) only while there is some, with the bar's lit and pending cells. Used is the total less the free. The bar rounds down, so it is full only
+    /// on a full drive, but shows a cell of anything there is. With no total to read, the free space alone and no bar. Pinned.
+    /// </summary>
+    public static (string Text, (int Lit, int Pending)? Meter) DriveLine(ModelStore.DriveSpace? drive, long pending, int cells)
     {
-        string drive = free is { } bytes ? "models drive " + ModelStore.SizeLabel(bytes) + " free" : "models drive";
-        return partials == 0 ? drive
-            : drive + " · " + partials.ToString(CultureInfo.InvariantCulture) + (partials == 1 ? " partial holds " : " partials hold ") + ModelStore.SizeLabel(partialBytes);
+        if (drive is not { } d)
+        {
+            return ("models drive", null);
+        }
+
+        string name = "models drive" + (d.Name.Length > 0 ? " " + d.Name : "");
+        if (d.Total <= 0)
+        {
+            return (name + " " + DriveSize(d.Free) + " free", null);
+        }
+
+        long used = Math.Clamp(d.Total - d.Free, 0, d.Total);
+        long coming = Math.Clamp(pending, 0, d.Total - used);
+        int lit = used == 0 ? 0 : Math.Max(1, CellsOf(used));
+        int next = coming == 0 ? 0 : Math.Clamp(CellsOf(used + coming) - lit, Math.Min(1, cells - lit), cells - lit);
+        return (name + "  " + UI.LedMeter.Text(lit, next, cells) + "  " + DriveSize(used) + " used · " + DriveSize(d.Free) + " free"
+            + (pending > 0 ? " · " + DriveSize(pending) + " to come" : ""), (lit, next));
+
+        int CellsOf(long bytes) => (int)(bytes / (double)d.Total * cells);
     }
+
+    /// <summary>The partials' own row under it: <c>3 partials hold 18.2 GB</c>. Pinned.</summary>
+    public static string PartialsLine(int partials, long bytes) =>
+        partials.ToString(CultureInfo.InvariantCulture) + (partials == 1 ? " partial holds " : " partials hold ") + ModelStore.SizeLabel(bytes);
+
+    // A drive's sizes run past a terabyte: thousands apart, in GB as every other size here.
+    private static string DriveSize(long bytes) => bytes >= 1_000_000_000_000
+        ? (bytes / 1_000_000_000.0).ToString("#,0.#", CultureInfo.InvariantCulture) + " GB"
+        : ModelStore.SizeLabel(bytes);
 
     /// <summary>A queued pick, said in place of the started notice. Pinned.</summary>
     public static string Queued(string name, string ahead) => "📥 " + name + " queued behind " + ahead + "; " + Word + " lists the line";
@@ -271,6 +310,13 @@ public static class DownloadText
     /// </summary>
     public static string Row(DownloadEntry entry, int nameCells)
     {
+        var (head, bar, tail) = RowParts(entry, nameCells);
+        return head + (bar ? Bar(entry.Fraction) : "") + tail;
+    }
+
+    /// <summary>A row's pieces: what stands before its bar, whether it has one, and what follows (2026-12-29: the pane draws the bar in the theme's LEDs).</summary>
+    public static (string Head, bool Bar, string Tail) RowParts(DownloadEntry entry, int nameCells)
+    {
         ArgumentNullException.ThrowIfNull(entry);
         string name = UI.TextCells.Cell(entry.Name, Math.Max(8, nameCells));
         string head = Glyph(entry.Kind) + " " + name + "  ";
@@ -280,15 +326,15 @@ public static class DownloadText
             case DownloadState.Running:
             case DownloadState.Verifying:
             {
-                string row = head + Bar(entry.Fraction) + " " + Percent(entry.Fraction) + "  " + sizes;
+                string row = " " + Percent(entry.Fraction) + "  " + sizes;
                 if (entry.State == DownloadState.Verifying)
                 {
-                    return row + "  verifying";
+                    return (head, true, row + "  verifying");
                 }
 
                 if (entry.Stopping)
                 {
-                    return row + "  " + Cancelling;
+                    return (head, true, row + "  " + Cancelling);
                 }
 
                 if (entry.Rate > 0)
@@ -301,28 +347,34 @@ public static class DownloadText
                     row += "  ETA " + Clock(eta);
                 }
 
-                return row;
+                return (head, true, row);
             }
 
             case DownloadState.Queued:
-                return head + (entry.Total is > 0 ? ModelStore.SizeLabel(entry.Total.Value) : "") + "  queued";
+                return (head + (entry.Total is > 0 ? ModelStore.SizeLabel(entry.Total.Value) : "") + "  queued", false, "");
             case DownloadState.Paused:
-                return head + Bar(entry.Fraction) + " " + Percent(entry.Fraction) + "  " + sizes + "  paused";
+                return (head, true, " " + Percent(entry.Fraction) + "  " + sizes + "  paused");
             case DownloadState.Done:
-                return head + ModelStore.SizeLabel(entry.Total ?? entry.Received) + " · " + Clock((entry.Ended ?? entry.Started) - entry.Started) + " · done";
+                return (head + ModelStore.SizeLabel(entry.Total ?? entry.Received) + " · " + Clock((entry.Ended ?? entry.Started) - entry.Started) + " · done", false, "");
             case DownloadState.Cancelled:
-                return head + sizes + " · canceled";
+                return (head + sizes + " · canceled", false, "");
             default:
-                return head + sizes + " · failed";
+                return (head + sizes + " · failed", false, "");
         }
     }
 
     /// <summary>A 10-cell bar: <c>█</c> done, <c>░</c> to go; all <c>░</c> without a total.</summary>
     public static string Bar(double? fraction)
     {
-        int full = fraction is { } f ? (int)Math.Round(Math.Clamp(f, 0, 1) * 10, MidpointRounding.ToZero) : 0;
-        return new string('█', full) + new string('░', 10 - full);
+        int full = BarFilled(fraction);
+        return new string('█', full) + new string('░', BarCells - full);
     }
+
+    /// <summary>A row's bar, in cells.</summary>
+    public const int BarCells = 10;
+
+    /// <summary>A row's done cells, rounded down, so the bar is full only at 100%; none without a total.</summary>
+    public static int BarFilled(double? fraction) => fraction is { } f ? (int)Math.Round(Math.Clamp(f, 0, 1) * BarCells, MidpointRounding.ToZero) : 0;
 
     /// <summary><c>42%</c>, right-aligned in four cells; <c>  —</c> without a total.</summary>
     public static string Percent(double? fraction) =>

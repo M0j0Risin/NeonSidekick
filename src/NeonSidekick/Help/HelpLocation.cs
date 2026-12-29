@@ -110,14 +110,9 @@ internal static class HelpLocation
         [SettingsField.FileMentionFolderMode] = "@-mention folder mode",
         [SettingsField.SkillHashMention] = "#-mention enabled",
         [SettingsField.ToolsDollarMention] = "$-mention enabled",
-        [SettingsField.ComfyCaretMention] = "^-mention enabled",
-        [SettingsField.UncStarMention] = "UNC *-mention enabled",
-        [SettingsField.SqlPercentMention] = "SQL %-mention enabled",
-        [SettingsField.MySqlPercentMention] = "MySQL %-mention enabled",
-        [SettingsField.PostgresPercentMention] = "PostgreSQL %-mention enabled",
-        [SettingsField.OraclePercentMention] = "Oracle %-mention enabled",
-        [SettingsField.SqlitePercentMention] = "SQLite %-mention enabled",
-        [SettingsField.DuckDbPercentMention] = "DuckDB %-mention enabled",
+        [SettingsField.DatabasePercentMention] = "%-mention enabled",   // one row for "SQL %-mention enabled" and the five others (2026-12-29)
+        [SettingsField.UncCaretMention] = "UNC *-mention enabled",
+        [SettingsField.ComfyStarMention] = "^-mention enabled",
     };
 
     /// <summary>The name <paramref name="field"/> wore before it was shortened; null for a row that kept its own.</summary>
@@ -126,7 +121,7 @@ internal static class HelpLocation
     /// <summary>
     /// Whether <paramref name="field"/>'s name is a plain word only its tab explains (2026-12-18): <i>Web UI › Video</i> is never the one answer to a bare
     /// "video", which would hide the tools, the bars and the settings named for it (<i>TTS voice</i> for "voice"). "Web UI video" and its old name are.
-    /// The Mentions rows are too (2026-12-28): their signs are let go in a search, so <i>% SQL</i> would be the one answer to "sql".
+    /// The Mentions rows are too (2026-12-28): their signs are let go in a search, so <i>% databases</i> would be the one answer to "databases".
     /// </summary>
     public static bool IsPlainWord(SettingsField field) => field is SettingsField.WebUiChatControls or SettingsField.WebUiVoice or SettingsField.WebUiHomeControls
         or SettingsField.WebUiShoppingControls or SettingsField.WebUiYouTubeControls or SettingsField.WebUiBotCheckControl or SettingsField.WebUiProfileTheme
@@ -146,7 +141,7 @@ internal static class HelpLocation
         SettingsField.ToolCollapseCount or SettingsField.CodeCollapseCount or SettingsField.ShowFileDiffs or SettingsField.DiffMaxLines or SettingsField.DiffCollapseCount
             or SettingsField.ToolsDollarMention or SettingsField.SkillHashMention => "Options",
         SettingsField.FileMentionFolderMode => "File",
-        SettingsField.ComfyCaretMention => "ComfyUI",
+        SettingsField.ComfyStarMention => "ComfyUI",
         _ => SettingsMenu.TabFields[(int)SettingsTab.Interface].Contains(field) ? "Chat" : null,
     };
 

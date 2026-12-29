@@ -332,13 +332,16 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.False(LlmSession.CardsApplyTo(null, llamaCpp: true));
     }
 
+    // The card's line of the caption on show (2026-12-29): the second.
+    private static string CardLineOf(MenuPage page) => page.Caption!.Split('\n')[1];
+
     /// <summary>#13 on the pane: a card the server won't get says so, and its values aren't shown as sent.</summary>
     [Fact]
     public void ThePane_ACardOnAServerThatTakesNone_SaysLocalServersOnly()
     {
         var view = new SamplingMenu.View(SamplingMode.Thinking, Cards: true, Local: false);
-        Assert.Equal("Card: Qwen3, not sent: local servers only.", SamplingText.CardCaption(SamplingCards.Qwen3, SamplingMode.Thinking, on: true, local: false));
-        Assert.Equal("Card: Qwen3, off in Settings.", SamplingText.CardCaption(SamplingCards.Qwen3, SamplingMode.Thinking, on: false, local: false));
+        Assert.Equal("✗ Card     not in use: cards go to local servers only · Qwen3", CardLineOf(SamplingMenu.Page(null, new("qwen3-8b"), view: view)));
+        Assert.Equal("✗ Card     not in use: cards go to local servers only · Qwen3", CardLineOf(SamplingMenu.Page(null, new("qwen3-8b"), view: view with { Cards = false })));   // the switch would change nothing there
         var rows = SamplingMenu.Rows(null, "qwen3-8b", null, SamplingMode.Both, view).Select(Markup.Remove).ToList();
         Assert.DoesNotContain(rows, r => r.Contains(SamplingText.FromCard, StringComparison.Ordinal));
         Assert.Contains(SamplingMenu.Rows(null, "qwen3-8b", null, SamplingMode.Both, view with { Local = true }).Select(Markup.Remove), r => r.Contains(SamplingText.FromCard, StringComparison.Ordinal));
@@ -475,8 +478,8 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal("🎲 Sampling › " + new string('m', 31) + "…", SamplingText.ModelTitle(new string('m', 40)));
         Assert.Equal(["Both", "Thinking", "No thinking"], page.Tabs!.Select(t => t.Title));
         Assert.All(page.Tabs!, t => Assert.Null(t.SubTabs));
-        Assert.Equal("qwen3-8b, not the current model; applies when you switch to it. Card: Qwen3.", page.Caption);
-        Assert.Equal(["", page.Caption!], MenuPane.CaptionLines(page, 119, MenuPane.CaptionMaxRows).Select(l => l.Text));   // set off from the tabs, as the pane's own
+        Assert.Equal("  Model    qwen3-8b, not the current model; applies when you switch to it\n◐ Card     partly applies for thinking, all but top_k · Qwen3", page.Caption);
+        Assert.Equal(["", .. page.Caption!.Split('\n')], MenuPane.CaptionLines(page, 119, MenuPane.CaptionMaxRows).Select(l => l.Text));   // set off from the tabs, as the pane's own
         Assert.Equal(SamplingText.ModelKeys, page.Hint);
         Assert.True(page.SpaceToggles);
         var rows = page.Rows.Select(Markup.Remove).ToList();
@@ -486,9 +489,10 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal("Clear all for this model", rows[SamplingMenu.ClearRowOf(apply: true)]);
         Assert.Equal("Clear all on Thinking", Markup.Remove(page.Tabs![1].Rows[SamplingMenu.ClearRowOf(apply: true)]));
 
-        Assert.EndsWith("Card: Qwen3, off in Settings.", SamplingMenu.ModelPage(map, "qwen3-8b", 0, view with { Cards = false }).Caption, StringComparison.Ordinal);
+        Assert.Equal("✓ Card     applies for no thinking · Qwen3", CardLineOf(SamplingMenu.ModelPage(map, "qwen3-8b", 2, view)));
+        Assert.Equal("✗ Card     doesn't apply: Sampling cards is off (/settings › Local › Common) · Qwen3", CardLineOf(SamplingMenu.ModelPage(map, "qwen3-8b", 0, view with { Cards = false })));
         var off = SamplingMenu.ModelPage(With(("qwen3-8b", new() { Off = true })).LlmSampling, "qwen3-8b", 0, view);
-        Assert.Equal(SamplingText.NotCurrentModel("qwen3-8b") + " " + SamplingText.OffCaption(anyTab: false), off.Caption);
+        Assert.Equal([SamplingText.OtherModelLine("qwen3-8b"), "✗ Card     doesn't apply: this model is off · Qwen3", "  " + SamplingText.OffCaption(anyTab: false)], off.Caption!.Split('\n'));
         Assert.Equal("Turn this model on", Markup.Remove(off.Rows[SamplingMenu.ToggleRowOf(apply: true)]));
     }
 
@@ -523,7 +527,7 @@ public sealed class LlmSamplingTests : IDisposable
         var current = SamplingMenu.Current.Of(new LlmEndpoint(new Uri(url), "m", "k", "configured"), null);
         Assert.Equal(new SamplingMenu.Current("m", null, ignored, ownOnly), current);
         var tabs = SamplingMenu.Page(null, current).Tabs!;
-        Assert.Equal("m, the current model." + (ignored is null ? "" : " " + ignored), tabs[0].Caption);
+        Assert.Equal("  Model    m\n" + (ignored is null ? "– Card     none known for this model" : "  " + ignored), tabs[0].Caption);
         Assert.Equal(ignored ?? (ownOnly ? SamplingText.OpenRouterAnyCaption : SamplingText.AnyModelCaption), tabs[1].Caption);
     }
 
@@ -558,14 +562,15 @@ public sealed class LlmSamplingTests : IDisposable
         var lines = SamplingMenu.Lines(map, new("mistral")).ToList();
         int w = SamplingText.LabelWidth;
         Assert.Equal("This model: mistral", lines[0]);
-        Assert.Equal("  mistral, the current model.", lines[1]);
-        Assert.Equal("  " + "temperature".PadRight(w) + "0.6", lines[2]);
-        Assert.Equal("  " + "top_p".PadRight(w) + "0.9 (from Any model)", lines[3]);
-        Assert.Equal("  " + "top_k".PadRight(w) + SamplingText.ServerDefault, lines[4]);
-        Assert.Equal("  " + SamplingText.ExtraRowName.PadRight(w) + """{"seed":1} (from Any model)""", lines[9]);
-        Assert.Equal(SamplingText.AnyModelTabTitle, lines[10]);
-        Assert.Equal("  " + SamplingText.AnyModelCaption, lines[11]);
-        Assert.Equal("  " + "temperature".PadRight(w) + "0.7", lines[12]);
+        Assert.Equal("    Model    mistral", lines[1]);
+        Assert.Equal("  – Card     none known for this model", lines[2]);
+        Assert.Equal("  " + "temperature".PadRight(w) + "0.6", lines[3]);
+        Assert.Equal("  " + "top_p".PadRight(w) + "0.9 (from Any model)", lines[4]);
+        Assert.Equal("  " + "top_k".PadRight(w) + SamplingText.ServerDefault, lines[5]);
+        Assert.Equal("  " + SamplingText.ExtraRowName.PadRight(w) + """{"seed":1} (from Any model)""", lines[10]);
+        Assert.Equal(SamplingText.AnyModelTabTitle, lines[11]);
+        Assert.Equal("  " + SamplingText.AnyModelCaption, lines[12]);
+        Assert.Equal("  " + "temperature".PadRight(w) + "0.7", lines[13]);
     }
 
     [Fact]
@@ -574,8 +579,9 @@ public sealed class LlmSamplingTests : IDisposable
         var map = With(("qwen3-8b", new() { TopK = 5 })).LlmSampling;
         var lines = SamplingMenu.Lines(map, new("mistral"), new(SamplingMode.Thinking, Cards: true, Local: false)).ToList();
         int other = lines.IndexOf("Other model: qwen3-8b");
-        Assert.Equal("  qwen3-8b, not the current model; applies when you switch to it. Card: Qwen3.", lines[other + 1]);
-        Assert.EndsWith("0.6 (card)", lines[other + 2], StringComparison.Ordinal);
+        Assert.Equal("    Model    qwen3-8b, not the current model; applies when you switch to it", lines[other + 1]);
+        Assert.Equal("  ◐ Card     partly applies for thinking, all but top_k · Qwen3", lines[other + 2]);
+        Assert.EndsWith("0.6 (card)", lines[other + 3], StringComparison.Ordinal);
         Assert.DoesNotContain(lines, l => l.Contains("in use", StringComparison.Ordinal));
     }
 
@@ -724,7 +730,7 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.EndsWith("0.9", rows[1], StringComparison.Ordinal);
         Assert.EndsWith(SamplingText.ServerDefault, rows[2], StringComparison.Ordinal);   // nor Any model's
         Assert.EndsWith(SamplingText.NoExtra, rows[SamplingMenu.ExtraRow], StringComparison.Ordinal);
-        Assert.EndsWith("Card: Qwen3, not sent: local servers only.", page.Caption, StringComparison.Ordinal);
+        Assert.Equal("✗ Card     doesn't apply: cards go to local servers only · Qwen3", CardLineOf(page));
         var lines = SamplingMenu.Lines(map, current, view).SkipWhile(l => l != "Other model: qwen3-8b").ToList();
         Assert.DoesNotContain(lines, l => l.Contains(SamplingText.FromAny, StringComparison.Ordinal) || l.Contains(SamplingText.FromCard, StringComparison.Ordinal));
     }
@@ -747,9 +753,9 @@ public sealed class LlmSamplingTests : IDisposable
         var current = new SamplingMenu.Current("m", OverriddenBy: EnvironmentOverrides.LlmSamplingVariable);
         string says = SamplingText.OverriddenCaption(EnvironmentOverrides.LlmSamplingVariable);
         var tabs = SamplingMenu.Page(map, current).Tabs!;
-        Assert.Equal(["m, the current model. " + says, says], tabs.Take(2).Select(t => t.Caption));
+        Assert.Equal([SamplingText.ModelLine("m") + "\n  " + says, says], tabs.Take(2).Select(t => t.Caption));
         Assert.All(tabs.Take(2).SelectMany(t => t.SubTabs!), t => Assert.DoesNotContain(SamplingText.InUseMark, t.Title, StringComparison.Ordinal));
-        Assert.Equal(SamplingText.NotCurrentModel("other") + " " + says, SamplingMenu.ModelPage(map, "other", 0, SamplingMenu.View.Plain, current).Caption);
+        Assert.Equal(SamplingText.OtherModelLine("other") + "\n  " + says, SamplingMenu.ModelPage(map, "other", 0, SamplingMenu.View.Plain, current).Caption);
         Assert.Equal(SamplingText.OpenAIApiCaption, SamplingMenu.Page(map, current with { Ignored = SamplingText.OpenAIApiCaption }).Tabs![1].Caption);   // sent nothing, the variable included
     }
 
@@ -975,7 +981,8 @@ public sealed class LlmSamplingTests : IDisposable
 
         var lines = SamplingMenu.Lines(modelOff.LlmSampling, new("mistral")).ToList();
         Assert.Equal("This model: mistral" + SamplingText.OffMark, lines[0]);
-        Assert.Equal("  " + SamplingText.CurrentModel("mistral") + " " + SamplingText.OffCaption(anyTab: false), lines[1]);
+        Assert.Equal("  " + SamplingText.ModelLine("mistral"), lines[1]);
+        Assert.Equal("    " + SamplingText.OffCaption(anyTab: false), lines[3]);   // after the card's line
     }
 
     [Fact]
@@ -1125,12 +1132,105 @@ public sealed class LlmSamplingTests : IDisposable
         var page = SamplingMenu.Page(null, new("qwen3-8b", server), view: view);
         var subs = page.Tabs![0].SubTabs!;
         Assert.Equal(["Both", "Thinking ● in use", "No thinking"], subs.Select(s => s.Title));
-        Assert.Equal("qwen3-8b, the current model. Card: Qwen3, thinking in use. Defaults from llama.cpp's /props.", subs[1].Caption);
+        Assert.Equal("  Model    qwen3-8b\n✓ Card     in use for thinking · Qwen3\n  Server   llama.cpp's /props gives the values marked (server)", subs[1].Caption);
+        Assert.Equal("✓ Card     in use for no thinking · Qwen3", subs[2].Caption!.Split('\n')[1]);   // each sub-tab says its own mode's
         Assert.Equal(["Both", "Thinking", "No thinking ● in use"], SamplingMenu.Page(null, new("qwen3-8b"), view: view with { InForce = SamplingMode.NoThinking }).Tabs![0].SubTabs!.Select(s => s.Title));
-        Assert.Equal("qwen3-8b, the current model. Card: Qwen3, off in Settings.", SamplingMenu.Page(null, new("qwen3-8b"), view: view with { Cards = false }).Tabs![0].Caption);
-        Assert.Equal("mistral-7b, the current model.", SamplingMenu.Page(null, new("mistral-7b"), view: view).Tabs![0].Caption);   // no card, no server
+        Assert.Equal("✗ Card     not in use: Sampling cards is off (/settings › Local › Common) · Qwen3", CardLineOf(SamplingMenu.Page(null, new("qwen3-8b"), view: view with { Cards = false })));
+        Assert.Equal("  Model    mistral-7b\n– Card     none known for this model", SamplingMenu.Page(null, new("mistral-7b"), view: view).Tabs![0].Caption);   // no card, no server
         Assert.Equal(SamplingText.AnyModelCaption, page.Tabs[1].Caption);                                                              // * has no card
         Assert.Equal("", MenuPane.CaptionLines(page, 119, MenuPane.CaptionMaxRows)[0].Text);                                                // a blank row over it (2026-12-27, the user's ask)
+    }
+
+    /// <summary>
+    /// The card's state (2026-12-29, the user's ask: whether a card is applied was not plain), from the values in effect: your copy, the server's own
+    /// defaults, part of it, or none and why.
+    /// </summary>
+    [Fact]
+    public void TheCardLine_SaysHowMuchOfTheCardIsInEffect_AndWhy()
+    {
+        var qwen = SamplingCards.Qwen3;
+        string Line(LlmSamplingEntry? entry = null, LlmSamplingEntry? any = null, ServerSampling? server = null, SamplingMode mode = SamplingMode.Thinking, bool on = true, bool local = true, bool off = false) =>
+            SamplingText.CardLine(qwen, SamplingText.StateOf(qwen, entry, any, server, mode, on, local, off), mode, current: true);
+        var copied = new LlmSamplingEntry();
+        SamplingMenu.PlanCard(copied, qwen)!.Apply(copied);
+        static ServerSampling Reported(double temperature, double topP, double topK, double minP) => new(new Dictionary<SamplingKey, double>
+        {
+            [SamplingKey.Temperature] = temperature, [SamplingKey.TopP] = topP, [SamplingKey.TopK] = topK, [SamplingKey.MinP] = minP,
+        }, ServerSamplingSource.LlamaProps);
+
+        Assert.Equal("✓ Card     in use for thinking · Qwen3", Line());
+        Assert.Equal("✓ Card     in use for no thinking · Qwen3", Line(mode: SamplingMode.NoThinking));
+        Assert.Equal("✓ Card     in use for thinking, from your saved copy · Qwen3", Line(copied));
+        Assert.Equal("✓ Card     in use for thinking, from your saved copy · Qwen3", Line(copied, on: false));            // the switch says nothing of your own sets
+        Assert.Equal("✓ Card     in use for thinking, as the server's own defaults · Qwen3", Line(server: Reported(0.6, 0.95, 20, 0), on: false));   // the embedded launch
+        Assert.Equal("✓ Card     in use for thinking, as the server's own defaults · Qwen3", Line(copied, server: Reported(0.6, 0.95, 20, 0), off: true));   // an off tab sends none of its own
+        Assert.Equal("◐ Card     partly in use for thinking, all but min_p · Qwen3", Line(server: Reported(0.6, 0.95, 20, 0.05), on: false));
+        Assert.Equal("◐ Card     partly in use for thinking, all but min_p · Qwen3", Line(server: new(new Dictionary<SamplingKey, double>
+        {
+            [SamplingKey.Temperature] = 0.6, [SamplingKey.TopP] = 0.95, [SamplingKey.TopK] = 20,
+        }, ServerSamplingSource.OllamaShow), on: false));   // the card's 0 is not an unset field
+        Assert.Equal("◐ Card     partly in use for thinking, all but temperature and top_p · Qwen3", Line(new() { Temperature = 1, TopP = 0.5 }));
+        Assert.Equal("◐ Card     partly in use for thinking, all but temperature · Qwen3", Line(any: new() { Temperature = 1 }));   // Any model's is yours too
+        Assert.Equal("✗ Card     not in use: your own values replace it · Qwen3", Line(new() { Temperature = 1, TopP = 0.5, TopK = 1, MinP = 0.5 }));
+        Assert.Equal("✗ Card     not in use: your own values replace it · Qwen3", Line(new() { Temperature = 1, TopP = 0.5, TopK = 1, MinP = 0.5 }, on: false));
+        Assert.Equal("✗ Card     not in use: Sampling cards is off (/settings › Local › Common) · Qwen3", Line(on: false));
+        Assert.Equal("✗ Card     not in use: cards go to local servers only · Qwen3", Line(local: false));
+        Assert.Equal("✗ Card     not in use: this tab is off · Qwen3", Line(copied, off: true));
+        Assert.Contains("(/settings › Local › " + SettingsMenu.TabTitles[(int)SettingsTab.LocalCommon] + ")", SamplingText.CardsOffWhy, StringComparison.Ordinal);
+        Assert.EndsWith(" › Local", SettingsMenu.GroupCrumb(SettingsTab.LocalCommon), StringComparison.Ordinal);
+        Assert.StartsWith(SettingsMenu.FieldName(SettingsField.LlmSamplingCards), SamplingText.CardsOffWhy, StringComparison.Ordinal);
+
+        // A mode's set over Both, as they are sent, though Both's row leads with its own value.
+        Assert.Equal("✓ Card     in use for thinking, from your saved copy · Qwen3", Line(new() { Temperature = 0.1, Thinking = copied.Thinking, NoThinking = copied.NoThinking }));
+
+        // A one-set card reads the same in both modes, and copied means both of your sets.
+        var one = new SamplingCard("One", new() { Temperature = 1 }, new() { Temperature = 1 });
+        Assert.All(new[] { SamplingMode.Thinking, SamplingMode.NoThinking }, m => Assert.Equal(SamplingText.CardUse.InUse, SamplingText.StateOf(one, null, null, null, m, true, true, false).Use));
+        Assert.True(SamplingMenu.CardCopied(copied, qwen));
+        Assert.False(SamplingMenu.CardCopied(new() { Thinking = copied.Thinking }, qwen));
+        Assert.False(SamplingMenu.CardCopied(null, qwen));
+        Assert.False(SamplingMenu.CardCopied(copied, null));
+        Assert.Equal("Card values copied ✓", SamplingText.CardCopiedRowName);
+        Assert.Equal("Copy card values", SamplingText.ApplyCardRowName);
+    }
+
+    /// <summary>
+    /// The caption's lines as drawn (2026-12-29): each on its own row with its columns kept, cut where the window ends, the ✓ in the good color; Both says the mode in
+    /// force's; a page without <see cref="MenuPage.CaptionColumns"/> folds the blanks as before; <i>Any model</i>'s sentence still wraps.
+    /// </summary>
+    [Theory]
+    [InlineData(119)]
+    [InlineData(40)]
+    public void TheCaptionsLines_KeepTheirColumns_CutAtTheWindow(int width)
+    {
+        var view = new SamplingMenu.View(SamplingMode.NoThinking, Cards: true);
+        var page = SamplingMenu.Page(null, new("qwen3-8b"), view: view);
+        Assert.Equal("✓ Card     in use for no thinking · Qwen3", CardLineOf(page));   // Both: the mode in force
+        var drawn = MenuPane.CaptionLines(page, width, MenuPane.CaptionMaxRows).Select(l => l.Text).ToList();
+        Assert.Equal(3, drawn.Count);   // the gap, the model, the card
+        Assert.Equal("  Model    qwen3-8b", drawn[1]);
+        Assert.StartsWith("✓ Card     in use for no thinking", drawn[2], StringComparison.Ordinal);
+        Assert.True(TextCells.Width(drawn[2]) <= width);
+        Assert.Equal(width < 41, drawn[2].EndsWith('…'));
+        Assert.Equal("✓", page.CaptionGoodMark);
+        Assert.DoesNotContain(MenuPane.CaptionLines(page with { CaptionColumns = false }, 119, MenuPane.CaptionMaxRows), l => l.Text.Contains("Card     ", StringComparison.Ordinal));
+        var any = SamplingMenu.Page(null, new("qwen3-8b"), SamplingMenu.SamplingTab.Any, view: view);
+        Assert.Equal(width < 45 ? 3 : 2, MenuPane.CaptionLines(any, width, MenuPane.CaptionMaxRows).Count);
+    }
+
+    /// <summary>Enter on <c>Card values copied ✓</c> saves nothing and asks nothing (2026-12-29).</summary>
+    [Fact]
+    public async Task OnThePane_TheCopiedRow_DoesNothing()
+    {
+        using var rig = new Rig(_dir, Carded8b);
+        Assert.True(rig.Menu.Quick("card"));
+        int refreshed = rig.Refreshed;
+        rig.Push([.. Enumerable.Repeat(Keys.Down, SamplingMenu.ExtraRow + 1), Keys.Enter]);
+        rig.Push(Keys.Escape);
+        await rig.Menu.ShowAsync(CancellationToken.None);
+        Assert.Equal(refreshed, rig.Refreshed);
+        Assert.Contains(SamplingText.CardCopiedRowName, rig.Console.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Copy the card's values", rig.Console.Output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1189,7 +1289,8 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal(0.6, entry.Thinking!.Temperature);
         Assert.Equal(0.7, entry.NoThinking!.Temperature);
         Assert.Equal(0.9, entry.Temperature);
-        Assert.Contains("Apply the card's values to qwen3-8b?", rig.Console.Output, StringComparison.Ordinal);
+        Assert.Contains(SamplingText.CardCopiedRowName, rig.Console.Output, StringComparison.Ordinal);   // the row once copied (2026-12-29)
+        Assert.Contains("Copy the card's values to qwen3-8b?", rig.Console.Output, StringComparison.Ordinal);
 
         rig.Push(Keys.Right);                                                                       // the Thinking sub-tab
         rig.Push([.. Enumerable.Repeat(Keys.Down, SamplingMenu.ExtraRow + 3), Keys.Enter, Keys.Char('y'), Keys.Enter]);   // its clear row, yes

@@ -69,6 +69,7 @@ public sealed class YourCatalogTests : IDisposable
             var row = new LlmServer(EmbeddedEndpoint.BaseUrl, EmbeddedEndpoint.ServerName, new ProbeResult(true, [model.Id], EmbeddedLlmText.InstalledDetail(model)));
             var other = new LlmServer(EmbeddedEndpoint.BaseUrl, EmbeddedEndpoint.ServerName, new ProbeResult(true, [builtIn.Id], EmbeddedLlmText.InstalledDetail(builtIn)));
             Assert.Contains(" · " + EmbeddedLlmText.HfWord, SettingsMenu.ServerFooter(row).Last, StringComparison.Ordinal);
+            Assert.Contains(" · hf · context ~8k · ✅ fits", SettingsMenu.ServerFooter(row, null, FitMark.Fits, "~8k").Last, StringComparison.Ordinal);
             Assert.DoesNotContain(" · " + EmbeddedLlmText.HfWord, SettingsMenu.ServerFooter(other).Last ?? "", StringComparison.Ordinal);
             Assert.True(SettingsMenu.ServerMatches("hf", row));
             Assert.True(SettingsMenu.ServerMatches("yours", row));

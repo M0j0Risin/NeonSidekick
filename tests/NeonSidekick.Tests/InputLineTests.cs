@@ -3251,6 +3251,8 @@ public class InputLineTests : IDisposable
         ["test/"] = ["test/bling.txt", "test/thing.txt"],
         ["test/t"] = ["test/thing.txt"],
         ["b"] = ["test/bling.txt"],
+        ["m"] = ["my docs/", "my notes.txt"],
+        ["my docs/"] = ["my docs/plan b.txt"],
     };
 
     private (InputLine Line, ScriptedInput Keys, ScreenPane Pane, List<string> Asked) MentionLine(bool truncated = false, Func<string?>? clipboard = null)
@@ -3547,6 +3549,35 @@ public class InputLineTests : IDisposable
         Assert.Equal(["", "t", "test/"], asked);
     }
 
+    /// <summary>A path with a blank is written in quotes (2026-12-29), and a folder that stays open lists what is in it: the list never came back before.</summary>
+    [Fact]
+    public async Task Mentions_AFolderWithABlank_IsQuoted_AndItsContentsListed()
+    {
+        var (line, keys, pane, asked) = MentionLine();
+        int waits = 0;
+        keys.Push(Chars("see @m")).Push(Keys.Enter);   // "my docs/" applied, the list stays
+        keys.OnWait = () =>
+        {
+            switch (waits++)
+            {
+                case 0:
+                    Assert.True(pane.OverlayOpen);
+                    Assert.Contains(Highlighted("my docs/plan b.txt"), _console.Output);
+                    keys.Push(Keys.Enter);
+                    break;
+                case 1:
+                    Assert.False(pane.OverlayOpen);
+                    keys.Push(Chars("now")).Push(Keys.Enter);
+                    break;
+            }
+        };
+
+        var submitted = Assert.IsType<InputResult.Submitted>(await line.ReadAsync(multiline: true, mentions: MentionFolderAction.Remain));
+
+        Assert.Equal("see @\"my docs/plan b.txt\" now", submitted.Text);
+        Assert.Equal(["", "m", "my docs/"], asked);
+    }
+
     [Fact]
     public async Task Mentions_APasteOfTheWord_OpensTheListToo()
     {
@@ -3704,7 +3735,7 @@ public class InputLineTests : IDisposable
             return new MentionResult(FileOutcome.Ok, Tree.TryGetValue(query, out var paths) ? paths : [], false);
         }
 
-        var line = new InputLine(pane, new KeySource(scripted, TimeSpan.FromMilliseconds(1)), mentions: Complete, commands: commands ? () => Commands : null, arguments: skills ? Arguments : null, skills: () => hash ? Skills : [], tools: () => dollar ? Tools : [], connections: () => percent ? Connections : [], workflows: () => caret ? Workflows : [], shares: () => star ? Shares : []);
+        var line = new InputLine(pane, new KeySource(scripted, TimeSpan.FromMilliseconds(1)), mentions: Complete, commands: commands ? () => Commands : null, arguments: skills ? Arguments : null, skills: () => hash ? Skills : [], tools: () => dollar ? Tools : [], connections: () => percent ? Connections : [], workflows: () => star ? Workflows : [], shares: () => caret ? Shares : []);
         return (line, scripted, pane, asked);
     }
 
@@ -4051,7 +4082,7 @@ public class InputLineTests : IDisposable
         Assert.Equal("%p", Assert.IsType<InputResult.Submitted>(await off.ReadAsync(multiline: true, mentions: MentionFolderAction.Apply)).Text);
     }
 
-    // ── *-mentions (2026-10-01): the % shape over the offered UNC shares, once part of %'s list ─
+    // ── ^-mentions (2026-12-29; * from 2026-10-01): the % shape over the offered UNC shares ─
 
     private static readonly IReadOnlyList<CompletionItem> Shares =
     [
@@ -4060,17 +4091,17 @@ public class InputLineTests : IDisposable
     ];
 
     [Fact]
-    public async Task StarMentions_AStarWordOpensTheShares_NotTheConnections_AndEnterWritesTheName_NotSends()
+    public async Task CaretMentions_ACaretWordOpensTheShares_NotTheConnections_AndEnterWritesTheName_NotSends()
     {
         var (line, keys, pane, asked) = WordLine();
         int waits = 0;
-        keys.Push(Chars("open the plan on *"));
+        keys.Push(Chars("open the plan on ^"));
         keys.OnWait = () =>
         {
             switch (waits++)
             {
                 case 0:
-                    // A bare * lists every share with where it points; no connection is on it.
+                    // A bare ^ lists every share with where it points; no connection is on it.
                     Assert.True(pane.OverlayOpen);
                     Assert.Contains(@"eng   \\fs01", _console.Output);
                     Assert.Contains(@"data  D:\Data", _console.Output);
@@ -4090,29 +4121,29 @@ public class InputLineTests : IDisposable
 
         var submitted = Assert.IsType<InputResult.Submitted>(await line.ReadAsync(multiline: true, mentions: MentionFolderAction.Apply));
 
-        Assert.Equal("open the plan on *eng please", submitted.Text);
-        Assert.Empty(asked);   // * is not @
+        Assert.Equal("open the plan on ^eng please", submitted.Text);
+        Assert.Empty(asked);   // ^ is not @
     }
 
     [Fact]
-    public async Task StarMentions_AStarInsideAWord_OrTheSwitchOff_OpensNothing()
+    public async Task CaretMentions_ACaretInsideAWord_OrTheSwitchOff_OpensNothing()
     {
         var (line, keys, pane, _) = WordLine();
         int waits = 0;
-        keys.Push(Chars("2*e"));
+        keys.Push(Chars("2^e"));
         keys.OnWait = () =>
         {
             if (waits++ == 0)
             {
-                Assert.False(pane.OverlayOpen);   // a product is not a mention
+                Assert.False(pane.OverlayOpen);   // a power is not a mention
                 keys.Push(Keys.Enter);
             }
         };
-        Assert.Equal("2*e", Assert.IsType<InputResult.Submitted>(await line.ReadAsync(multiline: true, mentions: MentionFolderAction.Apply)).Text);
+        Assert.Equal("2^e", Assert.IsType<InputResult.Submitted>(await line.ReadAsync(multiline: true, mentions: MentionFolderAction.Apply)).Text);
 
-        var (off, offKeys, offPane, _) = WordLine(star: false);
+        var (off, offKeys, offPane, _) = WordLine(caret: false);
         waits = 0;
-        offKeys.Push(Chars("*e"));
+        offKeys.Push(Chars("^e"));
         offKeys.OnWait = () =>
         {
             if (waits++ == 0)
@@ -4121,10 +4152,10 @@ public class InputLineTests : IDisposable
                 offKeys.Push(Keys.Enter);
             }
         };
-        Assert.Equal("*e", Assert.IsType<InputResult.Submitted>(await off.ReadAsync(multiline: true, mentions: MentionFolderAction.Apply)).Text);
+        Assert.Equal("^e", Assert.IsType<InputResult.Submitted>(await off.ReadAsync(multiline: true, mentions: MentionFolderAction.Apply)).Text);
     }
 
-    // ── ^-mentions (2026-09-24): the % shape over the offered ComfyUI workflows ─
+    // ── *-mentions (2026-12-29; ^ from 2026-09-24): the % shape over the offered ComfyUI workflows ─
 
     private static readonly IReadOnlyList<CompletionItem> Workflows =
     [
@@ -4133,17 +4164,17 @@ public class InputLineTests : IDisposable
     ];
 
     [Fact]
-    public async Task CaretMentions_ACaretWordOpensTheWorkflows_TypingNarrows_AndEnterWritesTheName_NotSends()
+    public async Task StarMentions_AStarWordOpensTheWorkflows_TypingNarrows_AndEnterWritesTheName_NotSends()
     {
         var (line, keys, pane, asked) = WordLine();
         int waits = 0;
-        keys.Push(Chars("a fox with ^"));
+        keys.Push(Chars("a fox with *"));
         keys.OnWait = () =>
         {
             switch (waits++)
             {
                 case 0:
-                    // A bare ^ lists every workflow with what it is, the first highlighted.
+                    // A bare * lists every workflow with what it is, the first highlighted.
                     Assert.True(pane.OverlayOpen);
                     Assert.Contains("pony-txt2img   pony", _console.Output);
                     Assert.Contains("juggernaut-xl  sdxl", _console.Output);
@@ -4163,29 +4194,29 @@ public class InputLineTests : IDisposable
 
         var submitted = Assert.IsType<InputResult.Submitted>(await line.ReadAsync(multiline: true, mentions: MentionFolderAction.Apply));
 
-        Assert.Equal("a fox with ^juggernaut-xl please", submitted.Text);
-        Assert.Empty(asked);   // ^ is not @
+        Assert.Equal("a fox with *juggernaut-xl please", submitted.Text);
+        Assert.Empty(asked);   // * is not @
     }
 
     [Fact]
-    public async Task CaretMentions_ACaretInsideAWord_OrTheSwitchOff_OpensNothing()
+    public async Task StarMentions_AStarInsideAWord_OrTheSwitchOff_OpensNothing()
     {
         var (line, keys, pane, _) = WordLine();
         int waits = 0;
-        keys.Push(Chars("2^p"));
+        keys.Push(Chars("2*p"));
         keys.OnWait = () =>
         {
             if (waits++ == 0)
             {
-                Assert.False(pane.OverlayOpen);   // a power is not a mention
+                Assert.False(pane.OverlayOpen);   // a product is not a mention
                 keys.Push(Keys.Enter);
             }
         };
-        Assert.Equal("2^p", Assert.IsType<InputResult.Submitted>(await line.ReadAsync(multiline: true, mentions: MentionFolderAction.Apply)).Text);
+        Assert.Equal("2*p", Assert.IsType<InputResult.Submitted>(await line.ReadAsync(multiline: true, mentions: MentionFolderAction.Apply)).Text);
 
-        var (off, offKeys, offPane, _) = WordLine(caret: false);
+        var (off, offKeys, offPane, _) = WordLine(star: false);
         waits = 0;
-        offKeys.Push(Chars("^p"));
+        offKeys.Push(Chars("*p"));
         offKeys.OnWait = () =>
         {
             if (waits++ == 0)
@@ -4194,7 +4225,7 @@ public class InputLineTests : IDisposable
                 offKeys.Push(Keys.Enter);
             }
         };
-        Assert.Equal("^p", Assert.IsType<InputResult.Submitted>(await off.ReadAsync(multiline: true, mentions: MentionFolderAction.Apply)).Text);
+        Assert.Equal("*p", Assert.IsType<InputResult.Submitted>(await off.ReadAsync(multiline: true, mentions: MentionFolderAction.Apply)).Text);
     }
 
     // ── $-mentions (2026-09-19): the # shape over the offered tools ─────────

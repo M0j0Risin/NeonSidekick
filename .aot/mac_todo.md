@@ -244,6 +244,12 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] Safari on the Mac, the Home tab: Ctrl+click a tile, close the menu with Esc and click nothing else; a light changed elsewhere still changes its tile within two seconds.
 - [ ] The same Ctrl+click on a Home tile, on a room's device and on a Shopping line opens no sheet; a plain long press still does.
 
+## Small settings fixes (2026-12-29)
+
+- [ ] `/downloads` while something downloads: the drive row names no drive ("models drive  ▰▰▱▱ … used · … free · … to come"), and its bar and the `‖ pause` button line up in iTerm2 and in Terminal.
+- [ ] A new profile's toolbar shows ⚙️ 🛠️ 📊 │ 📣 🪄 🎓 │ 🪪 🦉 🙋 │ 🌐 📁 🔗 │ 💾 📱 🤗 │ and then the shell switches, with no gap where a Windows-only item is left out.
+- [ ] Type `@`, pick a file with a space in its name: the line reads `@"a file with spaces.txt"`, and the model reads that file.
+
 ## Later, out of this pass (2026-12-18, the user's call)
 
 Design work, not checks: plain bullets, counted by no tally.

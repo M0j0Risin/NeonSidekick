@@ -157,14 +157,28 @@ public sealed record SystemPromptFacts(
     bool SkillEditor = true,
     bool ShellPoliceDatabases = true,
     bool ObsidianReadme = false,
-    string? DefaultPersona = null)
+    string? DefaultPersona = null,
+    MentionSigns Mentions = MentionSigns.None)
 {
     /// <summary>
     /// These facts with the group <paramref name="group"/> switches turned off (2026-11-02, the review: the <c>/usage</c> Context tab's
     /// share, <c>off saves</c> until 2026-11-27, counts the prompt's sentences too): the flag or the list that switch drives cleared, the rest as it was. A group
-    /// with no sentence of its own (ComfyUI, printing, the camera, the screen, YouTube) is these facts unchanged.
+    /// with no sentence of its own (printing, the camera, the screen, YouTube) is these facts unchanged. Its mention sign goes with it
+    /// (2026-12-29): <c>%</c> once the last database family is off, ComfyUI's <c>*</c> all it has.
     /// </summary>
-    public SystemPromptFacts Without(SettingsField group) => group switch
+    public SystemPromptFacts Without(SettingsField group)
+    {
+        var less = WithoutGroup(group);
+        var mentions = less.Mentions
+            & ~(less.FilesEnabled ? MentionSigns.None : MentionSigns.File)
+            & ~(less.SkillsEnabled ? MentionSigns.None : MentionSigns.Skill)
+            & ~(less.Sql || less.Oracle || less.MySql || less.Sqlite || less.DuckDb || less.Postgres ? MentionSigns.None : MentionSigns.Database)
+            & ~(less.UncEnabled ? MentionSigns.None : MentionSigns.Share)
+            & ~(group == SettingsField.ComfyTools ? MentionSigns.Workflow : MentionSigns.None);
+        return mentions == less.Mentions ? less : less with { Mentions = mentions };
+    }
+
+    private SystemPromptFacts WithoutGroup(SettingsField group) => group switch
     {
         SettingsField.FileTools => this with { FilesEnabled = false, Download = false },
         SettingsField.WebTools => this with { WebEnabled = false, Download = false },
@@ -567,7 +581,7 @@ public static partial class SystemPromptSummary
 
         bool customRules = !string.IsNullOrWhiteSpace(facts.OperatingRules);
         string defaultLabel = !facts.ToolsEnabled ? $"default ({ToolsOffSuffix})" : !facts.FilesEnabled ? $"default ({FilesOffSuffix})" : "default";
-        string rules = customRules ? facts.OperatingRules!.Trim() : Assistant.DefaultRules(facts.Markdown, facts.ToolsEnabled, facts.FilesEnabled, web: facts.Web, ask: facts.ToolsEnabled ? facts.Ask : null, sessions: facts.Sessions, download: facts.Download, delete: !facts.Off(DeleteTool.ToolName), mcp: facts.Mcp, timers: facts.Timers, git: facts.Git, shell: facts.Shell, police: facts.Police, obsidian: facts.Obsidian, obsidianDelete: facts.ObsidianDelete, sql: facts.Sql, native: facts.Native, homeAssistant: facts.HomeAssistant, oracle: facts.Oracle, mysql: facts.MySql, unc: facts.Unc, uncFetch: facts.Unc && facts.UncFetch, uncWrite: facts.Unc && facts.UncWrite, docker: facts.Docker, dockerWrite: facts.Docker && facts.DockerWrite, help: facts.Help, sqlite: facts.Sqlite, postgres: facts.Postgres, sqliteWrite: facts.SqliteWriting, serverWrites: facts.ServerWrites, images: facts.Images, advisors: facts.Advisors, shopping: facts.Shopping, eventLog: facts.EventLog, admin: facts.ToolsEnabled ? facts.Admin : AdminRules.None, clock: facts.Clock, duckDb: facts.DuckDb, duckDbWrite: facts.DuckDbWriting, databasesPoliced: facts.DatabasesPoliced, obsidianReadme: facts.VaultReadme);
+        string rules = customRules ? facts.OperatingRules!.Trim() : Assistant.DefaultRules(facts.Markdown, facts.ToolsEnabled, facts.FilesEnabled, web: facts.Web, ask: facts.ToolsEnabled ? facts.Ask : null, sessions: facts.Sessions, download: facts.Download, delete: !facts.Off(DeleteTool.ToolName), mcp: facts.Mcp, timers: facts.Timers, git: facts.Git, shell: facts.Shell, police: facts.Police, obsidian: facts.Obsidian, obsidianDelete: facts.ObsidianDelete, sql: facts.Sql, native: facts.Native, homeAssistant: facts.HomeAssistant, oracle: facts.Oracle, mysql: facts.MySql, unc: facts.Unc, uncFetch: facts.Unc && facts.UncFetch, uncWrite: facts.Unc && facts.UncWrite, docker: facts.Docker, dockerWrite: facts.Docker && facts.DockerWrite, help: facts.Help, sqlite: facts.Sqlite, postgres: facts.Postgres, sqliteWrite: facts.SqliteWriting, serverWrites: facts.ServerWrites, images: facts.Images, advisors: facts.Advisors, shopping: facts.Shopping, eventLog: facts.EventLog, admin: facts.ToolsEnabled ? facts.Admin : AdminRules.None, clock: facts.Clock, duckDb: facts.DuckDb, duckDbWrite: facts.DuckDbWriting, databasesPoliced: facts.DatabasesPoliced, obsidianReadme: facts.VaultReadme, mentions: facts.Mentions);
         sections.Add(new(
             OperataLabel,
             customRules ? $"{OperataFile.FileName} ({rules.Length.ToString(CultureInfo.InvariantCulture)} chars)" : defaultLabel,
@@ -714,6 +728,7 @@ public static partial class SystemPromptSummary
             obsidian: facts.Obsidian,
             obsidianDelete: facts.ObsidianDelete,
             obsidianReadme: facts.VaultReadme,
+            mentions: facts.Mentions,
             defaultPersona: facts.DefaultPersona,
             sql: facts.Sql,
             native: facts.Native,

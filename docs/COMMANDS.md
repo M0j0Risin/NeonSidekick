@@ -84,7 +84,7 @@ Elsewhere:
 | `/export [md\|html\|pdf\|docx]` | The same for the conversation on screen, in fewer words. It's offered once something is saved to export. |
 | `/memory` | Lists the memories, to edit, disable (kept, never offered to the model), keep to this folder or widen, forget or add one. The tabs show all, the profile's or this folder's. `+ remember` asks which of the two a new one is for. |
 | `/memory read-write\|read-only\|off` | Sets *Memory mode*. |
-| `/memory remember [--here] <text>` | Adds a memory, whatever *Memory mode* says. `--here`, before the text, offers it only while working in this folder; on a memory that's turned off it brings it back for this folder only, and one kept everywhere stays everywhere. |
+| `/memory remember [--here] <text>` | Adds a memory, in every *Memory mode*. `--here`, before the text, offers it only while working in this folder; on a memory that's turned off it brings it back for this folder only, and one kept everywhere stays everywhere. |
 | `/memory forget\|edit` | Forgets every memory after a yes, or opens `memory.json` in your editor. |
 | `/usage` | Opens on Context: the model, server and KV precision, what fills the window (the prompt, tool groups, history, pictures, thinking), the token table and, on Claude Code, the plan's limits. `~` marks an estimate; before a first reply, llama.cpp, vLLM and SGLang count the prompt. Keys in [Pane keys](INTERFACE.md#pane-keys). |
 | `/usage context` | Opens the same tab as `/usage`. |
@@ -186,7 +186,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/cmd <command>` | Runs a shell line yourself, in the *Shell › Default shell*, under the model's checks; the model sees it. See [Your own shell line](#your-own-shell-line). |
 | `/cmd --shell <shell> <command>` | The same in another shell: `powershell`, `cmd` or `bash` (on a Mac `zsh`, `bash` or `powershell`). |
 | `/cmd --bg <command>` | The same in the background; its output is shown when it ends. |
-| `/downloads [clear]` | Lists this run's downloads and the partials on disk, to pause, resume, cancel, reorder or delete; a second embedded model queues, and ⏸ holds the queue. `clear` takes the finished ones off; keys in [Pane keys](INTERFACE.md#pane-keys). |
+| `/downloads [clear]` | Lists this run's downloads and the partials on disk, to pause, resume, cancel, reorder or delete; a second embedded model queues, and pausing holds the queue. `clear` takes the finished ones off; keys in [Pane keys](INTERFACE.md#pane-keys). |
 | `/process`, `/process <id>` | Lists the running and kept processes, foreground and background, with live times; the band shows a running one's newest output. `<id>` opens one in the [process window](INTERFACE.md#the-process-window). |
 
 ### Pictures, camera and screen
@@ -205,7 +205,7 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/view <image>\|<folder> --window` | Opens an image, or a folder's newest picture, in the [picture viewer](INTERFACE.md#the-picture-viewer). |
 | `/view <image> --chat` | Draws it in the transcript instead. |
 | `/view <image>\|<folder> --thumbs` | Opens the folder in the [thumbnail browser](INTERFACE.md#the-thumbnail-browser), in step with the viewer. |
-| `/view <video>`, `/video <path>` | Plays a video file where *Video › Video player* says ([Video](TOOLS.md#video)), whatever *Video tools* says. `--window`, `--chat` and `--thumbs` are for pictures. |
+| `/view <video>`, `/video <path>` | Plays a video file where *Video › Video player* says ([Video](TOOLS.md#video)), even with *Video tools* off. `--window`, `--chat` and `--thumbs` are for pictures. |
 | `/video`, `/video status` | Says what the video file plays, and where. |
 | `/video play\|resume`, `/video pause`, `/video seek <time>`, `/video volume <0-100>`, `/video mute\|unmute`, `/video close` | Resumes, pauses, seeks, sets the volume, mutes or unmutes, or closes the player. |
 | `/camera`, `/camera snap` | Opens the camera pane to take a photo, or takes one at once, onto the input line. See [Camera](#camera). |
@@ -313,7 +313,7 @@ Which commands the Web UI's page may send, and how each shows there: [Commands f
 | `/print reply [<options>]`, `/print printers` | Prints the last reply, or lists the printers. |
 | `/pdf <file> [to=<path>] [paper=letter\|a4\|legal] [landscape] [overwrite]` | Makes a PDF of a file (*PDF engine*; on a Mac, a browser), beside it unless `to=` says (a `.neon` plan or audit goes at the top). `landscape` and `overwrite` count only after the file's name. See [Making PDFs](TOOLS.md#making-pdfs). |
 | `/pdf <url> [to=<path>] [overwrite]`, `/pdf reply [<options>]` | Makes a PDF of a web page (*Web › Browser network mode* applies; a link to a PDF is refused) or of the last reply. |
-| `/pdf merge <file> <file>… [to=<path>] [overwrite]`, `/pdf extract\|delete <file> pages=<pages> [to=<path>] [overwrite]`, `/pdf rotate <file> angle=90\|180\|270 [pages=<pages>] [to=<path>] [overwrite]` | Joins PDFs, copies pages out, writes a copy without them, or rotates pages, into a new PDF beside the first. Needs a browser whatever *PDF engine* says. See [Editing PDFs](TOOLS.md#editing-pdfs). |
+| `/pdf merge <file> <file>… [to=<path>] [overwrite]`, `/pdf extract\|delete <file> pages=<pages> [to=<path>] [overwrite]`, `/pdf rotate <file> angle=90\|180\|270 [pages=<pages>] [to=<path>] [overwrite]` | Joins PDFs, copies pages out, writes a copy without them, or rotates pages, into a new PDF beside the first. Always needs a browser, even when *PDF engine* is `printer`. See [Editing PDFs](TOOLS.md#editing-pdfs). |
 | `/docx <file> [to=<path>] [paper=letter\|a4\|legal] [landscape] [overwrite]`, `/docx reply [<options>]` | Makes a Word document of a Markdown or `.txt` file (a `.neon/` plan or audit too) or the last reply, in plan mode and with *File tools* off too. See [Writing Office files](TOOLS.md#writing-office-files). |
 | `/claude <message>`, `/claude new` | Asks Claude Code and streams its reply, or starts a new Claude Code conversation. See [Claude Code from the chat](#claude-code-from-the-chat). |
 | `/gituser [force]` | Writes *Git › User email* and *Git › User name* into the repository's config; `force` replaces a `[user]` there. Needs *GitLib tools*. |
@@ -571,7 +571,7 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 `/advisor <name> <question>` asks one of the profiles under `/settings` › [Advisors](SETTINGS.md#advisors), as the model's `neon_advisor` does.
 
 * It answers on its profile's server and model, in its persona and role, with read-only tools for up to *Advisors › Max tool iterations* rounds.
-* Your question goes with the conversation's last 10 messages, whatever *Advisors › Context* says.
+* Your question goes with the conversation's last 10 messages, even when *Advisors › Context* is `brief`.
 * The pair joins the conversation under its name (`[to dba]`, `[dba]`), and the advisor remembers it.
 * It works with *Advisors enabled* on or off and never asks first. Headless, the answer prints as `dba: …`.
 * A bare `/advisor` shows each one's server kind (`claudecode`, `embedded`, `docker`, `anthropic`, `openai`, `http` or `saved`) and its description; a deleted profile is `(missing)`, and the ones switched off come last, marked `(off)`.
@@ -848,7 +848,7 @@ Start with `/theme export <name> [<new-name>]`: it writes `themes/<new-name>.jso
 
 ### Voice presets
 
-*TTS voice preset* (`/settings` › Client › [TTS](SETTINGS.md#tts)) picks from the seven built-ins (amanda, neon, richard, hunter, larry, jack, willow) and your own.
+*TTS voice preset* (`/settings` › Client › [Voice](SETTINGS.md#voice)) picks from the seven built-ins (amanda, neon, richard, hunter, larry, jack, willow) and your own.
 
 Yours are JSON files in the home's `voices` folder (and subfolders one level deep), named for the preset; one named like a built-in replaces it. Changes apply without a restart.
 

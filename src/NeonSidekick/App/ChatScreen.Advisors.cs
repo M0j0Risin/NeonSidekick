@@ -72,6 +72,7 @@ internal sealed partial class ChatScreen
         ArgumentNullException.ThrowIfNull(inputs);
         var set = ComposeTurnTools(inputs with
         {
+            Mentions = MentionSigns.None,   // the question comes from the assistant, not from a line with a list (2026-12-29)
             PlanReadOnly = true, Plan = null, Ask = null, Camera = null, Screen = null, NeonAdvisor = null,
             Sql = null, SqlEnabled = false, Oracle = null, OracleEnabled = false, MySql = null, MySqlEnabled = false,
             Postgres = null, PostgresEnabled = false, Sqlite = null, SqliteEnabled = false, DuckDb = null, DuckDbEnabled = false,

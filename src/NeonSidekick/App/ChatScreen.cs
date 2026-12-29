@@ -1998,7 +1998,7 @@ internal sealed partial class ChatScreen
         // The @-mention list asks the sandbox as it stands at the keystroke (the root is a live read too);
         // the command and #-mention lists the catalog and the two Skills-tab switches (2026-09-17);
         // Ctrl+C over a selection writes the clipboard with /copy's writer.
-        _input = new InputLine(_pane, keys, clipboard, _transcript, clipboardImage, AtChoices, CommandChoices, ArgumentChoices, HashChoices, DollarChoices, _copy, PercentChoices, CaretChoices, StarChoices)
+        _input = new InputLine(_pane, keys, clipboard, _transcript, clipboardImage, AtChoices, CommandChoices, ArgumentChoices, HashChoices, DollarChoices, _copy, PercentChoices, workflows: StarChoices, shares: CaretChoices)
         {
         };
         _input.PathArgument = TakesPathArgument;   // a mention in any other command's text completes (2026-09-30)
@@ -2394,7 +2394,7 @@ internal sealed partial class ChatScreen
     public const string EventLogToolGlyph = EventLogText.Glyph;
     public const string ObsidianToolGlyph = "💎";
 
-    /// <summary>The SQL tools' toolbar glyph: a drum since 2026-10-04 (the user's ask; the window until then, which the Comfy thumb viewer took).</summary>
+    /// <summary>The SQL tools' toolbar glyph: a drum since 2026-10-04 (the user's ask; the window until then).</summary>
     public const string SqlToolGlyph = "🛢️";
     public const string OracleToolGlyph = "🔮";
     public const string MySqlToolGlyph = "🐬";
@@ -2415,15 +2415,12 @@ internal sealed partial class ChatScreen
 
 
     /// <summary>
-    /// The windows (2026-10-03, the user's picks): the log and the picture viewer (the picture strip's glyph), always drawn;
-    /// a double-click opens the window, or closes it while it is open, as Ctrl+G and Ctrl+Alt+U do (<see cref="CloseByChord"/>).
+    /// The window (2026-10-03, the user's picks): the log, always drawn; a double-click opens it, or closes it while it is open,
+    /// as Ctrl+G does (<see cref="CloseByChord"/>).
     /// <c>/camera live</c>'s window had one too (📺) until 2026-10-08, the user's call: Ctrl+Alt+V and the typed line still open it.
-    /// The Comfy thumb viewer after them (2026-10-04, the user's ask): <c>/comfy thumbs</c>' browser, opened or closed the same way,
-    /// though no chord runs it. Pinned.
+    /// The picture viewer (🎞️) and the Comfy thumb viewer (🪟, 2026-10-04) had one each until 2026-12-29, the user's ask. Pinned.
     /// </summary>
     public const string LogToolGlyph = "📄";
-    public const string ComfyViewToolGlyph = ViewerText.StripButton;
-    public const string ComfyThumbsToolGlyph = "🪟";
 
     /// <summary>
     /// The process item (2026-10-05, the user's ask): <c>/process</c>'s list of the model's background processes, after the log on
@@ -2519,11 +2516,9 @@ internal sealed partial class ChatScreen
 
     /// <summary>The line the Downloads item runs (2026-12-08): <c>/downloads</c>, the word the lower rule's 📥 double-click runs too.</summary>
     public const string DownloadsToolLine = Downloads.DownloadText.Word;
-    public const string ComfyViewToolLine = "/comfy " + ViewerText.ViewWord;
-    public const string ComfyThumbsToolLine = "/comfy " + ThumbsText.ThumbsWord;
 
-    /// <summary>Whether <paramref name="line"/> is a window item's (<see cref="LogToolLine"/>, the picture viewer's and the thumb viewer's): its double-click closes the window while it is open, as the chord's second press does.</summary>
-    public static bool TogglesWindow(string? line) => line is LogToolLine or ComfyViewToolLine or ComfyThumbsToolLine;
+    /// <summary>Whether <paramref name="line"/> is a window item's (<see cref="LogToolLine"/> alone since 2026-12-29, when the two picture viewers' items went): its double-click closes the window while it is open, as the chord's second press does.</summary>
+    public static bool TogglesWindow(string? line) => line is LogToolLine;
 
     /// <summary>
     /// The glyphs every item checked always draws the same, in strip order: all but the lock and the officer, whose glyphs change with
@@ -3061,7 +3056,7 @@ internal sealed partial class ChatScreen
             case SlashCommand.Comfy when string.Equals(args.Trim(), ViewerText.ViewWord, StringComparison.OrdinalIgnoreCase) && _closeViewer?.Invoke() == true:
                 _flow.Notice(ViewerText.Closed);
                 return true;
-            // The toolbar's 🪟 a second time (2026-10-04): no chord runs /comfy thumbs, so only the item's double-click comes here.
+            // A MIDI button's second press (its line comes the shortcut's way); the toolbar's 🪟 too, 2026-10-04 to 2026-12-29.
             case SlashCommand.Comfy when string.Equals(args.Trim(), ThumbsText.ThumbsWord, StringComparison.OrdinalIgnoreCase) && _closeThumbs?.Invoke() == true:
                 _flow.Notice(ThumbsText.Closed);
                 return true;
@@ -3334,8 +3329,6 @@ internal sealed partial class ChatScreen
         PrintToolGlyph => ToolsText.SwitchLine(ToolbarItems.Print),
         LogToolGlyph => LogToolLine,
         ProcessToolGlyph => ProcessWindowText.Word,
-        ComfyViewToolGlyph => ComfyViewToolLine,
-        ComfyThumbsToolGlyph => ComfyThumbsToolLine,
         YouTubeToolGlyph => YouTubeToolLine,
         FavoritesToolGlyph => FavoritesToolLine,   // 2026-11-29: /favorites' pane
         BrowserLinksToolGlyph => BrowserLinksToolLine,
@@ -5914,7 +5907,8 @@ internal sealed partial class ChatScreen
             SkillEditor: Composed().Tools.Any(t => t.Name == SkillEditorTool.ToolName),
             ShellPoliceDatabases: effective.ShellPoliceDatabases,
             ObsidianReadme: Composed().Rules.ObsidianReadme,   // the vault's README.md (2026-12-18), as the turn's own set found it
-            DefaultPersona: _persona.DefaultText);
+            DefaultPersona: _persona.DefaultText,
+            Mentions: Composed().Rules.Mentions);   // the signs the turn's own rules explain (2026-12-29)
     }
 
     /// <summary>
@@ -6038,34 +6032,38 @@ internal sealed partial class ChatScreen
     private IReadOnlyList<CompletionItem> DollarChoices() => _effective().ToolsDollarMention ? ToolChoices() : [];
 
     /// <summary>
-    /// The input line's <c>%</c>-mention list (later on 2026-09-23): <see cref="SqlChoices"/> while the setting
-    /// <c>Mentions › % SQL</c> and <c>SQL tools</c> are both on, then (2026-09-30) <see cref="OracleChoices"/> while
-    /// <c>Mentions › % Oracle</c> and <c>Oracle tools</c> are, and the MySQL connections likewise — nothing from any, and
-    /// <c>%</c> is ordinary text. The UNC shares were here too until 2026-10-01; they have their own <see cref="StarChoices"/>.
+    /// The input line's <c>%</c>-mention list (later on 2026-09-23): the offered databases of every type whose tools are on, SQL Server's first, while
+    /// the setting <c>Mentions › % databases</c> is — one switch since 2026-12-29 (the user's ask), one a type until then. Nothing from any, and
+    /// <c>%</c> is ordinary text. The UNC shares were here too until 2026-10-01; they have their own <see cref="CaretChoices"/>. The Web UI's list calls it too.
     /// </summary>
     private IReadOnlyList<CompletionItem> PercentChoices()
     {
         var effective = _effective();
-        IReadOnlyList<CompletionItem> sql = effective.SqlPercentMention && effective.SqlTools ? SqlChoices(_sql.Catalog()) : [];
-        IReadOnlyList<CompletionItem> oracle = effective.OraclePercentMention && effective.OracleTools ? OracleChoices(_oracle.Catalog()) : [];
-        IReadOnlyList<CompletionItem> mysql = effective.MySqlPercentMention && effective.MySqlTools ? MySqlChoices(_mysql.Catalog()) : [];
-        IReadOnlyList<CompletionItem> sqlite = effective.SqlitePercentMention && effective.SqliteTools ? SqliteChoices(_sqlite.Catalog()) : [];
-        IReadOnlyList<CompletionItem> duckDb = effective.DuckDbPercentMention && effective.DuckDbTools ? DuckDbChoices(_duckDb.Catalog()) : [];   // 2026-10-25
-        IReadOnlyList<CompletionItem> postgres = effective.PostgresPercentMention && effective.PostgresTools ? PostgresChoices(_postgres.Catalog()) : [];
+        if (!effective.DatabasePercentMention)
+        {
+            return [];
+        }
+
+        IReadOnlyList<CompletionItem> sql = effective.SqlTools ? SqlChoices(_sql.Catalog()) : [];
+        IReadOnlyList<CompletionItem> oracle = effective.OracleTools ? OracleChoices(_oracle.Catalog()) : [];
+        IReadOnlyList<CompletionItem> mysql = effective.MySqlTools ? MySqlChoices(_mysql.Catalog()) : [];
+        IReadOnlyList<CompletionItem> sqlite = effective.SqliteTools ? SqliteChoices(_sqlite.Catalog()) : [];
+        IReadOnlyList<CompletionItem> duckDb = effective.DuckDbTools ? DuckDbChoices(_duckDb.Catalog()) : [];   // 2026-10-25
+        IReadOnlyList<CompletionItem> postgres = effective.PostgresTools ? PostgresChoices(_postgres.Catalog()) : [];
         return oracle.Count == 0 && mysql.Count == 0 && sqlite.Count == 0 && duckDb.Count == 0 && postgres.Count == 0 ? sql : [.. sql, .. oracle, .. mysql, .. sqlite, .. duckDb, .. postgres];
     }
 
     /// <summary>
-    /// The input line's <c>*</c>-mention list (2026-10-01, the user's ask: the UNC shares off the database connections' <c>%</c>):
-    /// <see cref="UncChoices"/> over the offered shares while <c>Mentions › * UNC shares</c> and <c>UNC tools</c> are both on, else
-    /// nothing, and <c>*</c> is ordinary text. On a Mac too since 2026-10-14 (the user's ask, found by the docs pass): the
+    /// The input line's <c>^</c>-mention list since 2026-12-29 (the user's ask; <c>*</c> from 2026-10-01, when the shares left the database connections' <c>%</c>):
+    /// <see cref="UncChoices"/> over the offered shares while <c>Mentions › ^ UNC shares</c> and <c>UNC tools</c> are both on, else
+    /// nothing, and <c>^</c> is ordinary text. On a Mac too since 2026-10-14 (the user's ask, found by the docs pass): the
     /// 2026-10-06 gate that left a Mac's list empty outlived UNC's arrival there on 2026-10-11 (the shares mounted through
     /// <see cref="Unc.MacMountSystem"/>), so a Mac offered the shares as tools but never on the line.
     /// </summary>
-    private IReadOnlyList<CompletionItem> StarChoices()
+    private IReadOnlyList<CompletionItem> CaretChoices()
     {
         var effective = _effective();
-        return effective.UncStarMention && effective.UncTools ? UncChoices(_unc.Catalog()) : [];
+        return effective.UncCaretMention && effective.UncTools ? UncChoices(_unc.Catalog()) : [];
     }
 
     /// <summary>The UNC shares as mention items (2026-09-30): each name with <see cref="UncText.MentionNote"/>, in the catalog's order. Pure.</summary>
@@ -6118,14 +6116,14 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The input line's <c>^</c>-mention list (later still on 2026-09-24): the offered ComfyUI workflows (<see cref="ComfyChoices"/>)
-    /// while the setting <c>Mentions › ^ ComfyUI workflows</c> is on and the image tools are offered (<see cref="ComfyOffered"/>), else
-    /// nothing — <c>^</c> is ordinary text then. A hidden workflow is left out: the model could not run it.
+    /// The input line's <c>*</c>-mention list since 2026-12-29 (the user's ask; <c>^</c> from later still on 2026-09-24): the offered ComfyUI workflows (<see cref="ComfyChoices"/>)
+    /// while the setting <c>Mentions › * ComfyUI workflows</c> is on and the image tools are offered (<see cref="ComfyOffered"/>), else
+    /// nothing — <c>*</c> is ordinary text then. A hidden workflow is left out: the model could not run it.
     /// </summary>
-    private IReadOnlyList<CompletionItem> CaretChoices()
+    private IReadOnlyList<CompletionItem> StarChoices()
     {
         var effective = _effective();
-        return effective.ComfyCaretMention && ComfyOffered(effective, _comfy) ? ComfyChoices(_comfy.OfferedWorkflows()) : [];
+        return effective.ComfyStarMention && ComfyOffered(effective, _comfy) ? ComfyChoices(_comfy.OfferedWorkflows()) : [];
     }
 
     /// <summary>The workflows as mention items (later still on 2026-09-24): each name with <see cref="ComfyText.CompletionNote"/>, in the catalog's order. Pure.</summary>
@@ -9928,7 +9926,7 @@ internal sealed partial class ChatScreen
         // The folder from the memory tools when recall_memory isn't offered (2026-11-22, the review's #2): the prompt keeps this folder's memories.
         string? promptFolder = recall?.Folder ?? inputs.Memory.OfType<RecallMemoryTool>().FirstOrDefault()?.Folder;
         bool memoryHere = inputs.MemorySave && set.Tools.OfType<SaveMemoryTool>().FirstOrDefault()?.OffersHere == true;   // #33
-        assistant.History.SystemPrompt = Assistant.SystemPrompt(speechOutput, memoryEnabled ? memory.Snapshot(promptFolder) : null, persona.Read(), operata.Read(), vocalia.Read(), web: r.Web, files: r.Files, ask: r.Ask, project: project, skills: catalog, skillEditor: set.Tools.Any(t => string.Equals(t.Name, SkillEditorTool.ToolName, StringComparison.Ordinal)), markdown: markdown, sessions: r.Sessions, download: r.Download, recall: recall is not null, delete: r.Delete, mcp: r.Mcp, timers: r.Timers, git: r.Git, shell: r.Shell, police: r.Police, obsidian: r.Obsidian, obsidianDelete: r.ObsidianDelete, sql: r.Sql, native: r.Native, plan: inputs.Plan?.DirectiveFor(r.Advisors ? set.Advisors?.Advisors : null, r.Web ? PlanTurn.ResearchOf(set.Tools) : null) ?? inputs.Pass?.Directive, homeAssistant: r.HomeAssistant, oracle: r.Oracle, mysql: r.MySql, unc: r.Unc, uncFetch: r.UncFetch, uncWrite: r.UncWrite, docker: r.Docker, dockerWrite: r.DockerWrite, help: r.Help, sqlite: r.Sqlite, postgres: r.Postgres, save: inputs.MemorySave, sqliteWrite: r.Sqlite && r.SqliteWrite, serverWrites: r.ServerWrites, images: r.Images, advisors: r.Advisors, shopping: r.Shopping, globalSkills: globalSkills, eventLog: r.EventLog, clock: r.Clock, duckDb: r.DuckDb, duckDbWrite: r.DuckDb && r.DuckDbWrite, mcpNotes: set.McpNotes, memoryHere: memoryHere, databasesPoliced: r.DatabasesPoliced, obsidianReadme: r.ObsidianReadme, defaultPersona: persona.DefaultText);
+        assistant.History.SystemPrompt = Assistant.SystemPrompt(speechOutput, memoryEnabled ? memory.Snapshot(promptFolder) : null, persona.Read(), operata.Read(), vocalia.Read(), web: r.Web, files: r.Files, ask: r.Ask, project: project, skills: catalog, skillEditor: set.Tools.Any(t => string.Equals(t.Name, SkillEditorTool.ToolName, StringComparison.Ordinal)), markdown: markdown, sessions: r.Sessions, download: r.Download, recall: recall is not null, delete: r.Delete, mcp: r.Mcp, timers: r.Timers, git: r.Git, shell: r.Shell, police: r.Police, obsidian: r.Obsidian, obsidianDelete: r.ObsidianDelete, sql: r.Sql, native: r.Native, plan: inputs.Plan?.DirectiveFor(r.Advisors ? set.Advisors?.Advisors : null, r.Web ? PlanTurn.ResearchOf(set.Tools) : null) ?? inputs.Pass?.Directive, homeAssistant: r.HomeAssistant, oracle: r.Oracle, mysql: r.MySql, unc: r.Unc, uncFetch: r.UncFetch, uncWrite: r.UncWrite, docker: r.Docker, dockerWrite: r.DockerWrite, help: r.Help, sqlite: r.Sqlite, postgres: r.Postgres, save: inputs.MemorySave, sqliteWrite: r.Sqlite && r.SqliteWrite, serverWrites: r.ServerWrites, images: r.Images, advisors: r.Advisors, shopping: r.Shopping, globalSkills: globalSkills, eventLog: r.EventLog, clock: r.Clock, duckDb: r.DuckDb, duckDbWrite: r.DuckDb && r.DuckDbWrite, mcpNotes: set.McpNotes, memoryHere: memoryHere, databasesPoliced: r.DatabasesPoliced, obsidianReadme: r.ObsidianReadme, defaultPersona: persona.DefaultText, mentions: r.Mentions);
     }
 
     /// <summary>
@@ -9954,6 +9952,7 @@ internal sealed partial class ChatScreen
         // the turn's tools, its clock, timer and manual sentences, its opening clock call, bots and advisors all read Standing.
         Standing = [.. (ClockOffered(effective) ? _clockTools : []), .. (TimersOffered(effective) ? _timerTools : []), .. (HelpOffered(effective) ? _helpTools : [])],
         ToolsEnabled = effective.LlmOfferTools,
+        Mentions = MentionSignsOf(effective),
         Memory = _memoryTools,
         // Not during a /code init pass (2026-11-23): the notes are often committed, and a memory could be copied into them.
         MemoryEnabled = MemoryMode.Enabled(effective) && !_projectInit.InPass,
@@ -20702,6 +20701,18 @@ internal sealed partial class ChatScreen
         return named.Count == 0 ? (null, null) : (named, new LoadSkillTool(_catalog, named.Select(s => s.Name).ToList(), skill => { if (LearnsNow(_effective())) { _skillRecords.Used(skill); } }));
     }
 
+    /// <summary>The mention signs whose switch is on in <paramref name="effective"/> (2026-12-29): <c>Settings › Client › Mentions</c>. Pure.</summary>
+    internal static MentionSigns MentionSignsOf(AppSettingsData effective)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        return (effective.FileAtMention ? MentionSigns.File : MentionSigns.None)
+            | (effective.SkillHashMention ? MentionSigns.Skill : MentionSigns.None)
+            | (effective.ToolsDollarMention ? MentionSigns.Tool : MentionSigns.None)
+            | (effective.DatabasePercentMention ? MentionSigns.Database : MentionSigns.None)
+            | (effective.UncCaretMention ? MentionSigns.Share : MentionSigns.None)
+            | (effective.ComfyStarMention ? MentionSigns.Workflow : MentionSigns.None);
+    }
+
     /// <summary>
     /// The main chat's tools a bot is offered this reply (2026-10-04, the user's ask): the <c>Botchat limited tools</c> that
     /// <see cref="BotLimitedToolNames"/> holds (the eight groups since 2026-10-22, the user's ask; <c>Botchat tools enabled</c>, every
@@ -20722,6 +20733,8 @@ internal sealed partial class ChatScreen
         _interpreters.Revalidate();
         var inputs = TurnInputs(effective) with
         {
+            // No mention sentence (2026-12-29): the bots talk to each other, and nobody picks from a list.
+            Mentions = MentionSigns.None,
             Memory = [],
             MemoryEnabled = false,
             // Never the main chat's ComfyUI tools (later on 2026-10-04, the user's report: its generate_image, over the profile's
@@ -23095,7 +23108,7 @@ internal sealed partial class ChatScreen
     private FileOutcome ResolvePicture(string path, out string full) => FileTool.For(_files, _images, path).Resolve(path, forWrite: false, out full);
 
     /// <summary>
-    /// The picture viewer on the <c>comfy</c> folder (2026-09-27, the user's ask): <c>/comfy view</c>, the toolbar's 🎞️ and the chord.
+    /// The picture viewer on the <c>comfy</c> folder (2026-09-27, the user's ask): <c>/comfy view</c> and the chord (the toolbar's 🎞️ too until 2026-12-29).
     /// The folder resolves in the sandbox as <c>/comfy purge</c>'s does and is made when it is not there yet, so the window
     /// can watch it before the first picture. It says so each time (only a click on the strip's own button, gone 2026-11-25, opened it
     /// silently). Errors go through the flow sink, so they wait for a running reply. Any thread.

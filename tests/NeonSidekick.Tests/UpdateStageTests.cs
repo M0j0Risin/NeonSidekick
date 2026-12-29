@@ -475,6 +475,9 @@ public sealed class UpdateStageTests : IDisposable
     {
         Assert.NotNull(ModelStore.FreeBytesOn(_f.Root));
         Assert.NotNull(ModelStore.FreeBytesOn(Path.Combine(_f.Root, "not", "made", "yet")));
+        var drive = Assert.NotNull(ModelStore.DriveSpaceOn(_f.Root));
+        Assert.True(drive.Total >= drive.Free && drive.Free > 0);
+        Assert.Equal(OperatingSystem.IsWindows() ? Path.GetPathRoot(_f.Root)!.TrimEnd('\\') : "", drive.Name);
     }
 
     [Fact]

@@ -31,9 +31,11 @@ public class EmbeddedModelFilterTests
         Assert.Equal("Alt + s size · o sort", EmbeddedModelFilter.KeysNoUncensored);
         // /server's (2026-12-09, Item #2): the settings row's keys first on /server itself, x only while an uncensored build is listed.
         // VRAM only off the row since 2026-12-10 (the user's asks); c catalog while the Manage catalog row is there.
-        Assert.Equal("Alt + k KV · b budget · s size · o sort · x uncensored", EmbeddedModelFilter.ServerAltKeys(uncensored: true, settings: true));
-        Assert.Equal("Alt + k KV · b budget · s size · o sort", EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: true));
-        Assert.Equal("Alt + k KV · b budget · s size · o sort · c catalog", EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: true, catalog: true));
+        // The budget left /server on 2026-12-29 (the user's ask); the catalog keeps it.
+        Assert.Equal("Alt + k KV · s size · o sort · x uncensored", EmbeddedModelFilter.ServerAltKeys(uncensored: true, settings: true));
+        Assert.Equal("Alt + k KV · s size · o sort", EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: true));
+        Assert.Equal("Alt + k KV · s size · o sort · c catalog", EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: true, catalog: true));
+        Assert.StartsWith("Alt + k KV · b budget · ", EmbeddedModelFilter.CatalogKeys);
         Assert.Equal(EmbeddedModelFilter.Keys, EmbeddedModelFilter.ServerAltKeys(uncensored: true, settings: false));
         Assert.Equal(EmbeddedModelFilter.KeysNoUncensored, EmbeddedModelFilter.ServerAltKeys(uncensored: false, settings: false));
         Assert.Equal(2, TextCells.Width(EmbeddedModelFilter.SizeGlyph));
@@ -112,6 +114,9 @@ public class EmbeddedModelFilterTests
         Assert.Equal(EmbeddedModelFilter.None.Buttons(withInstalled: true).Count, EmbeddedModelFilter.WidestButtons(withInstalled: true).Count);
 
         Assert.True(NeonSidekick.App.SettingsMenu.ControlRowJoins(EmbeddedModelFilter.WidestButtons(), 119));
+        // /server's, with no budget button (2026-12-29): one row in a narrower window than with it.
+        Assert.True(NeonSidekick.App.SettingsMenu.ControlRowJoins(EmbeddedModelFilter.WidestButtons(), 80, budget: false));
+        Assert.False(NeonSidekick.App.SettingsMenu.ControlRowJoins(EmbeddedModelFilter.WidestButtons(), 60, budget: false));
         Assert.False(NeonSidekick.App.SettingsMenu.ControlRowJoins(EmbeddedModelFilter.WidestButtons(), 80));
         Assert.False(NeonSidekick.App.SettingsMenu.ControlRowJoins(EmbeddedModelFilter.WidestButtons(withInstalled: true), 119));
         Assert.True(NeonSidekick.App.SettingsMenu.ControlRowJoins(EmbeddedModelFilter.WidestButtons(withInstalled: true), 135));

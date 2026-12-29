@@ -512,7 +512,7 @@ public partial class SettingsMenuTests
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Equal(["settings", "divider:8", "tools"], _settings.Current.ToolbarOrder!.Take(3));   // 1 to 7 are the default's since 2026-12-13 (neon's defaults); 1 to 14 from 2026-11-23 (1 to 3 until then; 1 and 2 until later still on 2026-10-13)
+        Assert.Equal(["settings", "divider:7", "tools"], _settings.Current.ToolbarOrder!.Take(3));   // 1 to 6 are the default's since 2026-12-29; 1 to 7 were the default's since 2026-12-13 (neon's defaults); 1 to 14 from 2026-11-23 (1 to 3 until then; 1 and 2 until later still on 2026-10-13)
         Assert.Contains(SettingsMenu.DividerButton, Output);
         Assert.Contains("    │   Divider", Output);
         pane.Dispose();
@@ -549,8 +549,8 @@ public partial class SettingsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Contains(SettingsMenu.DividerWaitsNotice, Output);
-        Assert.Single(_settings.Current.ToolbarOrder!, id => id == "divider:8");
-        Assert.DoesNotContain("divider:9", _settings.Current.ToolbarOrder!);
+        Assert.Single(_settings.Current.ToolbarOrder!, id => id == "divider:7");
+        Assert.DoesNotContain("divider:8", _settings.Current.ToolbarOrder!);
         pane.Dispose();
     }
 

@@ -82,7 +82,7 @@ public sealed class WebCompletionSnapshot(CompletionSources sources, CompletionL
                 continue;
             }
 
-            if (route.Trigger is '%' or '*' && !connectionDetails)
+            if (route.Trigger is '%' or '^' && !connectionDetails)
             {
                 note = null;
             }
@@ -127,6 +127,6 @@ public sealed class WebCompletionSnapshot(CompletionSources sources, CompletionL
     {
         bool folder = !answer.IsWordList && (match.EndsWith('/') || match.EndsWith('\\'));
         bool space = !(folder && folderRemains) && MentionCompleter.TakesSpace(match, answer.IsWordList);
-        return answer.Prefix + match + (space ? " " : "");
+        return MentionCompleter.Written(answer.Prefix, match) + (space ? " " : "");
     }
 }

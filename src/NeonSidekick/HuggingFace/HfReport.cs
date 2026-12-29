@@ -388,6 +388,9 @@ public static class HfReport
         return ContextWords(pick, fit.Effective, ctxWord);
     }
 
+    /// <summary>The context words of a model that won't fit: a dash. Pinned.</summary>
+    public const string NoContext = "—";
+
     /// <summary><see cref="ContextWords(HfContextPick, HfFit, bool)"/> under <paramref name="effective"/> alone (2026-12-06, <c>/server</c>'s rows, which have no <see cref="HfFit"/>).</summary>
     public static string ContextWords(HfContextPick pick, Settings.AppSettingsData effective, bool ctxWord = true)
     {
@@ -395,7 +398,7 @@ public static class HfReport
         ArgumentNullException.ThrowIfNull(effective);
         if (pick.Context is not { } context)
         {
-            return "—";
+            return NoContext;
         }
 
         bool fitWalk = EmbeddedKvCache.Fixed(effective.EmbeddedKvCache) is null;

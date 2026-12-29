@@ -238,7 +238,7 @@ internal sealed class SamplingMenu
         rows.Add(SectionRule.Bare);
         if (HasApply(key))
         {
-            rows.Add(Markup.Escape(SamplingText.ApplyCardRowName));
+            rows.Add(CardCopied(entry, SamplingCards.For(key)) ? Theme.DimMarkup(SamplingText.CardCopiedRowName) : Markup.Escape(SamplingText.ApplyCardRowName));
         }
 
         rows.Add(Markup.Escape(ownPage
@@ -252,34 +252,44 @@ internal sealed class SamplingMenu
         Markup.Escape(name.PadRight(SamplingText.LabelWidth)) + (own ? Theme.ColorMarkup(Theme.Ink, value) : Theme.DimMarkup(value));
 
     /// <summary>
-    /// A caption (2026-12-26): on <see cref="SamplingTab.This"/> the current model's whole id, then what its server does, the off switch, or
-    /// its card and where the server's values came from; on <see cref="SamplingTab.Any"/> what the tab is for; on
-    /// <see cref="SamplingTab.Others"/>, for one of them, that it isn't the current one, then its card. One run of text (a caption reads a
-    /// line break as a space).
+    /// A caption (2026-12-26). On a model since 2026-12-29 (the user's ask) a line each: <see cref="SamplingTab.This"/> the current model's whole id, whether
+    /// its card is in use on the sub-tab <paramref name="sub"/> (on Both, for the mode in force) and where the server's values came from; on
+    /// <see cref="SamplingTab.Others"/>, for one of them, that it isn't the current one, then whether its card applies. A server that ignores sampling, or the
+    /// variable, says so in place of the lines after the first; an off model's last line is what off means. On <see cref="SamplingTab.Any"/> one sentence, what the tab is for.
     /// </summary>
-    private static string CaptionOf(Dictionary<string, LlmSamplingEntry>? map, SamplingTab role, string key, Current current, View view)
+    private static string CaptionOf(Dictionary<string, LlmSamplingEntry>? map, SamplingTab role, string key, Current current, View view, SamplingMode sub)
     {
-        bool off = Entry(map, key) is { Off: true };
+        var entry = Entry(map, key);
+        bool off = entry is { Off: true };
         string? overridden = current.OverriddenBy is { } variable ? SamplingText.OverriddenCaption(variable) : null;   // before the off switch, which the variable undoes
         if (role == SamplingTab.Any)
         {
             return current.Ignored ?? (overridden is not null ? overridden : current.OwnOnly ? SamplingText.OpenRouterAnyCaption : off ? SamplingText.OffCaption(anyTab: true) : SamplingText.AnyModelCaption);
         }
 
-        var card = SamplingCards.For(key);
-        if (role == SamplingTab.Others)
+        bool here = role == SamplingTab.This;
+        string model = here ? SamplingText.ModelLine(key) : SamplingText.OtherModelLine(key);
+        if ((here ? current.Ignored ?? overridden : overridden) is { } instead)
         {
-            return Joined(SamplingText.NotCurrentModel(key), overridden ?? (off ? SamplingText.OffCaption(anyTab: false) : card is null ? null : SamplingText.OtherCardCaption(card, view.Cards, view.Local)));
+            return model + "\n" + CaptionIndent + instead;
         }
 
-        return (current.Ignored ?? overridden) is { } instead ? Joined(SamplingText.CurrentModel(key), instead)
-            : off ? Joined(SamplingText.CurrentModel(key), SamplingText.OffCaption(anyTab: false))
-            : Joined(SamplingText.CurrentModel(key),
-                card is null ? null : SamplingText.CardCaption(card, view.InForce, view.Cards, view.Local),
-                current.Server is null ? null : SamplingText.SourceCaption(current.Server));
+        var card = SamplingCards.For(key);
+        var mode = sub == SamplingMode.Both ? view.InForce : sub;
+        var state = SamplingText.StateOf(card, entry, current.OwnOnly ? null : Inherited(map, key, entry), here ? current.Server : null, mode, view.Cards, view.Local, off, ownPage: !here);
+        string? last = off ? CaptionIndent + SamplingText.OffCaption(anyTab: false)
+            : here && current.Server is { } server ? SamplingText.ServerLine(server)
+            : null;
+        return model + "\n" + SamplingText.CardLine(card, state, mode, here) + (last is null ? "" : "\n" + last);
     }
 
-    private static string Joined(params string?[] parts) => string.Join(" ", parts.OfType<string>());
+    /// <summary>A sentence among the caption's lines starts under their labels.</summary>
+    private const string CaptionIndent = "  ";
+
+    /// <summary>Whether <paramref name="entry"/>'s mode sets hold every value <paramref name="card"/> names (2026-12-29): the copy was made, so its row says so. False without a card.</summary>
+    public static bool CardCopied(LlmSamplingEntry? entry, SamplingCard? card) =>
+        card is not null && SamplingText.SubModes.Skip(1).All(mode => SamplingField.All.All(field =>
+            field.Get(card.For(mode)) is not { } value || (field.Get(entry?.Set(mode)) is { } own && SamplingField.Format(own) == SamplingField.Format(value))));
 
     /// <summary>
     /// Whether <paramref name="role"/>'s values are sent now, so its mode in force may say so (2026-12-26): a model there whose server takes
@@ -314,19 +324,22 @@ internal sealed class SamplingMenu
 
             string key = KeyOf(map, role, current.Model);
             var reported = role == SamplingTab.This ? current.Server : null;
-            string caption = CaptionOf(map, role, key, current, view);
             bool sent = Sent(map, role, current);
             var headings = new HashSet<int> { ClearRuleRow };
             var subTabs = SamplingText.SubModes
-                .Select(m => new MenuTab(SamplingText.SubTitleShown(m, view.InForce, sent), Rows(map, key, reported, m, view, current.OwnOnly)) { Caption = caption, Headings = headings })
+                .Select(m => new MenuTab(SamplingText.SubTitleShown(m, view.InForce, sent), Rows(map, key, reported, m, view, current.OwnOnly)) { Caption = CaptionOf(map, role, key, current, view, m), Headings = headings })
                 .ToList();
             int sub = Math.Clamp(subs?.GetValueOrDefault(role) ?? 0, 0, subTabs.Count - 1);
             string title = role == SamplingTab.This ? SamplingText.ThisModelTabTitle : SamplingText.AnyModelTabTitle;
-            return new MenuTab(title + (Entry(map, key) is { Off: true } ? SamplingText.OffMark : ""), subTabs[sub].Rows) { Caption = caption, Headings = headings, SubTabs = subTabs, Sub = sub };
+            return new MenuTab(title + (Entry(map, key) is { Off: true } ? SamplingText.OffMark : ""), subTabs[sub].Rows) { Caption = subTabs[sub].Caption, Headings = headings, SubTabs = subTabs, Sub = sub };
         }).ToList();
         // CaptionGap (2026-12-27, the user's ask): a blank line between the tabs' second row and the caption, on every tab.
-        return MenuPage.Tabbed(SamplingText.Label, tabs, IndexOf(roles, tab), SamplingText.Keys) with { SpaceToggles = true, CaptionGap = true };
+        return Structured(MenuPage.Tabbed(SamplingText.Label, tabs, IndexOf(roles, tab), SamplingText.Keys));
     }
+
+    // The caption a line each, its columns as written, a card in use wearing the good color (2026-12-29).
+    private static MenuPage Structured(MenuPage page) =>
+        page with { SpaceToggles = true, CaptionGap = true, CaptionKeepLines = true, CaptionColumns = true, CaptionGoodMark = SamplingText.CardInUseMark };
 
     /// <summary>The map key of a value tab: the current model's, or <c>*</c>'s as stored.</summary>
     private static string KeyOf(Dictionary<string, LlmSamplingEntry>? map, SamplingTab role, string? model) =>
@@ -359,12 +372,11 @@ internal sealed class SamplingMenu
         ArgumentNullException.ThrowIfNull(view);
         current ??= new Current(null);
         var own = view.ForOthers(current.OwnOnly);
-        string caption = CaptionOf(map, SamplingTab.Others, key, current, own);
         var headings = new HashSet<int> { ClearRuleRow };
         var tabs = SamplingText.SubModes
-            .Select(m => new MenuTab(SamplingText.SubTitle(m), Rows(map, key, null, m, own, current.OwnOnly, ownPage: true)) { Caption = caption, Headings = headings })
+            .Select(m => new MenuTab(SamplingText.SubTitle(m), Rows(map, key, null, m, own, current.OwnOnly, ownPage: true)) { Caption = CaptionOf(map, SamplingTab.Others, key, current, own, m), Headings = headings })
             .ToList();
-        return MenuPage.Tabbed(SamplingText.ModelTitle(key), tabs, sub, SamplingText.ModelKeys) with { SpaceToggles = true, CaptionGap = true };
+        return Structured(MenuPage.Tabbed(SamplingText.ModelTitle(key), tabs, sub, SamplingText.ModelKeys));
     }
 
     /// <summary>
@@ -388,7 +400,11 @@ internal sealed class SamplingMenu
             bool off = entry is { Off: true };
             var card = !anyTab && !off && shown.CardsSent ? SamplingCards.For(key) : null;
             yield return SamplingText.LinesHeading(role, key) + (off ? SamplingText.OffMark : "");
-            yield return "  " + CaptionOf(map, role, key, current, shown);
+            foreach (string line in CaptionOf(map, role, key, current, shown, SamplingMode.Both).Split('\n'))
+            {
+                yield return "  " + line;
+            }
+
             foreach (var field in SamplingField.All)
             {
                 yield return "  " + field.Wire.PadRight(SamplingText.LabelWidth) + SamplingText.FieldValue(field, entry, any, anyTab, reported, SamplingMode.Both, shown.InForce, card);
@@ -883,6 +899,11 @@ internal sealed class SamplingMenu
 
         if (apply && pick.Row == ApplyRow)
         {
+            if (CardCopied(entry, SamplingCards.For(key)))
+            {
+                return;   // "Card values copied ✓" (2026-12-29): nothing left to copy
+            }
+
             if (PlanCard(entry, SamplingCards.For(key)) is { } plan
                 && (plan.Changes.Count + plan.Shadowed.Count == 0
                     || await _menu.ConfirmAsync(SamplingText.ApplyCardQuestion(key, plan.Changes, plan.Shadowed), cancellationToken, close: false).ConfigureAwait(false)))

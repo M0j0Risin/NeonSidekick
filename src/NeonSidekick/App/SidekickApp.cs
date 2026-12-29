@@ -383,7 +383,7 @@ public sealed partial class SidekickApp
         // The video window (2026-10-05): VideoWindow.Player in the app on Windows, a fake in tests, none elsewhere.
         _videoPlayer = videoPlayer;
         // The thumbnail browser (2026-10-04): ThumbsWindow and PictureWindow.ShowQuietly and MoveOpen (2026-12-20) in the app, null in tests and
-        // elsewhere; ThumbsWindow.Close for the toolbar's 🪟 a second time.
+        // elsewhere; ThumbsWindow.Close for a MIDI button's second press.
         _openThumbs = openThumbs;
         _followThumbs = followThumbs;
         _showInViewer = showInViewer;

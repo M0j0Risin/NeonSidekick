@@ -122,13 +122,21 @@ public static class SamplingText
     public const string OthersCaption = "Saved for other models; each applies when you switch to it.";
 
     /// <summary>
-    /// What leads the <see cref="ThisModelTabTitle"/> tab's caption (2026-12-26): the whole id. Not "connected": the session keeps its model while
+    /// A line of the values tabs' caption (2026-12-29, the user's ask: one run of text said neither what it was about nor whether a card was in use): the
+    /// <paramref name="mark"/> (the <see cref="CardUse"/>'s, a blank on the other lines), its label in one column, its words. Pinned.
+    /// </summary>
+    private static string CaptionLine(string label, string words, string mark = " ") => mark + " " + label.PadRight(CaptionLabelWidth) + words;
+
+    private const int CaptionLabelWidth = 9;
+
+    /// <summary>
+    /// The <see cref="ThisModelTabTitle"/> tab's first line: the whole id, <c>  Model    qwen3-8b</c>. Not "connected": the session keeps its model while
     /// the server doesn't answer. Pinned.
     /// </summary>
-    public static string CurrentModel(string id) => $"{id}, the current model.";
+    public static string ModelLine(string id) => CaptionLine("Model", id);
 
-    /// <summary>What leads the caption of another model's own page (2026-12-26). Pinned.</summary>
-    public static string NotCurrentModel(string id) => $"{id}, not the current model; applies when you switch to it.";
+    /// <summary>The first line of another model's own page (2026-12-26). Pinned.</summary>
+    public static string OtherModelLine(string id) => CaptionLine("Model", id + ", not the current model; applies when you switch to it");
 
     /// <summary>The label column: the longest row name plus two cells.</summary>
     public static readonly int LabelWidth = SamplingField.All.Select(f => f.Wire.Length).Append(ExtraRowName.Length).Max() + 2;
@@ -171,6 +179,45 @@ public static class SamplingText
         return string.Join(LlmSampling.DescribeSeparator, sets);
     }
 
+    /// <summary>Which layer gives a field its value (2026-12-29): what its row names, and what the card's line is worked out from.</summary>
+    public enum ValueFrom
+    {
+        /// <summary>No layer: the server's own default, unknown.</summary>
+        Nothing,
+
+        /// <summary>The shown set's own.</summary>
+        Own,
+
+        /// <summary>The mode in force's set, on Both.</summary>
+        ModeSet,
+
+        /// <summary>Both, on a mode sub-tab.</summary>
+        Both,
+
+        /// <summary>The <c>*</c> entry's.</summary>
+        Any,
+
+        /// <summary>The model card's, sent by the app.</summary>
+        Card,
+
+        /// <summary>What the server said it applies.</summary>
+        Server,
+    }
+
+    /// <summary>A field's value and the layer it comes from, in <see cref="FieldValue"/>'s order; <see cref="ValueFrom.Nothing"/> with none.</summary>
+    internal static (double Value, ValueFrom From) Value(SamplingField field, LlmSamplingEntry? entry, LlmSamplingEntry? any, bool anyTab, ServerSampling? server,
+        SamplingMode sub, SamplingMode inForce, SamplingCard? card)
+    {
+        var mode = sub == SamplingMode.Both ? inForce : sub;
+        return field.Get(entry?.Set(sub)) is { } own ? (own, ValueFrom.Own)
+            : sub == SamplingMode.Both && field.Get(entry?.Set(mode)) is { } fromSet ? (fromSet, ValueFrom.ModeSet)
+            : sub != SamplingMode.Both && field.Get(entry) is { } fromBoth ? (fromBoth, ValueFrom.Both)
+            : !anyTab && (field.Get(any?.Set(mode)) ?? field.Get(any)) is { } inherited ? (inherited, ValueFrom.Any)
+            : field.Get(card?.For(mode)) is { } carded ? (carded, ValueFrom.Card)
+            : server?.Value(field.Key) is { } reported ? (reported, ValueFrom.Server)
+            : (0, ValueFrom.Nothing);
+    }
+
     /// <summary>
     /// What a named field's row shows for <paramref name="key"/>'s tab: its own value; else, on a model's tab, the
     /// <c>*</c> value it inherits (<c>0.7 (from Any model)</c>, <see cref="FromAny"/>); else, on the connected model's tab, what the server said it
@@ -184,33 +231,17 @@ public static class SamplingText
         SamplingMode sub = SamplingMode.Both, SamplingMode inForce = SamplingMode.Thinking, SamplingCard? card = null)
     {
         ArgumentNullException.ThrowIfNull(field);
-        if (field.Get(entry?.Set(sub)) is { } own)
+        var (value, from) = Value(field, entry, any, anyTab, server, sub, inForce, card);
+        return from switch
         {
-            return SamplingField.Format(own);
-        }
-
-        var mode = sub == SamplingMode.Both ? inForce : sub;
-        if (sub == SamplingMode.Both && field.Get(entry?.Set(mode)) is { } fromSet)
-        {
-            return SamplingField.Format(fromSet) + " " + FromSet(mode);
-        }
-
-        if (sub != SamplingMode.Both && field.Get(entry) is { } fromBoth)
-        {
-            return SamplingField.Format(fromBoth) + " " + FromBoth;
-        }
-
-        if (!anyTab && (field.Get(any?.Set(mode)) ?? field.Get(any)) is { } inherited)
-        {
-            return SamplingField.Format(inherited) + " " + FromAny;
-        }
-
-        if (field.Get(card?.For(mode)) is { } carded)
-        {
-            return SamplingField.Format(carded) + " " + FromCard;
-        }
-
-        return server?.Value(field.Key) is { } reported ? ServerValue(reported) : ServerDefault;
+            ValueFrom.Own => SamplingField.Format(value),
+            ValueFrom.ModeSet => SamplingField.Format(value) + " " + FromSet(sub == SamplingMode.Both ? inForce : sub),
+            ValueFrom.Both => SamplingField.Format(value) + " " + FromBoth,
+            ValueFrom.Any => SamplingField.Format(value) + " " + FromAny,
+            ValueFrom.Card => SamplingField.Format(value) + " " + FromCard,
+            ValueFrom.Server => ServerValue(value),
+            _ => ServerDefault,
+        };
     }
 
     /// <summary>A value a model's tab takes from the <c>*</c> entry: <c>(from *)</c> until 2026-12-26, when the strip stopped explaining the star. Pinned.</summary>
@@ -246,28 +277,109 @@ public static class SamplingText
     public static string SubTitleShown(SamplingMode mode, SamplingMode inForce, bool sent) =>
         sent && mode == inForce && mode != SamplingMode.Both ? SubTitle(mode) + InUseMark : SubTitle(mode);
 
-    /// <summary>
-    /// The card part of a model tab's caption (2026-12-07), ahead of <see cref="SourceCaption"/>: <c>Card: Qwen3.8, thinking in use.</c>,
-    /// or <c>Card: Qwen3.8, off in Settings.</c> while <c>Common › Sampling cards</c> is off, or (2026-12-08, review fix #13) <c>Card: Qwen3.8, not
-    /// sent: local servers only.</c> on a server the cards aren't for (<paramref name="local"/> false). Pinned.
-    /// </summary>
-    public static string CardCaption(SamplingCard card, SamplingMode inForce, bool on, bool local = true)
+    /// <summary>How much of a model's card is in effect (2026-12-29): the mark its line opens with.</summary>
+    public enum CardUse
     {
-        ArgumentNullException.ThrowIfNull(card);
-        return !on ? $"Card: {card.Name}, off in Settings."
-            : !local ? $"Card: {card.Name}, not sent: local servers only."
-            : $"Card: {card.Name}, {SamplingModes.Words(inForce)} in use.";
+        /// <summary>No card known: <c>–</c>.</summary>
+        None,
+
+        /// <summary>Every value the card names for the mode: <c>✓</c>.</summary>
+        InUse,
+
+        /// <summary>Some of them: <c>◐</c>.</summary>
+        Partly,
+
+        /// <summary>None of them: <c>✗</c>.</summary>
+        NotInUse,
     }
 
     /// <summary>
-    /// The card part of another model's caption (2026-12-26): <c>Card: Qwen3.</c>, or <c>Card: Qwen3, off in Settings.</c>; never "in use", nor what the
-    /// connected server takes, which is the current model's, unless it is one no card ever goes to (<paramref name="local"/> false: OpenRouter, the
-    /// last-10 review's #8). Pinned.
+    /// The state of a model's card for one mode (2026-12-29, the user's ask: whether it is applied was not plain, "thinking in use" said even while your own
+    /// values replaced all of it). Worked out from the values in effect, never from the setting: the embedded server starts with its card's values, so a card
+    /// can be in use with <i>Sampling cards</i> off.
     /// </summary>
-    public static string OtherCardCaption(SamplingCard card, bool on, bool local = true)
+    /// <param name="Use">How much of it is in effect.</param>
+    /// <param name="From">Where every value in effect comes from, when it is one place: <see cref="ValueFrom.Own"/> for your own sets, <see cref="ValueFrom.Server"/>
+    /// for the server's own defaults; else <see cref="ValueFrom.Card"/>.</param>
+    /// <param name="Missing">The wire names whose value isn't the card's, under <see cref="CardUse.Partly"/>.</param>
+    /// <param name="Why">Why nothing of it is, under <see cref="CardUse.NotInUse"/>.</param>
+    public sealed record CardState(CardUse Use, ValueFrom From, IReadOnlyList<string> Missing, string? Why);
+
+    /// <summary>
+    /// The state of <paramref name="card"/> for <paramref name="mode"/>, from what would be sent (<paramref name="entry"/>, <paramref name="any"/>, the card itself
+    /// while <paramref name="cardsOn"/> and <paramref name="local"/>), else what the server said it applies. An <paramref name="off"/> tab sends nothing. Pure.
+    /// </summary>
+    public static CardState StateOf(SamplingCard? card, LlmSamplingEntry? entry, LlmSamplingEntry? any, ServerSampling? server, SamplingMode mode, bool cardsOn, bool local, bool off, bool ownPage = false)
     {
-        ArgumentNullException.ThrowIfNull(card);
-        return on && local ? $"Card: {card.Name}." : CardCaption(card, SamplingMode.Thinking, on, local);
+        var fields = SamplingField.All.Where(f => f.Get(card?.For(mode)) is not null).ToList();
+        if (card is null || fields.Count == 0)
+        {
+            return new CardState(CardUse.None, ValueFrom.Nothing, [], null);
+        }
+
+        bool sent = !off && cardsOn && local;
+        // The mode's own set over Both, as they are sent: never Both, whose sub-tab leads with its own value.
+        var values = fields.Select(f => (Field: f, Got: Value(f, off ? null : entry, off ? null : any, anyTab: false, server, mode, mode, sent ? card : null))).ToList();
+        var same = values.Where(v => v.Got.From != ValueFrom.Nothing && SamplingField.Format(v.Got.Value) == SamplingField.Format(v.Field.Get(card.For(mode))!.Value)).ToList();
+        if (same.Count == 0)
+        {
+            bool yours = sent || values.All(v => Yours(v.Got.From));
+            return new CardState(CardUse.NotInUse, ValueFrom.Nothing, [], off ? ownPage ? ModelOffWhy : TabOffWhy : yours ? YoursWhy : !local ? LocalOnlyWhy : CardsOffWhy);
+        }
+
+        var from = same.All(v => Yours(v.Got.From)) ? ValueFrom.Own : same.All(v => v.Got.From == ValueFrom.Server) ? ValueFrom.Server : ValueFrom.Card;
+        return same.Count == values.Count ? new CardState(CardUse.InUse, from, [], null)
+            : new CardState(CardUse.Partly, from, [.. values.Except(same).Select(v => v.Field.Wire)], null);
+    }
+
+    // A value of the user's: the model's own sets, or the Any model tab's.
+    private static bool Yours(ValueFrom from) => from is ValueFrom.Own or ValueFrom.ModeSet or ValueFrom.Both or ValueFrom.Any;
+
+    /// <summary>Why a card isn't in use (2026-12-29): your values stand in for every one of its own. Pinned.</summary>
+    public const string YoursWhy = "your own values replace it";
+
+    /// <summary>See <see cref="YoursWhy"/>: the switch, and where it is. Pinned.</summary>
+    public const string CardsOffWhy = "Sampling cards is off (/settings › Local › Common)";
+
+    /// <summary>See <see cref="YoursWhy"/>: a server the cards aren't for (2026-12-08, review fix #13). Pinned.</summary>
+    public const string LocalOnlyWhy = "cards go to local servers only";
+
+    /// <summary>See <see cref="YoursWhy"/>. Pinned.</summary>
+    public const string TabOffWhy = "this tab is off";
+
+    /// <summary><see cref="TabOffWhy"/> on another model's own page, whose tabs are the sets. Pinned.</summary>
+    public const string ModelOffWhy = "this model is off";
+
+    /// <summary>The mark of a card in use, in the theme's good color (<see cref="UI.MenuPage.CaptionGoodMark"/>). Pinned.</summary>
+    public const string CardInUseMark = "✓";
+
+    /// <summary>
+    /// The card's line of a values tab's caption (2026-12-29): <c>✓ Card     in use for thinking, from your saved copy · Qwen3</c>, <c>◐ Card     partly in use for
+    /// thinking, all but top_k · Qwen3</c>, <c>✗ Card     not in use: your own values replace it · Qwen3</c>, or <c>– Card     none known for this model</c>. The
+    /// card's name ends it, so a narrow window cuts that first. On another model's page (<paramref name="current"/> false) nothing is in use: it applies, or doesn't. Pinned.
+    /// </summary>
+    public static string CardLine(SamplingCard? card, CardState state, SamplingMode mode, bool current)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (card is null || state.Use == CardUse.None)
+        {
+            return CaptionLine("Card", "none known for this model", "–");
+        }
+
+        string how = state.From switch
+        {
+            ValueFrom.Own => ", from your saved copy",
+            ValueFrom.Server => ", as the server's own defaults",
+            _ => "",
+        };
+        string words = SamplingModes.Words(mode);
+        var (mark, says) = state.Use switch
+        {
+            CardUse.InUse => (CardInUseMark, (current ? "in use for " : "applies for ") + words + how),
+            CardUse.Partly => ("◐", (current ? "partly in use for " : "partly applies for ") + words + ", all but " + BotChat.JoinNames(state.Missing)),
+            _ => ("✗", (current ? "not in use: " : "doesn't apply: ") + state.Why),
+        };
+        return CaptionLine("Card", says + " · " + card.Name, mark);
     }
 
     /// <summary>The key as a notice names a set (2026-12-07): <c>qwen3-8b (thinking)</c>, or the key alone for Both.</summary>
@@ -280,7 +392,10 @@ public static class SamplingText
     /// The row that copies the card's values into the model's sets (2026-12-07), under the rule before the toggle row, on a model tab with
     /// a card. Pinned.
     /// </summary>
-    public const string ApplyCardRowName = "Apply card values";
+    public const string ApplyCardRowName = "Copy card values";   // "Apply" until 2026-12-29: it is a copy, and the card may be in use without it
+
+    /// <summary>That row once your sets hold every value of the card's (2026-12-29); Enter there does nothing. Pinned.</summary>
+    public const string CardCopiedRowName = "Card values copied ✓";
 
     /// <summary>
     /// The yes/no before the card's values overwrite your own (2026-12-07): each change, then each Both value the card's fields will
@@ -291,7 +406,7 @@ public static class SamplingText
         ArgumentNullException.ThrowIfNull(changes);
         ArgumentNullException.ThrowIfNull(shadowed);
         string list = string.Join("; ", changes.Concat(shadowed));
-        return $"Apply the card's values to {key}? {list}.";
+        return $"Copy the card's values to {key}? {list}.";
     }
 
     /// <summary>One overwritten value in <see cref="ApplyCardQuestion"/> and the notice: <c>Thinking temperature 0.6 → 1</c>. Pinned.</summary>
@@ -339,15 +454,15 @@ public static class SamplingText
     /// <summary>A value the server reported: <c>0.8 (server)</c>. Pinned.</summary>
     public static string ServerValue(double value) => SamplingField.Format(value) + " (server)";
 
-    /// <summary>The connected model's tab caption: where its <see cref="ServerValue"/>s were read. Pinned.</summary>
-    public static string SourceCaption(ServerSampling server)
+    /// <summary>The server's line of the current model's caption, only when it reported values: where its <see cref="ServerValue"/>s were read. Pinned.</summary>
+    public static string ServerLine(ServerSampling server)
     {
         ArgumentNullException.ThrowIfNull(server);
-        return server.Source switch
+        return CaptionLine("Server", server.Source switch
         {
-            ServerSamplingSource.LlamaProps => "Defaults from llama.cpp's /props.",
-            _ => "Defaults from Ollama's /api/show (the Modelfile's parameters).",
-        };
+            ServerSamplingSource.LlamaProps => "llama.cpp's /props gives the values marked (server)",
+            _ => "Ollama's /api/show (the Modelfile's parameters) gives the values marked (server)",
+        });
     }
 
     /// <summary>The extra body as its row shows it and its edit starts from: compact JSON, or empty for none.</summary>

@@ -67,6 +67,84 @@ public partial class ChatScreenTests
         Assert.Empty(_chat.Requests);
     }
 
+    /// <summary>One switch for every database (2026-12-29, the user's ask): <c>%</c> lists each family whose tools are on, and nothing once it is off.</summary>
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    public async Task WithGeometry_PercentMention_ListsEveryFamilyWhoseToolsAreOn(bool on, bool sqlite, bool duck)
+    {
+        WriteProfileConfig("sqlite.json", """{ "databases": { "zebralite": { "path": "lite.db" } } }""");
+        WriteProfileConfig("duckdb.json", """{ "databases": { "zebraduck": { "path": "duck.duckdb" } } }""");
+        _settings.Update(d =>
+        {
+            d.TtsOutput = false;
+            d.DatabasePercentMention = on;
+            (d.SqliteTools, d.SqliteDatabasesOffered) = (sqlite, ["zebralite"]);
+            (d.DuckDbTools, d.DuckDbDatabasesOffered) = (duck, ["zebraduck"]);
+        });
+        TreeScreen();
+        foreach (char c in "%zeb")
+        {
+            _console.Input.PushKey(Keys.Char(c));
+        }
+
+        _console.Input.PushKey(Keys.Escape);
+        if (on)
+        {
+            _console.Input.PushKey(Keys.Escape);
+        }
+
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Equal(on && sqlite, output.Contains("zebralite", StringComparison.Ordinal));
+        Assert.Equal(on && duck, output.Contains("zebraduck", StringComparison.Ordinal));
+        Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>
+    /// <c>^</c> lists the shares and <c>*</c> the workflows, each alone (2026-12-29, the user's asks: the two signs traded lists), and
+    /// <i>Connection notes</i> off hides a share's path but no workflow's note.
+    /// </summary>
+    [Fact]
+    public async Task ThePagesLists_CaretIsTheShares_StarTheWorkflows()
+    {
+        File.WriteAllText(Path.Combine(_settings.ProfileComfyDirectory, "pony-txt2img.json"), "{\"6\":{\"class_type\":\"CLIPTextEncode\",\"inputs\":{\"text\":\"{{prompt}}\"}}}");
+        WriteProfileConfig("unc.json", "{ \"shares\": { \"zebrashare\": { \"path\": \"" + _dir.Replace("\\", "/", StringComparison.Ordinal) + "\" } } }");
+        _settings.Update(d =>
+        {
+            d.TtsOutput = false;
+            (d.UncTools, d.UncSharesOffered) = (true, ["zebrashare"]);
+            (d.ComfyTools, d.ComfyUrl, d.ComfyWorkflowsOffered) = (true, "http://gpu-box:8188", ["pony-txt2img"]);
+            d.WebUiConnectionDetails = false;
+        });
+        WebEventHub.Subscription? page = null;
+        IReadOnlyList<WebCompletionItem> Listed(string text) => Web.Complete(new WebCompleteRequest { Text = text, Cursor = text.Length, Seq = 1 }).Items;
+        IReadOnlyList<WebCompletionItem>? caret = null, star = null;
+        var input = WebSteps(
+            i =>
+            {
+                page = Web.Events.Subscribe();
+                PushLine(i, "/new");
+            },
+            i =>
+            {
+                caret = Listed("on ^");
+                star = Listed("with *");
+                PushLine(i, "/exit");
+            });
+
+        await RunAsync(input);
+
+        Assert.Equal(["zebrashare"], caret!.Select(x => x.Text));
+        Assert.Null(caret![0].Note);
+        Assert.Equal(["pony-txt2img"], star!.Select(x => x.Text));
+        Assert.NotNull(star![0].Note);
+        page!.Dispose();
+    }
+
     /// <summary>The page's <c>@</c> list follows the switch as it follows <c>File tools</c>; a command's paths there don't.</summary>
     [Fact]
     public async Task ThePagesAtList_FollowsItsSwitch_ACommandsPathsDoNot()

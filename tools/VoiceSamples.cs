@@ -290,7 +290,7 @@ static string Atlas(List<Preset> presets, string[] order)
           <div class="eyebrow">NeonSidekick · TTS voice presets</div>
           <h1>Voice <span>Atlas</span></h1>
           <p class="lede">Every preset in <code>assets/voices</code>, speaking one line at its own speed. To use one, copy its file into
-          <code>%USERPROFILE%\.neonsidekick\voices</code> and pick it on the TTS tab's <code>TTS voice preset</code> row. A file named like a
+          <code>%USERPROFILE%\.neonsidekick\voices</code> and pick it on the Voice tab's <code>TTS voice preset</code> row. A file named like a
           built-in replaces it. The bar is the first voice's share of the blend.</p>
         </header>
         <nav class="filters" aria-label="Folders">

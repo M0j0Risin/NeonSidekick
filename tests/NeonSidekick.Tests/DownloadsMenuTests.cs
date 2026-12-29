@@ -1,7 +1,10 @@
 using NeonSidekick.App;
 using NeonSidekick.Downloads;
+using NeonSidekick.Perf;
+using NeonSidekick.Speech;
 using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
+using Spectre.Console;
 using Spectre.Console.Testing;
 
 namespace NeonSidekick.Tests;
@@ -35,9 +38,14 @@ public sealed class DownloadsMenuTests : IDisposable
         GitAccessTests.DeleteTree(_dir);
     }
 
+    private static readonly ModelStore.DriveSpace Drive = new("C:", 1_000_000_000_000L, 412_000_000_000L);
+
+    // The caption's two rows as the page has them: the drive's, and the partials' own.
+    private static readonly string DriveRow = MenuPane.NoPointer + DownloadText.DriveLine(Drive, 0, DownloadText.DriveCells).Text;
+
     private DownloadsHost Host() => new(
         () => _partials,
-        () => 412_000_000_000L,
+        () => Drive,
         () => _queued,
         (_, partial) => partial is null || !partial.Orphan,
         (entry, _, _) => { _acts.Add("resume " + entry.Name); return Task.CompletedTask; },
@@ -65,8 +73,8 @@ public sealed class DownloadsMenuTests : IDisposable
     {
         Assert.Equal("📥 Downloads", DownloadText.Title);
         Assert.Equal("/downloads", DownloadText.Word);
-        Assert.Equal("p = pause/resume · x = cancel · s = start now · Shift+↑/↓ = move · d = delete · o = purge · c = clear · Esc = close", DownloadText.Keys);
-        Assert.Equal("models drive 412 GB free · 3 partials hold 18.2 GB", DownloadText.DiskLine(412_000_000_000L, 3, 18_200_000_000L));
+        Assert.Equal("3 partials hold 18.2 GB", DownloadText.PartialsLine(3, 18_200_000_000L));
+        Assert.Equal("1 partial holds 400 B", DownloadText.PartialsLine(1, 400));
         Assert.Equal("update v0.6.0", DownloadText.UpdateRow("v0.6.0"));
         Assert.Equal("📥 Gemma queued behind Qwen; /downloads lists the line", DownloadText.Queued("Gemma", "Qwen"));
         Assert.Equal("📥 Gemma: download canceled; its partial deleted", DownloadText.Cancelled("Gemma"));
@@ -80,7 +88,6 @@ public sealed class DownloadsMenuTests : IDisposable
         Assert.Equal("drafter · 40%", DownloadText.PartOf(DownloadText.DrafterWord, 0.4));
         Assert.Equal("projector", DownloadText.ProjectorWord);
         Assert.Equal("layers 2/5", DownloadText.Layers(2, 5));
-        Assert.True(DownloadText.Keys.Length <= 119);
     }
 
     /// <summary>
@@ -119,20 +126,24 @@ public sealed class DownloadsMenuTests : IDisposable
     }
 
     /// <summary>
-    /// ⏸ reads "⏸  pause", two spaces (2026-12-08, the user's ask: Windows Terminal draws ⏸ two cells wide over the one space), on the title row
-    /// while a row runs.
+    /// The pause button wears the home bar's one-cell mark and one space (2026-12-29, the user's ask: ⏸ is a blue emoji among one-color marks; it
+    /// needed two spaces, being drawn two cells wide), after ✕ cancel on the title row, and the hint row names what the row takes.
     /// </summary>
     [Fact]
-    public async Task ThePauseButton_HasItsTwoSpaces_OnTheTitleRow()
+    public async Task ThePauseButton_IsTheHomeBarsMark_AfterCancel_AndTheHintsMatchTheRow()
     {
-        Assert.Equal("⏸  pause", DownloadText.PauseButton);
+        Assert.Equal("‖ pause", DownloadText.PauseButton);
+        Assert.Equal(7, TextCells.Width(DownloadText.PauseButton));
         _registry.Begin("Qwen", DownloadKind.Model, @"C:\m\llm\q", 1000, resumable: true, owner: () => { });
         var (menu, pane, input) = PaneMenu();
         input.Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(DownloadText.PauseButton, MenuLayout.Rows(_console.Output));
+        string drawn = MenuLayout.Rows(_console.Output);
+        Assert.Contains(DownloadText.CancelButton + " │ " + DownloadText.PauseButton, drawn);
+        Assert.Contains("x = cancel · p = pause · Esc = close", drawn);
+        Assert.DoesNotContain("⏸", drawn);
         pane.Dispose();
     }
 
@@ -241,7 +252,7 @@ public sealed class DownloadsMenuTests : IDisposable
 
         release.Set();
         await AdvanceUntilAsync("Muse");
-        Assert.Contains(DownloadText.DiskLine(412_000_000_000L, 1, 400), MenuLayout.Rows(_console.Output), StringComparison.Ordinal);
+        Assert.Contains(DriveRow + "\n" + MenuPane.NoPointer + DownloadText.PartialsLine(1, 400), MenuLayout.Rows(_console.Output), StringComparison.Ordinal);
         input.Push(Keys.Escape);
         await shown;
         Assert.Equal(TimeSpan.FromMilliseconds(100), DownloadsMenu.ScanWait);
@@ -339,12 +350,148 @@ public sealed class DownloadsMenuTests : IDisposable
         var partial = Partial("Muse");
         var orphan = Partial("stray", orphan: true);
 
-        Assert.Equal([DownloadsMenu.Act.Pause, DownloadsMenu.Act.Cancel], DownloadsMenu.ActsFor(Row(running), true, false, false));
+        Assert.Equal([DownloadsMenu.Act.Cancel, DownloadsMenu.Act.Pause], DownloadsMenu.ActsFor(Row(running), true, false, false));
         Assert.Equal([DownloadsMenu.Act.Cancel], DownloadsMenu.ActsFor(Row(update), true, false, false));
         Assert.Equal([DownloadsMenu.Act.Cancel, DownloadsMenu.Act.StartNow], DownloadsMenu.ActsFor(Row(queued), true, false, false));
         Assert.Empty(DownloadsMenu.ActsFor(Row(tool), true, false, false));   // no owner: no stop
-        Assert.Equal([DownloadsMenu.Act.Resume, DownloadsMenu.Act.Delete], DownloadsMenu.ActsFor(Row(partial.Entry(-1), partial), true, false, false));
-        Assert.Equal([DownloadsMenu.Act.Delete, DownloadsMenu.Act.Clear, DownloadsMenu.Act.Purge], DownloadsMenu.ActsFor(Row(orphan.Entry(-2), orphan), true, true, true));
+        Assert.Equal([DownloadsMenu.Act.Delete, DownloadsMenu.Act.Resume], DownloadsMenu.ActsFor(Row(partial.Entry(-1), partial), true, false, false));
+        Assert.Equal([DownloadsMenu.Act.Clear, DownloadsMenu.Act.Purge, DownloadsMenu.Act.Delete], DownloadsMenu.ActsFor(Row(orphan.Entry(-2), orphan), true, true, true));
+        // The page's own first, then ✕ or 🗑️ (2026-12-29, the user's pick): only the last button changes as the cursor moves.
+        Assert.Equal([DownloadsMenu.Act.Clear, DownloadsMenu.Act.Cancel, DownloadsMenu.Act.Pause], DownloadsMenu.ActsFor(Row(running), true, true, false));
+        Assert.Equal([DownloadsMenu.Act.Clear, DownloadsMenu.Act.Cancel, DownloadsMenu.Act.StartNow], DownloadsMenu.ActsFor(Row(queued), true, true, false));
+        Assert.Equal([DownloadsMenu.Act.Clear], DownloadsMenu.ActsFor(null, false, true, false));
+    }
+
+    /// <summary>The hint row names the row's own keys in the buttons' order, the move keys while another waits, and always fits (2026-12-29, the user's pick).</summary>
+    [Fact]
+    public void TheHints_AreTheRowsOwn()
+    {
+        Assert.Equal("x = cancel · p = pause · Esc = close", DownloadsMenu.KeysFor([DownloadsMenu.Act.Cancel, DownloadsMenu.Act.Pause], false));
+        Assert.Equal("x = cancel · s = start now · Esc = close", DownloadsMenu.KeysFor([DownloadsMenu.Act.Cancel, DownloadsMenu.Act.StartNow], false));
+        Assert.Equal("x = cancel · s = start now · Shift+↑/↓ = move · Esc = close", DownloadsMenu.KeysFor([DownloadsMenu.Act.Cancel, DownloadsMenu.Act.StartNow], true));
+        Assert.Equal("d = delete · p = resume · Esc = close", DownloadsMenu.KeysFor([DownloadsMenu.Act.Delete, DownloadsMenu.Act.Resume], false));
+        Assert.Equal("c = clear · o = purge · d = delete · Esc = close", DownloadsMenu.KeysFor([DownloadsMenu.Act.Clear, DownloadsMenu.Act.Purge, DownloadsMenu.Act.Delete], false));
+        Assert.Equal("Esc = close", DownloadsMenu.KeysFor([], false));
+        Assert.True(TextCells.Width(DownloadsMenu.KeysFor([DownloadsMenu.Act.Clear, DownloadsMenu.Act.Purge, DownloadsMenu.Act.Cancel, DownloadsMenu.Act.StartNow], true)) <= 119);   // the most a row can have
+        Assert.All(Enum.GetValues<DownloadsMenu.Act>(), act => Assert.StartsWith(DownloadsMenu.ButtonOf(act).Key + " = ", DownloadsMenu.KeysFor([act], false), StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The drive row (2026-12-29, the user's ask: a bar with the used and the free space): used lit, what is still to come pending, the rest free; rounded
+    /// down but never hiding what there is; no bar with no total to read.
+    /// </summary>
+    [Fact]
+    public void TheDriveRow_ShowsUsedFreeAndToCome()
+    {
+        static ModelStore.DriveSpace Of(long total, long free, string name = "C:") => new(name, total * 1_000_000_000, free * 1_000_000_000);
+        const long GB = 1_000_000_000;
+        static string Leds(int on, int off) => new string(PerfText.LedOn[0], on) + new string(PerfText.LedOff[0], off);
+
+        Assert.Equal(("models drive C:  " + Leds(18, 2) + "  1,793.8 GB used · 253 GB free · 23 GB to come", ((int, int)?)(17, 1)),
+            DownloadText.DriveLine(new("C:", 2_046_800_000_000, 253 * GB), 23 * GB, 20));
+        Assert.Equal(("models drive C:  " + Leds(17, 3) + "  1,793.8 GB used · 253 GB free", ((int, int)?)(17, 0)), DownloadText.DriveLine(new("C:", 2_046_800_000_000, 253 * GB), 0, 20));
+        Assert.Equal((0, 0), DownloadText.DriveLine(Of(500, 500), 0, 20).Meter);                       // empty
+        Assert.Equal((1, 0), DownloadText.DriveLine(Of(500, 499), 0, 20).Meter);                       // a cell of anything there is
+        Assert.Equal((0, 1), DownloadText.DriveLine(Of(500, 500), 1, 20).Meter);
+        Assert.Equal((19, 1), DownloadText.DriveLine(Of(500, 1), 100 * GB, 20).Meter);                 // more to come than is free
+        Assert.Equal((19, 0), DownloadText.DriveLine(Of(500, 1), 0, 20).Meter);                        // nearly full is not full
+        Assert.Equal((20, 0), DownloadText.DriveLine(Of(500, 0), 5 * GB, 20).Meter);
+        Assert.Equal((5, 2), DownloadText.DriveLine(Of(100, 50), 20 * GB, 10).Meter);
+        Assert.Equal("models drive  " + Leds(5, 5) + "  50 GB used · 50 GB free", DownloadText.DriveLine(Of(100, 50, ""), 0, 10).Text);   // a Mac: no name
+        Assert.Equal(("models drive C: 50 GB free", null), DownloadText.DriveLine(Of(0, 50), 5 * GB, 20));
+        Assert.Equal(("models drive", null), DownloadText.DriveLine(null, 0, 20));
+
+        // Narrow: ten cells, on one row, cut rather than wrapped; the partials on their own.
+        var lines = DownloadsMenu.Lines([new DownloadEntry(1, "Qwen", DownloadKind.Model, DownloadState.Running)], [], []);
+        var narrow = DownloadsMenu.PageOf(lines, [], false, Drive, 0, [Partial("Muse")], 59);
+        var rows = MenuPane.CaptionLines(narrow, 59, MenuPane.CaptionMaxRows).Select(r => r.Text).ToList();
+        Assert.Equal(["  models drive C:  " + Leds(5, 5) + "  588 GB used · 412 GB free", "  1 partial holds 400 B"], rows);
+        Assert.Single(MenuPane.CaptionLines(DownloadsMenu.PageOf(lines, [], false, Drive, 0, [], 30), 30, MenuPane.CaptionMaxRows));
+        Assert.Equal((11, 0), DownloadsMenu.PageOf(lines, [], false, Drive, 0, [], 99).CaptionMeter);
+        Assert.Equal((11, 0), DownloadsMenu.PageOf([], [], false, Drive, 0, [], 139).CaptionMeter);   // "No downloads yet." has the row too
+        Assert.Equal(DownloadText.CheckingDisk, DownloadsMenu.PageOf(lines, [], false, null, 0, null, 139).Caption!.Trim());
+    }
+
+    /// <summary>The meter's colors: a lit cell in the theme's gradient by its place, what's to come and the free ones dim; its text unchanged.</summary>
+    [Fact]
+    public void TheMeter_IsTheThemesGradient_ThePendingAndFreeCellsDim()
+    {
+        Assert.Equal("▰▰▰▱▱", LedMeter.Text(2, 1, 5));
+        string markup = LedMeter.Markup(2, 1, 5);
+        Assert.Equal(LedMeter.Text(2, 1, 5), Markup.Remove(markup));
+        Assert.StartsWith("[#" + Theme.GradientStops[0].ToHex().ToLowerInvariant(), markup.ToLowerInvariant(), StringComparison.Ordinal);
+        Assert.EndsWith(Theme.DimMarkup("▰▱▱"), markup, StringComparison.Ordinal);
+        Assert.Equal(Theme.DimMarkup("▱▱"), LedMeter.Markup(0, 0, 2));
+        Assert.Equal((2, 5), LedMeter.Find("x ▰▰▰▱▱ y"));
+        Assert.Null(LedMeter.Find("none"));
+        var row = new MenuPane.CaptionRow("  a  ▰▰▱▱  [b]", false);
+        Assert.Equal("  a  " + LedMeter.Markup(1, 1, 4) + "  [[b]]", MenuPane.CaptionRowMarkup(row, null, null, (1, 1)));
+        Assert.Equal(Markup.Escape(row.Text), MenuPane.CaptionRowMarkup(row, null));
+    }
+
+    /// <summary>A row's bar rounds down, so it is full only at 100%, and its drawn text is as wide as the plain one; a finished row and an orphan stay dim.</summary>
+    [Theory]
+    [InlineData(0L, 0)]
+    [InlineData(810L, 8)]
+    [InlineData(990L, 9)]
+    [InlineData(1000L, 10)]
+    [InlineData(null, 0)]
+    public void ARowsBar_IsInTheThemesLeds(long? received, int lit)
+    {
+        var entry = new DownloadEntry(1, "Qwen [27B]", DownloadKind.Model, DownloadState.Running) { Received = received ?? 500, Total = received is null ? null : 1000 };
+        string drawn = DownloadsMenu.RowMarkup(new(null, entry, null), 12);
+
+        Assert.Contains(LedMeter.Markup(lit, 0, DownloadText.BarCells), drawn, StringComparison.Ordinal);
+        Assert.Equal(TextCells.Width(DownloadText.Row(entry, 12)), TextCells.Width(Markup.Remove(drawn)));
+        Assert.Equal(DownloadText.Row(entry, 12).Replace('█', '▰').Replace('░', '▱'), Markup.Remove(drawn));
+
+        var orphan = Partial("stray", orphan: true);
+        string dim = DownloadsMenu.RowMarkup(new(null, orphan.Entry(-1), orphan), 12);
+        Assert.Equal(Theme.DimMarkup(Markup.Remove(dim)), dim);
+        var done = entry with { State = DownloadState.Done };
+        Assert.Equal(Theme.DimMarkup(DownloadText.Row(done, 12)), DownloadsMenu.RowMarkup(new(null, done, null), 12));
+    }
+
+    /// <summary>The box under the list has its fullest row's height, whichever row the cursor is on: three rows at least, more for an error, five at most.</summary>
+    [Fact]
+    public void TheBox_HasTheFullestRowsHeight()
+    {
+        static DownloadEntry Row(int id, DownloadState state) => new(id, "Qwen", DownloadKind.Model, state) { Host = "huggingface.co", Target = @"C:\m\q" };
+        MenuPage Page(params DownloadEntry[] rows) => DownloadsMenu.PageOf(DownloadsMenu.Lines(rows, [], []), [], false, Drive, 0, [], 139);
+
+        Assert.Equal(3, Page(Row(1, DownloadState.Queued)).FooterRows);
+        Assert.Equal(3, Page(Row(1, DownloadState.Running) with { Detail = "file 1 of 2" }).FooterRows);
+        Assert.Equal(4, Page(Row(1, DownloadState.Running), Row(2, DownloadState.Failed) with { Detail = "file 1 of 2", Error = "no route" }).FooterRows);
+        Assert.Equal(5, Page(Row(1, DownloadState.Verifying) with { Detail = "file 1 of 2", Waiting = 1, Error = "x" }).FooterRows);
+    }
+
+    /// <summary>While a download runs the drive is read again by itself, at most once a tick, and the partials aren't (2026-12-29): "used" moves on.</summary>
+    [Fact]
+    public async Task WhileADownloadRuns_TheDriveIsReadAgain_NotThePartials()
+    {
+        int scans = 0, drives = 0;
+        long pending = 600;
+        _registry.Begin("Qwen", DownloadKind.Model, @"C:\m\llm\q", 1000, resumable: true, owner: () => { });
+        var host = Host() with
+        {
+            ScanPartials = () => { Interlocked.Increment(ref scans); return []; },
+            Drive = () => new ModelStore.DriveSpace("C:", 1_000_000_000_000L, 412_000_000_000L - 1_000_000_000L * Interlocked.Increment(ref drives)),
+            PendingBytes = () => pending,
+        };
+        var pane = new ScreenPane(_console, new ScreenGeometry(() => null, () => 100), _time) { Hint = () => "idle" };
+        var input = new ScriptedInput();
+        var menu = new DownloadsMenu(_registry, host, new TranscriptRenderer(pane), new MenuPane(pane, new KeySource(input, TimeSpan.FromMilliseconds(1))), _time);
+        pane.Show();
+
+        var shown = menu.ShowAsync(CancellationToken.None);
+        await AdvanceUntilAsync("411 GB free · 600 B to come");
+        pending = 200;
+        await AdvanceUntilAsync("409 GB free · 200 B to come");
+        input.Push(Keys.Escape);
+        await shown;
+
+        Assert.Equal(1, scans);
+        pane.Dispose();
     }
 
     [Fact]
@@ -441,7 +588,7 @@ public sealed class DownloadsMenuTests : IDisposable
 
         Assert.Equal(["resume Muse", "delete stray"], _acts);
         Assert.Contains(DownloadText.Purged(1), MenuLayout.Rows(_console.Output));
-        Assert.Contains(DownloadText.DiskLine(412_000_000_000L, 2, 800), MenuLayout.Rows(_console.Output));
+        Assert.Contains(DriveRow + "\n" + MenuPane.NoPointer + DownloadText.PartialsLine(2, 800), MenuLayout.Rows(_console.Output));
         pane.Dispose();
     }
 

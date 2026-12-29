@@ -21,7 +21,7 @@ internal sealed partial class SettingsMenu
         ["File", "Name", "Path", "Sign-in", "User", "Password store", "Password", "Access", "Description"];
 
     public const string UncWizardFileQuestion = "Which unc.json: this profile's or the global one?";
-    public const string UncWizardNameQuestion = "Its name: what the model passes as \"share\" and *name picks on the input line.";
+    public const string UncWizardNameQuestion = "Its name: what the model passes as \"share\" and ^name picks on the input line.";
     /// <summary>The path's question; a Mac's (2026-10-11) names its own forms. Pinned.</summary>
     public static string UncWizardPathQuestion => OperatingSystem.IsWindows()
         ? "The path: \\\\server\\share, a folder under it, or a local folder such as D:\\Data."

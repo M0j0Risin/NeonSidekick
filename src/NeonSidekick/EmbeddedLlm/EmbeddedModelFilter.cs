@@ -193,17 +193,20 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
     public const string KeysNoUncensored = "Alt + s size · o sort";
 
     /// <summary>
-    /// The settings row's part of a fit pane's hint (2026-12-09, Items #2 and #15): KV and VRAM budget, Alt keys (VRAM only off the panes since
+    /// The settings row's part of the catalog's hint (2026-12-09, Items #2 and #15): KV and VRAM budget, Alt keys (VRAM only off the panes since
     /// 2026-12-10, the user's ask; set in <c>/settings</c>). Pinned.
     /// </summary>
-    public const string SettingsAltWords = "k KV · b budget";
+    public const string SettingsAltWords = KvAltWords + " · b budget";
+
+    /// <summary><c>/server</c>'s part (2026-12-29, the user's ask: the VRAM budget left it): the KV cache alone. Pinned.</summary>
+    public const string KvAltWords = "k KV";
 
     /// <summary>
     /// <c>/server</c>'s Alt keys (2026-12-09, Item #2, the user's pick of three: one Alt prefix): the settings row's first when <paramref name="settings"/>
     /// (never the startup picker or an advisor's), then the filters, <c>x uncensored</c> only while an uncensored build is listed, then the catalog's. Pinned.
     /// </summary>
     public static string ServerAltKeys(bool uncensored, bool settings, bool catalog = false) =>
-        "Alt + " + (settings ? SettingsAltWords + " · " : "") + "s size · o sort" + (uncensored ? " · x uncensored" : "") + (catalog ? " · c catalog" : "");
+        "Alt + " + (settings ? KvAltWords + " · " : "") + "s size · o sort" + (uncensored ? " · x uncensored" : "") + (catalog ? " · c catalog" : "");
 
     /// <summary>
     /// <c>/server</c>'s Alt+C into the catalog (Item #11's rule): a hidden button since 2026-12-10, the Embedded section's <c>📦 Manage catalog…</c>

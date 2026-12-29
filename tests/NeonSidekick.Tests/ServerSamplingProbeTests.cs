@@ -262,12 +262,12 @@ public class ServerSamplingProbeTests
 
         var lines = SamplingMenu.Lines(map, new("mistral-7b", server)).ToList();
         int w = SamplingText.LabelWidth;
-        string caption = "mistral-7b, the current model. " + SamplingText.SourceCaption(server);
+        string caption = string.Join('\n', SamplingText.ModelLine("mistral-7b"), "– Card     none known for this model", SamplingText.ServerLine(server));
         Assert.Equal("This model: mistral-7b", lines[0]);
-        Assert.Equal("  " + caption, lines[1]);
-        Assert.Equal("  " + "temperature".PadRight(w) + "0.6", lines[2]);            // its own wins
-        Assert.Equal("  " + "top_p".PadRight(w) + "0.9 (from Any model)", lines[3]);   // then any model's
-        Assert.Equal("  " + "top_k".PadRight(w) + "40 (server)", lines[4]);          // then the server
+        Assert.Equal(caption.Split('\n').Select(l => "  " + l), lines[1..4]);
+        Assert.Equal("  " + "temperature".PadRight(w) + "0.6", lines[4]);            // its own wins
+        Assert.Equal("  " + "top_p".PadRight(w) + "0.9 (from Any model)", lines[5]);   // then any model's
+        Assert.Equal("  " + "top_k".PadRight(w) + "40 (server)", lines[6]);          // then the server
         int anyTab = lines.IndexOf(SamplingText.AnyModelTabTitle);
         Assert.Equal("  " + "top_k".PadRight(w) + SamplingText.ServerDefault, lines[anyTab + 4]);   // * is no one model: no server values
 
@@ -281,8 +281,8 @@ public class ServerSamplingProbeTests
     public void Wording_IsPinned()
     {
         Assert.Equal("40 (server)", SamplingText.ServerValue(40));
-        Assert.Equal("Defaults from llama.cpp's /props.", SamplingText.SourceCaption(ServerSamplingProbe.ParseLlamaProps(PropsNested)!));
-        Assert.Equal("Defaults from Ollama's /api/show (the Modelfile's parameters).", SamplingText.SourceCaption(ServerSamplingProbe.ParseOllamaShow(OllamaShow)!));
+        Assert.Equal("  Server   llama.cpp's /props gives the values marked (server)", SamplingText.ServerLine(ServerSamplingProbe.ParseLlamaProps(PropsNested)!));
+        Assert.Equal("  Server   Ollama's /api/show (the Modelfile's parameters) gives the values marked (server)", SamplingText.ServerLine(ServerSamplingProbe.ParseOllamaShow(OllamaShow)!));
         Assert.DoesNotContain(SettingsMenu.TabFields.SelectMany(f => f), f => SettingsMenu.FieldName(f).Contains("Hugging Face", StringComparison.Ordinal) && f != SettingsField.HuggingFaceTools && f != SettingsField.HuggingFaceApiKey);   // retired 2026-12-11
     }
 }

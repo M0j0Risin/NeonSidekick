@@ -830,7 +830,7 @@ internal sealed partial class ChatScreen
     // The pane's seams over this screen.
     private DownloadsHost DownloadsHostNow(INoticeSink sink) => new(
         ScanPartials,
-        () => _session.Embedded is { } embedded ? ModelStore.FreeBytesOn(embedded.ModelsDirectory) : null,
+        () => _session.Embedded is { } embedded ? ModelStore.DriveSpaceOn(embedded.ModelsDirectory) : null,
         QueuedPickRows,
         CanResume,
         (entry, partial, _) => ResumeFromPaneAsync(entry, partial, sink),
@@ -840,7 +840,8 @@ internal sealed partial class ChatScreen
         DeletePartial,
         DeletesToBin,
         SettleDownloads,
-        ClearDownloads);
+        ClearDownloads,
+        () => _session.Embedded is { } embedded ? DownloadRegistry.Current.BytesToComeOn(embedded.ModelsDirectory) : 0);
 
     // ▶ from the pane: under a reply it waits for the idle line (review #95, #97), said so, or for the turn task once the reply ended (#66); else
     // it runs now, on the screen's task.

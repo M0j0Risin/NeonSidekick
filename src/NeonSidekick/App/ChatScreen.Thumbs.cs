@@ -25,7 +25,7 @@ internal sealed partial class ChatScreen
     /// <summary>An open thumbnail browser moved to a picture quietly (<see cref="ThumbsWindow.Follow"/>); null where there is none.</summary>
     private readonly Action<string>? _followThumbs;
 
-    /// <summary>The thumbnail browser closed, true when one was open (2026-10-04, the toolbar's 🪟 a second time: <see cref="ThumbsWindow.Close"/>); null where there is none.</summary>
+    /// <summary>The thumbnail browser closed, true when one was open (2026-10-04; a MIDI button's second press since 2026-12-29: <see cref="ThumbsWindow.Close"/>); null where there is none.</summary>
     private readonly Func<bool>? _closeThumbs;
 
     /// <summary>The viewer moved to a picture without the keyboard, opened when there is none (<see cref="PictureWindow.ShowQuietly"/>); null where there is none.</summary>
