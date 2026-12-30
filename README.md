@@ -5,13 +5,13 @@
 ![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat&logo=windows&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?logo=apple&logoColor=white)
 
-Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference with frontier capabilities. It's one app for research, IT and admin work, software development, smart home and creative projects. Multiple profiles allow flexible configurations for any task.
+Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference with frontier capabilities. It's one app for research, IT and admin work, software development, smart home and creative projects.
 
-Native tools help models work efficiently. Tools are included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, download files, create documents, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images and many more. 
+Native tools help models work efficiently (see [Tools](docs/TOOLS.md)). Search the web, download files, create documents, write code, design databases, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images and many more. 
 
-Special tools are provided to edit skills and commands with and without the model's help. Share skills and commands between profiles or keep them separate. Automatic reflection learns and improves skills as you work.
+Tools are provided to edit skills and commands with and without the model's help. Automatic reflection learns and improves skills as you work. Share skills and commands between profiles or keep them separate. Convert skills into commands and vice-versa. 
 
-Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add unique options for accessibility.
+Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add unique options for accessibility. Just for fun, `botchat` lets selected profiles (and you) chat with eachother in a continuous, topic-driven group conversation with a limited set of tools.
 
 For developers, tools are provided for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans with or without a `Ralph loop`. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (ranges or branches) and can feed its findings back into `Plan mode` for continuous integration.
 
@@ -36,7 +36,7 @@ For developers, tools are provided for planning, building and auditing code proj
 - Optimized for local, single-GPU workflows.
 - Purpose-built tools recover when small local models fumble a call.
 - Flexible auto-compaction for local and frontier models alike.
-- `Profiles` and `advisors` allow local and frontier models to be freely mixed for any workflow.
+- Multiple `profiles` and `advisors` allow local and frontier models to be freely mixed for any workflow.
 - Keys, passwords and sign-ins are saved encrypted and never put in the conversation.
 - Shell policy, police and isolation modes to secure the processes and builds run by models.
 - `/shell doctor` checks your shell configuration and offers solutions for common isolation problems.
@@ -83,21 +83,21 @@ Connect a frontier model as your main model, an advisor or both; an advisor gets
 
 The file tools are restricted to the working directory by design, so they police themselves. Every other tool has file and network safety built-in relative to the  job it does, but the shell can do almost **anything**. So, the shell tools must be held by three **tiers** which you can set to fit your needs from completely **locked down** to the **wild west!**
 
-**Tier 1 - Policy:** the main policy decides whether the model gets a shell at all, and whether a command not on your allowed list asks first.
+**Tier 1** - The `shell policy` decides whether the model gets a shell at all, and whether a command not on your `allowed list` asks first.
 
 - 🚫 **off** (default)
   * No shell or script tool is offered. The model is restricted to native tools only.
 - 🔒 **ask**
-  * You approve each command not on the allowed list.  
+  * You approve or deny each command not on the `allowed list`.  
 - 🚀 **yolo**
   * Commands run unasked; the `shell police` still check for infractions when enabled.
 
-**Tier 2 - Police:** the `shell police` monitor for infractions with varying attention.
+**Tier 2** - The `shell police` monitor for infractions with varying attention.
 
 - 🥷 **off**
   * All commands run unchecked by the police.  
 - 👮 **patrol** (default)
-  * Checks each command's text before it runs. Infractions immediately cancel the command and give the model no advice to work around it.
+  * Checks each command's text before it runs. Infractions cancel the command with no advice to work around it.
 - 🕵️ **detective**
   * As patrol, and watches any other programs a command starts (Windows only).
 
@@ -109,7 +109,7 @@ The file tools are restricted to the working directory by design, so they police
   - 🛢️ **Database commands**: the model can't use the shell to get around the native database tools, which keep databases read-only unless you allow writes.
   - 🏛️ **Admin commands**: the model can't use the shell to get around the native admin tools, which ask before making any changes.
 
-**Tier 3 - Isolation:** isolation runs the shell in a container, as an unprivileged identity held by a tight ACL ([Sandbox on a Mac](docs/MAC.md#shell-isolation)).
+**Tier 3** - `shell isolation` runs the shell in a container, as an `unprivileged identity` ([Sandbox on a Mac](docs/MAC.md#shell-isolation)).
 
 - 🦋 **unisolated** (default)
   * Shell commands run normally, with your own identity and rights.
