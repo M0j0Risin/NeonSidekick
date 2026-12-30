@@ -124,15 +124,23 @@ The file tools are restricted to the working directory by design, so they police
 
 ### What you need
 
-- **A 64-bit Windows 10 or 11 PC** with an Intel or AMD processor with AVX2 (from about 2015 on), or an **Apple Silicon Mac** (M1 and later). 
+- **A 64-bit Windows 10 or 11 PC** or **Apple Silicon Mac**
+  * Windows:  Intel or AMD processor with AVX2 (from about 2015 on)
+  * Mac: M1 and later
   * No .NET runtime required.
+  
 - **Windows Terminal:** the app is built for it. It comes with Windows 11; on Windows 10, install it from the Microsoft Store.
   * On a Mac, [iTerm2](https://iterm2.com) works best ([why](docs/MAC.md#install-and-first-run)); Terminal.app works, with less.
+  
 - **A language model:** an [embedded](#embedded-models) one the app runs itself, one on [your own server](#local-servers), or a [frontier model](#frontier-models).
   * For local models, a graphics card with **16 GB of VRAM or more** (NVIDIA with driver 580 or newer, or any Vulkan card) **or an Apple Silicon Mac.**
+  
   * A larger graphics card with **32 GB of VRAM or more** can run the biggest (20-35B) quants in the default embedded catalog and many more on Hugging Face. Most local testing for this app was done on Windows 11 with a 32 GB GeForce RTX 5090 on 64 GB of system RAM. In particular, the dense Qwen3.8 27B NVFP4 quants are excellent on this setup.
-  * Support for highly-intelligent models on smaller cards is limited, but the smaller Gemma models (E2B, E4B & 12B) can load effectively on cards below 16 GB, including 16 GB MacBooks which share that 16 GB with the system. Gemma 4 12B, in particular, calls tools well enough and can be a good driver for some workflows. The smaller ones (E2B & E4B) can handle chat and simple tool calls, but will break down with more complex tasks.
-  * When running a local model isn't an option, or you want some Frontier power, use the frontier servers. Frontier models are priced independently per-model. But, even the lower-end models like Anthropic's Haiku, OpenAI's GPT 6 Luna or Gemini's 3.8 Flash can easily keep up with most 20-35B local models for pennies. Then, use the more expensive, higher-tier models only when you need them, as a main model or advisor. 
+  
+  * Support for highly-intelligent models on smaller cards is limited. But, the smaller Gemma models (E2B, E4B & 12B) can load effectively on cards below 16 GB, including 16 GB MacBooks which share that 16 GB with the system. Gemma 4 12B, in particular, calls tools well enough and can be a good driver for some workflows. The smaller ones (E2B & E4B) can handle chat and simple tool calls, but will break down with more complex tasks.
+  
+  * When running a local model isn't an option, or you want some Frontier power, use the frontier servers. Frontier models are priced independently per-model. But, even the lower-end models like Anthropic's Haiku, OpenAI's GPT 6 Luna or Gemini's 3.8 Flash can keep up with most 20-35B local models for pennies. Then, use the more expensive, higher-tier models only when you need them, as a main model or advisor. 
+  
   * With the Claude Code server, billing works the same as using Claude Clode in the terminal where each message counts against your hourly/weekly usage. It works completely in the background and you can still use Claude Code in another terminal along side it.
 
 Only for some features:
