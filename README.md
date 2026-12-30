@@ -45,11 +45,11 @@ On Windows or an Apple Silicon Mac, the app can run a model itself, privately, o
 - A starter catalog of suggested models is included, ready to download; each with tools, vision and drafter support.
 - Browse Hugging Face (`/hf`) with simple filters, see which quants fit your computer, and install more into your own catalog.
 - GPU layers, KV cache and context adjust automatically to fit your VRAM budget and quality preferences.
-- `VRAM-only` mode keeps models tightly bound to the GPU; no unexpected spills into system RAM.
 - Available reasoning levels adjust automatically per-model.
 - Customizable sampling settings adjust automatically for thinking and non-thinking modes.
 - Selectable vision projectors and drafters.
 - Simple aliasing for local models with extremely long or complex names.
+- `VRAM-only` mode keeps models tightly bound to the GPU; no unexpected spills into system RAM.
 - Support for optimized NVFP4 quants on NVIDIA Blackwell GPUs, RTX 50 series or newer (Windows only).
 
 ## Local servers
