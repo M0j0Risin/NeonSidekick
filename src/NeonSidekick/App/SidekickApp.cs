@@ -2447,7 +2447,7 @@ public sealed partial class SidekickApp
                 // /bench (2026-09-28): ahead of the server check, since the listing needs no LLM; a run refuses without one.
                 if (LineParse(text) is (SlashCommand.Bench, var testArgs))
                 {
-                    await HeadlessBenchAsync(session, testArgs, ForgetConversationAsync, cancellationToken).ConfigureAwait(false);
+                    await HeadlessBenchAsync(session, testArgs, files, ForgetConversationAsync, cancellationToken).ConfigureAwait(false);
                     assistant = session.Assistant;   // /bench missing connected others, then the run's own again (2026-12-28)
                     continue;
                 }
@@ -3764,7 +3764,7 @@ public sealed partial class SidekickApp
     /// line per test as it finishes (a fail's answer under it) and the table after as plain markdown — saved to the
     /// profile's <c>tests.json</c> as the screen saves it. Ctrl+C stops a run; what finished is shown and saved.
     /// </summary>
-    private async Task HeadlessBenchAsync(LlmSession session, string args, Func<Task> forgetConversation, CancellationToken cancellationToken)
+    private async Task HeadlessBenchAsync(LlmSession session, string args, WorkingDirectory files, Func<Task> forgetConversation, CancellationToken cancellationToken)
     {
         var history = new Bench.BenchHistory(_settings.ProfileDirectory);
         if (args.Length == 0)
@@ -3786,6 +3786,14 @@ public sealed partial class SidekickApp
         if (Bench.BenchText.IsForgetWord(args))
         {
             await HeadlessBenchForgetAsync(history, Bench.BenchText.ForgetRest(args)).ConfigureAwait(false);
+            return;
+        }
+
+        if (Bench.BenchText.IsExportWord(args))
+        {
+            // 2026-12-29: the same workbook, into the run's working folder; no server needed.
+            var (line, failed) = Bench.BenchExport.Run(args, history, files, _time);
+            await (failed ? HeadlessLineAsync("[error] " + line) : HeadlessNoticeLineAsync("[notice] " + line)).ConfigureAwait(false);
             return;
         }
 

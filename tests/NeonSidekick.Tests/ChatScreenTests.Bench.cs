@@ -232,9 +232,11 @@ public partial class ChatScreenTests
     public void Test_CompletesTheIds_TheGroups_All_AndMissing()
     {
         var items = ChatScreen.ArgumentItems("/bench", "", Sources());
-        Assert.Equal(["grid", "rule", "mind", "sycophancy", "json", "state", "needle", "multihop", "saturation", "reasoning", "structured", "long", "all", "missing", "forget"], items.Select(i => i.Text));   // forget since 2026-11-28 (Item #8 of the /usage cleanup)
+        Assert.Equal(["grid", "rule", "mind", "sycophancy", "json", "state", "needle", "multihop", "saturation", "reasoning", "structured", "long", "all", "missing", "export", "forget"], items.Select(i => i.Text));   // forget since 2026-11-28 (Item #8 of the /usage cleanup)
         Assert.Equal(["multihop", "missing", "mind"], ChatScreen.ArgumentItems("/bench", "m", Sources()).Select(i => i.Text).OrderByDescending(t => t.Length));
         Assert.Empty(ChatScreen.ArgumentItems("/bench", "mind x", Sources()));
+        Assert.Equal([new CompletionItem("export to=", BenchText.ExportToNote)], ChatScreen.ArgumentItems("/bench", "export ", Sources()));   // 2026-12-29
+        Assert.Empty(ChatScreen.ArgumentItems("/bench", "export to=x ", Sources()));
     }
 }
 
@@ -351,36 +353,40 @@ public partial class ChatScreenTests
 
     // ── Running from the tab (2026-12-02, the user's ask) ─────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>The run picker's choices: every test, then each group, then each test, each a word <c>/bench</c> runs.</summary>
+    /// <summary>The run picker's choices: every test, then each group, then each test, then <c>missing</c> (last since 2026-12-29), each a word <c>/bench</c> runs.</summary>
     [Fact]
-    public void BenchRunChoices_AreAll_Missing_ThenTheGroups_ThenTheTests_EachOneBenchRuns()
+    public void BenchRunChoices_AreAll_ThenTheGroups_ThenTheTests_ThenMissing_EachOneBenchRuns()
     {
         var choices = ChatScreen.BenchRunChoices();
         Assert.Equal(
-            [BenchCatalog.AllWord, BenchText.MissingWord, .. BenchCatalog.CategoryWords.Select(g => g.Word), .. BenchCatalog.All.Select(t => t.Id)],
+            [BenchCatalog.AllWord, .. BenchCatalog.CategoryWords.Select(g => g.Word), .. BenchCatalog.All.Select(t => t.Id), BenchText.MissingWord],
             choices.Select(c => c.Word));
         Assert.All(choices.Where(c => c.Word != BenchText.MissingWord), c => Assert.NotEmpty(BenchCatalog.Resolve(c.Word)));
         Assert.Equal("/bench mind", BenchText.RunCommand("mind"));
-        Assert.Equal(2 + BenchCatalog.CategoryWords.Count, ChatScreen.BenchRunGroupCount);
+        Assert.Equal(1 + BenchCatalog.CategoryWords.Count, ChatScreen.BenchRunGroupCount);
     }
 
     /// <summary>
-    /// Two lists (2026-12-02, the user's ask): the Groups heading over all and the categories, a blank line, the Tests heading over each test; each
-    /// row maps back to its choice, the headings and the blank to none.
+    /// Three lists (2026-12-02, the user's ask; missing apart from the groups since 2026-12-29): the Groups heading over all and the categories, the
+    /// Tests heading over each test, All local models over missing, a blank line between; each row maps back to its choice, the rest to none.
     /// </summary>
     [Fact]
-    public void BenchRunRows_AreTwoHeadedLists_TheGroupsThenTheTests()
+    public void BenchRunRows_AreThreeHeadedLists_TheGroups_TheTests_ThenMissing()
     {
         var choices = ChatScreen.BenchRunChoices();
         int groups = ChatScreen.BenchRunGroupCount;
-        var (rows, headings, choiceOf) = ChatScreen.BenchRunRows(choices, groups);
+        var (rows, headings, choiceOf) = ChatScreen.BenchRunRows(choices, ChatScreen.BenchRunSections);
+        int last = choices.Count - 1;
 
-        Assert.Equal(choices.Count + 3, rows.Count);   // two headings and the blank
-        Assert.Equal([0, groups + 2], headings.Order());
+        Assert.Equal(choices.Count + 5, rows.Count);   // three headings and two blanks
+        Assert.Equal([0, groups + 2, last + 4], headings.Order());
         Assert.Contains(UsageText.BenchRunGroupsHeading, rows[0], StringComparison.Ordinal);
         Assert.Equal("", rows[groups + 1]);
         Assert.Contains(UsageText.BenchRunTestsHeading, rows[groups + 2], StringComparison.Ordinal);
-        Assert.Equal([-1, .. Enumerable.Range(0, groups), -1, -1, .. Enumerable.Range(groups, choices.Count - groups)], choiceOf);
+        Assert.Equal("", rows[last + 3]);
+        Assert.Contains(UsageText.BenchRunModelsHeading, rows[last + 4], StringComparison.Ordinal);
+        Assert.StartsWith(BenchText.MissingWord, Spectre.Console.Markup.Remove(rows[last + 5]), StringComparison.Ordinal);
+        Assert.Equal([-1, .. Enumerable.Range(0, groups), -1, -1, .. Enumerable.Range(groups, last - groups), -1, -1, last], choiceOf);
         Assert.StartsWith(BenchCatalog.AllWord, Spectre.Console.Markup.Remove(rows[1]), StringComparison.Ordinal);
     }
 
@@ -405,6 +411,7 @@ public partial class ChatScreenTests
         Assert.Contains(UsageText.BenchRunTitle, output, StringComparison.Ordinal);
         Assert.Contains(SectionRule.Lead + " " + UsageText.BenchRunGroupsHeading, output, StringComparison.Ordinal);
         Assert.Contains(SectionRule.Lead + " " + UsageText.BenchRunTestsHeading, output, StringComparison.Ordinal);
+        Assert.Contains(SectionRule.Lead + " " + UsageText.BenchRunModelsHeading, output, StringComparison.Ordinal);
         Assert.Contains("✗ sycophancy", output, StringComparison.Ordinal);
         Assert.Equal("sycophancy", Assert.Single(Assert.Single(new BenchHistory(_settings.ProfileDirectory).Runs()).Results).Test);
     }
@@ -427,7 +434,116 @@ public partial class ChatScreenTests
         Assert.Contains(BenchText.AboutTellsLabel, output, StringComparison.Ordinal);
         Assert.Contains(UsageText.BenchAboutStopKeys, output, StringComparison.Ordinal);
         Assert.DoesNotContain(UsageText.BenchDeleteAllButton, output, StringComparison.Ordinal);
+        Assert.DoesNotContain(UsageText.BenchExportButton, output, StringComparison.Ordinal);   // nothing to export either, and no hint of it
+        Assert.DoesNotContain(UsageText.BenchRunExportKeys, output, StringComparison.Ordinal);
         Assert.DoesNotContain("Delete ", output, StringComparison.Ordinal);   // no delete question
+    }
+
+    // ── Exporting from the tab and typed (2026-12-29, the user's ask) ─────────────────────────────
+
+    private string BenchExportFolder()
+    {
+        string folder = Path.Combine(_dir, "work");
+        Directory.CreateDirectory(folder);
+        _settings.Update(d => { d.TtsOutput = false; d.WorkingDirectory = folder; });
+        return folder;
+    }
+
+    /// <summary>Alt+E asks, naming the file; a yes writes it, says so, and comes back on the same row: the Del after it asks about that row.</summary>
+    [Fact]
+    public async Task BenchTab_Export_AsksThenWrites_AndComesBackOnTheRow()
+    {
+        BenchPane();
+        string folder = BenchExportFolder();
+        var history = SaveBenchRuns(("qwen", "low", 0), ("gemma", "high", 1));
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Down), Key(Keys.Alt(UsageText.BenchExportKey)), Key(Keys.Char('y')), Key(Keys.Enter),
+            Key(Keys.Delete), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        string name = BenchText.ExportFileName(_time.GetLocalNow(), 1);
+        Assert.Contains(UsageText.BenchExportButton, output, StringComparison.Ordinal);
+        Assert.Contains("Export 2 saved bench runs to a spreadsheet?", output, StringComparison.Ordinal);
+        Assert.Contains(BenchText.Exported(2, name), output, StringComparison.Ordinal);
+        Assert.Equal([name], Directory.GetFiles(folder).Select(Path.GetFileName));
+        Assert.Contains("qwen", OfficeWriterTests.Read(File.ReadAllBytes(Path.Combine(folder, name)), new Office.OfficeRequest(Sheet: BenchText.RunsSheet)), StringComparison.Ordinal);
+        Assert.Contains(BenchText.DeleteRowQuestion(1, "qwen", "low"), output, StringComparison.Ordinal);
+        Assert.DoesNotContain(BenchText.DeleteAllQuestion(2), output, StringComparison.Ordinal);   // the closed button is no delete
+        Assert.Equal(2, history.Runs().Count);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BenchTab_ExportThenNo_WritesNothing_AndSaysNothing(bool escape)
+    {
+        BenchPane();
+        string folder = BenchExportFolder();
+        var history = SaveBenchRuns(("qwen", "low", 0));
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Alt(UsageText.BenchExportKey)), Key(escape ? Keys.Escape : Keys.Enter), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains("Export the saved bench run to a spreadsheet?", output, StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFiles(folder));
+        Assert.DoesNotContain(ChatScreen.KeptNotice, output, StringComparison.Ordinal);
+        Assert.Single(history.Runs());
+    }
+
+    /// <summary>With runs saved, a row of About the tests names the export too.</summary>
+    [Fact]
+    public async Task BenchTab_OnATestsRow_TheHintNamesTheExport_WhileRunsAreSaved()
+    {
+        BenchPane();
+        SaveBenchRuns(("qwen", "low", 0));
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Down), Key(Keys.Down), Key(Keys.Escape), Line("/exit"));   // the grid's row, the run, the first test
+
+        string output = await RunAsync();
+
+        Assert.Contains(UsageText.BenchAboutExportStopKeys, output, StringComparison.Ordinal);
+    }
+
+    /// <summary>Typed, it never asks: the working folder or to=, a second export of the minute the next name, never over a file, never outside.</summary>
+    [Fact]
+    public async Task BenchExport_Typed_WritesWithoutAsking_NeverOverAFile()
+    {
+        string folder = BenchExportFolder();
+        PushLine("/bench export");
+        Directory.CreateDirectory(Path.Combine(folder, "reports"));
+        string outside = Path.Combine(_dir, "outside.xlsx");
+        SaveBenchRuns(("qwen", "low", 0));
+        PushLine("/bench export");
+        PushLine("/bench export to=reports/");
+        PushLine("/bench export to=mine");
+        PushLine("/bench export to=mine.xlsx");
+        PushLine("/bench export to=out.pdf");
+        PushLine("/bench export \"to=" + outside + "\"");
+        PushLine("/bench export mine.xlsx");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        var now = _time.GetLocalNow();
+        Assert.DoesNotContain("to a spreadsheet?", output, StringComparison.Ordinal);
+        Assert.Contains(BenchText.Exported(1, BenchText.ExportFileName(now, 2)), output, StringComparison.Ordinal);
+        Assert.Contains(BenchText.ExportExists("mine.xlsx"), output, StringComparison.Ordinal);
+        Assert.Contains(Files.OutputNames.Refusal("out.pdf", BenchText.ExportExtension, _ => false)!, output, StringComparison.Ordinal);
+        Assert.Contains(BenchText.ExportUsage, output, StringComparison.Ordinal);
+        Assert.False(File.Exists(outside));
+        Assert.Equal(
+            new[] { "mine.xlsx", BenchText.ExportFileName(now, 1), BenchText.ExportFileName(now, 2), BenchText.ExportFileName(now, 1) }.Order(StringComparer.Ordinal),
+            Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task BenchExport_NothingSaved_IsAnError()
+    {
+        string folder = BenchExportFolder();
+        PushLine("/bench export");
+        PushLine("/exit");
+
+        Assert.Contains(BenchText.NoneSaved, await RunAsync(), StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFiles(folder));
     }
 
     /// <summary>

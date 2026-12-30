@@ -481,7 +481,7 @@ public enum SlashCommand
     /// <c>/bench</c> (2026-09-28 as <c>/test</c>, the user's ask: LLMTester's tests run from here; <c>/bench</c> since 2026-11-26, with
     /// <c>/usage</c>'s Bench tab): <c>/bench &lt;id | reasoning | structured | long | all&gt;</c> runs them against the connected model, <c>/bench missing</c> (2026-12-28) all of them on each local model and level with no full run
     /// (<see cref="Bench.BenchRunner"/>), a line per test and a table at the end, saved in the profile's <c>tests.json</c>;
-    /// a bare <c>/bench</c> lists the tests with their last verdicts, and <c>/usage bench</c> shows the saved runs (<c>/bench history</c> did until
+    /// <c>/bench export</c> (2026-12-29) writes them to a workbook; a bare <c>/bench</c> lists the tests with their last verdicts, and <c>/usage bench</c> shows the saved runs (<c>/bench history</c> did until
     /// 2026-11-27, the user's ask).
     /// Never in the conversation. Esc stops a run.
     /// </summary>

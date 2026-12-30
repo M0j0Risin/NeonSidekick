@@ -91,7 +91,9 @@ public class ConsistencyPassTests
         MenuFilter.HintBeforeEsc(SettingsMenu.KeepKeys.Replace(" · Esc", " · " + EmbeddedModelFilter.ServerAltKeys(uncensored: true, settings: true) + " · Esc", StringComparison.Ordinal), "gem"),   // and filtering
         MenuFilter.HintBeforeEsc(SettingsMenu.EmbeddedModelsKeys, ""),   // the catalog, idle (Item #4)
         MenuFilter.HintBeforeEsc(SettingsMenu.EmbeddedModelsKeys, "e4b"),   // and filtering
-        InfoPane.StopsHint(UsageText.BenchStopKeys),   // /usage › Bench's row cursor, Del and Shift+Del (2026-11-28, Item #8 of the /usage cleanup)
+        InfoPane.StopsHint(UsageText.BenchStopKeys, cells: 119),   // /usage › Bench's row cursor, Del and Shift+Del (2026-11-28, Item #8 of the /usage cleanup); no scroll keys since the export's (2026-12-29)
+        InfoPane.StopsHint(UsageText.BenchAboutStopKeys, cells: 119), InfoPane.StopsHint(UsageText.BenchAboutExportStopKeys, cells: 119),   // a test's row, and with runs saved
+        InfoPane.PlainHint(tabs: true, UsageText.BenchRunExportKeys),   // no row in view
         InfoPane.FilterHint(UsageText.SessionsStopKeys, "", cursor: true),   // /usage › Sessions (2026-12-04), no filter typed
         InfoPane.FilterHint(UsageText.SessionsStopKeys, "some words", cursor: true),   // and while filtering
         InfoPane.FilterHint(UsageText.SessionsHereKeys, "", cursor: false),   // no stop in view

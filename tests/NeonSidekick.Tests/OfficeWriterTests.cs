@@ -213,6 +213,47 @@ public sealed class OfficeWriterTests
         Assert.Contains("_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\">'Data'!$A$1:$F$3<", Part(book, "xl/workbook.xml"), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Several sheets and word colors (2026-12-29, <c>/bench export</c>): each its own part, relationship and filter name, the first selected; a <c>dxf</c> a
+    /// color, its fill in <c>bgColor</c> (Excel shows no other there, and the schema can't tell). One sheet with no colors writes neither.
+    /// </summary>
+    [Fact]
+    public void NewWorkbook_OfThreeSheets_ColorsWords_AndValidates()
+    {
+        using var buffer = new MemoryStream();
+        using (var writer = new ExcelWriter(buffer, "One", Clock, colors: [new("pass", "C6EFCE", "006100"), new("fail", "FFC7CE", "9C0006")]))
+        {
+            writer.Sheet.ColorColumns([1]);
+            Assert.Null(writer.Sheet.Begin(["A", "B"]));
+            writer.Sheet.Add([T("x"), T("pass")]);
+            var second = writer.NextSheet("Two");
+            Assert.Same(second, writer.Sheet);
+            Assert.Null(second.Begin(["C"]));
+            second.Add([T("y")]);
+            second.Add([T("z")]);
+            var third = writer.NextSheet("Three");
+            third.ColorColumns([0]);
+            Assert.Null(third.Begin(["D"]));
+            Assert.Equal(0, writer.Finish().Rows);
+        }
+
+        byte[] book = buffer.ToArray();
+        OfficeSchema.ValidWorkbook(book);
+        Assert.Contains("| 2 | x | pass |", Read(book, new OfficeRequest(Sheet: "One")), StringComparison.Ordinal);
+        Assert.Contains("| 3 | z |", Read(book, new OfficeRequest(Sheet: "Two")), StringComparison.Ordinal);
+        Assert.Contains("| 1 | D |", Read(book, new OfficeRequest(Sheet: "Three")), StringComparison.Ordinal);
+        string styles = Part(book, "xl/styles.xml");
+        Assert.Contains("<dxfs count=\"2\">", styles, StringComparison.Ordinal);
+        Assert.Contains("<bgColor rgb=\"FFC6EFCE\"", styles, StringComparison.Ordinal);
+        Assert.DoesNotContain("fgColor", styles, StringComparison.Ordinal);
+        Assert.Contains("<conditionalFormatting sqref=\"B2:B2\">", Part(book, "xl/worksheets/sheet1.xml"), StringComparison.Ordinal);
+        Assert.DoesNotContain("conditionalFormatting", Part(book, "xl/worksheets/sheet3.xml"), StringComparison.Ordinal);   // no rows
+        Assert.Contains("tabSelected", Part(book, "xl/worksheets/sheet1.xml"), StringComparison.Ordinal);
+        Assert.DoesNotContain("tabSelected", Part(book, "xl/worksheets/sheet2.xml"), StringComparison.Ordinal);
+        Assert.Contains("localSheetId=\"1\" hidden=\"1\">'Two'!$A$1:$A$3<", Part(book, "xl/workbook.xml"), StringComparison.Ordinal);
+        Assert.DoesNotContain("dxf", Part(NewBook(["A"], []), "xl/styles.xml"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void NewWorkbook_Properties_NameNoPerson_AndCarryTheClock()
     {

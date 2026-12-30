@@ -25,7 +25,13 @@ public interface IWorkbookJob : IDisposable
 }
 
 /// <summary>
-/// A new workbook of one sheet (2026-10-29, the Office writing plan): <c>xl/workbook.xml</c> (a <c>bookViews</c>, the sheet, the filter's
+/// A word a sheet colors wherever a marked column holds it (2026-12-29, <c>/bench export</c>'s verdicts): a conditional format, so the color survives
+/// a sort or an edit. <paramref name="Fill"/> and <paramref name="Text"/> are <c>RRGGBB</c>.
+/// </summary>
+public sealed record WordColor(string Word, string Fill, string Text);
+
+/// <summary>
+/// A new workbook, of one sheet or, since 2026-12-29 (<see cref="NextSheet"/>, <c>/bench export</c>), of several (2026-10-29, the Office writing plan): <c>xl/workbook.xml</c> (a <c>bookViews</c>, the sheet, the filter's
 /// hidden <c>_xlnm._FilterDatabase</c> name as Excel writes it), its relationships, the styles (a normal and a bold font, number formats
 /// <see cref="FirstFormatId"/>+ for <c>yyyy-mm-dd</c>, <c>yyyy-mm-dd hh:mm:ss</c>, <c>hh:mm:ss</c> and <c>[h]:mm:ss</c>, which
 /// <see cref="NumberFormats"/> reads back as dates and times), the sheet, and the properties.
@@ -45,36 +51,71 @@ public sealed class ExcelWriter : IWorkbookJob
     public const int IntegerFormatId = 1;
 
     private const string Ns = SheetWriter.Ns;
-    private const string SheetPart = "xl/worksheets/sheet1.xml";
 
     private readonly OfficePackageWriter _package;
-    private readonly string _sheetName;
     private readonly string? _title;
-    private readonly XmlWriter _sheetXml;
+    private readonly IReadOnlyList<WordColor> _colors;
+    private readonly List<(string Name, string FilterRange)> _done = [];   // the sheets finished, in order
+    private string _sheetName;
+    private XmlWriter _sheetXml;
 
     /// <param name="output">Where the file goes (left open).</param>
     /// <param name="sheetName">The sheet's name, already judged by <see cref="SheetName"/>.</param>
     /// <param name="title">The document's title for its properties; null for none.</param>
-    public ExcelWriter(Stream output, string sheetName, TimeProvider time, string? title = null)
+    /// <param name="colors">The words a sheet may color (<see cref="SheetWriter.ColorColumns"/>); null, as every other workbook, writes no <c>dxfs</c>.</param>
+    public ExcelWriter(Stream output, string sheetName, TimeProvider time, string? title = null, IReadOnlyList<WordColor>? colors = null)
     {
         _package = new OfficePackageWriter(output, time);
         _sheetName = sheetName ?? throw new ArgumentNullException(nameof(sheetName));
         _title = title;
+        _colors = colors ?? [];
         using (var w = _package.Part("xl/styles.xml", StylesType))
         {
-            WriteStyles(w);
+            WriteStyles(w, _colors);
         }
 
-        _sheetXml = _package.Part(SheetPart, SheetWriter.ContentType);
-        Sheet = new SheetWriter(_sheetXml, new SheetStyles(1, 2, 3, 4, 5, 6), date1904: false, selected: true);
+        (_sheetXml, Sheet) = Open();
     }
 
-    public SheetWriter Sheet { get; }
+    /// <summary>The sheet being filled: the first, then each <see cref="NextSheet"/>'s.</summary>
+    public SheetWriter Sheet { get; private set; }
 
-    public SheetResult Finish()
+    /// <summary>
+    /// The open sheet finished and another begun after it (2026-12-29, <c>/bench export</c>): the zip takes one part at a time, so a sheet is done
+    /// before the next. <paramref name="name"/> is already judged by <see cref="SheetName"/> and unlike the others.
+    /// </summary>
+    public SheetWriter NextSheet(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        CloseSheet();
+        _sheetName = name;
+        (_sheetXml, Sheet) = Open();
+        return Sheet;
+    }
+
+    // The next worksheet part, in the workbook's order; the first is the selected tab.
+    private (XmlWriter Xml, SheetWriter Sheet) Open()
+    {
+        var xml = _package.Part("xl/" + SheetTarget(_done.Count), SheetWriter.ContentType);
+        return (xml, new SheetWriter(xml, new SheetStyles(1, 2, 3, 4, 5, 6), date1904: false, selected: _done.Count == 0, _colors));
+    }
+
+    private SheetResult CloseSheet()
     {
         var result = Sheet.Finish();
         _sheetXml.Dispose();
+        _done.Add((_sheetName, result.FilterRange));
+        return result;
+    }
+
+    private static string Number(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string SheetTarget(int index) => "worksheets/sheet" + Number(index + 1) + ".xml";
+
+    /// <summary>The last sheet closed and the rest of the package written; the last sheet's figures.</summary>
+    public SheetResult Finish()
+    {
+        var result = CloseSheet();
         using (var w = _package.Part("xl/workbook.xml", WorkbookType))
         {
             w.WriteStartElement("workbook", Ns);
@@ -84,20 +125,32 @@ public sealed class ExcelWriter : IWorkbookJob
             w.WriteEndElement();
             w.WriteEndElement();
             w.WriteStartElement("sheets", Ns);
-            w.WriteStartElement("sheet", Ns);
-            w.WriteAttributeString("name", _sheetName);
-            w.WriteAttributeString("sheetId", "1");
-            w.WriteAttributeString("id", OfficePackageWriter.RNs, "rId1");
-            w.WriteEndElement();
+            for (int i = 0; i < _done.Count; i++)
+            {
+                w.WriteStartElement("sheet", Ns);
+                w.WriteAttributeString("name", _done[i].Name);
+                w.WriteAttributeString("sheetId", Number(i + 1));
+                w.WriteAttributeString("id", OfficePackageWriter.RNs, "rId" + Number(i + 1));
+                w.WriteEndElement();
+            }
+
             w.WriteEndElement();
             w.WriteStartElement("definedNames", Ns);
-            FilterName(w, 0, _sheetName, result.FilterRange);
+            for (int i = 0; i < _done.Count; i++)
+            {
+                FilterName(w, i, _done[i].Name, _done[i].FilterRange);
+            }
+
             w.WriteEndElement();
             w.WriteEndElement();
         }
 
-        _package.Relate("xl/workbook.xml", "rId1", "worksheet", "worksheets/sheet1.xml");
-        _package.Relate("xl/workbook.xml", "rId2", "styles", "styles.xml");
+        for (int i = 0; i < _done.Count; i++)
+        {
+            _package.Relate("xl/workbook.xml", "rId" + Number(i + 1), "worksheet", SheetTarget(i));
+        }
+
+        _package.Relate("xl/workbook.xml", "rId" + Number(_done.Count + 1), "styles", "styles.xml");
         _package.Relate("", _package.NextId(""), "officeDocument", "xl/workbook.xml");
         _package.Properties(_title);
         _package.Finish();
@@ -220,7 +273,8 @@ public sealed class ExcelWriter : IWorkbookJob
     }
 
     /// <summary>The styles part: <c>cellXfs</c> 0 plain, 1 the bold header, 2–5 the four formats, 6 a whole number in full (built-in format 1, <c>0</c>).</summary>
-    public static void WriteStyles(XmlWriter w)
+    /// <param name="colors">A <c>dxf</c> each, in order (2026-12-29); null or none writes no <c>dxfs</c>.</param>
+    public static void WriteStyles(XmlWriter w, IReadOnlyList<WordColor>? colors = null)
     {
         ArgumentNullException.ThrowIfNull(w);
         w.WriteStartElement("styleSheet", Ns);
@@ -267,6 +321,40 @@ public sealed class ExcelWriter : IWorkbookJob
         w.WriteAttributeString("name", "Normal");
         w.WriteAttributeString("xfId", "0");
         w.WriteAttributeString("builtinId", "0");
+        w.WriteEndElement();
+        w.WriteEndElement();
+        if (colors is { Count: > 0 })
+        {
+            w.WriteStartElement("dxfs", Ns);
+            w.WriteAttributeString("count", Number(colors.Count));
+            foreach (var color in colors)
+            {
+                Dxf(w, color);
+            }
+
+            w.WriteEndElement();
+        }
+
+        w.WriteEndElement();
+    }
+
+    /// <summary>
+    /// A conditional format's look (2026-12-29): the text's color, then the fill as Excel writes one, no pattern named and the color in
+    /// <c>bgColor</c>. A cell's solid fill keeps it in <c>fgColor</c>; here Excel would not show that, and the schema can't tell.
+    /// </summary>
+    private static void Dxf(XmlWriter w, WordColor color)
+    {
+        w.WriteStartElement("dxf", Ns);
+        w.WriteStartElement("font", Ns);
+        w.WriteStartElement("color", Ns);
+        w.WriteAttributeString("rgb", "FF" + color.Text);
+        w.WriteEndElement();
+        w.WriteEndElement();
+        w.WriteStartElement("fill", Ns);
+        w.WriteStartElement("patternFill", Ns);
+        w.WriteStartElement("bgColor", Ns);
+        w.WriteAttributeString("rgb", "FF" + color.Fill);
+        w.WriteEndElement();
         w.WriteEndElement();
         w.WriteEndElement();
         w.WriteEndElement();

@@ -90,7 +90,7 @@ Elsewhere:
 | `/usage context` | Opens the same tab as `/usage`. |
 | `/usage sessions [here]` | The Sessions tab: the stored conversations, newest first (type to filter), the cursor's session in full under them. Enter opens a session's page (restore, rename, export, purge); Del purges it, asking. |
 | `/usage database` | The Database tab: the session database's size, coverage, retention and turns a week, then each model across saved sessions. |
-| `/usage bench` | The Bench tab: each model's latest `/bench` verdict per test with its input and output speed, the recent runs with their tokens and speeds, and what each test checks. |
+| `/usage bench` | The Bench tab: each model's latest `/bench` verdict per test with its input and output speed, the recent runs with their tokens and speeds, and what each test checks. 📗 export saves the runs as a spreadsheet. |
 | `/usage system\|prompt\|tools\|skills\|memory\|project` | The System tab, on that sub-tab: the system message's persona and rules, each tool offered, the skills block, the memory, the project notes. Memory and Project are read-only; Prompt and Project are rendered as Markdown. |
 | `/usage sysprompt [to=<path>]` | Writes the system message and every tool offered to a Markdown file here, or at `to=` (a file or a folder), never over a file. |
 
@@ -421,6 +421,7 @@ Run the [Admin](TOOLS.md#admin) tools yourself, the [network checks](TOOLS.md#ne
 | `/loop end`, `/loop kill` | Ends the running loop after its pass, or stops it now. See [Loops](#loops). |
 | `/bench [<id>\|reasoning\|structured\|long\|all]` | Runs benchmark tests against the connected model. See [Benchmark tests](#benchmark-tests). |
 | `/bench missing` | Runs every test on each local model, at each reasoning level with no full run saved. A checklist asks first. |
+| `/bench export [to=<path>]` | Saves every saved run as an Excel workbook in the working folder, or at `to=` (a file or a folder); never over a file. |
 | `/bench forget all\|last\|<model> [<level>]` | Deletes saved runs: all, the newest, or one model's (at one level if given; `-` for none). A model name may hold spaces; one named `all` or `last` needs its level. Asks first, except headless. |
 | `/learn [<note>]`, `/learn sessions [<n>\|<search>]` | Writes or improves a skill in the background from the last turn, or stored sessions (the newest 5, *n* up to 20, or a search); *Reflection › Writes* `update-only` only improves one. Needs *Agent skills* and *Model › Offer tools*. |
 | `/timer [<duration> [<name>]]`, `/timer stopwatch [<name>]`, `/timer stop <name>\|all` | Lists or starts timers (`10m`, `1h30m`; a bare number is minutes; up to 24 hours), starts a stopwatch (again, it says its time), or stops one or all. A timer rings *Timer tone*, a stopwatch never; works with *Timer tools* off. |
@@ -689,6 +690,7 @@ A run ends with a table by group, the time it took, the run's tokens and speed, 
 * It loads one model at a time and can take hours. Esc stops it and keeps the runs that finished; `/bench missing` again goes on from there. Your own model is loaded again at the end.
 * A server that doesn't say which reasoning levels a model takes is asked one short question at each, and levels that make no difference count as one. LM Studio's models are loaded and unloaded for it; one you had loaded stays loaded.
 * The last 1,000 runs are saved in the profile's `tests.json`. `/usage bench` shows the recent runs, and its ▷ run starts one; `/bench forget` or Del on the Bench tab deletes them.
+* `/bench export` or 📗 export on the Bench tab (which asks first) saves them as an `.xlsx` with three sheets: Summary (each model and level, its verdicts in color), Runs, and Results (each test's reason, answer and figures).
 
 ### Imagine options
 

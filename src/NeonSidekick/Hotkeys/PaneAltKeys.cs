@@ -58,6 +58,7 @@ public static class PaneAltKeys
         ('e', "show the file", Pictures),
         (WebUiText.EnabledKey, "on/off", "/webui"),
         (TasksMenu.EndAction.Key, "end", "/tasks"),
+        (UsageText.BenchExportKey, "export", "/usage Bench"),
 
         (DockerMenu.RunningKey, "running only", "/docker"),
         ('f', "folder", "/tasks"),

@@ -407,5 +407,7 @@ public sealed class UsageBenchTests
     {
         Assert.Equal("🗑️ delete all", UsageText.BenchDeleteAllButton);
         Assert.Equal(2 + " delete all".Length, TextCells.Width(UsageText.BenchDeleteAllButton));
+        Assert.Equal("📗 export", UsageText.BenchExportButton);   // the user's pick (2026-12-29)
+        Assert.Equal(2 + " export".Length, TextCells.Width(UsageText.BenchExportButton));
     }
 }

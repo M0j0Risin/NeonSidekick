@@ -52,6 +52,22 @@ internal sealed partial class ChatScreen
             return;
         }
 
+        if (BenchText.IsExportWord(args))
+        {
+            // 2026-12-29: read and written here, at the idle line; the Bench tab's button works under a run or a reply too.
+            var (line, failed) = BenchExport.Run(args, history, _files, _time);
+            if (failed)
+            {
+                _transcript.Error(line);
+            }
+            else
+            {
+                _transcript.Notice(line);
+            }
+
+            return;
+        }
+
         if (BenchText.IsMissingWord(args))
         {
             await HandleBenchMissingAsync(cancellationToken).ConfigureAwait(false);   // 2026-12-28
@@ -198,12 +214,13 @@ internal sealed partial class ChatScreen
     private (string? Model, string Reasoning)? BenchCurrent() =>
         _session.Assistant is { } assistant ? (_session.ShownModelId, BenchText.ReasoningWord(assistant.Reasoning)) : null;
 
-    /// <summary><c>/bench</c>'s argument list: each test by id (its name the note), the three group words, <c>all</c> and <c>missing</c>.</summary>
+    /// <summary><c>/bench</c>'s argument list: each test by id (its name the note), the three group words, <c>all</c>, <c>missing</c>, <c>export</c> and <c>forget</c>.</summary>
     internal static IReadOnlyList<UI.CompletionItem> BenchChoices() =>
         BenchCatalog.All.Select(t => new UI.CompletionItem(t.Id, t.Name))
             .Concat(BenchCatalog.CategoryWords.Select(g => new UI.CompletionItem(g.Word, BenchText.GroupNote(g.Category))))
             .Append(new UI.CompletionItem(BenchCatalog.AllWord, BenchText.AllNote))
             .Append(new UI.CompletionItem(BenchText.MissingWord, BenchText.MissingNote))   // 2026-12-28
+            .Append(new UI.CompletionItem(BenchText.ExportWord, BenchText.ExportNote))   // 2026-12-29
             .Append(new UI.CompletionItem(BenchText.ForgetWord, BenchText.ForgetNote))   // 2026-11-28, Item #8
             .ToList();
 

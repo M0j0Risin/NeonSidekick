@@ -123,6 +123,9 @@ public static partial class UsageText
     /// <summary>The hint on a test's row in About the tests. Pinned by the hint's fit test.</summary>
     public const string BenchAboutStopKeys = "Enter = open or close · " + BenchRunKeys;
 
+    /// <summary><see cref="BenchAboutStopKeys"/> while runs are saved, so <see cref="BenchExportButton"/> is drawn (2026-12-29). Pinned by the hint's fit test.</summary>
+    public const string BenchAboutExportStopKeys = "Enter = open or close · " + BenchRunExportKeys;
+
     /// <summary>A closed and an open test row's mark: a code block's fold glyphs (<see cref="ToolGroupText.CollapsedGlyph"/>, the user's ask).</summary>
     public const string BenchAboutClosed = ToolGroupText.CollapsedGlyph + " ";
     public const string BenchAboutOpen = ToolGroupText.ExpandedGlyph + " ";
@@ -131,7 +134,8 @@ public static partial class UsageText
     public sealed record BenchLayoutResult(IRenderable Content, IReadOnlyList<int> Stops, IReadOnlyList<BenchStop> Targets);
 
     /// <summary>The Bench stop's keys for the hint (2026-11-28, Item #8; the run button's first since 2026-12-02). Pinned by the hint's fit test.</summary>
-    public const string BenchStopKeys = BenchRunKeys + " · Del = delete · Shift+Del = all";   // "all" alone since the run key joined, to fit 119 cells
+    /// <remarks>With the export's (2026-12-29) a 120-column window's hint leaves PgUp/PgDn out (<see cref="InfoPane.StopsHint"/>).</remarks>
+    public const string BenchStopKeys = BenchRunExportKeys + " · Del = delete · Shift+Del = all";   // "all" alone since the run key joined, to fit 119 cells
 
     /// <summary>
     /// The Bench tab's run button (2026-12-02, the user's ask: <c>/bench</c>'s runs from the tab): on the strip before
@@ -145,6 +149,19 @@ public static partial class UsageText
 
     /// <summary>The run button's key in the hints: the stops' and, with none in view, the tab's own part.</summary>
     public const string BenchRunKeys = "Alt + r run";   // Alt since 2026-12-09 (Item #11): the pane finds
+
+    /// <summary>
+    /// The Bench tab's export button (2026-12-29, the user's ask): between run and delete all while runs are saved; <see cref="BenchExportKey"/> or a click
+    /// asks, then writes them to a spreadsheet in the working folder (<see cref="Bench.BenchExport"/>). The green book is the user's pick: Excel's color,
+    /// and nothing else in the app uses it. Pinned.
+    /// </summary>
+    public const string BenchExportButton = "📗 export";
+
+    /// <summary>The export button's key, with Alt as the run's.</summary>
+    public const char BenchExportKey = 'e';
+
+    /// <summary><see cref="BenchRunKeys"/> with the export's, while runs are saved.</summary>
+    public const string BenchRunExportKeys = BenchRunKeys + " · e export";
 
     /// <summary>
     /// The Prompt tab's edit button (2026-12-12, the user's ask: <c>/sys</c> folded into <c>/usage</c>): it opens <c>persona.md</c> in your editor,
@@ -178,9 +195,13 @@ public static partial class UsageText
     /// <summary>The run picker's title, under the pane's crumb.</summary>
     public const string BenchRunTitle = Label + " › " + BenchTabTitle + " › Run";
 
-    /// <summary>The run picker's two lists' headings (2026-12-02, the user's ask): every test and each category, then single tests. Pinned.</summary>
+    /// <summary>
+    /// The run picker's lists' headings (2026-12-02, the user's ask): every test and each category, then single tests; then <c>missing</c> under its own
+    /// since 2026-12-29 (the user's ask: among the groups it was confusing, since it picks models and not tests). Pinned.
+    /// </summary>
     public const string BenchRunGroupsHeading = "Groups";
     public const string BenchRunTestsHeading = "Tests";
+    public const string BenchRunModelsHeading = "All local models";
 
     /// <summary>
     /// The Bench tab's delete-all button (2026-11-28, Item #8): on the strip after the titles while runs are saved; Shift+Del presses it.

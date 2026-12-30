@@ -233,6 +233,7 @@ internal sealed partial class ChatScreen
         _usageReturnKey = null;
         _usageReturnIndex = -1;
         _usageBenchRun = false;
+        _usageBenchExport = false;
         _usagePromptEdit = null;
         _benchOpen.Clear();
         _usageStartOff = ToolsText.DisabledSet(_effective().ToolsDisabled);
@@ -263,6 +264,15 @@ internal sealed partial class ChatScreen
                         break;
                     }
 
+                    tab = UsageText.BenchTabIndex;
+                    continue;
+                }
+
+                // Its export button (2026-12-29): asked, written, and back on Bench. Before the delete's branch, which would take the closed button for its own.
+                if (_usageBenchExport)
+                {
+                    _usageBenchExport = false;
+                    await UsageBenchExportAsync(reply, cancellationToken).ConfigureAwait(false);
                     tab = UsageText.BenchTabIndex;
                     continue;
                 }
@@ -335,6 +345,7 @@ internal sealed partial class ChatScreen
             _usageReturnKey = null;
             _usageReturnIndex = -1;
             _usageBenchRun = false;
+            _usageBenchExport = false;
             _usagePromptEdit = null;
             _benchOpen.Clear();
             _usageSwitchedOff.Clear();

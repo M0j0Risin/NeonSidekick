@@ -4020,8 +4020,8 @@ internal sealed partial class ChatScreen
                 StopKey = (stop, key) => UsageBenchStopKeyAsync(stop, key, reply),
                 InitialStop = UsageBenchInitialStop,
                 StopKeys = UsageBenchStopKeys,
-                Buttons = [UsageBenchRunButton(reply), UsageBenchDeleteAllButton(reply)],   // ▶ run since 2026-12-02 (the user's ask)
-                HintPart = UsageText.BenchRunKeys,   // with no stop in view
+                Buttons = [UsageBenchRunButton(reply), UsageBenchExportButton(), UsageBenchDeleteAllButton(reply)],   // ▶ run since 2026-12-02 (the user's ask), 📗 export 2026-12-29
+                HintPart = UsageBenchHasRuns() ? UsageText.BenchRunExportKeys : UsageText.BenchRunKeys,   // with no stop in view
             },
             // What makes up the request, one root tab with its sub-tabs (2026-11-28, Item #19 of the /usage cleanup, the user's call): the leaves
             // are numbered on from Bench (Prompt 3 … since the Sessions tab, 2026-12-04; Prompt 4 … since the Database tab, 2026-12-06), every caller
@@ -7240,6 +7240,15 @@ internal sealed partial class ChatScreen
                 if (Bench.BenchText.IsForgetWord(argText) && argText.Contains(' ', StringComparison.Ordinal))
                 {
                     return BenchForgetChoices(argText, sources.BenchRuns?.Invoke() ?? []);
+                }
+
+                // export's to= (2026-12-29), as /usage sysprompt's.
+                if (argText.StartsWith(Bench.BenchText.ExportWord + " ", StringComparison.OrdinalIgnoreCase))
+                {
+                    string export = Bench.BenchText.ExportWord + " ";
+                    return !argText[export.Length..].Contains(' ', StringComparison.Ordinal)
+                        ? MentionCompleter.Matches([new CompletionItem(export + Pdf.PdfText.ToWord, Bench.BenchText.ExportToNote)], argText)
+                        : [];
                 }
 
                 return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches(BenchChoices(), argText);

@@ -107,6 +107,7 @@ public sealed class WebCommandsTests
     [InlineData("/comfy imagine a cat", WebCommandKind.Run)]
     [InlineData("/learn keep the steps", WebCommandKind.Run)]
     [InlineData("/bench grid", WebCommandKind.Run)]
+    [InlineData("/bench export", WebCommandKind.Run)]   // 2026-12-29: the file lands on the PC
     [InlineData("/pdf notes.md", WebCommandKind.Run)]
     [InlineData("/pdf merge a.pdf b.pdf", WebCommandKind.Run)]
     [InlineData("/docx notes.md", WebCommandKind.Run)]   // 2026-10-30, review F99

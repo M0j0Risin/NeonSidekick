@@ -564,6 +564,21 @@ public partial class SidekickAppTests : IDisposable
         Assert.Equal("qwen", Assert.Single(history.Runs()).Model);
     }
 
+    /// <summary>Headless <c>/bench export</c> (2026-12-29): the workbook in the run's working folder with no server, its line a notice; nothing saved is an <c>[error]</c>.</summary>
+    [Fact]
+    public async Task Headless_BenchExport_WritesTheWorkbook_NothingSavedIsAnError()
+    {
+        string folder = NeonSidekick.Files.WorkingDirectory.Resolve(_settings.Current.WorkingDirectory, _settings.ProfileDirectory);   // the profile's own files folder
+
+        string output = await Headless("/bench export\n", exitCode: SidekickApp.HeadlessFailedExitCode);
+        Assert.Contains("[error] " + NeonSidekick.Bench.BenchText.NoneSaved, output);
+
+        new NeonSidekick.Bench.BenchHistory(_settings.ProfileDirectory).Append(new NeonSidekick.Bench.BenchRun { At = DateTimeOffset.UnixEpoch, Model = "qwen", Reasoning = "low" });
+        output = await Headless("/bench export to=runs\n");
+        Assert.Contains("[notice] " + NeonSidekick.Bench.BenchText.Exported(1, "runs.xlsx"), output);
+        Assert.True(File.Exists(Path.Combine(folder, "runs.xlsx")));
+    }
+
     [Fact]
     public async Task Headless_SessionLoggingOff_WritesNothing()
     {

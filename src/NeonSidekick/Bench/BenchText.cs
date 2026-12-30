@@ -13,7 +13,7 @@ public static partial class BenchText
     public const string LogCategory = "Bench";
 
     /// <summary>The argument words, as the usage names them.</summary>
-    public const string Usage = "Usage: /bench <test | reasoning | structured | long | all | missing> — /bench alone lists the tests; /bench forget deletes saved runs";
+    public const string Usage = "Usage: /bench <test | reasoning | structured | long | all | missing> — /bench alone lists the tests; /bench export saves the runs as a spreadsheet; /bench forget deletes them";
 
     /// <summary>The reason on a structured-output test skipped where the server or model takes no JSON schema (2026-12-11: OpenRouter's too). Pinned.</summary>
     public static string Skipped(string server) => "skipped: " + server + " takes no response_format";

@@ -43,16 +43,17 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        if (OutputNames.Refusal(to, UsageText.ExportExtension, _files.IsExistingDirectory) is { } refusal)
+        var now = _time.GetLocalNow();
+        var (target, refusal) = NewFileTarget.Plan(_files, to, UsageText.ExportExtension, n => UsageText.ExportFileName(now, n), ExportTries);
+        if (target is null)
         {
-            _transcript.Error(refusal);
+            _transcript.Error(refusal!);
             return;
         }
 
         var disabled = TurnDisabled(effective);
         string prompt = SystemPromptSummary.SystemPrompt(SystemPromptFacts(effective, disabled));
         var tools = ToolGroups(effective, disabled).SelectMany(g => g.Tools).ToList();
-        var now = _time.GetLocalNow();
         var facts = new UsageExportFacts(
             now,
             _session.ShownModelId,
@@ -65,58 +66,13 @@ internal sealed partial class ChatScreen
             _files.Root);
         byte[] bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(UsageExport.Markdown(facts));
 
-        bool intoFolder = OutputNames.IntoFolder(to, _files.IsExistingDirectory);
-        string folder = intoFolder ? (to ?? "").Trim().TrimEnd('/', '\\') : "";
-        if (intoFolder && to is not null && folder.Length == 0)
+        var (shown, failure) = target.Write(bytes, UsageText.ExportExists, UsageText.ExportFailed);
+        if (shown is null)
         {
-            // Only separators (2026-11-24, review #55): to=/ named the root, and trimmed to "here". The root itself is judged for a write, "/" and
-            // never the text as typed (on a Mac a backslash is a name's character).
-            var rooted = _files.Resolve("/", forWrite: true, out string root);
-            if (rooted != FileOutcome.Ok)
-            {
-                _transcript.Error(FileText.Error(rooted, to.Trim(), "write"));
-                return;
-            }
-
-            folder = root;
+            _transcript.Error(failure!);
+            return;
         }
 
-        for (int n = 1; ; n++)
-        {
-            string name = UsageText.ExportFileName(now, n);
-            string target = !intoFolder ? OutputNames.WithExtension(to!.Trim(), UsageText.ExportExtension)
-                : folder.Length == 0 || folder == "." ? name
-                : Path.EndsInDirectorySeparator(folder) ? folder + name
-                : folder + "/" + name;
-            var outcome = _files.Resolve(target, forWrite: true, out string full);
-            if (outcome != FileOutcome.Ok)
-            {
-                _transcript.Error(FileText.Error(outcome, target, "write"));
-                return;
-            }
-
-            string shown = _files.Relative(full);
-            try
-            {
-                // A temp sibling moved in, never over anything (2026-11-24, review #49): no partial file is left, and false is only a name taken,
-                // by a file or a folder.
-                if (WorkingDirectory.WriteNew(full, bytes))
-                {
-                    _transcript.Notice(UsageText.Exported(shown, tools.Count));
-                    return;
-                }
-
-                if (!intoFolder || n >= ExportTries)
-                {
-                    _transcript.Error(UsageText.ExportExists(shown));
-                    return;
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                _transcript.Error(UsageText.ExportFailed(shown, ex.Message));
-                return;
-            }
-        }
+        _transcript.Notice(UsageText.Exported(shown, tools.Count));
     }
 }

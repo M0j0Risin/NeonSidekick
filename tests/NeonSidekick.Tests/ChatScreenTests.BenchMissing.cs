@@ -237,7 +237,7 @@ public partial class ChatScreenTests
         UseBenchModels();
         StepsWhenIdle(
             Line("/usage bench"),
-            input => input.Push(Keys.Alt(UsageText.BenchRunKey), Keys.Down, Keys.Enter),
+            input => input.Push([Keys.Alt(UsageText.BenchRunKey), .. Enumerable.Repeat(Keys.Down, ChatScreen.BenchRunChoices().Count - 1), Keys.Enter]),   // the last row since 2026-12-29
             Key(Keys.Enter),   // the checklist's Start
             Line("/usage bench"),
             Key(Keys.Escape),

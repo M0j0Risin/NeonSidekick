@@ -37,7 +37,7 @@ public sealed record SheetResult(long Rows, int Columns, long CutCells, bool Row
 /// replaced sheet (<see cref="WorkbookAppender"/>), each passing its own style indexes and date system. Its elements in <c>CT_Worksheet</c>'s
 /// order: <c>sheetViews</c> (the header row frozen), <c>cols</c> (widths from the first <see cref="WidthRows"/> rows, held until then, wide
 /// characters counted double, 8–60), <c>sheetData</c> (a bold header, then the rows; strings inline so no shared-string table is held),
-/// <c>autoFilter</c>, <c>pageMargins</c>, and <c>ignoredErrors</c> (<c>numberStoredAsText</c> over text columns holding digit strings, so
+/// <c>autoFilter</c>, <c>conditionalFormatting</c> (<see cref="ColorColumns"/>, 2026-12-29), <c>pageMargins</c>, and <c>ignoredErrors</c> (<c>numberStoredAsText</c> over text columns holding digit strings, so
 /// long IDs get no green triangles). No <c>dimension</c>: it would come before the data, and Excel and the reader both scan. Past
 /// <see cref="MaxDataRows"/> it stops and says so; a blank or repeated column name is made unique.
 /// </summary>
@@ -65,6 +65,8 @@ public sealed class SheetWriter : ISheetRows
     private readonly SheetStyles _styles;
     private readonly bool _date1904;
     private readonly bool _selected;
+    private readonly IReadOnlyList<WordColor> _colors;
+    private IReadOnlyList<int> _colored = [];
     private readonly List<XlsxValue[]> _held = [];
     private string[] _columns = [];
     private double[] _widths = [];
@@ -76,13 +78,22 @@ public sealed class SheetWriter : ISheetRows
     private long _cut;
     private bool _rowsCut;
 
-    /// <param name="selected">The sheet is the workbook's selected tab (a new workbook's only sheet; never an added one).</param>
-    public SheetWriter(XmlWriter writer, SheetStyles styles, bool date1904, bool selected)
+    /// <param name="selected">The sheet is the workbook's selected tab (a new workbook's first sheet; never an added one).</param>
+    /// <param name="colors">The words the workbook's styles hold a <c>dxf</c> for, in its order; null for none.</param>
+    public SheetWriter(XmlWriter writer, SheetStyles styles, bool date1904, bool selected, IReadOnlyList<WordColor>? colors = null)
     {
         _w = writer ?? throw new ArgumentNullException(nameof(writer));
         _styles = styles ?? throw new ArgumentNullException(nameof(styles));
         _date1904 = date1904;
         _selected = selected;
+        _colors = colors ?? [];
+    }
+
+    /// <summary>The columns (0-based) whose cells take the workbook's word colors (2026-12-29, <c>/bench export</c>'s verdicts); none until asked.</summary>
+    public void ColorColumns(IEnumerable<int> columns)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+        _colored = [.. columns];
     }
 
     /// <summary>The header as written, made unique.</summary>
@@ -197,6 +208,7 @@ public sealed class SheetWriter : ISheetRows
         _w.WriteStartElement("autoFilter", Ns);
         _w.WriteAttributeString("ref", filter);
         _w.WriteEndElement();
+        ColorRules();
         _w.WriteStartElement("pageMargins", Ns);
         foreach (var (name, value) in new[] { ("left", "0.7"), ("right", "0.7"), ("top", "0.75"), ("bottom", "0.75"), ("header", "0.3"), ("footer", "0.3") })
         {
@@ -220,6 +232,31 @@ public sealed class SheetWriter : ISheetRows
         _w.Flush();
         string absolute = "$A$1:$" + last + "$" + (_rows + 1).ToString(CultureInfo.InvariantCulture);
         return new SheetResult(_rows, _columns.Length, _cut, _rowsCut, absolute);
+    }
+
+    /// <summary>One rule a word over the colored columns' data; none without a data row, whose range would run backwards (<c>C2:C1</c>).</summary>
+    private void ColorRules()
+    {
+        if (_rows == 0 || _colors.Count == 0 || _colored.Count == 0)
+        {
+            return;
+        }
+
+        string end = (_rows + 1).ToString(CultureInfo.InvariantCulture);
+        _w.WriteStartElement("conditionalFormatting", Ns);
+        _w.WriteAttributeString("sqref", string.Join(' ', _colored.Select(c => _letters[c] + "2:" + _letters[c] + end)));
+        for (int i = 0; i < _colors.Count; i++)
+        {
+            _w.WriteStartElement("cfRule", Ns);
+            _w.WriteAttributeString("type", "cellIs");
+            _w.WriteAttributeString("dxfId", i.ToString(CultureInfo.InvariantCulture));
+            _w.WriteAttributeString("priority", (i + 1).ToString(CultureInfo.InvariantCulture));
+            _w.WriteAttributeString("operator", "equal");
+            _w.WriteElementString("formula", Ns, "\"" + _colors[i].Word.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"");
+            _w.WriteEndElement();
+        }
+
+        _w.WriteEndElement();
     }
 
     private void Open()
