@@ -7,7 +7,7 @@
 
 Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference. It's one app for research, IT and admin work, software development, smart home and creative projects.
 
-Native tools help models work efficiently. Tools are included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, download files, create documents, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images, play videos and many more. Special tools are provided to edit skills and commands with and without the model's help. Automatic reflection learns and improves skills as you work.
+Native tools help models work efficiently. Tools are included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, download files, create documents, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images and many more. Special tools are provided to edit skills and commands with and without the model's help. Automatic reflection learns and improves skills as you work.
 
 Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add more unique options for accessibility.
 
@@ -117,12 +117,14 @@ The file tools are restricted to the working directory by design, so they police
 
 ### What you need
 
-- **A 64-bit Windows 10 or 11 PC** with an Intel or AMD processor with AVX2 (from about 2015 on), or an **Apple Silicon Mac** (M1 and later). No .NET runtime required.
-- **Windows Terminal:** the app is built for it. It comes with Windows 11; on Windows 10, install it from the Microsoft Store. On a Mac, [iTerm2](https://iterm2.com) works best ([why](docs/MAC.md#install-and-first-run)); Terminal.app works, with less.
+- **A 64-bit Windows 10 or 11 PC** with an Intel or AMD processor with AVX2 (from about 2015 on), or an **Apple Silicon Mac** (M1 and later). 
+  * No .NET runtime required.
+- **Windows Terminal:** the app is built for it. It comes with Windows 11; on Windows 10, install it from the Microsoft Store.
+  * On a Mac, [iTerm2](https://iterm2.com) works best ([why](docs/MAC.md#install-and-first-run)); Terminal.app works, with less.
 - **A language model:** an [embedded](#embedded-models) one the app runs itself, one on [your own server](#local-servers), or a [frontier model](#frontier-models).
 - **For local models, a graphics card with 16 GB of VRAM or more** (NVIDIA with driver 580 or newer, or any Vulkan card) **or an Apple Silicon Mac.**
-  * A larger graphics card with **32 GB of VRAM or more** can run the biggest models in the default embedded catalog and many more on Hugging Face. Most local testing for this app was done on a 32 GB GeForce RTX 5090 with 64 GB system RAM.
-  * Support for highly-intelligent models on smaller cards is limited here, but the smaller Gemma models (E2B, E4B & 12B) can load effectively on cards below 16 GB, and perhaps down to 8 GB, including 16 GB MacBooks which share that 16 GB with the system. Gemma 4 12B, in particular, calls tools well enough and can be a good driver for well designed workflows. The smaller ones (E2B & E4B) will break down with more complex tasks.
+  * A larger graphics card with **32 GB of VRAM or more** can run the biggest (20-35B) models in the default embedded catalog and many more on Hugging Face. Most local testing for this app was done on a 32 GB GeForce RTX 5090 with 64 GB system RAM. In particular, the higher Qwen3.8 27B quants are excellent dense models on this setup. Qwen4 35B A3B also works well for a mixture-of-experts (moe) option.
+  * Support for highly-intelligent models on smaller cards is limited, but the smaller Gemma models (E2B, E4B & 12B) can load effectively on cards below 16 GB, including 16 GB MacBooks which share that 16 GB with the system. Gemma 4 12B, in particular, calls tools well enough and can be a good driver for some workflows. The smaller ones (E2B & E4B) can handle chat and simple tool calls, but will break down with more complex tasks.
 
 Only for some features:
 
@@ -133,8 +135,8 @@ Only for some features:
 - **PowerShell on a Mac:** PowerShell 7 (`pwsh`).
 - **The video and Browser windows on Windows 10:** the free Microsoft Edge WebView2 Runtime (Windows 11 has it).
 - **Voice and the embedded model on Windows:** [Microsoft's Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). Most PCs have it, and the app says so if yours doesn't.
-- **Other web search:** a SearXNG server ([setup with Docker](docs/DOCKER_SEARXNG_WIN_MAC.md)), or an MCP web-search server.
 - **The integrations:** the thing itself, such as Home Assistant, ComfyUI, Docker Desktop, an Obsidian vault or a YouTube API key.
+- **Other web search:** a SearXNG server ([setup with Docker](docs/DOCKER_SEARXNG_WIN_MAC.md)), or an MCP web-search server.
 
 On a Mac? A few features need Windows or macOS 14; [On a Mac](docs/MAC.md) covers setup and every difference.
 
