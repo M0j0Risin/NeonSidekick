@@ -78,47 +78,48 @@ Connect a frontier model as your main model, an advisor or both; an advisor gets
 
 ## Shell safety
 
-The file tools are restricted to the working directory by design, so they police themselves. Every other tool has file and network safety built-in relative to the  job it does, but the shell can do almost **anything**. So, the shell tools must be held by three tiers which you can set to fit your needs from completely **locked down** to the **wild west!**
+The file tools are restricted to the working directory by design, so they police themselves. Every other tool has file and network safety built-in relative to the  job it does, but the shell can do almost **anything**. So, the shell tools must be held by three **tiers** which you can set to fit your needs from completely **locked down** to the **wild west!**
 
 **Tier 1 - Policy:** the main policy decides whether the model gets a shell at all, and whether a command not on your allowed list asks first.
 
-- 🚫 **off** (default): no shell or script tool is offered.
-- 🔒 **ask**: you approve each command not on the allowed list.
-- 🚀 **yolo**: commands run unasked; the shell police still check for infractions when enabled.
+- 🚫 **off** (default)
+  * No shell or script tool is offered.  
+- 🔒 **ask**
+  * You approve each command not on the allowed list.  
+- 🚀 **yolo**
+  * Commands run unasked; the shell police still check for infractions when enabled.
 
 **Tier 2 - Police:** the shell police monitor for infractions with varying attention.
 
-- 🥷 **off**: all commands run unchecked by the police.
-- 👮 **patrol** (default): checks each command's text before it runs.
-- 🕵️ **detective**: as patrol, and watches any other programs a command starts (Windows only).
+- 🥷 **off**
+  * All commands run unchecked by the police.  
+- 👮 **patrol** (default)
+  * Checks each command's text before it runs. Infractions immediately cancel the command and give the model no advice to work around it.
+- 🕵️ **detective**
+  * As patrol, and watches any other programs a command starts (Windows only).
 
-**Jurisdictions:** areas the shell police must monitor for infractions when enabled, all on by default.
+  **Jurisdictions:** areas the shell police must monitor for infractions when enabled, all on by default.
 
-- 🚧 **Outside and trusted paths (required for police)**
-  * The model can't name a path outside the working directory or the app's own files in a shell command.
-- 🤐 **Forbidden strings**
-  * The model can't run a command holding a blocklisted string, such as a disk wipe or a force push, in any case or spacing.
-- 📜 **Project file**
-  * The model can't rewrite its own project instructions (`NEON.md`, `AGENTS.md` or `CLAUDE.md`) in the working directory without asking.
-- 🛢️ **Database commands**
-  * The model can't use the shell to get around the native database tools, which keep databases read-only unless you allow writes.
-- 🏛️ **Admin commands**: 
-  * The model can't use the shell to get around the native admin tools, which ask before making any changes.
+  - 🚧 **Outside and trusted paths (required for police)**: the model can't name a path outside the working directory or the app's own files in a shell command.
+  - 🤐 **Forbidden strings**: the model can't run a command holding a blocklisted string, such as a disk wipe or a force push, in any case or spacing.
+  - 📜 **Project file**: the model can't rewrite its own project instructions (`NEON.md`, `AGENTS.md` or `CLAUDE.md`) in the working directory without asking.
+  - 🛢️ **Database commands**: the model can't use the shell to get around the native database tools, which keep databases read-only unless you allow writes.
+  - 🏛️ **Admin commands**: the model can't use the shell to get around the native admin tools, which ask before making any changes.
 
-**Tier 3 - Isolation:** isolation runs the shell in a container, as an unprivileged identity held by a tight ACL ([on a Mac](docs/MAC.md#shell-isolation)).
+**Tier 3 - Isolation:** isolation runs the shell in a container, as an unprivileged identity held by a tight ACL ([Sandbox on a Mac](docs/MAC.md#shell-isolation)).
 
-- 🫧 **isolated**
-  * The operating system holds the boundary, so even a command that slips past the police can't reach outside the working directory.
 - 🦋 **unisolated** (default)
   * Shell commands run normally, with your own identity and rights.
+- 🫧 **isolated**
+  * The operating system holds the boundary, so even a command that slips past the police can't reach outside the working directory.
 
-**Network:** under isolation, the container's network can be cut off or opened as needed.
+  **Network:** under isolation, the container's network can be cut off or opened as needed.
 
-- 🧱 **none** (default): no network at all.
-- 🌍 **internet**: the internet, not your private local network.
-- 🏡 **lan**: your private local network, not the internet.
-- 🌉 **both**: the internet and your private local network.
-- 🛡️ **hosts**: only the local machines and ports you list, plus the internet if you want it ([how](docs/SETTINGS.md#only-the-machines-you-list), Windows only).
+  - 🧱 **none** (default): no network at all.
+  - 🌍 **internet**: the internet.
+  - 🏡 **lan**: your private local network.
+  - 🌉 **both**: the internet and your private local network.
+  - 🛡️ **hosts**: only the local machines and ports you list, plus the internet if you want it (Windows only).
 
 ## Getting started
 
