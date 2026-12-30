@@ -1316,7 +1316,7 @@ public sealed class Assistant
 
     /// <summary>
     /// Whether every turn's thinking goes back to the server, not only the turn in flight's (2026-09-28, the setting
-    /// <c>Common › Preserve thinking</c>, off by default): the requests carry <see cref="OpenAICompatibleChatClient.PreserveThinkingKey"/>,
+    /// <c>Model › Preserve thinking</c>, off by default): the requests carry <see cref="OpenAICompatibleChatClient.PreserveThinkingKey"/>,
     /// which sends the history's <see cref="TextReasoningContent"/> back as <c>reasoning_content</c> on every assistant
     /// message and asks the chat template to keep it. The turn in flight's goes back either way. Read at each turn.
     /// </summary>
@@ -1350,7 +1350,7 @@ public sealed class Assistant
     /// <summary>How a wire sends thinking back (2026-12-11, the hosted-providers plan: two states were three).</summary>
     public enum ThinkingWire
     {
-        /// <summary>As <c>Common › Preserve thinking</c> says.</summary>
+        /// <summary>As <c>Model › Preserve thinking</c> says.</summary>
         Setting,
 
         /// <summary>The turn in flight's alone: the Anthropic API, the OpenAI API, OpenRouter but for DeepSeek's models.</summary>
@@ -1382,7 +1382,7 @@ public sealed class Assistant
         Anthropic.ClaudeApi.IsClaudeApi(url) || OpenAIPlatform.OpenAIApi.IsOpenAIApi(url) || Hosted.HostedProviders.For(url) is not null;
 
     /// <summary>
-    /// Whether an earlier turn's thinking goes back for <paramref name="modelId"/> at <paramref name="url"/> with <c>Common › Preserve thinking</c>
+    /// Whether an earlier turn's thinking goes back for <paramref name="modelId"/> at <paramref name="url"/> with <c>Model › Preserve thinking</c>
     /// <paramref name="preserve"/>: one answer for the turn and <c>/usage</c>.
     /// </summary>
     public static bool EarlierThinkingSentFor(Uri? url, string? modelId, bool preserve) => ThinkingWireFor(url, modelId) switch
@@ -1495,7 +1495,7 @@ public sealed class Assistant
     }
 
     /// <summary>
-    /// The sampling every request of this assistant carries (2026-09-28, the setting <c>Common › Sampling</c>): the turn's, the
+    /// The sampling every request of this assistant carries (2026-09-28, the setting <c>Sampling › Your values</c>): the turn's, the
     /// summariser's and a side request's (<see cref="RequestAsync"/>: the session's title, the skill learner), resolved for
     /// the connected model (<see cref="LlmSampling.Resolve(Settings.AppSettingsData, string?, bool, bool, ReasoningChoices?)"/>) at the connect and again before each
     /// turn, so an edit lands at the next turn. Null or <see cref="LlmSampling.None"/> sends nothing and leaves the server's defaults. A request
@@ -1684,7 +1684,7 @@ public sealed class Assistant
     /// The mid-turn guard's estimate of <paramref name="messages"/> as the wire sends them (2026-11-01, riding along with the
     /// <c>/usage</c> Context tab): an earlier turn's thinking only while <see cref="EarlierThinkingSent"/>
     /// (<see cref="ConversationCompactor.ThinkingFrom"/>), so a summary of earlier turns isn't credited with thinking that was
-    /// never being sent: <c>Common › Preserve thinking</c> on the OpenAI-compatible wire; never on the Anthropic and OpenAI APIs, which send the
+    /// never being sent: <c>Model › Preserve thinking</c> on the OpenAI-compatible wire; never on the Anthropic and OpenAI APIs, which send the
     /// turn in flight's alone (2026-11-02, the review).
     /// </summary>
     internal long SentEstimate(IReadOnlyList<ChatMessage> messages) =>

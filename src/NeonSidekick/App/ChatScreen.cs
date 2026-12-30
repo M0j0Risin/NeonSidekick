@@ -2220,7 +2220,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The connected assistant's sampling resolved again from the effective settings (2026-09-28): after a <c>/sampling</c>
     /// save, so a summary or a title asked before the next turn carries it too; the turn resolves it again anyway. Since 2026-12-07 also
-    /// on every settings pass (<see cref="ApplySettingsChangesAsync"/>: <c>Common › Sampling cards</c> is no reconnect), cheap and idempotent,
+    /// on every settings pass (<see cref="ApplySettingsChangesAsync"/>: <c>Sampling › Model cards</c> is no reconnect), cheap and idempotent,
     /// and the log says the new sampling when it reads differently (<see cref="LlmSession.LogSamplingChange"/>). Not under a <c>/bench missing</c> batch (2026-12-28):
     /// it reads the profile's level, not the one that runs, and the batch's next connect takes the save.
     /// </summary>
@@ -9752,7 +9752,7 @@ internal sealed partial class ChatScreen
     /// headless passes the clock alone (nothing could ring the alert), and the pane loses the three on <c>/tools</c>. With the shell offered,
     /// <c>run_command</c> is told the turn's tool names (<see cref="RunCommandTool.BeginTurn"/>, 2026-09-26) and, with <paramref name="shellNative"/>
     /// (the setting <c>Shell › Prefer native tools</c>), the rules gain <see cref="Assistant.ShellNativeRule"/> after the shell sentence. <paramref name="sampling"/>
-    /// (2026-09-28, the setting <c>Common › Sampling</c>, resolved for the connected model) replaces the assistant's when given. Shared with headless.
+    /// (2026-09-28, the setting <c>Sampling › Your values</c>, resolved for the connected model) replaces the assistant's when given. Shared with headless.
     /// </summary>
     public static void PrepareTurn(Assistant assistant, MemoryStore memory, IReadOnlyList<AIFunction> memoryTools, IReadOnlyList<AIFunction> standingTools, PersonaFile persona, OperataFile operata, VocaliaFile vocalia, bool memoryEnabled, bool speechOutput, int maxToolIterations = Assistant.DefaultMaxToolIterations, bool toolsEnabled = true, IReadOnlyList<AIFunction>? webTools = null, bool webEnabled = false, Assistant.TurnContextGuard? contextGuard = null, IReadOnlyList<AIFunction>? fileTools = null, bool filesEnabled = false, IReadOnlyList<AIFunction>? askTools = null, SkillsForTurn? skills = null, bool markdown = false, IReadOnlyList<AIFunction>? sessionTools = null, bool sessionsEnabled = false, IReadOnlySet<string>? disabledTools = null, IReadOnlyList<AIFunction>? mcpTools = null, bool mcpEnabled = false, IReadOnlyList<AIFunction>? gitTools = null, bool gitEnabled = false, IReadOnlyList<AIFunction>? shellTools = null, bool shellEnabled = false, ProcessRegistry? processes = null, bool shellPolice = true, IReadOnlyList<AIFunction>? obsidianTools = null, bool obsidianEnabled = false, IReadOnlyList<AIFunction>? sqlTools = null, bool sqlEnabled = false, IReadOnlyList<AIFunction>? comfyTools = null, bool comfyEnabled = false, bool shellNative = false, PlanTurn? plan = null, bool preserveThinking = false, LlmSampling? sampling = null, IReadOnlyList<AIFunction>? homeTools = null, bool homeEnabled = false, IReadOnlyList<AIFunction>? printTools = null, bool printEnabled = false, IReadOnlyList<AIFunction>? oracleTools = null, bool oracleEnabled = false, IReadOnlyList<AIFunction>? mysqlTools = null, bool mysqlEnabled = false, IReadOnlyList<AIFunction>? uncTools = null, bool uncEnabled = false, IReadOnlyList<AIFunction>? dockerTools = null, bool dockerEnabled = false, IReadOnlyList<AIFunction>? cameraTools = null, bool cameraEnabled = false, IReadOnlyList<AIFunction>? screenTools = null, bool screenEnabled = false, IReadOnlyList<AIFunction>? sqliteTools = null, bool sqliteEnabled = false, IReadOnlyList<AIFunction>? postgresTools = null, bool postgresEnabled = false, bool memorySave = true, IReadOnlyList<AIFunction>? youTubeTools = null, bool youTubeEnabled = false, IReadOnlyList<AIFunction>? imageTools = null, bool imagesEnabled = false, IReadOnlyList<AIFunction>? neonAdvisorTools = null, bool neonAdvisorEnabled = false, Action<TurnToolInputs>? composed = null, IReadOnlyList<AIFunction>? shoppingTools = null, bool shoppingEnabled = false, IReadOnlyList<AIFunction>? eventLogTools = null, bool eventLogEnabled = false, IReadOnlyList<AIFunction>? networkTools = null, bool networkEnabled = false, IReadOnlyList<AIFunction>? serviceTools = null, bool serviceEnabled = false, IReadOnlyList<AIFunction>? taskTools = null, bool taskEnabled = false, IReadOnlyList<AIFunction>? directoryTools = null, bool directoryEnabled = false, IReadOnlySet<string>? onlyTools = null, PlanTurn? pass = null, bool eventLogRemote = false, IReadOnlyList<AIFunction>? duckDbTools = null, bool duckDbEnabled = false, bool shellPoliceDatabases = true)
     {
@@ -14265,7 +14265,7 @@ internal sealed partial class ChatScreen
     public static readonly IReadOnlyList<(string Word, ProfileSection Section, string Note)> ProfileSectionWords =
     [
         ("keys", ProfileSection.Keys, "the API keys, mirrored"),   // no count since 2026-12-11 (the hosted-providers plan), so a new provider never changes it
-        ("servers", ProfileSection.Servers, "the server settings: Model, Embedded, Endpoints, Docker, Common, Anthropic, OpenAI, Gemini and OpenRouter"),
+        ("servers", ProfileSection.Servers, "the server settings: Model, Embedded, Endpoints, Docker, Sampling, Anthropic, OpenAI, Gemini and OpenRouter"),
         // 2026-10-26 (the user's ask): the home and the bars, mirrored.
         ("homeassistant", ProfileSection.HomeAssistant, "the Home Assistant settings, API key included, and the home bar"),
         ("toolbar", ProfileSection.Toolbar, "the toolbar's items, order and sides"),
@@ -17818,7 +17818,7 @@ internal sealed partial class ChatScreen
         // changes only on a real flip, which the input rules redraw for on the pane's tick.
         Theme.UseRuleGradient(_effective().GradientRules);
         Theme.UseThemedBackground(_effective().ThemedBackground);   // the same for Themed background (2026-11-17, #101)
-        RefreshSampling();   // and the sampling (2026-12-07): Common › Sampling cards is no reconnect, and /settings import or /profile reload may change it
+        RefreshSampling();   // and the sampling (2026-12-07): Sampling › Model cards is no reconnect, and /settings import or /profile reload may change it
 
         if (changes.HasFlag(SettingsChanges.WebUi))
         {

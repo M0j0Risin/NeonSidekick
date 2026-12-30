@@ -493,20 +493,25 @@ public class NeonHelpTests
         }
     }
 
-    /// <summary>The Common tab (2026-12-18) answers with its four rows, and every row of the two tabs to the name it wore before.</summary>
+    /// <summary>The Sampling tab (2026-12-30; Common from 2026-12-18) answers with its two rows, to its old name too, and every row that was on the two tabs to the names it wore before.</summary>
     [Fact]
-    public void TheCommonTab_AnswersWithItsRows_AndTheOldNamesStillFindThem()
+    public void TheSamplingTab_AnswersWithItsRows_AndTheOldNamesStillFindThem()
     {
-        string tab = Invoke("/settings common");
-        Assert.StartsWith("Tab /settings › " + SettingsMenu.LocalTabTitle + " › " + SettingsMenu.LocalCommonTabTitle + ":", tab, StringComparison.Ordinal);
-        Assert.All(new[] { "Preserve thinking", "Thinking estimate", "Sampling", "Sampling cards" }, row => Assert.Contains(row, tab, StringComparison.Ordinal));
+        foreach (string asked in new[] { "/settings sampling", "/settings common" })
+        {
+            string tab = Invoke(asked);
+            Assert.StartsWith("Tab /settings › " + SettingsMenu.LocalTabTitle + " › " + SettingsMenu.LocalSamplingTabTitle + ":", tab, StringComparison.Ordinal);
+            Assert.All(new[] { "Your values", "Model cards" }, row => Assert.Contains(row, tab, StringComparison.Ordinal));
+            Assert.DoesNotContain("Preserve thinking", tab, StringComparison.Ordinal);
+        }
+
         foreach (var (old, field) in new[]
         {
-            ("LLM servers", SettingsField.LlmServers), ("LLM preserve thinking", SettingsField.LlmPreserveThinking), ("LLM reasoning estimate", SettingsField.LlmReasoningEstimate),
-            ("LLM sampling", SettingsField.LlmSampling), ("LLM sampling cards", SettingsField.LlmSamplingCards),
+            ("LLM servers", SettingsField.LlmServers), ("LLM preserve thinking", SettingsField.LlmPreserveThinking), ("Common preserve thinking", SettingsField.LlmPreserveThinking),
+            ("Sampling", SettingsField.LlmSampling), ("LLM sampling", SettingsField.LlmSampling), ("Sampling cards", SettingsField.LlmSamplingCards), ("LLM sampling cards", SettingsField.LlmSamplingCards),
         })
         {
-            Assert.StartsWith("Setting " + SettingsMenu.FieldName(field) + "\n", Invoke(old), StringComparison.Ordinal);
+            Assert.StartsWith("Setting " + SettingsMenu.FieldName(field) + "\n", Invoke(old, "setting"), StringComparison.Ordinal);   // a bare "sampling" is the command's too
             Assert.Contains(NeonHelp.FindSettings(old), r => r.Field == field);
         }
     }
@@ -663,7 +668,7 @@ public class NeonHelpTests
         string row = "Setting " + SettingsMenu.FieldName(field) + "\n";
         string place = HelpLocation.Of(field).Path;
         Assert.Equal(word, SettingsMenu.FieldName(field).ToLowerInvariant());
-        Assert.Equal(oldName, HelpLocation.OldName(field));
+        Assert.Equal([oldName], HelpLocation.OldNames(field));
         foreach (string? kind in new[] { null, "setting" })
         {
             string bare = Invoke(word, kind);
@@ -798,7 +803,7 @@ public class NeonHelpTests
     [Fact]
     public void TheOldLocalTab_FindsTheRowsItHeld()
     {
-        foreach (var field in new[] { SettingsField.LlmServers, SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingCards })
+        foreach (var field in new[] { SettingsField.LlmServers, SettingsField.LlmPreserveThinking, SettingsField.LlmSampling, SettingsField.LlmSamplingCards })
         {
             Assert.EndsWith(" Self-hosted", HelpLocation.SearchName(HelpLocation.Rows.Single(r => r.Field == field)), StringComparison.Ordinal);
         }

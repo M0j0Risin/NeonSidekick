@@ -4830,7 +4830,7 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
     /// run's one process for the chat and a process of its own for a link (<see cref="ClaudeHostFor"/>, 2026-10-13); the OpenAI API's (<see cref="Llm.OpenAIPlatform.OpenAIApiChatClient"/>, 2026-10-03, the Responses API) on its host, with
     /// the output cap, organization and project held at the connect; the OpenAI-compatible one everywhere else. Every connect and every <c>/botchat</c> link
     /// comes through here, so the provider is the URL's wherever it came from. <paramref name="owner"/>'s profile (2026-10-10, for the
-    /// profile advisors) is the linked profile whose own server this is: its caps, headers and reasoning estimate rather than
+    /// profile advisors) is the linked profile whose own server this is: its caps and headers rather than
     /// the loaded profile's; null is the loaded profile, read live as before.
     /// </summary>
     private IChatClient DefaultChatClient(LlmEndpoint endpoint, LlmTimeouts timeouts, ChatClientFor owner)
@@ -4862,14 +4862,13 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
         if (Llm.Hosted.HostedProviders.For(endpoint.BaseUrl) is { Wire: Llm.Hosted.HostedWire.Compatible } hosted)
         {
             // OpenRouter (2026-12-11, the hosted-providers plan): the compatible client with the hosted wire's shape, repairs and one retry.
-            return new OpenAICompatibleChatClient(endpoint, timeouts.Request, reasoningEstimate: () => ReasoningEstimates.Resolve(profile ?? EffectiveSettings),
+            return new OpenAICompatibleChatClient(endpoint, timeouts.Request,
                 hosted: new Llm.Hosted.HostedShape(hosted), time: _time);
         }
 
         if (!Llm.Anthropic.ClaudeApi.IsClaudeApi(endpoint.BaseUrl))
         {
-            // The reasoning estimate is read at each request (2026-09-29): a change of the setting needs no reconnect.
-            return new OpenAICompatibleChatClient(endpoint, timeouts.Request, reasoningEstimate: () => ReasoningEstimates.Resolve(profile ?? EffectiveSettings));
+            return new OpenAICompatibleChatClient(endpoint, timeouts.Request);
         }
 
         var effective = profile ?? EffectiveSettings;

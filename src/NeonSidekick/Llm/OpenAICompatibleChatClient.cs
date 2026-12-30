@@ -31,9 +31,6 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient, IReasoning
     /// <summary>The transport, the caller's or the owned one: the <c>/tokenize</c> request of a reasoning estimate goes over it too.</summary>
     private readonly HttpClient _http;
 
-    /// <summary>The setting <c>Common › Thinking estimate</c>, read at each request (2026-09-29); null estimates nothing.</summary>
-    private readonly Func<ReasoningEstimate>? _reasoningEstimate;
-
     /// <summary>Set once <c>/tokenize</c> failed: this client estimates by the characters from then on, asking no more.</summary>
     private bool _tokenizeUnavailable;
 
@@ -75,11 +72,10 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient, IReasoning
     /// <param name="endpoint">Where to post; the base URL is normalised to <c>/v1</c>.</param>
     /// <param name="requestTimeout">Per-request ceiling, already interlocked by <see cref="LlmTimeouts.Resolve"/>.</param>
     /// <param name="httpClient">Optional transport. Tests pass one over a stub handler; it stays the caller's to dispose.</param>
-    /// <param name="reasoningEstimate">How a reasoning count the server did not report is estimated (<see cref="ReasoningEstimates"/>), read at each request; null estimates nothing.</param>
     /// <param name="hosted">A hosted provider's wire (2026-12-11, the hosted-providers plan's section 6): its request shape, response repairs and one
     /// retry (<see cref="Hosted.HostedShape"/>); null for every other server.</param>
     /// <param name="time">The clock the hosted wire's retry waits on; the system's when null.</param>
-    public OpenAICompatibleChatClient(LlmEndpoint endpoint, TimeSpan requestTimeout, HttpClient? httpClient = null, Func<ReasoningEstimate>? reasoningEstimate = null,
+    public OpenAICompatibleChatClient(LlmEndpoint endpoint, TimeSpan requestTimeout, HttpClient? httpClient = null,
         Hosted.HostedShape? hosted = null, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
@@ -133,7 +129,6 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient, IReasoning
         _innerClient = new ChatClient(Endpoint.ModelId, new ApiKeyCredential(key), options);
         _wrapped = _innerClient.AsIChatClient();
         _http = httpClient ?? _ownedHttpClient!;
-        _reasoningEstimate = reasoningEstimate;
         _hosted = hosted;
         _time = time ?? TimeProvider.System;
     }
@@ -237,19 +232,21 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient, IReasoning
     internal static readonly TimeSpan TokenizeTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// The reasoning count of <paramref name="details"/> estimated from <paramref name="thinking"/> (2026-09-29, the setting
-    /// <c>Common › Thinking estimate</c>) when the server reported none — llama.cpp and Ollama stream the thinking but do not
+    /// The reasoning count of <paramref name="details"/> estimated from <paramref name="thinking"/> (2026-09-29, the user's ask) when the server
+    /// reported none — llama.cpp and Ollama stream the thinking but do not
     /// count it — and marked with <see cref="ReasoningEstimatedKey"/> when it is the characters' guess (an answered <c>/tokenize</c> count is
     /// not marked, 2026-12-07). A reported count, <c>0</c> included, is left alone, and so is a request that streamed no thinking.
+    /// Always, since 2026-12-30 (the user's question: is the setting needed?): the Thinking estimate setting (<c>off</c>, <c>chars</c>, <c>tokenize</c>) went, and
+    /// <c>tokenize</c>, its default, stayed. It falls back to the characters by itself, and a guess already wears its <c>~</c>.
     /// </summary>
     private async Task FillReasoningEstimateAsync(UsageDetails details, StringBuilder thinking, CancellationToken cancellationToken)
     {
-        if (details.ReasoningTokenCount is not null || thinking.Length == 0 || _reasoningEstimate?.Invoke() is not { } mode || mode == ReasoningEstimate.Off)
+        if (details.ReasoningTokenCount is not null || thinking.Length == 0)
         {
             return;
         }
 
-        var (count, exact) = await EstimateReasoningAsync(thinking.ToString(), mode, cancellationToken).ConfigureAwait(false);
+        var (count, exact) = await EstimateReasoningAsync(thinking.ToString(), cancellationToken).ConfigureAwait(false);
         details.ReasoningTokenCount = count;
         if (!exact)
         {
@@ -259,18 +256,18 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient, IReasoning
     }
 
     /// <summary>
-    /// The token count of <paramref name="thinking"/>: under <see cref="ReasoningEstimate.Tokenize"/>, on a server whose tokenizer the app may ask
+    /// The token count of <paramref name="thinking"/>: on a server whose tokenizer the app may ask
     /// (<see cref="OwnTokenizer"/>), its <c>POST /tokenize</c> on the server's root (the live URL for the embedded
     /// LLM, with the endpoint's key), without the special tokens; else, or when that does not answer, the characters over
     /// <see cref="ConversationCompactor.CharsPerToken"/>, rounded up. A <c>/tokenize</c> the server doesn't have (404, 405, 501, or a 2xx
     /// without tokens) is not asked again by this client; a transient failure only this once. <c>Exact</c> says the count is the tokenizer's
     /// (2026-12-07): only the characters' guess is marked <c>~</c>.
     /// </summary>
-    internal async Task<(long Count, bool Exact)> EstimateReasoningAsync(string thinking, ReasoningEstimate mode, CancellationToken cancellationToken)
+    internal async Task<(long Count, bool Exact)> EstimateReasoningAsync(string thinking, CancellationToken cancellationToken)
     {
         // 2026-12-08, review fix #7: the thinking and the key go to /tokenize only on a server known to be the user's own kind; any other,
         // hosted ones above all, gets the characters' guess and is never sent the text. vLLM and SGLang too since 2026-12-25 (the user's call).
-        if (mode == ReasoningEstimate.Tokenize && !_tokenizeUnavailable && OwnTokenizer)
+        if (!_tokenizeUnavailable && OwnTokenizer)
         {
             var url = ContextLengthProbe.Under(LlmEndpoint.RootUrl(Endpoint.WireUrl), "tokenize");
             var reply = await NativeRequest.ReadAsync(_http, url, Endpoint.ApiKey, TokenizeTimeout, "Llm", cancellationToken, LlamaServer ? TokenizeBody(thinking) : CountBody(Endpoint.ModelId, thinking)).ConfigureAwait(false);
@@ -740,7 +737,7 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient, IReasoning
 
     /// <summary>
     /// The <see cref="ChatOptions.AdditionalProperties"/> key <see cref="Assistant.PreserveThinking"/> sets (2026-09-28,
-    /// the setting <c>Common › Preserve thinking</c>): send every turn's thinking back, not only the turn in flight's, and ask
+    /// the setting <c>Model › Preserve thinking</c>): send every turn's thinking back, not only the turn in flight's, and ask
     /// the chat template to keep it (<see cref="WithRawFields"/>). Read here and taken off the options before the
     /// adapter sees them; the Anthropic API client ignores it.
     /// </summary>
@@ -752,7 +749,7 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient, IReasoning
 
     /// <summary>
     /// The <see cref="ChatOptions.AdditionalProperties"/> key <see cref="LlmSampling.ApplyTo"/> sets (2026-09-28, the setting
-    /// <c>Common › Sampling</c>): the request's <see cref="LlmSampling"/>, whose top_k, min_p, repetition penalty and extra body
+    /// <c>Sampling › Your values</c>): the request's <see cref="LlmSampling"/>, whose top_k, min_p, repetition penalty and extra body
     /// have no slot in the OpenAI schema and go out as raw fields (<see cref="WithRawFields"/>). Read here and taken off
     /// the options before the adapter sees them; the Anthropic API client ignores it.
     /// </summary>
@@ -782,7 +779,7 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient, IReasoning
     /// kwarg (the adapter overlays tools, the effort and the standard sampling fields on it afterwards). <see cref="PreserveThinkingKey"/>
     /// (2026-09-28) adds <c>preserve_thinking=true</c> (Qwen3.6: the template renders the thinking of earlier turns too,
     /// where it drops them by default) and <c>clear_thinking=false</c> (GLM's name for the same switch) to the same object.
-    /// <see cref="SamplingKey"/> (later on 2026-09-28, <c>Common › Sampling</c>) adds top_k, min_p, the repetition penalty and
+    /// <see cref="SamplingKey"/> (later on 2026-09-28, <c>Sampling › Your values</c>) adds top_k, min_p, the repetition penalty and
     /// the extra body (<see cref="RawFieldsJson"/>). A JSON-schema <see cref="ChatOptions.ResponseFormat"/> (2026-09-28,
     /// <c>/bench</c>'s structured-output tests) goes the same way, written as it came: the adapter's own mapping reshapes the
     /// schema for OpenAI's strict mode (<c>minimum</c> moved into a <c>description</c>, found on the published exe) and sends

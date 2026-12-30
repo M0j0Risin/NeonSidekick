@@ -2,14 +2,13 @@ using System.Net;
 using Microsoft.Extensions.AI;
 using NeonSidekick.App;
 using NeonSidekick.Llm;
-using NeonSidekick.Settings;
 using NeonSidekick.Tests.Fakes;
 
 namespace NeonSidekick.Tests;
 
 /// <summary>
-/// The reasoning count the app estimates when the server streams thinking but counts none (2026-09-29, the setting
-/// <c>Common › Thinking estimate</c>): llama.cpp's shape through the real SDK and adapter, the characters' estimate, the
+/// The reasoning count the app estimates when the server streams thinking but counts none (2026-09-29; always, with no
+/// setting for it, since 2026-12-30): llama.cpp's shape through the real SDK and adapter, the characters' estimate, the
 /// <c>/tokenize</c> count and its fallback, the flag through <see cref="TokenUsage"/> and the <c>~</c> in <c>/usage</c>.
 /// </summary>
 public class ReasoningEstimateTests
@@ -36,8 +35,8 @@ public class ReasoningEstimateTests
     private readonly StubHttpMessageHandler _http = new();
 
     // A server detected as llama.cpp unless said otherwise (2026-12-08, review fix #7: /tokenize is asked only there or on the embedded LLM).
-    private OpenAICompatibleChatClient Client(ReasoningEstimate? mode, LlmEndpoint? endpoint = null, bool llamaCpp = true) =>
-        new(endpoint ?? new LlmEndpoint(new Uri("http://127.0.0.1:1234"), "my-model", "k", "test"), TimeSpan.FromSeconds(5), new HttpClient(_http), mode is { } m ? () => m : null)
+    private OpenAICompatibleChatClient Client(LlmEndpoint? endpoint = null, bool llamaCpp = true) =>
+        new(endpoint ?? new LlmEndpoint(new Uri("http://127.0.0.1:1234"), "my-model", "k", "test"), TimeSpan.FromSeconds(5), new HttpClient(_http))
         {
             LlamaCpp = llamaCpp,
         };
@@ -62,7 +61,7 @@ public class ReasoningEstimateTests
     public async Task Chars_EstimatesTheStreamedThinking_AndMarksIt()
     {
         _http.Map(ChatUrl, HttpStatusCode.OK, Stream(), "text/event-stream");
-        using var client = Client(ReasoningEstimate.Chars);
+        using var client = Client(llamaCpp: false);
 
         var usage = await Turn(client);
 
@@ -74,22 +73,10 @@ public class ReasoningEstimateTests
     }
 
     [Fact]
-    public async Task Off_OrNoSetting_LeavesTheCountUnreported()
-    {
-        _http.Map(ChatUrl, HttpStatusCode.OK, Stream(), "text/event-stream");
-        using var off = Client(ReasoningEstimate.Off);
-        using var none = Client(null);
-
-        Assert.Null((await Turn(off)).Reasoning);
-        Assert.Null((await Turn(none)).Reasoning);
-        Assert.False((await Turn(none)).ReasoningEstimated);
-    }
-
-    [Fact]
     public async Task AServersOwnCount_IsNeverReplaced()
     {
         _http.Map(ChatUrl, HttpStatusCode.OK, Stream(UsageStreamTests.VllmUsage), "text/event-stream");
-        using var client = Client(ReasoningEstimate.Tokenize);
+        using var client = Client();
 
         var usage = await Turn(client);
 
@@ -103,7 +90,7 @@ public class ReasoningEstimateTests
     {
         _http.Map(ChatUrl, HttpStatusCode.OK,
             Chunk("{\"content\":\"Four.\"}") + Head + "\"choices\":[],\"usage\":" + LlamaUsage + "}\n\ndata: [DONE]\n\n", "text/event-stream");
-        using var client = Client(ReasoningEstimate.Chars);
+        using var client = Client(llamaCpp: false);
 
         Assert.Null((await Turn(client)).Reasoning);
     }
@@ -114,7 +101,7 @@ public class ReasoningEstimateTests
         _http.Map(ChatUrl, HttpStatusCode.OK,
             Chunk("{\"content\":\"<think>abcdefgh\"}") + Chunk("{\"content\":\"</think>Four.\"}")
             + Head + "\"choices\":[],\"usage\":" + LlamaUsage + "}\n\ndata: [DONE]\n\n", "text/event-stream");
-        using var client = Client(ReasoningEstimate.Chars);
+        using var client = Client(llamaCpp: false);
         var text = new System.Text.StringBuilder();
         UsageDetails? details = null;
 
@@ -133,7 +120,7 @@ public class ReasoningEstimateTests
     public async Task ANonStreamedResponse_IsEstimatedTheSameWay()
     {
         _http.Map(ChatUrl, HttpStatusCode.OK, StubHttpMessageHandler.CompletionJson("<think>abcdefghijkl</think>Four."));
-        using var client = Client(ReasoningEstimate.Chars);
+        using var client = Client(llamaCpp: false);
 
         var response = await client.GetResponseAsync([new ChatMessage(ChatRole.User, "q")]);
 
@@ -148,7 +135,7 @@ public class ReasoningEstimateTests
     {
         _http.Map(ChatUrl, HttpStatusCode.OK, Stream(), "text/event-stream");
         _http.Map(TokenizeUrl, HttpStatusCode.OK, "{\"tokens\":[1,2,3]}");
-        using var client = Client(ReasoningEstimate.Tokenize);
+        using var client = Client();
 
         var usage = await Turn(client);
 
@@ -165,7 +152,7 @@ public class ReasoningEstimateTests
     {
         _http.Map(ChatUrl, HttpStatusCode.OK, Stream(), "text/event-stream");
         _http.Map(TokenizeUrl, HttpStatusCode.NotFound, "{\"error\":\"not found\"}");
-        using var client = Client(ReasoningEstimate.Tokenize);
+        using var client = Client();
 
         var first = await Turn(client);
         var second = await Turn(client);
@@ -183,7 +170,7 @@ public class ReasoningEstimateTests
     {
         _http.Map(ChatUrl, HttpStatusCode.OK, Stream(), "text/event-stream");
         _http.Map(TokenizeUrl, HttpStatusCode.OK, "{\"tokens\":[1,2,3]}");
-        using var client = Client(ReasoningEstimate.Tokenize, llamaCpp: false);
+        using var client = Client(llamaCpp: false);
 
         var usage = await Turn(client);
 
@@ -203,7 +190,7 @@ public class ReasoningEstimateTests
     {
         _http.Map(ChatUrl, HttpStatusCode.OK, Stream(), "text/event-stream");
         _http.Map(TokenizeUrl, status, body);
-        using var client = Client(ReasoningEstimate.Tokenize);
+        using var client = Client();
 
         var first = await Turn(client);
         var second = await Turn(client);
@@ -218,7 +205,7 @@ public class ReasoningEstimateTests
         _http.Map("http://127.0.0.1:5555/v1/chat/completions", HttpStatusCode.OK, Stream(), "text/event-stream");
         _http.Map("http://127.0.0.1:5555/tokenize", HttpStatusCode.OK, "{\"tokens\":[7,8,9,10,11]}");
         var embedded = new LlmEndpoint(EmbeddedLlm.EmbeddedEndpoint.BaseUrl, "gemma-4-e2b", "per-start-key", "embedded") { LiveUrl = new Uri("http://127.0.0.1:5555/v1") };
-        using var client = Client(ReasoningEstimate.Tokenize, embedded, llamaCpp: false);   // the embedded LLM needs no detection (#7)
+        using var client = Client(embedded, llamaCpp: false);   // the embedded LLM needs no detection (#7)
 
         var usage = await Turn(client);
         Assert.Equal(5, usage.Reasoning);
@@ -229,7 +216,7 @@ public class ReasoningEstimateTests
 
     // ── CountTokensAsync (2026-12-24, /bench saturation) ─────────────────────
 
-    /// <summary>Every tokenizer's answer is its <c>tokens</c> array; LM Studio's 200 with an error, and a missing route, are none. Off and undetected alike.</summary>
+    /// <summary>Every tokenizer's answer is its <c>tokens</c> array; LM Studio's 200 with an error, and a missing route, are none. An undetected server alike.</summary>
     [Theory]
     [InlineData(HttpStatusCode.OK, "{\"tokens\":[1,2,3]}", 3)]   // llama.cpp
     [InlineData(HttpStatusCode.OK, "{\"count\":3,\"max_model_len\":32768,\"tokens\":[1,2,3],\"token_strs\":null}", 3)]   // vLLM
@@ -239,7 +226,7 @@ public class ReasoningEstimateTests
     public async Task CountTokens_ReadsEachServersAnswer(HttpStatusCode status, string body, int? expected)
     {
         _http.Map(TokenizeUrl, status, body);
-        using var client = Client(ReasoningEstimate.Off, llamaCpp: false);
+        using var client = Client(llamaCpp: false);
 
         Assert.Equal(expected, await client.CountTokensAsync("a b", CancellationToken.None));
 
@@ -251,7 +238,7 @@ public class ReasoningEstimateTests
     [Fact]
     public async Task CountTokens_IsNeverSentToAHostedApi()
     {
-        using var client = Client(ReasoningEstimate.Tokenize, new LlmEndpoint(new Uri("https://openrouter.ai/api/v1"), "x/y", "k", "test"));
+        using var client = Client(new LlmEndpoint(new Uri("https://openrouter.ai/api/v1"), "x/y", "k", "test"));
         Assert.Null(await client.CountTokensAsync("a b", CancellationToken.None));
         Assert.Empty(_http.Requests);
         Assert.Same(client, client.GetService(typeof(OpenAICompatibleChatClient)));
@@ -306,32 +293,5 @@ public class ReasoningEstimateTests
         Assert.Null(UsageText.ReasoningValue(counted with { Reasoning = null }));
         Assert.Contains((UsageText.ThinkingRowLabel, "~1,234"), UsageText.Rows(estimated, averaged: false));
         Assert.Contains((UsageText.ThinkingRowLabel, "1,234"), UsageText.Rows(counted, averaged: false));
-    }
-
-    // ── The setting ─────────────────────────────────────────────────────────
-
-    [Theory]
-    [InlineData("off", ReasoningEstimate.Off)]
-    [InlineData(" Chars ", ReasoningEstimate.Chars)]
-    [InlineData("TOKENIZE", ReasoningEstimate.Tokenize)]
-    public void TheSetting_Parses(string saved, ReasoningEstimate mode)
-    {
-        Assert.Equal(mode, ReasoningEstimates.Resolve(new AppSettingsData { LlmReasoningEstimate = saved }));
-    }
-
-    [Fact]
-    public void TheSetting_DefaultsToTokenize_AndReadsAnythingElseAsTokenize()
-    {
-        Assert.Equal("tokenize", new AppSettingsData().LlmReasoningEstimate);
-        Assert.Equal(["off", "chars", "tokenize"], ReasoningEstimates.Names);
-        Assert.False(ReasoningEstimates.TryParse("exact", out var mode));
-        Assert.Equal(ReasoningEstimate.Tokenize, mode);
-        Assert.Equal(ReasoningEstimate.Tokenize, ReasoningEstimates.Resolve(new AppSettingsData { LlmReasoningEstimate = "exact" }));
-        Assert.All(ReasoningEstimates.Names, n => Assert.False(string.IsNullOrEmpty(ReasoningEstimates.Describe(n))));
-        Assert.Equal("tokenize  [#9A8BB8]llama.cpp, vLLM or SGLang counts it exactly (one short request); other servers ÷ 4[/]", SettingsMenu.ReasoningEstimateLabel("tokenize"));
-        Assert.Equal("Thinking estimate", SettingsMenu.FieldName(SettingsField.LlmReasoningEstimate));
-        Assert.False(SettingsMenu.IsLlmField(SettingsField.LlmReasoningEstimate));   // read at each request: no reconnect
-        Assert.False(SettingsMenu.IsToggle(SettingsField.LlmReasoningEstimate));
-        Assert.Equal("chars", AppSettings.Copy(new AppSettingsData { LlmReasoningEstimate = "chars" }).LlmReasoningEstimate);
     }
 }

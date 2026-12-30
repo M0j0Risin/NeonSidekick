@@ -10405,7 +10405,7 @@ public partial class ChatScreenTests : IDisposable
         SettingsField[] fields =
             [
                 SettingsField.LlmUrl, SettingsField.LlmServers, SettingsField.LlmModel,   // the saved servers' URLs and names 2026-12-09; the scan setting first until 2026-12-11
-                SettingsField.LlmReasoning, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingCards,   // 2026-10-10; the cards 2026-12-07; the Hugging Face switch gone 2026-12-11
+                SettingsField.LlmReasoning, SettingsField.LlmSampling, SettingsField.LlmSamplingCards,   // 2026-10-10; the cards 2026-12-07; the Hugging Face switch gone 2026-12-11
                 SettingsField.EmbeddedLlmServer, SettingsField.EmbeddedBackend, SettingsField.EmbeddedContextSize, SettingsField.EmbeddedGpuLayers,
                 SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter,
                 SettingsField.EmbeddedKvCache, SettingsField.EmbeddedWarmup,   // 2026-12-02 (the fit target rides the KV cache's row: no field of its own)
@@ -10431,7 +10431,7 @@ public partial class ChatScreenTests : IDisposable
         {
             LlmUrl = "http://10.0.0.5:8000/v1", LlmModel = "qwen3",
             LlmServers = [new("http://10.0.0.5:8000/v1", "vLLM box", "dpapi:source-key")],
-            LlmReasoning = "high", LlmReasoningEstimate = "chars", LlmSamplingCards = false,
+            LlmReasoning = "high", LlmSamplingCards = false,
             LlmSampling = new() { ["*"] = new() { Temperature = 0.6 }, ["qwen3"] = new() { TopK = 20 } },
             EmbeddedLlmServer = true, EmbeddedBackend = "vulkan",   // the switch off its default: on since 2026-10-21 (off by default)
             EmbeddedContextSize = 16384, EmbeddedGpuLayers = "20",

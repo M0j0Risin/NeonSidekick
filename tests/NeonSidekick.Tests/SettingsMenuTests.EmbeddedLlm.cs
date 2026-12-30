@@ -33,7 +33,7 @@ public partial class SettingsMenuTests
         Assert.Equal("Mentions", SettingsMenu.TabTitles[tab - 1]);   // Layout until 2026-12-28; the Client group's last before it since 2026-12-06
         Assert.Equal("Endpoints", SettingsMenu.TabTitles[tab + 1]);   // before Self-hosted since 2026-12-06; after Self-hosted until then (Http until 2026-12-04; back after it later that day, the user's change of mind, right after Common for part of the day); third since 2026-10-04 (the user's order: LLM second); second from later on 2026-09-29, after STT until then
         Assert.Equal("Docker", SettingsMenu.TabTitles[tab + 2]);   // the Docker servers' tab (2026-10-02, the user's ask: next to Embedded; Self-hosted between since 2026-12-06)
-        Assert.Equal("Common", SettingsMenu.TabTitles[tab + 3]);   // what every local server reads (2026-12-18)
+        Assert.Equal("Sampling", SettingsMenu.TabTitles[tab + 3]);   // what every local server reads (2026-12-18; Common until 2026-12-30)
         Assert.Equal("Anthropic", SettingsMenu.TabTitles[tab + 4]);   // the Anthropic ("Claude" until 2026-10-04) and OpenAI tabs after Docker since 2026-10-03
         // The switch first and MTP last (2026-09-29, the user's asks); the VRAM budget under the GPU layers (later that day), the HF
         // download type under the catalog (2026-09-30; under the filter type until it went, 2026-10-02), VRAM only under the budget (2026-10-01),
@@ -873,24 +873,6 @@ public partial class SettingsMenuTests
 
         Assert.Equal("single", _settings.Current.EmbeddedHfDownloadType);
         Assert.Null(menu.TakePendingEmbeddedModel());
-        pane.Dispose();
-    }
-
-    [Fact]
-    public async Task OnThePane_TheReasoningEstimateRow_IsAPicker_UnderPreserveThinking()
-    {
-        _console.Profile.Width = 240;
-        var (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.LocalCommon);   // Common since 2026-12-18
-        Down(SettingsMenu.TabFields[(int)SettingsTab.LocalCommon].ToList().IndexOf(SettingsField.LlmReasoningEstimate));
-        Push(Keys.Enter);                       // the page opens on tokenize, the default since 2026-12-07
-        Push(Keys.Up, Keys.Enter);              // chars
-        Push(Keys.Escape);
-
-        Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));   // read at each request: no reconnect
-
-        Assert.Equal("chars", _settings.Current.LlmReasoningEstimate);
-        Assert.Contains("  · 🖥️ Thinking estimate: chars", Output);
         pane.Dispose();
     }
 

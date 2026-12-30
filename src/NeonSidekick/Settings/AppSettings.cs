@@ -1228,7 +1228,6 @@ public sealed class AppSettings : IDisposable
         LlmShowThinking = source.LlmShowThinking,
         TranscriptCommandOutput = source.TranscriptCommandOutput,
         LlmPreserveThinking = source.LlmPreserveThinking,
-        LlmReasoningEstimate = source.LlmReasoningEstimate,
         LlmSampling = LlmSamplingEntry.CopyAll(source.LlmSampling),
         LlmSamplingVariable = source.LlmSamplingVariable?.Copy(),
         LlmSamplingCards = source.LlmSamplingCards,

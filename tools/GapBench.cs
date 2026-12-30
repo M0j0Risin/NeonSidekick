@@ -1862,7 +1862,7 @@ static class Bench
 {
     private static readonly string[] CopiedSettings =
     [
-        "LlmReasoning", "LlmReasoningEstimate", "LlmMaxToolIterations", "LlmContextLength", "LlmAutoCompactPercent", "LlmCompactType",
+        "LlmReasoning", "LlmMaxToolIterations", "LlmContextLength", "LlmAutoCompactPercent", "LlmCompactType",
         "LlmCompactKeepRecent", "LlmToolCompactType", "LlmSampling", "LlmRequestTimeoutSeconds", "LlmTurnTimeoutSeconds",
     ];
 

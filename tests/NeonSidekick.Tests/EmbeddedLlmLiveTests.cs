@@ -344,10 +344,10 @@ public class EmbeddedLlmLiveTests
         // The reasoning estimate's /tokenize (2026-09-29): this build answers it with the per-start key.
         using (var tokenizing = new OpenAICompatibleChatClient(new LlmEndpoint(EmbeddedEndpoint.BaseUrl, info.ModelId, info.ApiKey, "test") { LiveUrl = info.BaseUrl }, TimeSpan.FromSeconds(30), new HttpClient()))
         {
-            var (counted, exact) = await tokenizing.EstimateReasoningAsync("Once upon a time, there was a little dog named Spot.", ReasoningEstimate.Tokenize, CancellationToken.None);
+            var (counted, exact) = await tokenizing.EstimateReasoningAsync("Once upon a time, there was a little dog named Spot.", CancellationToken.None);
             Assert.InRange(counted, 5, 30);
             Assert.True(exact);
-            var again = await tokenizing.EstimateReasoningAsync("Once upon a time, there was a little dog named Spot.", ReasoningEstimate.Tokenize, CancellationToken.None);   // asked again: it answered
+            var again = await tokenizing.EstimateReasoningAsync("Once upon a time, there was a little dog named Spot.", CancellationToken.None);   // asked again: it answered
             Assert.Equal(counted, again.Count);
             Assert.True(again.Exact);
         }
@@ -388,7 +388,7 @@ public class EmbeddedLlmLiveTests
     }
 
     private static OpenAICompatibleChatClient Client(EmbeddedServerInfo info) =>
-        new(new LlmEndpoint(EmbeddedEndpoint.BaseUrl, info.ModelId, info.ApiKey, EmbeddedLlmText.Source(info)) { LiveUrl = info.BaseUrl }, TimeSpan.FromMinutes(2), reasoningEstimate: () => ReasoningEstimate.Tokenize);
+        new(new LlmEndpoint(EmbeddedEndpoint.BaseUrl, info.ModelId, info.ApiKey, EmbeddedLlmText.Source(info)) { LiveUrl = info.BaseUrl }, TimeSpan.FromMinutes(2));
 
     [EmbeddedLlmFact]
     [Trait("Category", EmbeddedLlmTestModels.LoadsModelCategory)]

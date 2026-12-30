@@ -45,7 +45,7 @@ Each starts with `NEONSIDEKICK_`, overrides a setting for one launch and is neve
 | `NEONSIDEKICK_LLM_REQUEST_TIMEOUT` | *Model › Request timeout* | Seconds, above 0 and up to 3600. |
 | `NEONSIDEKICK_LLM_TURN_TIMEOUT` | *Model › Turn timeout* | Seconds, above 0 and up to 21600. |
 | `NEONSIDEKICK_LLM_CONTEXT` | *Model › Context length* | Tokens, a whole number above 0; used in place of the server's own figure. |
-| `NEONSIDEKICK_LLM_SAMPLING` | *Common › Sampling*, for every model | A JSON object (`{"temperature":0.6,"top_k":20}`); known fields must be in range, others pass through, saved values fill in the rest. `when_thinking` and `when_not_thinking` objects set those sets; it turns an off tab back on. |
+| `NEONSIDEKICK_LLM_SAMPLING` | *Sampling › Your values*, for every model | A JSON object (`{"temperature":0.6,"top_k":20}`); known fields must be in range, others pass through, saved values fill in the rest. `when_thinking` and `when_not_thinking` objects set those sets; it turns an off tab back on. |
 
 ## Embedded LLM
 

@@ -31,10 +31,9 @@ public partial class SettingsMenuTests
     [InlineData(SettingsField.LlmUrl, "Server", "Model › Server")]
     [InlineData(SettingsField.LlmModel, "Model ID", "Model › Model ID")]
     [InlineData(SettingsField.LlmToolCompactType, "Compact mid-turn", "Model › Compact mid-turn")]
-    [InlineData(SettingsField.LlmPreserveThinking, "Preserve thinking", "Common › Preserve thinking")]   // 2026-12-18, the user's asks
-    [InlineData(SettingsField.LlmReasoningEstimate, "Thinking estimate", "Common › Thinking estimate")]
-    [InlineData(SettingsField.LlmSampling, "Sampling", "Common › Sampling")]
-    [InlineData(SettingsField.LlmSamplingCards, "Sampling cards", "Common › Sampling cards")]
+    [InlineData(SettingsField.LlmPreserveThinking, "Preserve thinking", "Model › Preserve thinking")]   // Common until 2026-12-30, the user's idea
+    [InlineData(SettingsField.LlmSampling, "Your values", "Sampling › Your values")]   // 2026-12-30, the user's picks
+    [InlineData(SettingsField.LlmSamplingCards, "Model cards", "Sampling › Model cards")]
     [InlineData(SettingsField.LlmServers, "Saved servers", "Saved servers")]   // unique: bare everywhere
     [InlineData(SettingsField.KeepMessageHistory, "Message history", "Interface › Message history")]
     [InlineData(SettingsField.WebUiReach, "Reach", "WebUI › Reach")]

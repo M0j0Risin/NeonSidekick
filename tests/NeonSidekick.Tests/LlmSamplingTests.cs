@@ -490,7 +490,7 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal("Clear all on Thinking", Markup.Remove(page.Tabs![1].Rows[SamplingMenu.ClearRowOf(apply: true)]));
 
         Assert.Equal("✓ Card     applies for no thinking · Qwen3", CardLineOf(SamplingMenu.ModelPage(map, "qwen3-8b", 2, view)));
-        Assert.Equal("✗ Card     doesn't apply: Sampling cards is off (/settings › Local › Common) · Qwen3", CardLineOf(SamplingMenu.ModelPage(map, "qwen3-8b", 0, view with { Cards = false })));
+        Assert.Equal("✗ Card     doesn't apply: Model cards is off (/settings › Local › Sampling) · Qwen3", CardLineOf(SamplingMenu.ModelPage(map, "qwen3-8b", 0, view with { Cards = false })));
         var off = SamplingMenu.ModelPage(With(("qwen3-8b", new() { Off = true })).LlmSampling, "qwen3-8b", 0, view);
         Assert.Equal([SamplingText.OtherModelLine("qwen3-8b"), "✗ Card     doesn't apply: this model is off · Qwen3", "  " + SamplingText.OffCaption(anyTab: false)], off.Caption!.Split('\n'));
         Assert.Equal("Turn this model on", Markup.Remove(off.Rows[SamplingMenu.ToggleRowOf(apply: true)]));
@@ -556,8 +556,8 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal(SamplingText.ServerDefaults, SamplingText.Summary(null));
         Assert.Equal("Any model, gemma, qwen3", SamplingText.Summary(With(("qwen3", new() { TopK = 1 }), ("gemma", new() { TopK = 1 }), ("*", new() { TopK = 1 }), ("empty", new())).LlmSampling));
         Assert.Equal("Any model, gemma, qwen3", SettingsMenu.FieldValue(SettingsField.LlmSampling, With(("qwen3", new() { TopK = 1 }), ("gemma", new() { TopK = 1 }), ("*", new() { TopK = 1 })), ""));
-        Assert.Equal("Sampling", SettingsMenu.FieldName(SettingsField.LlmSampling));
-        Assert.Contains(SettingsField.LlmSampling, SettingsMenu.TabFields[(int)SettingsTab.LocalCommon]);   // Common since 2026-12-18
+        Assert.Equal("Your values", SettingsMenu.FieldName(SettingsField.LlmSampling));
+        Assert.Contains(SettingsField.LlmSampling, SettingsMenu.TabFields[(int)SettingsTab.LocalSampling]);   // Common from 2026-12-18 until 2026-12-30
         Assert.False(SettingsMenu.RefusedMidTurn(SettingsField.LlmSampling));
     }
 
@@ -1143,7 +1143,7 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal([("Both", false), ("Thinking", true), ("No thinking", false)], other.Select(s => (s.Title, s.Off)));   // the same titles, so no tab moves with the mode
         Assert.Equal(["✓ Card     applies for thinking · Qwen3", "✓ Card     in use for no thinking · Qwen3"], other.Skip(1).Select(s => s.Caption!.Split('\n')[1]));
         Assert.All(SamplingMenu.ModelPage(null, "qwen3-8b", 0, view).Tabs!, t => Assert.False(t.Off));   // another model's sets: none is sent, none left out
-        Assert.Equal("✗ Card     not in use: Sampling cards is off (/settings › Local › Common) · Qwen3", CardLineOf(SamplingMenu.Page(null, new("qwen3-8b"), view: view with { Cards = false })));
+        Assert.Equal("✗ Card     not in use: Model cards is off (/settings › Local › Sampling) · Qwen3", CardLineOf(SamplingMenu.Page(null, new("qwen3-8b"), view: view with { Cards = false })));
         Assert.Equal("  Model    mistral-7b\n– Card     none known for this model", SamplingMenu.Page(null, new("mistral-7b"), view: view).Tabs![0].Caption);   // no card, no server
         Assert.Equal(SamplingText.AnyModelCaption, page.Tabs[1].Caption);                                                              // * has no card
         Assert.Equal("", MenuPane.CaptionLines(page, 119, MenuPane.CaptionMaxRows)[0].Text);                                                // a blank row over it (2026-12-27, the user's ask)
@@ -1181,11 +1181,11 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal("◐ Card     partly in use for thinking, all but temperature · Qwen3", Line(any: new() { Temperature = 1 }));   // Any model's is yours too
         Assert.Equal("✗ Card     not in use: your own values replace it · Qwen3", Line(new() { Temperature = 1, TopP = 0.5, TopK = 1, MinP = 0.5 }));
         Assert.Equal("✗ Card     not in use: your own values replace it · Qwen3", Line(new() { Temperature = 1, TopP = 0.5, TopK = 1, MinP = 0.5 }, on: false));
-        Assert.Equal("✗ Card     not in use: Sampling cards is off (/settings › Local › Common) · Qwen3", Line(on: false));
+        Assert.Equal("✗ Card     not in use: Model cards is off (/settings › Local › Sampling) · Qwen3", Line(on: false));
         Assert.Equal("✗ Card     not in use: cards go to local servers only · Qwen3", Line(local: false));
         Assert.Equal("✗ Card     not in use: this tab is off · Qwen3", Line(copied, off: true));
-        Assert.Contains("(/settings › Local › " + SettingsMenu.TabTitles[(int)SettingsTab.LocalCommon] + ")", SamplingText.CardsOffWhy, StringComparison.Ordinal);
-        Assert.EndsWith(" › Local", SettingsMenu.GroupCrumb(SettingsTab.LocalCommon), StringComparison.Ordinal);
+        Assert.Contains("(/settings › Local › " + SettingsMenu.TabTitles[(int)SettingsTab.LocalSampling] + ")", SamplingText.CardsOffWhy, StringComparison.Ordinal);
+        Assert.EndsWith(" › Local", SettingsMenu.GroupCrumb(SettingsTab.LocalSampling), StringComparison.Ordinal);
         Assert.StartsWith(SettingsMenu.FieldName(SettingsField.LlmSamplingCards), SamplingText.CardsOffWhy, StringComparison.Ordinal);
 
         // A mode's set over Both, as they are sent, though Both's row leads with its own value.

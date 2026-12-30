@@ -18,7 +18,7 @@ internal sealed partial class SettingsMenu
     public const string ClientTabTitle = "Client";
 
     /// <summary>
-    /// The group tab holding the servers you run: Embedded, Endpoints, Docker and Common (2026-12-06, the user's ask: the Servers group, six tabs
+    /// The group tab holding the servers you run: Embedded, Endpoints, Docker and Sampling (2026-12-06, the user's ask: the Servers group, six tabs
     /// with <c>│</c> dividers since 2026-10-10, broken up into Local and <see cref="FrontierTabTitle"/>, LLM moved under Client). Pinned.
     /// </summary>
     public const string LocalTabTitle = "Local";
@@ -57,7 +57,7 @@ internal sealed partial class SettingsMenu
     public static readonly IReadOnlyList<IReadOnlyList<SettingsTab>> StripTabs =
     [
         [SettingsTab.Interface, SettingsTab.Llm, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.Voice, SettingsTab.Layout, SettingsTab.Mentions],   // TTS and STT one tab, Voice, since 2026-12-29; Mentions last since 2026-12-28 (the user's asks)   // TTS, STT, Layout since 2026-12-05; LLM second since 2026-12-06; Botchat off it since 2026-12-07 (the user's asks)
-        [SettingsTab.Embedded, SettingsTab.SelfHosted, SettingsTab.Docker, SettingsTab.LocalCommon],   // Local (2026-12-06, the user's ask): Embedded first again; Common last since 2026-12-18 (the user's ask)
+        [SettingsTab.Embedded, SettingsTab.SelfHosted, SettingsTab.Docker, SettingsTab.LocalSampling],   // Local (2026-12-06, the user's ask): Embedded first again; Sampling last since 2026-12-18 (Common until 2026-12-30, the user's asks)
         [SettingsTab.Anthropic, SettingsTab.OpenAI, SettingsTab.Gemini, SettingsTab.OpenRouter],   // Frontier (2026-12-06); Gemini and OpenRouter since 2026-12-11 (the hosted-providers plan)
         [SettingsTab.Advisors, SettingsTab.Plans, SettingsTab.BotChat],   // Agents (2026-12-06); Botchat under Agents since 2026-12-12, the user's ask (a plain root tab 2026-12-07 to 2026-12-12)
     ];
@@ -93,7 +93,7 @@ internal sealed partial class SettingsMenu
     /// <summary>
     /// The picker's root under a group's tab (2026-10-10, <c>/tools</c>' <c>GroupCrumb</c>): <c>⚙️ Settings › Client</c> for a row of Chat,
     /// LLM, Sessions, Web UI (2026-10-14), TTS, STT or Layout (TTS, STT and Layout since 2026-12-05, LLM since 2026-12-06),
-    /// <c>› Local</c> for Embedded, Endpoints, Docker or Common, <c>› Frontier</c> for Anthropic or OpenAI, <c>› Agents</c> for Advisors or Plans
+    /// <c>› Local</c> for Embedded, Endpoints, Docker or Sampling, <c>› Frontier</c> for Anthropic or OpenAI, <c>› Agents</c> for Advisors or Plans
     /// (2026-12-06, every tab under a group; <c>› Servers</c> and the bare title for Advisors and Plans until then), Botchat too since 2026-12-12 (the
     /// bare title while it was a plain tab, 2026-12-07 to 2026-12-12; under Client until then). Pinned.
     /// </summary>

@@ -35,7 +35,7 @@ public static class SamplingText
     /// <summary>A field no layer sets: the server's own default stands. Pinned.</summary>
     public const string ServerDefault = "(server default)";
 
-    /// <summary>The <c>Common › Sampling</c> settings row with no entry at all. Pinned.</summary>
+    /// <summary>The <c>Sampling › Your values</c> settings row with no entry at all. Pinned.</summary>
     public const string ServerDefaults = "(server defaults)";
 
     /// <summary>The extra body's row name. Pinned.</summary>
@@ -296,7 +296,7 @@ public static class SamplingText
     /// <summary>
     /// The state of a model's card for one mode (2026-12-29, the user's ask: whether it is applied was not plain, "thinking in use" said even while your own
     /// values replaced all of it). Worked out from the values in effect, never from the setting: the embedded server starts with its card's values, so a card
-    /// can be in use with <i>Sampling cards</i> off.
+    /// can be in use with <i>Model cards</i> off.
     /// </summary>
     /// <param name="Use">How much of it is in effect.</param>
     /// <param name="From">Where every value in effect comes from, when it is one place: <see cref="ValueFrom.Own"/> for your own sets, <see cref="ValueFrom.Server"/>
@@ -339,7 +339,7 @@ public static class SamplingText
     public const string YoursWhy = "your own values replace it";
 
     /// <summary>See <see cref="YoursWhy"/>: the switch, and where it is. Pinned.</summary>
-    public const string CardsOffWhy = "Sampling cards is off (/settings › Local › Common)";
+    public const string CardsOffWhy = "Model cards is off (/settings › Local › Sampling)";
 
     /// <summary>See <see cref="YoursWhy"/>: a server the cards aren't for (2026-12-08, review fix #13). Pinned.</summary>
     public const string LocalOnlyWhy = "cards go to local servers only";
@@ -532,7 +532,7 @@ public static class SamplingText
     public const string NoExtra = "(none)";
 
     /// <summary>
-    /// The <c>Common › Sampling</c> settings row: the keys that have an entry (<see cref="AnyModelTabTitle"/> first, for <c>*</c>), an off one marked <see cref="OffMark"/>
+    /// The <c>Sampling › Your values</c> settings row: the keys that have an entry (<see cref="AnyModelTabTitle"/> first, for <c>*</c>), an off one marked <see cref="OffMark"/>
     /// (2026-11-27), or <see cref="ServerDefaults"/>. Pinned.
     /// </summary>
     public static string Summary(Dictionary<string, LlmSamplingEntry>? map)

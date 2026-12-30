@@ -20,7 +20,7 @@ public partial class SettingsMenuTests
         Assert.Equal(
             [
                 [SettingsTab.Interface, SettingsTab.Llm, SettingsTab.Sessions, SettingsTab.WebUi, SettingsTab.Voice, SettingsTab.Layout, SettingsTab.Mentions],   // LLM second since 2026-12-06; TTS, STT, Layout since 2026-12-05; Web UI since 2026-10-14; Botchat here until 2026-12-07; Toolbars 2026-11-21..29
-                [SettingsTab.Embedded, SettingsTab.SelfHosted, SettingsTab.Docker, SettingsTab.LocalCommon],   // Local (2026-12-06): Embedded first again; Common last since 2026-12-18
+                [SettingsTab.Embedded, SettingsTab.SelfHosted, SettingsTab.Docker, SettingsTab.LocalSampling],   // Local (2026-12-06): Embedded first again; Sampling last since 2026-12-18 (Common until 2026-12-30)
                 [SettingsTab.Anthropic, SettingsTab.OpenAI, SettingsTab.Gemini, SettingsTab.OpenRouter],   // Frontier (2026-12-06); Gemini and OpenRouter since 2026-12-11
                 [SettingsTab.Advisors, SettingsTab.Plans, SettingsTab.BotChat],   // Agents (2026-12-06); Plans a plain tab from 2026-10-21: plan mode's gap review, the Ralph loop and code audits, off Common; Botchat after Plans since 2026-12-12 (a plain root tab from 2026-12-07)
             ],
@@ -37,7 +37,7 @@ public partial class SettingsMenuTests
         Assert.Equal((1, 0), SettingsMenu.PlaceOf(SettingsTab.Embedded));   // Local's first (2026-12-06)
         Assert.Equal((1, 1), SettingsMenu.PlaceOf(SettingsTab.SelfHosted));
         Assert.Equal((1, 2), SettingsMenu.PlaceOf(SettingsTab.Docker));
-        Assert.Equal((1, 3), SettingsMenu.PlaceOf(SettingsTab.LocalCommon));   // 2026-12-18
+        Assert.Equal((1, 3), SettingsMenu.PlaceOf(SettingsTab.LocalSampling));   // 2026-12-18
         Assert.Equal((2, 0), SettingsMenu.PlaceOf(SettingsTab.Anthropic));
         Assert.Equal((2, 1), SettingsMenu.PlaceOf(SettingsTab.OpenAI));
         Assert.Equal((3, 0), SettingsMenu.PlaceOf(SettingsTab.Advisors));
@@ -103,7 +103,7 @@ public partial class SettingsMenuTests
 
         Assert.Contains("\n" + Head(SettingsTab.Llm) + "\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ One local model              on\n  Server ", Output);   // One local model first since 2026-12-12; whole names under the Model tab too (KeepsWholeNames, 2026-12-05; no row started "Common " 2026-10-10..12-05)
         Assert.EndsWith(" │ ↳ Interface · Model · Sessions · WebUI · Voice · Layout · Mentions ", Head(SettingsTab.Llm));   // the Model tab (LLM until 2026-12-12) under Client since 2026-12-06; Botchat off it since 2026-12-07
-        Assert.Contains(" │ ↳ Embedded · Endpoints · Docker · Common ", Output);   // Local, no dividers (2026-12-06; LLM │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI from 2026-12-04)
+        Assert.Contains(" │ ↳ Embedded · Endpoints · Docker · Sampling ", Output);   // Local, no dividers (2026-12-06; LLM │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI from 2026-12-04)
         Assert.Contains(" │ ↳ Anthropic · OpenAI · Gemini · OpenRouter ", Output);   // Frontier (Gemini and OpenRouter since 2026-12-11)
         Assert.Contains(" │ ↳ Advisors · Plans · Botchat ", Output);   // Agents (Botchat since 2026-12-12)
         Assert.DoesNotContain(" │ ↳ Model ", Output);
@@ -129,15 +129,15 @@ public partial class SettingsMenuTests
     public async Task OnThePane_AServersRowsPicker_IsTitledUnderTheGroup_AndItSaves()
     {
         var (menu, pane) = PaneMenu();
-        GoTo(SettingsTab.LocalCommon);
-        Push(Keys.Down, Keys.Enter, Keys.Up, Keys.Enter);     // Thinking estimate (the scan setting's picker, the tab's first row, until 2026-12-11): chars
+        GoTo(SettingsTab.Embedded);
+        Push(Keys.Down, Keys.Down, Keys.Enter, Keys.Up, Keys.Enter);     // Embedded download mode: single (Common's Thinking estimate until 2026-12-30, retired)
         Push(Keys.Escape);
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.NotEqual(new AppSettingsData().LlmReasoningEstimate, _settings.Current.LlmReasoningEstimate);
-        Assert.Contains("\n" + Titled(GroupBreadcrumb(SettingsTab.LocalCommon, "Common › Thinking estimate")) + "\n", Output);
-        Assert.DoesNotContain(Breadcrumb("Thinking estimate"), Output.Replace(GroupBreadcrumb(SettingsTab.LocalCommon, "Common › Thinking estimate"), ""));
+        Assert.Equal("single", _settings.Current.EmbeddedHfDownloadType);
+        Assert.Contains("\n" + Titled(GroupBreadcrumb(SettingsTab.Embedded, SettingsMenu.QualifiedName(SettingsField.EmbeddedHfDownloadType))) + "\n", Output);
+        Assert.DoesNotContain(Breadcrumb(SettingsMenu.FieldName(SettingsField.EmbeddedHfDownloadType)), Output.Replace(GroupBreadcrumb(SettingsTab.Embedded, SettingsMenu.QualifiedName(SettingsField.EmbeddedHfDownloadType)), ""));
         Assert.Equal(SettingsMenu.Title, menu.Root);   // put back after the edit
         pane.Dispose();
     }

@@ -83,40 +83,39 @@ internal static class HelpLocation
     /// The names rows wore before 2026-12-18 (the user's ask: under the Web UI tab's <i>Page</i> the word "controls" says nothing), so someone who
     /// remembers one, or a model that read it in an older conversation, still finds the row in <c>neon_help</c> and in <c>/settings</c>' search.
     /// </summary>
-    private static readonly IReadOnlyDictionary<SettingsField, string> s_oldNames = new Dictionary<SettingsField, string>
+    private static readonly IReadOnlyDictionary<SettingsField, IReadOnlyList<string>> s_oldNames = new Dictionary<SettingsField, IReadOnlyList<string>>
     {
         // /catalog's row (2026-12-23, the user's ask).
-        [SettingsField.EmbeddedModels] = "Embedded models",
+        [SettingsField.EmbeddedModels] = ["Embedded models"],
 
         // Its unit went into the value, and "Max images" alone is another row's (2026-12-20).
-        [SettingsField.LlmPictureMegabytes] = "Max images (MB)",
-        [SettingsField.WebUiChatControls] = "Chat controls",
-        [SettingsField.WebUiVoice] = "Voice controls",
-        [SettingsField.WebUiHomeControls] = "Home controls",
-        [SettingsField.WebUiShoppingControls] = "Shopping controls",
-        [SettingsField.WebUiYouTubeControls] = "Video controls",
-        [SettingsField.WebUiBotCheckControl] = "Bot check control",
-        [SettingsField.WebUiProfileTheme] = "Profile theme",
-        [SettingsField.WebUiConnectionDetails] = "Connection details",
-        [SettingsField.WebUiSignInMode] = "Sign in mode",
-        [SettingsField.WebBrowserBotcheckWindow] = "Browser botcheck window",
-        // Local › Endpoints and Common (2026-12-18, the user's asks)
-        [SettingsField.LlmServers] = "LLM servers",
-        [SettingsField.LlmPreserveThinking] = "LLM preserve thinking",
-        [SettingsField.LlmReasoningEstimate] = "LLM reasoning estimate",
-        [SettingsField.LlmSampling] = "LLM sampling",
-        [SettingsField.LlmSamplingCards] = "LLM sampling cards",
+        [SettingsField.LlmPictureMegabytes] = ["Max images (MB)"],
+        [SettingsField.WebUiChatControls] = ["Chat controls"],
+        [SettingsField.WebUiVoice] = ["Voice controls"],
+        [SettingsField.WebUiHomeControls] = ["Home controls"],
+        [SettingsField.WebUiShoppingControls] = ["Shopping controls"],
+        [SettingsField.WebUiYouTubeControls] = ["Video controls"],
+        [SettingsField.WebUiBotCheckControl] = ["Bot check control"],
+        [SettingsField.WebUiProfileTheme] = ["Profile theme"],
+        [SettingsField.WebUiConnectionDetails] = ["Connection details"],
+        [SettingsField.WebUiSignInMode] = ["Sign in mode"],
+        [SettingsField.WebBrowserBotcheckWindow] = ["Browser botcheck window"],
+        // Local › Endpoints, and Common's (2026-12-18, the user's asks); Sampling's two renamed again when the tab took their word (2026-12-30, the user's picks)
+        [SettingsField.LlmServers] = ["LLM servers"],
+        [SettingsField.LlmPreserveThinking] = ["LLM preserve thinking"],
+        [SettingsField.LlmSampling] = ["Sampling", "LLM sampling"],
+        [SettingsField.LlmSamplingCards] = ["Sampling cards", "LLM sampling cards"],
         // Client › Mentions (2026-12-28, the user's ask)
-        [SettingsField.FileMentionFolderMode] = "@-mention folder mode",
-        [SettingsField.SkillHashMention] = "#-mention enabled",
-        [SettingsField.ToolsDollarMention] = "$-mention enabled",
-        [SettingsField.DatabasePercentMention] = "%-mention enabled",   // one row for "SQL %-mention enabled" and the five others (2026-12-29)
-        [SettingsField.UncCaretMention] = "UNC *-mention enabled",
-        [SettingsField.ComfyStarMention] = "^-mention enabled",
+        [SettingsField.FileMentionFolderMode] = ["@-mention folder mode"],
+        [SettingsField.SkillHashMention] = ["#-mention enabled"],
+        [SettingsField.ToolsDollarMention] = ["$-mention enabled"],
+        [SettingsField.DatabasePercentMention] = ["%-mention enabled"],   // one row for "SQL %-mention enabled" and the five others (2026-12-29)
+        [SettingsField.UncCaretMention] = ["UNC *-mention enabled"],
+        [SettingsField.ComfyStarMention] = ["^-mention enabled"],
     };
 
-    /// <summary>The name <paramref name="field"/> wore before it was shortened; null for a row that kept its own.</summary>
-    public static string? OldName(SettingsField field) => s_oldNames.GetValueOrDefault(field);
+    /// <summary>The names <paramref name="field"/> wore before its own, the newest first (one each until 2026-12-30); none for a row that kept its own.</summary>
+    public static IReadOnlyList<string> OldNames(SettingsField field) => s_oldNames.GetValueOrDefault(field) ?? [];
 
     /// <summary>
     /// Whether <paramref name="field"/>'s name is a plain word only its tab explains (2026-12-18): <i>WebUI › Video</i> is never the one answer to a bare
@@ -127,37 +126,38 @@ internal static class HelpLocation
         or SettingsField.WebUiShoppingControls or SettingsField.WebUiYouTubeControls or SettingsField.WebUiBotCheckControl or SettingsField.WebUiProfileTheme
         || (field != SettingsField.FileMentionFolderMode && SettingsMenu.TabFields[(int)SettingsTab.Mentions].Contains(field));
 
-    /// <summary>The tab the rows of Local › Endpoints and Common were on until 2026-12-18, still found by its name (2026-12-19).</summary>
+    /// <summary>The tab the rows of Local › Endpoints and Sampling (Common then) were on until 2026-12-18, still found by its name (2026-12-19).</summary>
     private const string OldLocalTab = "Self-hosted";
 
     /// <summary>
-    /// The tab <paramref name="field"/>'s row was on before it moved or the tab was renamed, so a search by the old word still finds it: Self-hosted's five
-    /// (2026-12-18); since 2026-12-28 (the user's picks) <c>/tools</c> › Core › Options' folds and diffs, the mentions that were on a tab their old name
-    /// doesn't say, and "Chat" for the rest of the Interface tab; "Web UI" for the WebUI tab's (2026-12-29), a search going by whole words. Null for a row that stayed.
+    /// The tabs <paramref name="field"/>'s row was on before it moved or the tab was renamed, the newest first, so a search by an old word still finds it: Self-hosted's four
+    /// (2026-12-18), three of them on Common after it until 2026-12-30; since 2026-12-28 (the user's picks) <c>/tools</c> › Core › Options' folds and diffs, the mentions that were on a tab their old name
+    /// doesn't say, and "Chat" for the rest of the Interface tab; "Web UI" for the WebUI tab's (2026-12-29), a search going by whole words. None for a row that stayed.
     /// </summary>
-    public static string? OldTab(SettingsField field) => field switch
+    public static IReadOnlyList<string> OldTabs(SettingsField field) => field switch
     {
-        SettingsField.LlmServers or SettingsField.LlmPreserveThinking or SettingsField.LlmReasoningEstimate or SettingsField.LlmSampling or SettingsField.LlmSamplingCards => OldLocalTab,
+        SettingsField.LlmServers => [OldLocalTab],
+        SettingsField.LlmPreserveThinking or SettingsField.LlmSampling or SettingsField.LlmSamplingCards => ["Common", OldLocalTab],
         SettingsField.ToolCollapseCount or SettingsField.CodeCollapseCount or SettingsField.ShowFileDiffs or SettingsField.DiffMaxLines or SettingsField.DiffCollapseCount
-            or SettingsField.ToolsDollarMention or SettingsField.SkillHashMention => "Options",
-        SettingsField.FileMentionFolderMode => "File",
-        SettingsField.ComfyStarMention => "ComfyUI",
-        _ when SettingsMenu.TabFields[(int)SettingsTab.WebUi].Contains(field) => "Web UI",
-        _ => SettingsMenu.TabFields[(int)SettingsTab.Interface].Contains(field) ? "Chat" : null,
+            or SettingsField.ToolsDollarMention or SettingsField.SkillHashMention => ["Options"],
+        SettingsField.FileMentionFolderMode => ["File"],
+        SettingsField.ComfyStarMention => ["ComfyUI"],
+        _ when SettingsMenu.TabFields[(int)SettingsTab.WebUi].Contains(field) => ["Web UI"],
+        _ => SettingsMenu.TabFields[(int)SettingsTab.Interface].Contains(field) ? ["Chat"] : [],
     };
 
-    /// <summary>What a search reads as the row's name: its label, its place, its old name and its old tab's.</summary>
+    /// <summary>What a search reads as the row's name: its label, its place, its old names and its old tabs'.</summary>
     public static string SearchName(HelpRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return row.Label + " " + row.Place + (OldName(row.Field) is { } old ? " " + old : "") + (OldTab(row.Field) is { } tab ? " " + tab : "");
+        return string.Join(" ", [row.Label, row.Place, .. OldNames(row.Field), .. OldTabs(row.Field)]);
     }
 
-    /// <summary>The length a tie between rows goes by, the shorter first: the old name's where there is one, so a plain word doesn't jump ahead of the rows it is in.</summary>
+    /// <summary>The length a tie between rows goes by, the shorter first: the newest old name's where there is one, so a plain word doesn't jump ahead of the rows it is in.</summary>
     public static int NameLength(HelpRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return (OldName(row.Field) ?? row.Label).Length;
+        return (OldNames(row.Field).FirstOrDefault() ?? row.Label).Length;
     }
 
     /// <summary>

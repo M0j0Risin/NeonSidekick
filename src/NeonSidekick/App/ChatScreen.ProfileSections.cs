@@ -578,7 +578,6 @@ internal sealed partial class ChatScreen
                 (nameof(AppSettingsData.LlmServers), (from, to) => to.LlmServers = ServersWithoutSourceKeys(from.LlmServers, to.LlmServers)),
                 (nameof(AppSettingsData.LlmModel), (from, to) => to.LlmModel = from.LlmModel),
                 (nameof(AppSettingsData.LlmReasoning), (from, to) => to.LlmReasoning = from.LlmReasoning),
-                (nameof(AppSettingsData.LlmReasoningEstimate), (from, to) => to.LlmReasoningEstimate = from.LlmReasoningEstimate),
                 (nameof(AppSettingsData.LlmSampling), (from, to) => to.LlmSampling = LlmSamplingEntry.CopyAll(from.LlmSampling)),
                 (nameof(AppSettingsData.LlmSamplingCards), (from, to) => to.LlmSamplingCards = from.LlmSamplingCards),
                 (nameof(AppSettingsData.EmbeddedLlmServer), (from, to) => to.EmbeddedLlmServer = from.EmbeddedLlmServer),

@@ -369,6 +369,7 @@ internal static class NeonHelp
         || (words.Length >= 3 && tab.StartsWith(words, StringComparison.OrdinalIgnoreCase))
         || (string.Equals(tab, ToolsText.HomeAssistantTabTitle, StringComparison.Ordinal) && words is "home assistant")   // "homeassistant" is the title itself since 2026-10-10
         || (string.Equals(tab, SettingsMenu.SelfHostedTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "self-hosted" or "self hosted" or "selfhosted" or "http")   // Self-hosted until 2026-12-18, Http until 2026-12-04
+        || (string.Equals(tab, SettingsMenu.LocalSamplingTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "common")   // Common until 2026-12-30
         || (string.Equals(tab, SettingsMenu.LlmTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "llm")   // LLM until 2026-12-12
         || (string.Equals(tab, SettingsMenu.InterfaceTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "chat")   // Chat until 2026-12-28
         || (string.Equals(tab, SettingsMenu.WebUiTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "web ui")   // Web UI until 2026-12-29
@@ -380,19 +381,19 @@ internal static class NeonHelp
     /// The settings whose name is <paramref name="q"/> (case aside, a unit suffix like <c>(s)</c> optional): <see cref="Find"/>'s step 8. Since 2026-12-12 (the
     /// user's asks: the rows lost their tab's word, <c>Camera watch interval (s)</c> now <c>Camera › Watch interval (s)</c>) also the tab's title followed by
     /// the label, the way most old names read, so a model or a user asking by one still lands; the Model tab's as <c>LLM</c> too, its old title. A row's
-    /// name before 2026-12-18 (<see cref="HelpLocation.OldName"/>) is its name too; a plain word is never one (<see cref="HelpLocation.IsPlainWord"/>).
+    /// earlier names (<see cref="HelpLocation.OldNames"/>) are its name too; a plain word is never one (<see cref="HelpLocation.IsPlainWord"/>).
     /// </summary>
     private static List<SettingsField> SettingsNamedExactly(string q)
     {
         // As typed first (2026-12-28): "#-mention enabled" and "$-mention enabled" are one name once their signs are let go.
-        if (HelpLocation.Rows.Where(r => string.Equals(HelpLocation.OldName(r.Field), q.Trim(), StringComparison.OrdinalIgnoreCase)).Select(r => r.Field).ToList() is { Count: > 0 } asTyped)
+        if (HelpLocation.Rows.Where(r => HelpLocation.OldNames(r.Field).Contains(q.Trim(), StringComparer.OrdinalIgnoreCase)).Select(r => r.Field).ToList() is { Count: > 0 } asTyped)
         {
             return asTyped;
         }
 
         string wanted = Squash(q);
         // A name a row wore before, word for word, is that row alone (2026-12-18): "LLM servers" is Saved servers, never Model › Server by its old "LLM " and the s let go.
-        if (HelpLocation.Rows.Where(r => HelpLocation.OldName(r.Field) is { } worn && Squash(worn) == wanted).Select(r => r.Field).ToList() is { Count: > 0 } byOldName)
+        if (HelpLocation.Rows.Where(r => HelpLocation.OldNames(r.Field).Any(worn => Squash(worn) == wanted)).Select(r => r.Field).ToList() is { Count: > 0 } byOldName)
         {
             return byOldName;
         }
@@ -407,9 +408,9 @@ internal static class NeonHelp
         static string Singular(string s) => s.Length > 3 && s.EndsWith('s') ? s[..^1] : s;
         bool Is(string name) => Squash(name) == wanted || Squash(WithoutUnit(name)) == wanted || Singular(Squash(name)) == Singular(wanted);
         return HelpLocation.Rows.Where(r => (Is(r.Label) && !HelpLocation.IsPlainWord(r.Field)) || Is((r.Menu ?? r.Tab) + " " + r.Label)
-            || (HelpLocation.OldName(r.Field) is { } old && (Is(old) || Is((r.Menu ?? r.Tab) + " " + old)))
-            || (HelpLocation.OldTab(r.Field) is { } was && (Is(was + " " + r.Label) || (HelpLocation.OldName(r.Field) is { } name && Is(was + " " + name))))   // "Chat show markdown", "Options show file diffs" (2026-12-28)
-            || (string.Equals(r.Menu ?? r.Tab, SettingsMenu.LlmTabTitle, StringComparison.Ordinal) && (Is("LLM " + r.Label) || (HelpLocation.OldName(r.Field) is { } worn && Is("LLM " + worn))))).Select(r => r.Field).ToList();
+            || HelpLocation.OldNames(r.Field).Any(old => Is(old) || Is((r.Menu ?? r.Tab) + " " + old))
+            || HelpLocation.OldTabs(r.Field).Any(was => Is(was + " " + r.Label) || HelpLocation.OldNames(r.Field).Any(name => Is(was + " " + name)))   // "Chat show markdown", "Options show file diffs" (2026-12-28)
+            || (string.Equals(r.Menu ?? r.Tab, SettingsMenu.LlmTabTitle, StringComparison.Ordinal) && (Is("LLM " + r.Label) || HelpLocation.OldNames(r.Field).Any(worn => Is("LLM " + worn))))).Select(r => r.Field).ToList();
     }
 
     /// <summary>Every setting whose name holds <paramref name="q"/> (three letters or more, at most <see cref="HelpText.MaxMatches"/>, the shortest name first): step 13.</summary>
@@ -423,7 +424,7 @@ internal static class NeonHelp
 
         // The shortest name first: "voice" is TTS voice before TTS voice preview.
         var holding = HelpLocation.Rows.Where(r => Squash(r.Label).Contains(wanted, StringComparison.Ordinal)
-                || (HelpLocation.OldName(r.Field) is { } old && Squash(old).Contains(wanted, StringComparison.Ordinal)))
+                || HelpLocation.OldNames(r.Field).Any(old => Squash(old).Contains(wanted, StringComparison.Ordinal)))
             .OrderBy(HelpLocation.NameLength).Select(r => r.Field).ToList();
         return holding.Count <= HelpText.MaxMatches ? holding : [];
     }
@@ -541,7 +542,7 @@ internal static class NeonHelp
     /// A setting's score by its own name alone, the one it wore before counted, never its tab's (2026-12-29): with TTS and STT one tab, "voice" is in the place
     /// of all nineteen rows there, so the shorter <c>STT wake</c> would come before <c>TTS voice</c>. A tie between rows goes by it first.
     /// </summary>
-    private static int NameScore(IReadOnlyList<string> words, HelpRow row) => Score(words, row.Label + " " + HelpLocation.OldName(row.Field), "");
+    private static int NameScore(IReadOnlyList<string> words, HelpRow row) => Score(words, string.Join(" ", [row.Label, .. HelpLocation.OldNames(row.Field)]), "");
 
     /// <summary>
     /// Three points for a word in the name, one for a word only in the text. A word with a synonym (2026-10-25, <see cref="HelpText.Synonyms"/>)

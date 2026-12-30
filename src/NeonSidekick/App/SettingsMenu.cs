@@ -459,13 +459,13 @@ public enum SettingsField
     /// <summary>A checklist: the skills the <c>/botchat</c> bots may load (<see cref="Settings.AppSettingsData.BotChatLimitedSkills"/>). The Botchat tab, under the limited tools (2026-10-04, the user's ask; <c>BotChatPreloadedSkills</c> from 2026-09-27, whose <c>BotChatSkillMode</c> picker went the same day; its <c>Botchat skills enabled</c> switch above it retired 2026-10-27); no reconnect (read per reply).</summary>
     BotChatLimitedSkills,
 
-    /// <summary>A toggle: whether every turn's thinking goes back to a local server and the chat template is asked to keep it (<see cref="Settings.AppSettingsData.LlmPreserveThinking"/>). The Http tab's thinking run, first (2026-10-10, the user's call: only an OpenAI-compatible server reads it; the Model tab, under Show thinking, from 2026-09-28, the user's question); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
+    /// <summary>A toggle: whether every turn's thinking goes back to a local server and the chat template is asked to keep it (<see cref="Settings.AppSettingsData.LlmPreserveThinking"/>). The Model tab's Context section, under Turns kept (2026-12-30, the user's idea: it decides what goes back to the model; Local's Common tab from 2026-12-18, the user's ask); the Http tab's thinking run, first, from 2026-10-10 ( the user's call: only an OpenAI-compatible server reads it; the Model tab, under Show thinking, from 2026-09-28, the user's question); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
     LlmPreserveThinking,
 
     /// <summary>A toggle: whether a reply's thinking is saved with the session (<see cref="Settings.AppSettingsData.SessionSaveThinking"/>). The Sessions tab's second row, under Session logging in the Saving run (2026-10-10, the user's ask; the last row from 2026-09-28, the user's ask); no reconnect (read at each save). Last in the enum, as every newcomer.</summary>
     SessionSaveThinking,
 
-    /// <summary>A door: the models with sampling overrides (<see cref="Settings.AppSettingsData.LlmSampling"/>); Enter opens the <c>/sampling</c> pane (<see cref="SettingsMenu.SamplingPane"/>). The Http tab's sampling run, first (2026-10-10, the user's call: no sampling goes to the Anthropic API, the OpenAI API or the Claude Code server; the Model tab's row under <see cref="LlmReasoningEstimate"/> from 2026-10-01, the last row from 2026-09-28, the user's ask); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
+    /// <summary>A door: the models with sampling overrides (<see cref="Settings.AppSettingsData.LlmSampling"/>); Enter opens the <c>/sampling</c> pane (<see cref="SettingsMenu.SamplingPane"/>). Your values, first on Local › Sampling (2026-12-30, the user's pick; Sampling, on Common, from 2026-12-18); the Http tab's sampling run, first, from 2026-10-10 (the user's call: no sampling goes to the Anthropic API, the OpenAI API or the Claude Code server; the Model tab's row under the thinking estimate from 2026-10-01, the last row from 2026-09-28, the user's ask); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
     LlmSampling,
 
     /// <summary>A toggle: whether a turn offers the Home Assistant tools (<see cref="Settings.AppSettingsData.HomeAssistantTools"/>). The Home Assistant tab of <c>/tools</c>' first row (2026-09-28); no reconnect (read at each turn). Last in the enum, as every newcomer.</summary>
@@ -519,13 +519,6 @@ public enum SettingsField
 
     /// <summary>A toggle: whether the embedded server loads the vision projector (<see cref="Settings.AppSettingsData.EmbeddedVision"/>, 2026-09-29); a reconnect.</summary>
     EmbeddedVision,
-
-    /// <summary>
-    /// A picker: how a reasoning count the server did not report is estimated — <c>off</c>, <c>chars</c>, <c>tokenize</c>
-    /// (<see cref="Settings.AppSettingsData.LlmReasoningEstimate"/>, 2026-09-29). The Common tab, under <c>Preserve
-    /// thinking</c> (Self-hosted until 2026-12-18, the Model tab until 2026-10-10); no reconnect (read at each request).
-    /// </summary>
-    LlmReasoningEstimate,
 
     /// <summary>
     /// A toggle: whether the embedded model is offered at all (<see cref="Settings.AppSettingsData.EmbeddedLlmServer"/>,
@@ -1417,7 +1410,7 @@ public enum SettingsField
 
     /// <summary>
     /// A toggle: whether a model the card table knows gets its card's sampling for the mode in force
-    /// (<see cref="Settings.AppSettingsData.LlmSamplingCards"/>, 2026-12-07, the user's pick). Local › Common, after
+    /// (<see cref="Settings.AppSettingsData.LlmSamplingCards"/>, 2026-12-07, the user's pick). Local › Sampling (Common until 2026-12-30), after
     /// <see cref="LlmSampling"/> (the Hugging Face sampling switch between them was retired 2026-12-11); no reconnect (the settings pass resolves the sampling again). Last in the enum, as every newcomer.
     /// </summary>
     LlmSamplingCards,
@@ -1485,7 +1478,7 @@ public enum SettingsField
     ComfyStarMention,
 }
 
-/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Interface, Model, Sessions, WebUI, Voice, Layout, Mentions, Embedded, Endpoints, Docker, Common, Anthropic, OpenAI, Gemini, OpenRouter, Advisors, Plans, Botchat since 2026-12-29 — TTS and STT one tab, Voice, the user's ask; Chat, Model, Sessions, Web UI, TTS, STT, Layout, Embedded, Endpoints, Docker, Common, Anthropic, OpenAI, Gemini, OpenRouter, Advisors, Plans, Botchat since 2026-12-18 — Self-hosted renamed Endpoints, Common after Docker, the user's asks; the same with Self-hosted and no Common since 2026-12-12 — Botchat the Agents group's third tab, the LLM tab renamed Model, the user's asks; the same with Botchat a root tab after Agents since 2026-12-07, the user's ask; Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the Model tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
+/// <summary>The tabs of <c>/settings</c> on the pane, in strip order (Interface, Model, Sessions, WebUI, Voice, Layout, Mentions, Embedded, Endpoints, Docker, Sampling, Anthropic, OpenAI, Gemini, OpenRouter, Advisors, Plans, Botchat since 2026-12-30 — Common renamed Sampling, the user's idea; the same with Common since 2026-12-29 — TTS and STT one tab, Voice, the user's ask; Chat, Model, Sessions, Web UI, TTS, STT, Layout, Embedded, Endpoints, Docker, Common, Anthropic, OpenAI, Gemini, OpenRouter, Advisors, Plans, Botchat since 2026-12-18 — Self-hosted renamed Endpoints, Common after Docker, the user's asks; the same with Self-hosted and no Common since 2026-12-12 — Botchat the Agents group's third tab, the LLM tab renamed Model, the user's asks; the same with Botchat a root tab after Agents since 2026-12-07, the user's ask; Chat, LLM, Sessions, Web UI, Botchat, TTS, STT, Layout, Embedded, Self-hosted, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-06 — Client, Local, Frontier and Agents, the user's asks; Chat, Sessions, Web UI, Botchat, TTS, STT, Layout, LLM, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans since 2026-12-05 — TTS, STT and Layout under Client, Common renamed LLM, the user's asks; Chat, Sessions, Web UI, Botchat, Common, Self-hosted, Embedded, Docker, Anthropic, OpenAI, Advisors, Plans (Automation until 2026-12-05), TTS, STT, Toolbars since later on 2026-12-04 — Http renamed Self-hosted, and back ahead of Embedded after part of a day behind it, the user's asks; with Http before Embedded since 2026-11-29 — Toolbars a root tab last and Web UI before Botchat, the user's asks; Chat, Sessions, Botchat, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Advisors — General renamed Chat and Sessions and Botchat moved beside it under the Client group, the user's call, later on 2026-10-10; General, Common, Http, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat, Advisors — the Model tab split in two, Common and Http, the user's call, 2026-10-10; General, LLM, Embedded, Docker, Anthropic, OpenAI, TTS, STT, Sessions, Botchat — LLM second, the user's order, 2026-10-04; General, Embedded, Docker, Claude, OpenAI, LLM, TTS, STT, Sessions, Botchat — the Claude and OpenAI tabs after Docker, the user's place, 2026-10-03; General, Embedded, LLM, TTS, STT, Sessions, Botchat — the user's order, 2026-09-29; Sessions right after General — the user's order, 2026-09-18 — until then; STT last since 2026-09-19, when the Ask, Files and Web tabs moved to <c>/tools</c> — <see cref="SettingsMenu.ToolsTabFields"/> — and, later that day, the Skills tab to <c>/skills</c> as its Options tab — <see cref="SettingsMenu.SkillsTabFields"/>); the value is the index into <see cref="SettingsMenu.TabTitles"/> and <see cref="SettingsMenu.TabFields"/>.</summary>
 public enum SettingsTab
 {
     /// <summary>
@@ -1542,14 +1535,14 @@ public enum SettingsTab
     /// context size, the GPU layers, the vision switch and the MTP switch — after <see cref="SelfHosted"/> (Http until 2026-12-04; ahead of it
     /// for part of that day, then back, the user's change of mind); third since 2026-10-04 (LLM before it, the user's order),
     /// second from later on 2026-09-29 (the user's order: General, Embedded, LLM, TTS, STT, Sessions, Botchat); after STT until then,
-    /// where the Anthropic API's tab had stood. The first of Local (Embedded · Endpoints · Docker · Common) since 2026-12-06 (the user's ask).
+    /// where the Anthropic API's tab had stood. The first of Local (Embedded · Endpoints · Docker · Sampling) since 2026-12-06 (the user's ask).
     /// </summary>
     Embedded,
 
     /// <summary>
     /// The saved OpenAI-compatible servers the app connects to by address and never starts, on this PC or another, with their names and keys
     /// (2026-10-10, the user's call, out of the Model tab; the scan setting first until 2026-12-11). What every local server reads (the thinking sent
-    /// back, the estimate, the sampling) sat here until 2026-12-18 (<see cref="LocalCommon"/>). Titled "Endpoints" since that day (the user's pick: embedded
+    /// back, the estimate, the sampling) sat here until 2026-12-18 (<see cref="LocalSampling"/>). Titled "Endpoints" since that day (the user's pick: embedded
     /// models and Docker containers are self-hosted too). "Http", not "Local" (the user's pick) until 2026-12-04, then
     /// "Self-hosted" (the user's pick: the servers you run). Right after <see cref="Llm"/>, ahead of <see cref="Embedded"/> (later on
     /// 2026-12-04, the user's change of mind: <c>Common │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI</c>); after Embedded for part of that day. Local's second, after Embedded, since 2026-12-06 (the user's ask: Embedded first again).
@@ -1560,11 +1553,11 @@ public enum SettingsTab
     Docker,
 
     /// <summary>
-    /// What every local server reads, embedded, endpoint or Docker (2026-12-18, the user's ask): the thinking sent back, the thinking estimate, the
-    /// <c>/sampling</c> door and the cards' switch, off <see cref="SelfHosted"/>, whose name said they were its own. Local's last. The Anthropic API, the
-    /// OpenAI API and the Claude Code server have clients of their own that never read them.
+    /// The sampling every local server reads, embedded, endpoint or Docker (2026-12-18, the user's ask): the <c>/sampling</c> door and the cards' switch,
+    /// off <see cref="SelfHosted"/>, whose name said they were its own. Local's last. "Common" until 2026-12-30 (the user's idea), when the thinking sent back went
+    /// to <see cref="Llm"/> and the thinking estimate was retired. The Anthropic API, the OpenAI API and the Claude Code server have clients of their own that never read them.
     /// </summary>
-    LocalCommon,
+    LocalSampling,
 
     /// <summary>
     /// The Claude servers' rows (2026-10-03, the user's ask: off <c>/tools</c>' ClaudeCode tab, which kept <c>/claude</c>'s and the
@@ -1993,7 +1986,7 @@ internal sealed partial class SettingsMenu
     private static readonly SettingsField[] Fields = Enum.GetValues<SettingsField>().Where(f => !ShownOnly(f)).ToArray();   // the no-pane list: no shown-only row (2026-12-04)
 
     /// <summary>The leaf tabs' titles, one per <see cref="SettingsTab"/>, each a sub-tab of <see cref="StripTitles"/>' groups (five since 2026-09-19: Ask, Files and Web are <c>/tools</c>' tabs, <see cref="ToolsText.TabTitles"/>, and Skills is <c>/skills</c>' Options tab, <see cref="SkillsText.OptionsTabTitle"/>). Pinned.</summary>
-    public static readonly IReadOnlyList<string> TabTitles = [InterfaceTabTitle, LlmTabTitle, "Sessions", WebUiTabTitle, VoiceTabTitle, LayoutTabTitle, MentionsTabTitle, EmbeddedTabTitle, SelfHostedTabTitle, DockerTabTitle, LocalCommonTabTitle, AnthropicTabTitle, OpenAITabTitle, GeminiTabTitle, OpenRouterTabTitle, AdvisorsTabTitle, PlansTabTitle, BotChatTabTitle];   // TTS and STT one tab, Voice (2026-12-29, the user's ask); Web UI before Botchat, Toolbars last (2026-11-29, the user's asks), renamed Layout (2026-12-05, the user's pick); TTS, STT and Layout under Client and Common renamed LLM (2026-12-05, the user's asks); LLM second, Embedded before Self-hosted (2026-12-06, the user's asks); Botchat last, a root tab (2026-12-07, the user's ask)
+    public static readonly IReadOnlyList<string> TabTitles = [InterfaceTabTitle, LlmTabTitle, "Sessions", WebUiTabTitle, VoiceTabTitle, LayoutTabTitle, MentionsTabTitle, EmbeddedTabTitle, SelfHostedTabTitle, DockerTabTitle, LocalSamplingTabTitle, AnthropicTabTitle, OpenAITabTitle, GeminiTabTitle, OpenRouterTabTitle, AdvisorsTabTitle, PlansTabTitle, BotChatTabTitle];   // TTS and STT one tab, Voice (2026-12-29, the user's ask); Web UI before Botchat, Toolbars last (2026-11-29, the user's asks), renamed Layout (2026-12-05, the user's pick); TTS, STT and Layout under Client and Common renamed LLM (2026-12-05, the user's asks); LLM second, Embedded before Self-hosted (2026-12-06, the user's asks); Botchat last, a root tab (2026-12-07, the user's ask)
 
     /// <summary>The title of the tab of the chat's own rows: the profile, the input line, the transcript, the screen, the outside apps ("General" until 2026-10-10, "Chat" from then until 2026-12-28, the user's picks). Pinned.</summary>
     public const string InterfaceTabTitle = "Interface";
@@ -2022,8 +2015,8 @@ internal sealed partial class SettingsMenu
     /// </summary>
     public const string SelfHostedTabTitle = "Endpoints";
 
-    /// <summary>The title of the tab of what every local server reads, Local's last (2026-12-18, the user's ask). Pinned.</summary>
-    public const string LocalCommonTabTitle = "Common";
+    /// <summary>The title of the tab of the sampling every local server reads, Local's last (2026-12-30, the user's idea; "Common" from 2026-12-18, the user's ask). Pinned.</summary>
+    public const string LocalSamplingTabTitle = "Sampling";
 
     /// <summary>The embedded model tab's strip title (2026-09-29). Pinned.</summary>
     public const string EmbeddedTabTitle = "Embedded";
@@ -2097,7 +2090,7 @@ internal sealed partial class SettingsMenu
         // LLM second under Client, after Chat (2026-12-06, the user's change of mind).
         [SettingsField.LlmOneLocalModel, SettingsField.LlmUrl, SettingsField.LlmModel, SettingsField.LlmReasoning,   // One local model first since 2026-12-12 (the user's ask)
          SettingsField.LlmOfferTools, SettingsField.LlmMaxToolIterations, SettingsField.LlmRequestTimeoutSeconds, SettingsField.LlmTurnTimeoutSeconds,
-         SettingsField.LlmContextLength, SettingsField.LlmMidTurnUsage, SettingsField.LlmMaxTurns, SettingsField.LlmAutoCompactPercent, SettingsField.LlmCompactType, SettingsField.LlmToolCompactType, SettingsField.LlmCompactKeepRecent, SettingsField.LlmCompactShowSummary,   // Compact end-turn and mid-turn side by side since 2026-12-12 (the user's ask)
+         SettingsField.LlmContextLength, SettingsField.LlmMidTurnUsage, SettingsField.LlmMaxTurns, SettingsField.LlmPreserveThinking, SettingsField.LlmAutoCompactPercent, SettingsField.LlmCompactType, SettingsField.LlmToolCompactType, SettingsField.LlmCompactKeepRecent, SettingsField.LlmCompactShowSummary,   // Compact end-turn and mid-turn side by side since 2026-12-12 (the user's ask); Preserve thinking off Local's Common tab 2026-12-30 (the user's idea)
          SettingsField.LlmPictureKeep, SettingsField.LlmPictureMegabytes, SettingsField.LlmUseFunVerbs],
         [SettingsField.SessionLogging, SettingsField.SessionSaveThinking, SettingsField.SessionRetentionDays,
          SettingsField.SessionNamingMode, SettingsField.SessionShowName, SettingsField.SessionTabTitle,
@@ -2125,11 +2118,11 @@ internal sealed partial class SettingsMenu
          SettingsField.EmbeddedBackend, SettingsField.EmbeddedVramOnly, SettingsField.EmbeddedVramBudget, SettingsField.EmbeddedGpuLayers, SettingsField.EmbeddedCpuLayers,
          SettingsField.EmbeddedVision, SettingsField.EmbeddedDrafter],
         // Self-hosted, back ahead of Embedded (later on 2026-12-04, the user's change of mind); after it again since 2026-12-06 (the user's ask: Local's Embedded first).
-        // Endpoints since 2026-12-18 (the user's pick), the saved servers alone: the other four are Common's, after Docker.
+        // Endpoints since 2026-12-18 (the user's pick), the saved servers alone: the other four went to Common (Sampling since 2026-12-30), after Docker.
         [SettingsField.LlmServers],
         [SettingsField.DockerServers, SettingsField.DockerServerContainers, SettingsField.DockerServerMatchWords, SettingsField.DockerServerStopTimeoutSeconds, SettingsField.DockerServerPostStopDelaySeconds, SettingsField.DockerServerReadyTimeoutSeconds, SettingsField.DockerServerOneAtATime, SettingsField.DockerServerStopOnExit],
-        // Common (2026-12-18, the user's ask): what every local server reads, off Endpoints.
-        [SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingCards],
+        // Sampling (2026-12-30, the user's idea; Common from 2026-12-18, the user's ask, with Preserve thinking, now Model's, and the retired thinking estimate): what every local server reads, off Endpoints.
+        [SettingsField.LlmSampling, SettingsField.LlmSamplingCards],
         // Anthropic: the Anthropic API first since 2026-12-12 (the user's ask), then Claude Code (the executable and the server) and /claude command.
         [SettingsField.AnthropicApi, SettingsField.AnthropicApiKey, SettingsField.AnthropicApiMaxTokens, SettingsField.AnthropicApiPromptCaching,
          SettingsField.ClaudeCodeExecutable, SettingsField.ClaudeCodeServer, SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort],
@@ -2389,7 +2382,7 @@ internal sealed partial class SettingsMenu
     public string Root { get; set; } = Title;
 
     /// <summary>
-    /// What Enter on the <c>Common › Sampling</c> row opens (2026-09-28): the screen's <see cref="SamplingMenu.ShowAsync"/>, set
+    /// What Enter on the <c>Sampling › Your values</c> row opens (2026-09-28): the screen's <see cref="SamplingMenu.ShowAsync"/>, set
     /// once the screen has built it; null (a test's menu) opens nothing.
     /// </summary>
     public Func<CancellationToken, Task>? SamplingPane { get; set; }
@@ -3085,10 +3078,9 @@ internal sealed partial class SettingsMenu
         SettingsField.LlmOneLocalModel => "One local model",   // "LLM one local model" until 2026-12-12 (the user's ask)
         SettingsField.TranscriptCommandOutput => "Show command output",   // 2026-12-06, the user's ask and name; "Transcript command output" until 2026-12-12 (the user's ask)
         SettingsField.LlmShowThinking => "Show thinking",   // off Servers › Common to Chat › Replies (2026-12-04, the user's ask; the key LlmShowThinking stays); "Transcript thinking" until 2026-12-12 (the user's ask)
-        SettingsField.LlmPreserveThinking => "Preserve thinking",   // "LLM preserve thinking" until 2026-12-18, with the three below (the user's ask: the Common tab says whose they are)
-        SettingsField.LlmReasoningEstimate => "Thinking estimate",   // "LLM reasoning estimate": reasoning is the level you set, thinking the text the model writes
-        SettingsField.LlmSampling => "Sampling",
-        SettingsField.LlmSamplingCards => "Sampling cards",
+        SettingsField.LlmPreserveThinking => "Preserve thinking",   // "LLM preserve thinking" until 2026-12-18, with the two below (the user's ask: the tab says whose they are)
+        SettingsField.LlmSampling => "Your values",   // "Sampling" until 2026-12-30 (the user's pick: the tab says Sampling now)
+        SettingsField.LlmSamplingCards => "Model cards",   // "Sampling cards" until 2026-12-30 (the user's pick)
         SettingsField.SessionSaveThinking => "Save thinking",   // "Session save thinking" until 2026-12-12 (the user's ask)
         SettingsField.ClaudeCodeExecutable => "Claude Code executable",
         SettingsField.ClaudeCodePermissions => "Permissions",   // "Claude Code command permissions" until 2026-12-12 (the user's ask)
@@ -3493,7 +3485,6 @@ internal sealed partial class SettingsMenu
             SettingsField.LlmShowThinking => OnOff(data.LlmShowThinking),
             SettingsField.TranscriptCommandOutput => OnOff(data.TranscriptCommandOutput),
             SettingsField.LlmPreserveThinking => OnOff(data.LlmPreserveThinking),
-            SettingsField.LlmReasoningEstimate => data.LlmReasoningEstimate,
             SettingsField.LlmSampling => SamplingText.Summary(data.LlmSampling),
             SettingsField.LlmSamplingCards => OnOff(data.LlmSamplingCards),
             SettingsField.SessionSaveThinking => OnOff(data.SessionSaveThinking),
@@ -4912,10 +4903,6 @@ internal sealed partial class SettingsMenu
     public static string BotChatMultiEmbeddedLabel(string name) =>
         Markup.Escape(name.PadRight(14)) + Theme.DimMarkup(App.BotChatMultiEmbedded.Describe(name));
 
-    /// <summary>One row of the reasoning-estimate picker (2026-09-29): the mode and its hint (padded to ten: <c>tokenize</c> is eight). Pinned.</summary>
-    public static string ReasoningEstimateLabel(string name) =>
-        Markup.Escape(name.PadRight(10)) + Theme.DimMarkup(Llm.ReasoningEstimates.Describe(name));
-
     /// <summary>One row of the mid-turn-usage picker: the mode and its hint (padded to eleven: <c>last-known</c> is ten). Pinned.</summary>
     public static string MidTurnUsageLabel(string name) =>
         Markup.Escape(name.PadRight(11)) + Theme.DimMarkup(MidTurnUsageMode.Describe(name));
@@ -5246,7 +5233,7 @@ internal sealed partial class SettingsMenu
     /// The status line after a row is saved: <c>Server: http://…</c>. A row of the Model tab, or one named <c>LLM …</c>, wears
     /// the LLM's glyph ahead of it (2026-09-22, the user's ask: <c>/server</c>'s URL, model and
     /// reasoning lines beside the <c>🖥️ LLM:</c> connected line; the Model tab's rows since 2026-12-12, when they lost their "LLM ", and the Endpoints
-    /// and Common tabs' since 2026-12-18, the same); every other row goes bare. Pinned.
+    /// and Sampling (Common until 2026-12-30) tabs' since 2026-12-18, the same); every other row goes bare. Pinned.
     /// </summary>
     public static string SavedNotice(SettingsField field, AppSettingsData data, string profileDirectory, string? locatedBrowser = null)
     {
@@ -5257,7 +5244,7 @@ internal sealed partial class SettingsMenu
 
         string name = FieldName(field);
         bool llm = name.StartsWith("LLM ", StringComparison.Ordinal) || TabFields[(int)SettingsTab.Llm].Contains(field)
-            || TabFields[(int)SettingsTab.SelfHosted].Contains(field) || TabFields[(int)SettingsTab.LocalCommon].Contains(field);
+            || TabFields[(int)SettingsTab.SelfHosted].Contains(field) || TabFields[(int)SettingsTab.LocalSampling].Contains(field);
         string glyph = llm ? NoticeGlyphs.Llm : "";
         return $"{glyph}{name}: {FieldValue(field, data, profileDirectory, locatedBrowser)}";
     }
@@ -7549,11 +7536,6 @@ internal sealed partial class SettingsMenu
         if (field == SettingsField.BotChatMultiEmbedded)
         {
             return await PickBotChatMultiEmbeddedAsync(saved, cancellationToken).ConfigureAwait(false);
-        }
-
-        if (field == SettingsField.LlmReasoningEstimate)
-        {
-            return await PickReasoningEstimateAsync(saved, cancellationToken).ConfigureAwait(false);
         }
 
         if (field == SettingsField.LlmMidTurnUsage)
@@ -12704,22 +12686,6 @@ internal sealed partial class SettingsMenu
 
         string name = names[index];
         Apply(SettingsField.BotChatLlmMode, d => d.BotChatLlmMode = name);
-        return true;
-    }
-
-    /// <summary>The reasoning-estimate picker under the settings list (2026-09-29): one <see cref="ReasoningEstimateLabel"/> row per <see cref="Llm.ReasoningEstimates.Names"/> entry, the saved one under the cursor.</summary>
-    private async Task<bool> PickReasoningEstimateAsync(AppSettingsData saved, CancellationToken cancellationToken)
-    {
-        var names = Llm.ReasoningEstimates.Names;
-        var page = new MenuPage(Crumb(QualifiedName(SettingsField.LlmReasoningEstimate)), names.Select(ReasoningEstimateLabel).ToList(), PickKeys);
-        int? picked = await PickAsync(page, Math.Max(0, Array.FindIndex(names, n => string.Equals(n, saved.LlmReasoningEstimate?.Trim(), StringComparison.OrdinalIgnoreCase))), cancellationToken).ConfigureAwait(false);
-        if (picked is not { } index)
-        {
-            return LeftAsIs();
-        }
-
-        string name = names[index];
-        Apply(SettingsField.LlmReasoningEstimate, d => d.LlmReasoningEstimate = name);
         return true;
     }
 

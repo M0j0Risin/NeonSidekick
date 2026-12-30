@@ -1239,17 +1239,6 @@ public sealed class AppSettingsData
     public bool LlmPreserveThinking { get; set; }
 
     /// <summary>
-    /// How <c>/usage</c> counts the thinking a server streamed but did not count (2026-09-29, the user's ask: llama.cpp, the
-    /// embedded LLM's server and Ollama report no reasoning count, so the Reasoning row read <c>—</c>): one of
-    /// <see cref="Llm.ReasoningEstimates.Names"/> — <c>tokenize</c> (the default since 2026-12-07, the user's ask: llama.cpp's <c>/tokenize</c>
-    /// counts it exactly, one short request after each reply; <c>chars</c>, its fallback, where it does not answer), <c>chars</c> (the thinking's
-    /// characters over four; the default until then) or <c>off</c>. A <c>chars</c> guess shows as <c>~</c>; an answered <c>/tokenize</c> count shows
-    /// plain; a server's own count always wins. The Claude API is not affected. Read at each request, no reconnect. The Common tab, under
-    /// <see cref="LlmPreserveThinking"/>. No variable.
-    /// </summary>
-    public string LlmReasoningEstimate { get; set; } = Llm.ReasoningEstimates.Default;
-
-    /// <summary>
     /// Sampling overrides per model (2026-09-28, the user's ask: temperature, top_p, top_k, min_p, presence_penalty and
     /// repetition_penalty over the model's defaults, "dynamic enough to handle different LLM servers, models"; per model
     /// inside the profile and a free-form extra body, the user's calls). Keyed by the model id as the server reports it

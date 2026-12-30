@@ -10,7 +10,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 - [Panes](#panes)
 - [App settings (`/settings`)](#app-settings-settings):
   - [Client](#client): [Interface](#interface), [Model](#model), [Sessions](#sessions), [WebUI](#webui), [Voice](#voice), [Layout](#layout), [Mentions](#mentions)
-  - [Local](#local): [Embedded](#embedded), [Endpoints](#endpoints), [Docker](#docker), [Common](#common)
+  - [Local](#local): [Embedded](#embedded), [Endpoints](#endpoints), [Docker](#docker), [Sampling](#sampling)
   - [Frontier](#frontier): [Anthropic](#anthropic), [OpenAI](#openai), [Gemini](#gemini), [OpenRouter](#openrouter)
   - [Agents](#agents): [Advisors](#advisors), [Plans](#plans), [Botchat](#botchat)
 - [Skills settings (`/skills`)](#skills-settings-skills): Offered, Reflection, Options, and managing skills
@@ -84,6 +84,7 @@ To open a folded block or diff: click it, Ctrl+O, **⤡** or `/expand`.
 | Context length | The context window in tokens, for the usage percentage; 0 takes the server's. A smaller window the server names in an error is kept for that server and model until this setting or the server's own window changes. | 0 (the server's) |
 | Mid-turn usage | The status bar's usage during a reply: `estimate` (live) or `last-known` (the last finished request's). | `estimate` |
 | Turns kept | User turns the model sees before the oldest drop off (1–500). `auto` keeps all while auto compact can run, else 24. | `auto` |
+| Preserve thinking | Sends earlier turns' thinking back to the model and asks its template to keep it; costs context. Local servers only. | off |
 | Auto compact | How full the context may get before the next message compacts it (50–99, or off); `/compact auto <n\|off>` sets it. It and the mid-reply check leave room for a reply as large as the largest so far (or the plan file), at most a quarter of the window. | 90 % |
 | Compact end-turn | `/compact`: `summary` folds older turns into a summary the model writes; `prune` swaps bulky tool results and long arguments for stubs. Both first stub a plan's earlier revisions and reads. | `summary` |
 | Compact mid-turn | When tool calls reach the auto-compact share mid-reply, or the server says too long: `compact` (prune, summarize), `prune` (stub), `stop` (end the turn) or `off`. Near the window's end, older turns (pictures too) are pruned, then the newest results cut. | `compact` |
@@ -98,7 +99,7 @@ To open a folded block or diff: click it, Ctrl+O, **⤡** or `/expand`.
 | Setting | What it does | Default |
 |---|---|---|
 | Session logging | Saves every turn to the profile's `sessions.db`, for `/sessions` to list, search and restore; never a [private conversation](INTERFACE.md#private-conversations)'s. Each reply's figures go with it, for `/usage`'s all-time records and a restored conversation's trend and totals. | on |
-| Save thinking | Saves each reply's thinking, so a resumed session can send it back under *Common › Preserve thinking*. | off |
+| Save thinking | Saves each reply's thinking, so a resumed session can send it back under *Model › Preserve thinking*. | off |
 | Retention | Deletes older sessions at startup (0–3650; 0 keeps them forever), with their file checkpoints, so those turns can't be undone. A profile.json that can't be read keeps every session. | 365 days |
 | Naming mode | `model-written` asks the model for a title after the first turn; `first-line` uses your first line. | `model-written` |
 | Show name | Titles shown above the input row and the Web UI's message box: `all`, `model-written` (written by the model or you) or `none`. | `model-written` |
@@ -271,22 +272,20 @@ Your own LLM containers (vLLM, SGLang, anything serving an OpenAI-compatible API
 | Docker containers one at a time | Starting a chosen container stops the other chosen ones first. Off: they run side by side, even through a profile switch, each needing its own host port and GPU share. | on |
 | Docker containers stop on exit | Once the app has started one, stops the running chosen containers when it exits, the window's close button included. | off |
 
-#### Common
+#### Sampling
 
-What every local server reads: the embedded model, your endpoints and Docker containers. The Anthropic, OpenAI and Gemini APIs and Claude Code ignore them; OpenRouter takes only the *This model* values of `/sampling`.
+The sampling every local server gets: the embedded model, your endpoints and Docker containers. The Anthropic, OpenAI and Gemini APIs and Claude Code ignore it; OpenRouter takes only the *This model* values of `/sampling`.
 
 | Setting | What it does | Default |
 |---|---|---|
-| Preserve thinking | Sends earlier turns' thinking back to a local server and asks the template to keep it; costs context. | off |
-| Thinking estimate | How `/usage` counts thinking a server streams but doesn't count: `tokenize` (the exact count, on llama.cpp, vLLM and SGLang; others fall back to `chars`), `chars` (characters ÷ 4, shown as `~`) or `off`. | `tokenize` |
-| Sampling | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
-| Sampling cards | Sends a known model's card values (Qwen, Gemma 4, Muse Glimmer) to a local server (embedded, Docker or llama.cpp): thinking or no thinking, by `/reasoning`. Your own values win. | on |
+| Your values | Sampling overrides per model; Enter opens `/sampling` ([Sampling per model](#sampling-per-model)). | empty (the server's defaults) |
+| Model cards | Sends a known model's card values (Qwen, Gemma 4, Muse Glimmer) to a local server (embedded, Docker or llama.cpp): thinking or no thinking, by `/reasoning`. Your own values win. | on |
 
 #### Sampling per model
 
 Until you set something, sampling is left to the server and the model.
 
-* `/sampling` (or *Common › Sampling*) has up to three tabs:
+* `/sampling` (or *Sampling › Your values*) has up to three tabs:
   * **This model:** the current model's values. The lines under the tabs give its name, whether its card is in use (below) and where the server's own values were read.
   * **Any model:** fills in what a model's own tab leaves blank.
   * **Other models:** the rest you've set something for, a row each. Enter opens one; its values apply when you switch to it.
@@ -296,10 +295,10 @@ Until you set something, sampling is left to the server and the model.
   2. the model's Both
   3. *Any model*'s set for the mode
   4. *Any model*'s Both
-  5. the model card's values for the mode, while *Common › Sampling cards* is on and the server is local (embedded, Docker or llama.cpp)
+  5. the model card's values for the mode, while *Sampling › Model cards* is on and the server is local (embedded, Docker or llama.cpp)
 * A blank row shows dim what would be sent and where from (`(from Both)`, `(from Any model)`, `(card)`). Changes apply next turn; a blank value clears a field, an out-of-range one is refused.
 * **Model cards:** Qwen3, Qwen3.5, Qwen3.6, Qwen3.8, Qwen4, Gemma 4 and Muse Glimmer are known. *Copy card values* copies the card into Thinking and No thinking, asking first when it replaces yours; the row then reads **Card values copied ✓**.
-* **The Card line** says how much of the card is in effect for the mode shown: `✓` all of it, `◐` part, `✗` none, with the reason. An embedded model starts with its card's temperature, top_p and top_k, so it can be in use with *Sampling cards* off.
+* **The Card line** says how much of the card is in effect for the mode shown: `✓` all of it, `◐` part, `✗` none, with the reason. An embedded model starts with its card's temperature, top_p and top_k, so it can be in use with *Model cards* off.
 * **Off:** Space, or a tab's turn-off row, switches a tab off. That model gets the server's own defaults (no card either), an off *Any model* lends nothing, and your values are kept.
 
 | Field | Accepts | Sent as | Servers that honor it |
@@ -365,7 +364,7 @@ The OpenAI API as a `/server` choice, over the Responses API (nothing is stored 
 **The OpenAI API** is the **OpenAI API** row in `/server`, with the account's chat models, newest first.
 * Every message is billed to the key's account; the key goes only to api.openai.com.
 * *Model › Reasoning* is sent as the reasoning effort; the thinking shows as OpenAI's summary.
-* *Common › Sampling* is not sent; *Model › Context length* sets the window the app counts.
+* *Sampling › Your values* is not sent; *Model › Context length* sets the window the app counts.
 * `/usage` adds *Cache* and *Cost* rows (an estimate at list price).
 
 #### Gemini
@@ -380,7 +379,7 @@ Google's Gemini API as a `/server` choice, over its Interactions API (nothing is
 **Gemini** is the **Google Gemini** row in `/server`, the newest Flash model first.
 * Every message is billed to the key's project; the key goes only to generativelanguage.googleapis.com.
 * With an unpaid key Google may use prompts and replies to improve its products, and reviewers may read them. Paid or not, Google keeps them 55 days to check for abuse.
-* *Model › Reasoning* is sent as the thinking level, and the thinking shows as Google's summary. *Common › Sampling* is not sent.
+* *Model › Reasoning* is sent as the thinking level, and the thinking shows as Google's summary. *Sampling › Your values* is not sent.
 * Type `https://generativelanguage.googleapis.com/v1beta` in `/server` for the preview models. Google advises 10 to 20 tools; `/tools` turns families off.
 
 #### OpenRouter
@@ -395,7 +394,7 @@ OpenRouter as a `/server` choice: one key for many providers' models.
 **OpenRouter** is the **OpenRouter** row in `/server`, with the models that take tools; `openrouter/auto` first. `/model` shows each model's price and window, with buttons to narrow the list.
 * Every message is billed to the key's account; the key goes only to openrouter.ai. OpenRouter keeps no prompt or reply unless your account turns logging on; the model's provider gets the messages.
 * While private, only providers that keep no data are used. *Model › Reasoning* is sent as the reasoning effort.
-* *Common › Sampling* sends only `/sampling`'s *This model* values, never *Any model*'s. `/usage`'s *Cost* row is the account's own figure.
+* *Sampling › Your values* sends only `/sampling`'s *This model* values, never *Any model*'s. `/usage`'s *Cost* row is the account's own figure.
 
 ### Agents
 

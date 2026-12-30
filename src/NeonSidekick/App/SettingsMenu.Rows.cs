@@ -67,9 +67,9 @@ internal sealed partial class SettingsMenu
                 (SettingsField.DockerServers, "Containers"),
                 (SettingsField.DockerServerStopTimeoutSeconds, "Starting and stopping"),
             ],
-            [SettingsTab.LocalCommon] =
+            [SettingsTab.LocalSampling] =
             [
-                (SettingsField.LlmPreserveThinking, "All local servers"),   // 2026-12-18: one heading (the user's ask) for Self-hosted's Thinking and Sampling
+                (SettingsField.LlmSampling, "All local servers"),   // 2026-12-18: one heading (the user's ask) for Self-hosted's Thinking and Sampling
             ],
             [SettingsTab.Anthropic] =
             [
@@ -387,8 +387,8 @@ internal sealed partial class SettingsMenu
         // /settings › Client › Mentions (2026-12-28): "# skills" alone reads as the skills themselves
         SettingsField.FileAtMention, SettingsField.FileMentionFolderMode, SettingsField.SkillHashMention, SettingsField.ToolsDollarMention, SettingsField.DatabasePercentMention,
         SettingsField.UncCaretMention, SettingsField.ComfyStarMention,
-        // /settings › Local › Common (2026-12-18)
-        SettingsField.LlmPreserveThinking, SettingsField.LlmReasoningEstimate, SettingsField.LlmSampling, SettingsField.LlmSamplingCards,
+        // /settings › Local › Sampling (2026-12-18; Common until 2026-12-30, Preserve thinking on Client › Model since)
+        SettingsField.LlmPreserveThinking, SettingsField.LlmSampling, SettingsField.LlmSamplingCards,
         // /settings › Frontier › Anthropic, Agents › Advisors, Plans
         SettingsField.ClaudeCodePermissions, SettingsField.ClaudeCodeModel, SettingsField.ClaudeCodeEffort,
         SettingsField.AdvisorContext, SettingsField.AdvisorCallsPerTurn, SettingsField.AdvisorMaxToolIterations, SettingsField.AdvisorConfirm, SettingsField.AdvisorThreadPairs,
