@@ -50,7 +50,7 @@ On Windows or an Apple Silicon Mac, the app can run a model itself, privately, o
 - Selectable vision projectors and drafters.
 - Simple aliasing for local models with extremely long or complex names.
 - `VRAM-only` mode keeps every model layer on the GPU, in VRAM or a Mac's unified memory.
-  * After loading, only the prompt cache grows in system RAM, up to 8 GB by default.
+  * After loading, only the prompt cache can grow in system RAM, up to 8 GB by default.
 - Support for optimized NVFP4 quants on NVIDIA Blackwell GPUs, RTX 50 series or newer (Windows only).
 
 ## Local servers
@@ -94,16 +94,23 @@ The file tools are restricted to the working directory by design, so they police
 
 **Jurisdictions:** areas the shell police must monitor for infractions when enabled, all on by default.
 
-- 🚧 **Outside and trusted paths (required for police)**: the model can't name a path outside the working directory or the app's own files in a shell command.
-- 🤐 **Forbidden strings**: the model can't run a command holding a blocklisted string, such as a disk wipe or a force push, in any case or spacing.
-- 📜 **Project file**: the model can't rewrite its own project instructions (`NEON.md`, `AGENTS.md` or `CLAUDE.md`) in the working directory without asking.
-- 🛢️ **Database commands**: the model can't use the shell to get around the native database tools, which keep databases read-only unless you allow writes.
-- 🏛️ **Admin commands**: the model can't use the shell to get around the native admin tools, which ask before making any changes.
+- 🚧 **Outside and trusted paths (required for police)**
+  * The model can't name a path outside the working directory or the app's own files in a shell command.
+- 🤐 **Forbidden strings**
+  * The model can't run a command holding a blocklisted string, such as a disk wipe or a force push, in any case or spacing.
+- 📜 **Project file**
+  * The model can't rewrite its own project instructions (`NEON.md`, `AGENTS.md` or `CLAUDE.md`) in the working directory without asking.
+- 🛢️ **Database commands**
+  * The model can't use the shell to get around the native database tools, which keep databases read-only unless you allow writes.
+- 🏛️ **Admin commands**: 
+  * The model can't use the shell to get around the native admin tools, which ask before making any changes.
 
 **Tier 3 - Isolation:** isolation runs the shell in a container, as an unprivileged identity held by a tight ACL ([on a Mac](docs/MAC.md#shell-isolation)).
 
-- 🫧 **isolated**: the operating system holds the boundary, so even a command that slips past the police can't reach outside the working directory.
-- 🦋 **unisolated** (default): shell commands run normally, with your own identity and rights.
+- 🫧 **isolated**
+  * The operating system holds the boundary, so even a command that slips past the police can't reach outside the working directory.
+- 🦋 **unisolated** (default)
+  * Shell commands run normally, with your own identity and rights.
 
 **Network:** under isolation, the container's network can be cut off or opened as needed.
 
@@ -122,7 +129,7 @@ The file tools are restricted to the working directory by design, so they police
 - **Windows Terminal:** the app is built for it. It comes with Windows 11; on Windows 10, install it from the Microsoft Store.
   * On a Mac, [iTerm2](https://iterm2.com) works best ([why](docs/MAC.md#install-and-first-run)); Terminal.app works, with less.
 - **A language model:** an [embedded](#embedded-models) one the app runs itself, one on [your own server](#local-servers), or a [frontier model](#frontier-models).
-- **For local models, a graphics card with 16 GB of VRAM or more** (NVIDIA with driver 580 or newer, or any Vulkan card) **or an Apple Silicon Mac.**
+  * For local models, a graphics card with **16 GB of VRAM or more** (NVIDIA with driver 580 or newer, or any Vulkan card) **or an Apple Silicon Mac.**
   * A larger graphics card with **32 GB of VRAM or more** can run the biggest (20-35B) models in the default embedded catalog and many more on Hugging Face. Most local testing for this app was done on a 32 GB GeForce RTX 5090 with 64 GB system RAM. In particular, the higher Qwen3.8 27B quants are excellent dense models on this setup. Qwen4 35B A3B also works well for a mixture-of-experts (moe) option.
   * Support for highly-intelligent models on smaller cards is limited, but the smaller Gemma models (E2B, E4B & 12B) can load effectively on cards below 16 GB, including 16 GB MacBooks which share that 16 GB with the system. Gemma 4 12B, in particular, calls tools well enough and can be a good driver for some workflows. The smaller ones (E2B & E4B) can handle chat and simple tool calls, but will break down with more complex tasks.
 
