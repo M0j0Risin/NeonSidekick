@@ -677,7 +677,7 @@ public partial class ChatScreenTests
 
     /// <summary>
     /// Del on a grid row asks, and a yes deletes every run of that model and level (the older ones too), says so, and reopens on Bench with
-    /// the cursor on the row that took its place. The grid's newest row is first: gemma, then qwen low.
+    /// the cursor on the row that took its place. The grid goes A to Z: gemma, then qwen low.
     /// </summary>
     [Fact]
     public async Task BenchTab_DelOnAGridRow_AndYes_DeletesItsRuns_AndComesBackOnBench()

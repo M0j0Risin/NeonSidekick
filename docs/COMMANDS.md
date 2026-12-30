@@ -90,7 +90,7 @@ Elsewhere:
 | `/usage context` | Opens the same tab as `/usage`. |
 | `/usage sessions [here]` | The Sessions tab: the stored conversations, newest first (type to filter), the cursor's session in full under them. Enter opens a session's page (restore, rename, export, purge); Del purges it, asking. |
 | `/usage database` | The Database tab: the session database's size, coverage, retention and turns a week, then each model across saved sessions. |
-| `/usage bench` | The Bench tab: each model's latest `/bench` verdict per test with its input and output speed, the recent runs with their tokens and speeds, and what each test checks. 📗 export saves the runs as a spreadsheet. |
+| `/usage bench` | The Bench tab: models A to Z, least reasoning first, with each test's latest `/bench` verdict and their speeds, then the recent runs and what each test checks. 📗 export saves the runs as a spreadsheet. |
 | `/usage system\|prompt\|tools\|skills\|memory\|project` | The System tab, on that sub-tab: the system message's persona and rules, each tool offered, the skills block, the memory, the project notes. Memory and Project are read-only; Prompt and Project are rendered as Markdown. |
 | `/usage sysprompt [to=<path>]` | Writes the system message and every tool offered to a Markdown file here, or at `to=` (a file or a folder), never over a file. |
 

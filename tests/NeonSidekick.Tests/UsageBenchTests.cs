@@ -41,7 +41,7 @@ public sealed class UsageBenchTests
         && l.Contains('/') && !l.Contains(':'));
 
     [Fact]
-    public void TheGrid_HasARowPerModelAndLevel_EachWithItsOwnVerdicts_NewestFirst()
+    public void TheGrid_HasARowPerModelAndLevel_EachWithItsOwnVerdicts()
     {
         var runs = new List<BenchRun>
         {
@@ -51,12 +51,12 @@ public sealed class UsageBenchTests
             Run("qwen", "xhigh", T0.AddDays(2), ("grid", BenchVerdict.Skipped), ("rule", BenchVerdict.Fail)),   // a skip keeps the earlier pass
         };
         var rows = BenchGrid.Rows(runs);
-        Assert.Equal([("qwen", "xhigh"), ("qwen", "none"), ("gemma", (string?)null)], rows.Select(r => (r.Model, r.Reasoning)));
-        Assert.Equal(BenchVerdict.Pass, rows[0].Latest["grid"].Result.Verdict);
-        Assert.Equal(BenchVerdict.Fail, rows[0].Latest["rule"].Result.Verdict);
-        Assert.False(rows[0].Latest.ContainsKey("mind"));   // never run there: blank
-        Assert.Equal((1, 3), (rows[0].Passed, rows[0].Counted));
-        Assert.Equal(T0.AddDays(2), rows[0].LastRun);
+        Assert.Equal([("gemma", (string?)null), ("qwen", "none"), ("qwen", "xhigh")], rows.Select(r => (r.Model, r.Reasoning)));
+        Assert.Equal(BenchVerdict.Pass, rows[2].Latest["grid"].Result.Verdict);
+        Assert.Equal(BenchVerdict.Fail, rows[2].Latest["rule"].Result.Verdict);
+        Assert.False(rows[2].Latest.ContainsKey("mind"));   // never run there: blank
+        Assert.Equal((1, 3), (rows[2].Passed, rows[2].Counted));
+        Assert.Equal(T0.AddDays(2), rows[2].LastRun);
         Assert.Equal(BenchVerdict.Fail, rows[1].Latest["grid"].Result.Verdict);   // the other level's own
 
         var lines = Lines(runs);
@@ -70,16 +70,41 @@ public sealed class UsageBenchTests
         Assert.Matches(@"1/3\s+—\s+—$", xhigh);
         Assert.DoesNotContain(T0.AddDays(2).ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), xhigh);
         Assert.Contains("1/1", legacy);
-        Assert.True(lines.IndexOf(xhigh) < lines.IndexOf(Row(lines, "qwen", "none")));
+        Assert.True(lines.IndexOf(legacy) < lines.IndexOf(Row(lines, "qwen", "none")));
+        Assert.True(lines.IndexOf(Row(lines, "qwen", "none")) < lines.IndexOf(xhigh));
         Assert.Contains(UsageText.BenchLegend, lines);
         // A blank row between the last grid row and the legend (2026-12-29, the user's ask).
         int legend = lines.IndexOf(UsageText.BenchLegend);
-        Assert.Equal([legacy, ""], lines.GetRange(legend - 2, 2));
+        Assert.Equal([xhigh, ""], lines.GetRange(legend - 2, 2));
         // The legend's marks alone, and saturation's column "sat" (2026-11-28, the user's asks).
         Assert.Equal("✓ pass · ✗ fail · ! error", UsageText.BenchLegend);
         Assert.DoesNotContain("sycophancy", UsageText.BenchLegend, StringComparison.Ordinal);
         Assert.Equal("sat", UsageText.BenchGridHeading("saturation"));
         Assert.Contains(lines, l => l.Contains(UsageText.BenchGridHeading("sycophancy"), StringComparison.Ordinal) && l.Contains(UsageText.BenchScoreHeading, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The grid's order (2026-12-29, the user's ask; the newest run first until then): the models A to Z whatever their case, each one's levels from
+    /// least thinking to most, then the server's default, a word that is no level, and last the runs saved without one. When each ran says nothing.
+    /// </summary>
+    [Fact]
+    public void TheGrid_ListsModelsAToZ_EachFromLeastReasoningToMost()
+    {
+        (string Model, string? Level)[] saved =
+        [
+            ("RadixArk/Muse", "none"), ("qwen4", null), ("qwen4", "XHigh"), ("google/gemma", "medium"), ("qwen4", "odd"), ("qwen4", "medium"), ("Firworks/Dolphin", "low"),
+            ("qwen4", BenchText.ReasoningDefault), ("qwen4", "none"), ("qwen3.8", "high"), ("QWEN4", "high"), ("google/gemma", "none"), ("qwen4", "low"),
+        ];
+        var runs = saved.Select((s, i) => Run(s.Model, s.Level, T0.AddHours(i), ("grid", BenchVerdict.Pass))).ToList();
+        (string Model, string? Level)[] expected =
+        [
+            ("Firworks/Dolphin", "low"), ("google/gemma", "none"), ("google/gemma", "medium"), ("qwen3.8", "high"),
+            ("qwen4", "none"), ("qwen4", "low"), ("qwen4", "medium"), ("QWEN4", "high"), ("qwen4", "XHigh"), ("qwen4", BenchText.ReasoningDefault), ("qwen4", "odd"), ("qwen4", null),
+            ("RadixArk/Muse", "none"),
+        ];
+        Assert.Equal(expected, BenchGrid.Rows(runs).Select(r => (r.Model, r.Reasoning)));
+        runs.Reverse();
+        Assert.Equal(expected, BenchGrid.Rows(runs).Select(r => (r.Model, r.Reasoning)));
     }
 
     /// <summary>

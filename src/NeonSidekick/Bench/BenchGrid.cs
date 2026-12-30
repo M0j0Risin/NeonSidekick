@@ -1,3 +1,5 @@
+using NeonSidekick.Llm;
+
 namespace NeonSidekick.Bench;
 
 /// <summary>
@@ -16,8 +18,8 @@ public sealed record BenchGridRow(string Model, string? Reasoning, IReadOnlyDict
 
 /// <summary>
 /// The grid's rows from one read of the saved runs (2026-11-27), so the tab doesn't read the file a row at a time: one row per model and
-/// level, the models by their newest run, newest first, a model's rows together, each level's newest first. Models match ignoring case, as
-/// the server reported them; levels as saved, ignoring case.
+/// level, a model's rows together. Models match ignoring case, as the server reported them; levels as saved, ignoring case. Since 2026-12-29
+/// (the user's ask: by the newest run, the order until then, looked random) the models go A to Z and a model's levels from least thinking to most.
 /// </summary>
 public static class BenchGrid
 {
@@ -36,13 +38,27 @@ public static class BenchGrid
     /// <summary>A row's level key: the saved word, or empty for a run saved before the level was (shown <c>—</c>).</summary>
     private static string LevelKey(string? level) => level ?? "";
 
+    /// <summary>
+    /// Where a level key goes among its model's rows (2026-12-29): the five levels as <see cref="ReasoningLevel.Levels"/> has them, then
+    /// <see cref="BenchText.ReasoningDefault"/> (the server chose), a word that is neither (a file edited by hand), and last a run saved without one.
+    /// </summary>
+    private static int LevelRank(string level)
+    {
+        int known = ReasoningLevel.Levels.Length;
+        return ReasoningLevel.TryParse(level, out var effort) ? Array.IndexOf(ReasoningLevel.Levels, ReasoningLevel.Name(effort))
+            : level.Equals(BenchText.ReasoningDefault, StringComparison.OrdinalIgnoreCase) ? known
+            : level.Length > 0 ? known + 1
+            : known + 2;
+    }
+
     public static IReadOnlyList<BenchGridRow> Rows(IReadOnlyList<BenchRun> runs)
     {
         ArgumentNullException.ThrowIfNull(runs);
         var rows = new List<BenchGridRow>();
-        foreach (var model in runs.GroupBy(r => r.Model, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Max(r => r.At)))
+        foreach (var model in runs.GroupBy(r => r.Model, StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
         {
-            foreach (var level in model.GroupBy(r => LevelKey(r.Reasoning), StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Max(r => r.At)))
+            foreach (var level in model.GroupBy(r => LevelKey(r.Reasoning), StringComparer.OrdinalIgnoreCase)
+                .OrderBy(g => LevelRank(g.Key)).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
             {
                 var newest = level.MaxBy(r => r.At)!;
                 rows.Add(new BenchGridRow(newest.Model, newest.Reasoning, BenchHistory.LatestOf(level.OrderBy(r => r.At)), newest.At));
