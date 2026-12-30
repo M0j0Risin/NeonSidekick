@@ -542,6 +542,26 @@ public class NeonHelpTests
             f => Assert.Contains(f, options));
     }
 
+    /// <summary>The WebUI tab (Web UI until 2026-12-29) answers to both spellings, and so do its rows in a search.</summary>
+    [Fact]
+    public void TheWebUiTab_AnswersToBothSpellings_AndSoDoItsRows()
+    {
+        string expected = "Tab /settings › " + SettingsMenu.ClientTabTitle + " › " + SettingsMenu.WebUiTabTitle + ":";
+        foreach (string asked in new[] { "/settings webui", "/settings web ui", "webui tab", "Web UI tab" })
+        {
+            Assert.StartsWith(expected, Invoke(asked), StringComparison.Ordinal);
+        }
+
+        foreach (string asked in new[] { "webui port", "web ui port" })
+        {
+            Assert.StartsWith("Setting Port\n", Invoke(asked), StringComparison.Ordinal);
+            Assert.Equal(SettingsField.WebUiPort, NeonHelp.FindSettings(asked)[0].Field);
+        }
+
+        Assert.All(SettingsMenu.TabFields[(int)SettingsTab.WebUi], f => Assert.Contains(NeonHelp.FindSettings("web ui"), r => r.Field == f));
+        Assert.Equal(SettingsField.WebUi, NeonHelp.FindSettings("web ui")[0].Field);
+    }
+
     /// <summary>The Mentions tab (2026-12-28): each row answers to its old name, its signs too, and to its tab's name with its own.</summary>
     [Theory]
     [InlineData("@-mention folder mode", SettingsField.FileMentionFolderMode)]

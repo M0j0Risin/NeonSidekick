@@ -7123,7 +7123,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         const string strip = SettingsMenu.Title + " │ Client · Local · Frontier · Agents ";   // Local, Frontier and Agents since 2026-12-06 (the user's asks); TTS, STT and Layout under Client since 2026-12-05; the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
-        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "Voice", "Layout", "Mentions"], 1, 240)[0]) + "\n  · 🖥️ Offer tools: off\n", output);   // under the Client group's second strip since 2026-12-06 (the Servers group's from 2026-10-10)
+        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "WebUI", "Voice", "Layout", "Mentions"], 1, 240)[0]) + "\n  · 🖥️ Offer tools: off\n", output);   // under the Client group's second strip since 2026-12-06 (the Servers group's from 2026-10-10)
         Assert.Contains("  · " + ChatScreen.ToolsChangedNotice(false) + "\n", output);
         Assert.Equal("(Model › Offer tools off; conversation cleared)", ChatScreen.ToolsChangedNotice(false));
         Assert.Equal("(Model › Offer tools on; conversation cleared)", ChatScreen.ToolsChangedNotice(true));
@@ -10674,7 +10674,7 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>
-    /// A homeassistant push writes the Home Assistant settings and the home bar into the target; its other keys, Web UI › Home and
+    /// A homeassistant push writes the Home Assistant settings and the home bar into the target; its other keys, WebUI › Home and
     /// Offered switches stay. The done line names the URL, never the key.
     /// </summary>
     [Fact]
@@ -12344,10 +12344,10 @@ public partial class ChatScreenTests : IDisposable
         string rule = new(ScreenPane.RuleGlyph, 240);
         // The list in the pane under the rule, its tab strip and its own hint; the toggle and the save on its status line.
         const string strip = SettingsMenu.Title + " │ Client · Local · Frontier · Agents ";   // Local, Frontier and Agents since 2026-12-06 (the user's asks); TTS, STT and Layout under Client since 2026-12-05; the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
-        Assert.Contains(rule + "\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "Voice", "Layout", "Mentions"], 0, 240)[0]) + "\n \n" + HeadingRow("── Workspace") + "\n▸ Profile", output);   // Workspace since 2026-12-05   // the Client group's second strip (later on 2026-10-10)
+        Assert.Contains(rule + "\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "WebUI", "Voice", "Layout", "Mentions"], 0, 240)[0]) + "\n \n" + HeadingRow("── Workspace") + "\n▸ Profile", output);   // Workspace since 2026-12-05   // the Client group's second strip (later on 2026-10-10)
         AssertPaneEnds(output, rule + "\n" + SettingsMenu.SettingsTabKeys);   // on the Hints bar (2026-10-14)
-        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "Voice", "Layout", "Mentions"], 0, 240)[0]) + "\n  · Memory mode: read-only\n", output);
-        string servers = Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "Voice", "Layout", "Mentions"], 1, 240)[0]);   // LLM since 2026-12-05   // the Client group's second strip since 2026-12-06 (the Servers group's from 2026-10-10)
+        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "WebUI", "Voice", "Layout", "Mentions"], 0, 240)[0]) + "\n  · Memory mode: read-only\n", output);
+        string servers = Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "WebUI", "Voice", "Layout", "Mentions"], 1, 240)[0]);   // LLM since 2026-12-05   // the Client group's second strip since 2026-12-06 (the Servers group's from 2026-10-10)
         Assert.Contains("\n" + Titled(strip) + "\n" + servers + "\n  · 🖥️ Max tool iterations: 20 round trips\n", output);
         // The typed edit ran in the pane: the edit keys in the hint row, no › line in the transcript.
         Assert.Contains(rule + "\n" + SettingsMenu.EditKeys + "\n", output);   // on the Hints bar (2026-10-14)
@@ -12754,7 +12754,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         const string strip = SettingsMenu.Title + " │ Client · Local · Frontier · Agents ";   // Local, Frontier and Agents since 2026-12-06 (the user's asks); TTS, STT and Layout under Client since 2026-12-05; the Client group since later on 2026-10-10; six since 2026-09-25 (Botchat); five tabs since 2026-09-19 (Ask, Files and Web are /tools', Skills is /skills' Options tab)
-        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "Web UI", "Voice", "Layout", "Mentions"], 5, 240)[0]) + "\n", output);   // the Client group's second strip (later on 2026-10-10), on Layout since 2026-12-18: the status bar's page opened over it
+        Assert.Contains("\n" + Titled(strip) + "\n" + Markup.Remove(InfoPane.SubStripRows(SettingsMenu.Title, ["Interface", "Model", "Sessions", "WebUI", "Voice", "Layout", "Mentions"], 5, 240)[0]) + "\n", output);   // the Client group's second strip (later on 2026-10-10), on Layout since 2026-12-18: the status bar's page opened over it
         Assert.Contains("\n▸ " + SettingsMenu.FieldName(SettingsField.StatusBarItems), output);
         Assert.DoesNotContain("› /settings", output);
         Assert.Contains("› hi!", output);

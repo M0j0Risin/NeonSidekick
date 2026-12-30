@@ -101,7 +101,7 @@ Built on Windows, unproven on the Mac. What differs there: the keys a terminal s
 - [ ] Passes on the Mac (in the suite run): `KeysTests`, `VtInputParserTests`, `StarterVaultTests`, `WebUiTests.APort*` and
   `ARefusedPort_SaysAccessDenied_TheRangesOnWindowsOnly`, and the Unix twins of the toolbar click tests.
 - [ ] Ctrl+Option+F opens `/favorites` in Terminal.app and in iTerm2 (Option as Meta), at the idle line and over a reply; again closes it.
-- [ ] `/settings` › Client › Web UI: Option+W opens the `/webui` pane, and Esc there comes back to the same row.
+- [ ] `/settings` › Client › WebUI: Option+W opens the `/webui` pane, and Esc there comes back to the same row.
 - [ ] Two copies of the app with the Web UI on and the same port: the second says another NeonSidekick is already serving it, once, as a
   plain notice, and its `/webui` pane says the same. With `python3 -m http.server 8765` on the port instead: in use by another program.
 - [ ] The `/webui` pane's buttons read `● enabled │ ⌂ local │ ↺ reset │ ⧉  copy` with nothing overlapping, and a click on each glyph works.

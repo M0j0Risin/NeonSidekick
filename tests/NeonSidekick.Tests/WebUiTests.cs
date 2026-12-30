@@ -1020,7 +1020,7 @@ public sealed partial class WebUiTests : IDisposable
         string safe = WebTheme.CommentSafe(name);
         Assert.DoesNotContain("*/", safe, StringComparison.Ordinal);
         string css = WebTheme.Css(UI.Theme.Current with { Name = name }, on: true);
-        Assert.Equal(css.IndexOf("*/", StringComparison.Ordinal), css.IndexOf(" (2026-10-15, Web UI › Theme). */", StringComparison.Ordinal) + " (2026-10-15, Web UI › Theme). ".Length);
+        Assert.Equal(css.IndexOf("*/", StringComparison.Ordinal), css.IndexOf(" (2026-10-15, WebUI › Theme). */", StringComparison.Ordinal) + " (2026-10-15, WebUI › Theme). ".Length);
     }
 
     [Theory]
@@ -1336,11 +1336,11 @@ public sealed partial class WebUiTests : IDisposable
         Assert.Equal([App.SettingsField.WebUi, App.SettingsField.WebUiPort, App.SettingsField.WebUiReach, App.SettingsField.WebUiHttpsAddress, App.SettingsField.WebUiSignInMode, App.SettingsField.WebUiCommands, App.SettingsField.WebUiConnectionDetails,
             App.SettingsField.WebUiBotCheckControl, App.SettingsField.WebUiProfileTheme, App.SettingsField.WebUiChatControls, App.SettingsField.WebUiVoice, App.SettingsField.WebUiHomeControls, App.SettingsField.WebUiShoppingControls, App.SettingsField.WebUiYouTubeControls],
             App.SettingsMenu.TabFields[(int)App.SettingsTab.WebUi]);
-        // Web UI › HTTPS address (2026-10-31): read when /webui opens, so neither a restart nor refused under a reply; typed, not a toggle.
+        // WebUI › HTTPS address (2026-10-31): read when /webui opens, so neither a restart nor refused under a reply; typed, not a toggle.
         Assert.False(App.SettingsMenu.IsWebUiField(App.SettingsField.WebUiHttpsAddress));
         Assert.False(App.SettingsMenu.RefusedMidTurn(App.SettingsField.WebUiHttpsAddress));
         Assert.False(App.SettingsMenu.IsToggle(App.SettingsField.WebUiHttpsAddress));
-        // Web UI › Sign-in mode (2026-11-20, the user's ask: Web browser sign in mode on /tools › Web until then): read when the
+        // WebUI › Sign-in mode (2026-11-20, the user's ask: Web browser sign in mode on /tools › Web until then): read when the
         // default browser is sent to the page, so neither a restart nor refused under a reply; a picker.
         Assert.False(App.SettingsMenu.IsWebUiField(App.SettingsField.WebUiSignInMode));
         Assert.False(App.SettingsMenu.RefusedMidTurn(App.SettingsField.WebUiSignInMode));
@@ -1369,7 +1369,7 @@ public sealed partial class WebUiTests : IDisposable
         Assert.True(App.SettingsMenu.RefusedMidTurn(App.SettingsField.WebUiVoice));
         Assert.False(App.SettingsMenu.IsWebUiField(App.SettingsField.WebUiVoice));
         Assert.False(new Settings.AppSettingsData().WebUiBotCheckControl);   // off since 2026-11-20, the user's call (on from 2026-10-17)
-        Assert.Equal("Web UI", App.SettingsMenu.TabTitles[(int)App.SettingsTab.WebUi]);
+        Assert.Equal("WebUI", App.SettingsMenu.TabTitles[(int)App.SettingsTab.WebUi]);
         var defaults = new Settings.AppSettingsData();
         Assert.Equal((false, 8765, "local", ""), (defaults.WebUi, defaults.WebUiPort, defaults.WebUiReach, defaults.WebUiToken));
         Assert.Contains(nameof(Settings.AppSettingsData.WebUiToken), Settings.SettingsDiff.Secrets);
@@ -1653,7 +1653,7 @@ public sealed partial class WebUiTests : IDisposable
         Assert.False(controller.Serving);
         var notice = Assert.Single(_session.TakeNotices());
         Assert.True(notice.Error);
-        Assert.Equal("Web UI: port 8765 could not be opened (Failed to bind); pick another in /settings › Client › Web UI.", notice.Text);
+        Assert.Equal("Web UI: port 8765 could not be opened (Failed to bind); pick another in /settings › Client › WebUI.", notice.Text);
         Assert.Equal(WebUiPortProblem.Other, controller.Problem);
     }
 
@@ -1753,7 +1753,7 @@ public sealed partial class WebUiTests : IDisposable
 
             var notice = Assert.Single(_session.TakeNotices());
             Assert.False(notice.Error);
-            Assert.Equal($"(📱 Web UI not started here: another NeonSidekick is already serving it on port {first.Port}. To run both, give this profile another port in /settings › Client › Web UI.)", notice.Text);
+            Assert.Equal($"(📱 Web UI not started here: another NeonSidekick is already serving it on port {first.Port}. To run both, give this profile another port in /settings › Client › WebUI.)", notice.Text);
             Assert.Equal(WebUiPortProblem.AnotherCopy, controller.Problem);
             Assert.Empty(warnings);
             Assert.Equal($"Web UI: on, not serving: another NeonSidekick has port {first.Port}", WebUiText.StatusLines(true, false, first.Port, WebUiAudience.Local, problem: controller.Problem)[0]);
@@ -1807,7 +1807,7 @@ public sealed partial class WebUiTests : IDisposable
             Assert.True(watch.Elapsed < WebUiPortCheck.ProbeLimit + TimeSpan.FromSeconds(9), watch.Elapsed.ToString());
             var notice = Assert.Single(_session.TakeNotices());
             Assert.True(notice.Error);
-            Assert.Equal($"Web UI: port {port} is in use by another program; pick another in /settings › Client › Web UI.", notice.Text);
+            Assert.Equal($"Web UI: port {port} is in use by another program; pick another in /settings › Client › WebUI.", notice.Text);
             Assert.Equal($"Web UI: on, not serving: another program has port {port}", WebUiText.StatusLines(true, false, port, WebUiAudience.Local, problem: controller.Problem)[0]);
         }
         finally
@@ -1831,9 +1831,9 @@ public sealed partial class WebUiTests : IDisposable
 
         Assert.False(asked);
         Assert.Equal(WebUiText.PortFailed(8765, WebUiPortProblem.Denied, "", OperatingSystem.IsWindows()), Assert.Single(_session.TakeNotices()).Text);
-        Assert.Equal("Web UI: port 8765 could not be opened: access denied. Windows may reserve it (netsh int ipv4 show excludedportrange protocol=tcp lists the reserved ranges); pick another in /settings › Client › Web UI.",
+        Assert.Equal("Web UI: port 8765 could not be opened: access denied. Windows may reserve it (netsh int ipv4 show excludedportrange protocol=tcp lists the reserved ranges); pick another in /settings › Client › WebUI.",
             WebUiText.PortFailed(8765, WebUiPortProblem.Denied, "", windows: true));
-        Assert.Equal("Web UI: port 8765 could not be opened: access denied; pick another in /settings › Client › Web UI.", WebUiText.PortFailed(8765, WebUiPortProblem.Denied, "", windows: false));
+        Assert.Equal("Web UI: port 8765 could not be opened: access denied; pick another in /settings › Client › WebUI.", WebUiText.PortFailed(8765, WebUiPortProblem.Denied, "", windows: false));
         Assert.Equal("The Web UI isn't serving: port 8765 could not be opened: access denied.", WebUiText.BrowserNotServing(8765, WebUiPortProblem.Denied));
         Assert.Equal("The Web UI isn't serving on port 8765 yet.", WebUiText.BrowserNotServing(8765));   // still starting
     }

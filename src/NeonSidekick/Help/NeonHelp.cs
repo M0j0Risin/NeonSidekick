@@ -371,6 +371,7 @@ internal static class NeonHelp
         || (string.Equals(tab, SettingsMenu.SelfHostedTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "self-hosted" or "self hosted" or "selfhosted" or "http")   // Self-hosted until 2026-12-18, Http until 2026-12-04
         || (string.Equals(tab, SettingsMenu.LlmTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "llm")   // LLM until 2026-12-12
         || (string.Equals(tab, SettingsMenu.InterfaceTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "chat")   // Chat until 2026-12-28
+        || (string.Equals(tab, SettingsMenu.WebUiTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "web ui")   // Web UI until 2026-12-29
         || (string.Equals(tab, SettingsMenu.VoiceTabTitle, StringComparison.Ordinal) && words.ToLowerInvariant() is "tts" or "stt");   // two tabs until 2026-12-29
 
     private static bool IsKeysWord(string q) => q.ToLowerInvariant() is "keys" or "key" or "keyboard" or "shortcuts" or "keyboard shortcuts" or "hotkeys" or "key bindings";

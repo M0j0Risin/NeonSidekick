@@ -142,7 +142,7 @@ public sealed class AppSettingsData
     /// (2026-11-01, the user's usability and looks pass; plan memoized-dancing-horizon): on (the default), each stop is quieted to the
     /// flat rule's contrast with the page (<see cref="UI.Theme.QuietStops"/>), so only the hue changes along the line; off, flat in
     /// <c>deep</c> as before. A solid theme and a theme's own <c>paneRule</c> stay flat either way. The banner's rule and <c>/new</c>'s
-    /// separator are smooth either way. The Web UI's rules follow it since 2026-12-26 (<see cref="WebUi.WebTheme"/>, while <i>Web UI › Theme</i>
+    /// separator are smooth either way. The Web UI's rules follow it since 2026-12-26 (<see cref="WebUi.WebTheme"/>, while <i>WebUI › Theme</i>
     /// is on). Put in force at once (<see cref="UI.Theme.UseRuleGradient"/>), no reconnect. No variable.
     /// </summary>
     public bool GradientRules { get; set; } = true;
@@ -3970,7 +3970,7 @@ public sealed class AppSettingsData
     public bool WebUiChatControls { get; set; } = true;
 
     /// <summary>
-    /// Whether the Web UI's Chat tab offers voice (2026-11-13, the webui-voice plan; off by default; shown as <i>Web UI › Voice</i> since
+    /// Whether the Web UI's Chat tab offers voice (2026-11-13, the webui-voice plan; off by default; shown as <i>WebUI › Voice</i> since
     /// 2026-11-20): on, the page shows 🎤 (tap to talk into the
     /// app's Whisper, on the HTTPS address) and 🔊 (replies to that page's messages spoken there, from Kokoro). It loads Kokoro, Whisper and Silero
     /// for the page even with <see cref="TtsOutput"/> and <see cref="SttInput"/> off, which stay the PC's switches alone; the page never starts a

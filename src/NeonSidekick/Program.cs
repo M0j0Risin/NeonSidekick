@@ -426,7 +426,7 @@ var recycleBin = NeonSidekick.Files.RecycleBin.Platform();
 // The file checkpoints' store (2026-10-28, the checkpoints plan): portable, the same line on both systems; held here for the exits' flush.
 var checkpoints = new NeonSidekick.Files.CheckpointStore(TimeProvider.System);
 // Tailscale Serve's rules for /webui's HTTPS tab (2026-10-31): one client for the process, asked over Tailscale's pipe only while its
-// adapter is up (the detector's gate, read at each ask). Windows only: a Mac types the address into Web UI › HTTPS address.
+// adapter is up (the detector's gate, read at each ask). Windows only: a Mac types the address into WebUI › HTTPS address.
 Func<int, CancellationToken, Task<NeonSidekick.WebUi.TailscaleServeResult?>>? tailscaleServe = null;
 Func<NeonSidekick.WebUi.TailscaleServeResult?, CancellationToken, Task<NeonSidekick.WebUi.TailscaleSetup>>? tailscaleSetup = null;   // and the Set up HTTPS tab's state (2026-12-23)
 if (OperatingSystem.IsWindows())

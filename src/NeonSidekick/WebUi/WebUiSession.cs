@@ -463,7 +463,7 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
 
     public WebEntry? Entry(long seq) => Feed.EntryOf(seq, (Func<string, string, string>)WebUiMarkdown.ToHtml);
 
-    /// <summary>Whether the pages wear the profile's theme (2026-10-15, <i>Web UI › Theme</i>, read per request); null: they do.</summary>
+    /// <summary>Whether the pages wear the profile's theme (2026-10-15, <i>WebUI › Theme</i>, read per request); null: they do.</summary>
     public Func<bool>? ProfileTheme { get; set; }
 
     public string ThemeCss() => WebTheme.Css(UI.Theme.Current, ProfileTheme?.Invoke() ?? true, UI.Theme.RuleGradientOn);

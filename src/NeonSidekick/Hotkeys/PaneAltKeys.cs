@@ -129,7 +129,7 @@ public static class PaneAltKeys
         (SettingsMenu.DividerKey, "divider", "Tool bar"),
 
         ('w', "Windows' own", "/tasks"),
-        (SettingsMenu.WebUiPaneKey, "the /webui pane", "Client › Web UI"),
+        (SettingsMenu.WebUiPaneKey, "the /webui pane", "Client › WebUI"),
 
         (EmbeddedModelFilter.UncensoredKey, "uncensored", "/server, /catalog"),
         (ServicesMenu.StopAction.Key, "stop", "/services"),

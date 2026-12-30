@@ -1544,7 +1544,7 @@ internal sealed partial class ChatScreen
         _recycleBin = recycleBin;
         // The file checkpoints' store (2026-10-28, the checkpoints plan): the app's CheckpointStore, a fake in tests, none by default (no journal, no /undo).
         _checkpoints = checkpoints;
-        // Tailscale Serve's rules for the Web UI's port (2026-10-31): /webui's HTTPS tab under Web UI › HTTPS address auto.
+        // Tailscale Serve's rules for the Web UI's port (2026-10-31): /webui's HTTPS tab under WebUI › HTTPS address auto.
         _tailscaleServe = tailscaleServe;
         _tailscaleSetup = tailscaleSetup;   // and how far Tailscale is, for the Set up HTTPS tab (2026-12-23)
         // The Browser window (2026-10-13): a web tool's bot check shown to the user, and /browser; none in headless or off Windows.

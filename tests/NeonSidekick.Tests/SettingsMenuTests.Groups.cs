@@ -102,7 +102,7 @@ public partial class SettingsMenuTests
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
         Assert.Contains("\n" + Head(SettingsTab.Llm) + "\n \n" + MenuLayout.Heading("Connection", 120) + "\n▸ One local model              on\n  Server ", Output);   // One local model first since 2026-12-12; whole names under the Model tab too (KeepsWholeNames, 2026-12-05; no row started "Common " 2026-10-10..12-05)
-        Assert.EndsWith(" │ ↳ Interface · Model · Sessions · Web UI · Voice · Layout · Mentions ", Head(SettingsTab.Llm));   // the Model tab (LLM until 2026-12-12) under Client since 2026-12-06; Botchat off it since 2026-12-07
+        Assert.EndsWith(" │ ↳ Interface · Model · Sessions · WebUI · Voice · Layout · Mentions ", Head(SettingsTab.Llm));   // the Model tab (LLM until 2026-12-12) under Client since 2026-12-06; Botchat off it since 2026-12-07
         Assert.Contains(" │ ↳ Embedded · Endpoints · Docker · Common ", Output);   // Local, no dividers (2026-12-06; LLM │ Self-hosted · Embedded · Docker │ Anthropic · OpenAI from 2026-12-04)
         Assert.Contains(" │ ↳ Anthropic · OpenAI · Gemini · OpenRouter ", Output);   // Frontier (Gemini and OpenRouter since 2026-12-11)
         Assert.Contains(" │ ↳ Advisors · Plans · Botchat ", Output);   // Agents (Botchat since 2026-12-12)

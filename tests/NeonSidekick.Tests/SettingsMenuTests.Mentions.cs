@@ -103,7 +103,16 @@ public partial class SettingsMenuTests
 
     /// <summary>The tab is Interface since 2026-12-28: no doc and no string the app shows still sends anyone to "Chat › …". Comments keep their history.</summary>
     [Fact]
-    public void NoDocAndNoString_StillNamesTheChatTab()
+    public void NoDocAndNoString_StillNamesTheChatTab() =>
+        AssertNoDocAndNoString(new Regex("(?<!WebUI › )(?<![A-Za-z])Chat › |Client › Chat(?![A-Za-z])", RegexOptions.CultureInvariant));
+
+    /// <summary>The tab is WebUI since 2026-12-29 (the user's ask): no path spells it "Web UI", the feature's name and its switch's.</summary>
+    [Fact]
+    public void NoDocAndNoString_StillSpellsTheWebUiTabAsTwoWords() =>
+        AssertNoDocAndNoString(new Regex("Web UI ›|› Web UI", RegexOptions.CultureInvariant));
+
+    /// <summary>No line of the docs and no string of the app's matches <paramref name="old"/>; its comments may.</summary>
+    private static void AssertNoDocAndNoString(Regex old)
     {
         string root = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(root, "NeonSidekick.slnx")))
@@ -111,7 +120,6 @@ public partial class SettingsMenuTests
             root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("no repo above " + AppContext.BaseDirectory);
         }
 
-        var old = new Regex("(?<!Web UI › )(?<![A-Za-z])Chat › |Client › Chat(?![A-Za-z])", RegexOptions.CultureInvariant);
         foreach (string doc in Directory.EnumerateFiles(Path.Combine(root, "docs"), "*.md").Append(Path.Combine(root, "README.md")))
         {
             Assert.All(File.ReadAllLines(doc), line => Assert.False(old.IsMatch(line), Path.GetFileName(doc) + ": " + line));

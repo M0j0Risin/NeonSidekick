@@ -374,7 +374,7 @@ internal sealed partial class SettingsMenu
         SettingsField.PrintActionPolicy, SettingsField.PrintDefaultPrinter, SettingsField.PrintFontSize,
         SettingsField.HomeAssistantUrl, SettingsField.HomeAssistantToken, SettingsField.HomeAssistantTest, SettingsField.HomeAssistantActionPolicy, SettingsField.HomeAssistantAssistAgent,
         SettingsField.HomeAssistantTimeoutSeconds,
-        // /settings › Client › Interface, Model, Sessions, Web UI
+        // /settings › Client › Interface, Model, Sessions, WebUI
         SettingsField.KeepMessageHistory, SettingsField.TranscriptMarkdown, SettingsField.LlmShowThinking, SettingsField.TranscriptCommandOutput, SettingsField.TranscriptThumbnails, SettingsField.DiffMaxLines,
         SettingsField.LlmUrl, SettingsField.LlmModel, SettingsField.LlmReasoning, SettingsField.LlmOneLocalModel, SettingsField.LlmOfferTools, SettingsField.LlmMaxToolIterations,
         SettingsField.LlmRequestTimeoutSeconds, SettingsField.LlmTurnTimeoutSeconds, SettingsField.LlmContextLength, SettingsField.LlmMidTurnUsage, SettingsField.LlmMaxTurns,

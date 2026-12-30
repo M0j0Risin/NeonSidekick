@@ -9,7 +9,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 
 - [Panes](#panes)
 - [App settings (`/settings`)](#app-settings-settings):
-  - [Client](#client): [Interface](#interface), [Model](#model), [Sessions](#sessions), [Web UI](#web-ui), [Voice](#voice), [Layout](#layout), [Mentions](#mentions)
+  - [Client](#client): [Interface](#interface), [Model](#model), [Sessions](#sessions), [WebUI](#webui), [Voice](#voice), [Layout](#layout), [Mentions](#mentions)
   - [Local](#local): [Embedded](#embedded), [Endpoints](#endpoints), [Docker](#docker), [Common](#common)
   - [Frontier](#frontier): [Anthropic](#anthropic), [OpenAI](#openai), [Gemini](#gemini), [OpenRouter](#openrouter)
   - [Agents](#agents): [Advisors](#advisors), [Plans](#plans), [Botchat](#botchat)
@@ -39,7 +39,7 @@ Every setting on the `/settings`, `/skills`, `/tools` and `/mcp` panes, its defa
 | Theme | One of sixty-eight built-in themes, dark and light, or your own ([Custom themes](COMMANDS.md#custom-themes)). A change redraws the latest turns in it (`/sessions` has the rest); a light one wants *Themed background* on, or a light terminal. | `cyberpunk` |
 | Themed background | The terminal takes the theme's background, text and cursor colors while the app runs. | on |
 | Themed external windows | The [app's own windows](INTERFACE.md#the-apps-windows) wear the theme; off, they stay black. | on |
-| Gradient rules | The rules around the input line and pane headings shade along the theme's gradient, and so do the Web UI's lines while *Web UI › Theme* is on. Solid themes and a theme's own `paneRule` stay flat. | on |
+| Gradient rules | The rules around the input line and pane headings shade along the theme's gradient, and so do the Web UI's lines while *WebUI › Theme* is on. Solid themes and a theme's own `paneRule` stay flat. | on |
 | Welcome splash | What shows under the banner at startup until your first line: `image`, `robot` or `off` ([The welcome splash](INTERFACE.md#the-welcome-splash)). | `off` |
 | Model avatar | The profile's emoji, leading its replies, `/botchat` lines and the window title. Enter (or `/avatar model`) opens the [avatar picker](INTERFACE.md#the-avatar-picker). | 🤖 |
 | User avatar | Your emoji, leading your lines in place of `›`. Enter opens the [picker](INTERFACE.md#the-avatar-picker); 🚫 goes back to `›`. | 🙊 |
@@ -108,7 +108,7 @@ To open a folded block or diff: click it, Ctrl+O, **⤡** or `/expand`.
 | Private deletes | What the model's `delete` and `vault_delete` do in a private conversation: `ask` first (headless uses the bin), `bin` as usual, or `delete` for good. A change takes effect at the next private conversation, `/clear` and `/new` included. | `ask` |
 | Private learning | Lets reflection learn skills and the model save memories in a private conversation. | off |
 
-#### Web UI
+#### WebUI
 
 A browser front end for this profile, on this computer or (with *Reach* `lan` or Tailscale Serve) a phone: the chat (with voice), Home Assistant, the shopping list and Video. Each tab shows only while its *… controls* setting is on ([the Web UI](INTERFACE.md#web-ui)).
 

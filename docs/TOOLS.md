@@ -103,7 +103,7 @@ The app's own browser (macOS 14+ on a Mac), for a bot check the web tools can't 
 
 * **When:** `web_fetch`, `download_file` and `convert_to_pdf` offer it on a 403 or 503 page, or a check's page; never for a rate limit, an API's JSON or XML refusal, or headless. *Web › Browser bot check window* says whether it asks first.
 * **Solving:** Esc, *Give up*, closing the window or 5 minutes gives up. Once the check is gone and the page settles, the window closes and the tool goes on with that page.
-* **From the phone:** the Web UI's Chat tab can answer it and, with *Web UI › Bot check*, drive the window ([A bot check from the page](INTERFACE.md#a-bot-check-from-the-page)).
+* **From the phone:** the Web UI's Chat tab can answer it and, with *WebUI › Bot check*, drive the window ([A bot check from the page](INTERFACE.md#a-bot-check-from-the-page)).
 * **Cookies:** the site's cookies go to the web tools for this run. A page that ends on another site is refused, and none of its cookies are read. On a Mac: [The Browser window on a Mac](MAC.md#the-browser-window-on-a-mac).
 
 #### Driving the Browser window
@@ -606,7 +606,7 @@ A workflow can take up to three pictures.
 Under *YouTube tools*. Videos play where *YouTube › Open links in* says:
 
 * The app's [video window](INTERFACE.md#the-video-window): it needs the WebView2 Runtime on Windows, macOS 14+ on a Mac.
-* The Browser window, the default browser, or the Web UI's [Video tab](INTERFACE.md#the-video-tab) (with *Web UI › Video* on).
+* The Browser window, the default browser, or the Web UI's [Video tab](INTERFACE.md#the-video-tab) (with *WebUI › Video* on).
 * The app's players refuse a video YouTube won't let be embedded.
 
 | Tool | Arguments | What it does |

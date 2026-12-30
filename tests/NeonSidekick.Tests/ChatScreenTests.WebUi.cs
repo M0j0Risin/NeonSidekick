@@ -406,7 +406,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// Alt+W on Settings › Client › Web UI (2026-12-18, the user's ask): <i>Web UI</i> just turned on there, the pane over it shows the server up and
+    /// Alt+W on Settings › Client › WebUI (2026-12-18, the user's ask): <i>Web UI</i> just turned on there, the pane over it shows the server up and
     /// its link, its reach button switches the reach, and Esc comes back to the tab with both values read again. Over a reply too, which runs on.
     /// </summary>
     [Theory]

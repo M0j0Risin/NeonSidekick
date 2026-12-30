@@ -66,7 +66,7 @@ public partial class ChatScreenTests
         Assert.False(_running!.PaneForTests.OverlayOpen);
     }
 
-    /// <summary>From <c>/settings</c> › Client › Web UI with Alt+W: the question at <c>/webui</c>'s height, and <c>/settings</c> back at its own.</summary>
+    /// <summary>From <c>/settings</c> › Client › WebUI with Alt+W: the question at <c>/webui</c>'s height, and <c>/settings</c> back at its own.</summary>
     [Fact]
     public async Task WebUiReset_OverSettings_KeepsWebUisHeight_AndSettingsGetsItsOwnBack()
     {

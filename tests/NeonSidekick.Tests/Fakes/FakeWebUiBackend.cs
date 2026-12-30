@@ -542,7 +542,7 @@ public IWebHome? Home { get; set; }
     /// <summary>The live check's ask id: the only one the card's picture and input reach; null with none.</summary>
     public string? BotCheckLiveId { get; set; }
 
-    /// <summary><i>Web UI › Bot check</i>: off answers Forbidden.</summary>
+    /// <summary><i>WebUI › Bot check</i>: off answers Forbidden.</summary>
     public bool BotCheckControl { get; set; } = true;
 
     /// <summary>The window's picture; null: it didn't draw (the host's 503).</summary>

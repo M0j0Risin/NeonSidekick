@@ -202,7 +202,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/tools` › Files › Video | `p` *Video › Video player* |
 | `/tools` › Core › Shell | `d` runs `/shell doctor`, `e` runs `/shell env` (the pane closes, the report lands in the transcript) |
 | `/tools` › Apps › ComfyUI | `d` runs `/comfy doctor` (the pane closes, the report lands in the transcript) |
-| `/settings` › Client › Web UI | Alt+W opens the `/webui` pane, the sign-in links; Esc there comes back |
+| `/settings` › Client › WebUI | Alt+W opens the `/webui` pane, the sign-in links; Esc there comes back |
 | `/tools camera` | `w` watch · `l` live · `s` snap · `c` screen |
 | *ComfyUI › Workflows* | Type to filter · Space offers or hides · Alt+A all · Alt+N none (of the rows shown) · Alt+C checks against the server · Enter opens a workflow's actions · Del deletes (asks) · the top row adds one |
 | The connection lists (*SQL connections* … *UNC shares*, *EventLog › Computers*, *Services › Computers*, *Tasks › Computers*, *Directory › Domains*) | Type to filter · Space offers or hides · Alt+A all · Alt+N none (of the rows shown) · Alt+O opens a file · Enter opens an entry's actions · Del deletes (asks) · the top row adds one |
@@ -673,7 +673,7 @@ Where YouTube videos play under *YouTube › Open links in* `youtube-window`, th
 
 A browser window of the app's own (Windows; macOS 14+ on a Mac, where it is WebKit: [The Browser window on a Mac](MAC.md#the-browser-window-on-a-mac)). When you close it, its cookies go to the web tools.
 
-* **What opens it:** the web tools, for a bot check ([TOOLS.md](TOOLS.md#the-browser-window)), which a Web UI page can also see and drive with *Web UI › Bot check* on ([A bot check from the page](#a-bot-check-from-the-page)). `/browser [url]` opens it for you (bare, on *Web › Browser home page*).
+* **What opens it:** the web tools, for a bot check ([TOOLS.md](TOOLS.md#the-browser-window)), which a Web UI page can also see and drive with *WebUI › Bot check* on ([A bot check from the page](#a-bot-check-from-the-page)). `/browser [url]` opens it for you (bare, on *Web › Browser home page*).
 * **Driven by the model** (*Web › Browser open* `browser-control`): its title starts *model*, the page's edge glows, and what it clicks or types into is ringed. It doesn't take the keyboard ([TOOLS.md](TOOLS.md#driving-the-browser-window)).
 * **Take over:** a button on the bar while the model drives. The page stays as it is and becomes yours, and the model leaves the window alone until its reply ends; closing the window stops it too.
 * **The bar:** back, forward, reload (✕ stops a load), home, a padlock (https) or a warning (http), the address box, Go, and open in your default browser.
@@ -738,9 +738,9 @@ Out of its reach:
 
 A browser front end for the loaded profile, on your phone or another computer: the chat as it happens, the questions the model's tools ask, the house, the shopping list and a video player.
 
-Turn it on with `/webui on` or *Web UI* (`/settings` › Client › Web UI). Not headless.
+Turn it on with `/webui on` or *Web UI* (`/settings` › Client › WebUI). Not headless.
 
-Out of the box only this computer reaches it. For a phone, set *Web UI › Reach* to `lan` (Alt+L in the pane), or keep `local` and turn on [HTTPS through Tailscale Serve](#https-through-tailscale-serve).
+Out of the box only this computer reaches it. For a phone, set *WebUI › Reach* to `lan` (Alt+L in the pane), or keep `local` and turn on [HTTPS through Tailscale Serve](#https-through-tailscale-serve).
 
 ☰ › ℹ️ About shows the version, its licenses and a link to this version's source code on GitHub. A build between releases may link to a tag that doesn't exist yet, or to an older one without its changes.
 
@@ -749,7 +749,7 @@ Out of the box only this computer reaches it. For a phone, set *Web UI › Reach
 * **The pane:** `/webui` (Ctrl+Alt+W, the toolbar's 📱, or Alt+W on its settings tab) shows a tab per address of the computer running NeonSidekick, each with its sign-in link, and a QR code wherever a phone can reach it. Scan the code with the phone's camera, or open the link in a browser that reaches that address (`localhost`: this computer alone).
 * **The page keeps working** while the pane is open. Any other pane at the computer holds the page's messages, and the page says which one to close.
 * **The addresses:** the HTTPS one first when there is one ([Tailscale Serve](#https-through-tailscale-serve)), then Tailscale's ([Away from home](#away-from-home)), then the home network's adapters, fastest first (`localhost` under `local`).
-* **HTTPS only:** keep *Web UI › Reach* at `local`; the tabs are then the HTTPS one and `localhost`.
+* **HTTPS only:** keep *WebUI › Reach* at `local`; the tabs are then the HTTPS one and `localhost`.
 * Other VPN tunnels (and WSL's virtual switch on Windows) aren't listed, but a browser through them connects with the address typed.
 * **The link** signs the browser in and leaves the address bar at once; the browser keeps a cookie for a year.
 * **The token:** each profile has its own, kept encrypted. `/webui reset`, or a new port, makes a new one and signs every browser out.
@@ -759,7 +759,7 @@ Out of the box only this computer reaches it. For a phone, set *Web UI › Reach
 #### The pane's buttons
 
 * **The strip:** `📱 Web UI │ HTTPS · 100.78.20.125 · 192.168.1.217 │ ● enabled │ ⇄ lan │ ↺ reset │ ⧉  copy`, the address tabs, then the buttons.
-* Alt+E turns *Web UI* on or off, Alt+L switches *Web UI › Reach* between `lan` and `local`, Alt+R makes a new token after a yes (as `/webui reset`). The server restarts at once.
+* Alt+E turns *Web UI* on or off, Alt+L switches *WebUI › Reach* between `lan` and `local`, Alt+R makes a new token after a yes (as `/webui reset`). The server restarts at once.
 * **copy** (Alt+C) puts the shown tab's sign-in link on the clipboard; `/webui copy` puts the first tab's. On **Set up HTTPS** it copies the command.
 * **↻ check** (Alt+K, Windows only) is there with the **Set up HTTPS** tab: it asks Tailscale again.
 * **A double-click on the link or the QR code** opens it on the app's computer, as `/webui browser` does.
@@ -768,13 +768,13 @@ Out of the box only this computer reaches it. For a phone, set *Web UI › Reach
 #### On the app's computer: `/webui browser`
 
 * `/webui browser` (or Ctrl+W) opens the Web UI signed in, at its HTTPS address when it answers there, else at `127.0.0.1`: in the Browser window under *Web › Browser open* `browser-window` or `browser-control`, else in your default browser (always, with `--external`).
-* **The link:** the default browser signs in as *Web UI › Sign-in mode* says. The Browser window gets a one-time link (good once, for a minute) while *Web › Browser privacy* is `keep-history`, else the usual one.
+* **The link:** the default browser signs in as *WebUI › Sign-in mode* says. The Browser window gets a one-time link (good once, for a minute) while *Web › Browser privacy* is `keep-history`, else the usual one.
 * The transcript and the log say where it opened, never the link. The Browser window keeps no sign-in link in its history or links, never shows one to the model, and never hands the Web UI's cookie to the web tools.
 
 #### Away from home
 
 * Install Tailscale on both devices and sign them in to one tailnet; `/webui`'s **Set up HTTPS** tab has the steps. Scan the HTTPS tab's code once, or the Tailscale tab's without Serve.
-* Nothing to open on the router; *Web UI › Reach* must be `lan`, or `local` with [Tailscale Serve](#https-through-tailscale-serve). If Windows calls Tailscale's network Public, the phone can't connect over plain http ([the firewall](#safety-and-the-network)).
+* Nothing to open on the router; *WebUI › Reach* must be `lan`, or `local` with [Tailscale Serve](#https-through-tailscale-serve). If Windows calls Tailscale's network Public, the phone can't connect over plain http ([the firewall](#safety-and-the-network)).
 
 #### HTTPS through Tailscale Serve
 
@@ -783,17 +783,17 @@ The page is plain HTTP. Tailscale Serve puts HTTPS in front of it with a real ce
 With HTTPS the page works at home or away, and can use the phone's microphone.
 
 * **The steps are in `/webui`:** its last tab, **Set up HTTPS**, shows them until an HTTPS address is found. On Windows it also marks the ones done. The app shows and copies the command, and never runs it.
-* **On the app's computer:** run `tailscale serve --bg <port>`, where `<port>` is *Web UI › Port*. If it prints a link, open it and allow HTTPS. `tailscale serve status` shows the address, `https://<computer>.<tailnet>.ts.net`. For HTTPS alone, keep *Web UI › Reach* at `local` ([Signing in](#signing-in)).
+* **On the app's computer:** run `tailscale serve --bg <port>`, where `<port>` is *WebUI › Port*. If it prints a link, open it and allow HTTPS. `tailscale serve status` shows the address, `https://<computer>.<tailnet>.ts.net`. For HTTPS alone, keep *WebUI › Reach* at `local` ([Signing in](#signing-in)).
 * **If HTTPS still doesn't work,** turn on MagicDNS and HTTPS certificates by hand, on the DNS page of Tailscale's admin console. HTTPS puts the computer's name in a public certificate log.
-* **Signing in:** `/webui` then opens on an **HTTPS** tab with that address's QR code and link. Windows finds the address itself; on a Mac, type it into *Web UI › HTTPS address*.
+* **Signing in:** `/webui` then opens on an **HTTPS** tab with that address's QR code and link. Windows finds the address itself; on a Mac, type it into *WebUI › HTTPS address*.
 * **Use `tailscale serve`, not `tailscale funnel`:** under `local`, Funnel puts the page on the internet with only the token in the way; `lan` refuses Funnel's requests. The HTTPS tab says which; a Funnel address gets only one-time links, each good once for a minute.
-* **Another port:** Serve doesn't follow a new *Web UI › Port*: run `tailscale serve --bg <port>` again. A second profile takes its own HTTPS port, e.g. `tailscale serve --bg --https=8443 8766`.
+* **Another port:** Serve doesn't follow a new *WebUI › Port*: run `tailscale serve --bg <port>` again. A second profile takes its own HTTPS port, e.g. `tailscale serve --bg --https=8443 8766`.
 * **To stop:** `tailscale serve reset`.
 * The cookie is per address: a phone signed in over http signs in again over https.
 
 ### The tabs
 
-* **The tabs:** Chat, Home, Shopping and Video, each shown only while its setting is on: *Web UI › Chat* (on by default), *Web UI › Home*, *Web UI › Shopping* and *Web UI › Video* (off).
+* **The tabs:** Chat, Home, Shopping and Video, each shown only while its setting is on: *WebUI › Chat* (on by default), *WebUI › Home*, *WebUI › Shopping* and *WebUI › Video* (off).
 * **The ☰ menu:** Chat is a link in the header; the other tabs that are on sit behind ☰, which names the open one (🏠 Home ▾); ℹ️ About is last.
 * **With Chat off** the page opens on Home, else Shopping, else Video, and the phone gets no transcript, message line or questions (the PC asks as always).
 * With none on, the page names the four settings and opens a tab once one is on. A tab turned off while open moves to one that's on.
@@ -807,7 +807,7 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 * **On a desktop** the message box takes the keyboard when the page opens, when you come to its window and when you click an empty spot; selected text stays selected.
 * **📎 Attach:** up to 4 pictures or PDFs go with your next message: 20 MB each, 60 MB in all, counting waiting messages'.
 * **Attachments are saved** in the profile's `images\pasted` folder, a picture's location data stripped. An iPhone's HEIC photo needs Windows' HEIF extension, or *Most Compatible* in its camera settings (Windows only; [MAC.md](MAC.md#what-works)).
-* **The dropdown** completes the `@ # $ % ^ *` mentions and, with *Web UI › Commands* on, the commands the page may run. `@` lists files only while *File tools* and *Mentions › @ files* are on. *Web UI › Connection notes* adds a `%` or `^` connection's server and database.
+* **The dropdown** completes the `@ # $ % ^ *` mentions and, with *WebUI › Commands* on, the commands the page may run. `@` lists files only while *File tools* and *Mentions › @ files* are on. *WebUI › Connection notes* adds a `%` or `^` connection's server and database.
 * **Queued:** a message goes after the PC's queue. During a reply it waits (in Queued and in the [Queue panel](#the-pages-sheet), not in `/queue`) and goes when the reply ends. At most 20 wait, 48 KB each. Over the message box the first three show, then *+n more*.
 * **Under *Queue mode* `manual`** a message joins the PC's `/queue`, after the reply if one runs, until *Send now* in the Queue panel or `/queue send`. Commands and spoken messages still go at once.
 * **After a cancel** under *Queue cancel mode* `hold`, waiting messages are held under a **Resume** banner; a new message runs first.
@@ -820,7 +820,7 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 * **Folds** follow *Interface › Edit diff max lines*, *Diff collapse count* and *Tool collapse count*; a tap opens one. The chevrons at the top right open or close every fold, as Ctrl+O does; ⤒ and ⤓ go to the top and bottom.
 * It starts afresh when the screen does (`/clear`, a rewind, a resume, a theme change, a profile switch). A dropped connection keeps your place, an open picture and the folds you opened.
 * **The conversation's name** sits on the line above the message box, as at the terminal (*Sessions › Show name*); a narrow window shortens it, a tiny one hides it.
-* **The model and its reasoning level** (the terminal's disc and the word; a phone shows the disc alone) are under the profile's name. With *Web UI › Commands* on, a tap opens the `/model` or `/reasoning` picker, once a running reply has stopped; not during a Ralph loop, a code audit or a gap review.
+* **The model and its reasoning level** (the terminal's disc and the word; a phone shows the disc alone) are under the profile's name. With *WebUI › Commands* on, a tap opens the `/model` or `/reasoning` picker, once a running reply has stopped; not during a Ralph loop, a code audit or a gap review.
 * **The working directory** is at the right under the menu, beside the model's name (`~` is your user folder). A narrow window drops its first folders, then all of it.
 * **The status row** over the message box shows the PC's spinner and clock while it works.
 * **The usage** under the message box is live under *Model › Mid-turn usage*; a phone shows it on a row above the buttons. A tap on it opens the `/usage` figures in a card (typed `/usage` stays refused).
@@ -830,9 +830,9 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 
 #### The page's sheet
 
-**🗂️** under the message box opens a sheet with four tabs, on the last one used. **⏳** and **📣** open the Queue and Prompts panels in the same place, all three with *Web UI › Commands* off too. Back, ✕, Esc or the button again (on a circle while its panel is open) closes it.
+**🗂️** under the message box opens a sheet with four tabs, on the last one used. **⏳** and **📣** open the Queue and Prompts panels in the same place, all three with *WebUI › Commands* off too. Back, ✕, Esc or the button again (on a circle while its panel is open) closes it.
 
-* **💬 Sessions:** the newest 50, the one on screen marked; the filter searches titles, and from three letters what was said. Two taps on another resume it, as `/sessions <id>` does; it needs *Web UI › Commands* and an idle PC.
+* **💬 Sessions:** the newest 50, the one on screen marked; the filter searches titles, and from three letters what was said. Two taps on another resume it, as `/sessions <id>` does; it needs *WebUI › Commands* and an idle PC.
 * **📄 Files:** what the model made in this conversation with the file tools, newest first; a tap opens it. It lists what `/undo` covers ([not covered](TOOLS.md#undoing-file-changes)), and `/clear` or `/new` empties it.
 * **What a file opens as:** PDFs, pictures and text show in the browser; Office files download for Word or Excel; anything else downloads as is.
 * **🕘 History:** a tap puts an earlier line on the message line. *Clear all* empties the history, stored and at the PC, as `/clear history` does.
@@ -866,7 +866,7 @@ With HTTPS the page works at home or away, and can use the phone's microphone.
 
 #### Voice
 
-With *Web UI › Voice* on, the Chat tab talks both ways. While the tab is on, the PC readies its voice models for the page, even with *TTS output* and *STT input* off.
+With *WebUI › Voice* on, the Chat tab talks both ways. While the tab is on, the PC readies its voice models for the page, even with *TTS output* and *STT input* off.
 
 * **🎤** listens, on a circle as 🔊 is while on, until you stop talking; a second tap sends at once, and Cancel (or Esc on a desktop) drops it. It needs the HTTPS address ([HTTPS through Tailscale Serve](#https-through-tailscale-serve)).
 * **What you said** goes where *STT destination* says: sent as a message (never a command), or put in this page's box. A message takes the attached pictures along and waits for one still uploading.
@@ -892,7 +892,7 @@ With *Web UI › Voice* on, the Chat tab talks both ways. While the tab is on, t
 
 ### The Home tab
 
-**Home** is the house and the PC at a glance, shown only with *Web UI › Home* on (off by default).
+**Home** is the house and the PC at a glance, shown only with *WebUI › Home* on (off by default).
 
 * **The tiles:** the home bar's items in its order, names and emoji, live and colored as on the bar (🛒 stays on Shopping).
   * A tap does what a double-click on the chip does; a camera's opens its sheet with a still and ↻.
@@ -903,14 +903,14 @@ With *Web UI › Voice* on, the Chat tab talks both ways. While the tab is on, t
 * **Ask the house:** a line for Home Assistant's Assist (as `/ha say`), its answer under it.
 * **Now playing** (while a video is open, in the PC's window or on the Video tab): its title and a remote.
 * **The PC:** CPU, RAM, GPU, VRAM, the network's rates, and the model's name (💤 while unloaded), server, context window and usage.
-* **The log:** each action and camera still viewed is logged with the phone's address; what was asked of the house is not. `/ha` typed in Chat follows *Web UI › Commands*, not this tab's setting.
+* **The log:** each action and camera still viewed is logged with the phone's address; what was asked of the house is not. `/ha` typed in Chat follows *WebUI › Commands*, not this tab's setting.
 
 ### The Video tab
 
 **YouTube** plays videos on the phone (or a browser) in the app's own player, so `youtube_control`, `youtube_status`, `/youtube pause` and Home's Now playing reach it.
 
 * **Where plays go:** the model's plays go to the tab while *YouTube › Open links in* is `webui-window`.
-* **The fallback:** with *Web UI › Video* off (the default), or the Web UI not serving, `webui-window` plays in the PC's video window. Without a video window (a Mac before macOS 14) there is no tab.
+* **The fallback:** with *WebUI › Video* off (the default), or the Web UI not serving, `webui-window` plays in the PC's video window. Without a video window (a Mac before macOS 14) there is no tab.
 * **With it on**, the tab ignores *YouTube › Open links in*: a video you start there plays there; `youtube_play`, `/youtube` and `open_url` follow the setting.
 * **The jump:** a play with no Video tab in view waits for one, and the open pages go there; while you're typing or answering, a *▶ A video is waiting — Watch* banner shows instead. Unopened, it goes after 10 minutes.
 * **Which tab plays:** the one shown most recently; a playing tab keeps playing, even hidden. The others offer *Play here*, taking the video over from about 3 seconds back.
@@ -929,7 +929,7 @@ With *Web UI › Voice* on, the Chat tab talks both ways. While the tab is on, t
 
 ### Commands from the page
 
-With *Web UI › Commands* on (off by default), the page sends slash commands too. They run at the idle line as if typed at the PC, after anything queued there; under a `/botchat` they wait for its end. Off, every command is refused, naming the setting.
+With *WebUI › Commands* on (off by default), the page sends slash commands too. They run at the idle line as if typed at the PC, after anything queued there; under a `/botchat` they wait for its end. Off, every command is refused, naming the setting.
 
 * **A command's questions** ask at the PC and on the page at once; the first answer wins.
 
@@ -939,7 +939,7 @@ With *Web UI › Commands* on (off by default), the page sends slash commands to
 | Pick | `/model`, `/reasoning`, `/rewind [<n>]`, `/plan open [--chat]` | A card with the choices, the one in use marked, a filter for a long list |
 | List | `/ha states`, `/docker logs`, `/eventlog …`, `/net …`, `/services …`, `/tasks …`, `/ad …`, `/code audit open`, `/print`, `/print printers`, `/camera list`, `/screen list`, `/monitors list`, bare `/monitors use\|profile`, `/tree` (needs *File tools*), `/vault` (needs *Obsidian tools*), `/process`, `/comfy offered` | A card with the lines; Close |
 | Never | `/exit`, `/webui`, `/cmd`, `/profile`, `/plan edit`, `/cwd <path>`, `/advisor new`, `/sessions purge\|export` (and their `/usage sessions` twins), `/export`, `/skills`, `/commands`, `/youtube` (bare and `list` point at the tab), `/video`, `/queue clear`, `/sampling`, `/server`, `/usage` (but `/usage sessions` is `/sessions`), `/midi`, `/hf`, `/catalog`, `/downloads`, `/settings export\|import`, `/clear pictures`, the `/shell` forms that change a setting or purge | Refused: they run at the PC only |
-| Page | bare `/prompts`, `/sessions` (or `/usage sessions`), `/queue` | Opens that [tab or panel](#the-pages-sheet) (its button opens it too, even with *Web UI › Commands* off) |
+| Page | bare `/prompts`, `/sessions` (or `/usage sessions`), `/queue` | Opens that [tab or panel](#the-pages-sheet) (its button opens it too, even with *WebUI › Commands* off) |
 | Other | Every form that opens a pane or a window at the PC, and `/update`'s others, since installing happens at the PC (`/settings`, bare `/compact auto`, `/advisor list`, `/code` and `/code <path>`, `/theme`, `/view`, `/prompts list --clear`, `/camera`, `/screen`, `/ha stills`, `/undo purge`…) | Refused, naming the form that works here when there is one |
 
 * **A Ralph loop:** its confirm, checkpoint and by-hand check ask on both sides; the status row shows 🔁 (🔎 for an audit, ⟳ for a `/loop`), and Stop ends the loop.
@@ -959,7 +959,7 @@ With *Web UI › Commands* on (off by default), the page sends slash commands to
 A bot check (a Cloudflare click, a captcha) runs in the PC's Browser window, since its pass is a cookie only that browser can use ([TOOLS.md](TOOLS.md#the-browser-window)). The Chat tab brings it to you:
 
 * **The allow question** (*Web › Browser bot check window* `ask`): Deny, Allow once or Allow for this session, on both sides at once; the first answer wins.
-* **The card** offers *Give up*; with *Web UI › Bot check* on, it also shows the window live:
+* **The card** offers *Give up*; with *WebUI › Bot check* on, it also shows the window live:
   * **Tap** to click; **touch and hold** to press and hold, let go to release.
   * 🔍 zooms (fit, 2×, 3×); ▲ ▼ scroll the page.
   * The text box types into the field you tapped; ⏎ ⌫ ⇥ send Enter, Backspace and Tab.
@@ -973,14 +973,14 @@ A bot check (a Cloudflare click, a captcha) runs in the PC's Browser window, sin
 * Private here doesn't mean safe (a router's NAT loopback, Docker or Tailscale can present one): the token is the gate.
 * **Plain HTTP:** the page itself is plain HTTP; for HTTPS, see [HTTPS through Tailscale Serve](#https-through-tailscale-serve).
 * **The firewall:** Windows asks to let the app through the first time it serves the network; allow it on private networks (on one Windows calls Public, the phone can't connect). A Mac asks too.
-* **A port that won't open:** another running NeonSidekick serves the Web UI there, another program uses it, or Windows reserves it (`netsh int ipv4 show excludedportrange protocol=tcp` lists the reserved ranges). The notice says which. To run two copies, give one profile another *Web UI › Port*.
+* **A port that won't open:** another running NeonSidekick serves the Web UI there, another program uses it, or Windows reserves it (`netsh int ipv4 show excludedportrange protocol=tcp` lists the reserved ranges). The notice says which. To run two copies, give one profile another *WebUI › Port*.
 * **Too fast:** taps, uploads, a bot check card's input, Ask the house, voice and pasted sign-ins are limited per address; past that the page says to slow down.
 * **Voice:** a page's audio goes only to and from a signed-in page, and is never saved.
 * **Files:** the video file playing and the files the model made serve only to a signed-in page, over Tailscale Funnel too. Made files come whole and never run as the page.
 
 ### The page's look
 
-* **The theme:** with *Web UI › Theme* on (the default), the pages take the profile's theme and follow a `/theme` at once; off, they keep their own look: black, like the app's windows with *Themed external windows* off.
+* **The theme:** with *WebUI › Theme* on (the default), the pages take the profile's theme and follow a `/theme` at once; off, they keep their own look: black, like the app's windows with *Themed external windows* off.
 * **Add to Home Screen** installs the page as an app that opens full screen on Chat. One added from Safari keeps its own cookies: paste the sign-in link (or its token) on its sign-in page.
 * **Reduced motion:** with the phone's reduce-motion on, the spinner and animations stand still. The controls carry labels for a screen reader.
 * **A new version** reloads the page once, its draft kept.

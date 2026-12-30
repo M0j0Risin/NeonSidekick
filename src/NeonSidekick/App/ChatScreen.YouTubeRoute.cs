@@ -29,7 +29,7 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// Where a play goes now, worked out once for the play, the spinner's words and the tools' descriptions, so they never disagree: the
     /// setting, with <c>webui-window</c> falling back to the video window while the Web UI isn't serving (or there is no web player) or, since
-    /// 2026-10-16, while <i>Web UI › Video</i> is off (there is no tab), and
+    /// 2026-10-16, while <i>WebUI › Video</i> is off (there is no tab), and
     /// <c>browser-window</c> to the default browser where the Browser window can't take it (none here, as on a Mac; no runtime; a bot check
     /// waiting in it). The note leads a play's answer when a fallback was taken. A play of the model's (<paramref name="forUser"/> false) leaves a
     /// Browser window the user took over in this reply alone too (2026-12-23, the drive plan's Item #5), and one that shows a page they took over

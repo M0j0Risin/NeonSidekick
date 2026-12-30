@@ -32,7 +32,7 @@ internal sealed partial class ChatScreen
     /// <remarks>
     /// Both panes are on the Web UI's page too since 2026-10-17 (the user's ask: a check met from the phone waited at the PC until they were
     /// home): the allow through <see cref="AllowBothAsync"/>, the wait as a <c>botcheck</c> card (<see cref="WaitBothAsync"/>) that shows the
-    /// window and drives it under <i>Web UI › Bot check</i> (<c>ChatScreen.BotCheckWeb.cs</c>).
+    /// window and drives it under <i>WebUI › Bot check</i> (<c>ChatScreen.BotCheckWeb.cs</c>).
     /// </remarks>
     private async Task<BotCheckResult?> SolveBotCheckAsync(BotCheckRequest request, CancellationToken turnToken)
     {

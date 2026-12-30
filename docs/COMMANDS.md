@@ -553,7 +553,7 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 * **Length:** `--turns 20` ends after twenty replies, `--minutes 30` after half an hour; a speaking bot finishes first. *Botchat max turns* sets a default, and `--resume` keeps the chat's limits.
 * **Joining in:** a typed line joins before the next reply; with *STT input* on, push-to-talk cuts in. Esc stops the voice, then the bot, then the chat; `/botchat --resume` carries on.
   * A line with a picture or a PDF waits for the model until the chat ends, and so do the lines you send after it.
-* **From the Web UI:** the chat shows on the page; its voices play there while *Web UI › Voice* and its 🔊 are on ([Voice](INTERFACE.md#voice)), at the PC with *Web UI › Voice* off. [⏭️](INTERFACE.md#what-the-page-shows) does what Esc does, Stop ends it and 👥 resumes it; the camera stays off ([Botchat camera](SETTINGS.md#botchat)).
+* **From the Web UI:** the chat shows on the page; its voices play there while *WebUI › Voice* and its 🔊 are on ([Voice](INTERFACE.md#voice)), at the PC with *WebUI › Voice* off. [⏭️](INTERFACE.md#what-the-page-shows) does what Esc does, Stop ends it and 👥 resumes it; the camera stays off ([Botchat camera](SETTINGS.md#botchat)).
 * **Saved** as its own session under *Session logging*, except in a [private conversation](INTERFACE.md#private-conversations).
 
 ### Claude Code from the chat
@@ -635,7 +635,7 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 * Both words work on a [Ralph loop](#ralph-loop) and a code audit too, and `/loop kill` on a `/plan gaps` review. They act at once, under a reply or in a wait, and while a loop is still starting or a Ralph loop runs a check or asks you something.
 * As a timer's prompt (`/timer 20m -- /loop end`) or a saved one they act at once too.
 * `/comfy imagine …` and `/read …` run with no model in between (`/loop infinite 5s /comfy imagine score_9, 1girl`); a [custom command](#custom-commands) sends its prompt each time (`/loop 3 /review src`). Nothing else can be looped.
-* From the Web UI's page (with *Web UI › Commands* on), its Stop ends a loop; `/read` can't be looped there.
+* From the Web UI's page (with *WebUI › Commands* on), its Stop ends a loop; `/read` can't be looped there.
 
 ### Custom commands
 
@@ -649,7 +649,7 @@ A custom command is a Markdown file holding a prompt you send often: `/review sr
 * **Placeholders:** `$ARGUMENTS` is all the words; `$0`, `$1`… (or `$ARGUMENTS[0]`…) one word each, a quoted group counting as one. A `\` right before a placeholder keeps it as written; with none, the words go on an `ARGUMENTS:` line.
   * `arguments: [subject, style]` makes `$subject` the first word and `$style` the second, empty when not typed; `""` skips one. An invalid or repeated name keeps its place, with a warning.
 * **Nothing runs:** a `!` shell line is sent as written, with a note; a command never runs a program or reads a file. Pasted pictures go with the message; under a reply, it waits for the end.
-* **Help and reach:** `/help` lists them on its **Custom** tab, `/help <name>` shows one's card. They run from the Web UI (with *Web UI › Commands* on) and headless too.
+* **Help and reach:** `/help` lists them on its **Custom** tab, `/help <name>` shows one's card. They run from the Web UI (with *WebUI › Commands* on) and headless too.
 
 An example, `write-poem.md`:
 

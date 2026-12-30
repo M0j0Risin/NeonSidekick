@@ -37,7 +37,7 @@ public partial class SettingsMenuTests
     [InlineData(SettingsField.LlmSamplingCards, "Sampling cards", "Common › Sampling cards")]
     [InlineData(SettingsField.LlmServers, "Saved servers", "Saved servers")]   // unique: bare everywhere
     [InlineData(SettingsField.KeepMessageHistory, "Message history", "Interface › Message history")]
-    [InlineData(SettingsField.WebUiReach, "Reach", "Web UI › Reach")]
+    [InlineData(SettingsField.WebUiReach, "Reach", "WebUI › Reach")]
     [InlineData(SettingsField.CodeAuditPasses, "Max passes", "Plans › Code audit › Max passes")]   // three Max passes on Plans: the section too
     [InlineData(SettingsField.PlanGapPasses, "Max passes", "Plans › Gap review › Max passes")]
     [InlineData(SettingsField.RalphLoopStopTone, "Stop tone", "Plans › Ralph loop › Stop tone")]

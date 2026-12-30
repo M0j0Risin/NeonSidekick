@@ -172,8 +172,8 @@ public sealed partial class WebUiPageTests
 
         await page.WaitAsync("document.getElementById('notabs') !== null", "the page that says none is on");
         string text = await page.TextAsync("document.getElementById('notabs').textContent");
-        Assert.Contains("Web UI › Chat", text, StringComparison.Ordinal);
-        Assert.Contains("/settings › Client › Web UI", text, StringComparison.Ordinal);
+        Assert.Contains("WebUI › Chat", text, StringComparison.Ordinal);
+        Assert.Contains("/settings › Client › WebUI", text, StringComparison.Ordinal);
 
         _backend.TabsOn = new WebTabs(false, false, true);
         _backend.PulseNow = new WebPulse(false, 0, null, "", "tag", false, false, true);

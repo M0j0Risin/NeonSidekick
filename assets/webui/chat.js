@@ -1217,7 +1217,7 @@ function applyState(s) {
 
 // ── The model and its reasoning level (2026-12-27, the user's ask) ────
 // The terminal's disc after the model's name, and the level's word, which a phone leaves out: the level in force on this model, the app's to say. A tap on
-// either opens its picker (/model, /reasoning) as a card, after a running reply, with nothing on the transcript or the draft's history; Web UI ›
+// either opens its picker (/model, /reasoning) as a card, after a running reply, with nothing on the transcript or the draft's history; WebUI ›
 // Commands off, they only show.
 const pickersOut = new Set();   // the posts under way, 'model' and 'reasoning'
 
@@ -1661,7 +1661,7 @@ function askCard(ask) {
 }
 
 // ── A bot check's card (2026-10-17): the PC's Browser window, live, driven from here ──────────
-// While a bot check runs in the PC's Browser window (Web UI › Bot check on), its card shows the window — a picture read about three
+// While a bot check runs in the PC's Browser window (WebUI › Bot check on), its card shows the window — a picture read about three
 // times a second, nothing sent while it is unchanged (the ETag) — and sends taps, holds, scrolls and typing into it, so a check met away
 // from home can be passed from the phone. The view outlives renderAsks' rebuilds: kept by its ask's id and moved into the new card, stopped
 // once its ask is gone. Its picture's box is exactly the picture (no letterbox), so a tap's place is a fraction of the window's view.
@@ -3862,7 +3862,7 @@ draft.addEventListener('keydown', ev => {
   }
 });
 // ── The dropdown (later on 2026-10-14) ─────────────────────────────────
-// What the app completes as the PC's line does: commands and their words (when Web UI › Commands is on) and the @ # $ % ^ * mentions. The text
+// What the app completes as the PC's line does: commands and their words (when WebUI › Commands is on) and the @ # $ % ^ * mentions. The text
 // goes up to the end of the word under the cursor; an answer for a text changed since is dropped by its seq.
 
 // A list answers for the text it was asked for (2026-12-26, the last-10 review's #39): typed into since, it is stale until its next answer, and Enter

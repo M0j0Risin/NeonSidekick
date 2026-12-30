@@ -90,7 +90,7 @@ public static partial class HelpSettings
         SettingsField.BotChatCamera => "Lets the bots see you: each bot's turn gets a fresh photo. Needs a model that reads images; off when the app knows the model can't, and for a chat started from the Web UI.",
         SettingsField.BotChatRecentContext => "Gives every bot the last 10 messages of this chat from when /botchat began, so the topic can build on them. Off, the bots know the topic alone.",
 
-        // /settings › Client › Web UI
+        // /settings › Client › WebUI
         SettingsField.WebUi => "Hosts the Web UI: a browser on your phone or another computer shows the chat live, sends messages and answers the app's questions. Only you control it, never the model. /webui shows the sign-in link.",
         SettingsField.WebUiPort => "The TCP port the Web UI listens on (1024–65535). Changing it signs browsers out; run tailscale serve again if you use it.",
         SettingsField.WebUiReach => "Who can reach the Web UI: local (this computer, and a proxy on it such as Tailscale Serve) or lan (your home network and tailnet). Browsers still need the sign-in link.",

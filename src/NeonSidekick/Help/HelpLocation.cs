@@ -119,7 +119,7 @@ internal static class HelpLocation
     public static string? OldName(SettingsField field) => s_oldNames.GetValueOrDefault(field);
 
     /// <summary>
-    /// Whether <paramref name="field"/>'s name is a plain word only its tab explains (2026-12-18): <i>Web UI › Video</i> is never the one answer to a bare
+    /// Whether <paramref name="field"/>'s name is a plain word only its tab explains (2026-12-18): <i>WebUI › Video</i> is never the one answer to a bare
     /// "video", which would hide the tools, the bars and the settings named for it (<i>TTS voice</i> for "voice"). "Web UI video" and its old name are.
     /// The Mentions rows are too (2026-12-28): their signs are let go in a search, so <i>% databases</i> would be the one answer to "databases".
     /// </summary>
@@ -133,7 +133,7 @@ internal static class HelpLocation
     /// <summary>
     /// The tab <paramref name="field"/>'s row was on before it moved or the tab was renamed, so a search by the old word still finds it: Self-hosted's five
     /// (2026-12-18); since 2026-12-28 (the user's picks) <c>/tools</c> › Core › Options' folds and diffs, the mentions that were on a tab their old name
-    /// doesn't say, and "Chat" for the rest of the Interface tab. Null for a row that stayed.
+    /// doesn't say, and "Chat" for the rest of the Interface tab; "Web UI" for the WebUI tab's (2026-12-29), a search going by whole words. Null for a row that stayed.
     /// </summary>
     public static string? OldTab(SettingsField field) => field switch
     {
@@ -142,6 +142,7 @@ internal static class HelpLocation
             or SettingsField.ToolsDollarMention or SettingsField.SkillHashMention => "Options",
         SettingsField.FileMentionFolderMode => "File",
         SettingsField.ComfyStarMention => "ComfyUI",
+        _ when SettingsMenu.TabFields[(int)SettingsTab.WebUi].Contains(field) => "Web UI",
         _ => SettingsMenu.TabFields[(int)SettingsTab.Interface].Contains(field) ? "Chat" : null,
     };
 

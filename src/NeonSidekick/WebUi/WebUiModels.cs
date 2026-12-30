@@ -316,8 +316,8 @@ public sealed record WebResult(bool Ok, string? Message = null, bool AsText = fa
 }
 
 /// <summary>
-/// The Web UI's tabs and whether each is on (later on 2026-10-15): <i>Web UI › Chat</i>, <i>Home</i>, <i>Shopping</i>, and
-/// (2026-10-16) the Video tab while <i>Web UI › Video</i> is on and there is a web player.
+/// The Web UI's tabs and whether each is on (later on 2026-10-15): <i>WebUI › Chat</i>, <i>Home</i>, <i>Shopping</i>, and
+/// (2026-10-16) the Video tab while <i>WebUI › Video</i> is on and there is a web player.
 /// </summary>
 public readonly record struct WebTabs(bool Chat, bool Home, bool Shopping, bool YouTube = false)
 {
@@ -453,7 +453,7 @@ public sealed record WebTextBack(string Text, IReadOnlyList<WebChip>? Chips = nu
 
 /// <summary>
 /// The Home tab (2026-10-15, the plan's Part D): Home Assistant's state (<c>live</c>, <c>connecting</c>, <c>retrying</c>, <c>unauthorized</c>,
-/// <c>off</c>) and its sentence, whether the tab may act (<i>Web UI › Home</i>), the home bar's items as tiles, the rooms (2026-10-16, the
+/// <c>off</c>) and its sentence, whether the tab may act (<i>WebUI › Home</i>), the home bar's items as tiles, the rooms (2026-10-16, the
 /// scenes' boxes until then), the cards, what the Chat badge reads (<see cref="Pulse"/>), and the tab's words.
 /// </summary>
 public sealed record WebHome(
@@ -653,7 +653,7 @@ public sealed record WebAskView(
 /// <see cref="Folder"/> (2026-12-26, the user's ask): the working directory in force as the PC's bars show it, <c>~</c> for the user's folder; the
 /// one path the page is sent. <see cref="Ghost"/> and <see cref="GhostCommands"/> (2026-12-26): the empty message box's text and the commands after
 /// it, the page showing as many as fit; empty with <i>Input ghost</i> off. <see cref="Reasoning"/> and <see cref="ReasoningMark"/> (2026-12-27, the
-/// user's ask): the level in force on the model and its disc (○ ◔ ◑ ◕ ●), the terminal's own; empty with no model. <see cref="Commands"/>: <i>Web UI ›
+/// user's ask): the level in force on the model and its disc (○ ◔ ◑ ◕ ●), the terminal's own; empty with no model. <see cref="Commands"/>: <i>WebUI ›
 /// Commands</i> is on, so a tap on the level or the model's name opens its picker.
 /// </summary>
 public sealed record WebState(

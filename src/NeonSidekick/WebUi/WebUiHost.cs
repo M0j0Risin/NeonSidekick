@@ -922,7 +922,7 @@ public sealed class WebUiHost : IWebUiHost
 
     /// <summary>
     /// A bot check card's picture (2026-10-17): the screen's answer for the ask and the width (clamped), its tag the ETag, an unchanged picture a
-    /// 304 with no body. 403 with <i>Web UI › Bot check</i> off, 404 for a check that is over, 503 when the window didn't draw in time.
+    /// 304 with no body. 403 with <i>WebUI › Bot check</i> off, 404 for a check that is over, 503 when the window didn't draw in time.
     /// </summary>
     private async Task BotCheckFrameAsync(HttpContext context)
     {
