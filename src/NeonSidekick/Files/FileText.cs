@@ -256,6 +256,14 @@ public static class FileText
 
     /// <summary><c>file_info</c>'s description's addition while the images folder is offered (2026-10-09). Pinned.</summary>
     public static string ImagesFolderInfoSentence(string root) => $"A full path in the user's images folder ({root}) works too.";
+
+    /// <summary>
+    /// A write to a name passed with its mention's sign or quotes still on, when the file without them is there (2026-12-30, the review's #15): it made a
+    /// second file beside the one the user meant. <paramref name="createWord"/>: <c>write_file</c>'s way to make it all the same; null for a tool with none.
+    /// </summary>
+    public static string MentionedForWrite(string path, string bare, string? createWord = null) =>
+        $"Error: nothing is at '{path}', but '{bare}' is there; pass path: {bare}" + (createWord is null ? "" : $", or {createWord} to make a new file really called '{path}'");
+
     public static string Missing(string path) => $"Error: nothing is at '{path}'";
     public static string IsDirectory(string path) => $"Error: '{path}' is a folder, not a file";
     public static string IsAFile(string path) => $"Error: '{path}' is a file, not a folder";

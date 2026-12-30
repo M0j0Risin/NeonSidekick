@@ -72,6 +72,26 @@ public partial class ChatScreenTests
         Assert.DoesNotContain(Convert.ToBase64String(FakeHeadlessBrowser.TinyPng), json);
     }
 
+    /// <summary>A picture named in the history as <c>@art/a.png</c> and gone since is gone (2026-12-30, the review's #2), never the <c>art/a.png</c> beside it.</summary>
+    [Fact]
+    public async Task PlanReferences_AnAtPictureThatIsGone_IsNotTheOneWithoutTheSign()
+    {
+        string other = Path.Combine(FilesRoot(), "art", "a.png");
+        Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+        File.WriteAllBytes(other, FakeHeadlessBrowser.TinyPng);
+        string? reload = null;
+        StepsWhenIdle(input =>
+        {
+            reload = _running!.PictureToReloadForTests("@art/a.png");
+            PushLine(input, "/exit");
+        });
+
+        await RunAsync();
+
+        Assert.NotEqual(other, reload);
+        Assert.False(File.Exists(reload));
+    }
+
     [Fact]
     public async Task PlanReferences_APictureInACameraOrScreenFolder_IsNeverReadAgain_AndIsMarked_WhileItsSettingIsOff()
     {

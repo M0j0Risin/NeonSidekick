@@ -110,7 +110,7 @@ To open a folded block or diff: click it, Ctrl+O, **⤡** or `/expand`.
 
 #### WebUI
 
-A browser front end for this profile, on this computer or (with *Reach* `lan` or Tailscale Serve) a phone: the chat (with voice), Home Assistant, the shopping list and Video. Each tab shows only while its *… controls* setting is on ([the Web UI](INTERFACE.md#web-ui)).
+A browser front end for this profile, on this computer or (with *Reach* `lan` or Tailscale Serve) a phone: the chat (with voice), Home Assistant, the shopping list and Video. Each tab shows only while its own setting below is on ([the Web UI](INTERFACE.md#web-ui)).
 
 | Setting | What it does | Default |
 |---|---|---|

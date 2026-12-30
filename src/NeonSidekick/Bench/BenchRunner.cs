@@ -79,7 +79,8 @@ public static class BenchRunner
     /// <paramref name="onDone"/> after. <paramref name="noResponseFormat"/>, the server that takes no JSON schema
     /// (<see cref="BenchText.NoResponseFormat"/>), skips the tests that need <c>response_format</c>; null runs them.
     /// <paramref name="answers"/> (2026-12-28, <c>/bench missing</c>) is asked after an error, which a lost connection reads as too: false means the server
-    /// is gone, so the run ends there and that error is no result. Fewer results than tests is how the caller knows.
+    /// is gone, so the run ends there and that error is no result. <paramref name="lost"/> (2026-12-30) is told the test's place in the list and that error;
+    /// <paramref name="from"/> is where in the list a caller that connected again goes on, the numbers still the whole list's.
     /// </summary>
     public static async Task<IReadOnlyList<BenchResult>> RunAsync(
         Assistant assistant,
@@ -90,14 +91,16 @@ public static class BenchRunner
         Action<int, int, BenchTest>? onStart,
         Action<BenchResult>? onDone,
         CancellationToken cancellationToken,
-        Func<CancellationToken, Task<bool>>? answers = null)
+        Func<CancellationToken, Task<bool>>? answers = null,
+        int from = 0,
+        Action<int, BenchResult>? lost = null)
     {
         ArgumentNullException.ThrowIfNull(assistant);
         ArgumentNullException.ThrowIfNull(tests);
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(time);
         var results = new List<BenchResult>(tests.Count);
-        for (int i = 0; i < tests.Count; i++)
+        for (int i = from; i < tests.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             onStart?.Invoke(i + 1, tests.Count, tests[i]);
@@ -105,6 +108,7 @@ public static class BenchRunner
             if (result.Verdict == BenchVerdict.Error && answers is not null && !await answers(cancellationToken).ConfigureAwait(false))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                lost?.Invoke(i, result);
                 break;
             }
 

@@ -139,7 +139,7 @@ They need no server unless the row says so.
 | `/print …`, `/pdf …` | [Print](TOOLS.md#printing) or [make a PDF](TOOLS.md#making-pdfs) of a file, a web page (`/pdf`) or the last reply; `/pdf merge\|extract\|delete\|rotate` [edit PDFs](TOOLS.md#editing-pdfs). *Print › Policy* doesn't apply. On a Mac, `/pdf` has only the `browser` engine. |
 | `/settings export [<path>]`, `/settings import [<zip>]` | [Moves settings](COMMANDS.md#moving-settings-to-another-computer) through a zip in Downloads; bare `import` lists the zips there. |
 | `/docx …` | [Makes a Word document](TOOLS.md#writing-office-files) of a Markdown or `.txt` file, or (with a server) of the last reply. |
-| `/bench …` | Runs the [benchmark tests](COMMANDS.md#benchmark-tests), a `[notice]` per test. A run needs a server; the listing doesn't. `/bench forget` deletes without asking. `/bench export [to=<path>]` writes the saved runs to an `.xlsx`; with none saved it's an error. `/bench missing` lists what it found, then runs it without asking; a model that doesn't load is an error (exit code 4) and the rest still run. |
+| `/bench …` | Runs the [benchmark tests](COMMANDS.md#benchmark-tests), a `[notice]` per test. A run needs a server; the listing doesn't. `/bench forget` deletes without asking. `/bench export [to=<path>]` writes the saved runs to an `.xlsx`; with none saved it's an error. `/bench missing` lists what it found, then runs it without asking; a model that doesn't load is an error (exit code 4) and the rest still run. Containers that ran before are [started again](COMMANDS.md#benchmark-tests) at its end, and after Ctrl+C. |
 | `/shell doctor\|check <line>\|env` | Prints the [shell reports](COMMANDS.md#shell-commands) as `[notice]` lines; `check` says a line that would ask is refused here. The other `/shell` forms are errors that name the variable to start with; `isolation folders`, `doctor --try`, `isolation network`, `isolation hosts` and `police project\|strings\|databases\|admin` need the interactive screen. A Mac's purge and `folders`, and every isolation form on a system without isolation, are `[notice]` lines saying so. |
 | `/commands`, `/commands new\|save <name> [--global]` | Prints your [custom commands](COMMANDS.md#custom-commands), or writes one and prints its path (no editor). `save` takes the last message you typed, never a custom command's. |
 | `/<name> [<words>]` | Sends a custom command's prompt after a `[notice]` naming its folder. The prompt is a message: a body starting `/plan` isn't run as `/plan`. |
@@ -164,7 +164,7 @@ They need no server unless the row says so.
 
 - Case doesn't matter. `/exit`, `/new`, `/clear` and `/splash` must be alone on the line: `/new please` goes to the model as text.
 - With no server, messages and the commands that need one get `Neon: [error] No LLM server. Set NEONSIDEKICK_LLM_URL and restart.`
-- Automatic compaction (*Model › Auto compact*) and the mid-reply guard (*Model › Compact mid-turn*) run headless too, as `[notice]` lines; a smaller window the server names is a `[notice]` too, held for the run ([LLM](SETTINGS.md#llm)).
+- Automatic compaction (*Model › Auto compact*) and the mid-reply guard (*Model › Compact mid-turn*) run headless too, as `[notice]` lines; a smaller window the server names is a `[notice]` too, held for the run ([Model](SETTINGS.md#model)).
 
 ### Plans, gap reviews, audits and Ralph loops
 

@@ -1400,7 +1400,10 @@ internal sealed partial class ChatScreen
         {
             if (embedded is not null || (changes & (SettingsChanges.Llm | SettingsChanges.Profile)) != 0)
             {
-                _deferred &= ~SettingsChanges.Llm;   // this pass connects by the settings as they stand: the owed connect would be a second one (2026-12-28)
+                // This pass connects by the settings as they stand: the owed connect would be a second one (2026-12-28). It goes along rather than being
+                // dropped (2026-12-30, the review's #17): a pick that connects nothing now leaves it to be made.
+                changes |= _deferred & SettingsChanges.Llm;
+                _deferred &= ~SettingsChanges.Llm;
             }
 
             await ApplyMenuChangesAsync(changes, embedded, cancellationToken, run).ConfigureAwait(false);

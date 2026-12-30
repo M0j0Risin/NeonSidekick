@@ -972,7 +972,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private string? PictureToReload(string path)
     {
-        string? full = System.IO.Path.IsPathFullyQualified(path) ? path : _files.Resolve(path, forWrite: false, out string resolved) == FileOutcome.Ok ? resolved : null;
+        string? full = System.IO.Path.IsPathFullyQualified(path) ? path : _files.ResolveAsWritten(path, out string resolved) == FileOutcome.Ok ? resolved : null;
         return full is null || IsCameraFolderPicture(full) || IsScreenFolderPicture(full) ? null : full;
     }
 

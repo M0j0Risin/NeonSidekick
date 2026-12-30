@@ -2950,7 +2950,7 @@ public sealed partial class SidekickApp
                     }
                 }
                 // Docker containers stop on exit (2026-10-02): off by default, the container keeps running.
-                foreach (string stopped in await StopDockerAtExitAsync(session, DockerExitBudget).ConfigureAwait(false))
+                foreach (string stopped in await StopDockerAtExitAsync(session, Docker.DockerServerHost.ExitBudget(EffectiveSettings)).ConfigureAwait(false))
                 {
                     notices.Add("[notice] " + DockerServerExitNotice(stopped));
                 }
@@ -3662,7 +3662,12 @@ public sealed partial class SidekickApp
             return;
         }
 
-        var runs = history.Runs();
+        if (!history.TryRuns(out var runs, out string? unread))
+        {
+            await HeadlessLineAsync("[error] " + Bench.BenchText.RunsUnread(unread)).ConfigureAwait(false);
+            return;
+        }
+
         var picked = runs.Count == 0 ? [] : Bench.BenchText.ForgetMatches(words, runs);
         if (picked.Count == 0)
         {
@@ -4318,10 +4323,6 @@ public sealed partial class SidekickApp
             new Docker.DockerSession(() => EffectiveSettings, _dockerClient, _time, _environment.System),
             (url, container, ct) => _probe.ProbeAsync(url, ApiKeys.For(EffectiveSettings, Docker.DockerEndpoint.BaseUrl(container)), ct),
             _time);
-
-    /// <summary>How long the exit waits for <c>Docker containers stop on exit</c>: the stop's own timeout and its grace, then it gives up.</summary>
-    private TimeSpan DockerExitBudget =>
-        TimeSpan.FromSeconds(Math.Clamp(EffectiveSettings.DockerServerStopTimeoutSeconds, 0, AppSettingsData.MaxDockerServerStopTimeoutSeconds)) + Docker.DockerServerHost.StopGrace;
 
     /// <summary>
     /// <c>Docker containers stop on exit</c> at the run's end (2026-10-02), under its own deadline rather than the app's token (which

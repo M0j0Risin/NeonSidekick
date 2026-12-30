@@ -191,7 +191,13 @@ internal sealed partial class ChatScreen
     {
         var status = new UsageStatusSink(UsageSink(reply), _info);
         var history = new BenchHistory(_settings.ProfileDirectory);
-        int count = history.Runs().Count;
+        if (!history.TryRuns(out var saved, out string? unread))
+        {
+            status.Error(BenchText.RunsUnread(unread));
+            return;
+        }
+
+        int count = saved.Count;
         if (count == 0)
         {
             status.Notice(BenchText.NoneSaved);
@@ -210,7 +216,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        var (line, failed) = BenchExport.Write(target, history.Runs(), _time);
+        var (line, failed) = history.TryRuns(out saved, out unread) ? BenchExport.Write(target, saved, _time) : (BenchText.RunsUnread(unread), true);
         if (failed)
         {
             status.Error(line);
@@ -353,7 +359,12 @@ internal sealed partial class ChatScreen
         }
 
         var history = new BenchHistory(_settings.ProfileDirectory);
-        var runs = history.Runs();
+        if (!history.TryRuns(out var runs, out string? unread))
+        {
+            status.Error(BenchText.RunsUnread(unread));
+            return;
+        }
+
         string question;
         Func<BenchRun, bool> match;
         if (target is null)
@@ -435,7 +446,12 @@ internal sealed partial class ChatScreen
         }
 
         var history = new BenchHistory(_settings.ProfileDirectory);
-        var runs = history.Runs();
+        if (!history.TryRuns(out var runs, out string? unread))
+        {
+            _transcript.Error(BenchText.RunsUnread(unread));
+            return;
+        }
+
         if (runs.Count == 0)
         {
             _transcript.Error(BenchText.NoneSaved);

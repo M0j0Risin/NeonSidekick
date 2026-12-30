@@ -138,23 +138,31 @@ internal sealed partial class LlmSession
     /// <summary>The question every level is asked when they are measured: short, with one right answer.</summary>
     private const string LevelQuestion = "What is 17 + 26? Answer with the number alone.";
 
+    /// <summary>The reply's cap (2026-12-30, the review's #3; 64 before): a model that thinks used all of it on words that begin alike at every level.</summary>
+    private const int LevelReplyCap = 1024;
+
     /// <summary>
-    /// The connected model's levels found by asking (2026-12-28, for <c>/bench missing</c> alone): one short question at each, at temperature 0 with a small
-    /// reply cap, over the session's client with options of its own (<see cref="BenchMissing.Measured"/> reads the answers). Kept for the run, so the
-    /// picker and the bars show them too; null when nothing could be told.
+    /// The connected model's levels found by asking (2026-12-28, for <c>/bench missing</c> alone): one short question at each, at temperature 0 with a
+    /// reply cap, over the session's client with options of its own (<see cref="BenchMissing.Measured"/> reads the answers). Kept for the run
+    /// (<see cref="UseLevels"/>), so the picker and the bars show them too.
+    /// <para>A 400 or 422 is a level refused. No status, a 408, a 429 or a server error says nothing of any level, and ends it (2026-12-30, the review's #18).
+    /// Any other 4xx isn't about the level either, unless every one of the five was a 4xx: then the server refuses to chat at all (#19).</para>
     /// </summary>
-    public async Task<ReasoningChoices?> MeasureReasoningAsync(CancellationToken cancellationToken)
+    public async Task<MeasuredReasoning> MeasureReasoningAsync(AppSettingsData effective, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(effective);
         if (_client is not { } client || Endpoint is not { } endpoint)
         {
-            return null;
+            return new MeasuredReasoning(null);
         }
 
-        var answers = new List<(long?, string)?>();
+        var answers = new List<(long?, string, bool)?>();
+        string? refusal = null;
+        bool another = false;
         foreach (string level in ReasoningLevel.Levels)
         {
             ReasoningLevel.TryParse(level, out var effort);
-            var options = new ChatOptions { Temperature = 0, MaxOutputTokens = 64, Reasoning = new ReasoningOptions { Effort = effort } };
+            var options = new ChatOptions { Temperature = 0, MaxOutputTokens = LevelReplyCap, Reasoning = new ReasoningOptions { Effort = effort } };
             try
             {
                 var updates = new List<ChatResponseUpdate>();
@@ -165,28 +173,111 @@ internal sealed partial class LlmSession
 
                 var contents = updates.SelectMany(u => u.Contents).ToList();
                 answers.Add((contents.OfType<UsageContent>().LastOrDefault()?.Details.InputTokenCount,
-                    string.Concat(contents.OfType<TextReasoningContent>().Select(c => c.Text)) + "\n" + string.Concat(contents.OfType<TextContent>().Select(c => c.Text))));
+                    string.Concat(contents.OfType<TextReasoningContent>().Select(c => c.Text)) + "\n" + string.Concat(contents.OfType<TextContent>().Select(c => c.Text)),
+                    updates.Any(u => u.FinishReason == ChatFinishReason.Length)));
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
-                if (Llm.Assistant.StatusOf(ex) is not (>= 400 and < 500))
+                int? status = Llm.Assistant.StatusOf(ex);
+                if (status is not (>= 400 and < 500) or 408 or 429)
                 {
                     DiagnosticLog.Debug(Category, "The reasoning levels weren't measured: " + Llm.Assistant.Explain(ex));
-                    return null;   // no answer says nothing of a level
+                    return new MeasuredReasoning(null);
                 }
 
+                refusal = Llm.Assistant.Explain(ex);
+                another |= status is not (400 or 422);
                 answers.Add(null);
             }
         }
 
-        if (BenchMissing.Measured(answers) is not { } found)
+        if (answers.TrueForAll(a => a is null))
+        {
+            DiagnosticLog.Info(Category, "The server refused the question at every reasoning level: " + refusal);
+            return new MeasuredReasoning(null, refusal);
+        }
+
+        if (another || BenchMissing.Measured(answers) is not { } found)
+        {
+            DiagnosticLog.Debug(Category, "The reasoning levels weren't measured: " + refusal);
+            return new MeasuredReasoning(null);
+        }
+
+        UseLevels(effective, endpoint, found);
+        DiagnosticLog.Info(Category, "Reasoning levels: " + found.Words + " (measured).");
+        return new MeasuredReasoning(found);
+    }
+
+    /// <summary>
+    /// Levels a <c>/bench missing</c> measured, or a saved run kept of an earlier one, taken for the run (2026-12-30, the review's #6): a store of their own,
+    /// since each connect asks the client again and "couldn't say" stood over them from the batch's second level on. The connected client and its sampling follow.
+    /// </summary>
+    public void UseLevels(AppSettingsData effective, LlmEndpoint endpoint, ReasoningChoices levels)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        ArgumentNullException.ThrowIfNull(endpoint);
+        ArgumentNullException.ThrowIfNull(levels);
+        _levelsMeasured[SeenKey(endpoint.BaseUrl, endpoint.ModelId)] = levels;
+        KeepLevels(endpoint, named: true, levels);
+        if (Endpoint == endpoint && _client is { } client)
+        {
+            Tell(client, levels);
+            ResolveSamplingAgain(effective);
+        }
+    }
+
+    /// <summary>The chosen containers that hold memory now (2026-12-30), as the engine lists them; none while Docker servers are off or the engine is down.</summary>
+    public async Task<IReadOnlyList<DockerContainer>> ActiveContainersAsync(AppSettingsData effective, CancellationToken cancellationToken) =>
+        DockerOffered(effective) ? [.. (await _docker!.ListAsync(effective, cancellationToken).ConfigureAwait(false)).Chosen.Where(DockerServerHost.Active)] : [];
+
+    /// <summary>
+    /// Which of <paramref name="containers"/> is the server <paramref name="effective"/>'s typed address names (2026-12-30): its port, on this computer.
+    /// Null for another address, a scan, a sentinel, and a container no longer offered.
+    /// </summary>
+    public static string? ContainerAt(AppSettingsData effective, IReadOnlyList<DockerContainer> containers)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        ArgumentNullException.ThrowIfNull(containers);
+        if (!TypedOnThisComputer(effective))
         {
             return null;
         }
 
-        KeepLevels(endpoint, named: true, found);
-        DiagnosticLog.Info(Category, "Reasoning levels: " + found.Words + " (measured).");
-        return found;
+        int port = LlmEndpoint.NormalizeBaseUrl(effective.LlmUrl).Port;
+        return containers.FirstOrDefault(c => DockerEndpoint.Offers(effective, c.Name) && DockerServerHost.HostPortsOf(c).Contains(port))?.Name;
+    }
+
+    /// <summary>
+    /// Whether a connect under <paramref name="effective"/> leaves the chosen containers that run beside it (2026-12-30): its own is a container and they
+    /// may run side by side, or <see cref="StopsBefore"/> stops none for it.
+    /// </summary>
+    public bool LeavesContainers(AppSettingsData effective)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        return DockerEndpoint.Chosen(effective) ? !effective.DockerServerOneAtATime : !effective.LlmOneLocalModel || KeepsDocker(effective);
+    }
+
+    /// <summary>
+    /// Marks which containers this run believes its own (2026-12-30, the review's #1): what a batch switches to would count as this run's, and
+    /// <c>Docker containers stop on exit</c> would stop one the user had started. The action given back puts the list as it was: of the containers that ran
+    /// before (its first argument) only those that were this run's already, once they run again (its second), and always the one the session uses now.
+    /// </summary>
+    public Action<IReadOnlyCollection<string>, IReadOnlyCollection<string>> MarkContainers()
+    {
+        var before = Runs;
+        string? inUse = _dockerInUse;
+        return (ranBefore, runAgain) =>
+        {
+            string? own = DockerEndpoint.ContainerOf(Endpoint?.BaseUrl);
+            lock (_dockerRunsLock)
+            {
+                var now = Runs;
+                var next = before.Where(b => b.Name != own && (runAgain.Contains(b.Name) || now.Any(r => r.Name == b.Name)))
+                    .Concat(now.Where(r => r.Name == own || (!ranBefore.Contains(r.Name) && !before.Any(b => b.Name == r.Name)))).ToArray();
+                Volatile.Write(ref _dockerRuns, next);
+                _dockerInUse = own is not null && next.Any(r => r.Name == own) ? own : next.Any(r => r.Name == inUse) ? inUse : null;
+            }
+        };
     }
 
     /// <summary>

@@ -71,6 +71,12 @@ public sealed class BenchRun
     /// </summary>
     public string? ContainerId { get; set; }
 
+    /// <summary>
+    /// <see cref="ContainerId"/>'s levels where another server made the run (2026-12-30, the review's #7): written over <see cref="Levels"/>, they became
+    /// that server's own. Null when the container made the run itself, and in a run noted before the field was.
+    /// </summary>
+    public List<string>? ContainerLevels { get; set; }
+
     /// <summary>True when ESC stopped the run: <see cref="Results"/> holds the tests that finished.</summary>
     public bool Cancelled { get; set; }
 

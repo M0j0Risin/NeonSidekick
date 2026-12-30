@@ -21,6 +21,9 @@ internal sealed partial class LlmSession
     /// <summary>What each self-run server said of a model this run (a Docker container by its URL alone, it runs one); null: asked, and it couldn't say.</summary>
     private readonly ConcurrentDictionary<string, ReasoningChoices?> _levelsSeen = new(StringComparer.Ordinal);
 
+    /// <summary>The levels <c>/bench missing</c> found by asking (<see cref="UseLevels"/>), for the run: asked last, after the client and LM Studio.</summary>
+    private readonly ConcurrentDictionary<string, ReasoningChoices> _levelsMeasured = new(StringComparer.Ordinal);
+
     /// <summary>The Docker id each container had at its last pick: made again under its name it can hold another model (2026-12-26, the review's #3).</summary>
     private readonly ConcurrentDictionary<string, string> _containersPicked = new(StringComparer.Ordinal);
 
@@ -66,6 +69,7 @@ internal sealed partial class LlmSession
         if (!_containersPicked.TryGetValue(seen, out string? picked) || picked != listed.Id)
         {
             _levelsSeen.TryRemove(seen, out _);
+            _levelsMeasured.TryRemove(seen, out _);
             _containersPicked[seen] = listed.Id;
         }
 
@@ -172,43 +176,60 @@ internal sealed partial class LlmSession
             return;
         }
 
-        if (await LearnOnAsync(client, endpoint, named, cancellationToken).ConfigureAwait(false) is not { } choices)
-        {
-            await LearnFromLmStudioAsync(endpoint, named, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        if (Endpoint != endpoint || Assistant is not { } assistant)
+        bool lmStudio = _detectedContextLength?.Source is ContextLengthProbe.LmStudioLoadedSource or ContextLengthProbe.LmStudioMaxSource;
+        if (await LearnAnywhereAsync(client, endpoint, KeyFor(endpoint), named, lmStudio, cancellationToken).ConfigureAwait(false) is not { } choices || Endpoint != endpoint)
         {
             return;
         }
 
         DiagnosticLog.Info(Category, "Reasoning levels: " + choices.Words + ".");
+        ResolveSamplingAgain(effective);
+    }
+
+    private void ResolveSamplingAgain(AppSettingsData effective)
+    {
+        if (Assistant is not { } assistant)
+        {
+            return;
+        }
+
         var next = ResolveSampling(effective);
         LogSamplingChange(assistant.Sampling, next);
         assistant.Sampling = next;
     }
 
     /// <summary>
-    /// LM Studio's own word on the connected model's levels (2026-12-28): its OpenAI side says nothing of them, so the pickers and the bars showed five
-    /// where it takes two. Over what <see cref="LearnOnAsync"/> kept, "couldn't say". Its options are asked for only where the owner or the window's own
-    /// source says the server is LM Studio.
+    /// The levels of <paramref name="client"/>'s model from the first that says: the client (<see cref="LearnOnAsync"/>), LM Studio's own API, what a
+    /// <c>/bench missing</c> found by asking. The client is told what it couldn't say (2026-12-30, the review's #6), so its requests, their sampling and a
+    /// saved run go by it. For the connect and for an advisor's, a bot's or a reflection's link alike. <paramref name="lmStudio"/>: the window came from there.
     /// </summary>
-    private async Task LearnFromLmStudioAsync(LlmEndpoint endpoint, bool named, CancellationToken cancellationToken)
+    private async Task<ReasoningChoices?> LearnAnywhereAsync(IChatClient client, LlmEndpoint endpoint, string key, bool named, bool lmStudio, CancellationToken cancellationToken)
     {
-        if (!string.Equals(endpoint.OwnedBy?.Trim(), LmStudio.Owner, StringComparison.OrdinalIgnoreCase)
-            && _detectedContextLength?.Source is not (ContextLengthProbe.LmStudioLoadedSource or ContextLengthProbe.LmStudioMaxSource))
+        if (await LearnOnAsync(client, endpoint, named, cancellationToken).ConfigureAwait(false) is { } own)
         {
-            return;
+            return own;
         }
 
-        var models = await LmStudio.ModelsAsync(endpoint.WireUrl, KeyFor(endpoint), cancellationToken).ConfigureAwait(false);
-        if (models?.FirstOrDefault(m => m.Is(endpoint.ModelId)) is { Levels: { } levels })
+        var levels = lmStudio || string.Equals(endpoint.OwnedBy?.Trim(), LmStudio.Owner, StringComparison.OrdinalIgnoreCase)
+            ? await LearnFromLmStudioAsync(endpoint, key, cancellationToken).ConfigureAwait(false) : null;
+        if (levels is null && !_levelsMeasured.TryGetValue(SeenKey(endpoint.BaseUrl, endpoint.ModelId), out levels))
         {
-            KeepLevels(endpoint, named, levels);
-            DiagnosticLog.Info(Category, "Reasoning levels: " + levels.Words + " (LM Studio).");
+            return null;
         }
+
+        KeepLevels(endpoint, named, levels);
+        Tell(client, levels);
+        return levels;
     }
+
+    private static void Tell(IChatClient client, ReasoningChoices levels) => (client.GetService(typeof(IReasoningClient)) as IReasoningClient)?.TellReasoning(levels);
+
+    /// <summary>
+    /// LM Studio's own word on the model's levels (2026-12-28): its OpenAI side says nothing of them, so the pickers and the bars showed five where it takes
+    /// two. Asked only where the owner or the window's own source says the server is LM Studio.
+    /// </summary>
+    private async Task<ReasoningChoices?> LearnFromLmStudioAsync(LlmEndpoint endpoint, string key, CancellationToken cancellationToken) =>
+        (await LmStudio.ModelsAsync(endpoint.WireUrl, key, cancellationToken).ConfigureAwait(false))?.FirstOrDefault(m => m.Is(endpoint.ModelId))?.Levels;
 
     // What a self-run server's model takes, for the run; for no name too when the settings name none.
     private void KeepLevels(LlmEndpoint endpoint, bool named, ReasoningChoices levels)

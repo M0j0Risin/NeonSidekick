@@ -168,7 +168,7 @@ public static class DockerServerText
     /// runs containers in a Linux VM with no GPU passed through (its <c>/info</c> lists only the runc runtimes, no devices), and the
     /// vLLM and SGLang images are CUDA builds, arm64's too. The embedded model is a Mac's local server, on Metal. Pinned.
     /// </summary>
-    public const string UnavailableOnMac = "Docker servers need Windows: Docker Desktop on a Mac passes no GPU to containers, so vLLM and SGLang cannot run there; the embedded model runs on Metal instead.";
+    public const string UnavailableOnMac = "Docker servers don't run on a Mac: Docker Desktop passes no GPU to containers, so vLLM and SGLang cannot run there; the embedded model runs on Metal instead.";
 
     /// <summary>The refusal of a Docker server on this system: <see cref="UnavailableOnMac"/> on a Mac, else <see cref="Unavailable"/>.</summary>
     public static string UnavailableHere => OperatingSystem.IsMacOS() ? UnavailableOnMac : Unavailable;

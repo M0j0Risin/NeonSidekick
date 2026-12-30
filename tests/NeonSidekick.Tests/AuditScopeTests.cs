@@ -488,6 +488,22 @@ public sealed class AuditScopeTests : IDisposable
         Assert.Equal(["x.cs"], removed.Deleted);
     }
 
+    /// <summary>A deleted <c>@types/x.cs</c> beside a <c>types/x.cs</c> is gone, never the other file (2026-12-30, the review's #2), in either order of the cut.</summary>
+    [Fact]
+    public void AnAtFileGoneSince_IsGone_NotTheFileWithoutTheSign()
+    {
+        GitAccessTests.Init(_box.Root);
+        GitAccessTests.CommitFile(_box.Root, "types/x.cs", "plain", "first");
+        GitAccessTests.CommitFile(_box.Root, "a.cs", "a", "second");
+        GitAccessTests.CommitFile(_box.Root, "@types/x.cs", "signed", "third");
+        File.Delete(_box.Full("@types/x.cs"));
+
+        var commits = ResolveCommits("HEAD~2..HEAD").Scope!;
+        Assert.Equal(["a.cs"], commits.Files);
+        Assert.Equal(1, commits.GoneSince);
+        Assert.Equal(["a.cs", "types/x.cs"], Resolve(AuditScopeKind.Tree).Scope!.Files);   // the index still lists it
+    }
+
     [Fact]
     public void Commit_FilesChangedSince_AndGoneSince_AreNamed()
     {

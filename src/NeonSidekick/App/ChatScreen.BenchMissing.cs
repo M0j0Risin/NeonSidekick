@@ -25,9 +25,15 @@ internal sealed partial class ChatScreen
     private async Task HandleBenchMissingAsync(CancellationToken cancellationToken)
     {
         var history = new BenchHistory(_settings.ProfileDirectory);
+        if (!history.TryRuns(out var saved, out string? unread))
+        {
+            _transcript.Error(BenchText.RunsUnread(unread));   // read as none, it would offer every level again
+            return;
+        }
+
         BenchMissingList? found = null;
         bool stopped = await WaitUnderWatchAsync(
-            async token => found = await _transcript.WithSpinnerAsync(BenchText.MissingLooking, () => _session.FindBenchMissingAsync(_effective(), history.Runs(), token)).ConfigureAwait(false),
+            async token => found = await _transcript.WithSpinnerAsync(BenchText.MissingLooking, () => _session.FindBenchMissingAsync(_effective(), saved, token)).ConfigureAwait(false),
             KeySource.IsTurnCancel, cancellationToken).ConfigureAwait(false);
         if (stopped || found is not { } list)
         {
@@ -94,8 +100,23 @@ internal sealed partial class ChatScreen
                     WriteBenchBatchEnd(batch);
                 }
 
-                await EndTurnAsync(closePane: batchCts.IsCancellationRequested, cancellationToken, run: true,
-                    before: () => OweOwnModelAsync(batch, killed: killScope.Notice is not null, cancellationToken)).ConfigureAwait(false);
+                bool killed = killScope.Notice is not null;
+                try
+                {
+                    await EndTurnAsync(closePane: batchCts.IsCancellationRequested, cancellationToken, run: true,
+                        before: () => OweOwnModelAsync(batch, killed, cancellationToken)).ConfigureAwait(false);
+                    if (!batch.Exited && !cancellationToken.IsCancellationRequested)
+                    {
+                        await batch.StartAgainAsync(_effective(), exiting: false, killed, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+                finally
+                {
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        await batch.ExitAsync(_effective(), phase: null).ConfigureAwait(false);   // the app closes: EndTurnAsync did none of it (2026-12-30)
+                    }
+                }
             }
         }
         finally
@@ -107,16 +128,22 @@ internal sealed partial class ChatScreen
         DrainDiagnostics();
     }
 
-    // The profile's own model, owed as a switch under a reply is, so a server changed in a pane meanwhile wins. Nothing before an /exit, and nothing after
-    // the kill switch when it is an embedded one: loaded again, it would be reported unloaded.
+    // The profile's own model, owed as a switch under a reply is, so a server changed in a pane meanwhile wins. Nothing before an /exit, but the batch's own
+    // let go (2026-12-30), and nothing after the kill switch when it is an embedded one: loaded again, it would be reported unloaded.
     private async Task OweOwnModelAsync(BenchBatch batch, bool killed, CancellationToken cancellationToken)
     {
-        if (_pendingLines.Any(line => line.CommandText is { } text && ParseLine(text).Command == SlashCommand.Exit))
+        var saved = _effective();
+        if (ExitComesNext())
         {
+            await _transcript.WithSpinnerAsync(BenchText.MissingEnding, async setLabel =>
+            {
+                await batch.ExitAsync(saved, setLabel).ConfigureAwait(false);
+                return true;
+            }).ConfigureAwait(false);
+            ReportLeftoverDocker();
             return;
         }
 
-        var saved = _effective();
         bool gone = killed && EmbeddedEndpoint.Chosen(saved);
         await _transcript.WithSpinnerAsync(ConnectingLabel, async setLabel =>
         {
@@ -126,8 +153,33 @@ internal sealed partial class ChatScreen
         ReportLeftoverDocker();
         if (!gone)
         {
+            if (batch.HasOwn(saved))
+            {
+                // A container at the profile's typed address, whose model loads for minutes: Ctrl+C ends the wait, as it ends a connect's (2026-12-30).
+                await ConnectUnderWatchAsync(NoticeGlyphs.Llm, token => _transcript.WithSpinnerAsync(ConnectingLabel, async setLabel =>
+                {
+                    await batch.StartOwnAsync(saved, setLabel, token).ConfigureAwait(false);
+                    return true;
+                }), cancellationToken).ConfigureAwait(false);
+            }
+
             _deferred |= SettingsChanges.Llm;
         }
+    }
+
+    // Whether an /exit waits with no message for the model before it (2026-12-30: one queued ahead of it went to whatever the batch had loaded last).
+    private bool ExitComesNext()
+    {
+        foreach (var line in _pendingLines)
+        {
+            var command = line.CommandText is { } text ? ParseLine(text).Command : SlashCommand.None;
+            if (command is SlashCommand.Exit or SlashCommand.None)
+            {
+                return command == SlashCommand.Exit;
+            }
+        }
+
+        return false;
     }
 
     private void WriteBenchBatchEnd(BenchBatch batch)

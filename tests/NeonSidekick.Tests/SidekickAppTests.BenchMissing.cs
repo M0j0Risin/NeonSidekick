@@ -42,4 +42,64 @@ public partial class SidekickAppTests
         output = await Headless("/bench missing\n", chat: Chat, embeddedLlm: () => embedded, exitCode: SidekickApp.HeadlessFailedExitCode);
         Assert.Contains("[error] gemma-4-e2b didn't load", output);
     }
+
+    /// <summary>
+    /// Containers that ran before a headless batch (2026-12-30, the review's #1, #10, #25): started again after it, and after a Ctrl+C under it too, whose
+    /// own model goes.
+    /// </summary>
+    [WindowsTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Headless_BenchMissing_ContainersThatRanBefore_ComeBack_AfterCtrlCToo(bool ctrlC)
+    {
+        ServerOn1234("llama");
+        _http.Map("http://127.0.0.1:59999/props", HttpStatusCode.OK, "{\"default_generation_settings\":{\"n_ctx\":32768}}");
+        var embedded = new FakeEmbeddedLlm().Installed("gemma-4-e2b");
+        var docker = new FakeDockerServers { List = new Docker.DockerServerList([ChatScreenTests.RunningBox("sglang_a", 30000), ChatScreenTests.RunningBox("vllm_b", 8000)], [], null) };
+        _settings.Update(d =>
+        {
+            (d.EmbeddedLlmServer, d.LlmOneLocalModel, d.LlmUrl, d.LlmModel, d.LlmServers) = (true, false, "http://127.0.0.1:1234/v1", "llama", []);
+            (d.DockerServers, d.DockerServerContainers) = (true, ["sglang_a", "vllm_b"]);
+        });
+        using var cts = new CancellationTokenSource();
+        var client = new EndlessChatClient
+        {
+            Before = (_, _) =>
+            {
+                if (ctrlC && embedded.Running is not null)
+                {
+                    cts.Cancel();
+                }
+
+                return Task.CompletedTask;
+            },
+        };
+        var stdout = new StringWriter();
+        var app = App(stdin: new StringReader("/bench missing\n"), stdout: stdout, chat: (_, _) => { client.ReasoningChoices = null; return client; }, embeddedLlm: () => embedded, dockerServers: () => docker);
+
+        await app.RunAsync(SidekickOptions.None with { Headless = true }, cts.Token);
+
+        Assert.NotEmpty(embedded.Starts);
+        Assert.Null(embedded.Running);
+        Assert.Equal((true, true), (docker.IsRunning("sglang_a"), docker.IsRunning("vllm_b")));
+        Assert.Contains("[notice] Started again", stdout.ToString());
+    }
+
+    /// <summary>The saved runs' file held by another program (2026-12-30, the review's #12): an error, for the batch, an export and a forget alike.</summary>
+    [WindowsFact]
+    public async Task Headless_Bench_AHeldFile_IsAnError_NeverNoneSaved()
+    {
+        ServerOn1234("llama");
+        var history = new BenchHistory(_settings.ProfileDirectory);
+        history.Append(BenchMissingTests.Full("llama", "low"));
+        string output;
+        using (new FileStream(history.FilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            output = await Headless("/bench missing\n/bench export\n/bench forget all\n", exitCode: SidekickApp.HeadlessFailedExitCode);
+        }
+
+        Assert.Equal(3, output.Split("[error] Couldn't read the saved bench runs: ").Length - 1);
+        Assert.DoesNotContain(BenchText.NoneSaved, output);
+        Assert.Single(history.Runs());
+    }
 }

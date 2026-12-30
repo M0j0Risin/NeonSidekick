@@ -162,8 +162,27 @@ public sealed partial class WebUiHostTests : IAsyncLifetime
         Assert.Equal("ok", await health.Content.ReadAsStringAsync());
         Assert.Equal("web-ui", Assert.Single(health.Headers.GetValues("X-NeonSidekick")));
         Assert.False(signin.Headers.Contains(WebUiHost.HealthHeader));
-        Assert.True(await WebUiPortCheck.AnswersAsync("http://127.0.0.1:" + _host.Port.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/"));   // what /webui browser asks (2026-12-28)
-        Assert.False(await WebUiPortCheck.AnswersAsync("https://127.0.0.1:" + _host.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)));   // no certificate, no answer
+        Assert.True(await WebUiPortCheck.AnswersAsync("http://127.0.0.1:" + _host.Port.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/", _host.RunId));   // what /webui browser asks (2026-12-28)
+        Assert.False(await WebUiPortCheck.AnswersAsync("https://127.0.0.1:" + _host.Port.ToString(System.Globalization.CultureInfo.InvariantCulture), _host.RunId));   // no certificate, no answer
+    }
+
+    /// <summary>
+    /// The address answers as this very server or not at all (2026-12-30, the review's #8): another copy of the app at a typed HTTPS address passed for this
+    /// one, and the sign-in link went to it. An older copy names no server, so it doesn't pass either.
+    /// </summary>
+    [Fact]
+    public async Task AnotherCopysServer_IsNotThisOnes()
+    {
+        string at = "http://127.0.0.1:" + _host.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        await using var other = new WebUiHost(_backend, Path.GetTempPath(), allowRemote: address => _allow(address));
+
+        Assert.False(await WebUiPortCheck.AnswersAsync(at, other.RunId));
+        Assert.False(await WebUiPortCheck.AnswersAsync(at, ""));
+        Assert.True(await WebUiPortCheck.AnswersAsync(at, _host.RunId));
+        Assert.True(await WebUiPortCheck.AnotherCopyAsync(_host.Port));   // a taken port is still any copy's
+        using var health = await _client.SendAsync(Get("/health", signedIn: false));
+        Assert.Matches("^[0-9A-F]{32}$", Assert.Single(health.Headers.GetValues(WebUiHost.RunHeader)));
+        Assert.NotEqual(_host.RunId, other.RunId);
     }
 
     [Fact]

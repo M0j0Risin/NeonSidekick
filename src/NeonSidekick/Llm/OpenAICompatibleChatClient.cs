@@ -479,8 +479,8 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient, IReasoning
 
     /// <summary>
     /// The levels as known now (2026-12-25): a hosted provider's by its model's facts, a refused <c>none</c> counted; else the template's once
-    /// something asked for them (<see cref="LearnReasoningAsync"/>, or a turn). Null while they aren't known, and always for LM Studio, Ollama and
-    /// servers the app doesn't recognize.
+    /// something asked for them (<see cref="LearnReasoningAsync"/>, or a turn), else what it was told (<see cref="TellReasoning"/>). Null while they aren't
+    /// known: LM Studio, Ollama and servers the app doesn't recognize say nothing here themselves.
     /// </summary>
     public ReasoningChoices? ReasoningChoices
     {
@@ -491,9 +491,14 @@ public sealed partial class OpenAICompatibleChatClient : IChatClient, IReasoning
                 return Llm.ReasoningChoices.OfOpenRouter(Endpoint.HostedFacts, _hosted.NoneRefused);
             }
 
-            return Volatile.Read(ref _efforts) is { IsCompletedSuccessfully: true, Result: { } efforts } ? efforts.Choices() : null;
+            return Volatile.Read(ref _efforts) is { IsCompletedSuccessfully: true, Result: { } efforts } && efforts.Choices() is { } own ? own : Volatile.Read(ref _toldReasoning);
         }
     }
+
+    private ReasoningChoices? _toldReasoning;
+
+    /// <inheritdoc/>
+    public void TellReasoning(ReasoningChoices choices) => Volatile.Write(ref _toldReasoning, choices);   // a hosted one never reads it
 
     /// <summary>Whether the server's word on them was kept, or there is nothing to ask; not after a timeout or its own failure, asked again later.</summary>
     public bool ReasoningFinal => _hosted is not null || !OwnTokenizer || Volatile.Read(ref _efforts) is { IsCompletedSuccessfully: true };

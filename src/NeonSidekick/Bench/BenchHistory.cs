@@ -1,14 +1,17 @@
 using System.Text.Json;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.Bench;
 
 /// <summary>
 /// The profile's saved <c>/bench</c> runs (2026-09-28, the user's call: kept, so runs compare across models), in
 /// <see cref="FileName"/> beside <c>memory.json</c>: the last <see cref="MaxRuns"/>, oldest first. Read on each use — the
-/// file is small and read only when <c>/bench</c> is typed. Missing is empty; unreadable is empty with a warning, and the
+/// file is small and read only when <c>/bench</c> is typed. Missing is empty; damaged is empty with a warning, and the
 /// next run's save writes over it. A save that fails is logged and reported false, never thrown: the run's results are on
 /// the screen whatever happens to the file.
+/// <para>A file another program holds is neither (2026-12-30, the review's #12 and #22): read as empty, one held for a moment lost every saved run to the
+/// next save. A save or a delete tries the read and the replace again for about 2 seconds (<see cref="Tries"/>), and writes nothing when the read stays refused.</para>
 /// </summary>
 public sealed class BenchHistory
 {
@@ -22,24 +25,76 @@ public sealed class BenchHistory
 
     private const string Category = BenchText.LogCategory;
 
-    private readonly object _gate = new();
+    /// <summary>How often a refused read or replace is tried, <see cref="Pause"/> apart: a scanner or a backup lets go within a second or two.</summary>
+    internal const int Tries = 10;
+
+    internal static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(200);
+
+    private readonly Lock _gate = new();
     private readonly string _filePath;
+    private readonly Action _wait;
 
     /// <param name="directory">The profile's directory; the file is <see cref="FileName"/> under it.</param>
     public BenchHistory(string directory)
+        : this(directory, null)
+    {
+    }
+
+    /// <param name="directory">The profile's directory.</param>
+    /// <param name="wait">The wait before a refused file is tried again; <see cref="Pause"/> unless a test brings its own.</param>
+    internal BenchHistory(string directory, Action? wait)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
         _filePath = NeonSidekick.Settings.Profiles.ConfigPath(Path.GetFullPath(directory), FileName);   // <profile>\configs since 2026-10-16
+        _wait = wait ?? (() => Thread.Sleep(Pause));
     }
 
     public string FilePath => _filePath;
 
-    /// <summary>The saved runs, oldest first.</summary>
+    /// <summary>The saved runs, oldest first, for what only prints them: a refused read is none, with a warning. <see cref="TryRuns"/> where it matters.</summary>
     public IReadOnlyList<BenchRun> Runs()
     {
-        lock (_gate)
+        try
         {
-            return Load();
+            return ReadOnce();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Warn(Category, $"Could not read {FileName}: {ex.Message}", ex);
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// The saved runs, oldest first, a held file tried again (<see cref="Tries"/>); false with the reason when it stays refused (2026-12-30, the review's
+    /// #12), so <c>/bench missing</c> never takes every level for missing, nor an export or a delete the runs for none.
+    /// </summary>
+    public bool TryRuns(out IReadOnlyList<BenchRun> runs, out string? error)
+    {
+        try
+        {
+            (runs, error) = (Load(), null);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Warn(Category, $"Could not read {FileName}: {ex.Message}", ex);
+            (runs, error) = ([], ex.Message);
+            return false;
+        }
+    }
+
+    /// <summary>The saved runs read once, for a reader that comes back at every keystroke; a refused read throws (<see cref="IOException"/>, <see cref="UnauthorizedAccessException"/>).</summary>
+    internal IReadOnlyList<BenchRun> ReadOnce()
+    {
+        try
+        {
+            using var reader = new StreamReader(ContendedFile.Open(_filePath));
+            return Parse(reader.ReadToEnd());
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return [];
         }
     }
 
@@ -118,7 +173,11 @@ public sealed class BenchHistory
         ArgumentNullException.ThrowIfNull(run);
         lock (_gate)
         {
-            var runs = Load();
+            if (LoadToWrite(out _) is not { } runs)
+            {
+                return false;
+            }
+
             runs.Add(run);
             if (runs.Count > MaxRuns)
             {
@@ -132,7 +191,8 @@ public sealed class BenchHistory
     /// <summary>
     /// Notes on a full run of <paramref name="model"/> that the container <paramref name="containerId"/> serves it, with its <paramref name="levels"/>
     /// (2026-12-28, <c>/bench missing</c>): a container started only to find nothing missing isn't started for that again. The newest full run that names no
-    /// container, else one of several that name another, so no container's last note goes. Nothing when a run names it already.
+    /// container, else one of several that name another, so no container's last note goes. Nothing when a run names it already. The run's own levels stay
+    /// (2026-12-30, the review's #7).
     /// </summary>
     public void NoteContainer(string model, string containerId, IReadOnlyList<string>? levels)
     {
@@ -140,9 +200,13 @@ public sealed class BenchHistory
         ArgumentException.ThrowIfNullOrWhiteSpace(containerId);
         lock (_gate)
         {
-            var runs = Load();
+            if (LoadToWrite(out _) is not { } runs)
+            {
+                return;
+            }
+
             var full = runs.Where(r => r.Model.Equals(model, StringComparison.OrdinalIgnoreCase) && BenchMissing.IsFull(r)).Reverse().ToList();
-            if (full.Any(r => r.ContainerId == containerId && r.Levels is not null))
+            if (full.Any(r => r.ContainerId == containerId && (r.ContainerLevels ?? r.Levels) is not null))
             {
                 return;
             }
@@ -155,7 +219,7 @@ public sealed class BenchHistory
             }
 
             noted.ContainerId = containerId;
-            noted.Levels = levels?.ToList() ?? noted.Levels;
+            noted.ContainerLevels = levels?.ToList();
             _ = Write(runs, out _);
         }
     }
@@ -166,10 +230,10 @@ public sealed class BenchHistory
     /// <summary>
     /// Deletes the saved runs <paramref name="match"/> picks (2026-11-28, Item #8 of the /usage cleanup, the user's ask: one run, a grid row,
     /// all), the rest kept in order, through <see cref="Append"/>'s atomic write: the count removed, or null (logged, <paramref name="error"/>
-    /// the reason) when the file could not be written, the file as it was.
+    /// the reason) when the file could not be read or written, the file as it was.
     /// </summary>
     /// <remarks>
-    /// It writes only when something matched (review 3, pass 6): <see cref="Load"/> reads an unreadable file as no runs, so a remove that
+    /// It writes only when something matched (review 3, pass 6): <see cref="Load"/> reads a damaged file as no runs, so a remove that
     /// always wrote back would replace a damaged file with an empty one. With nothing matched the count is 0 and the file is untouched.
     /// </remarks>
     public int? Remove(Func<BenchRun, bool> match, out string? error)
@@ -178,7 +242,11 @@ public sealed class BenchHistory
         error = null;
         lock (_gate)
         {
-            var runs = Load();
+            if (LoadToWrite(out error) is not { } runs)
+            {
+                return null;
+            }
+
             int removed = runs.RemoveAll(r => match(r));
             if (removed == 0)
             {
@@ -201,8 +269,18 @@ public sealed class BenchHistory
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
             File.WriteAllText(tempPath, JsonSerializer.Serialize(new BenchHistoryFile { Runs = runs }, BenchJsonContext.Default.BenchHistoryFile));
-            File.Move(tempPath, _filePath, overwrite: true);
-            return true;
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    File.Move(tempPath, _filePath, overwrite: true);
+                    return true;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < Tries)
+                {
+                    _wait();   // held against the replace; the last refusal is the outer catch's
+                }
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -213,22 +291,56 @@ public sealed class BenchHistory
         }
     }
 
-    /// <summary>The file's runs; missing or unreadable is empty. Caller holds the lock.</summary>
+    /// <summary>The file's runs before a write over them; null (logged, the reason out) when it can't be read, and then nothing is written. Caller holds the lock.</summary>
+    private List<BenchRun>? LoadToWrite(out string? error)
+    {
+        try
+        {
+            error = null;
+            return Load();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Error(Category, $"Could not read {FileName}, so nothing was written: {ex.Message}", ex);
+            error = ex.Message;
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The file's runs; missing or damaged is empty, one that stays refused throws. The wait is around <see cref="ContendedFile.ReadText"/> and not its own
+    /// <c>pause</c>, which runs once for a missing file too: every first run would sit through it.
+    /// </summary>
     private List<BenchRun> Load()
     {
-        if (!File.Exists(_filePath))
+        for (int attempt = 1; ; attempt++)
         {
-            return new List<BenchRun>();
+            try
+            {
+                return Parse(ContendedFile.ReadText(_filePath, _gate));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < Tries)
+            {
+                _wait();
+            }
+        }
+    }
+
+    private static List<BenchRun> Parse(string? text)
+    {
+        if (text is null)
+        {
+            return [];
         }
 
         try
         {
-            return JsonSerializer.Deserialize(File.ReadAllText(_filePath), BenchJsonContext.Default.BenchHistoryFile)?.Runs ?? new List<BenchRun>();
+            return JsonSerializer.Deserialize(text, BenchJsonContext.Default.BenchHistoryFile)?.Runs ?? [];
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException ex)
         {
             DiagnosticLog.Warn(Category, $"Could not read {FileName}; starting with no saved test runs: {ex.Message}", ex);
-            return new List<BenchRun>();
+            return [];
         }
     }
 }

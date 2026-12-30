@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.AI;
 using NeonSidekick.App;
 using NeonSidekick.Bench;
 using NeonSidekick.Docker;
@@ -29,9 +30,9 @@ public sealed class BenchMissingTests : IDisposable
 
     public BenchMissingTests()
     {
-        _history = new BenchHistory(_dir);
+        _history = new BenchHistory(_dir, () => { });
         _session = new LlmSession(new LlmEndpointProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)), new ContextLengthProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)),
-            (endpoint, _) => { _endpoints.Add(endpoint); return _chat; }, _time, embedded: _embedded, dockerServers: _docker);
+            (endpoint, _) => { _endpoints.Add(endpoint); _chat.ReasoningChoices = null; return _chat; }, _time, embedded: _embedded, dockerServers: _docker);
         _http.Map("http://127.0.0.1:59999/props", HttpStatusCode.OK, "{\"default_generation_settings\":{\"n_ctx\":32768}}");
     }
 
@@ -68,6 +69,40 @@ public sealed class BenchMissingTests : IDisposable
         var short1 = Full("a", "low");
         short1.Results.RemoveAt(3);
         Assert.False(BenchMissing.IsFull(short1));
+        // Errors and skips with nothing graded (2026-12-30, the review's #11): the server refused every test it was asked.
+        var refused = Full("a", "low", verdict: BenchVerdict.Error);
+        refused.Results[4].Verdict = BenchVerdict.Skipped;
+        Assert.False(BenchMissing.IsFull(refused));
+        refused.Results[0].Verdict = BenchVerdict.Fail;
+        Assert.True(BenchMissing.IsFull(refused));
+    }
+
+    /// <summary>A container noted on a saved server's run keeps its levels apart (2026-12-30, the review's #7): that server's own were written over.</summary>
+    [Fact]
+    public void NoteContainer_LeavesTheRunsOwnLevels()
+    {
+        var own = Full("qwen", "low");
+        own.Levels = [.. LowMedium.ByLevel];
+        _history.Append(own);
+
+        _history.NoteContainer("qwen", "box", ReasoningChoices.OnOff.ByLevel);
+
+        var runs = _history.Runs();
+        Assert.Equal(LowMedium.Words, BenchMissing.SavedLevels(runs, ["qwen"], new Uri(Lms + "v1"))!.Words);
+        Assert.Equal(ReasoningChoices.OnOff.Words, BenchMissing.OfContainer(runs, "box")!.Value.Levels.Words);
+    }
+
+    /// <summary>A run noted before the levels were kept apart holds the container's: it speaks for the server only when no other run does.</summary>
+    [Fact]
+    public void SavedLevels_ARunNotedTheOldWay_IsTheLastWord()
+    {
+        var right = Full("qwen", "low");
+        right.Levels = [.. LowMedium.ByLevel];
+        var noted = Full("qwen", "none");
+        (noted.ContainerId, noted.Levels) = ("box", [.. ReasoningChoices.OnOff.ByLevel]);
+
+        Assert.Equal(LowMedium.Words, BenchMissing.SavedLevels([right, noted], ["qwen"], new Uri(Lms + "v1"))!.Words);
+        Assert.Equal(ReasoningChoices.OnOff.Words, BenchMissing.SavedLevels([noted], ["qwen"], new Uri(Lms + "v1"))!.Words);
     }
 
     [Fact]
@@ -117,13 +152,16 @@ public sealed class BenchMissingTests : IDisposable
         { "50:a 50:b 50:c 50:d 50:e", "none, low, medium, high, xhigh" },   // the same tokens, another reply each
         { "50:a 50:a 50:a 50:a 50:a", "none" },
         { "x x x x x", null },
+        { "27:a 67:b! 67:b! 67:b! 67:b!", "none, low, medium, high, xhigh" },   // cut at the cap: like no other
+        { "27:a 67:b 67:b! 67:b 67:b", "none, low, medium" },
     };
 
     [Theory]
     [MemberData(nameof(Measurements))]
     public void MeasuredLevels_AreThoseThatDiffer(string answers, string? rows)
     {
-        var read = answers.Split(' ').Select(a => a == "x" ? ((long?, string)?)null : (long.Parse(a.Split(':')[0], System.Globalization.CultureInfo.InvariantCulture), a.Split(':')[1])).ToList();
+        var read = answers.Split(' ').Select(a => a == "x" ? ((long?, string, bool)?)null
+            : (long.Parse(a.Split(':')[0], System.Globalization.CultureInfo.InvariantCulture), a.Split(':')[1].TrimEnd('!'), a.EndsWith('!'))).ToList();
         var found = BenchMissing.Measured(read);
         Assert.Equal(rows, found is null ? null : string.Join(", ", found.Rows.Select(r => r.Word)));
     }
@@ -241,6 +279,7 @@ public sealed class BenchMissingTests : IDisposable
         public List<string> Steps { get; } = [];
         public List<string?> Levels { get; } = [];
         public List<string> Said { get; } = [];
+        public List<string> Labels { get; } = [];
         public Action<BenchResult>? OnResult { get; set; }
 
         public AppSettingsData Settings => settings;
@@ -248,7 +287,7 @@ public sealed class BenchMissingTests : IDisposable
         public Task StepAsync(string label, Func<Action<string>, Task> step)
         {
             Steps.Add(label);
-            return step(_ => { });
+            return step(Labels.Add);
         }
 
         public Task BetweenAsync(string? level)
@@ -352,6 +391,138 @@ public sealed class BenchMissingTests : IDisposable
         Assert.Equal(5, _chat.Requests.Count(r => r.Temperature == 0));
     }
 
+    /// <summary>The saved runs' file held between two models (2026-12-30, the review's #12): what is missing can't be told, so that model is left out.</summary>
+    [WindowsFact]
+    public async Task AHeldFile_BetweenModels_SkipsTheModel_AndRunsNothing()
+    {
+        _embedded.Installed("gemma-4-e2b");
+        Levels("gemma-4-e2b");
+        _history.Append(Full("other", "none"));
+        var list = await FindAsync();
+        var batch = new BenchBatch(_session, _history, _time, new Host(_settings));
+        using (new FileStream(_history.FilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            await batch.RunAsync(list.Ticked, CancellationToken.None);
+        }
+
+        Assert.StartsWith("gemma-4-e2b is skipped. Couldn't read the saved bench runs: ", Assert.Single(batch.Skipped), StringComparison.Ordinal);
+        Assert.Empty(batch.Runs);
+        Assert.Empty(_chat.Requests);
+    }
+
+    // One saved server whose model's levels nobody says, so a batch measures them.
+    private void MineToMeasure()
+    {
+        _http.Map("http://127.0.0.1:8000/v1/models", HttpStatusCode.OK, "{\"data\":[{\"id\":\"mine\",\"owned_by\":\"someone\"}]}");
+        SavedServer("http://127.0.0.1:8000/v1", "Mine");
+    }
+
+    private static bool Measures(ChatOptions? options) => options?.Temperature == 0;
+
+    /// <summary>Replies that stopped at the cap show nothing alike (2026-12-30, the review's #3): thinking that began the same made every level one, and the rest never ran.</summary>
+    [Fact]
+    public async Task MeasuredLevels_CutReplies_AreNotOneLevel()
+    {
+        MineToMeasure();
+        int? cap = null;
+        _chat.Answer = (_, options) =>
+        {
+            cap ??= options?.MaxOutputTokens;
+            return Measures(options) ? [new ChatResponseUpdate(ChatRole.Assistant, "Let me think") { FinishReason = ChatFinishReason.Length }, FakeChatClient.Usage(20, 64)]
+                : [FakeChatClient.Text("drawer"), FakeChatClient.Usage(90, 2)];
+        };
+
+        var (batch, _) = await RunAsync();
+
+        Assert.Equal(ReasoningLevel.Levels, batch.Runs.Select(r => r.Reasoning));
+        Assert.True(cap >= 1024);   // room to think and answer
+    }
+
+    /// <summary>A server that refuses every level refuses to chat (2026-12-30, the review's #19): it went on to five runs of errors.</summary>
+    [Theory]
+    [InlineData(400)]
+    [InlineData(404)]
+    [InlineData(401)]
+    public async Task MeasuredLevels_EveryOneRefused_SkipsTheModel(int status)
+    {
+        MineToMeasure();
+        _chat.Answer = (_, _) => throw new NeonSidekick.Llm.Hosted.HostedApiException("x", status, null, "no chat here");
+
+        var (batch, _) = await RunAsync();
+
+        Assert.StartsWith("mine refuses every request, so it is skipped", Assert.Single(batch.Skipped), StringComparison.Ordinal);
+        Assert.Empty(batch.Runs);
+        Assert.Equal(5, _chat.Requests.Count);
+    }
+
+    /// <summary>
+    /// A server too busy to answer, or a refusal that isn't of the level (2026-12-30, the review's #18), says nothing of the levels: all five are tried.
+    /// Counted as a refused level, <c>none</c> never ran.
+    /// </summary>
+    [Theory]
+    [InlineData(429, 1)]
+    [InlineData(408, 1)]
+    [InlineData(503, 1)]
+    [InlineData(404, 5)]
+    [InlineData(422, 5, 4)]   // this one is the level's
+    public async Task MeasuredLevels_ABusyAnswer_IsNoRefusedLevel(int status, int asked, int runs = 5)
+    {
+        MineToMeasure();
+        _chat.Answer = (_, options) => Measures(options)
+            ? options!.Reasoning!.Effort == ReasoningEffort.None ? throw new NeonSidekick.Llm.Hosted.HostedApiException("x", status, null, "not now")
+                : [FakeChatClient.Text("a " + options.Reasoning.Effort), FakeChatClient.Usage(20, 2)]
+            : [FakeChatClient.Text("drawer"), FakeChatClient.Usage(90, 2)];
+
+        var (batch, _) = await RunAsync();
+
+        Assert.Equal(asked, _chat.Requests.Count(r => r.Temperature == 0));
+        Assert.Equal(runs, batch.Runs.Count);
+    }
+
+    /// <summary>
+    /// Measured levels are the client's too, for every level of the batch (2026-12-30, the review's #6): the next connect asked the client, which couldn't
+    /// say, and that stood in their place, so a saved run and its sampling went by all five.
+    /// </summary>
+    [Fact]
+    public async Task MeasuredLevels_OutliveTheNextConnect_AndTheClientKnowsThem()
+    {
+        MineToMeasure();
+        _chat.Answer = (_, options) => [FakeChatClient.Text(options?.Reasoning?.Effort is ReasoningEffort.None ? "a" : "b"), FakeChatClient.Usage(options?.Reasoning?.Effort is ReasoningEffort.None ? 20 : 60, 2)];
+        var known = new HashSet<(string?, string)>();
+
+        var (batch, _) = await RunAsync(h => h.OnResult = _ => known.Add((_session.Assistant!.ReasoningChoices?.Words, _session.ReasoningInForce("high"))));
+
+        Assert.Equal(2, batch.Runs.Count);
+        Assert.Equal([("none or on", "on")], known);
+    }
+
+    /// <summary>
+    /// LM Studio's word on a model that can't stop thinking reaches the client, its sampling and an advisor's (2026-12-30, the review's #6): the pickers
+    /// showed it, and the requests under <c>none</c> went out with No thinking's values.
+    /// </summary>
+    [Fact]
+    public async Task LmStudio_AModelThatAlwaysThinks_KeepsThinkingsSampling_ALinksToo()
+    {
+        _http.Map(Lms + "v1/models", HttpStatusCode.OK, "{\"data\":[{\"id\":\"q:1\",\"owned_by\":\"organization_owner\"}]}")
+            .Map(Lms + "api/v1/models", HttpStatusCode.OK, "{\"models\":[{\"type\":\"llm\",\"key\":\"qwen/q\",\"loaded_instances\":[{\"id\":\"q:1\"}],\"capabilities\":{\"reasoning\":{\"allowed_options\":[\"low\",\"medium\",\"high\"]}}}]}");
+        _settings.LlmUrl = Lms + "v1";
+        _settings.LlmModel = "q:1";
+        _settings.LlmReasoning = "none";
+        _settings.LlmSampling = new() { ["*"] = new() { Thinking = new() { Temperature = 0.9 }, NoThinking = new() { Temperature = 0.1 } } };
+
+        await _session.ConnectAsync(_settings, null, CancellationToken.None);
+
+        Assert.Equal("low, medium or high", _session.Assistant!.ReasoningChoices?.Words);
+        Assert.Equal(0.9, _session.Assistant.Sampling!.Temperature);
+        Assert.Equal(0.9, _session.ResolveSampling(_settings).Temperature);
+
+        var (link, problem) = await _session.LinkAsync(_settings, CancellationToken.None);
+        Assert.Null(problem);
+        Assert.Equal(0.9, link!.Sampling!.Temperature);
+        Assert.Equal("low", link.ReasoningInForce);
+        link.Dispose();
+    }
+
     [Fact]
     public async Task AServerThatStopsAnswering_EndsTheRun_AndTheErrorIsNoResult()
     {
@@ -377,6 +548,127 @@ public sealed class BenchMissingTests : IDisposable
         Assert.DoesNotContain(run.Results, r => r.Verdict == BenchVerdict.Error);
         Assert.Equal([BenchText.MissingGone("mine", "Mine")], batch.Skipped);
         Assert.False(batch.Stopped);
+    }
+
+    // Mine again, whose server is gone at each request index in lost, and answers a probe again once asked more than down times.
+    private void MineThatGoesAway(int[] lost, int down = 1)
+    {
+        int refuse = 0;
+        _http.Map("http://127.0.0.1:8000/v1/models", (_, _) => refuse-- <= 0 ? Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, "{\"data\":[{\"id\":\"mine\",\"owned_by\":\"vllm\"}]}"))
+            : throw new HttpRequestException("refused"));
+        SavedServer("http://127.0.0.1:8000/v1", "Mine");
+        _chat.Answer = (at, options) =>
+        {
+            if (!lost.Contains(at))
+            {
+                return [FakeChatClient.Text("drawer"), FakeChatClient.Usage(90, 2)];   // five measuring the levels, all alike: one level
+            }
+
+            refuse = down;
+            throw new HttpRequestException("connection refused");
+        };
+    }
+
+    /// <summary>
+    /// A server that comes back is connected to again, and the run goes on from the test it was lost on (2026-12-30, the review's #21): one drop threw a
+    /// run of minutes away, and every later level of that model with it.
+    /// </summary>
+    [Fact]
+    public async Task AServerThatComesBack_GoesOnFromTheTestItWasLostOn()
+    {
+        MineThatGoesAway([7]);
+
+        var (batch, host) = await RunAsync();
+
+        var run = Assert.Single(batch.Runs);
+        Assert.True(BenchMissing.IsFull(run));
+        Assert.Equal(BenchCatalog.All.Select(t => t.Id), run.Results.Select(r => r.Test));
+        Assert.DoesNotContain(run.Results, r => r.Verdict == BenchVerdict.Error);
+        Assert.Empty(batch.Skipped);
+        Assert.Equal(1, host.Said.Count(s => s == BenchText.MissingScore(run)));
+        Assert.Equal(host.Levels.First(l => l is not null), host.Levels.Last(l => l is not null));
+        string third = BenchText.Label(3, BenchCatalog.All.Count, BenchCatalog.All[2]);
+        Assert.Equal(2, host.Labels.Count(l => l.EndsWith(third, StringComparison.Ordinal)));   // the numbers still the whole list's
+    }
+
+    /// <summary>Lost twice on one test: that test is what does it. Its error is the result, and the run goes on after it.</summary>
+    [Fact]
+    public async Task ATestThatTakesTheServerDownTwice_IsAnError_AndTheRestRuns()
+    {
+        MineThatGoesAway([7, 8]);
+
+        var (batch, _) = await RunAsync();
+
+        var run = Assert.Single(batch.Runs);
+        Assert.True(BenchMissing.IsFull(run));
+        Assert.Equal([2], run.Results.Select((r, i) => (r, i)).Where(p => p.r.Verdict == BenchVerdict.Error).Select(p => p.i));
+        Assert.Empty(batch.Skipped);
+    }
+
+    /// <summary>Four reconnects a run, no more.</summary>
+    [Fact]
+    public async Task AServerThatKeepsGoing_EndsTheRunAfterFourReconnects()
+    {
+        MineThatGoesAway([.. Enumerable.Range(5, 200)]);
+
+        var (batch, _) = await RunAsync();
+
+        Assert.True(Assert.Single(batch.Runs).Cancelled);
+        Assert.Equal([BenchText.MissingGone("mine", "Mine")], batch.Skipped);
+        Assert.Equal(5 + 5, _chat.Requests.Count);
+    }
+
+    /// <summary>LM Studio back without the model: every later test would be an error, so the run ends.</summary>
+    [Fact]
+    public async Task LmStudioBackWithoutTheModel_EndsTheRun()
+    {
+        bool loaded = false;
+        int refuse = 0;
+        _http.Map(Lms + "v1/models", (_, _) => refuse-- > 0 ? throw new HttpRequestException("refused") : Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, loaded ? "{\"data\":[{\"id\":\"q:1\",\"owned_by\":\"organization_owner\"}]}" : "{\"data\":[]}")))
+            .Map(Lms + "api/v1/models/load", (_, _) => { loaded = true; return Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, "{\"instance_id\":\"q:1\"}")); })
+            .Map(Lms + "api/v1/models/unload", (_, _) => { loaded = false; return Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, "{}")); })
+            .Map(Lms + "api/v1/models", (_, _) => Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, "{\"models\":[{\"type\":\"llm\",\"key\":\"qwen/q\",\"loaded_instances\":[" + (loaded ? "{\"id\":\"q:1\"}" : "") + "],\"capabilities\":{\"reasoning\":{\"allowed_options\":[\"off\",\"on\"]}}}]}")));
+        SavedServer(Lms + "v1", "LMS");
+        _chat.Answer = (at, _) =>
+        {
+            if (at < 3)
+            {
+                return [FakeChatClient.Text("drawer"), FakeChatClient.Usage(90, 2)];
+            }
+
+            (loaded, refuse) = (false, 1);
+            throw new HttpRequestException("connection refused");
+        };
+
+        var (batch, _) = await RunAsync();
+
+        Assert.Equal(3, Assert.Single(batch.Runs).Results.Count);
+        Assert.Equal([BenchText.MissingGone("qwen/q", "LMS")], batch.Skipped);
+        Assert.Equal(4, _chat.Requests.Count);
+    }
+
+    /// <summary>
+    /// A load that was sent and never answered well (2026-12-30, the review's #20): the model may be on the GPU all the same. It is looked for at once,
+    /// before the next model and at the end, and unloaded where it turns up.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]   // there at once
+    [InlineData(1)]   // there by the end alone
+    public async Task LmStudio_ALoadThatFailed_ButLoadedAllTheSame_IsUnloaded(int late)
+    {
+        bool sent = false;
+        int looks = 0, unloads = 0;
+        _http.Map(Lms + "v1/models", HttpStatusCode.OK, "{\"data\":[]}")
+            .Map(Lms + "api/v1/models/load", (_, _) => { sent = true; return Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.GatewayTimeout, "")); })
+            .Map(Lms + "api/v1/models/unload", (_, _) => { unloads++; return Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, "{}")); })
+            .Map(Lms + "api/v1/models", (_, _) => Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, "{\"models\":[{\"type\":\"llm\",\"key\":\"qwen/q\",\"loaded_instances\":[" + (sent && unloads == 0 && looks++ >= late ? "{\"id\":\"q:1\"}" : "") + "]}]}")));
+        SavedServer(Lms + "v1", "LMS");
+
+        var (batch, _) = await RunAsync();
+
+        Assert.StartsWith("qwen/q didn't load", Assert.Single(batch.Skipped), StringComparison.Ordinal);
+        Assert.Equal(1, unloads);
+        Assert.Equal(["{\"instance_id\":\"q:1\"}"], _http.Requests.Where(r => r.Uri.AbsolutePath.EndsWith("/unload", StringComparison.Ordinal)).Select(r => r.Body));
     }
 
     [Fact]

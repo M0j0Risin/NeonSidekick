@@ -95,7 +95,7 @@ public sealed class SqliteAccess
     /// The database a call means: <paramref name="database"/> as a <c>sqlite.json</c> name (case-insensitive, it wins), else as a
     /// path in the working directory (sandbox on); blank, the only named database (several refused). Null with the refusal.
     /// </summary>
-    public SqliteTarget? Resolve(string? database, out SqlRun? refused) => Resolve(database, create: false, out refused, out _);
+    public SqliteTarget? Resolve(string? database, out SqlRun? refused) => Resolve(database, create: false, mentions: true, out refused, out _);
 
     /// <summary>The file extensions a new database's file may have (2026-10-05, <c>sqlite_execute</c>'s <c>create</c>).</summary>
     public static readonly IReadOnlySet<string> CreateExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".db", ".sqlite", ".sqlite3", ".db3" };
@@ -106,7 +106,12 @@ public sealed class SqliteAccess
     /// <see cref="CreateExtensions"/>, its folder already there; <paramref name="creating"/> says it is to be made. A
     /// <c>sqlite.json</c> name still wins and is never made, and a file already there is simply opened.
     /// </summary>
-    public SqliteTarget? Resolve(string? database, bool create, out SqlRun? refused, out bool creating)
+    /// <remarks>For a statement that may change it: the path as written (2026-12-30, the review's #13), so <c>@shop.db</c> is never the user's own <c>shop.db</c>.</remarks>
+    public SqliteTarget? Resolve(string? database, bool create, out SqlRun? refused, out bool creating) =>
+        Resolve(database, create, mentions: false, out refused, out creating);
+
+    // mentions: a read, which finds a path passed as the user's @mention of it.
+    private SqliteTarget? Resolve(string? database, bool create, bool mentions, out SqlRun? refused, out bool creating)
     {
         refused = null;
         creating = false;
@@ -137,7 +142,7 @@ public sealed class SqliteAccess
             return NotDuckDb(new SqliteTarget(only.Name, only.FullPath), out refused);
         }
 
-        string wanted = database.Trim().Trim('"');
+        string wanted = Llm.MentionName.Unquoted(database);
         if (catalog.Named(wanted) is { } named)
         {
             return NotDuckDb(new SqliteTarget(named.Name, named.FullPath), out refused);
@@ -153,7 +158,7 @@ public sealed class SqliteAccess
         if (sandbox is not null)
         {
             string full;
-            var outcome = create ? sandbox.ResolveAsWritten(wanted, out full) : sandbox.Resolve(wanted, forWrite: false, out full);
+            var outcome = mentions ? sandbox.Resolve(wanted, forWrite: false, out full) : sandbox.ResolveAsWritten(wanted, out full);
             if (outcome == FileOutcome.Ok && _unticked?.Invoke() is { Count: > 0 } unticked && unticked.Any(n => string.Equals(n, full, StringComparison.OrdinalIgnoreCase)))
             {
                 refused = SqlRun.Refused(SqlOutcome.UnknownConnection, SqliteText.UntickedDatabase(wanted), wanted);

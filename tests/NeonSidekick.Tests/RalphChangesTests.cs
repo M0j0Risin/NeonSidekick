@@ -62,6 +62,38 @@ public sealed class RalphChangesTests : IDisposable
         Assert.Contains(RalphText.FlagNamedMissing(["missing.cs"]), delta.Flags);
     }
 
+    /// <summary>
+    /// A deleted <c>@types/x.ts</c> beside a <c>types/x.ts</c> (2026-12-30, the review's #2): a path the app names itself is never taken for a mention of the
+    /// other file, whether the pass left the deletion in the working tree or committed it.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnAtFileThePassDeleted_IsGone_NotTheFileWithoutTheSign(bool committed)
+    {
+        var (files, git, root) = Repo();
+        GitAccessTests.CommitFile(root, "@types/x.ts", "signed\n", "typed");
+        GitAccessTests.CommitFile(root, "types/x.ts", "plain\n", "untyped");
+        var before = RalphChanges.Snapshot(files, git);
+
+        if (committed)
+        {
+            GitAccessTests.CommitRemove(root, "@types/x.ts", "dirty.cs", "gone");
+        }
+        else
+        {
+            File.Delete(Path.Combine(root, "@types", "x.ts"));
+        }
+
+        var delta = RalphChanges.Delta(before, RalphChanges.Snapshot(files, git, since: before), files, git, ["@types/x.ts"]);
+
+        Assert.Contains("@types/x.ts", delta.Changed);
+        Assert.Contains("--- a/@types/x.ts\n+++ /dev/null", delta.Diff);
+        Assert.Contains("-signed", delta.Diff);
+        Assert.DoesNotContain("plain", delta.Diff);
+        Assert.Equal(["@types/x.ts"], delta.NamedMissing);
+    }
+
     [Fact]
     public void TheSnapshotAfter_ReadsOnlyTheFilesThatChanged_AndAFileWhoseTextWasNotKept_IsListedWithNoDiff()
     {

@@ -23,6 +23,15 @@ public interface IReasoningClient
     /// asked again rather than remembered. True for a client that goes by rules.
     /// </summary>
     bool ReasoningFinal => true;
+
+    /// <summary>
+    /// The levels another source gave for this client's model (2026-12-30, the review's #6: LM Studio's own API, or <c>/bench missing</c> asking the model),
+    /// so the sampling's mode, a side request and a saved run go by what the pickers show. Kept only by a client whose own server may say nothing, and only
+    /// while it does; what goes on the wire doesn't change.
+    /// </summary>
+    void TellReasoning(ReasoningChoices choices)
+    {
+    }
 }
 
 /// <summary>

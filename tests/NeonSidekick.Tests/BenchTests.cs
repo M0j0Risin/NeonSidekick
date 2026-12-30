@@ -875,7 +875,7 @@ public sealed class BenchTests : IDisposable
     [WindowsFact]
     public void History_AFailedWrite_IsNull_AndLeavesTheFile()
     {
-        var history = new BenchHistory(_dir);
+        var history = new BenchHistory(_dir, () => { });
         history.Append(At("qwen", "low", DateTimeOffset.UnixEpoch));
         byte[] before = File.ReadAllBytes(history.FilePath);
         File.SetAttributes(history.FilePath, FileAttributes.ReadOnly);
@@ -889,6 +889,88 @@ public sealed class BenchTests : IDisposable
         {
             File.SetAttributes(history.FilePath, FileAttributes.Normal);
         }
+    }
+
+    /// <summary>
+    /// A file another program holds is no empty file (2026-12-30, the review's #12 and #22): read as one, the next save wrote its one run over all of them.
+    /// Held so that it can be replaced and not read, as a scanner or a backup holds it.
+    /// </summary>
+    [WindowsFact]
+    public void History_AHeldFile_LosesNothing_AndIsTriedAgain()
+    {
+        FileStream? held = null;
+        int waits = 0;
+        var history = new BenchHistory(_dir, () => { if (++waits == 2) { held?.Dispose(); held = null; } });
+        history.Append(At("qwen", "low", DateTimeOffset.UnixEpoch));
+        history.Append(At("gemma", "low", DateTimeOffset.UnixEpoch));
+        FileStream Hold() => new(history.FilePath, FileMode.Open, FileAccess.Read, FileShare.Delete);
+
+        held = Hold();
+        Assert.True(history.Append(At("mistral", "low", DateTimeOffset.UnixEpoch)));   // let go meanwhile
+        Assert.Equal(["qwen", "gemma", "mistral"], history.Runs().Select(r => r.Model));
+
+        using (Hold())
+        {
+            Assert.False(history.Append(At("lost", "low", DateTimeOffset.UnixEpoch)));
+            Assert.Null(history.Remove(_ => true, out string? error));
+            Assert.False(string.IsNullOrWhiteSpace(error));
+            Assert.False(history.TryRuns(out var none, out error));
+            Assert.Empty(none);
+            Assert.False(string.IsNullOrWhiteSpace(error));
+            history.NoteContainer("qwen", "box", null);
+        }
+
+        Assert.Equal(["qwen", "gemma", "mistral"], history.Runs().Select(r => r.Model));
+        Assert.True(history.TryRuns(out var all, out string? fine));
+        Assert.Equal(3, all.Count);
+        Assert.Null(fine);
+    }
+
+    /// <summary>A file that may be replaced and not read (#12): the save read it as no runs and wrote its own alone over the rest.</summary>
+    [WindowsFact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void History_AFileItMayNotRead_IsNeverWrittenOver()
+    {
+        var history = new BenchHistory(_dir, () => { });
+        history.Append(At("qwen", "low", DateTimeOffset.UnixEpoch));
+        history.Append(At("gemma", "low", DateTimeOffset.UnixEpoch));
+        var file = new FileInfo(history.FilePath);
+        var deny = new System.Security.AccessControl.FileSystemAccessRule(System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+            System.Security.AccessControl.FileSystemRights.ReadData, System.Security.AccessControl.AccessControlType.Deny);
+        var security = file.GetAccessControl();
+        security.AddAccessRule(deny);
+        file.SetAccessControl(security);
+        bool saved = history.Append(At("mistral", "low", DateTimeOffset.UnixEpoch));
+        security = file.GetAccessControl();
+        security.RemoveAccessRule(deny);
+        file.SetAccessControl(security);
+        Assert.False(saved);
+        Assert.Equal(["qwen", "gemma"], history.Runs().Select(r => r.Model));
+    }
+
+    /// <summary>The replace is tried again too: a file held against it is let go a moment later (#22).</summary>
+    [WindowsFact]
+    public void History_ASaveRefusedOnce_IsTriedAgain()
+    {
+        FileStream? held = null;
+        var history = new BenchHistory(_dir, () => { held?.Dispose(); held = null; });
+        history.Append(At("qwen", "low", DateTimeOffset.UnixEpoch));
+        held = new FileStream(history.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Assert.True(history.Append(At("gemma", "low", DateTimeOffset.UnixEpoch)));
+        Assert.Equal(2, history.Runs().Count);
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(history.FilePath)!, "*.tmp"));
+    }
+
+    /// <summary>No file yet is no held one: a first run waits for nothing.</summary>
+    [Fact]
+    public void History_NoFile_NeverWaits()
+    {
+        int waits = 0;
+        var history = new BenchHistory(_dir, () => waits++);
+        Assert.True(history.TryRuns(out var runs, out _));
+        Assert.Empty(runs);
+        Assert.True(history.Append(At("qwen", "low", DateTimeOffset.UnixEpoch)));
+        Assert.Equal(0, waits);
     }
 
     [Fact]

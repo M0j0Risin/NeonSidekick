@@ -202,6 +202,13 @@ public sealed class MacTidyUpTests : IDisposable
         Assert.Contains(AboutText.Components, c => c.Name == "PhotoSauce.MagicScaler" && c.Role == "image decode, edit and downscale through Apple's ImageIO codecs");
     }
 
+    /// <summary>A Mac's texts say what isn't there, never "needs Windows" (2026-12-30, the review's #4). Read on any system.</summary>
+    [Fact]
+    public void AMacsTexts_NeverSayTheyNeedWindows()
+    {
+        Assert.All(Help.HelpMac.Settings.Values.Append(Docker.DockerServerText.UnavailableOnMac), text => Assert.DoesNotMatch("needs? Windows", text));
+    }
+
     [UnixFact]
     public void OnMacOS_ThePdfWording_HasNoPrintToPdf()
     {
@@ -213,9 +220,9 @@ public sealed class MacTidyUpTests : IDisposable
         Assert.Equal(ConvertToPdfTool.MacDescriptionText, ConvertToPdfTool.DescriptionHere);
         Assert.DoesNotContain("Microsoft Print to PDF", ConvertToPdfTool.MacDescriptionText);
         Assert.Equal("Error: no Edge, Chrome, Brave or Chromium was found in /Applications, so nothing can make the PDF; set Web › Browser path", Pdf.PdfText.NoRoute("Microsoft Print to PDF"));
-        Assert.Equal("Error: PDF engine is printer, and Microsoft Print to PDF needs Windows; set PDF engine to auto or browser", Pdf.PdfText.NoPrinter("Microsoft Print to PDF"));
+        Assert.Equal("Error: PDF engine is printer, and a Mac has no Microsoft Print to PDF; set PDF engine to auto or browser", Pdf.PdfText.NoPrinter("Microsoft Print to PDF"));
         Assert.Equal("the browser when one is found", Pdf.PdfEngine.Describe(Pdf.PdfEngine.Auto));
-        Assert.Equal("Microsoft Print to PDF: needs Windows", Pdf.PdfEngine.Describe(Pdf.PdfEngine.Printer));
+        Assert.Equal("Microsoft Print to PDF: a Mac has no such printer", Pdf.PdfEngine.Describe(Pdf.PdfEngine.Printer));
     }
 
     [UnixFact]

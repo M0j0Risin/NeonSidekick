@@ -39,4 +39,22 @@ public static class MentionName
         string text = (name ?? "").Trim();
         return text.Length > 1 && text[0] == sign && text[1..].Trim() is { Length: > 0 } bare ? bare : null;
     }
+
+    /// <summary><paramref name="text"/> trimmed and without the one pair of quotes around it (2026-12-30, the review's #23): <c>@"my shop.db"</c> keeps its own. Pure.</summary>
+    public static string Unquoted(string? text)
+    {
+        string trimmed = (text ?? "").Trim();
+        return trimmed.Length > 2 && trimmed[0] == '"' && trimmed[^1] == '"' ? trimmed[1..^1] : trimmed;
+    }
+
+    /// <summary>
+    /// A path as a <c>@</c> mention spells it, bare: without its sign, its quotes or both (2026-12-30, the review's #23: the model drops the sign, as the rule
+    /// asks, and may keep the pair); null when it has neither. Pure.
+    /// </summary>
+    public static string? Path(string? path)
+    {
+        string text = (path ?? "").Trim();
+        string bare = Unquoted(Without(text, '@') ?? text);
+        return bare.Length > 0 && bare != text ? bare : null;
+    }
 }

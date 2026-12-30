@@ -291,6 +291,50 @@ public sealed class GitAccessTests : IDisposable
         Assert.Equal(Path.Combine(_root, "bare.git"), detail);
     }
 
+    /// <summary>
+    /// A name with its <c>@</c> (2026-12-30, the review's #2): git's own file of that name while the disk, the index or HEAD holds it, deleted or not; the file
+    /// without the sign only when none does.
+    /// </summary>
+    [Fact]
+    public void AnAtName_IsGitsOwnFileWhileAnyHoldsIt_AndAMentionOtherwise()
+    {
+        Init();
+        CommitFile(_root, "@types/x.txt", "signed\n", "signed");
+        CommitFile(_root, "types/x.txt", "plain\n", "plain");
+        CommitFile(_root, "src/a.txt", "a\n", "src");
+        File.WriteAllText(Path.Combine(_root, "types", "x.txt"), "plain, edited\n");
+        File.WriteAllText(Path.Combine(_root, "src", "a.txt"), "a, edited\n");
+        File.Delete(Path.Combine(_root, "@types", "x.txt"));
+        GitDiffReport Unstaged(string path) => _git.Diff(new GitDiffRequest(GitDiffKind.Unstaged, path), 100);
+
+        // Deleted from disk, in the index and in HEAD.
+        Assert.Equal("signed\n", _git.Show("HEAD", "@types/x.txt").Text);
+        Assert.Equal(["signed"], _git.Log("@types/x.txt", "HEAD", 10).Commits.Select(c => c.Subject));
+        Assert.Contains("@types", Assert.Single(Unstaged("@types/x.txt").Files).Path, StringComparison.Ordinal);
+        Assert.Equal(GitOutcome.Ok, _git.Stage("", ["@types/x.txt"], unstage: false).Outcome);
+        using (var repo = new Repository(_root))
+        {
+            Assert.Null(repo.Index["@types/x.txt"]);
+            Assert.Equal(repo.Head.Tip["types/x.txt"].Target.Id, repo.Index["types/x.txt"].Id);   // the other file's edit is not staged
+        }
+
+        // In HEAD alone.
+        Assert.Equal("signed\n", _git.Show("HEAD", "@types/x.txt").Text);
+        _git.Stage("", ["types/x.txt"], unstage: false);
+        _git.Stage("", ["@types/x.txt"], unstage: true);
+        using (var repo = new Repository(_root))
+        {
+            Assert.NotEqual(repo.Head.Tip["types/x.txt"].Target.Id, repo.Index["types/x.txt"].Id);   // nor taken back out
+        }
+
+        // A mention of a file git has under no such name.
+        Assert.Contains("a.txt", Assert.Single(Unstaged("@src/a.txt").Files).Path, StringComparison.Ordinal);
+        Assert.Equal("a\n", _git.Show("HEAD", "@src/a.txt").Text);
+        Assert.Equal(GitOutcome.Ok, _git.Stage("", ["@src/a.txt"], unstage: false).Outcome);
+        Assert.Empty(Unstaged("@src/a.txt").Files);
+        Assert.Equal(GitOutcome.Missing, _git.Stage("", ["@gone.txt"], unstage: false).Outcome);
+    }
+
     [Fact]
     public void Locate_FromAPathThatIsNotThere_UsesTheNearestFolder()
     {

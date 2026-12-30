@@ -53,10 +53,10 @@ public sealed class MentionSignsTests : IDisposable
     {
         Assert.Equal("", Assistant.MentionRule(MentionSigns.None));
         Assert.Equal("In the user's message, #name is a skill to load; pass the name without the sign.", Assistant.MentionRule(MentionSigns.Skill));
-        Assert.Equal("In the user's message, @path is a file or folder (in quotes when it has spaces) and $name a tool to use; pass the name without the sign.",
+        Assert.Equal("In the user's message, @path is a file or folder (in quotes when it has spaces) and $name a tool to use; pass the name without the sign or the quotes.",
             Assistant.MentionRule(MentionSigns.File | MentionSigns.Tool));
         Assert.Equal(
-            "In the user's message, @path is a file or folder (in quotes when it has spaces), #name a skill to load, $name a tool to use, %name a database connection, ^name a UNC share and *name a ComfyUI workflow; pass the name without the sign.",
+            "In the user's message, @path is a file or folder (in quotes when it has spaces), #name a skill to load, $name a tool to use, %name a database connection, ^name a UNC share and *name a ComfyUI workflow; pass the name without the sign or the quotes.",
             Assistant.MentionRule(Every));
         Assert.EndsWith(" " + Assistant.MentionRule(Every), Assistant.DefaultRules(false, tools: true, mcp: true, mentions: Every), StringComparison.Ordinal);
         Assert.Equal(Assistant.PlainTextRule, Assistant.DefaultRules(false, tools: false, mentions: Every));
@@ -218,6 +218,102 @@ public sealed class MentionSignsTests : IDisposable
         // Missing either way: the path as written, for the message to name.
         Assert.Equal(FileOutcome.Ok, _files.Resolve("@gone.txt", forWrite: false, out full));
         Assert.Equal(Path.Combine(_dir, "@gone.txt"), full);
+    }
+
+    /// <summary>The quotes alone (2026-12-30, the review's #23): the model drops the sign, as the rule asks, and keeps the pair the user typed.</summary>
+    [Fact]
+    public void ARead_FindsAPathStillInItsQuotes()
+    {
+        string spaced = Put("my notes.txt");
+
+        Assert.Equal((FileOutcome.Ok, spaced), (_files.Resolve("\"my notes.txt\"", forWrite: false, out string full), full));
+        Assert.Equal("here", _files.ReadText("\"my notes.txt\"", null, null).Text);
+        Assert.False(_files.Resolve("\"my gone.txt\"", forWrite: false, out full) == FileOutcome.Ok && File.Exists(full));
+    }
+
+    /// <summary>
+    /// A statement that changes a database goes to the file named, never to another (2026-12-30, the review's #13): the sign is dropped for a read alone.
+    /// </summary>
+    [Fact]
+    public void ADatabaseToChange_IsTheOneWritten_AndAReadFindsTheMentionedOne()
+    {
+        string lite = Put("shop.db"), spaced = Put("my shop.db");
+        string duck = Path.Combine(_dir, "shop.duckdb"), duckSpaced = Path.Combine(_dir, "my shop.duckdb");
+        byte[] head = [0, 0, 0, 0, 0, 0, 0, 0, .. "DUCK"u8, .. new byte[4096]];
+        File.WriteAllBytes(duck, head);
+        File.WriteAllBytes(duckSpaced, head);
+        var sqlite = new SqliteAccess(() => new SqliteCatalog([], []), () => _files);
+        var duckDb = new DuckDbAccess(() => new DuckDbCatalog([], []), () => _files);
+
+        Assert.Null(sqlite.Resolve("@shop.db", create: false, out _, out _));
+        Assert.Null(duckDb.Resolve("@shop.duckdb", create: false, out _, out _));
+        Assert.Equal(lite, sqlite.Resolve("shop.db", create: false, out _, out _)!.FullPath);
+        Assert.Equal(duck, duckDb.Resolve("shop.duckdb", create: false, out _, out _)!.FullPath);
+
+        Assert.Equal(lite, sqlite.Resolve("@shop.db", out _)!.FullPath);
+        Assert.Equal(duck, duckDb.Resolve("@shop.duckdb", out _)!.FullPath);
+        Assert.Equal(spaced, sqlite.Resolve("@\"my shop.db\"", out _)!.FullPath);   // #23: half the pair was trimmed, and it wasn't found
+        Assert.Equal(duckSpaced, duckDb.Resolve("@\"my shop.duckdb\"", out _)!.FullPath);
+        Assert.Equal(spaced, sqlite.Resolve("\"my shop.db\"", out _)!.FullPath);
+    }
+
+    private async Task<string> Run(AIFunction tool, params (string Key, object? Value)[] pairs)
+    {
+        var arguments = new AIFunctionArguments();
+        foreach (var (key, value) in pairs)
+        {
+            arguments[key] = value;
+        }
+
+        return (await tool.InvokeAsync(arguments))?.ToString() ?? "";
+    }
+
+    /// <summary>
+    /// A write to a mentioned name (2026-12-30, the review's #15): <c>@notes.txt</c> made a second file beside the one the user meant. Now the real one is
+    /// named; an explicit create still makes it, and a file really called that is written.
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("overwrite")]
+    [InlineData("append")]
+    public async Task AWriteToAMentionedName_NamesTheRealFile_AndMakesNoOther(string mode)
+    {
+        string plain = Put("notes.txt"), signed = Path.Combine(_dir, "@notes.txt");
+        var write = new WriteFileTool(_files);
+        var patch = new PatchFileTool(_files);
+
+        string answer = await Run(write, ("path", "@notes.txt"), ("content", "new"), ("mode", mode));
+        Assert.StartsWith("Error: ", answer, StringComparison.Ordinal);
+        Assert.Contains("'notes.txt'", answer, StringComparison.Ordinal);
+        Assert.Contains("mode: create", answer, StringComparison.Ordinal);
+        Assert.False(File.Exists(signed));
+        answer = await Run(patch, ("path", "@notes.txt"), ("old_text", "here"), ("new_text", "there"));
+        Assert.Contains("'notes.txt'", answer, StringComparison.Ordinal);
+        Assert.Equal("here", File.ReadAllText(plain));
+
+        await Run(write, ("path", "@notes.txt"), ("content", "mine"), ("mode", "create"));
+        Assert.Equal("mine", File.ReadAllText(signed));
+        await Run(write, ("path", "@notes.txt"), ("content", "again"), ("mode", "overwrite"));
+        await Run(patch, ("path", "@notes.txt"), ("old_text", "again"), ("new_text", "patched"));
+        Assert.Equal("patched", File.ReadAllText(signed));
+        Assert.Equal("here", File.ReadAllText(plain));
+        await Run(write, ("path", "@fresh.txt"), ("content", "new"));   // no fresh.txt to mean: the name as written
+        Assert.True(File.Exists(Path.Combine(_dir, "@fresh.txt")));
+    }
+
+    /// <summary>The two read tools that judge the name's ending before they look (2026-12-30, the review's #14): <c>.docx"</c> is no Word document's.</summary>
+    [Theory]
+    [InlineData("@\"my report.docx\"")]
+    [InlineData("\"my report.docx\"")]
+    [InlineData("@my report.docx")]
+    public async Task AMentionedDocument_IsReadAndCompared(string path)
+    {
+        File.WriteAllBytes(Path.Combine(_dir, "my report.docx"), TestOffice.Docx(TestOffice.P("The pump failed twice.")));
+        Put("old.txt", "The pump failed once.");
+        var settings = new AppSettingsData();
+
+        Assert.Contains("The pump failed twice.", await Run(new ReadOfficeTool(_files, () => settings), ("path", path)), StringComparison.Ordinal);
+        Assert.Contains("twice", await Run(new CompareDocumentsTool(_files, null, () => settings), ("old", "old.txt"), ("new", path)), StringComparison.Ordinal);
     }
 
     [Fact]

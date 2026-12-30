@@ -125,6 +125,22 @@ public static partial class BenchText
 
     public static string MissingNotLoaded(string name, string? why) => name + " didn't load, so it is skipped" + (string.IsNullOrWhiteSpace(why) ? "." : ": " + why.TrimEnd('.') + ".");
 
+    /// <summary>The saved runs couldn't be read between two models (2026-12-30, the review's #12): what is missing can't be told, so the model is left out.</summary>
+    public static string MissingUnread(string name, string? reason) => name + " is skipped. " + RunsUnread(reason);
+
+    /// <summary>A model whose server refused the short question at every level (2026-12-30, the review's #19): each of its runs would be all errors.</summary>
+    public static string MissingRefused(string name, string why) => name + " refuses every request, so it is skipped: " + why.TrimEnd('.') + ".";
+
+    /// <summary>The step before an exit (2026-12-30): the batch's model let go, the containers that ran before started again.</summary>
+    public const string MissingEnding = "letting the last model go";
+
+    /// <summary>The step that connects again to a server that stopped answering under a run (2026-12-30).</summary>
+    public static string MissingAgain(string server) => "connecting again to " + server;
+
+    /// <summary>The containers the batch had stopped, started again at its end (2026-12-30).</summary>
+    public static string MissingStartedAgain(IReadOnlyList<string> names) =>
+        "Started again, since " + (names.Count == 1 ? "it" : "they") + " ran before: " + string.Join(", ", names) + ".";
+
     public static string MissingGone(string name, string server) => server + " stopped answering, so the rest of " + name + " is skipped.";
 
     /// <summary>The line after Esc.</summary>

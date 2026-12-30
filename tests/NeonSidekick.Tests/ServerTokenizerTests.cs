@@ -119,6 +119,36 @@ public class ServerTokenizerTests
         Assert.Contains("\"enable_thinking\":true", chat, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The levels someone else learned (2026-12-30, the review's #6: LM Studio's own answer, or a measurement) stand while the template says nothing, and
+    /// give way to its own word.
+    /// </summary>
+    [Fact]
+    public async Task ToldLevels_StandUntilTheTemplateSpeaks()
+    {
+        bool answers = false;
+        _http.Map(Root + "/tokenize", async (request, ct) =>
+        {
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            string? effort = body.RootElement.TryGetProperty("chat_template_kwargs", out var kwargs) && kwargs.TryGetProperty("reasoning_effort", out var word) ? word.GetString() : null;
+            return !answers ? StubHttpMessageHandler.Json(HttpStatusCode.ServiceUnavailable, "{}")
+                : StubHttpMessageHandler.Json(HttpStatusCode.OK, "{\"tokens\":[1," + (effort switch { "low" => 3, "high" or "xhigh" => 5, _ => 4 }) + "]}");
+        });
+        using var client = Client("vllm");
+        var told = ReasoningChoices.OnOff;
+
+        Assert.Null(client.ReasoningChoices);
+        client.TellReasoning(told);
+        Assert.Same(told, client.ReasoningChoices);
+        Assert.Same(told, await client.LearnReasoningAsync(CancellationToken.None));   // asked, and no answer
+
+        answers = true;
+        var own = await client.LearnReasoningAsync(CancellationToken.None);
+        Assert.NotNull(own);
+        Assert.Equal(own.Words, client.ReasoningChoices!.Words);
+        Assert.NotEqual(told.Words, own.Words);
+    }
+
     /// <summary>Thinking off asked of a template that can't (2026-12-26, the review's #7): the level it comes out as is what goes out.</summary>
     [Fact]
     public async Task OffOnATemplateThatAlwaysThinks_GoesOutAsTheLevelItIs()

@@ -63,17 +63,20 @@ public static class WebUiPortCheck
     /// <summary>
     /// Whether the Web UI answers at <paramref name="baseAddress"/> (2026-12-28, the user's ask: Ctrl+W opens the HTTPS address, so it is asked before a
     /// sign-in link goes there): the same request as <see cref="AnotherCopyAsync"/>'s, the certificate checked as any browser checks it. It carries no token.
+    /// Only the server <paramref name="runId"/> names (<see cref="WebUiHost.RunHeader"/>, 2026-12-30, the review's #8): two copies can share one typed address,
+    /// and the link would have carried this copy's token to the other. An older copy names none, so it is another's.
     /// </summary>
-    public static Task<bool> AnswersAsync(string baseAddress) => HealthyAsync(baseAddress, AddressLimit);
+    public static Task<bool> AnswersAsync(string baseAddress, string runId) => HealthyAsync(baseAddress, AddressLimit, runId);
 
-    private static async Task<bool> HealthyAsync(string baseAddress, TimeSpan limit)
+    private static async Task<bool> HealthyAsync(string baseAddress, TimeSpan limit, string? runId = null)
     {
         using var handler = new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false, UseCookies = false };
         using var client = new HttpClient(handler) { Timeout = limit };
         try
         {
             using var response = await client.GetAsync(new Uri(baseAddress.TrimEnd('/') + WebUiHost.HealthPath), HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
-            return response.IsSuccessStatusCode && response.Headers.Contains(WebUiHost.HealthHeader);
+            return response.IsSuccessStatusCode && response.Headers.Contains(WebUiHost.HealthHeader)
+                && (runId is null || (response.Headers.TryGetValues(WebUiHost.RunHeader, out var named) && named.Contains(runId, StringComparer.Ordinal) && runId.Length > 0));
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or InvalidOperationException or UriFormatException)
         {

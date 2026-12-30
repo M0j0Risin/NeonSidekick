@@ -250,6 +250,12 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] A new profile's toolbar shows ⚙️ 🛠️ 📊 │ 📣 🪄 🎓 │ 🪪 🦉 🙋 │ 🌐 📁 🔗 │ 💾 📱 🤗 │ and then the shell switches, with no gap where a Windows-only item is left out.
 - [ ] Type `@`, pick a file with a space in its name: the line reads `@"a file with spaces.txt"`, and the model reads that file.
 
+## The fixes of the last-15 review (2026-12-30, review-fixes-2026-12-29)
+
+- [ ] `pwsh ./build.ps1 -TestOnly` is green: `MacTidyUpTests.OnMacOS_ThePdfWording_HasNoPrintToPdf` has new words here that Windows can't run.
+- [ ] */settings › PDF engine* on `printer`, and *Docker servers* on and off: each says what a Mac lacks (no such printer, no GPU in Docker), never "needs Windows".
+- [ ] A file whose name really holds quotes (`"a b".txt`) still opens by that name, and `@"my notes.txt"` and `"my notes.txt"` both find `my notes.txt`.
+
 ## Later, out of this pass (2026-12-18, the user's call)
 
 Design work, not checks: plain bullets, counted by no tally.

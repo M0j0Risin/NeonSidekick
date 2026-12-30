@@ -10672,7 +10672,7 @@ internal sealed partial class SettingsMenu
         SettingsField.BotChatRecentContext => on ? "the bots are told the last messages of this chat" : "the bots start fresh on the topic",
         SettingsField.DockerWrites => on ? "the model may start, stop, pull and prune, each change asking first" : "the model may only look at Docker",
         SettingsField.DockerServers => OperatingSystem.IsMacOS()   // a Mac says why, 2026-10-11 (Docker Desktop's VM has no GPU)
-            ? on ? "needs Windows: Docker Desktop on a Mac passes no GPU to containers" : "no Docker servers; they need Windows (no GPU in Docker on a Mac)"
+            ? on ? "nothing on a Mac: Docker Desktop passes no GPU to containers there" : "no Docker servers; Docker on a Mac has no GPU for them"
             : on ? "/server offers the chosen containers" : "no Docker servers; this run's containers stop at the reconnect",
         SettingsField.DockerServerOneAtATime => on ? "starting a container stops the other chosen ones" : "chosen containers can run side by side",
         SettingsField.DockerServerStopOnExit => on ? "after a start, the exit stops the running chosen containers" : "the chosen containers keep running after the app exits",

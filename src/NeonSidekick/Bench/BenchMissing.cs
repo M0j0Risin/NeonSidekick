@@ -46,20 +46,27 @@ public sealed record BenchMissingList(IReadOnlyList<BenchTarget> Targets, int Co
 }
 
 /// <summary>
+/// What asking a model at each level told (2026-12-30, the review's #18 and #19): its <paramref name="Levels"/>; or, with null, that nothing could be told, and all
+/// five are tried; or <paramref name="Refused"/>, why the server refused every one, so there is nothing to run.
+/// </summary>
+public sealed record MeasuredReasoning(ReasoningChoices? Levels, string? Refused = null);
+
+/// <summary>
 /// What <c>/bench missing</c> counts (2026-12-28, the user's ask: <c>/bench all</c> in one batch on every local model, at every level it offers, that has no
 /// full run saved). Pure: what a full run is, which level a saved run covers, and a model's missing ones.
 /// </summary>
 public static class BenchMissing
 {
     /// <summary>
-    /// Whether <paramref name="run"/> is a full one: not canceled, a result for every test (a skip counts), not every one an error, and not from a hosted
-    /// API or Claude Code, whose model of the same name is another.
+    /// Whether <paramref name="run"/> is a full one: not canceled, a result for every test (a skip counts), with an error in it at least one graded
+    /// (2026-12-30, the review's #11: errors and skips alone passed for one), and not from a hosted API or Claude Code, whose model of the same name is another.
     /// </summary>
     public static bool IsFull(BenchRun run)
     {
         ArgumentNullException.ThrowIfNull(run);
         var ran = run.Results.Select(r => r.Test).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return !run.Cancelled && BenchCatalog.All.All(t => ran.Contains(t.Id)) && run.Results.Any(r => r.Verdict != BenchVerdict.Error)
+        return !run.Cancelled && BenchCatalog.All.All(t => ran.Contains(t.Id))
+            && (run.Results.All(r => r.Verdict != BenchVerdict.Error) || run.Results.Any(r => r.Verdict is BenchVerdict.Pass or BenchVerdict.Fail))
             && !ApiKeys.IsHostedApi(run.Server) && !Claude.ClaudeCliEndpoint.IsClaudeCli(run.Server);
     }
 
@@ -83,7 +90,7 @@ public static class BenchMissing
         ArgumentNullException.ThrowIfNull(runs);
         for (int i = runs.Count - 1; i >= 0; i--)
         {
-            if (runs[i].ContainerId == containerId && ReasoningChoices.FromByLevel(runs[i].Levels) is { } levels)
+            if (runs[i].ContainerId == containerId && ReasoningChoices.FromByLevel(runs[i].ContainerLevels ?? runs[i].Levels) is { } levels)
             {
                 return (runs[i].Model, levels);
             }
@@ -92,29 +99,29 @@ public static class BenchMissing
         return null;
     }
 
-    /// <summary>The levels the newest run of one of <paramref name="names"/> on <paramref name="server"/> kept; null for none.</summary>
+    /// <summary>
+    /// The levels the newest run of one of <paramref name="names"/> on <paramref name="server"/> kept; null for none. A run noted for a container before
+    /// 2026-12-30 holds the container's in their place, so it is asked last (the review's #7).
+    /// </summary>
     public static ReasoningChoices? SavedLevels(IReadOnlyList<BenchRun> runs, IReadOnlyCollection<string> names, Uri server)
     {
         ArgumentNullException.ThrowIfNull(runs);
         ArgumentNullException.ThrowIfNull(server);
-        for (int i = runs.Count - 1; i >= 0; i--)
-        {
-            if (names.Contains(runs[i].Model, StringComparer.OrdinalIgnoreCase) && ApiKeys.SameServer(runs[i].Server, server.AbsoluteUri)
-                && ReasoningChoices.FromByLevel(runs[i].Levels) is { } levels)
-            {
-                return levels;
-            }
-        }
-
-        return null;
+        var kept = runs.Reverse().Where(r => names.Contains(r.Model, StringComparer.OrdinalIgnoreCase) && ApiKeys.SameServer(r.Server, server.AbsoluteUri)
+            && ReasoningChoices.FromByLevel(r.Levels) is not null).ToList();
+        return ReasoningChoices.FromByLevel((kept.Find(r => !NotedTheOldWay(r)) ?? kept.FirstOrDefault())?.Levels);
     }
+
+    private static bool NotedTheOldWay(BenchRun run) => run.ContainerId is not null && run.ContainerLevels is null && !Docker.DockerEndpoint.IsDocker(run.Server);
 
     /// <summary>
     /// The levels a model showed when each was asked the same short question (<paramref name="answers"/>, in <see cref="ReasoningLevel.Levels"/>' order:
     /// the prompt's tokens and the reply, null for a level the server refused). A refused level isn't offered; levels with the same tokens and the same
-    /// reply are one, named by the first that thinks. Tokens alone won't do: a template may only swap a word. Null when every one was refused.
+    /// reply are one, named by the first that thinks. Tokens alone won't do: a template may only swap a word. A reply <c>Cut</c> at the cap is like no other
+    /// (2026-12-30, the review's #3): thinking that only began the same isn't the same level, and one level too many costs a run where one too few never
+    /// runs. Null when every one was refused.
     /// </summary>
-    public static ReasoningChoices? Measured(IReadOnlyList<(long? Tokens, string Reply)?> answers)
+    public static ReasoningChoices? Measured(IReadOnlyList<(long? Tokens, string Reply, bool Cut)?> answers)
     {
         ArgumentNullException.ThrowIfNull(answers);
         var words = new string?[ReasoningLevel.Levels.Length];
@@ -125,7 +132,7 @@ public static class BenchMissing
                 continue;
             }
 
-            int same = Enumerable.Range(0, i).FirstOrDefault(j => answers[j] is { } earlier && earlier == answer, -1);
+            int same = answer.Cut ? -1 : Enumerable.Range(0, i).FirstOrDefault(j => answers[j] is { } earlier && earlier == answer, -1);
             words[i] = same >= 0 ? words[same] : ReasoningLevel.Levels[i];
         }
 

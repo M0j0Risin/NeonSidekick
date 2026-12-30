@@ -1263,25 +1263,14 @@ public sealed class WorkingDirectory
     /// so <c>link\x</c> with <c>link → C:\</c> is refused as <c>C:\x</c> would be; until that day the spelling alone decided.
     /// </summary>
     /// <remarks>
-    /// Since 2026-12-29 a read of a path passed as the user's mention of it (<c>@notes.txt</c>, <c>@"my notes.txt"</c>) that isn't there finds it
-    /// without the sign, through the same checks; an <c>@types</c> folder that exists wins. A write or a delete keeps the path as written, and so does
+    /// Since 2026-12-29 a read of a path passed as the user's mention of it (<c>@notes.txt</c>, <c>@"my notes.txt"</c>, the quotes alone since 2026-12-30)
+    /// that isn't there finds it without them, through the same checks; an <c>@types</c> folder that exists wins. A write or a delete keeps the path as written, and so does
     /// what is asked on a write's behalf (<see cref="ResolveAsWritten"/>).
     /// </remarks>
     public FileOutcome Resolve(string relative, bool forWrite, out string full)
     {
         var outcome = Resolve(relative, forWrite, linkItself: false, out full);
-        if (forWrite || outcome == FileOutcome.RootGone || (outcome == FileOutcome.Ok && Path.Exists(full))
-            || Llm.MentionName.Without(relative, '@') is not { } mentioned)
-        {
-            return outcome;
-        }
-
-        if (mentioned.Length > 2 && mentioned[0] == '"' && mentioned[^1] == '"')
-        {
-            mentioned = mentioned[1..^1];
-        }
-
-        if (Resolve(mentioned, forWrite: false, linkItself: false, out string bare) != FileOutcome.Ok || !Path.Exists(bare))
+        if (forWrite || Mentioned(relative, outcome, full, out string bare) is null)
         {
             return outcome;
         }
@@ -1291,8 +1280,25 @@ public sealed class WorkingDirectory
     }
 
     /// <summary>
+    /// <paramref name="path"/> without the sign and quotes of a mention when nothing goes by it as written and something does by the bare name; else as
+    /// given (2026-12-30, the review's #14 and #15). For a tool that judges a name before it looks, and for a write that must not make a second file
+    /// beside the one the user meant.
+    /// </summary>
+    public string Unmentioned(string path) => Mentioned(path, ResolveAsWritten(path, out string full), full, out _) ?? path;
+
+    /// <summary>The bare name a mention stands for and its full path; null when <paramref name="relative"/> is there as written, isn't a mention, or names nothing.</summary>
+    private string? Mentioned(string relative, FileOutcome outcome, string full, out string bare)
+    {
+        bare = "";
+        return outcome == FileOutcome.RootGone || (outcome == FileOutcome.Ok && Path.Exists(full)) || Llm.MentionName.Path(relative) is not { } name
+            || Resolve(name, forWrite: false, linkItself: false, out bare) != FileOutcome.Ok || !Path.Exists(bare)
+            ? null : name;
+    }
+
+    /// <summary>
     /// <see cref="Resolve(string, bool, out string)"/> for a read that settles where a write goes (2026-12-29): the path exactly as written, so a
-    /// download to <c>@docs</c> never lands in <c>docs</c>.
+    /// download to <c>@docs</c> never lands in <c>docs</c>. And for a name the app gives itself (2026-12-30, the review's #2: a repository's own
+    /// <c>@types/x.ts</c>, deleted, was read as <c>types/x.ts</c>).
     /// </summary>
     public FileOutcome ResolveAsWritten(string relative, out string full) => Resolve(relative, forWrite: false, linkItself: false, out full);
 

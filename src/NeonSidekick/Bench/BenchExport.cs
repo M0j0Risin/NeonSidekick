@@ -46,7 +46,11 @@ public static class BenchExport
             return (usage, true);
         }
 
-        var runs = history.Runs();
+        if (!history.TryRuns(out var runs, out string? unread))
+        {
+            return (BenchText.RunsUnread(unread), true);
+        }
+
         if (runs.Count == 0)
         {
             return (BenchText.NoneSaved, true);

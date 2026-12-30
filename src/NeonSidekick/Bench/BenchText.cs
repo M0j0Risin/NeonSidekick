@@ -639,7 +639,7 @@ public static partial class BenchText
     /// <summary>A forget that matches nothing. Pinned.</summary>
     public static string NoneMatch(string words) => "No saved bench runs match \"" + words + "\".";
 
-    /// <summary>A forget with nothing saved (or an unreadable file, read as none). Pinned.</summary>
+    /// <summary>A forget with nothing saved (or a damaged file, read as none). Pinned.</summary>
     public const string NoneSaved = "No saved bench runs.";
 
     /// <summary>A Bench tab delete whose runs went since the tab was drawn (2026-11-29, the review of 48472034's #16): nothing to delete. Pinned.</summary>
@@ -647,6 +647,9 @@ public static partial class BenchText
 
     /// <summary>A delete whose write failed: the file is as it was.</summary>
     public static string DeleteFailed(string? reason) => "Couldn't delete the bench runs: " + (string.IsNullOrWhiteSpace(reason) ? "see the log" : reason.TrimEnd('.')) + ".";
+
+    /// <summary>The saved runs couldn't be read (2026-12-30, the review's #12): said instead of "none saved", which a locked file read as.</summary>
+    public static string RunsUnread(string? reason) => "Couldn't read the saved bench runs: " + (string.IsNullOrWhiteSpace(reason) ? "see the log" : reason.TrimEnd('.')) + ".";
 
     /// <summary>A delete from the Bench tab while <c>/bench</c> runs (it appends to the same file). Pinned.</summary>
     public const string NotWhileRunning = "Not while a bench run is going.";

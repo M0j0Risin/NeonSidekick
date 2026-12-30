@@ -913,7 +913,7 @@ public sealed class Assistant
             1 => parts[0],
             _ => string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1],
         };
-        return list.Length == 0 ? "" : "In the user's message, " + list + "; pass the name without the sign.";
+        return list.Length == 0 ? "" : "In the user's message, " + list + "; pass the name without the sign" + ((signs & MentionSigns.File) != 0 ? " or the quotes." : ".");
     }
 
     /// <summary>The system prompt with the default persona: the persona and the rules, each its own block (2026-10-03).</summary>

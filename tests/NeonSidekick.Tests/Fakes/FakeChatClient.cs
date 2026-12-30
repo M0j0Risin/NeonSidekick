@@ -17,6 +17,9 @@ public sealed class FakeChatClient : IChatClient, NeonSidekick.Llm.IReasoningCli
 
     public Task<NeonSidekick.Llm.ReasoningChoices?> LearnReasoningAsync(CancellationToken cancellationToken) => Task.FromResult(ReasoningChoices);
 
+    /// <summary>The levels another source told (2026-12-30): kept only while this "model" says nothing of its own, as the app's client keeps them.</summary>
+    public void TellReasoning(NeonSidekick.Llm.ReasoningChoices choices) => ReasoningChoices ??= choices;
+
     private readonly Queue<IReadOnlyList<ChatResponseUpdate>> _scripts = new();
 
     /// <summary>What the scripts of <see cref="EnqueueFailure"/> throw, by the script itself.</summary>

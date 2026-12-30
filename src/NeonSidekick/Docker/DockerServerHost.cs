@@ -21,6 +21,12 @@ public sealed record DockerSwitch(bool Ok, string? Error, Uri? LiveUrl, int Port
 public sealed record DockerStopAll(IReadOnlyList<string> Stopped, IReadOnlyList<string> Errors, string? EngineError = null);
 
 /// <summary>
+/// What a start of several containers did (2026-12-30): the ones started, those of the names that run now (these included), and a sentence per one that
+/// would not start, or the engine's own.
+/// </summary>
+public sealed record DockerStartAll(IReadOnlyList<string> Started, IReadOnlyList<string> Running, IReadOnlyList<string> Errors);
+
+/// <summary>
 /// A clear of the chosen containers (2026-10-26, the review of 12729c54, the user's call: one clear, one engine list under the switcher's
 /// gate, where an owned leave and a leftover sweep had listed apart): the names to stop (the profile's, and the profile's before a switch),
 /// the settings their stops go by, whether the post-stop delay is waited after (a model loads next), and what is spared — names (the
@@ -75,6 +81,12 @@ public interface IDockerServers : IDisposable
     /// waited after, as a switch waits it.
     /// </summary>
     Task<DockerStopAll> ClearAsync(DockerClear request, Action<string>? phase, Action<string>? stoppedOne, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Starts each of <paramref name="names"/> that <paramref name="effective"/> chooses and that doesn't run, side by side and under the switch's gate,
+    /// stopping none and waiting for no model (2026-12-30, the review's #1: what <c>/bench missing</c> stopped comes back).
+    /// </summary>
+    Task<DockerStartAll> StartAsync(IReadOnlyList<string> names, AppSettingsData effective, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -101,6 +113,16 @@ public sealed class DockerServerHost : IDockerServers
 
     /// <summary>The time after a stop's own timeout a container may take to be gone.</summary>
     public static readonly TimeSpan StopGrace = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// How long an app's end waits for the containers' stop (2026-12-30, one place for the screen, headless and <c>/bench missing</c>): the stop's own
+    /// timeout and its grace, then it gives up.
+    /// </summary>
+    public static TimeSpan ExitBudget(AppSettingsData effective)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        return TimeSpan.FromSeconds(Math.Clamp(effective.DockerServerStopTimeoutSeconds, 0, AppSettingsData.MaxDockerServerStopTimeoutSeconds)) + StopGrace;
+    }
 
     /// <summary>How often the ports are asked while the model loads.</summary>
     public static readonly TimeSpan ReadyPoll = TimeSpan.FromSeconds(1);
@@ -297,6 +319,58 @@ public sealed class DockerServerHost : IDockerServers
             }
 
             return new DockerStopAll(stopped, errors);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<DockerStartAll> StartAsync(IReadOnlyList<string> names, AppSettingsData effective, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        var wanted = DockerEndpoint.ChosenNames(effective).Where(n => names.Contains(n, StringComparer.Ordinal)).ToList();
+        if (wanted.Count == 0)
+        {
+            return new DockerStartAll([], [], []);
+        }
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var (all, error) = await _docker.ContainersAsync(cancellationToken).ConfigureAwait(false);
+            if (all is null)
+            {
+                return new DockerStartAll([], [], [error!]);
+            }
+
+            var started = new List<string>();
+            var running = new List<string>();
+            var errors = new List<string>();
+            foreach (string name in wanted)
+            {
+                if (all.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.Ordinal)) is not { } target)
+                {
+                    errors.Add(DockerServerText.NotFound(name));
+                    continue;
+                }
+
+                if (!Active(target))
+                {
+                    var reply = await _docker.ActOneAsync("start", target, null, DockerServerText.By, cancellationToken).ConfigureAwait(false);
+                    if (!reply.Ok)
+                    {
+                        errors.Add(DockerServerText.StartFailed(name, reply.Error!));
+                        continue;
+                    }
+
+                    started.Add(name);
+                }
+
+                running.Add(name);
+            }
+
+            return new DockerStartAll(started, running, errors);
         }
         finally
         {

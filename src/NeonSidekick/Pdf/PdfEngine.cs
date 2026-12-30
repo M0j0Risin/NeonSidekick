@@ -36,7 +36,7 @@ public static class PdfEngine
     private static string DescribeMac(string engine) => Resolve(engine) switch
     {
         Browser => "Edge, Chrome, Brave or Chromium only; no browser, no PDF",
-        Printer => "Microsoft Print to PDF: needs Windows",
+        Printer => "Microsoft Print to PDF: a Mac has no such printer",
         _ => "the browser when one is found",
     };
 }

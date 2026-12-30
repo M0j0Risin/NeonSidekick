@@ -223,6 +223,11 @@ public sealed class PatchFileTool : FileTool, IRefusesPrunedStubs
             return form;
         }
 
+        if (Files.Unmentioned(path) is { } bare && bare != path)
+        {
+            return FileText.MentionedForWrite(path, bare);   // 2026-12-30, the review's #15
+        }
+
         if (list)
         {
             if (!TryReadEdits(arguments, out var steps, out error))

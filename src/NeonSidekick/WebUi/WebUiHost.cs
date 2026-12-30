@@ -37,6 +37,12 @@ public interface IWebUiHost : IAsyncDisposable
     /// </summary>
     bool PortHasListener(int port) => false;
 
+    /// <summary>
+    /// This server's own random id, new for each one made (2026-12-30, the review's #8): what its <c>/health</c> says beside the app's name, so an address
+    /// can be told to be this very server's. A host without one (a test's) is empty.
+    /// </summary>
+    string RunId => "";
+
     /// <summary>Starts serving; throws <see cref="IOException"/> or <see cref="SocketException"/> when the port cannot be bound.</summary>
     Task StartAsync(WebUiBinding binding, CancellationToken cancellationToken);
 
@@ -78,10 +84,16 @@ public sealed class WebUiHost : IWebUiHost
     public const string HealthPath = "/health";
 
     /// <summary>
-    /// <see cref="HealthPath"/>'s own header (2026-12-18): it names the app and nothing else (no profile, version or token; the sign-in page names it to
+    /// <see cref="HealthPath"/>'s own header (2026-12-18): it names the app and nothing else (no profile, version or token; <see cref="RunHeader"/> beside it names the run; the sign-in page names it to
     /// the same strangers), so a second copy can tell the port is another copy's (<see cref="WebUiPortCheck.AnotherCopyAsync"/>). Pinned: copies of two versions read it.
     /// </summary>
     public const string HealthHeader = "X-NeonSidekick";
+
+    /// <summary>
+    /// <see cref="HealthPath"/>'s second header (2026-12-30, the review's #8): <see cref="RunId"/>, which names this run of the server and no profile, version
+    /// or token, so <c>/webui browser</c> can tell its own server from another copy's at a typed HTTPS address (<see cref="WebUiPortCheck.AnswersAsync"/>).
+    /// </summary>
+    public const string RunHeader = "X-NeonSidekick-Run";
 
     /// <summary>The most bytes a request body may hold.</summary>
     public const long MaxBodyBytes = 64 * 1024;
@@ -150,6 +162,9 @@ public sealed class WebUiHost : IWebUiHost
             return false;
         }
     }
+
+    /// <inheritdoc/>
+    public string RunId { get; } = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
 
     /// <param name="backend">The app's side of every request.</param>
     /// <param name="contentRoot">An existing folder the host may call its content root (the app's home); nothing is read from it.</param>
@@ -304,6 +319,7 @@ public sealed class WebUiHost : IWebUiHost
             if (path == HealthPath)
             {
                 response.Headers[HealthHeader] = "web-ui";
+                response.Headers[RunHeader] = RunId;
                 await TextAsync(context, "ok").ConfigureAwait(false);
                 return;
             }

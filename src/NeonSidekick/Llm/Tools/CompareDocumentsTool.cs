@@ -81,6 +81,9 @@ public sealed class CompareDocumentsTool : FileTool
             return ClockText.BadInteger(FromCharArgument, rawFrom);
         }
 
+        // Each side's ending is judged before the file is looked for, so a mention's sign and quotes go first (2026-12-30, the review's #14).
+        oldPath = FilesFor(oldPath).Unmentioned(oldPath);
+        newPath = FilesFor(newPath).Unmentioned(newPath);
         if ((Refuse(oldPath) ?? Refuse(newPath)) is { } refused)
         {
             return refused;

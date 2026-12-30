@@ -175,7 +175,7 @@ internal sealed partial class ChatScreen
             for (int n = 1; n <= Images.ImageOutput.MaxNumbered; n++)
             {
                 string tried = Images.ImageOutput.Numbered(target, n);
-                if (files.Resolve(tried, forWrite: false, out string there) == FileOutcome.Ok && File.Exists(there))
+                if (files.ResolveAsWritten(tried, out string there) == FileOutcome.Ok && File.Exists(there))
                 {
                     hash ??= Convert.ToHexString(SHA256.HashData(bytes));
                     if (new FileInfo(there).Length == bytes.LongLength && Sha256Of(there) == hash)

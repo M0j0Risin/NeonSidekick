@@ -58,7 +58,7 @@ public partial class ChatScreenTests
     }
 
     /// <summary>Whether the Web UI answers at an address, for the screen: no test asks a network. Yes by default.</summary>
-    private Func<string, Task<bool>> _webUiAnswers = _ => Task.FromResult(true);
+    private Func<string, string, Task<bool>> _webUiAnswers = (_, _) => Task.FromResult(true);
 
     /// <summary>
     /// 2026-12-28 (the user's ask): <c>/webui browser</c> opens the HTTPS address <c>/webui</c> offers first once it answers there, asked once with the
@@ -77,7 +77,7 @@ public partial class ChatScreenTests
     {
         string address = setting.StartsWith("https", StringComparison.Ordinal) ? setting : ServeAddress;
         var asked = new List<string>();
-        _webUiAnswers = at => { asked.Add(at); return Task.FromResult(answers); };
+        _webUiAnswers = (at, run) => { asked.Add(at); return Task.FromResult(answers && run == "run-1"); };   // this server's own id (2026-12-30, the review's #8)
         ServeAnswers(_ => new TailscaleServeResult(rule ? ServeAddress : null, funnel, []));
         var log = new List<string>();
         void Collect(DiagnosticEvent e) { lock (log) { log.Add(e.Message); } }
@@ -288,8 +288,8 @@ public partial class ChatScreenTests
             i =>
             {
                 link = Assert.Single(_copied);
-                _running!.OpenLinkLine(link, WebUiText.TokenWarning, _running.FlowForTests);   // not the link: nothing
-                _running.OpenLinkLine(link, link[..30], _running.FlowForTests);              // a wrapped piece of it: opened
+                _running!.OpenLinkLine(new WebUiLink(link, WebUiLinkKind.Localhost), once: false, WebUiText.TokenWarning, _running.FlowForTests);   // not the link: nothing
+                _running.OpenLinkLine(new WebUiLink(link, WebUiLinkKind.Localhost), once: false, link[..30], _running.FlowForTests);              // a wrapped piece of it: opened
                 WaitUntil(() => _openedUrls.Count == 1);
                 PushLine(i, "/exit");
             });
@@ -319,9 +319,9 @@ public partial class ChatScreenTests
             i =>
             {
                 link = Assert.Single(_copied);
-                _running!.OpenLinkLine(link, "   ", _running.FlowForTests);                                  // blank: nothing
-                _running.OpenLinkLine(link, new string(QrView.Cell, 20) + " x", _running.FlowForTests);   // not all cells: nothing
-                _running.OpenLinkLine(link, "  " + new string(QrView.Cell, 41) + "  ", _running.FlowForTests);   // a row of the code: opened
+                _running!.OpenLinkLine(new WebUiLink(link, WebUiLinkKind.Https), once: false, "   ", _running.FlowForTests);                                  // blank: nothing
+                _running.OpenLinkLine(new WebUiLink(link, WebUiLinkKind.Https), once: false, new string(QrView.Cell, 20) + " x", _running.FlowForTests);   // not all cells: nothing
+                _running.OpenLinkLine(new WebUiLink(link, WebUiLinkKind.Https), once: false, "  " + new string(QrView.Cell, 41) + "  ", _running.FlowForTests);   // a row of the code: opened
                 WaitUntil(() => _openedUrls.Count == 1);
                 PushLine(i, "/exit");
             });
@@ -329,6 +329,40 @@ public partial class ChatScreenTests
         await RunAsync(input);
 
         Assert.StartsWith(ServeAddress + "/", Assert.Single(_openedUrls), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A double-click on the HTTPS tab's link signs in as its tab says (2026-12-30, the review's #16): on the internet (Funnel) once, never with the token,
+    /// and the page at an address Serve gave is the app's own, so the model never drives it. Another tab's link stays as <i>Sign-in mode</i> has it.
+    /// </summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task ADoubleClickOnATabsLink_SignsInAsTheTabSays(bool https, bool funnel)
+    {
+        HttpsReady();
+        _settings.Update(d => { d.WebOpenLinksIn = NeonSidekick.Web.OpenLinksIn.DefaultBrowser; d.WebBrowserSignInMode = NeonSidekick.Web.WebSignInMode.UrlWithToken; });
+        ServeAnswers(_ => new TailscaleServeResult(ServeAddress, funnel, []));
+        string address = https ? ServeAddress : "http://localhost:8765";
+        bool? own = null;
+        var input = WhenIdle(
+            i =>
+            {
+                var link = new WebUiLink(address + "/signin?once=shown", https ? WebUiLinkKind.Https : WebUiLinkKind.Localhost);
+                _running!.OpenLinkLine(link, once: funnel, link.Url, _running.FlowForTests);
+                WaitUntil(() => _openedUrls.Count == 1);
+                own = _running.IsOwnPage(new Uri(ServeAddress + "/"));
+                PushLine(i, "/exit");
+            });
+
+        await RunAsync(input);
+
+        string opened = Assert.Single(_openedUrls);
+        Assert.StartsWith(address + "/signin?", opened, StringComparison.Ordinal);
+        Assert.Equal(https && funnel, opened.Contains("?" + WebUiAuth.OnceQuery + "=", StringComparison.Ordinal));
+        Assert.Equal(!(https && funnel), opened.Contains(Token, StringComparison.Ordinal));
+        Assert.Equal(https, own);
     }
 
     /// <summary>

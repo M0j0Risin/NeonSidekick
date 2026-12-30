@@ -175,6 +175,12 @@ public sealed class WriteFileTool : FileTool, IRefusesPrunedStubs, IAcceptsArgum
             return new ValueTask<object?>(stub);
         }
 
+        // The user's mention written as a name (2026-12-30, the review's #15): @notes.txt would be a second file beside notes.txt.
+        if (!(raw.Trim().Length > 0 && mode == WriteMode.Create) && Files.Unmentioned(path) is { } bare && bare != path)
+        {
+            return new ValueTask<object?>(FileText.MentionedForWrite(path, bare, ModeArgument + ": " + CreateMode));
+        }
+
         // No mode on a file the model read whole, wrote or patched this session and that is unchanged since (2026-10-10, the user's call: a run
         // retried twice, each a whole request, for files it had just read or made): it is replaced, as mode overwrite would. A file it
         // never saw, or one changed since, is still refused; an explicit create still never replaces.

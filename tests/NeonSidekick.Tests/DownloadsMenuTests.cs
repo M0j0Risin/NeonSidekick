@@ -1,5 +1,6 @@
 using NeonSidekick.App;
 using NeonSidekick.Downloads;
+using NeonSidekick.EmbeddedLlm;
 using NeonSidekick.Perf;
 using NeonSidekick.Speech;
 using NeonSidekick.Tests.Fakes;
@@ -463,6 +464,49 @@ public sealed class DownloadsMenuTests : IDisposable
         Assert.Equal(3, Page(Row(1, DownloadState.Running) with { Detail = "file 1 of 2" }).FooterRows);
         Assert.Equal(4, Page(Row(1, DownloadState.Running), Row(2, DownloadState.Failed) with { Detail = "file 1 of 2", Error = "no route" }).FooterRows);
         Assert.Equal(5, Page(Row(1, DownloadState.Verifying) with { Detail = "file 1 of 2", Waiting = 1, Error = "x" }).FooterRows);
+    }
+
+    /// <summary>
+    /// What the waiting picks will write (2026-12-30, the review's #9): a file two of them share once, what is whole on disk not at all, a partial less what
+    /// it holds, the runtime once, and nothing the running pick fetches; the drafter only with its setting.
+    /// </summary>
+    [Fact]
+    public void WaitingBytes_CountsEachFileOnce_LessWhatIsOnDisk()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "NeonSidekick.Tests", Guid.NewGuid().ToString("N"));
+        string models = Path.Combine(dir, "models"), llama = Path.Combine(dir, "llama");
+        EmbeddedFile Small(EmbeddedFile file, long bytes) => file with { Bytes = bytes };
+        EmbeddedModel Model(int at, long bytes) => EmbeddedModelCatalog.Models[at] is var m
+            ? m with { Model = Small(m.Model, bytes), Mmproj = Small(EmbeddedModelCatalog.Models[0].Mmproj!, 50), Drafter = Small(EmbeddedModelCatalog.Models[0].Drafter!, 20) } : m;
+        void Put(string path, int bytes)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, new byte[bytes]);
+        }
+
+        try
+        {
+            var embedded = new FakeEmbeddedLlm { ModelsDirectory = models, LlamaDirectory = llama, RuntimeBytes = 700 };
+            var (a, b) = (Model(0, 1000), Model(1, 3000));
+            long Waiting(bool drafter, (EmbeddedModel?, LlamaBackend?)? running, params (EmbeddedModel?, LlamaBackend?)[] picks) =>
+                ChatScreen.WaitingBytes(embedded, LlamaBackend.Cuda, drafter, picks, running);
+
+            Assert.Equal(1000 + 3000 + 50 + 20 + 700, Waiting(true, null, (a, null), (b, null)));
+            Assert.Equal(1000 + 3000 + 50 + 700, Waiting(false, null, (a, null), (b, null)));
+            Assert.Equal(3000, Waiting(true, (a, null), (b, null)));                                      // the rest is the running one's row's
+            Assert.Equal(0, Waiting(true, (a, null), (null, LlamaBackend.Cuda)));                         // the runtime it fetches
+            Assert.Equal(700, Waiting(true, (a, null), (null, LlamaBackend.Cpu)));                        // another backend's is another download
+            Assert.Equal(0, Waiting(true, (a, null)));
+
+            Put(ModelStore.PartialPath(EmbeddedModelCatalog.WeightsSpec(models, b).Path), 900);            // part-way
+            Put(EmbeddedModelCatalog.SharedPath(models, b.Mmproj!), 50);                                  // whole
+            Put(Path.Combine(ModelStore.PartsPath(LlamaRelease.Folder(llama, LlamaBackend.Cuda)), "a.zip"), 100);
+            Assert.Equal(1000 + 2100 + 20 + 600, Waiting(true, null, (a, null), (b, null)));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     /// <summary>While a download runs the drive is read again by itself, at most once a tick, and the partials aren't (2026-12-29): "used" moves on.</summary>

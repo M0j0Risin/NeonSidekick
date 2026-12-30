@@ -379,6 +379,16 @@ internal sealed partial class ChatScreen
     /// </summary>
     internal Task HandOverForTestsAsync(SettingsChanges changes, bool run) => ApplySettingsChangesAsync(changes, CancellationToken.None, run);
 
+    /// <summary>
+    /// What a pane the reply ended under leaves behind, for the tests (2026-12-30): a reconnect owed (<paramref name="owed"/>) and an embedded model
+    /// picked. Called under a turn, whose end then carries both out.
+    /// </summary>
+    internal void OweForTests(SettingsChanges owed, EmbeddedLlm.EmbeddedModel pick)
+    {
+        _deferred |= owed;
+        _handoverEmbedded = pick;
+    }
+
     /// <summary>Whether an automation loop is under way, for the tests that hold which turns count as a loop's (2026-11-17).</summary>
     internal bool InAutomationLoopForTests => InAutomationLoop;
 

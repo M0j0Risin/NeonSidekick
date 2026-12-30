@@ -1,6 +1,7 @@
 using System.Net;
 using NeonSidekick.App;
 using NeonSidekick.Bench;
+using NeonSidekick.Docker;
 using NeonSidekick.EmbeddedLlm;
 using NeonSidekick.Llm;
 using NeonSidekick.Tests.Fakes;
@@ -14,7 +15,7 @@ public partial class ChatScreenTests
     private readonly EndlessChatClient _endless = new();
 
     /// <summary>Two embedded models installed, each thinking on or off, the screen on a pane; the profile on <paramref name="url"/> and <paramref name="model"/>.</summary>
-    private FakeEmbeddedLlm UseBenchModels(string url = "http://127.0.0.1:1234/v1", string model = "llama")
+    private FakeEmbeddedLlm UseBenchModels(string url = "http://127.0.0.1:1234/v1", string model = "llama", FakeDockerServers? docker = null)
     {
         UsePane();
         var embedded = new FakeEmbeddedLlm().Installed("gemma-4-e2b", "gemma-4-e4b-qat");
@@ -27,9 +28,180 @@ public partial class ChatScreenTests
         UseEmbedded(embedded);
         _session.Dispose();
         _session = new LlmSession(new LlmEndpointProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)), new ContextLengthProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)),
-            (endpoint, _) => { _endpoints.Add(endpoint); return _endless; }, _time, embedded: embedded);
+            (endpoint, _) => { _endpoints.Add(endpoint); _endless.ReasoningChoices = null; return _endless; }, _time, embedded: embedded, dockerServers: docker);
         _settings.Update(d => { d.TtsOutput = false; d.EmbeddedLlmServer = true; d.LlmUrl = url; d.LlmModel = model; d.LlmReasoning = "high"; d.LlmServers = []; });
+        if (docker is not null)
+        {
+            _settings.Update(d => { d.DockerServers = true; d.DockerServerContainers = [.. docker.List.Chosen.Select(c => c.Name)]; });
+        }
+
         return embedded;
+    }
+
+    /// <summary>A container as the engine lists it, running on <paramref name="port"/>.</summary>
+    internal static DockerContainer RunningBox(string name, int port) =>
+        new("id-" + name, name, "vllm/vllm-openai:latest", "sha", "running", "Up", 0, [new DockerPort("0.0.0.0", port, port, "tcp")], new Dictionary<string, string>(), [], []);
+
+    /// <summary>Two containers started by hand before the batch.</summary>
+    private static FakeDockerServers TwoRunningBoxes() => new() { List = new DockerServerList([RunningBox("sglang_a", 30000), RunningBox("vllm_b", 8000)], [], null) };
+
+    private static (bool A, bool B) BoxesRun(FakeDockerServers docker) => (docker.IsRunning("sglang_a"), docker.IsRunning("vllm_b"));
+
+    /// <summary>
+    /// The containers that ran before the batch come back after it (2026-12-30, the review's #1 and #25): it stops each for the next model. They are still
+    /// nobody's of this run, so <c>Docker containers stop on exit</c> leaves them.
+    /// </summary>
+    [WindowsFact]
+    public async Task BenchMissing_ContainersThatRanBefore_AreStartedAgain_AndStayTheUsers()
+    {
+        var docker = TwoRunningBoxes();
+        UseBenchModels(docker: docker);
+        _settings.Update(d => { d.LlmOneLocalModel = false; d.DockerServerStopOnExit = true; });
+        IReadOnlyList<string>? kept = null;
+        StepsWhenIdle(input => { PushLine(input, "/bench missing"); input.Push(Keys.Enter); }, input => { kept = _session.DockerRunning; PushLine(input, "/exit"); });
+
+        string output = await RunAsync();
+
+        Assert.Contains(SavedBenchRuns(), r => r.ContainerId is not null);
+        Assert.Equal((true, true), BoxesRun(docker));
+        Assert.Contains("Started again", output);
+        Assert.Equal([], kept);
+        Assert.Equal(1234, _session.Endpoint?.BaseUrl.Port);
+    }
+
+    /// <summary>With <c>One local model</c> on, connecting the profile's own model would stop them anyway: they stay stopped.</summary>
+    [WindowsFact]
+    public async Task BenchMissing_ContainersTheProfilesOwnConnectWouldStop_StayStopped()
+    {
+        var docker = TwoRunningBoxes();
+        UseBenchModels(docker: docker);
+        StepsWhenIdle(input => { PushLine(input, "/bench missing"); input.Push(Keys.Enter); }, Line("/exit"));
+
+        await RunAsync();
+
+        Assert.Equal((false, false), BoxesRun(docker));
+    }
+
+    /// <summary>
+    /// The profile's server is a container by its typed address: started before the reconnect, which would find nobody there. After the kill switch too:
+    /// that connect is still made, and nothing else comes back.
+    /// </summary>
+    [WindowsTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BenchMissing_AContainerAtTheProfilesTypedAddress_IsUpBeforeTheReconnect(bool kill)
+    {
+        var docker = TwoRunningBoxes();
+        _http.Map("http://127.0.0.1:30000/v1/models", (_, _) => docker.IsRunning("sglang_a")
+            ? Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, "{\"data\":[{\"id\":\"sglang-model\",\"owned_by\":\"sglang\",\"max_model_len\":32768}]}")) : throw new HttpRequestException("refused"));
+        var embedded = UseBenchModels("http://127.0.0.1:30000/v1", "sglang-model", docker);
+        bool killed = false;
+        _endless.Before = async (_, token) =>
+        {
+            if (kill && !killed && embedded.Running is not null)
+            {
+                killed = true;
+                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.X), Keys.CtrlAlt(ConsoleKey.X));
+                while (!token.IsCancellationRequested)
+                {
+                    await Task.Delay(5, CancellationToken.None);
+                }
+            }
+        };
+        StepsWhenIdle(input => { PushLine(input, "/bench missing"); input.Push(Keys.Enter); }, Line("/exit"));
+
+        await RunAsync();
+
+        Assert.Equal(kill, killed);
+        Assert.NotEmpty(embedded.Starts);
+        Assert.Equal((true, false), BoxesRun(docker));
+        Assert.Equal(30000, _session.Endpoint?.BaseUrl.Port);
+        Assert.NotNull(_session.Assistant);
+        Assert.NotEqual(LlmEndpointProbe.NotAnsweringSource, _session.Endpoint!.Source);
+    }
+
+    /// <summary>
+    /// An end that connects nothing again, a queued <c>/exit</c> or the app told to close (2026-12-30, the review's #10): the batch's model goes, and the
+    /// containers that ran before come back, unless <c>Docker containers stop on exit</c> is on.
+    /// </summary>
+    [WindowsTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task BenchMissing_AnExitUnderIt_LetsItsModelGo_AndTheContainersComeBack(bool closed, bool stopOnExit)
+    {
+        var docker = TwoRunningBoxes();
+        var embedded = UseBenchModels(docker: docker);
+        _settings.Update(d => d.DockerServerStopOnExit = stopOnExit);
+        using var close = new CancellationTokenSource();
+        bool left = false;
+        _endless.Before = async (_, token) =>
+        {
+            if (embedded.Running is not null && !left)
+            {
+                left = true;
+                if (closed)
+                {
+                    await close.CancelAsync();
+                }
+                else
+                {
+                    PushLine("/exit");
+                }
+
+                while (!token.IsCancellationRequested)
+                {
+                    await Task.Delay(5, CancellationToken.None);
+                }
+            }
+        };
+        StepsWhenIdle(input => { PushLine(input, "/bench missing"); input.Push(Keys.Enter); });
+
+        await RunAsync(close.Token);
+
+        Assert.True(left);
+        Assert.Null(embedded.Running);
+        Assert.Equal((!stopOnExit, !stopOnExit), BoxesRun(docker));
+        Assert.Empty(_session.DockerRunning);
+    }
+
+    /// <summary>
+    /// A pick handed over with a reconnect owed (2026-12-30, the review's #17): the pick's own connect stands for it only when it makes one. Switched off, or
+    /// still to download, it made none, and the session stayed without the server the profile names.
+    /// </summary>
+    [WindowsTheory]
+    [InlineData("gemma-4-e2b", false, 1234)]        // installed, embedded servers off: said, and nothing connected
+    [InlineData("gemma-4-e2b", true, 59999)]        // it connects: once
+    [InlineData("gemma-4-12b", true, 59999)]        // a download: the owed one first, and it still switches when it ends
+    public async Task APickHandedOver_NeverSwallowsTheOwedReconnect(string id, bool on, int port)
+    {
+        var embedded = UseBenchModels();
+        _settings.Update(d => d.EmbeddedLlmServer = on);
+        var pick = embedded.Catalog.First(m => m.Id == id);
+        bool installed = embedded.State(pick).IsInstalled;
+        bool owed = false;
+        int before = 0;
+        _endless.Before = (_, _) =>
+        {
+            if (!owed)
+            {
+                owed = true;
+                before = _endpoints.Count;
+                _running!.OweForTests(SettingsChanges.Llm, pick);
+            }
+
+            return Task.CompletedTask;
+        };
+        StepsWhenIdle(Line("hello"), Line("/keys"), Key(Keys.Escape), Line("/exit"));
+
+        await RunAsync();
+
+        Assert.True(owed);
+        var after = _endpoints.Skip(before).ToList();
+        Assert.Equal(!on || !installed, after.Any(e => e.BaseUrl.Port == 1234));
+        Assert.Equal(port == 59999, EmbeddedEndpoint.IsEmbedded(_session.Endpoint?.BaseUrl));
+        Assert.Equal(installed ? 1 : 2, after.Count);
+        Assert.NotNull(_session.Assistant);
     }
 
     private IReadOnlyList<BenchRun> SavedBenchRuns() => new BenchHistory(_settings.ProfileDirectory).Runs();
@@ -61,6 +233,42 @@ public partial class ChatScreenTests
         Assert.Equal(("http://127.0.0.1:1234/v1", "llama", "high"), (_settings.Current.LlmUrl, _settings.Current.LlmModel, _settings.Current.LlmReasoning));
         Assert.Equal("http://127.0.0.1:1234/v1", _session.Endpoint?.BaseUrl.AbsoluteUri);
         Assert.Null(embedded.Running);
+    }
+
+    /// <summary>
+    /// The saved runs' file held by another program (2026-12-30, the review's #12): read as none, every level of every model was offered again. The Bench
+    /// tab and the argument list keep the last list they read, and read again once it is let go.
+    /// </summary>
+    [WindowsFact]
+    public async Task BenchMissing_AHeldFile_IsAnError_AndTheTabKeepsItsLastRuns()
+    {
+        UseBenchModels();
+        var history = new BenchHistory(_settings.ProfileDirectory);
+        history.Append(BenchMissingTests.Full("llama", "low"));
+        FileStream? held = null;
+        int before = 0, during = 0, after = 0;
+        StepsWhenIdle(
+            input =>
+            {
+                before = _running!.BenchCompletionRuns().Count;
+                history.Append(BenchMissingTests.Full("llama", "high"));
+                held = new FileStream(history.FilePath, FileMode.Open, FileAccess.Read, FileShare.None);
+                during = _running.BenchCompletionRuns().Count;
+                PushLine(input, "/bench missing");
+            },
+            input =>
+            {
+                held!.Dispose();
+                after = _running!.BenchCompletionRuns().Count;
+                PushLine(input, "/exit");
+            });
+
+        string output = await RunAsync();
+
+        Assert.Equal((1, 1, 2), (before, during, after));
+        Assert.Contains("Couldn't read the saved bench runs: ", output);
+        Assert.DoesNotContain(BenchText.MissingTitle, output);
+        Assert.Equal(2, SavedBenchRuns().Count);
     }
 
     [WindowsFact]

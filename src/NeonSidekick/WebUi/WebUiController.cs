@@ -81,6 +81,9 @@ public sealed class WebUiController : IAsyncDisposable
     /// <summary>The port it serves on, or 0.</summary>
     public int Port => Volatile.Read(ref _host)?.Port ?? 0;
 
+    /// <summary>The id of the server it runs now (<see cref="IWebUiHost.RunId"/>), or empty.</summary>
+    public string RunId => Volatile.Read(ref _host)?.RunId ?? "";
+
     /// <summary>Why it isn't serving, when the last start failed (2026-12-18): what <c>/webui</c>'s pane and <c>/webui browser</c> say.</summary>
     public WebUiPortProblem Problem => _problem;
 

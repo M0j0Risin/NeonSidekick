@@ -452,6 +452,22 @@ public sealed class DockerServerTests : IDisposable
         Assert.DoesNotContain("POST /v1.47/containers/id-paused_c/stop?t=30", Acts());
     }
 
+    /// <summary>What <c>/bench missing</c> stopped comes back (2026-12-30): the chosen ones named that don't run, no other stopped, no model waited for.</summary>
+    [Fact]
+    public async Task Start_StartsTheNamedOnesThatDoNotRun_StoppingNone_AndWaitsForNoModel()
+    {
+        _settings.DockerServerContainers = ["sglang_a", "vllm_b", "paused_c", "gone"];
+
+        var result = await _host.StartAsync(["sglang_a", "vllm_b", "gone", "mysql_dev"], _settings, CancellationToken.None);
+
+        Assert.Equal(["vllm_b"], result.Started);
+        Assert.Equal(["sglang_a", "vllm_b"], result.Running);
+        Assert.Equal([DockerServerText.NotFound("gone")], result.Errors);
+        Assert.Equal(("running", "running"), (_engine.State("sglang_a"), _engine.State("vllm_b")));
+        Assert.Empty(_probed);
+        Assert.Empty(_waits);
+    }
+
     [Fact]
     public async Task Clear_StopsTheRunningChosenOnes_AndNothingElse_FromOneList_ReportingEach()
     {

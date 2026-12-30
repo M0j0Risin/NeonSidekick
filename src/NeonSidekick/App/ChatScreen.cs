@@ -8010,12 +8010,25 @@ internal sealed partial class ChatScreen
 
     private const string CompletionCacheFamily = "completion";
 
-    /// <summary>The saved bench runs for <c>/bench forget</c>'s argument list (2026-11-29, the review of 48472034's #65): through <see cref="CompletionRead{T}"/>, so a keystroke doesn't parse tests.json again.</summary>
-    private IReadOnlyList<NeonSidekick.Bench.BenchRun> BenchCompletionRuns()
+    /// <summary>The saved bench runs for <c>/bench forget</c>'s argument list (2026-11-29, the review of 48472034's #65): through <see cref="CompletionRead{T}"/>, so a keystroke doesn't parse tests.json again. A refused read isn't cached (2026-12-30, the review's #12): the same file's last good list stands in until the next read.</summary>
+    internal IReadOnlyList<NeonSidekick.Bench.BenchRun> BenchCompletionRuns()
     {
         var history = new NeonSidekick.Bench.BenchHistory(_settings.ProfileDirectory);
-        return CompletionRead(history.FilePath, history.Runs);
+        try
+        {
+            var runs = CompletionRead(history.FilePath, history.ReadOnce);
+            _benchRunsRead = new BenchRunsRead(history.FilePath, runs);
+            return runs;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return _benchRunsRead is { } last && last.Path == history.FilePath ? last.Runs : [];
+        }
     }
+
+    private sealed record BenchRunsRead(string Path, IReadOnlyList<NeonSidekick.Bench.BenchRun> Runs);
+
+    private volatile BenchRunsRead? _benchRunsRead;   // the page's threads read it too
 
     /// <summary>The note beside <c>/plan open --chat</c> on the argument list (2026-10-27). Pinned.</summary>
     public const string PlanOpenChatNote = "pick a plan up to talk it through: nothing is sent until your next message";
@@ -12865,7 +12878,7 @@ internal sealed partial class ChatScreen
         ReadResult read;
         if (office is not null)
         {
-            var (text, cut, error) = await OfficeAloudAsync(target, cancellationToken).ConfigureAwait(false);
+            var (text, cut, error) = await OfficeAloudAsync(office, cancellationToken).ConfigureAwait(false);
             if (text is null)
             {
                 if (error is not null)
@@ -16877,11 +16890,12 @@ internal sealed partial class ChatScreen
     /// behind the input line since later that day (<see cref="StartEmbeddedDownloadAsync"/>): the save, the connect and, since 2026-12-25, the
     /// reasoning picker (first, while the walk was on screen, until then) wait for the download's end.
     /// </summary>
-    private async Task UseEmbeddedModelAsync(EmbeddedLlm.EmbeddedModel model, bool reasoning, CancellationToken cancellationToken)
+    /// <returns>Whether it connected now (2026-12-30): false when it was refused, is downloaded first, or is held by an override.</returns>
+    private async Task<bool> UseEmbeddedModelAsync(EmbeddedLlm.EmbeddedModel model, bool reasoning, CancellationToken cancellationToken)
     {
         if (_session.Embedded is not { } embedded)
         {
-            return;
+            return false;
         }
 
         // Switched off (2026-09-29): the catalog still removes, but nothing is used or downloaded to be used — save from the Connect a model page,
@@ -16891,7 +16905,7 @@ internal sealed partial class ChatScreen
         if (switchOn && !_embeddedFromConnect)
         {
             _transcript.Error(EmbeddedLlm.EmbeddedLlmText.SwitchedOffError);
-            return;
+            return false;
         }
 
         if (!embedded.State(model).IsInstalled)
@@ -16900,7 +16914,7 @@ internal sealed partial class ChatScreen
             if (embedded.State(model).IsOutdated && _menu.CanShowMenus()
                 && !await _menu.ConfirmAsync(EmbeddedLlm.EmbeddedLlmText.UpdateQuestion(model, embedded.RuntimeBytesToDownload(_effective()), embedded.BytesToDownload(model, _effective().EmbeddedDrafter)), cancellationToken).ConfigureAwait(false))
             {
-                return;
+                return false;
             }
 
             // The Connect page's download turns the switch on as it starts (2026-12-18, the user's call after the Mac pass: on at its end until then, a
@@ -16911,10 +16925,10 @@ internal sealed partial class ChatScreen
             }
 
             await StartEmbeddedDownloadAsync(model, () => SwitchToEmbeddedAsync(model, reasoning, cancellationToken, switchOn, downloaded: true), cancellationToken).ConfigureAwait(false);
-            return;
+            return false;
         }
 
-        await SwitchToEmbeddedAsync(model, reasoning, cancellationToken, switchOn).ConfigureAwait(false);
+        return await SwitchToEmbeddedAsync(model, reasoning, cancellationToken, switchOn).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -16922,7 +16936,8 @@ internal sealed partial class ChatScreen
     /// the Connect a model page, 2026-10-22), the save, the reasoning picker when asked, the connect; a model never loaded before
     /// (<see cref="LlmSession.ReasoningKnown(EmbeddedLlm.EmbeddedModel)"/>), or <paramref name="downloaded"/> just now, is asked about after its load (2026-12-25).
     /// </summary>
-    private async Task SwitchToEmbeddedAsync(EmbeddedLlm.EmbeddedModel model, bool reasoning, CancellationToken cancellationToken, bool switchOn = false, bool downloaded = false)
+    /// <returns>Whether it connected: false when an override holds the pick.</returns>
+    private async Task<bool> SwitchToEmbeddedAsync(EmbeddedLlm.EmbeddedModel model, bool reasoning, CancellationToken cancellationToken, bool switchOn = false, bool downloaded = false)
     {
         if (switchOn && !_settings.Current.EmbeddedLlmServer)
         {
@@ -16932,7 +16947,7 @@ internal sealed partial class ChatScreen
         _menu.SaveEmbeddedModel(model.Id);
         if (PickHeldByOverride(EmbeddedLlm.EmbeddedEndpoint.BaseUrl, model.Id))
         {
-            return;
+            return false;
         }
 
         bool before = reasoning && !downloaded && _session.ReasoningKnown(model);
@@ -16946,6 +16961,8 @@ internal sealed partial class ChatScreen
         {
             await AskReasoningAfterLoadAsync(cancellationToken).ConfigureAwait(false);
         }
+
+        return true;
     }
 
     /// <summary>
@@ -17757,9 +17774,11 @@ internal sealed partial class ChatScreen
 
     private async Task ApplyMenuChangesAsync(SettingsChanges changes, EmbeddedLlm.EmbeddedModel? embeddedPick, CancellationToken cancellationToken, bool run = false)
     {
-        // An embedded model used or installed from the catalog (2026-09-29): its own install and connect below stand for
-        // the LLM reconnect any other change on the tab asked for.
-        if (embeddedPick is not null)
+        // An embedded model used from the catalog (2026-09-29): its own connect below stands for the LLM reconnect any other change on the tab asked for.
+        // Only when it makes one now (2026-12-30, the review's #17): one to download connects at its end, one while embedded servers are off never. That
+        // reconnect comes first then: made after, it would move the LLM generation, and the download queued would no longer switch when it ends.
+        bool stands = embeddedPick is not null && changes.HasFlag(SettingsChanges.Llm) && ConnectsNow(embeddedPick);
+        if (stands)
         {
             changes &= ~SettingsChanges.Llm;
         }
@@ -17775,11 +17794,15 @@ internal sealed partial class ChatScreen
         }
 
         await ApplySettingsChangesAsync(changes, cancellationToken, run).ConfigureAwait(false);
-        if (embeddedPick is not null)
+        if (embeddedPick is not null && !await UseEmbeddedModelAsync(embeddedPick, reasoning: false, cancellationToken).ConfigureAwait(false) && stands)
         {
-            await UseEmbeddedModelAsync(embeddedPick, reasoning: false, cancellationToken).ConfigureAwait(false);
+            await ApplySettingsChangesAsync(SettingsChanges.Llm, cancellationToken, run).ConfigureAwait(false);   // --url held the pick: saved, not connected
         }
     }
+
+    /// <summary>Whether <see cref="UseEmbeddedModelAsync"/> on <paramref name="model"/> connects now (2026-12-30): installed, and embedded servers on or about to be.</summary>
+    private bool ConnectsNow(EmbeddedLlm.EmbeddedModel model) =>
+        _session.Embedded is { } embedded && embedded.State(model).IsInstalled && (_effective().EmbeddedLlmServer || _embeddedFromConnect);
 
     /// <summary>
     /// The reconnects a settings change asks for, short of a profile switch: the LLM, speech, voice
@@ -23112,9 +23135,9 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// A picture's path resolved where it lives (2026-10-09): a full path in the profile's images folder there, anything else in the
-    /// working directory (<see cref="FileTool.For"/>), each with its own checks.
+    /// working directory (<see cref="FileTool.For"/>), each with its own checks. As written: the path is the one the app recorded (2026-12-30, the review's #2).
     /// </summary>
-    private FileOutcome ResolvePicture(string path, out string full) => FileTool.For(_files, _images, path).Resolve(path, forWrite: false, out full);
+    private FileOutcome ResolvePicture(string path, out string full) => FileTool.For(_files, _images, path).ResolveAsWritten(path, out full);
 
     /// <summary>
     /// The picture viewer on the <c>comfy</c> folder (2026-09-27, the user's ask): <c>/comfy view</c> and the chord (the toolbar's 🎞️ too until 2026-12-29).

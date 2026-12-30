@@ -78,6 +78,35 @@ public sealed class PictureFavoritesPartsTests : IDisposable
         Assert.Equal(category, line.Category);
     }
 
+    /// <summary>
+    /// A favorite called <c>@cat.png</c> beside a <c>cat.png</c> with the same bytes (2026-12-30, the review's #2): copied, where it was counted as there already.
+    /// </summary>
+    [Fact]
+    public void CopyInto_AnAtNamedPicture_IsCopied_BesideTheOneWithoutTheSign()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "NeonSidekick.Tests", Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(dir, "files"), source = Path.Combine(dir, "from", "@cat.png");
+        Directory.CreateDirectory(root);
+        Directory.CreateDirectory(Path.GetDirectoryName(source)!);
+        try
+        {
+            File.WriteAllBytes(source, FakeHeadlessBrowser.TinyPng);
+            File.WriteAllBytes(Path.Combine(root, "cat.png"), FakeHeadlessBrowser.TinyPng);
+            var files = new WorkingDirectory(() => root, new ManualTimeProvider());
+            var item = new FavoriteItem(new PictureFavorite("f1", source, [], DateTimeOffset.UnixEpoch), source);
+
+            var first = ChatScreen.CopyInto(files, "", [item], CancellationToken.None);
+            Assert.Equal((1, 0), (first.Copied, first.Already));
+            Assert.True(File.Exists(Path.Combine(root, "@cat.png")));
+            var again = ChatScreen.CopyInto(files, "", [item], CancellationToken.None);
+            Assert.Equal((0, 1), (again.Copied, again.Already));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     [Fact]
     public void Parse_TellsAPathFromACategory_InAddAndCopy()
     {

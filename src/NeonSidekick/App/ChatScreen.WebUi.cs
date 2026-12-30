@@ -1429,10 +1429,12 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// A double-click on <paramref name="line"/> of an address's tab: when the line is the link (or, wrapped, a piece of it), or since
     /// 2026-10-20 a row of the QR code above it (the user's ask: the bigger target, <see cref="QrView.IsQrRow"/>), that address opened on
-    /// this PC, behind the pane, which stays open.
+    /// this PC, behind the pane, which stays open. Signed in as the tab says since 2026-12-30 (the review's #16): <paramref name="once"/>, on the internet
+    /// (<see cref="WebUiText.OnceOnly"/>), makes the HTTPS tab's a one-time link, where the token's own went out through Funnel.
     /// </summary>
-    internal void OpenLinkLine(string url, string line, INoticeSink sink)
+    internal void OpenLinkLine(WebUiLink shown, bool once, string line, INoticeSink sink)
     {
+        string url = shown.Url;
         string piece = line.Trim();
         bool link = piece.Length >= 8 && url.Contains(piece, StringComparison.Ordinal);
         if (!(link || QrView.IsQrRow(line)) || !Uri.TryCreate(url, UriKind.Absolute, out var parsed))
@@ -1442,14 +1444,15 @@ internal sealed partial class ChatScreen
 
         // The tab's base address (2026-10-31; for every tab since 2026-11-01, the review's P1-11): the HTTPS tab opens https here too, at its own
         // host and port, and the others at theirs.
-        _ = OpenWebUiQuietlyAsync(parsed.GetLeftPart(UriPartial.Authority), sink);
+        bool https = shown.Kind == WebUiLinkKind.Https;
+        _ = OpenWebUiQuietlyAsync(parsed.GetLeftPart(UriPartial.Authority), sink, https, once && https);
     }
 
-    private async Task OpenWebUiQuietlyAsync(string? baseAddress, INoticeSink sink)
+    private async Task OpenWebUiQuietlyAsync(string? baseAddress, INoticeSink sink, bool https = false, bool once = false)
     {
         try
         {
-            await OpenWebUiHereAsync(baseAddress, external: false, sink).ConfigureAwait(false);
+            await OpenWebUiHereAsync(baseAddress, external: false, sink, https, once).ConfigureAwait(false);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -1484,7 +1487,7 @@ internal sealed partial class ChatScreen
     internal static TimeSpan BrowserServerWait { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <summary>Whether the Web UI answers at an address (2026-12-28, <see cref="WebUiPortCheck.AnswersAsync"/>); the tests' own, so none asks a network.</summary>
-    internal Func<string, Task<bool>> WebUiAnswers { get; set; } = WebUiPortCheck.AnswersAsync;
+    internal Func<string, string, Task<bool>> WebUiAnswers { get; set; } = WebUiPortCheck.AnswersAsync;
 
     /// <summary>
     /// The HTTPS address <c>/webui browser</c> opens at (2026-12-28, the user's ask: Ctrl+W took 127.0.0.1 while Tailscale Serve's was up): the one
@@ -1505,7 +1508,7 @@ internal sealed partial class ChatScreen
             {
                 why = WebUiText.BrowserHttpsFunnelLogLine(https.Address);
             }
-            else if (await WebUiAnswers(https.Address).ConfigureAwait(false))
+            else if (await WebUiAnswers(https.Address, _webUiController.RunId).ConfigureAwait(false))
             {
                 DiagnosticLog.Debug(WebUiCategory, WebUiText.BrowserAtHttpsLogLine(https.Address));
                 return https;
@@ -1532,8 +1535,9 @@ internal sealed partial class ChatScreen
     /// the app's Browser window with the usual sign-in link, or a one-time link under <i>Web › Browser privacy</i> <c>keep-history</c>, whose kept
     /// history would hold the token; a window that can't take it now, and <c>default-browser</c>, go to the default browser, signed in as
     /// <i>WebUI › Sign-in mode</i> says. The notice and the log name where, never the link; the window hands none of its cookies over.
+    /// <paramref name="httpsTab"/> and <paramref name="onceOnly"/> are the pane's word on a <paramref name="baseAddress"/> it gives (2026-12-30, the review's #16).
     /// </summary>
-    private async Task OpenWebUiHereAsync(string? baseAddress, bool external, INoticeSink sink)
+    private async Task OpenWebUiHereAsync(string? baseAddress, bool external, INoticeSink sink, bool httpsTab = false, bool onceOnly = false)
     {
         var effective = _effective();
         if (!effective.WebUi)
@@ -1558,6 +1562,12 @@ internal sealed partial class ChatScreen
         bool once = window
             ? Viewer.BrowserPrivacy.Resolve(effective) == Viewer.BrowserPrivacyKind.KeepHistory
             : Web.WebSignInMode.Resolve(effective) == Web.WebSignInModeKind.OneTimeLink;
+        once |= onceOnly;
+        if (httpsTab)
+        {
+            _ownHttpsAddress = baseAddress;   // as below: a Tailscale Serve address is in no setting, so nothing else tells the page is the app's own
+        }
+
         if (baseAddress is null)
         {
             if (await WebUiHttpsToOpenAsync(effective).ConfigureAwait(false) is { } https)
@@ -1772,7 +1782,7 @@ internal sealed partial class ChatScreen
                     return qr ? new Spectre.Console.Rows(text, QrOrNote(link.Url), rest) : new Spectre.Console.Rows(text, rest);
                 })
                 {
-                    LineDoubleClicked = text => OpenLinkLine(link.Url, text, sink),
+                    LineDoubleClicked = text => OpenLinkLine(link, once, text, sink),
                 })];
                 if (setup is { } far)
                 {

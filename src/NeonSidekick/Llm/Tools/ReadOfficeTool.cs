@@ -101,6 +101,13 @@ public sealed class ReadOfficeTool : FileTool, IAcceptsArguments
             return error;
         }
 
+        // The ending is judged before the file is looked for, so a mention's sign and quotes go first (2026-12-30, the review's #14: .docx" is no
+        // Word document's). A share's path is the share's to know.
+        if (ToolArguments.ReadString(arguments, ShareArgument).Trim().Length == 0)
+        {
+            path = FilesFor(path).Unmentioned(path);
+        }
+
         if (OfficeReader.RefuseByName(path) is { } refused)
         {
             return refused;

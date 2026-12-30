@@ -18701,6 +18701,30 @@ public partial class ChatScreenTests : IDisposable
         Assert.Empty(_chat.Requests);
     }
 
+    /// <summary>A document and a PDF typed as mentions with quotes (2026-12-30, the review's #14): the ending is judged on the file found, not on <c>.docx"</c>.</summary>
+    [Fact]
+    public async Task Read_AQuotedMention_OfADocumentAndAPdf()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _browser.Executable = OperatingSystem.IsWindows() ? @"C:\Edge\msedge.exe" : "/Applications/Edge";
+        _browser.PdfReadPages.Add(new PdfPageRead(1, "The warranty lasts. It covers two years.", null, 0, 0));
+        string files = Path.Combine(_settings.ProfileDirectory, WorkingDirectory.DefaultFolderName);
+        Directory.CreateDirectory(files);
+        File.WriteAllBytes(Path.Combine(files, "my report.docx"), TestOffice.Docx(TestOffice.P("The pump failed twice. It was replaced.")));
+        File.WriteAllBytes(Path.Combine(files, "my manual.pdf"), System.Text.Encoding.ASCII.GetBytes("%PDF-1.7\n% a test\n%%EOF\n"));
+        PushLine("/read @\"my report.docx\"");
+        PushLine("/read @\"my report.docx\" 2");
+        PushLine("/read \"my manual.pdf\"");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains("● The pump failed twice. It was replaced.", output);
+        Assert.Contains("● It was replaced.", output);
+        Assert.Contains("● The warranty lasts. It covers two years.", output);
+        Assert.DoesNotContain("✗", output);
+    }
+
     /// <summary>
     /// A text file under an Office name is read aloud as text, as it was in v0.5.4 (2026-10-28, review P12-05): only a zip or an OLE head
     /// goes to the Office reader.

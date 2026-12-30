@@ -38,8 +38,8 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The serve check (2026-11-16, #41), at every request and for every listed row: <paramref name="full"/> under today's working or images
-    /// folder, passing that root's read-side <see cref="WorkingDirectory.Resolve(string, bool, out string)"/> (no link out of it, no stream
-    /// name). The folder it is in and the path it resolves to; null: refused, as an unknown token is. A root that refuses it hands it to the next
+    /// folder, passing that root's read-side <see cref="WorkingDirectory.ResolveAsWritten"/> (no link out of it, no stream
+    /// name; since 2026-12-30 never a mention of another file, the review's #2). The folder it is in and the path it resolves to; null: refused, as an unknown token is. A root that refuses it hands it to the next
     /// (the review's #10: an images folder inside the working folder).
     /// </summary>
     private (string Resolved, string Folder)? MadeFileServable(string full)
@@ -52,7 +52,7 @@ internal sealed partial class ChatScreen
             }
 
             string relative = Path.GetRelativePath(root, full);
-            if (directory.Resolve(relative, forWrite: false, out string resolved) != FileOutcome.Ok)
+            if (directory.ResolveAsWritten(relative, out string resolved) != FileOutcome.Ok)
             {
                 continue;
             }

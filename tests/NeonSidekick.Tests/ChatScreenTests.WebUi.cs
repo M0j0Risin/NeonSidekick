@@ -286,6 +286,8 @@ public partial class ChatScreenTests
 
         public int Port => Started?.Port ?? 0;
 
+        public string RunId => "run-1";
+
         /// <summary>Every binding it was started on, in order.</summary>
         public List<WebUiBinding> Starts { get; } = [];
 

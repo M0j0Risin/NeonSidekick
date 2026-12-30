@@ -290,7 +290,7 @@ public static class DownloadPartials
         }
     }
 
-    private static long FolderBytes(string folder)
+    internal static long FolderBytes(string folder)
     {
         try
         {

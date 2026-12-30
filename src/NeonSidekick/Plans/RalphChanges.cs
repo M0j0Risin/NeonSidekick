@@ -270,7 +270,7 @@ public static class RalphChanges
             {
                 if (before.Head is { } head)
                 {
-                    if (git?.Show(head, path) is not { Outcome: GitOutcome.Missing })
+                    if (git?.Show(head, path, asWritten: true) is not { Outcome: GitOutcome.Missing })
                     {
                         continue;
                     }
@@ -308,7 +308,8 @@ public static class RalphChanges
 
     private static RalphFileMark Mark(WorkingDirectory files, string path, bool withText)
     {
-        if (files.Resolve(path, forWrite: false, out string full) != FileOutcome.Ok)
+        // As written (2026-12-30, the review's #2): git's own name for a file, never a mention of another.
+        if (files.ResolveAsWritten(path, out string full) != FileOutcome.Ok)
         {
             return new RalphFileMark(-1, DateTime.MinValue, null, false);
         }
@@ -338,7 +339,7 @@ public static class RalphChanges
     }
 
     private static string? HeadText(GitAccess? git, string reference, string path) =>
-        git?.Show(reference, path) is { Outcome: GitOutcome.Ok, Text: { } text } ? text : null;
+        git?.Show(reference, path, asWritten: true) is { Outcome: GitOutcome.Ok, Text: { } text } ? text : null;
 
     /// <summary>
     /// The files the commits a pass made hold (HEAD moved from <paramref name="before"/>'s to <paramref name="after"/>'s): a range diff's paths, both
@@ -374,7 +375,7 @@ public static class RalphChanges
 
     /// <summary>A file or a folder (2026-11-22, the session review: a step naming <c>.neon</c> was flagged as naming a missing file).</summary>
     private static bool Exists(WorkingDirectory files, string path) =>
-        files.Resolve(path, forWrite: false, out string full) == FileOutcome.Ok && (File.Exists(full) || Directory.Exists(full));
+        files.ResolveAsWritten(path, out string full) == FileOutcome.Ok && (File.Exists(full) || Directory.Exists(full));
 
     private static string Slash(string path) => path.Replace('\\', '/').TrimStart('/');
 

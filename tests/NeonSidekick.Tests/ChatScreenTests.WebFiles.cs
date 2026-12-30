@@ -120,6 +120,38 @@ public partial class ChatScreenTests
         Assert.Equal(Path.Combine(FilesRoot(), "a.txt"), servedBack);
     }
 
+    /// <summary>
+    /// A made <c>@out/a.txt</c> deleted beside an <c>out/a.txt</c> (2026-12-30, the review's #2): its row goes, and its address never serves the other file.
+    /// </summary>
+    [Fact]
+    public async Task AMadeAtFileThatIsGone_IsNotServedAsTheOneWithoutTheSign()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.FileTools = true; });
+        WriteTurn("c1", "@out/a.txt");
+        string? before = null, after = null;
+        WebFilesView? view = null;
+        StepsWhenIdle(
+            Line("write it"),
+            i =>
+            {
+                string url = Web.Files()!.Rows.Single().Url;
+                string token = url[WebUiHost.MadeFilePrefix.Length..url.LastIndexOf('/')];
+                before = Web.MadeFilePath(token);
+                Directory.CreateDirectory(Path.Combine(FilesRoot(), "out"));
+                File.WriteAllText(Path.Combine(FilesRoot(), "out", "a.txt"), "the user's own");
+                File.Delete(Path.Combine(FilesRoot(), "@out", "a.txt"));
+                after = Web.MadeFilePath(token);
+                view = Web.Files();
+                PushLine(i, "/exit");
+            });
+
+        await RunAsync();
+
+        Assert.Equal(Path.Combine(FilesRoot(), "@out", "a.txt"), before);
+        Assert.NotEqual(Path.Combine(FilesRoot(), "out", "a.txt"), after);
+        Assert.Empty(view!.Rows);
+    }
+
     /// <summary>A listed file whose folder became a junction out of the root afterwards: refused at the serve check, as an unknown token is.</summary>
     [WindowsFact]
     public async Task AFolderSwappedForAJunctionOut_IsRefused_AtTheServeCheck()

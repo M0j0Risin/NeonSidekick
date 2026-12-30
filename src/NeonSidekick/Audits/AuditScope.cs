@@ -587,12 +587,13 @@ public static class AuditScopes
 
             // A commit scope (2026-11-26, the review's #45/#77) resolves before the cut, so gone counts every changed file that is missing (a failed
             // resolve is no file of the folder's, skipped, never gone) and the cut counts only files still there. The other kinds keep the cut first,
-            // so a whole tree past the cap never resolves what it won't read.
+            // so a whole tree past the cap never resolves what it won't read. Both take the path as written (2026-12-30, the review's #2: a deleted
+            // @types/x.cs counted as there, read from types/x.cs).
             bool commits = request.Kind == AuditScopeKind.Commits;
             string full = "";
             if (commits)
             {
-                if (files.Resolve(path, forWrite: false, out full) != FileOutcome.Ok)
+                if (files.ResolveAsWritten(path, out full) != FileOutcome.Ok)
                 {
                     continue;
                 }
@@ -610,7 +611,7 @@ public static class AuditScopes
                 continue;
             }
 
-            if (!commits && (files.Resolve(path, forWrite: false, out full) != FileOutcome.Ok || !File.Exists(full)))
+            if (!commits && (files.ResolveAsWritten(path, out full) != FileOutcome.Ok || !File.Exists(full)))
             {
                 gone++;
                 continue;

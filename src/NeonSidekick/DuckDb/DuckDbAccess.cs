@@ -140,7 +140,7 @@ public sealed class DuckDbAccess
     }
 
     /// <summary>The database a call means (<see cref="Resolve(string?, bool, out SqlRun?, out bool)"/> without create).</summary>
-    public DuckDbTarget? Resolve(string? database, out SqlRun? refused) => Resolve(database, create: false, out refused, out _);
+    public DuckDbTarget? Resolve(string? database, out SqlRun? refused) => Resolve(database, create: false, mentions: true, out refused, out _);
 
     /// <summary>
     /// The database a call means: <paramref name="database"/> as a <c>duckdb.json</c> name (case-insensitive, it wins), <c>:memory:</c>, else a
@@ -149,7 +149,12 @@ public sealed class DuckDbAccess
     /// (its name ending <c>.duckdb</c> or <c>.ddb</c>, its folder already there); <paramref name="creating"/> says it is to be made. A file
     /// already there is sniffed: a SQLite one, an empty one and any other are refused with their sentence. Null with the refusal.
     /// </summary>
-    public DuckDbTarget? Resolve(string? database, bool create, out SqlRun? refused, out bool creating)
+    /// <remarks>For a statement that may change it: the path as written (2026-12-30, the review's #13), so <c>@shop.db</c> is never the user's own <c>shop.db</c>.</remarks>
+    public DuckDbTarget? Resolve(string? database, bool create, out SqlRun? refused, out bool creating) =>
+        Resolve(database, create, mentions: false, out refused, out creating);
+
+    // mentions: a read, which finds a path passed as the user's @mention of it.
+    private DuckDbTarget? Resolve(string? database, bool create, bool mentions, out SqlRun? refused, out bool creating)
     {
         refused = null;
         creating = false;
@@ -183,7 +188,7 @@ public sealed class DuckDbAccess
             return Checked(new DuckDbTarget(catalog.Databases[0].Name, catalog.Databases[0].FullPath), out refused);
         }
 
-        string wanted = database.Trim().Trim('"');
+        string wanted = Llm.MentionName.Unquoted(database);
         if (catalog.Named(wanted) is { } named)
         {
             return Checked(new DuckDbTarget(named.Name, named.FullPath), out refused);
@@ -210,7 +215,7 @@ public sealed class DuckDbAccess
         if (sandbox is not null)
         {
             string full;
-            var outcome = create ? sandbox.ResolveAsWritten(wanted, out full) : sandbox.Resolve(wanted, forWrite: false, out full);
+            var outcome = mentions ? sandbox.Resolve(wanted, forWrite: false, out full) : sandbox.ResolveAsWritten(wanted, out full);
             if (outcome == FileOutcome.Ok && _unticked?.Invoke() is { Count: > 0 } unticked && unticked.Any(n => string.Equals(n, full, StringComparison.OrdinalIgnoreCase)))
             {
                 refused = SqlRun.Refused(SqlOutcome.UnknownConnection, DuckDbText.UntickedDatabase(wanted), wanted);

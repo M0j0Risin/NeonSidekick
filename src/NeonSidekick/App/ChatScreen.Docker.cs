@@ -377,8 +377,7 @@ internal sealed partial class ChatScreen
 
         try
         {
-            var budget = TimeSpan.FromSeconds(Math.Clamp(effective.DockerServerStopTimeoutSeconds, 0, AppSettingsData.MaxDockerServerStopTimeoutSeconds)) + DockerServerHost.StopGrace;
-            using var cts = new CancellationTokenSource(budget);
+            using var cts = new CancellationTokenSource(DockerServerHost.ExitBudget(effective));
             var stopped = await _transcript.WithSpinnerAsync(DockerServerText.Stopping(string.Join(", ", names)), () => _session.StopDockerAtExitAsync(effective, cts.Token)).ConfigureAwait(false);
             foreach (string container in stopped)
             {

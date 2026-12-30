@@ -50,7 +50,7 @@ public static class PdfText
         : $"Error: no browser was found and {printer} is not installed, so nothing can make the PDF; set Web › Browser path, or add {printer} in Windows' optional features";
 
     public static string NoPrinter(string printer) => OperatingSystem.IsMacOS()
-        ? $"Error: PDF engine is printer, and {printer} needs Windows; set PDF engine to auto or browser"
+        ? $"Error: PDF engine is printer, and a Mac has no {printer}; set PDF engine to auto or browser"
         : $"Error: PDF engine is printer, and {printer} is not installed; add it in Windows' optional features, or set PDF engine to auto";
 
     public const string PageLayoutFixed =

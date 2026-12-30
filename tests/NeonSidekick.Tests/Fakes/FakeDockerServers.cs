@@ -137,6 +137,25 @@ internal sealed class FakeDockerServers : IDockerServers
         return new DockerStopAll(stopped, errors);
     }
 
+    /// <summary>Names whose start fails.</summary>
+    public HashSet<string> WontStart { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The host's start (2026-12-30), recorded as <c>start &lt;a,b&gt;</c>, the ones really started.</summary>
+    public Task<DockerStartAll> StartAsync(IReadOnlyList<string> names, AppSettingsData effective, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var wanted = DockerEndpoint.ChosenNames(effective).Where(n => names.Contains(n, StringComparer.Ordinal)).ToList();
+        var started = wanted.Where(n => !IsRunning(n) && !WontStart.Contains(n)).ToList();
+        foreach (string name in started)
+        {
+            _stopped.Remove(name);
+            _switched.Add(name);
+        }
+
+        Calls.Add("start " + string.Join(",", started));
+        return Task.FromResult(new DockerStartAll(started, wanted.Where(IsRunning).ToList(), wanted.Where(WontStart.Contains).Select(n => DockerServerText.StartFailed(n, "no")).ToList()));
+    }
+
     /// <summary>The host's together clear, as the engine would see it: every stop first, each failure or cancel its name's error, then the reports.</summary>
     private async Task<DockerStopAll> ClearTogetherAsync(DockerClear request, Action<string>? stoppedOne, CancellationToken cancellationToken)
     {

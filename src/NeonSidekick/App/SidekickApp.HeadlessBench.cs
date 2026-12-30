@@ -13,7 +13,13 @@ public sealed partial class SidekickApp
     /// </summary>
     private async Task HeadlessBenchMissingAsync(LlmSession session, BenchHistory history, Func<Task> forgetConversation, CancellationToken cancellationToken)
     {
-        var list = await session.FindBenchMissingAsync(EffectiveSettings, history.Runs(), cancellationToken).ConfigureAwait(false);
+        if (!history.TryRuns(out var saved, out string? unread))
+        {
+            await HeadlessLineAsync("[error] " + BenchText.RunsUnread(unread)).ConfigureAwait(false);
+            return;
+        }
+
+        var list = await session.FindBenchMissingAsync(EffectiveSettings, saved, cancellationToken).ConfigureAwait(false);
         foreach (string note in list.Notes.Concat(BenchText.MissingLeftOut(list)))
         {
             await HeadlessNoticeLineAsync("[notice] " + note).ConfigureAwait(false);
@@ -50,14 +56,31 @@ public sealed partial class SidekickApp
             await HeadlessLineAsync(HeadlessReplyPrefix + BenchText.MissingSummary(batch.Runs, batch.Skipped)).ConfigureAwait(false);
         }
 
-        if (cancellationToken.IsCancellationRequested)
+        try
         {
-            return;   // Ctrl+C ends the run: nothing is asked of a model any more
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                await batch.LeaveAsync(EffectiveSettings, always: false, host.Phase, cancellationToken).ConfigureAwait(false);
+                await batch.StartOwnAsync(EffectiveSettings, host.Phase, cancellationToken).ConfigureAwait(false);
+                await session.ConnectAsync(EffectiveSettings, host.Phase, cancellationToken).ConfigureAwait(false);
+                await batch.StartAgainAsync(EffectiveSettings, exiting: false, killed: false, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                // Ctrl+C ends the run, and nothing is asked of a model any more: the batch's own goes, the containers that ran before come back (2026-12-30).
+                await batch.ExitAsync(EffectiveSettings, host.Phase).ConfigureAwait(false);
+            }
         }
 
-        await batch.LeaveAsync(EffectiveSettings, always: false, host.Phase, cancellationToken).ConfigureAwait(false);
-        await session.ConnectAsync(EffectiveSettings, host.Phase, cancellationToken).ConfigureAwait(false);
         await host.BetweenAsync(null).ConfigureAwait(false);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
         await HeadlessNoticeLineAsync("[notice] " + (session.Endpoint is { } endpoint ? LlmSession.ConnectedLine(endpoint) : HeadlessNoServerLine)).ConfigureAwait(false);
     }
 

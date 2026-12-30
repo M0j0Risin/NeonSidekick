@@ -94,19 +94,59 @@ public sealed class GitAccess
     /// folder inside it. <paramref name="full"/> is the path's full form; <paramref name="location"/> null
     /// unless <see cref="GitOutcome.Ok"/>.
     /// </summary>
-    public GitOutcome Locate(string relative, out RepoLocation? location, out string full, out string detail)
+    /// <remarks>
+    /// The path as written while the disk, the index or HEAD holds it (2026-12-30, the review's #2: a deleted <c>@types/x.ts</c> was answered with
+    /// <c>types/x.ts</c>), else what a read finds (<see cref="WorkingDirectory.Resolve(string, bool, out string)"/>: the user's mention without its
+    /// sign). <paramref name="asWritten"/>: a name the app itself gives, never a mention.
+    /// </remarks>
+    public GitOutcome Locate(string relative, out RepoLocation? location, out string full, out string detail, bool asWritten = false)
+    {
+        var written = _files.ResolveAsWritten(relative, out full);
+        if (!asWritten && _files.Resolve(relative, forWrite: false, out string found) == FileOutcome.Ok && !string.Equals(found, full, StringComparison.Ordinal)
+            && !(written == FileOutcome.Ok && IsKept(full)))
+        {
+            (written, full) = (FileOutcome.Ok, found);
+        }
+
+        if (written != FileOutcome.Ok)
+        {
+            location = null;
+            detail = (relative ?? "").Trim();
+            return GitOutcome.OutsideRoot;
+        }
+
+        return LocateFull(full, out location, out detail);
+    }
+
+    /// <summary>Whether the repository <paramref name="full"/> lies in holds it in its index or in HEAD; false when there is none, or it can't be read.</summary>
+    private bool IsKept(string full)
+    {
+        if (LocateFull(full, out var location, out _) != GitOutcome.Ok || RepoPath(location!, full) is not { Length: > 0 } repoPath)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var repo = new Repository(location!.GitDirectory);
+            return IsKept(repo, repoPath);
+        }
+        catch (Exception ex) when (ex is LibGit2SharpException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsKept(Repository repo, string repoPath) => InIndex(repo, repoPath) || repo.Head.Tip?[repoPath] is not null;
+
+    /// <summary>Whether the index holds <paramref name="repoPath"/>: a file, or a folder with one in it.</summary>
+    private static bool InIndex(Repository repo, string repoPath) =>
+        repo.Index[repoPath] is not null || repo.Index.Any(i => i.Path.StartsWith(repoPath + "/", StringComparison.Ordinal));
+
+    private GitOutcome LocateFull(string full, out RepoLocation? location, out string detail)
     {
         location = null;
         detail = "";
-        switch (_files.Resolve(relative, forWrite: false, out full))
-        {
-            case FileOutcome.Ok:
-                break;
-            default:
-                detail = (relative ?? "").Trim();
-                return GitOutcome.OutsideRoot;
-        }
-
         string root = _files.Root;
         string start = full;
         if (File.Exists(start))
@@ -347,7 +387,8 @@ public sealed class GitAccess
     });
 
     /// <summary>One commit (<paramref name="relative"/> = <c>""</c>: its header and the files it changed) or the path at that commit (a file's text, a folder's entries).</summary>
-    public GitShowReport Show(string reference, string relative) => Run(relative, GitShowReport.Refused, (repo, location, full) =>
+    /// <remarks><paramref name="asWritten"/>: <see cref="Locate"/>'s.</remarks>
+    public GitShowReport Show(string reference, string relative, bool asWritten = false) => Run(relative, GitShowReport.Refused, (repo, location, full) =>
     {
         if (RepoPath(location, full) is not { } prefix)
         {
@@ -396,7 +437,7 @@ public sealed class GitAccess
         var lines = UnifiedDiff.Split(text);
         bool cut = text.Length > MaxShowChars;
         return new GitShowReport(GitOutcome.Ok, "", info, [], false, shown, cut ? text[..MaxShowChars] : text, lines.Lines.Count, cut, []);
-    });
+    }, asWritten);
 
     /// <summary>The changes <paramref name="request"/> names, narrowed to its path, the patch cut at <paramref name="maxLines"/>.</summary>
     public GitDiffReport Diff(GitDiffRequest request, int maxLines) => DiffCore(request, maxLines, pathsOnly: false, MaxChangedFiles, CancellationToken.None);
@@ -1487,7 +1528,15 @@ public sealed class GitAccess
                 else
                 {
                     // A read (2026-10-22): staging writes the index, never the file, so the write guard has no say (git add AGENTS.md).
-                    if (_files.Resolve(text, forWrite: false, out string each) != FileOutcome.Ok)
+                    // As written while the repository holds it, as in Locate (2026-12-30, the review's #2).
+                    var resolved = _files.ResolveAsWritten(text, out string each);
+                    if (_files.Resolve(text, forWrite: false, out string found) == FileOutcome.Ok && !string.Equals(found, each, StringComparison.Ordinal)
+                        && !(resolved == FileOutcome.Ok && RepoPath(location, each) is { Length: > 0 } written && IsKept(repo, written)))
+                    {
+                        (resolved, each) = (FileOutcome.Ok, found);
+                    }
+
+                    if (resolved != FileOutcome.Ok)
                     {
                         return GitStageResult.Refused(GitOutcome.OutsideRoot, text);
                     }
@@ -1504,7 +1553,7 @@ public sealed class GitAccess
                     else if (!repoPaths.Contains(repoPath, StringComparer.Ordinal))
                     {
                         // libgit2 stages a name it cannot find silently; a path neither on disk nor in the index is a mistake.
-                        if (!File.Exists(each) && !Directory.Exists(each) && repo.Index[repoPath] is null && !repo.Index.Any(i => i.Path.StartsWith(repoPath + "/", StringComparison.Ordinal)))
+                        if (!File.Exists(each) && !Directory.Exists(each) && !InIndex(repo, repoPath))
                         {
                             return GitStageResult.Refused(GitOutcome.Missing, text);
                         }
@@ -2436,9 +2485,9 @@ public sealed class GitAccess
     // ---- the frame ----
 
     /// <summary>Locates the repository for <paramref name="relative"/>, opens it for <paramref name="act"/> alone and maps what libgit2 refuses.</summary>
-    private T Run<T>(string relative, Func<GitOutcome, string, T> refused, Func<Repository, RepoLocation, string, T> act)
+    private T Run<T>(string relative, Func<GitOutcome, string, T> refused, Func<Repository, RepoLocation, string, T> act, bool asWritten = false)
     {
-        var located = Locate(relative ?? "", out var location, out string full, out string detail);
+        var located = Locate(relative ?? "", out var location, out string full, out string detail, asWritten);
         if (located != GitOutcome.Ok)
         {
             // The sentence names the path as the model gave it, or the root itself when that is what it named.
