@@ -5,13 +5,13 @@
 ![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat&logo=windows&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?logo=apple&logoColor=white)
 
-Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference with frontier capabilities. It's one app for research, IT and admin work, software development, smart home and creative projects.
+Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference with frontier capabilities. It's one app for research, IT and admin work, software development, smart home and creative projects. Multiple profiles allow flexible configurations for any task.
 
 Native tools help models work efficiently. Tools are included for many common tasks (see [Tools](docs/TOOLS.md)). Search the web, download files, create documents, write code, design database queries, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images and many more. Special tools are provided to edit skills and commands with and without the model's help. Automatic reflection learns and improves skills as you work.
 
-Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add more unique options for accessibility.
+Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add unique options for accessibility.
 
-For developers, tools are provided for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans with or without a Ralph loop. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (ranges or branches) and can feed its findings back into `Plan mode` for continuous integration.
+For developers, tools are provided for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans with or without a `Ralph loop`. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (ranges or branches) and can feed its findings back into `Plan mode` for continuous integration.
 
 <p align="center">
   <img src="assets/screenshots/screen_splash.png" alt="Neon Sidekick screenshot" width="50%">
@@ -22,10 +22,11 @@ For developers, tools are provided for planning, building and auditing code proj
 - With an embedded model, your entire conversation stays self-contained within the app; only tools you turn on can reach outside it.
 - With a local OpenAI-compatible endpoint like LM Studio, Ollama or Unsloth the conversation can also remain on your computer or network.
 - Frontier models all have their own policies for what they keep, but every attempt has been made to maintain maximum privacy within their respective frameworks.
+- Robust session logging allows rewind, tangent, copy, export and purge operations.
 - `/usage` shows **everything** the model is sent: the entire system prompt, every tool and every skill.
 - `/bench` provides benchmark tests to quickly validate model responses and reasoning levels.
 - `/private` allows unlogged sessions with deletes handled discreetly.
-- Modify any profile's `persona` (general behavior) to suit your needs.
+- Modify any profile's `persona` (general behavior) to suit your needs. 
 
 ## Local first, Frontier flexible
 
@@ -155,8 +156,7 @@ Only for some features:
 - **Voice and the embedded model on Windows:** [Microsoft's Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). Most PCs have it, and the app says so if yours doesn't.
 - **The integrations:** the thing itself, such as Home Assistant, ComfyUI, Docker Desktop, an Obsidian vault or a YouTube API key.
 - **Other web search:** a SearXNG server ([setup with Docker](docs/DOCKER_SEARXNG_WIN_MAC.md)), or an MCP web-search server.
-
-On a Mac? A few features need Windows or macOS 14; [On a Mac](docs/MAC.md) covers setup and every difference.
+- **On a Mac?** A few features need Windows or macOS 14; [On a Mac](docs/MAC.md) covers setup and every difference.
 
 ### Install
 
@@ -173,7 +173,7 @@ On a Mac:
 
 Each download's `.sha256` file checks it arrived intact (`Get-FileHash` on Windows, `shasum -a 256` on a Mac).
 
-At first start, **Connect a model** walks you through picking one.
+At first start, **Connect a model** walks you through connecting a server and picking a model. Follow the on-screen help for more info.
 
 ### Updating
 
