@@ -49,7 +49,8 @@ On Windows or an Apple Silicon Mac, the app can run a model itself, privately, o
 - Customizable sampling settings adjust automatically for thinking and non-thinking modes.
 - Selectable vision projectors and drafters.
 - Simple aliasing for local models with extremely long or complex names.
-- `VRAM-only` mode keeps models tightly bound to the GPU; no unexpected spills into system RAM.
+- `VRAM-only` mode keeps every model layer on the GPU, in VRAM or a Mac's unified memory.
+  * After loading, only the prompt cache grows in system RAM, up to 8 GB by default.
 - Support for optimized NVFP4 quants on NVIDIA Blackwell GPUs, RTX 50 series or newer (Windows only).
 
 ## Local servers
@@ -120,6 +121,8 @@ The file tools are restricted to the working directory by design, so they police
 - **Windows Terminal:** the app is built for it. It comes with Windows 11; on Windows 10, install it from the Microsoft Store. On a Mac, [iTerm2](https://iterm2.com) works best ([why](docs/MAC.md#install-and-first-run)); Terminal.app works, with less.
 - **A language model:** an [embedded](#embedded-models) one the app runs itself, one on [your own server](#local-servers), or a [frontier model](#frontier-models).
 - **For local models, a graphics card with 16 GB of VRAM or more** (NVIDIA with driver 580 or newer, or any Vulkan card) **or an Apple Silicon Mac.**
+  * A larger graphics card with **32 GB of VRAM or more** can run the biggest models in the default embedded catalog and many more on Hugging Face. Most local testing for this app was done on a 32 GB GeForce RTX 5090 with 64 GB system RAM.
+  * Support for highly-intelligent models on smaller cards is limited here, but the smaller Gemma models (E2B, E4B & 12B) can load effectively on cards below 16 GB, and perhaps down to 8 GB, including 16 GB MacBooks which share that 16 GB with the system. Gemma 4 12B, in particular, calls tools well enough and can be a good driver for well designed workflows. The smaller ones (E2B & E4B) will break down with more complex tasks.
 
 Only for some features:
 
