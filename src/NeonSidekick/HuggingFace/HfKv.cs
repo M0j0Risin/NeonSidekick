@@ -273,8 +273,8 @@ public static class HfKv
     /// <summary>
     /// Whether <paramref name="roomBytes"/> holds a set <c>Embedded context size</c> of <paramref name="setContext"/> at <paramref name="precision"/>:
     /// the raw capacity (room − sliding) ÷ per token, both at the precision's factor, against the set size (2026-12-08, review fix #133). The set
-    /// path compared the size to <see cref="Context"/>'s answer, rounded down to a 1k step, floored and capped at the model's window, so a set
-    /// size that fits (or one past the window, which the launch passes as is) read <c>—</c> and turned the row's mark to 🐢 or 🚫.
+    /// path compared the size to <see cref="Context"/>'s answer, rounded down to a 1k step and floored, so a set size that
+    /// fits read <c>—</c> and turned the row's mark to 🐢 or 🚫. <see cref="Pick"/> holds a size past the model's window to it first, as the launch does.
     /// </summary>
     public static bool Holds(HfKvShape shape, long roomBytes, KvPrecision precision, long setContext)
     {
@@ -319,14 +319,14 @@ public static class HfKv
 
     /// <summary>
     /// The precision and context a start would take for one quant, mirroring the launch: a fixed <c>Embedded KV cache</c> takes that precision;
-    /// a set <c>Embedded context size</c> the first precision in <see cref="EmbeddedKvCache.FitOrder"/> that holds it (16-bit and none when
-    /// none does); <c>fit</c> walks the order keeping the best, and stops at the first that <see cref="KvFitPicker.Reaches"/> the fit target or
+    /// a set <c>Embedded context size</c>, held to the model's window (<see cref="EmbeddedContextSize.Within"/>, 2026-12-30), the first precision
+    /// in <see cref="EmbeddedKvCache.FitOrder"/> that holds it (16-bit and none when none does); <c>fit</c> walks the order keeping the best, and stops at the first that <see cref="KvFitPicker.Reaches"/> the fit target or
     /// gives no more context (the model's window reached). <see cref="KvFitPicker"/>'s rule, on estimates instead of a probe.
     /// </summary>
     public static HfContextPick Pick(HfKvShape shape, long roomBytes, long? modelContext, AppSettingsData effective)
     {
         ArgumentNullException.ThrowIfNull(effective);
-        int set = EmbeddedContextSize.Effective(effective.EmbeddedContextSize);
+        int set = EmbeddedContextSize.Within(EmbeddedContextSize.Effective(effective.EmbeddedContextSize), modelContext);
         if (EmbeddedKvCache.Fixed(effective.EmbeddedKvCache) is { } fixedPrecision)
         {
             return new HfContextPick(fixedPrecision, set > 0

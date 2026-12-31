@@ -52,7 +52,7 @@ Each starts with `NEONSIDEKICK_`, overrides a setting for one launch and is neve
 | Variable | Overrides | Accepts |
 |---|---|---|
 | `NEONSIDEKICK_EMBEDDED_BACKEND` | *Embedded backend* | `auto`, `cuda`, `vulkan`, `cpu`; on a Mac `auto`, `metal`. |
-| `NEONSIDEKICK_EMBEDDED_CONTEXT` | *Embedded context length* | Tokens: 0 (fit) or 512–262144. |
+| `NEONSIDEKICK_EMBEDDED_CONTEXT` | *Embedded context length* | Tokens: 0 (fit) or 512–1048576. |
 
 ## Shell
 

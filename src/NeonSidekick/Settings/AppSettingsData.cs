@@ -3712,7 +3712,7 @@ public sealed class AppSettingsData
     /// llama.cpp's fit sizes an unset <c>-c</c> (left out since 2026-09-30: <c>-c 0</c> read as the model's whole window, and
     /// fit moved layers to the CPU instead, a ninth of the speed; "the model's own" until later on 2026-09-29) — else
     /// <see cref="EmbeddedLlm.EmbeddedContextSize.Min"/> to <see cref="EmbeddedLlm.EmbeddedContextSize.Max"/>, which fit never
-    /// shrinks. Fit by default since later on 2026-09-29 (the user's call; 32768 until then, which a profile that saved it keeps).
+    /// shrinks and a start holds to the model's own window (2026-12-30). Fit by default since later on 2026-09-29 (the user's call; 32768 until then, which a profile that saved it keeps).
     /// Variable <see cref="EnvironmentOverrides.EmbeddedContextVariable"/>.
     /// </summary>
     public int EmbeddedContextSize { get; set; } = EmbeddedLlm.EmbeddedContextSize.Default;

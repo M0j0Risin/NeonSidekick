@@ -352,7 +352,7 @@ public sealed class EnvironmentOverrides
         }
     }
 
-    /// <summary><c>Embedded context size</c> for this launch, or null when unset or out of range (2026-09-29, warned): 0 or 512 to 262144 tokens.</summary>
+    /// <summary><c>Embedded context size</c> for this launch, or null when unset or out of range (2026-09-29, warned): 0 or 512 to 1048576 tokens.</summary>
     public int? EmbeddedContextSize
     {
         get

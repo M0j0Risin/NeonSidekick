@@ -244,6 +244,20 @@ public class EnvironmentOverridesTests
         Assert.Equal("NEONSIDEKICK_LLM_CONTEXT", EnvironmentOverrides.LlmContextVariable);
     }
 
+    /// <summary>The embedded context's range: up to 1,048,576 since 2026-12-30 (262,144 until then); past it ignored, not clamped.</summary>
+    [Theory]
+    [InlineData("0", 0)]
+    [InlineData("524288", 524_288)]
+    [InlineData("1048576", 1_048_576)]
+    [InlineData("1048577", null)]
+    [InlineData("511", null)]
+    public void EmbeddedContext_AcceptsItsRange(string value, int? expected)
+    {
+        var env = With((EnvironmentOverrides.EmbeddedContextVariable, value));
+        Assert.Equal(expected, env.EmbeddedContextSize);
+        Assert.Equal(expected ?? 8_192, env.ApplyTo(new AppSettingsData { EmbeddedContextSize = 8_192 }).EmbeddedContextSize);
+    }
+
     [Theory]
     [InlineData("abc")]
     [InlineData("-1")]

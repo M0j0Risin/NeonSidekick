@@ -148,7 +148,7 @@ internal static partial class HelpStartup
         EnvironmentOverrides.HomeAssistantUrlVariable => "sets *HomeAssistant › URL* for this launch.",
         EnvironmentOverrides.HomeAssistantTokenVariable => "sets *HomeAssistant › API key* for this launch; it is never logged.",
         EnvironmentOverrides.EmbeddedBackendVariable => mac ? "sets *Embedded backend* for this launch: `auto` or `metal`." : "sets *Embedded backend* for this launch: `auto`, `cuda`, `vulkan` or `cpu`.",
-        EnvironmentOverrides.EmbeddedContextVariable => "sets *Embedded context length* for this launch: 0 (fit) or 512–262144 tokens.",
+        EnvironmentOverrides.EmbeddedContextVariable => "sets *Embedded context length* for this launch: 0 (fit) or 512–1048576 tokens.",
         _ => null,
     };
 

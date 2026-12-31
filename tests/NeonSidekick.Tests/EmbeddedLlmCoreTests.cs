@@ -574,7 +574,7 @@ public class EmbeddedLlmCoreTests
         var pick = await PickAsync(holds, set);
         Assert.Equal(KvPrecision.Eight, pick.Precision);
         Assert.Equal("Embedded KV cache fit: 16-bit doesn't, 8-bit holds it → 8-bit (context length 200,000)", pick.Reason);
-        Assert.Equal("holds the set 200,000 tokens", pick.Why);
+        Assert.Equal("holds 200,000 tokens", pick.Why);
 
         var nothing = new FakeFitProbe(_ => new FitProbeResult(1, ""));
         var failed = await PickAsync(nothing, set);
@@ -583,7 +583,7 @@ public class EmbeddedLlmCoreTests
         Assert.Equal((KvPrecision.Sixteen, true), (unfit.Precision, unfit.Warn));
         Assert.Contains("none reached the context target 128k", unfit.Reason, StringComparison.Ordinal);
         Assert.Equal("none reaches 128k", unfit.Why);
-        Assert.Equal("none holds the set 200,000 tokens", failed.Why);
+        Assert.Equal("none holds 200,000 tokens", failed.Why);
 
         var missing = new FakeFitProbe(_ => Fitted(1));
         var gone = await PickAsync(missing, set, tool: null);
@@ -601,7 +601,7 @@ public class EmbeddedLlmCoreTests
         Assert.Equal("fit 128k (8-bit: 141,568 tokens, reaches 128k)", EmbeddedLlmText.KvRowValue("fit", 131_072, false, new KvChoice(KvPrecision.Eight, EmbeddedLlmText.KvWhyReaches(141_568, 131_072))));
         Assert.Equal("fit 64k (chosen at the next start)", EmbeddedLlmText.KvRowValue("fit", 65_536, false, null));
         Assert.Equal("fit 128k (chosen at the next start)", EmbeddedLlmText.KvRowValue("fit", 131_072, false, new KvChoice(KvPrecision.Four, null)));
-        Assert.Equal("fit (8-bit: holds the set 65,536 tokens)", EmbeddedLlmText.KvRowValue("fit", 131_072, true, new KvChoice(KvPrecision.Eight, EmbeddedLlmText.KvWhyHolds(65_536))));   // a set length is the target   // started under a fixed value
+        Assert.Equal("fit (8-bit: holds 65,536 tokens)", EmbeddedLlmText.KvRowValue("fit", 131_072, true, new KvChoice(KvPrecision.Eight, EmbeddedLlmText.KvWhyHolds(65_536))));   // a set length is the target   // started under a fixed value
         Assert.Equal("fit 128k (16-bit: the CPU backend)", EmbeddedLlmText.KvRowValue("bogus", 131_072, false, new KvChoice(KvPrecision.Sixteen, EmbeddedLlmText.KvWhyCpu)));   // a bad value is fit
         Assert.Equal("4-bit", EmbeddedLlmText.KvRowValue("4-bit", 131_072, false, new KvChoice(KvPrecision.Eight, "x")));
         Assert.Equal("fit 128k (16-bit: llama-fit-params is missing)", EmbeddedLlmText.KvRowValue("fit", 131_072, false, new KvChoice(KvPrecision.Sixteen, EmbeddedLlmText.KvWhyMissing)));
@@ -1192,9 +1192,10 @@ public class EmbeddedLlmCoreTests
     [Theory]
     [InlineData(0, true)]
     [InlineData(512, true)]
-    [InlineData(262_144, true)]
+    [InlineData(262_145, true)]   // past the old maximum (2026-12-30)
+    [InlineData(1_048_576, true)]
     [InlineData(511, false)]
-    [InlineData(262_145, false)]
+    [InlineData(1_048_577, false)]
     [InlineData(-1, false)]
     public void ContextSize_HasItsRange(int value, bool valid)
     {
@@ -1202,13 +1203,26 @@ public class EmbeddedLlmCoreTests
         Assert.Equal(valid ? value : EmbeddedContextSize.Default, EmbeddedContextSize.Effective(value));
     }
 
+    /// <summary>A set length is held to the model's window (2026-12-30); 0 is fit, and a window that says nothing changes nothing.</summary>
+    [Theory]
+    [InlineData(0, 262_144L, 0)]
+    [InlineData(1_048_576, null, 1_048_576)]
+    [InlineData(1_048_576, 0L, 1_048_576)]
+    [InlineData(1_048_576, -1L, 1_048_576)]
+    [InlineData(1_048_576, 262_144L, 262_144)]
+    [InlineData(262_144, 262_144L, 262_144)]
+    [InlineData(300_000, 1_048_576L, 300_000)]
+    [InlineData(300_000, long.MaxValue, 300_000)]
+    public void ContextSize_IsHeldToTheModelsWindow(int set, long? window, int expected) =>
+        Assert.Equal(expected, EmbeddedContextSize.Within(set, window));
+
     [Fact]
     public void ContextSize_FitsByDefault()
     {
         // 0 — fit, the largest the VRAM budget holds — since later on 2026-09-29 (the user's call; 32768 until then).
         Assert.Equal(0, EmbeddedContextSize.Default);
         Assert.Equal(0, new Settings.AppSettingsData().EmbeddedContextSize);
-        Assert.Equal("must be 0 (fit) or a whole number from 512 to 262144", EmbeddedContextSize.Error);
+        Assert.Equal("must be 0 (fit) or a whole number from 512 to 1048576", EmbeddedContextSize.Error);
     }
 
     // ── The wording ─────────────────────────────────────────────────────────

@@ -857,13 +857,14 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
         var setup = EmbeddedFitSetup.Of(model, effective, backend, _totalVram());
         int setting = EmbeddedVramBudget.Effective(effective.EmbeddedVramBudget);
         int percent = EmbeddedVramBudget.StartPercent(setting, setting == EmbeddedVramBudget.Fit ? memory?.Budget(setup) : null);
+        int context = await ContextWithinWindowAsync(model, EmbeddedContextSize.Effective(effective.EmbeddedContextSize), cancellationToken).ConfigureAwait(false);
         var launch = new LlamaLaunch(
             _files.Executable(backend),
             backend,
             _files.WeightsPath(model),
             effective.EmbeddedVision && Files.ImageCodecs.Available && mmproj is not null && File.Exists(mmproj) ? mmproj : null,
             model.Id,
-            EmbeddedContextSize.Effective(effective.EmbeddedContextSize),
+            context,
             vramOnly ? EmbeddedGpuLayers.All : EmbeddedGpuLayers.Effective(effective.EmbeddedGpuLayers),
             model.Sampling,
             auto,
@@ -928,6 +929,27 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
             await RememberPropsAsync(memory, model, info, setup, setting, percent, cancellationToken).ConfigureAwait(false);
             return info;
         }
+    }
+
+    /// <summary>
+    /// The context length a start passes (2026-12-30, the user's pick): <paramref name="set"/> held to the window in the model's own header
+    /// (<see cref="EmbeddedContextSize.Within"/>), logged when lowered; the setting stays as typed. The header is read only for a set length,
+    /// off the caller's thread when it isn't cached yet; one that can't be read passes the length as typed.
+    /// </summary>
+    private async Task<int> ContextWithinWindowAsync(EmbeddedModel model, int set, CancellationToken cancellationToken)
+    {
+        if (set == EmbeddedContextSize.Default || await Task.Run(() => Gguf(model), cancellationToken).ConfigureAwait(false) is not { } layout)
+        {
+            return set;
+        }
+
+        int held = EmbeddedContextSize.Within(set, HuggingFace.HfKv.FromHeader(HuggingFace.GgufHeader.From(layout)).Window);
+        if (held != set)
+        {
+            DiagnosticLog.Info(Category, EmbeddedLlmText.ContextHeldToWindow(model, set, held));
+        }
+
+        return held;
     }
 
     /// <summary>

@@ -576,12 +576,18 @@ public class EmbeddedModelsTests : IDisposable
         Assert.Null(reading.Gguf(model));
     }
 
-    /// <summary>The one installed model of a fresh pair of services over a real tiny GGUF (<see cref="Gguf_ReadsTheWeightsLayout_OncePerFile_NullWhenNotInstalled"/>'s setup); the weights written only with <paramref name="install"/>.</summary>
-    private (EmbeddedModels Files, EmbeddedModel Model, string Path) TinyGguf(bool install)
+    /// <summary>The one installed model of a fresh pair of services over a real tiny GGUF (<see cref="Gguf_ReadsTheWeightsLayout_OncePerFile_NullWhenNotInstalled"/>'s setup); the weights written only with <paramref name="install"/>, the header's <c>context_length</c> only with <paramref name="window"/>.</summary>
+    private (EmbeddedModels Files, EmbeddedModel Model, string Path) TinyGguf(bool install, uint? window = null)
     {
         Directory.CreateDirectory(Path.Combine(ModelsDir, "tiny-model"));
         Directory.CreateDirectory(SharedDir);
-        byte[] layout = new HfTestData.Gguf().Str("general.architecture", "llama")
+        var header = new HfTestData.Gguf().Str("general.architecture", "llama");
+        if (window is { } tokens)
+        {
+            header.U32("llama.context_length", tokens);
+        }
+
+        byte[] layout = header
             .Tensor("token_embd.weight", 8, 2048, 1000).Tensor("output.weight", 14, 2048, 1000).Tensor("blk.0.attn_q.weight", 12, 2048, 2048).Bytes();
         byte[] weights = [.. layout, .. new byte[_weights.Length - layout.Length]];
         var model = _model with { Model = new EmbeddedFile("tiny.gguf", weights.Length, FakeModelFiles.Sha256(weights)) };
@@ -664,6 +670,60 @@ public class EmbeddedModelsTests : IDisposable
         // The same settings again: the same launch, which the real host reuses.
         await service.StartAsync(_model, settings, null, CancellationToken.None);
         Assert.Equal(host.Launches[0], host.Launches[1]);
+    }
+
+    /// <summary>
+    /// A set length past the model's own window starts at the window, with one line in the log (2026-12-30, the user's pick); a shorter one, fit's 0
+    /// and a header that names no window start as set.
+    /// </summary>
+    [Theory]
+    [InlineData(1_048_576, 262_144u, 262_144)]
+    [InlineData(200_000, 262_144u, 200_000)]
+    [InlineData(300_000, 1_048_576u, 300_000)]
+    [InlineData(0, 262_144u, 0)]
+    [InlineData(1_048_576, null, 1_048_576)]
+    public async Task Start_HoldsASetContextToTheModelsWindow(int set, uint? window, int expected)
+    {
+        var (files, model, _) = TinyGguf(install: true, window);
+        var host = new FakeLlamaServerHost();
+        await using var service = new EmbeddedLlmService(files, host, Cuda);
+        var settings = new AppSettingsData { EmbeddedContextSize = set };
+        var lines = new List<string>();
+        void Heard(DiagnosticEvent entry)
+        {
+            if (entry.Level == DiagnosticLevel.Info && entry.Message.StartsWith("Embedded context length", StringComparison.Ordinal))
+            {
+                lines.Add(entry.Message);
+            }
+        }
+
+        DiagnosticLog.Emitted += Heard;
+        try
+        {
+            await service.StartAsync(model, settings, null, CancellationToken.None);
+        }
+        finally
+        {
+            DiagnosticLog.Emitted -= Heard;
+        }
+
+        Assert.Equal(expected, Assert.Single(host.Launches).ContextSize);
+        Assert.Equal(set, settings.EmbeddedContextSize);   // the setting as typed
+        string[] logged = expected == set ? [] : ["Embedded context length 1,048,576 is past Tiny Model's own window; starting with 262,144 tokens."];
+        Assert.Equal(logged, lines);
+    }
+
+    [Fact]
+    public async Task Start_WithAnUnreadableHeader_PassesTheSetContextAsTyped()
+    {
+        InstallByHand();   // the magic bytes and nothing a header reader can use
+        var host = new FakeLlamaServerHost();
+        await using var service = new EmbeddedLlmService(_files, host, Cuda);
+        Assert.Null(service.Gguf(_model));
+
+        await service.StartAsync(_model, new AppSettingsData { EmbeddedContextSize = 1_048_576 }, null, CancellationToken.None);
+
+        Assert.Equal(1_048_576, Assert.Single(host.Launches).ContextSize);
     }
 
     [Fact]

@@ -439,11 +439,21 @@ public static class EmbeddedLlmText
     /// <summary><c>the model's whole window, 32,768 tokens</c>: less precision held no more.</summary>
     public static string KvWhyWindow(int context) => "the model's whole window, " + Tokens(context) + " tokens";
 
-    /// <summary><c>holds the set 200,000 tokens</c>: <i>Embedded context length</i> is the target.</summary>
-    public static string KvWhyHolds(int length) => "holds the set " + Tokens(length) + " tokens";
+    /// <summary>
+    /// <c>holds 200,000 tokens</c>: <i>Embedded context length</i> is the target, held to the model's window (so not "the set" length since
+    /// 2026-12-30: the row above may read a longer one).
+    /// </summary>
+    public static string KvWhyHolds(int length) => "holds " + Tokens(length) + " tokens";
 
-    /// <summary><c>none holds the set 200,000 tokens</c>.</summary>
-    public static string KvWhyNoneHolds(int length) => "none holds the set " + Tokens(length) + " tokens";
+    /// <summary><c>none holds 200,000 tokens</c>.</summary>
+    public static string KvWhyNoneHolds(int length) => "none holds " + Tokens(length) + " tokens";
+
+    /// <summary>The log's line when a start lowers a set <i>Embedded context length</i> to the model's own window (2026-12-30). Pinned.</summary>
+    public static string ContextHeldToWindow(EmbeddedModel model, int set, int window)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        return $"Embedded context length {Tokens(set)} is past {model.Display}'s own window; starting with {Tokens(window)} tokens.";
+    }
 
     /// <summary><c>none reaches 128k</c>: every check failed.</summary>
     public static string KvWhyNoneReaches(int target) => "none reaches " + EmbeddedFitContext.Label(target);
@@ -474,7 +484,7 @@ public static class EmbeddedLlmText
     /// The KV cache row's value (2026-12-02): a fixed value as saved; <c>fit 128k</c> with the running server's pick and why, <c>fit 128k (8-bit:
     /// 141,568 tokens, reaches 128k)</c>, or <c>(chosen at the next start)</c> with no server started by a <c>fit</c> pick. With
     /// <paramref name="lengthSet"/> (<i>Embedded context length</i> set, the length being the target) the target is left out: <c>fit (8-bit: holds
-    /// the set 65,536 tokens)</c>. Pinned.
+    /// 65,536 tokens)</c>. Pinned.
     /// </summary>
     public static string KvRowValue(string setting, int fitContext, bool lengthSet, KvChoice? running)
     {

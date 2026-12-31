@@ -377,20 +377,25 @@ public sealed class HfKvTests
     }
 
     /// <summary>
-    /// A set size is held against the raw capacity (2026-12-08, review fix #133): not the 1k-rounded, floored and window-capped context, so a
-    /// size that fits reads as set, and one past the model's window (which the launch passes as is) too.
+    /// A set size is held against the raw capacity (2026-12-08, review fix #133): not the 1k-rounded, floored context, so a size that fits reads
+    /// as set. One past the model's window is held to it, as the launch does (2026-12-30; as set until then).
     /// </summary>
     [Fact]
-    public void Pick_ASetSize_IsHeldByTheRawCapacity_NotTheRoundedOrCappedContext()
+    public void Pick_ASetSize_IsHeldByTheRawCapacity_AndToTheModelsWindow()
     {
         var shape = new HfKvShape(4096, 0);
         long room = 65_500L * 4096;   // 65,500 tokens at 16-bit: Context reads 64,512 (whole k)
         Assert.Equal(64_512, HfKv.Context(shape, room, KvPrecision.Sixteen, 262_144));
         Assert.Equal(new HfContextPick(KvPrecision.Sixteen, 65_000),
             HfKv.Pick(shape, room, 262_144, HfTestData.Effective(d => d.EmbeddedContextSize = 65_000)));
-        // Past the model's 32k window: Context caps at 32,768, the set size still holds.
-        Assert.Equal(new HfContextPick(KvPrecision.Sixteen, 40_000),
+        // Past the model's 32k window: the window, with no window known the size as set.
+        Assert.Equal(new HfContextPick(KvPrecision.Sixteen, 32_768),
             HfKv.Pick(shape, room, 32_768, HfTestData.Effective(d => d.EmbeddedContextSize = 40_000)));
+        Assert.Equal(new HfContextPick(KvPrecision.Sixteen, 40_000),
+            HfKv.Pick(shape, room, null, HfTestData.Effective(d => d.EmbeddedContextSize = 40_000)));
+        // One too long for the room fits once held to the window.
+        Assert.Equal(new HfContextPick(KvPrecision.Sixteen, 32_768),
+            HfKv.Pick(shape, room, 32_768, HfTestData.Effective(d => { d.EmbeddedContextSize = 1_048_576; d.EmbeddedKvCache = EmbeddedKvCache.Sixteen; })));
         // A fixed precision takes the same test.
         Assert.Equal(new HfContextPick(KvPrecision.Sixteen, 65_000),
             HfKv.Pick(shape, room, 262_144, HfTestData.Effective(d => { d.EmbeddedContextSize = 65_000; d.EmbeddedKvCache = EmbeddedKvCache.Sixteen; })));
@@ -398,6 +403,16 @@ public sealed class HfKvTests
         Assert.False(HfKv.Holds(shape, room, KvPrecision.Sixteen, 65_501));
         Assert.False(HfKv.Holds(new HfKvShape(4096, room), room, KvPrecision.Sixteen, 1));   // the sliding layers take it all
         Assert.True(HfKv.Holds(new HfKvShape(0, 1024), room, KvPrecision.Sixteen, 1_000_000));   // every layer slides: no cost a token
+    }
+
+    /// <summary>A 1M-window model takes a set size past 262,144 (2026-12-30, the maximum until then).</summary>
+    [Fact]
+    public void Pick_ASetSizePast256k_OnAOneMillionWindow()
+    {
+        var (shape, window) = HfKv.FromHeader(Qwen4Header());
+        Assert.Equal(1_048_576, window);
+        Assert.Equal(new HfContextPick(KvPrecision.Sixteen, 300_000),
+            HfKv.Pick(shape!, 11_433L << 20, window, HfTestData.Effective(d => d.EmbeddedContextSize = 300_000)));
     }
 
     /// <summary>A full-attention interval of 2^32 cast to int read 0 and divided by zero (2026-12-08, review fix #18): clamped to the layers now.</summary>

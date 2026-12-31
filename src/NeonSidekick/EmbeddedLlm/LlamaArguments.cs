@@ -346,7 +346,7 @@ public static class EmbeddedGpuLayers
 /// The <c>Embedded context size</c> setting's range (2026-09-29): 0 to fit — the largest context the VRAM budget holds, from
 /// the model's own window down to 4096 (<c>-c</c> left out, which llama.cpp's fit sizes; <c>-c 0</c> until 2026-09-30, which it
 /// reads as the model's whole window; "the model's own" until later on 2026-09-29, when the user asked for the context to
-/// shrink to a budget) — else 512 to 262144 tokens.
+/// shrink to a budget) — else 512 to 1048576 tokens, held to the model's own window (<see cref="Within"/>).
 /// </summary>
 public static class EmbeddedContextSize
 {
@@ -356,15 +356,27 @@ public static class EmbeddedContextSize
     /// </summary>
     public const int Default = 0;
     public const int Min = 512;
-    public const int Max = 262_144;
+
+    /// <summary>
+    /// The longest window a model here declares, Qwen4 35B's and Inkling 2 Mini's 1M (2026-12-30, the user's pick; 262144 until then, which
+    /// refused lengths that fit alone already passed).
+    /// </summary>
+    public const int Max = 1_048_576;
 
     /// <summary>The settings-menu wording for a bad value. Pinned.</summary>
-    public const string Error = "must be 0 (fit) or a whole number from 512 to 262144";
+    public const string Error = "must be 0 (fit) or a whole number from 512 to 1048576";
 
     public static bool IsValid(int value) => value == 0 || (value >= Min && value <= Max);
 
     /// <summary>What a start passes: the setting when valid, else <see cref="Default"/>.</summary>
     public static int Effective(int value) => IsValid(value) ? value : Default;
+
+    /// <summary>
+    /// <paramref name="set"/> held to the model's own <paramref name="window"/> (2026-12-30, the user's pick): llama-server creates its context
+    /// at the whole <c>-c</c> but caps what a conversation may use at the window, so the memory past it was reserved for nothing. As set for 0
+    /// (fit) and with no usable window (an unread header, or a figure from Hugging Face that isn't positive). The launch's and the estimates' one rule.
+    /// </summary>
+    public static int Within(int set, long? window) => set > 0 && window is { } most and > 0 && most < set ? (int)most : set;
 }
 
 /// <summary>
