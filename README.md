@@ -13,9 +13,9 @@ Tools are provided to edit skills and commands with and without the model's help
 
 For developers, tools are provided for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans with or without a `Ralph loop`. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (ranges or branches) and can feed its findings back into `Plan mode` for continuous integration.
 
-There are 68 color themes to choose from. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add unique options for accessibility.
+There are 68 terminal themes to choose from. Beyond the terminal, themed windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add unique options for accessibility.
 
-Just for fun, `botchat` lets your profiles (and you) chat with eachother in a continuous, topic-driven group conversation with limited tools; optionally with character voices and image output.
+Just for fun, `botchat` lets your profiles (and you) chat with eachother in a continuous, topic-driven group conversation with limited tools; optionally with spoken character voices and image output.
 
 <p align="center">
   <img src="assets/screenshots/screen_splash.png" alt="Neon Sidekick screenshot" width="50%">
@@ -56,6 +56,7 @@ On Windows or an Apple Silicon Mac, the app can run a model itself, privately, o
 - Simple aliasing for local models with extremely long or complex names.
 - `VRAM-only` mode keeps every model layer on the GPU, in VRAM or a Mac's unified memory.
   * After loading, only the prompt cache can grow in system RAM, up to 8 GB by default.
+  * Optional `idle unload` automatically frees VRAM when not in use.
 - Support for optimized NVFP4 quants on NVIDIA Blackwell GPUs, RTX 50 series or newer (Windows only).
 
 ## Local servers
@@ -147,7 +148,7 @@ The file tools are restricted to the working directory by design, so they police
   
   * When running a local model isn't an option, or you want some Frontier power, use the frontier servers. Frontier models are priced independently per-model. But, even the lower-end models like Anthropic's Haiku, OpenAI's GPT 6 Luna or Gemini's 3.8 Flash can keep up with most 20-35B local models for pennies. Then, use the more expensive, higher-tier models only when you need them, as a main model or advisor. 
   
-  * With the Claude Code server, billing works the same as using Claude Clode in the terminal where each message counts against your hourly/weekly usage. It works completely in the background and you can still use Claude Code in another terminal along side it. It's easily the most cost-effective way to run this app with a frontier model as a daily driver.
+  * With the Claude Code server, billing works the same as using Claude Clode in the terminal where each message counts against your hourly/weekly usage. It works completely in the background and you can still use Claude Code in another terminal along side it. It's easily the most cost-effective way to run this app with a frontier model as a daily driver, and quite possibly the fastest performance of all these options.
 
 Only for some features:
 
