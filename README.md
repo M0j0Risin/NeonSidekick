@@ -43,7 +43,7 @@ Just for fun, `botchat` lets your profiles (and you) chat with eachother in a co
 - Shell policy, police and isolation modes to secure the processes and builds run by models.
 - `/shell doctor` checks your shell configuration and offers solutions for common isolation problems.
 
-## Embedded models
+## Embedded server
 
 On Windows or an Apple Silicon Mac, the app can run a model itself, privately, on a built-in llama.cpp.
 
