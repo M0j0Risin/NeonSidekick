@@ -59,7 +59,7 @@ On Windows or an Apple Silicon Mac, the app can run a model itself, privately, o
 - Simple aliasing for local models with extremely long or complex names.
 - Intelligent `VRAM-only` mode keeps every model layer in VRAM or a Mac's unified memory.
   * Only the prompt cache can grow in system RAM, up to 8 GB by default.
-  * Optional `idle unload` automatically frees VRAM when not in use.
+  * Optional `idle unload` automatically frees resources when not in use.
 - Support for optimized NVFP4 quants on NVIDIA Blackwell GPUs, RTX 50 series or newer (Windows only).
 
 ## Local servers
