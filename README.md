@@ -159,7 +159,7 @@ The file tools are restricted to the working directory by design, so they police
   
   * When running a local model isn't an option, or you want some Frontier power, use the frontier servers. Frontier models are priced independently per-model. But, even the lower-end models like Anthropic's Haiku, OpenAI's GPT 6 Luna or Gemini's 3.8 Flash can keep up with most 20-35B local models for pennies. Then, use the more expensive, higher-tier models only when you need them, as a main model or advisor. 
   
-  * With the Claude Code server, billing works the same as using Claude Clode in the terminal where each message counts against your hourly/weekly usage. It works completely in the background and you can still use Claude Code in another terminal along side it. It's easily the most cost-effective way to run this app with a frontier model as a daily driver, and quite possibly the fastest performance of any option.
+  * With the Claude Code server, billing works the same as using Claude Code in the terminal where each message counts against your hourly/weekly usage. It works completely in the background and you can still use Claude Code in another terminal along side it. It's easily the most cost-effective way to run this app with a frontier model as a daily driver, and quite possibly the fastest performance of any option.
 
 Only for some features:
 
