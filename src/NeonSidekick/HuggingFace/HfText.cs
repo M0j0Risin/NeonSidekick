@@ -42,6 +42,23 @@ public static class HfText
         (ModelSort, "downloads"),
     ];
 
+    /// <summary>What a sort typed in the search starts with (2026-12-30, the user's ask: <c>catalog sort:repo</c>), one of <see cref="Sorts"/>' titles after it. Pinned.</summary>
+    public const string SortPrefix = "sort:";
+
+    /// <summary>The sort titled <paramref name="title"/> (case ignored), or null: the one lookup of the search, the pane and <c>hf_search</c>.</summary>
+    public static (string Title, string Wire)? SortNamed(string? title)
+    {
+        foreach (var sort in Sorts)
+        {
+            if (string.Equals(sort.Title, title, StringComparison.OrdinalIgnoreCase))
+            {
+                return sort;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>The sort A→Z by the whole id, owner first (2026-12-08, P8 Item #4, the user's ask). Pinned.</summary>
     public const string RepoSort = "repo";
 
@@ -84,8 +101,11 @@ public static class HfText
     /// </summary>
     public const string InstalledGlyph = "✓";
 
-    /// <summary>The caption's last line: the capability legend, then the gate mark this pane adds (⚖️ license terms went 2026-12-06, the user's ask). Pinned.</summary>
-    public static string ListLegendTail => EmbeddedLlm.EmbeddedLlmText.CapabilityLegend + " · " + GatedGlyph + " gated";
+    /// <summary>
+    /// The caption's last line, <see cref="CapabilityLegendItems"/>' titles while <paramref name="lit"/> words are on, so the note's text and the button row stay one
+    /// layout (⚖️ license terms went 2026-12-06, the user's ask). Pinned.
+    /// </summary>
+    public static string ListLegendTail(IReadOnlySet<string> lit) => string.Join(" · ", CapabilityLegendItems(lit).Select(i => i.Title));
 
     /// <summary>The search box's caret, which ends its caption row so the completion's ghost can follow it.</summary>
     public const string Caret = "▏";
@@ -126,6 +146,17 @@ public static class HfText
 
     /// <summary>An answer with no repos (2026-12-06: no hidden count since the pane searches GGUF chat models alone, the user's call).</summary>
     public static string NothingMatches(string words) => "Nothing on Hugging Face matches \"" + words + "\".";
+
+    /// <summary>
+    /// An answer whose <paramref name="listed"/> repos the words applied here all dropped (2026-12-30: "Nothing on Hugging Face matches" was untrue of it, the app
+    /// having looked at one page alone). Pinned.
+    /// </summary>
+    public static string NoneOfListed(int listed, string words) => listed == 1
+        ? "The one repo Hugging Face listed doesn't match \"" + words + "\"."
+        : "None of the " + listed.ToString(CultureInfo.InvariantCulture) + " repos Hugging Face listed matches \"" + words + "\".";
+
+    /// <summary>The empty list's sentence for an answer with <paramref name="listed"/> repos: <see cref="NothingMatches"/> with none, else <see cref="NoneOfListed"/>.</summary>
+    public static string EmptyAnswer(int listed, string words) => listed == 0 ? NothingMatches(words) : NoneOfListed(listed, words);
 
     /// <summary><c>hf_search</c>'s sort outside the seven (review #7: inline in the tool until 2026-12-06). Pinned.</summary>
     public static string BadSort => "sort must be one of: " + string.Join(", ", Sorts.Select(s => s.Title)) + ".";
@@ -227,6 +258,9 @@ public static class HfText
     /// <summary>A repo's drafter kinds on the band and its page (2026-12-12): <c>drafter: mtp, dflash</c>.</summary>
     public static string DraftKindsPart(IEnumerable<string> kinds) => "drafter: " + string.Join(", ", kinds);
 
+    /// <summary>A sort typed that isn't one (2026-12-30): <c>no sort "foo"</c>; the list keeps the default order.</summary>
+    public static string ReadingBadSort(string word) => "no sort \"" + word + "\"";
+
     /// <summary>The owner: <c>owner unsloth</c>.</summary>
     public static string ReadingOwner(string owner) => "owner " + owner;
 
@@ -244,8 +278,16 @@ public static class HfText
     /// </summary>
     public const string OpenLicenseWords = "open license";
 
-    /// <summary>A capability's legend title by its word (<c>vision</c> → <c>👁️ vision</c>): the reading line names it as the legend does.</summary>
-    public static string CapabilityTitle(string word) => CapabilityLegendItems.First(i => i.Word == word).Title;
+    /// <summary>
+    /// A capability's title by its word (<c>vision</c> → <c>👁️ vision</c>): the reading line names it as the legend does. <c>uncensored</c> and <c>aligned</c> by
+    /// their own titles, never <see cref="AllTitle"/>, which is the button's alone (2026-12-30).
+    /// </summary>
+    public static string CapabilityTitle(string word) => word switch
+    {
+        UncensoredWord => UncensoredTitle,
+        AlignedWord => AlignedTitle,
+        _ => CapabilityLegendItems(NoneLit).First(i => i.Word == word).Title,
+    };
 
     // ── Completion ─────────────────────────────────────────────────────────
 
@@ -260,12 +302,21 @@ public static class HfText
     /// <summary>A context form's note (<c>128k+  context</c>; review fix #93).</summary>
     public const string ContextNote = "context";
 
+    /// <summary>A sort's note in the completion (2026-12-30), for the two whose names don't say it; else empty.</summary>
+    public static string SortNote(string title) => title switch
+    {
+        RepoSort => "A→Z by owner/name",
+        ModelSort => "A→Z by model name",
+        _ => "",
+    };
+
     /// <summary>The keywords the completion offers, with their notes (<c>fits</c> and <c>nofit</c> gone on 2026-12-07, the user's call).</summary>
     public static readonly IReadOnlyList<(string Word, string Note)> Keywords =
     [
         ("vision", "reads pictures"),
         ("tools", "calls tools"),
-        ("uncensored", "abliterated or uncensored"),
+        (UncensoredWord, "abliterated or uncensored"),
+        (AlignedWord, "not uncensored"),    // 2026-12-30, the user's word for the reverse
         ("drafter", "drafts for itself"),
         ("mtp", "an MTP drafter"),          // the drafter kinds (2026-12-12, the user's ask), HfQuants.DraftKinds' order
         ("dflash", "a DFlash drafter"),
@@ -324,13 +375,36 @@ public static class HfText
     /// </summary>
     public static string HereLegend() => string.Join(" · ", HereLegendItems.Select(i => i.Title));
 
-    /// <summary>The capability row's items and words, as <see cref="ListLegendTail"/> reads, in its order (⚖️ out since 2026-12-06). Pinned.</summary>
-    public static IReadOnlyList<(string Title, string Word)> CapabilityLegendItems =>
+    /// <summary>The words of the legend's three-step button (2026-12-30, the user's ask: list the normal repos too, not only the uncensored). Pinned.</summary>
+    public const string UncensoredWord = "uncensored";
+
+    /// <summary>The reverse of <see cref="UncensoredWord"/>: repos without the ⛓️‍💥 mark. The user's word; never "censored". Pinned.</summary>
+    public const string AlignedWord = "aligned";
+
+    /// <summary>The three-step button with neither word on: every repo. A title alone, never a search word. The user's glyphs, all three. Pinned.</summary>
+    public const string AllTitle = "🌗 all";
+
+    /// <summary>See <see cref="AllTitle"/>: the button, and the reading line, with <see cref="UncensoredWord"/> on. Pinned.</summary>
+    public const string UncensoredTitle = EmbeddedLlm.EmbeddedLlmText.UncensoredGlyph + " " + UncensoredWord;
+
+    /// <summary>See <see cref="AllTitle"/>: with <see cref="AlignedWord"/> on. Pinned.</summary>
+    public const string AlignedTitle = "⛓️ " + AlignedWord;
+
+    /// <summary>The titles the three-step button takes, in its steps' order.</summary>
+    public static IReadOnlyList<string> UncensoredSteps { get; } = [AllTitle, UncensoredTitle, AlignedTitle];
+
+    private static readonly IReadOnlySet<string> NoneLit = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The capability row's items and words, in <see cref="ListLegendTail"/>'s order (⚖️ out since 2026-12-06), the three-step button's title the one for the
+    /// <paramref name="lit"/> words (<see cref="HfSearch.Lit"/>). Pinned.
+    /// </summary>
+    public static IReadOnlyList<(string Title, string Word)> CapabilityLegendItems(IReadOnlySet<string> lit) =>
     [
         (EmbeddedLlm.EmbeddedLlmText.DrafterGlyph + " drafter", "drafter"),
         (EmbeddedLlm.EmbeddedLlmText.VisionGlyph + " vision", "vision"),
         (EmbeddedLlm.EmbeddedLlmText.ToolsGlyph + " tools", "tools"),
-        (EmbeddedLlm.EmbeddedLlmText.UncensoredGlyph + " uncensored", "uncensored"),
+        (lit.Contains(UncensoredWord) ? UncensoredTitle : lit.Contains(AlignedWord) ? AlignedTitle : AllTitle, UncensoredWord),
         (GatedGlyph + " gated", "gated"),
     ];
 

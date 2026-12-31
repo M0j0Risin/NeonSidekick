@@ -323,6 +323,12 @@ public partial class ScreenPaneTests : IDisposable
         Assert.Empty(ScreenPane.LowerRuleFit([new(LowerRuleKind.Loop, ""), new(LowerRuleKind.Processes, "")], 80).Kept);
         // With no processes running, the loop is the last to go, whole.
         Assert.Empty(ScreenPane.LowerRuleFit([update, loop], Room(loop) - 1).Kept);
+
+        // The seed (2026-12-30) goes before anything else: it stands all the time and only reminds.
+        LowerRuleItem seed = new(LowerRuleKind.Seed, "🌱 313");
+        LowerRuleItem[] seeded = [update, loop, download, seed, processes];
+        Assert.Equal(seeded, ScreenPane.LowerRuleFit(seeded, Room(seeded)).Kept);
+        Assert.Equal(all, ScreenPane.LowerRuleFit(seeded, Room(seeded) - 1).Kept);
     }
 
     /// <summary>
@@ -425,8 +431,8 @@ public partial class ScreenPaneTests : IDisposable
         _time.Advance(ScreenPane.Tick);
         Assert.Contains(" ⟳ 3/10 · ending ── ▶ 1 ─", Output[mark..]);
         Assert.Equal(
-            new[] { -600_001, -600_002, -600_003, -600_004, -600_005, -600_006, -600_007, -600_008, -600_009, -600_010, -600_011, -600_012, -600_013, -600_014 },
-            new[] { LowerRuleKind.Processes, LowerRuleKind.Update, LowerRuleKind.Loop, LowerRuleKind.Download, LowerRuleKind.Pictures, LowerRuleKind.Mcp, LowerRuleKind.Voice, LowerRuleKind.Speech, LowerRuleKind.Learning, LowerRuleKind.Extras, LowerRuleKind.Camera, LowerRuleKind.Queued, LowerRuleKind.Pinned, LowerRuleKind.Timers }.Select(InputLine.LowerRulePairKey));
+            new[] { -600_001, -600_002, -600_003, -600_004, -600_005, -600_006, -600_007, -600_008, -600_009, -600_010, -600_011, -600_012, -600_013, -600_014, -600_017 },
+            new[] { LowerRuleKind.Processes, LowerRuleKind.Update, LowerRuleKind.Loop, LowerRuleKind.Download, LowerRuleKind.Pictures, LowerRuleKind.Mcp, LowerRuleKind.Voice, LowerRuleKind.Speech, LowerRuleKind.Learning, LowerRuleKind.Extras, LowerRuleKind.Camera, LowerRuleKind.Queued, LowerRuleKind.Pinned, LowerRuleKind.Timers, LowerRuleKind.Seed }.Select(InputLine.LowerRulePairKey));
     }
 
     /// <summary>

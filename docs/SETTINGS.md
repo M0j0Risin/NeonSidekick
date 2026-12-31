@@ -310,11 +310,13 @@ Until you set something, sampling is left to the server and the model.
 | presence_penalty | -2 to 2 | `presence_penalty` | all |
 | frequency_penalty | -2 to 2 | `frequency_penalty` | all |
 | repetition_penalty | above 0, up to 2 (1 is none) | `repetition_penalty` **and** `repeat_penalty` | vLLM and SGLang read the first, llama.cpp and LM Studio the second |
-| extra body | a JSON object | its fields, at the top level | whatever the server knows: `{"typical_p":0.9,"dry_multiplier":0.8,"seed":42}` |
+| seed | a whole number from 0 to 4294967294; blank is the server's own, normally random | `seed` | all; on OpenRouter, the models that take one |
+| extra body | a JSON object | its fields, at the top level | whatever the server knows: `{"typical_p":0.9,"dry_multiplier":0.8,"mirostat":2}` |
 
+* **A fixed seed** usually, but not always, repeats a reply. Sending the same prompt again then tends to give the same answer. While one is sent, 🌱 and its number show on the [lower rule](INTERFACE.md#the-screen).
 * **Server defaults** show dim on *This model* (`0.8 (server)`) where the server reports them (llama.cpp, Ollama).
 * **The extra body** may not set fields the app writes (`model`, `messages`, `tools`…) or the named fields above.
-* **Without the pane:** `/sampling temperature 0.6`, `/sampling thinking top_k 20`, `/sampling top_k clear`, `/sampling extra {"seed":42}`, `/sampling card`, `/sampling clear`. `NEONSIDEKICK_LLM_SAMPLING` overrides every model for one run.
+* **Without the pane:** `/sampling temperature 0.6`, `/sampling thinking top_k 20`, `/sampling top_k clear`, `/sampling seed 42`, `/sampling extra {"mirostat":2}`, `/sampling card`, `/sampling clear`. `NEONSIDEKICK_LLM_SAMPLING` overrides every model for one run.
 * The Anthropic API, OpenAI API and Claude Code server are not affected.
 
 ### Frontier

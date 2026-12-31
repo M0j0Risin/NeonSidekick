@@ -123,8 +123,11 @@ public sealed class PicturesMenuTests : IDisposable
     // The last drawn list: from its title on.
     private string Last => Output[Output.LastIndexOf(PicturesText.PaneGlyph + " Pictures", StringComparison.Ordinal)..];
 
+    // From the rule over its title, where the pane's message is (2026-12-30).
+    private string LastWithRule => PaneMessage.LastRule(Output) + "\n" + Last;
+
     // Its words on one line: a status line beside the preview wraps to the list's width, the picture's cells between its rows.
-    private string LastWords => string.Join(' ', Last.Replace('▀', ' ').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    private string LastWords => string.Join(' ', LastWithRule.Replace('▀', ' ').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private static string[] Names(FavoritesPick? pick) => [.. pick!.Set!.Items.Select(i => i.Name)];
 
@@ -204,7 +207,7 @@ public sealed class PicturesMenuTests : IDisposable
             Press();
         }, .. Enumerable.Repeat<Action>(() =>
         {
-            Assert.Contains(FavoritesText.NothingInSet, Last);
+            Assert.Contains(FavoritesText.NothingInSet, LastWithRule);
             Press();
         }, 9)]);
 
@@ -266,7 +269,7 @@ public sealed class PicturesMenuTests : IDisposable
             },
             () =>
             {
-                Assert.Contains(FavoritesText.NothingInSet, Last);
+                Assert.Contains(FavoritesText.NothingInSet, LastWithRule);
                 _input.Push(Keys.Escape, Keys.Escape);
             });
 
@@ -615,7 +618,7 @@ public sealed class PicturesMenuTests : IDisposable
             () => _input.Push(Keys.Alt('e')),
             () =>
             {
-                Assert.Contains(FavoritesText.NothingInSet, Last);
+                Assert.Contains(FavoritesText.NothingInSet, LastWithRule);
                 _input.Push(Keys.Escape);
             });
         Assert.Null(await ShowAsync(Menu(reveal: true)));
@@ -740,7 +743,7 @@ public sealed class PicturesMenuTests : IDisposable
             () => _input.Push(Key(ConsoleKey.Delete), Keys.Enter),   // No stands first
             () =>
             {
-                Assert.Contains(ChatScreen.KeptNotice, Last);
+                Assert.Contains(ChatScreen.KeptNotice, LastWithRule);
                 _input.Push(Keys.Escape);
             });
 

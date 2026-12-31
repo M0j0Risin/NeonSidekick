@@ -45,7 +45,7 @@ From top to bottom:
 * **The picture strip**, while there are ComfyUI pictures: × closes it. The [picture viewer](#the-picture-viewer) opens with Ctrl+Alt+U.
 * **The upper rule:** the session's name (a double-click renames it), **⤡** (a click folds or unfolds everything, like Ctrl+O), and 🎞️ (a click closes or opens the picture strip).
 * **[The input line](#the-input-line).** A dim ✕ at its right end clears the draft (*Clear button*), and a ☺ after it opens the emoji picker (*Emoji picker*).
-* **The lower rule** shows the pictures under way, the queued count and the timers at its left and the running jobs at its right, whatever the Status section shows: `─ 🖼️  00:38 ── 📤 2 queued ── ⏰ pasta 07:12 ── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── ⠋ 📥 42% ── ⠋ 🔌 1/3 ── ⠋ 🎙️ 42% ── ⠋ 🔈 ── ⠋ 🫖 ── ⠋ 🧠 ── 🧟 ── 📷 ── 📌 pets 12 ── ⚡ 1 ─`.
+* **The lower rule** shows the pictures under way, the queued count and the timers at its left and the running jobs at its right, whatever the Status section shows: `─ 🖼️  00:38 ── 📤 2 queued ── ⏰ pasta 07:12 ── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── ⠋ 📥 42% ── ⠋ 🔌 1/3 ── ⠋ 🎙️ 42% ── ⠋ 🔈 ── ⠋ 🫖 ── ⠋ 🧠 ── 🧟 ── 📷 ── 📌 pets 12 ── 🌱 313 ── ⚡ 1 ─`.
   * **🖼️** (🎨 for a rework) ComfyUI pictures under way, with the oldest one's time (`🖼️  00:38`, or `🖼️  2 · 00:38` for two).
   * **📤** your messages waiting to be sent (`📤 2 queued`), shown while any wait.
   * **⏰** the timers running: countdowns, `ringing`, ⏱️ stopwatches, ➤ one that sends a prompt.
@@ -55,7 +55,8 @@ From top to bottom:
   * A spinner left of an item means it's working: 📦 downloading or checking, 📥, 🫧, 🔌, 🎙️, 🔈, 🫖 and 🧠 (still while it waits for your Keep or Discard).
   * **🧠** background learning, **🧟** a botchat's extra embedded servers left running, **📷** the camera on, **⚡ n** the running processes.
   * **📌** a [pinned set of favorites](COMMANDS.md#picture-favorites), or a folder's pictures pinned in the picture pane, and its count (`sent once` on the Claude Code server, `not sent` while the model can't see pictures or the set no longer fits the picture limits); `· unpinning` while an unpin waits for the reply's end.
-  * **A narrow window** drops 📦, 📌, 🧠, 🔈 and 🫖, 🎙️, 🔌, 📥 and 🫧, the loop, 🧟, 📤, then ⚡ n and 🖼️; ⏰ stays longest, and 📷 always stays. Each is shown whole, except one left alone, which is cut to fit.
+  * **🌱** the [fixed seed](SETTINGS.md#sampling-per-model) sent with every request (`🌱 313`), hidden on a server or a model that ignores one.
+  * **A narrow window** drops 🌱, 📦, 📌, 🧠, 🔈 and 🫖, 🎙️, 🔌, 📥 and 🫧, the loop, 🧟, 📤, then ⚡ n and 🖼️; ⏰ stays longest, and 📷 always stays. Each is shown whole, except one left alone, which is cut to fit.
 
 | Double-click on the lower rule | Does |
 |---|---|
@@ -71,11 +72,12 @@ From top to bottom:
 | 🧟 | `/botchat --kill` (after a reply, if one is running) |
 | 📷 | `/camera off` |
 | 📌 | `/favorites unpin` (after a reply, if one is running) |
+| 🌱 | `/sampling`, on the seed's row |
 | ⚡ n | `/process` |
 | 📤 n queued | `/queue` |
 | ⏰ | asks, then cancels them all (at the idle line) |
 
-Over an open pane, 📥, 📤, ⚡ and 📦 close it and open their own (or only close it, when it is their own); the other items only close the pane.
+Over an open pane, 📥, 📤, ⚡, 🌱 and 📦 close it and open their own (or only close it, when it is their own); the other items only close the pane.
 * **A mark:** `/mark <color>` colors both rules and puts the session's name on a slab of that color for the conversation, kept with its session; `/mark default` takes it off.
 * **Five bars**, in *Toolbar order*: [hints](#the-hints-bar) (while there is a hint), [status](#the-status-bar), [toolbar](#the-toolbar), [performance](#the-performance-bar), [home](#the-home-bar).
 * **A short window** drops the home bar, then the performance bar, then the toolbar; the hints bar goes last.
@@ -129,6 +131,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 * **Keys:** ←/→ switch tabs, ↑/↓ move, Enter edits or toggles, Space flips an on/off row, Esc closes or goes back a page.
 * **Second row of tabs** (`/settings`, `/tools`, `/skills`' Offered, `/mcp`'s Tools, `/usage`' System, `/sampling`): ←/→ step through each sub-tab and on into the next tab; Tab and Shift+Tab jump a whole tab. A click on a tab's name opens its first sub-tab.
 * **Under the list:** the row's description and default. A number after a tab's name (`Client³`) counts its settings changed from the default.
+* **Messages** (what a change did, or why it was refused) show on the rule over the pane until your next action there; a long one, or several, show under the tabs.
 * **Dim tabs** (`/tools`): a menu whose switch is off is dim and italic, as is a group whose menus are all off.
 * **Type to filter** on `/usage` › Sessions, `/server`, `/model`, `/docker`, `/memory`, the saved lists, the allowed commands, the Offered tabs, every settings checklist and the connection and workflow lists; the first Esc clears it. There a button answers Alt+its letter, so every letter types.
 * **Find** on the read-only panes (`/help`, `/usage`, `/about`, `/docker logs --pane`…): type to mark every match; Enter or F3 goes to the next, Shift+Enter or Shift+F3 back.
@@ -185,7 +188,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/youtube`, `/youtube list` | Enter plays (a playlist, marked ▤, at its entry) |
 | `/youtube <words>` | Enter plays · `s` saves the hit (a video, a playlist, or a channel's uploads) |
 | `/youtube playlist` | Enter plays from that entry · `s` saves the video · `l` saves the playlist |
-| `/hf` | type to search, ←/→ move in it · Alt+O sort (or click `sorted by …`) · Tab completes while a word is offered · Alt+R refresh · Esc or the search row's ✕ clears the search, Esc then closes · Enter opens the repo's page: ↑/↓ a quant, Enter opens its model page · Alt+I install · Alt+A ask · Alt+O open on huggingface.co · Alt+K KV cache, Alt+B VRAM budget to compare (never saved) · type to find |
+| `/hf` | type to search, ←/→ move in it · Alt+O sort (or click `sorted by …`), written as `sort:repo` · Tab completes while a word is offered · Alt+R refresh · Esc or the search row's ✕ clears the search, Esc then closes · Enter opens the repo's page: ↑/↓ a quant, Enter opens its model page · Alt+I install · Alt+A ask · Alt+O open on huggingface.co · Alt+K KV cache, Alt+B VRAM budget to compare (never saved) · type to find |
 | `/favorites` | Enter: the picture's actions (open, show in Explorer or Finder, categories, note, attach, copy, ComfyUI input, remove); on Duplicates it keeps that one and unmarks its twins; on More it opens the category · opening a picture or a set leaves the pane open, with the keyboard in it · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · Alt+M **⋯ more**: the rest of the set's actions, each with its own Alt+letter · Shift+Del clears the set (asks) · type to filter. The sets are All's and the categories'. Alt+E shows the highlighted picture in Explorer (Finder on a Mac). Beside the list, that picture, as large as the pane allows, in a window about 80 columns wide or more: a double-click opens it in the viewer |
 | `/view`, `browse` after `/comfy`, `/render`, `/screen`, `/camera`, `/pasted`, `/splash` or `/ha stills` (the picture pane) | Enter: the picture's actions (open, show in Explorer or Finder, attach, copy, ComfyUI input, favorite, delete) · Alt+A, Alt+V, Alt+T: attach, view, thumbs · Alt+M **⋯ more**: slide show, copy, pin, collage, album · Alt+E shows the picture in Explorer (Finder on a Mac) · the picture beside the list, as large as the pane allows: a double-click opens it in the viewer · Del deletes (asks; never a favorite) · type to filter. Attach, copy, pin, collage and album take the rows listed; the windows open the whole folder over the pane. No copy for the working directory's own pictures |
 | `/favorites categories` | Enter: rename, note, show its pictures, merge, clear its pictures (asks), delete · Shift+↑/↓ order the categories · Del deletes (asks; its pictures stay favorites) |
@@ -276,6 +279,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 * **A row:** the id, parameters (the file's count; the details line names the name's size when it differs; `A3B` for a mixture of experts' active ones) and context, 📦 in the embedded catalog, ✓ installed, the capability columns (⚡ drafter, 👁️ vision, 🛠️ tools, `?` unknown, ⛓️‍💥 uncensored), then 🔒 gated.
 * **Hidden:** speech, image, video and embedding models are left out.
 * **The legend's items are filters** over `Search:`: 📦 catalog, ✓ installed and the capabilities each add or take out their word. On a wide window they share one row.
+* **🌗 all** steps to ⛓️‍💥 uncensored (only the repos with that mark), then ⛓️ aligned (only those without it), and back.
 * **A repo's page:** Files lists each quant's size, fit mark and the context it would get, from the real file sizes; a quant that needs a llama.cpp fork says so. Card shows the model card.
 
 ### The services and tasks panes
@@ -407,7 +411,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
   * Display: `/mark`, `/header`, `/toolbar`, `/perfbar`, `/homebar` (and `on`, `off`), `/expand`, `/collapse`, `/window` (and `size`; `reset` waits), `/log`, `/terminal`, `/code`, `/shortcut`, `/explore`, `/open`, `/cwd`
   * Voice and camera: `/tts`, `/stt` (and `wake`, `interrupt`, `destination <value>`, `pttkey <key>`), `/camera live`, `watch`, `off`, `use`, `view` and `thumbs`, `/screen view` and `thumbs`
   * Pictures: `/view <path> --window` or `--thumbs`, `/view <file.pdf>`, and `view` or `thumbs` after `/comfy`, `/splash`, `/pasted`, `/render` or `/ha stills`
-  * The reply's settings: `/reasoning <level>`, `/sampling <field> <value>`, `/sampling off|on`, `/queue clear`, `/queue send`, `/queue mode <word>`, `/queue cancel <word>`
+  * The reply's settings: `/reasoning <level>`, `/sampling <field>`, `/sampling <field> <value>`, `/sampling off|on`, `/queue clear`, `/queue send`, `/queue mode <word>`, `/queue cancel <word>`
   * Others: `/update notes` and `cancel`, `/downloads clear`, `/copy`, `/memory remember`, `/timer`, `/ha`, `/webui copy`, `/webui browser`, `/browser <url>`, `/prompts <n>`, `/process <id>`, `/docker logs <container>`, `/monitors list`, `/midi list`, `on`, `off` and `forget`, `/commands save <name>` (saves the message the reply answers)
 * **Stop the reply first:** `/clear`, `/new`, `/splash`, `/rewind`, `/undo` (`/undo purge` waits instead), `/exit`
 * **Everything else** waits for the reply, queued behind earlier messages (*Queue cancel mode* applies).

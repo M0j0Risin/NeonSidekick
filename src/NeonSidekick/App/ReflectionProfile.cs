@@ -232,7 +232,7 @@ internal static class ReflectionProfile
     /// <summary>Whether two samplings send the same values (the record's extra body is a dictionary, so not its equality).</summary>
     private static bool SameSampling(LlmSampling a, LlmSampling b) =>
         a.Temperature == b.Temperature && a.TopP == b.TopP && a.TopK == b.TopK && a.MinP == b.MinP && a.PresencePenalty == b.PresencePenalty
-        && a.FrequencyPenalty == b.FrequencyPenalty && a.RepetitionPenalty == b.RepetitionPenalty
+        && a.FrequencyPenalty == b.FrequencyPenalty && a.RepetitionPenalty == b.RepetitionPenalty && a.Seed == b.Seed
         && a.Extra.Count == b.Extra.Count && a.Extra.All(e => b.Extra.TryGetValue(e.Key, out var other) && e.Value.GetRawText() == other.GetRawText());
 
     /// <summary>The <c>Reflection › Reasoning</c> row's note under <c>profile</c> while one is set: <c>ada's: low</c>, the level in force on its model where <paramref name="choices"/> are known. Pinned.</summary>

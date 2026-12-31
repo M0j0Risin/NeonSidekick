@@ -259,7 +259,7 @@ public partial class ChatScreenTests
         Assert.Contains(SettingsMenu.LeaveQuestion(ThemeText.CopyName("bauhaus")), output);
         Assert.Equal(Theme.ToHex(ThemeLibrary.Get("bauhaus").Primary), ColorIn(copy, "primary"));
         Assert.False(File.Exists(Path.Combine(_settings.ThemesDirectory, "noir-custom.json")));
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
+        PaneMessage.AssertNever(output, SettingsMenu.UnchangedNotice);
     }
 
     /// <summary>Esc with changes, then Save on the question (2026-11-26, the user's ask): written as <c>s</c> writes it.</summary>
@@ -407,7 +407,7 @@ public partial class ChatScreenTests
         Assert.Equal(lighter, Theme.Current.Dim);
         Assert.Contains(SettingsMenu.ThemeKeepKeys, output);
         Assert.Contains(TabStrips.Row("", ThemeText.EditWord, ThemeText.DeleteWord).TrimEnd(), output);   // the title row's buttons
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
+        PaneMessage.AssertNever(output, SettingsMenu.UnchangedNotice);
     }
 
     [Fact]
@@ -446,7 +446,7 @@ public partial class ChatScreenTests
         Assert.Contains("  · " + ThemeText.DeleteDone("mine", toBin: true), output);   // held: the transcript keeps a trace
         Assert.Contains(ThemeText.DeleteQuestion("mine2", Path.Combine("themes", "mine2.json"), toBin: true, revealsBuiltIn: false).Split('\n')[0], output);
         Assert.True(File.Exists(Path.Combine(_settings.ThemesDirectory, "mine2.json")));   // the no kept it
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);            // a delete happened: no "unchanged" after it
+        PaneMessage.AssertNever(output, SettingsMenu.UnchangedNotice);            // a delete happened: no "unchanged" after it
         Assert.Equal("mine2", Theme.Current.Name);
     }
 
@@ -461,7 +461,7 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains(ThemeText.DeleteBuiltInHere, output);   // on the status line, whole beside the preview
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
+        PaneMessage.AssertNever(output, SettingsMenu.UnchangedNotice);
         Assert.Same(ShippedThemes.Synthwave, Theme.Current);
     }
 
@@ -488,7 +488,7 @@ public partial class ChatScreenTests
         int fallsBack = output.IndexOf(ThemeText.DeleteFallsBack(ThemeName.Default), StringComparison.Ordinal);
         Assert.InRange(fallsBack, 0, output.IndexOf(SettingsMenu.SavedNotice(SettingsField.Theme, _settings.Current, _settings.ProfileDirectory), StringComparison.Ordinal));
         Assert.DoesNotContain(SettingsMenu.ThemeAlreadyNotice(ThemeName.Default), output);
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
+        PaneMessage.AssertNever(output, SettingsMenu.UnchangedNotice);
     }
 
     /// <summary>Enter on the fallback after the theme in force went (#17, #70): the cursor is on it, and the pick is a change, no "already".</summary>
@@ -524,7 +524,7 @@ public partial class ChatScreenTests
 
         Assert.NotEqual("mine", Theme.Current.Name);
         Assert.NotEqual("mine", _settings.Current.Theme);
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
+        PaneMessage.AssertNever(output, SettingsMenu.UnchangedNotice);
     }
 
     /// <summary>→, Esc in the editor, Esc on the list: nothing said (2026-12-20; one "unchanged", the list's, until then).</summary>
@@ -556,7 +556,7 @@ public partial class ChatScreenTests
 
         Assert.False(File.Exists(Path.Combine(_settings.ThemesDirectory, "synthwave-custom.json")));
         Assert.Contains(SettingsMenu.ThemeAlreadyNotice("synthwave"), output);   // the cursor stayed on synthwave
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);    // the No holds nothing in the list
+        PaneMessage.AssertNever(output, SettingsMenu.UnchangedNotice);    // the No holds nothing in the list
     }
 
     /// <summary>→ on a built-in, yes, Esc in the editor: the copy is said, the cursor on its row, and no "unchanged" follows.</summary>
@@ -574,7 +574,7 @@ public partial class ChatScreenTests
         Assert.True(File.Exists(copy));
         Assert.Contains("  · " + BeforePath(ThemeText.EditCopied("synthwave", "synthwave-custom", copy), copy).TrimEnd('(', ' '), output);   // "(path" wraps whole
         Assert.Equal("synthwave-custom", _settings.Current.Theme);   // Enter landed on the copy's row
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
+        PaneMessage.AssertNever(output, SettingsMenu.UnchangedNotice);
     }
 
     /// <summary>A row whose file went after the list was read (#38): nothing asked, the list read again, and the line says why.</summary>
@@ -638,6 +638,6 @@ public partial class ChatScreenTests
 
         Assert.True(File.Exists(mine));
         Assert.Contains(ThemeText.DeleteFailed("locked"), output);
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, output);
+        PaneMessage.AssertNever(output, SettingsMenu.UnchangedNotice);
     }
 }

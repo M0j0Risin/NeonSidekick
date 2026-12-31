@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using NeonSidekick.App;
 using NeonSidekick.Docker;
 using NeonSidekick.Settings;
+using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
@@ -207,12 +208,12 @@ public partial class SettingsMenuTests
         var defaults = DockerServerWords.Defaults;
         Assert.Equal(defaults, _settings.Current.DockerServerMatchWords);
         Assert.Contains("\n▸ " + SettingsMenu.AddDockerWordRow + "\n", Output);
-        Assert.Matches(Regex.Escape("  · " + SettingsMenu.DockerWordAddedNotice("tgi") + "\n▸ " + SettingsMenu.AddDockerWordRow + "\n") + "─+ *\n  tgi\n  vllm\n", Output);   // a rule under the add row (2026-11-24)
-        Assert.Contains("  · Docker server match words: VLLM is already in the list\n", Output);
-        Assert.Contains("  · Docker server match words: tgi removed\n", Output);
+        PaneMessage.AssertOnRule(Output, SettingsMenu.DockerWordAddedNotice("tgi"), new Regex(Regex.Escape("\n \n▸ " + SettingsMenu.AddDockerWordRow + "\n") + "─+ *\n  tgi\n  vllm\n"));   // a rule under the add row (2026-11-24)
+        PaneMessage.AssertOnRule(Output, "Docker server match words: VLLM is already in the list");
+        PaneMessage.AssertOnRule(Output, "Docker server match words: tgi removed");
         Assert.Contains(SettingsMenu.RestoreDockerWordsQuestion(1, defaults.Count), Output);
-        int restored = Output.IndexOf("  · " + SettingsMenu.DockerWordsRestoredNotice(defaults.Count) + "\n", StringComparison.Ordinal);
-        int already = Output.IndexOf("  · " + SettingsMenu.DockerWordsAlreadyDefaultsNotice + "\n", StringComparison.Ordinal);
+        int restored = Output.IndexOf("── " + SettingsMenu.DockerWordsRestoredNotice(defaults.Count) + " ──", StringComparison.Ordinal);
+        int already = Output.IndexOf("── " + SettingsMenu.DockerWordsAlreadyDefaultsNotice + " ──", StringComparison.Ordinal);
         Assert.True(restored >= 0 && restored < already, Output);
         pane.Dispose();
     }
@@ -234,7 +235,7 @@ public partial class SettingsMenuTests
 
         Assert.Equal(["vllm"], _settings.Current.DockerServerMatchWords);
         Assert.Contains(SettingsMenu.RemoveDockerWordQuestion("tgi"), Output);
-        Assert.Contains("  · Docker server match words: tgi removed\n", Output);
+        PaneMessage.AssertOnRule(Output, "Docker server match words: tgi removed");
         pane.Dispose();
     }
 

@@ -40,9 +40,13 @@ public sealed class LlmSamplingEntry
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? RepetitionPenalty { get; set; }
 
+    /// <summary><c>seed</c> (2026-12-30, the user's ask): the same one usually repeats a reply. In the extra body until then (<see cref="SamplingSeedUpgrade"/>).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Seed { get; set; }
+
     /// <summary>
     /// The extra body: top-level request fields written as they are (<c>typical_p</c>, <c>dry_multiplier</c>,
-    /// <c>seed</c>, …), for what a server knows and the named fields do not cover. The keys
+    /// <c>mirostat</c>, …), for what a server knows and the named fields do not cover. The keys
     /// <see cref="Llm.LlmSampling.ExtraProblem"/> refuses never get here from the pane or the variable.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -79,7 +83,7 @@ public sealed class LlmSamplingEntry
     [JsonIgnore]
     public bool OwnEmpty =>
         Temperature is null && TopP is null && TopK is null && MinP is null && PresencePenalty is null
-        && FrequencyPenalty is null && RepetitionPenalty is null && Extra is not { Count: > 0 };
+        && FrequencyPenalty is null && RepetitionPenalty is null && Seed is null && Extra is not { Count: > 0 };
 
     /// <summary>The set for <paramref name="mode"/>: this entry for Both, else its mode set, or null when it has none.</summary>
     public LlmSamplingEntry? Set(Llm.SamplingMode mode) => mode switch
@@ -121,6 +125,7 @@ public sealed class LlmSamplingEntry
         PresencePenalty = PresencePenalty,
         FrequencyPenalty = FrequencyPenalty,
         RepetitionPenalty = RepetitionPenalty,
+        Seed = Seed,
         Extra = Extra?.ToDictionary(p => p.Key, p => p.Value.Clone(), StringComparer.Ordinal),
         Off = Off,
         Thinking = Thinking?.Copy(),

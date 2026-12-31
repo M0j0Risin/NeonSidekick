@@ -261,8 +261,9 @@ public class QueueMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        // The re-shown list: the notice where the spacer was, the cursor on the row that slid up, the numbers fresh.
-        HeldRows.AssertContains("\n" + Titled(Strip) + "\n  · (⏳ removed: two)\n  " + Row(0, "one") + "\n▸ " + Row(1, "three") + "\n" + MenuLayout.Footer(new MenuFooter("three", "2 of 2"), 100), Rule(100) + "\n" + QueueMenu.Keys + "\n", MenuLayout.Rows(_console.Output));
+        // The re-shown list: the notice on the pane's top rule (2026-12-30), the cursor on the row that slid up, the numbers fresh.
+        PaneMessage.AssertOnRule(MenuLayout.Rows(_console.Output), "(⏳ removed: two)", "\n▸ " + Row(1, "three") + "\n");
+        HeldRows.AssertContains("\n" + Titled(Strip) + "\n \n  " + Row(0, "one") + "\n▸ " + Row(1, "three") + "\n" + MenuLayout.Footer(new MenuFooter("three", "2 of 2"), 100), Rule(100) + "\n" + QueueMenu.Keys + "\n", MenuLayout.Rows(_console.Output));
         Assert.Equal(flow, pane.FlowRow);   // the notice was a status line, not a transcript line
         Assert.False(pane.OverlayOpen);
         Assert.Equal(new[] { "one", "three" }, Labels());
@@ -314,7 +315,7 @@ public class QueueMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n  · (⏳ removed: three)\n  " + Row(0, "one") + "\n▸ " + Row(1, "two") + "\n", MenuLayout.Rows(_console.Output));
+        PaneMessage.AssertOnRule(MenuLayout.Rows(_console.Output), "(⏳ removed: three)", "\n \n  " + Row(0, "one") + "\n▸ " + Row(1, "two") + "\n");
         Assert.Equal(new[] { "one", "two" }, Labels());
         Assert.False(pane.OverlayOpen);
         pane.Dispose();

@@ -225,8 +225,9 @@ public class MemoryMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        // The re-shown list: the notice where the spacer was, the cursor on the row that slid up.
-        HeldRows.AssertContains("\n" + Titled(MemoryMenu.Title) + "\n  · (💾 removed: two)\n  " + rows[0] + "\n▸ " + rows[2] + "\n" + MenuLayout.Footer(new MenuFooter("three"), 100), Rule(100) + "\n" + BareKeys + "\n", MenuLayout.Rows(_console.Output));
+        // The re-shown list: the notice on the pane's top rule (2026-12-30), the cursor on the row that slid up.
+        PaneMessage.AssertOnRule(MenuLayout.Rows(_console.Output), "(💾 removed: two)", "\n▸ " + rows[2] + "\n");
+        HeldRows.AssertContains("\n" + Titled(MemoryMenu.Title) + "\n \n  " + rows[0] + "\n▸ " + rows[2] + "\n" + MenuLayout.Footer(new MenuFooter("three"), 100), Rule(100) + "\n" + BareKeys + "\n", MenuLayout.Rows(_console.Output));
         Assert.Equal(flow, pane.FlowRow);   // the notice was a status line, not a transcript line
         Assert.False(pane.OverlayOpen);
         Assert.Equal(new[] { "one", "three" }, new MemoryStore(_dir).Snapshot());
@@ -325,7 +326,7 @@ public class MemoryMenuTests : IDisposable
 
         Assert.Equal(0, _store.Count);
         Assert.Equal([MemoryAccess.ReadWrite], switched);
-        Assert.Contains("\n" + Titled(SwitchTitle(MemoryAccess.Disabled)) + "\n  · (💾 removed: only)\n▸ " + MemoryMenu.EmptyRow + "\n", MenuLayout.Rows(_console.Output));
+        PaneMessage.AssertOnRule(MenuLayout.Rows(_console.Output), "(💾 removed: only)", "\n" + Titled(SwitchTitle(MemoryAccess.Disabled)) + "\n \n▸ " + MemoryMenu.EmptyRow + "\n");
         Assert.Contains("\n" + MemoryMenu.ListKeys(any: false, tabs: false, remember: false, mode: true) + "\n", MenuLayout.Rows(_console.Output));
         Assert.Equal(flow, pane.FlowRow);   // nothing reached the transcript
         Assert.False(pane.OverlayOpen);

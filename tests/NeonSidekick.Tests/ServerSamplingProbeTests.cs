@@ -46,6 +46,16 @@ public class ServerSamplingProbeTests
         Assert.Equal("temperature 0.8 · top_p 0.95 · top_k 40 · min_p 0.05 · presence_penalty 0 · frequency_penalty 0 · repetition_penalty 1", server.Describe());
     }
 
+    /// <summary>llama.cpp's "random" (4294967295) isn't a seed anyone set, so it isn't shown; a real one is (2026-12-30).</summary>
+    [Fact]
+    public void Props_ASeed_IsShown_ButNeverTheRandomOne()
+    {
+        static double? Seed(string value) =>
+            ServerSamplingProbe.ParseLlamaProps("{\"default_generation_settings\":{\"params\":{\"temperature\":0.8,\"seed\":" + value + "}}}")!.Value(SamplingKey.Seed);
+        Assert.Null(Seed("4294967295"));
+        Assert.Equal(7, Seed("7"));
+    }
+
     [Fact]
     public void Props_AnOlderFlatShape_AndAnswersWithNothing()
     {

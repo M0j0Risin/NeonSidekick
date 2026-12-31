@@ -443,6 +443,7 @@ public static class Profiles
         RetiredWords.Upgrade(data);   // 2026-10-13: a retired setting word reads as its successor, as AppSettings.Load does
         KvItemUpgrade.Apply(data, json);   // 2026-12-05: as AppSettings.Load does
         LlmServersUpgrade.Apply(data);   // 2026-12-09, Item #6: as AppSettings.Load does
+        SamplingSeedUpgrade.Apply(data);   // 2026-12-30: as AppSettings.Load does
         return data;
     }
 

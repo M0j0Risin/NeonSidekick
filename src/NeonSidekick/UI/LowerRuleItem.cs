@@ -79,6 +79,12 @@ public enum LowerRuleKind
     /// (rank 3). A double-click cancels it; the first message then reads the whole prompt.
     /// </summary>
     Warmup = 16,
+
+    /// <summary>
+    /// The fixed seed sent with every request, <c>🌱 313</c> (2026-12-30, the user's idea), between the pin and the processes' count. It stands as long as the
+    /// seed does and only reminds, so a narrow window drops it before anything else. A double-click opens <c>/sampling</c> on the seed's row.
+    /// </summary>
+    Seed = 17,
 }
 
 /// <summary>One item on the lower rule (2026-11-23): its kind and its text, drawn whole or not at all (<see cref="ScreenPane.LowerRuleFit"/>).</summary>

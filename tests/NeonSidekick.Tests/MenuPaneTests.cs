@@ -422,10 +422,10 @@ public class MenuPaneTests : IDisposable
         Assert.Equal(mark, Output.Length);
         Assert.Equal(3, menu.Status.Count);
 
-        // All three under the title, in the transcript's shapes, the spacer gone; the list under them. ESC keeps them.
+        // All three under the title, in the transcript's shapes, a blank row over and under them (2026-12-30); the list under that. ESC keeps them.
         Push(Keys.Escape);
         await menu.PickAsync(Page("one", "two"), 1, CancellationToken.None);
-        Assert.Contains("\n" + Titled("Settings") + "\n  · saved\n  ! overridden\n  ✗ bad\n  one\n▸ two\n", Output[mark..]);
+        Assert.Contains("\n" + Titled("Settings") + "\n \n  · saved\n  ! overridden\n  ✗ bad\n \n  one\n▸ two\n", Output[mark..]);
         Assert.Equal(3, menu.Status.Count);
 
         // The next pick starts a new action: Enter clears the status.
@@ -969,9 +969,9 @@ public class MenuPaneTests : IDisposable
 
         Assert.Equal(new MenuPick(1, 0), await menu.PickAsync(Tabbed(), 0, CancellationToken.None));
 
-        Assert.Contains("\n" + Titled("Settings │ One · Two · Three ") + "\n  · saved\n▸ a\n  b\n", Output);
+        PaneMessage.AssertOnRule(Output, "saved", "\n" + Titled("Settings │ One · Two · Three ") + "\n \n▸ a\n  b\n");
         Assert.Contains("\n" + Titled("Settings │ One · Two · Three ") + "\n \n▸ c\n", Output);
-        Assert.DoesNotContain("  · saved\n▸ c\n", Output);
+        Assert.DoesNotContain(PaneMessage.Drawings(Output, "saved"), d => d.Contains("▸ c\n", StringComparison.Ordinal));
         Assert.Empty(menu.Status);
         menu.Close();
     }
@@ -1097,7 +1097,7 @@ public class MenuPaneTests : IDisposable
 
         int mark = Output.Length;
         Assert.Equal(new MenuPick(0, 1, Button: 1), await menu.PickAsync(page, 0, CancellationToken.None));
-        Assert.Contains("\n" + Titled("Settings │ ⊠ clear │ ✎ edit ") + "\n  · a status\n  one\n▸ two\n", Output[mark..]);
+        PaneMessage.AssertOnRule(Output[mark..], "a status", "\n" + Titled("Settings │ ⊠ clear │ ✎ edit ") + "\n \n  one\n▸ two\n");
         Assert.Empty(menu.Status);
 
         input.PushClick(12, 100);                        // ⊠ clear
@@ -1649,7 +1649,7 @@ public class MenuPaneTests : IDisposable
         pane.Show();
         var menu = new MenuPane(pane, keys);
         menu.Error(error);
-        input.PushClick(3, 100 + 1 + statusRows + 2);   // "three": the title row, the status's rows, then one, two
+        input.PushClick(3, 100 + 1 + 1 + statusRows + 1 + 2);   // "three": the title row, a blank, the status's rows, a blank, then one, two
         input.Push(Keys.Enter);
 
         Assert.Equal(new MenuPick(0, 2), await menu.PickAsync(Sided("one", "two", "three"), 0, CancellationToken.None));
@@ -2338,7 +2338,7 @@ public class MenuPaneTests : IDisposable
 
         Assert.Equal(new MenuPick(0, 1, Toggle: true), await menu.PickAsync(Questions(), 0, CancellationToken.None));
         Assert.Empty(menu.Status);
-        Assert.Contains("\n  · saved\n", Output);
+        PaneMessage.AssertOnRule(Output, "saved");
 
         // The host re-shows the same tab with the row marked: no tab change, Enter picks as ever.
         Push(Keys.Enter);

@@ -659,8 +659,8 @@ public partial class SettingsMenuTests
 
         Assert.Equal(EmbeddedKvCache.Eight, _settings.Current.EmbeddedKvCache);
         Assert.Equal(65_536, _settings.Current.EmbeddedFitContext);   // kept for a later fit
-        Assert.Contains("  · Embedded KV cache: fit 64k\n", Output);
-        Assert.Contains("  · Embedded KV cache: 8-bit\n", Output);
+        PaneMessage.AssertOnRule(Output, "Embedded KV cache: fit 64k");
+        PaneMessage.AssertOnRule(Output, "Embedded KV cache: 8-bit");
         Assert.DoesNotContain("Embedded fit target", Output);
         pane.Dispose();
     }

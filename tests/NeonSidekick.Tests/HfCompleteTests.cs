@@ -39,6 +39,30 @@ public sealed class HfCompleteTests
         }
     }
 
+    /// <summary>The sorts (2026-12-30, the user's ask): from <c>so</c> on, all seven once <c>sort:</c> is typed; a lone <c>s</c> still completes to names, and none after a minus.</summary>
+    [Fact]
+    public void TheSorts_Complete()
+    {
+        string[] all = [.. HfText.Sorts.Select(s => "sort:" + s.Title)];
+        Assert.Equal("sort:downloads", HfComplete.For("qwen so", Rows)!.Matches[0].Word);
+        Assert.Equal("rt:downloads", HfComplete.For("so", Rows)!.Ghost);
+        var every = HfComplete.For("sort:", Rows)!;
+        Assert.Equal(all, every.Matches.Select(m => m.Word));
+        Assert.All(every.Matches, m => Assert.Equal("", m.Note));
+        Assert.Equal("sort:model", Assert.Single(HfComplete.For("sort:m", Rows)!.Matches).Word);
+        Assert.Null(HfComplete.For("sort:model", Rows));
+        Assert.Null(HfComplete.For("-sort:", Rows));
+        Assert.DoesNotContain(HfComplete.For("s", [HfTestData.Repo("a/smol-GGUF")])?.Matches ?? [], m => m.Word.StartsWith("sort:", StringComparison.Ordinal));
+        Assert.Equal("catalog sort:repo", Assert.Single(ChatScreen.HfArgumentItems("catalog sort:r")).Text);
+    }
+
+    [Fact]
+    public void Aligned_Completes_WithItsNote()
+    {
+        var match = HfComplete.For("qwen al", [])!.Matches[0];
+        Assert.Equal(("aligned", "not uncensored"), (match.Word, match.Note));
+    }
+
     [Fact]
     public void Quants_RankedByHowManyRepos()
     {

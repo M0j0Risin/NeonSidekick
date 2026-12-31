@@ -526,7 +526,10 @@ public sealed class FolderPane
     /// <summary>The window less the toolbar's row (<see cref="ScreenPane.LayoutHeight"/>, 2026-09-21): what the pane's caps are counted over.</summary>
     private int Height => _pane.Profile.Height > 0 ? _pane.LayoutHeight : DefaultHeight;
 
-    /// <summary>The pane laid out for the window: the strip, the path row (or the status), the rows in view, the more row.</summary>
+    /// <summary>
+    /// The pane laid out for the window: the strip, the path row, the rows in view, the more row. A status is on the upper rule, the path row staying
+    /// (2026-12-30, <see cref="ScreenPane.FitsRule"/>); one too long for it takes the path row, cut to it, as every one did until then.
+    /// </summary>
     private void Show()
     {
         var tree = _tree!;
@@ -536,7 +539,8 @@ public sealed class FolderPane
 
         // One row, however narrow the window (2026-11-07, the code review): the rows' targets count HeaderRows.
         var lines = new List<IRenderable>(HeaderRows + _shown + 1) { new FittedMarkup(StripMarkup(_title, _buttons)) };
-        string second = _status is { } status ? _statusIsNote ? TranscriptRenderer.NoticeMarkup(status) : TranscriptRenderer.ErrorMarkup(status)
+        var onRule = _status is { } said ? _pane.FitsRule(_statusIsNote ? MenuPane.NoticeKind.Notice : MenuPane.NoticeKind.Error, said) : null;
+        string second = onRule is null && _status is { } status ? _statusIsNote ? TranscriptRenderer.NoticeMarkup(status) : TranscriptRenderer.ErrorMarkup(status)
             : count == 0 ? " "
             : FolderText.PathMarkup(tree.Visible[_cursor].Path);
         _status = null;
@@ -562,6 +566,6 @@ public sealed class FolderPane
             targets.Add(new OverlayTarget(HeaderRows + i, 0, Math.Max(1, _pane.Profile.Width) - 1, tree.Visible[_first + i].Path, _first + i == _cursor));
         }
 
-        _pane.ShowOverlay(new Rows(lines), _hint, close: true, aim: new OverlayAim(_title, targets));
+        _pane.ShowOverlay(new Rows(lines), _hint, close: true, aim: new OverlayAim(_title, targets), message: onRule);
     }
 }

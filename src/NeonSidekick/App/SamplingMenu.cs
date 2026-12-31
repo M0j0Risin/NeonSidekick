@@ -12,7 +12,7 @@ namespace NeonSidekick.App;
 /// <see cref="MenuPane"/> in the <see cref="ToolsMenu"/> shape over <see cref="AppSettingsData.LlmSampling"/>. The first tab
 /// is the current model's (there even before it has an entry), then <see cref="SamplingText.AnyModelTabTitle"/> — the
 /// <c>*</c> entry every model without a value of its own falls back to — then the other models with an entry. Each
-/// value tab's rows are the seven fields (<see cref="SamplingField.All"/>), the extra body and <see cref="SamplingText.ClearRowName"/>;
+/// value tab's rows are the fields (<see cref="SamplingField.All"/>), the extra body and <see cref="SamplingText.ClearRowName"/>;
 /// a field shows its own value, the one it inherits from <c>*</c>, or <see cref="SamplingText.ServerDefault"/>. Enter edits
 /// a row as typed text (blank clears it; a value out of range is refused, never clamped); the clear row asks first. An
 /// entry left empty is removed. Nothing reconnects: every save is read at the next turn, so the pane opens mid-turn too.
@@ -680,7 +680,8 @@ internal sealed class SamplingMenu
     /// (<see cref="SamplingField.ByWire"/>). Anything else is <see cref="SamplingText.UsageError"/>; no model connected,
     /// <see cref="SamplingText.NoModelError"/>. True when something was saved. Since 2026-12-07 a leading <c>thinking</c> or
     /// <c>nothinking</c> acts on that set instead of Both, and <c>card</c> alone copies the built-in card's values into the two sets with
-    /// no yes/no, its notice naming what it replaced.
+    /// no yes/no, its notice naming what it replaced. Since 2026-12-30 (the user's pick) a field alone says its value in effect and saves nothing
+    /// (<see cref="ShowField"/>).
     /// </summary>
     public bool Quick(string args)
     {
@@ -739,7 +740,15 @@ internal sealed class SamplingMenu
 
         if (rest.Length == 0)
         {
-            _transcript.Error(SamplingText.UsageError);
+            if (SamplingField.ByWire(word) is { } asked)
+            {
+                ShowField(model, asked, sub);
+            }
+            else
+            {
+                _transcript.Error(SamplingText.UsageError);
+            }
+
             return false;
         }
 
@@ -757,6 +766,27 @@ internal sealed class SamplingMenu
         return SetField(model, field, rest, sub);
     }
 
+    /// <summary>
+    /// <c>/sampling seed</c>, a field with no value (2026-12-30, the user's pick: "Show the seed"): what is in effect and where it comes from, nothing
+    /// saved. After a mode word, that set's row. With none (<paramref name="sub"/> Both), the mode in force's set first when it holds the field, since that is
+    /// the one sent; the Both row leads with Both's own. A server that ignores sampling, or the variable, says so after it.
+    /// </summary>
+    private void ShowField(string model, SamplingField field, SamplingMode sub)
+    {
+        var inForce = ViewNow().InForce;
+        bool fromSet = sub == SamplingMode.Both && field.Get(Entry(_settings.Current.LlmSampling, model)?.Set(inForce)) is not null;
+        string? now = RowNow(model, field, fromSet ? inForce : sub);
+        Sink.Notice(SamplingText.ShownNotice(SamplingText.Named(model, sub), field.Wire, now is not null && fromSet ? now + " " + SamplingText.FromSet(inForce) : now));
+        if (Current.Of(_endpoint(), null).Ignored is { } ignored)
+        {
+            Sink.Warning(ignored);
+        }
+        else if (_overriddenBy() is { } overriddenBy)
+        {
+            Sink.Warning(SettingsMenu.OverrideNotice(overriddenBy));
+        }
+    }
+
     private static (string Word, string Tail) Split(string text)
     {
         string trimmed = text.Trim();
@@ -768,7 +798,13 @@ internal sealed class SamplingMenu
     /// The pane: the tabs until ESC, each Enter an edit of the row under the cursor; on the others' tab (2026-12-26) Enter opens the row's
     /// model, Space switches it and Delete clears it, asking.
     /// </summary>
-    public async Task ShowAsync(CancellationToken cancellationToken)
+    public Task ShowAsync(CancellationToken cancellationToken) => ShowAsync(null, cancellationToken);
+
+    /// <summary>
+    /// The pane with the cursor on <paramref name="open"/>'s row (2026-12-30, the lower rule's 🌱), on the tab and sub-tab that set the value in effect
+    /// (<see cref="PlaceOf"/>); null opens it as typed, on its first row.
+    /// </summary>
+    public async Task ShowAsync(SamplingField? open, CancellationToken cancellationToken)
     {
         var endpoint = _endpoint();
         var current = Current.Of(endpoint, await _serverDefaults(cancellationToken).ConfigureAwait(false)) with { OverriddenBy = _overriddenBy() };
@@ -785,6 +821,13 @@ internal sealed class SamplingMenu
         var tab = SamplingTab.This;
         int cursor = 0;
         var subs = new Dictionary<SamplingTab, int>();   // each tab's sub-tab, kept across the visit (2026-12-07)
+        if (open is not null)
+        {
+            (tab, var set) = PlaceOf(_settings.Current.LlmSampling, current, open, ViewNow().InForce);
+            subs[tab] = SamplingText.SubModes.ToList().IndexOf(set);
+            cursor = (int)open.Key;
+        }
+
         var kept = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // the other models switched during the visit, listed though empty (OtherKeys)
         try
         {
@@ -840,6 +883,33 @@ internal sealed class SamplingMenu
         {
             _pane.Close();
         }
+    }
+
+    /// <summary>
+    /// The tab and the set that give <paramref name="field"/> its value in effect (2026-12-30), in <see cref="LlmSampling.Resolve(AppSettingsData, string?, bool, SamplingMode, bool)"/>'s
+    /// order: the model's set for the mode <paramref name="inForce"/>, its Both, then <c>*</c>'s two where that is sent. This model's Both when no tab does: nothing sets it, or
+    /// the variable, which the caption names. Pure.
+    /// </summary>
+    internal static (SamplingTab Tab, SamplingMode Set) PlaceOf(Dictionary<string, LlmSamplingEntry>? map, Current current, SamplingField field, SamplingMode inForce)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(field);
+        if (current.OverriddenBy is null && ThisKey(map, current.Model) is { } key)
+        {
+            var entry = Entry(map, key);
+            foreach (var (tab, from) in new[] { (SamplingTab.This, entry is { Off: true } ? null : entry), (SamplingTab.Any, current.OwnOnly ? null : Inherited(map, key, entry)) })
+            {
+                foreach (var set in new[] { inForce, SamplingMode.Both })
+                {
+                    if (field.Get(from?.Set(set)) is { } value && field.Accepts(value))
+                    {
+                        return (tab, set);
+                    }
+                }
+            }
+        }
+
+        return (SamplingTab.This, SamplingMode.Both);
     }
 
     /// <summary>What the pages show beyond the map, read again for each draw: the pane may stay open over a <c>/reasoning</c> change.</summary>

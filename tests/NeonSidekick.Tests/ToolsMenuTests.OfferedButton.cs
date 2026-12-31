@@ -1,4 +1,5 @@
 using NeonSidekick.App;
+using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
@@ -93,7 +94,7 @@ public partial class ToolsMenuTests
         string after = "\n" + Titled(ToolsText.Label + " › SQL tools │ ☑  offered (1 of 2) ") + "\n";
         Assert.True(Output.IndexOf(before, StringComparison.Ordinal) < Output.IndexOf(list, StringComparison.Ordinal), Output);
         Assert.True(Output.IndexOf(list, StringComparison.Ordinal) < Output.LastIndexOf(after, StringComparison.Ordinal), Output);
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice + "\n", Output);
+        Assert.Empty(PaneMessage.Drawings(Output, SettingsMenu.UnchangedNotice));
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }

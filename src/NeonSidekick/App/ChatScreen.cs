@@ -3186,7 +3186,7 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The pane a lower rule item opens, by its command: 📦 <c>/update</c>, ⚡ <c>/process</c>, 📤 <c>/queue</c> and 📥 <c>/downloads</c>; null for an item
+    /// The pane a lower rule item opens, by its command: 📦 <c>/update</c>, ⚡ <c>/process</c>, 📤 <c>/queue</c>, 📥 <c>/downloads</c> and 🌱 <see cref="SeedRowLine"/>; null for an item
     /// that acts instead (the loop, the setups, 🖼️, 🧠, 🧟, 📷, 📌). Read by the item's double-click and, since 2026-12-18 (the user's ask), by one over
     /// an open pane (<see cref="OffPaneLine"/>). Pure; pinned.
     /// </summary>
@@ -3196,8 +3196,28 @@ internal sealed partial class ChatScreen
         LowerRuleKind.Processes => ProcessWindowText.Word,
         LowerRuleKind.Queued => SlashCommands.QueueWord,
         LowerRuleKind.Download => Downloads.DownloadText.Word,
+        LowerRuleKind.Seed => SeedRowLine,
         _ => null,
     };
+
+    /// <summary>What <c>/sampling</c> is followed by in the app's own line that opens the pane on a field's row (<see cref="SeedRowLine"/>).</summary>
+    private const string SamplingRowPrefix = "row:";
+
+    /// <summary>
+    /// The line 🌱 runs (2026-12-30, the user's pick: the cursor on the seed's row): <c>/sampling row:seed</c>, the app's own form, neither offered nor
+    /// documented, as <see cref="BarSettingsLine(ScreenPane.ToolbarZone)"/>'s is. Not <c>/sampling seed</c>, which prints the value. Pinned.
+    /// </summary>
+    internal const string SeedRowLine = "/sampling " + SamplingRowPrefix + "seed";
+
+    /// <summary>The field whose row <c>/sampling</c>'s argument asks for (<see cref="SeedRowLine"/>'s form); null for any other argument. Pure.</summary>
+    internal static SamplingField? SamplingRowOf(string args)
+    {
+        string text = args.Trim();
+        return text.StartsWith(SamplingRowPrefix, StringComparison.Ordinal) ? SamplingField.ByWire(text[SamplingRowPrefix.Length..]) : null;
+    }
+
+    /// <summary>Whether <c>/sampling</c> with <paramref name="args"/> opens its pane rather than setting or showing a value.</summary>
+    internal static bool OpensSampling(string args) => args.Trim().Length == 0 || SamplingRowOf(args) is not null;
 
     /// <summary>
     /// The command a double-click off an open pane names (later on 2026-09-21, the user's ask): a
@@ -18153,9 +18173,9 @@ internal sealed partial class ChatScreen
 
             case SlashCommand.Sampling:
                 // Sampling per model (2026-09-28): the pane, or the connected model's field set; read at the next turn, nothing reconnects.
-                if (args.Length == 0)
+                if (OpensSampling(args))
                 {
-                    await _samplingMenu.ShowAsync(cancellationToken).ConfigureAwait(false);
+                    await _samplingMenu.ShowAsync(SamplingRowOf(args), cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {

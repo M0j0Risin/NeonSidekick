@@ -92,7 +92,7 @@ public partial class ChatScreenTests
         Assert.Contains(CursorOn("Shell"), output, StringComparison.Ordinal);
         Assert.Contains(UsageText.NotASwitchNotice("Shell"), output, StringComparison.Ordinal);
         // On the pane's status line too (2026-11-28, Item #5), right under the strip, where the pane doesn't cover it.
-        Assert.Contains(Titled(UsagePaneTitle) + "\n" + Spectre.Console.Markup.Remove(TranscriptRenderer.NoticeMarkup(UsageText.NotASwitchNotice("Shell"))), output, StringComparison.Ordinal);
+        PaneMessage.AssertOnRule(output, UsageText.NotASwitchNotice("Shell"), "\n" + Titled(UsagePaneTitle) + "\n");
         Assert.Equal("Shell has more than on and off; set it in /tools", UsageText.NotASwitchNotice("Shell"));
         Assert.Equal("Clock has no switch of its own; see /tools", UsageText.NoSwitchNotice("Clock", UsageText.ToolsCommand));
         Assert.Equal(before, _settings.Current.ShellCommandPolicy);
@@ -713,7 +713,7 @@ public partial class ChatScreenTests
         Assert.Equal(["pipe"], _settings.Current.McpServersDisabled);
         Assert.True(_settings.Current.McpServers);
         // Stopped shows on the status line (2026-11-28, Item #5); the flipped line, whose row shows the change, doesn't.
-        Assert.Contains(Titled(UsagePaneTitle) + "\n" + Spectre.Console.Markup.Remove(TranscriptRenderer.NoticeMarkup(McpText.StoppedNotice("pipe"))), output, StringComparison.Ordinal);
+        PaneMessage.AssertOnRule(output, McpText.StoppedNotice("pipe"), "\n" + Titled(UsagePaneTitle) + "\n");
         Assert.DoesNotContain(Titled(UsagePaneTitle) + "\n" + Spectre.Console.Markup.Remove(TranscriptRenderer.NoticeMarkup(McpText.ServerFlippedNotice("pipe", false))), output, StringComparison.Ordinal);
     }
 

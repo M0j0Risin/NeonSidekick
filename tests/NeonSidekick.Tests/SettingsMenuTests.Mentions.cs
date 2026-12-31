@@ -97,7 +97,7 @@ public partial class SettingsMenuTests
         Assert.False(_settings.Current.FileAtMention);
         Assert.Contains("▸ @ files                      on\n", Output);
         Assert.Contains("▸ @ files                      off\n", Output);
-        Assert.Contains("  · @ files: off\n", Output);
+        PaneMessage.AssertOnRule(Output, "@ files: off");
         pane.Dispose();
     }
 
@@ -159,8 +159,8 @@ public partial class SettingsMenuTests
 
         Assert.Equal(12, _settings.Current.DiffMaxLines);
         Assert.Contains("Edit diff max lines " + SettingsMenu.DiffMaxLinesRangeError + "; keeping 10.", Output);
-        Assert.Contains("  · Edit diff max lines: header only\n", Output);
-        Assert.Contains("  · Edit diff max lines: 12 lines\n", Output);
+        PaneMessage.AssertOnRule(Output, "Edit diff max lines: header only");
+        PaneMessage.AssertOnRule(Output, "Edit diff max lines: 12 lines");
         pane.Dispose();
     }
 
@@ -179,8 +179,8 @@ public partial class SettingsMenuTests
 
         Assert.Equal(5, _settings.Current.DiffCollapseCount);
         Assert.Contains("Diff collapse count " + SettingsMenu.DiffCollapseCountRangeError + "; keeping 10.", Output);
-        Assert.Contains("  · Diff collapse count: off\n", Output);
-        Assert.Contains("  · Diff collapse count: 5 lines\n", Output);
+        PaneMessage.AssertOnRule(Output, "Diff collapse count: off");
+        PaneMessage.AssertOnRule(Output, "Diff collapse count: 5 lines");
         Assert.Equal("must be 0 to 500 lines (0 = off)", SettingsMenu.DiffCollapseCountRangeError);
         Assert.Equal("Diff collapse count", SettingsMenu.FieldName(SettingsField.DiffCollapseCount));
         Assert.Equal(10, new AppSettingsData().DiffCollapseCount);
@@ -202,8 +202,8 @@ public partial class SettingsMenuTests
 
         Assert.Equal(5, _settings.Current.ToolCollapseCount);
         Assert.Contains("Tool collapse count " + SettingsMenu.ToolCollapseCountRangeError + "; keeping 2.", Output);
-        Assert.Contains("  · Tool collapse count: off\n", Output);
-        Assert.Contains("  · Tool collapse count: 5 lines\n", Output);
+        PaneMessage.AssertOnRule(Output, "Tool collapse count: off");
+        PaneMessage.AssertOnRule(Output, "Tool collapse count: 5 lines");
         Assert.Equal("must be 0 to 100 lines (0 = off)", SettingsMenu.ToolCollapseCountRangeError);
         Assert.Equal("Tool collapse count", SettingsMenu.FieldName(SettingsField.ToolCollapseCount));
         Assert.False(SettingsMenu.IsToggle(SettingsField.ToolCollapseCount));
@@ -227,8 +227,8 @@ public partial class SettingsMenuTests
 
         Assert.Equal(30, _settings.Current.CodeCollapseCount);
         Assert.Contains("Code collapse count " + SettingsMenu.CodeCollapseCountRangeError + "; keeping 20.", Output);
-        Assert.Contains("  · Code collapse count: off\n", Output);
-        Assert.Contains("  · Code collapse count: 30 lines\n", Output);
+        PaneMessage.AssertOnRule(Output, "Code collapse count: off");
+        PaneMessage.AssertOnRule(Output, "Code collapse count: 30 lines");
         Assert.Equal("must be 0 to 100 lines (0 = off)", SettingsMenu.CodeCollapseCountRangeError);
         Assert.Equal("Code collapse count", SettingsMenu.FieldName(SettingsField.CodeCollapseCount));
         Assert.False(SettingsMenu.IsToggle(SettingsField.CodeCollapseCount));

@@ -1,4 +1,5 @@
 using NeonSidekick.App;
+using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 using NeonSidekick.Web;
 
@@ -79,7 +80,7 @@ public partial class ToolsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["brave", "duckduckgo", "startpage", "wikipedia"], _settings.Current.WebMetasearchEngines);
-        Assert.Contains("  · Metasearch engines: 4 of 5", Output);
+        PaneMessage.AssertOnRule(Output, "Metasearch engines: 4 of 5", whole: false);
         Assert.Contains(SettingsMenu.DefaultToggleKeys, Output);
         pane.Dispose();
     }
@@ -132,7 +133,7 @@ public partial class ToolsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Empty(_settings.Current.WebMetasearchEngines!);
-        Assert.Contains("  · Metasearch engines: none", Output);
+        PaneMessage.AssertOnRule(Output, "Metasearch engines: none", whole: false);
         pane.Dispose();
     }
 
@@ -148,7 +149,7 @@ public partial class ToolsMenuTests
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));   // read at the next search: nothing to reconnect
 
         Assert.Equal("moderate", _settings.Current.WebMetasearchSafeSearch);
-        Assert.Contains("  · Metasearch safe search: moderate", Output);
+        PaneMessage.AssertOnRule(Output, "Metasearch safe search: moderate", whole: false);
         Assert.Contains(BuiltInMetaSearch.DescribeSafeSearch("off"), Output);
         pane.Dispose();
     }

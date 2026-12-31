@@ -389,8 +389,8 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal(["shift_date"], _settings.Current.ToolsDisabled);
         // The row reads off where it stands, the cursor on it, the notice on the status line under the strip.
-        Assert.Contains("\n" + Titled(Strip) + "\n  · shift_date: off\n" + Heading("── Clock · 2 of 3") + "\n" + Row(GetCurrentTimeTool.ToolName, true) + "\n" + Row(ShiftDateTool.ToolName, false, "▸ ") + "\n", Output);
-        Assert.Contains("\n" + Titled(Strip) + "\n  · shift_date: on\n" + Heading("── Clock · 3") + "\n" + Row(GetCurrentTimeTool.ToolName, true) + "\n" + Row(ShiftDateTool.ToolName, true, "▸ ") + "\n", Output);
+        PaneMessage.AssertOnRule(Output, "shift_date: off", "\n" + Titled(Strip) + "\n \n" + Heading("── Clock · 2 of 3") + "\n" + Row(GetCurrentTimeTool.ToolName, true) + "\n" + Row(ShiftDateTool.ToolName, false, "▸ ") + "\n");
+        PaneMessage.AssertOnRule(Output, "shift_date: on", "\n" + Titled(Strip) + "\n \n" + Heading("── Clock · 3") + "\n" + Row(GetCurrentTimeTool.ToolName, true) + "\n" + Row(ShiftDateTool.ToolName, true, "▸ ") + "\n");
         Assert.Equal(0, pane.FlowRow);
         pane.Dispose();
     }
@@ -465,7 +465,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal([GetWorkingDirectoryTool.ToolName], _settings.Current.ToolsDisabled);
         Assert.Contains("\n" + Heading("── Files · 17 ── off: File tools is off") + "\n", Output);
-        Assert.Contains("  · get_working_directory: off\n", Output);
+        PaneMessage.AssertOnRule(Output, "get_working_directory: off");
         Assert.Contains("\n" + Heading("── Files · 16 of 17 ── off: File tools is off") + "\n" + Row(GetWorkingDirectoryTool.ToolName, false, "▸ ") + "\n", Output);
         pane.Dispose();
     }
@@ -484,7 +484,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal([GetWorkingDirectoryTool.ToolName], _settings.Current.ToolsDisabled);
         Assert.Contains("\n" + Heading("── Files · 17 ── off: File tools is off") + "\n", Output);
-        Assert.Contains("  · get_working_directory: off\n", Output);
+        PaneMessage.AssertOnRule(Output, "get_working_directory: off");
         Assert.Contains("\n" + Heading("── Files · 16 of 17 ── off: File tools is off") + "\n" + Row(GetWorkingDirectoryTool.ToolName, false, "▸ ") + "\n", Output);
         pane.Dispose();
     }
@@ -501,7 +501,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal([GetCurrentTimeTool.ToolName], _settings.Current.ToolsDisabled);
         Assert.Contains("\n" + Titled(Strip) + "\n \n" + Fitted("  " + ToolsText.OffLine) + "\n" + Heading("── Clock · 3") + "\n" + Row(GetCurrentTimeTool.ToolName, true, "▸ ") + "\n", Output);
-        Assert.Contains("\n" + Titled(Strip) + "\n  · get_current_time: off\n" + Fitted("  " + ToolsText.OffLine) + "\n" + Heading("── Clock · 2 of 3") + "\n" + Row(GetCurrentTimeTool.ToolName, false, "▸ ") + "\n", Output);
+        PaneMessage.AssertOnRule(Output, "get_current_time: off", "\n" + Titled(Strip) + "\n \n" + Fitted("  " + ToolsText.OffLine) + "\n" + Heading("── Clock · 2 of 3") + "\n" + Row(GetCurrentTimeTool.ToolName, false, "▸ ") + "\n");
         pane.Dispose();
     }
 
@@ -518,7 +518,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.False(_settings.Current.TimerTools);
         Assert.Contains("timer tools disabled", Output);
-        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Timer tools: off\n" + Heading("── Timers") + "\n▸ Timer tools                 off\n", Output);   // padded to Timers › Command priority (2026-11-29)
+        PaneMessage.AssertOnRule(Output, "Timer tools: off", "\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n \n" + Heading("── Timers") + "\n▸ Timer tools                 off\n");   // padded to Timers › Command priority (2026-11-29)
         Assert.Contains("↳ Shell · Web · Skills · Sessions · Ask · Help · Clock · Timers", SubStrip(ToolsText.CoreTabTitle));   // Skills since 2026-11-30; Sessions since 2026-11-21; Clock and Help since 2026-10-18; the user's order since 2026-10-16 (Network on Admin)
         pane.Dispose();
     }
@@ -546,7 +546,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal([SkillEditorTool.ToolName, "web_fetch"], _settings.Current.ToolsDisabled);
         Assert.False(SettingsMenu.IsOn(SettingsField.SkillEditor, _settings.Current));
-        Assert.Contains("  · Skill editor: off\n", Output);
+        PaneMessage.AssertOnRule(Output, "Skill editor: off");
         Assert.Contains("the model reads skills only", Output);
         Assert.DoesNotContain("Reflection, installing and trust", Output);   // the caption went (2026-12-13, the user's ask)
         pane.Dispose();
@@ -569,7 +569,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.False(_settings.Current.SessionTool);
         AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.SessionsMenuTitle, "▸ Session tools               on\n  Session search max results  10 results\n"), 100);
-        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Session tools: off\n" + Heading("── Sessions") + "\n▸ Session tools               off\n", Output);
+        PaneMessage.AssertOnRule(Output, "Session tools: off", "\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n \n" + Heading("── Sessions") + "\n▸ Session tools               off\n");
         pane.Dispose();
     }
 
@@ -614,7 +614,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.False(_settings.Current.ClockTools);
         Assert.Contains("clock tools disabled", Output);
-        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Clock tools: off\n" + Heading("── Clock") + "\n▸ Clock tools                 off\n", Output);
+        PaneMessage.AssertOnRule(Output, "Clock tools: off", "\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n \n" + Heading("── Clock") + "\n▸ Clock tools                 off\n");
         Assert.Equal(LeafIndex(ToolsText.HelpMenuTitle) + 1, LeafIndex(ToolsText.ClockMenuTitle));   // after Help since 2026-12-13 (the user's order)
         Assert.Equal(LeafIndex(ToolsText.ClockMenuTitle) + 1, LeafIndex(ToolsText.TimersMenuTitle));
         pane.Dispose();
@@ -633,7 +633,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.False(_settings.Current.HelpTools);
         Assert.Contains("help tools disabled", Output);
-        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Help tools: off\n" + Heading("── Help") + "\n▸ Help tools                  off\n", Output);
+        PaneMessage.AssertOnRule(Output, "Help tools: off", "\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n \n" + Heading("── Help") + "\n▸ Help tools                  off\n");
         Assert.Equal(LeafIndex(ToolsText.AskTabTitle) + 1, LeafIndex(ToolsText.HelpMenuTitle));
         Assert.Equal(LeafIndex(ToolsText.TimersMenuTitle) + 1, LeafIndex(ToolsText.FileMenuTitle));   // Timers is Core's last since 2026-12-28 (Options until then)
         pane.Dispose();
@@ -654,7 +654,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.False(_settings.Current.AskUser);
         // The three rows padded to the tab's own column (30), the toggle's notice on the status line under the strip.
         AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.AskTabTitle, "▸ Ask user                    on\n  Ask repeat guard            off\n  Max questions               10 questions\n  Max choices per question    10 choices\n"), 100);
-        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Ask user: off\n" + Heading("── Questions") + "\n▸ Ask user                    off\n", Output);
+        PaneMessage.AssertOnRule(Output, "Ask user: off", "\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n \n" + Heading("── Questions") + "\n▸ Ask user                    off\n");
         Assert.Contains("\n▸ " + FileRow("File tools", "on") + "\n", Output);
         pane.Dispose();
     }
@@ -678,7 +678,7 @@ public partial class ToolsMenuTests : IDisposable
         // The six rows (the view_image cap last, 2026-09-19; the @-mention folder mode before it, 2026-09-17, and the browser mode under that, 2026-09-21; Safe edits gone since 2026-10-01, folder-remain the default since then, Always return line numbers gone later that day and the stale line number guard later still, with edit_lines) padded to the tab's own column (32), the toggle's notice on the status line under the strip.
         // File › Delete to Recycle bin second since later on 2026-10-15, the column as wide as its name ("Trash" on a Mac).
         AssertTabEnds(Strips(ToolsText.FilesTabTitle) + Headed(ToolsText.FileMenuTitle, "▸ " + FileRow("File tools", "on") + "\n  " + FileRow(SettingsMenu.FieldName(SettingsField.FileDeletesToRecycleBin), "on") + "\n  " + FileRow("Checkpoints", "on") + "\n  " + FileRow("Checkpoints keep", "90 days") + "\n  " + FileRow("Checkpoints max", "2,048 MB") + "\n  " + FileRow("Checkpoints per file", "64 MB") + "\n  " + FileRow("Hidden files", "show-hidden") + "\n  " + FileRow("Tree max entries", "500 entries") + "\n  " + FileRow("Tree show sizes", "on") + "\n  " + FileRow("Max view image", "10 pictures") + "\n  " + FileRow("Max search results", "200 results") + "\n  " + FileRow("Draft editor", SettingsMenu.DefaultDraftEditorLabel) + "\n"), 100);   // Outside apps since 2026-12-04
-        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.FilesTabTitle) + "\n  · File tools: off\n" + Heading("── Files") + "\n▸ " + FileRow("File tools", "off") + "\n", Output);
+        PaneMessage.AssertOnRule(Output, "File tools: off", "\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.FilesTabTitle) + "\n \n" + Heading("── Files") + "\n▸ " + FileRow("File tools", "off") + "\n");
         Assert.Contains("\n▸ GitLib tools           on\n", Output);
         pane.Dispose();
     }
@@ -1614,11 +1614,11 @@ public partial class ToolsMenuTests : IDisposable
         // The ten rows padded to the tab's own column (27), then the picker's rows, the list's, and the notices on the status line.
         AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell policy                🔒 ask\n  Allowed commands            2 prefixes\n  Police                      👮 patrol\n  Police jurisdiction         all 5\n  Police forbidden            (none)\n  Isolation                   🦋 unisolated\n  Isolation network           🧱 none\n  Isolation hosts             (none)\n  Isolation folders           (none)\n  Prefer native tools         on\n  Default shell               powershell\n  Default timeout             180 seconds\n  Max timeout                 600 seconds\n  Output max chars            30,000 chars\n  Code languages              powershell, python, node\n  Code default timeout        300 seconds\n"), 100);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell policy") + "\n \n  🚫 off  no shell or script tool is offered\n▸ 🔒 ask  you approve each command not on the allow list\n  🚀 yolo commands run unasked; the shell police still checks\n", Output);
-        Assert.Contains("  · Shell policy: yolo\n", Output);
+        PaneMessage.AssertOnRule(Output, "Shell policy: yolo");
         Assert.Matches(Regex.Escape("\n" + Titled(CoreCrumb + " › Shell › Allowed commands │ " + AllowedStrip + " ") + "\n \n") + AddRowAndRule + Regex.Escape("▸ dotnet build\n  git push\n"), Output);
-        Assert.Matches(Regex.Escape("  · Allowed commands: dotnet build removed\n") + AddRowAndRule + Regex.Escape("▸ git push\n"), Output);
+        PaneMessage.AssertOnRule(Output, "Allowed commands: dotnet build removed", new Regex("\n \n" + AddRowAndRule + Regex.Escape("▸ git push\n")));
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell › Default shell") + "\n \n▸ powershell pwsh when installed, else Windows PowerShell 5.1\n  cmd        cmd.exe: batch syntax\n  bash       Git Bash, when bash.exe is found\n", Output);
-        Assert.Contains("  · Default shell: cmd\n", Output);
+        PaneMessage.AssertOnRule(Output, "Default shell: cmd");
         Assert.Contains("Default timeout must be 1 to 3600 seconds; keeping 180.", Output);
         pane.Dispose();
     }
@@ -1647,11 +1647,11 @@ public partial class ToolsMenuTests : IDisposable
         // The ten rows padded to the tab's own column (27), then the picker's rows, the list's, and the notices on the status line.
         AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.ShellTabTitle, "▸ Shell policy                🔒 ask\n  Allowed commands            2 prefixes\n  Police                      👮 patrol\n  Police jurisdiction         all 5\n  Police forbidden            (none)\n  Isolation                   🦋 unisolated\n  Isolation network           🧱 none\n  Prefer native tools         on\n  Default shell               zsh\n  Default timeout             180 seconds\n  Max timeout                 600 seconds\n  Output max chars            30,000 chars\n  Code languages              powershell, python, node\n  Code default timeout        300 seconds\n"), 100);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell policy") + "\n \n  🚫 off  no shell or script tool is offered\n▸ 🔒 ask  you approve each command not on the allow list\n  🚀 yolo commands run unasked; the shell police still checks\n", Output);
-        Assert.Contains("  · Shell policy: yolo\n", Output);
+        PaneMessage.AssertOnRule(Output, "Shell policy: yolo");
         Assert.Matches(Regex.Escape("\n" + Titled(CoreCrumb + " › Shell › Allowed commands │ " + AllowedStrip + " ") + "\n \n") + AddRowAndRule + Regex.Escape("▸ dotnet build\n  git push\n"), Output);
-        Assert.Matches(Regex.Escape("  · Allowed commands: dotnet build removed\n") + AddRowAndRule + Regex.Escape("▸ git push\n"), Output);
+        PaneMessage.AssertOnRule(Output, "Allowed commands: dotnet build removed", new Regex("\n \n" + AddRowAndRule + Regex.Escape("▸ git push\n")));
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell › Default shell") + "\n \n▸ zsh        the macOS shell\n  bash       bash from the PATH, else /bin/bash\n  powershell pwsh, when installed\n", Output);
-        Assert.Contains("  · Default shell: bash\n", Output);
+        PaneMessage.AssertOnRule(Output, "Default shell: bash");
         Assert.Contains("Default timeout must be 1 to 3600 seconds; keeping 180.", Output);
         pane.Dispose();
     }
@@ -1676,7 +1676,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.False(_settings.Current.ShellPolice);
         Assert.Contains("\n" + Titled(SettingsMenu.PoliceOffConfirmQuestion) + "\n", Output);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell › Police") + "\n \n" + PoliceRows(NeonSidekick.Shell.ShellText.PolicePatrol), Output);
-        Assert.Contains("  · Police: off", Output);
+        PaneMessage.AssertOnRule(Output, "Police: off", whole: false);
         Assert.Contains("\n▸ Police                      🥷 off\n  Police jurisdiction         all 5\n  Police forbidden            (none)\n  \n" + Heading("── Isolation") + "\n  Isolation                   🦋 unisolated\n  Isolation network           🧱 none\n  Isolation hosts             (none)\n  Isolation folders           (none)\n  \n" + Heading("── Commands") + "\n  Prefer native tools         on\n  Default shell               powershell\n", Output);
         pane.Dispose();
     }
@@ -1698,7 +1698,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.False(_settings.Current.ShellPolice);
         Assert.Contains("\n" + Titled(SettingsMenu.PoliceOffConfirmQuestion) + "\n", Output);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Shell › Police") + "\n \n" + PoliceRows(NeonSidekick.Shell.ShellText.PolicePatrol), Output);
-        Assert.Contains("  · Police: off", Output);
+        PaneMessage.AssertOnRule(Output, "Police: off", whole: false);
         Assert.Contains("\n▸ Police                      🥷 off\n  Police jurisdiction         all 5\n  Police forbidden            (none)\n  \n" + Heading("── Isolation") + "\n  Isolation                   🦋 unisolated\n  Isolation network           🧱 none\n  \n" + Heading("── Commands") + "\n  Prefer native tools         on\n  Default shell               zsh\n", Output);
         pane.Dispose();
     }
@@ -1821,9 +1821,9 @@ public partial class ToolsMenuTests : IDisposable
         Assert.DoesNotContain(SettingsMenu.OpenBrowserButton, Output);
 
         Assert.Contains(SettingsMenu.WebToggleKeys, Output);
-        Assert.Contains("  · Browser mode: http\n", Output);
-        Assert.Contains("  · Browser mode: browser\n", Output);
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice + "\n", Output);
+        PaneMessage.AssertOnRule(Output, "Browser mode: http");
+        PaneMessage.AssertOnRule(Output, "Browser mode: browser");
+        Assert.Empty(PaneMessage.Drawings(Output, SettingsMenu.UnchangedNotice));
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -1840,7 +1840,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal("auto", _settings.Current.WebBrowserMode);
         Assert.False(_settings.Current.WebTools);
-        Assert.Contains("  · Browser mode: auto\n", Output);
+        PaneMessage.AssertOnRule(Output, "Browser mode: auto");
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -1864,7 +1864,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.True(_settings.Current.WebTools);
         Assert.Contains("\n" + Titled(ToolsText.Label + " › Web tools │ ⇄ auto │ ↗ Open browser ") + "\n", Output);
         Assert.Contains("Enter = choose · m = browser mode · o = open browser · Esc = back", Output);
-        Assert.Contains("  · " + SettingsMenu.OpenedBrowserNotice + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SettingsMenu.OpenedBrowserNotice);
         Assert.DoesNotContain("Web › Browser mode:", Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -1931,8 +1931,8 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal(["node"], _settings.Current.ShellCodeLanguages);
         Assert.Contains("\n" + Titled(TabStrips.Row(CoreCrumb + " › Shell › Code languages", SettingsMenu.SelectAllButton, SettingsMenu.SelectNoneButton)) + "\n \n▸ [x] powershell a .ps1 through pwsh or Windows PowerShell\n  [x] python     a .py through python.exe\n  [x] node       a .js through node.exe\n", Output);
-        Assert.Contains("  · Code languages: python, node\n", Output);
-        Assert.Contains("  · Code languages: node\n", Output);
+        PaneMessage.AssertOnRule(Output, "Code languages: python, node");
+        PaneMessage.AssertOnRule(Output, "Code languages: node");
         Assert.Contains("At least one language stays on.", Output);
         Assert.Contains("\n▸ Code languages              node\n  Code default timeout        300 seconds\n", Output);
         pane.Dispose();
@@ -1954,8 +1954,8 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal(["node"], _settings.Current.ShellCodeLanguages);
         Assert.Contains("\n" + Titled(TabStrips.Row(CoreCrumb + " › Shell › Code languages", SettingsMenu.SelectAllButton, SettingsMenu.SelectNoneButton)) + "\n \n▸ [x] powershell a .ps1 through pwsh\n  [x] python     a .py through python3\n  [x] node       a .js through node\n", Output);
-        Assert.Contains("  · Code languages: python, node\n", Output);
-        Assert.Contains("  · Code languages: node\n", Output);
+        PaneMessage.AssertOnRule(Output, "Code languages: python, node");
+        PaneMessage.AssertOnRule(Output, "Code languages: node");
         Assert.Contains("At least one language stays on.", Output);
         Assert.Contains("\n▸ Code languages              node\n  Code default timeout        300 seconds\n", Output);
         pane.Dispose();
@@ -1975,7 +1975,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.False(_settings.Current.WebTools);
         // The twelve rows padded to the tab's own column (30 since the metasearch Brave API key's row, 2026-11-07; 29 since the botcheck window's row, 2026-10-13), the toggle's notice on the status line under the strip.
         AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.WebTabTitle, "▸ Web tools                   on\n  Browser mode                auto\n  Browser path                (auto: msedge.exe)\n  Browser bot check window    ask\n  Browser home page           (blank page)\n  Browser privacy             clear-history\n  Browser open                browser-window\n  Browser network mode        internet\n  Search method               metasearch\n  Search max results          20 results\n  Metasearch engines          all\n  Metasearch safe search      off\n  Metasearch Brave API key    (none)\n  SearXNG URL                 (not set)\n  Download max                50 MB\n"), 100);
-        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Web tools: off\n" + Heading("── Web") + "\n▸ Web tools                   off\n", Output);
+        PaneMessage.AssertOnRule(Output, "Web tools: off", "\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n \n" + Heading("── Web") + "\n▸ Web tools                   off\n");
         pane.Dispose();
     }
 
@@ -1994,7 +1994,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.False(_settings.Current.WebTools);
         // The twelve rows padded to the tab's own column (30 since the metasearch Brave API key's row, 2026-11-07; 29 since the botcheck window's row, 2026-10-13), the toggle's notice on the status line under the strip.
         AssertTabEnds(Strips(ToolsText.CoreTabTitle) + Headed(ToolsText.WebTabTitle, "▸ Web tools                   on\n  Browser mode                auto\n  Browser path                " + SettingsMenu.AutoBrowserLabel(FakeBrowserPath) + "\n  Browser bot check window    ask\n  Browser home page           (blank page)\n  Browser privacy             clear-history\n  Browser open                browser-window\n  Browser network mode        internet\n  Search method               metasearch\n  Search max results          20 results\n  Metasearch engines          all\n  Metasearch safe search      off\n  Metasearch Brave API key    (none)\n  SearXNG URL                 (not set)\n  Download max                50 MB\n"), 100);
-        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n  · Web tools: off\n" + Heading("── Web") + "\n▸ Web tools                   off\n", Output);
+        PaneMessage.AssertOnRule(Output, "Web tools: off", "\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.CoreTabTitle) + "\n \n" + Heading("── Web") + "\n▸ Web tools                   off\n");
         pane.Dispose();
     }
 
@@ -2012,7 +2012,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("http", _settings.Current.WebBrowserMode);
         Assert.Contains("\n" + Titled(CoreCrumb + " › Web › Browser mode") + "\n", Output);
         Assert.DoesNotContain(SettingsMenu.Title + " › Web › Browser mode", Output);
-        Assert.Contains("  · Browser mode: http\n", Output);
+        PaneMessage.AssertOnRule(Output, "Browser mode: http");
         Assert.Equal(SettingsMenu.Title, settings.Root);   // restored for /settings
         pane.Dispose();
     }
@@ -2031,8 +2031,8 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal(3, _settings.Current.AskMaxQuestions);
         Assert.Equal(10, _settings.Current.AskMaxChoices);
-        Assert.Contains("  · Max questions: 3 questions\n", Output);
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice + "\n", Output);
+        PaneMessage.AssertOnRule(Output, "Max questions: 3 questions");
+        Assert.Empty(PaneMessage.Drawings(Output, SettingsMenu.UnchangedNotice));
         Assert.Contains(Rule(100) + "\n" + SettingsMenu.EditKeys, Output);   // the typed slot under the list (pre-filled with 10: two Backspaces and a 3 made 3), the edit keys in the hint row
         pane.Dispose();
     }
@@ -2056,7 +2056,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("must be 100 to 102400 MB", SettingsMenu.FileCheckpointMaxMegabytesRangeError);
         Assert.Equal("must be 1 to 2048 MB", SettingsMenu.FileCheckpointLargestFileMegabytesRangeError);
         Assert.Equal(2, Output.Split("Checkpoints keep " + SettingsMenu.FileCheckpointKeepDaysRangeError + "; keeping 90.").Length - 1);
-        Assert.Contains("  · Checkpoints keep: 30 days\n", Output);
+        PaneMessage.AssertOnRule(Output, "Checkpoints keep: 30 days");
         pane.Dispose();
     }
 
@@ -2076,7 +2076,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal(25, _settings.Current.FileViewImageMaxPerCall);
         Assert.Contains("Max view image " + SettingsMenu.ViewImageMaxPerCallRangeError + "; keeping 10.", Output);
-        Assert.Contains("  · Max view image: 25 pictures\n", Output);
+        PaneMessage.AssertOnRule(Output, "Max view image: 25 pictures");
         Assert.Contains("\n▸ " + FileRow("Max view image", "25 pictures") + "\n", Output);
         pane.Dispose();
     }
@@ -2096,7 +2096,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal(1000, _settings.Current.FileSearchMaxResults);
         Assert.Contains("Max search results " + SettingsMenu.FileSearchMaxResultsRangeError + "; keeping 200.", Output);
-        Assert.Contains("  · Max search results: 1,000 results\n", Output);
+        PaneMessage.AssertOnRule(Output, "Max search results: 1,000 results");
         pane.Dispose();
     }
 
@@ -2119,8 +2119,8 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal("code --wait", _settings.Current.DraftEditor);
         Assert.Equal("mspaint", _settings.Current.ImageEditor);
-        Assert.Contains("  · Draft editor: code --wait\n", Output);
-        Assert.Contains("  · Image viewer: mspaint\n", Output);
+        PaneMessage.AssertOnRule(Output, "Draft editor: code --wait");
+        PaneMessage.AssertOnRule(Output, "Image viewer: mspaint");
         Assert.Contains(MenuLayout.Heading("Outside apps", 120), Output);
         Assert.DoesNotContain(SettingsField.DraftEditor, SettingsMenu.TabFields[(int)SettingsTab.Interface]);
         Assert.DoesNotContain(SettingsField.ImageEditor, SettingsMenu.TabFields[(int)SettingsTab.Interface]);
@@ -2150,7 +2150,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal("ed", _settings.Current.ImageEditOutputFolder);
         Assert.Contains("Edit quality " + SettingsMenu.ImageEditQualityRangeError + "; keeping 90.", Output);
         Assert.Contains("Edit output " + SettingsMenu.ImageEditOutputFolderError + "; keeping " + SettingsMenu.ImageEditBesideLabel + ".", Output);
-        Assert.Contains("  · Edit quality: 55\n", Output);
+        PaneMessage.AssertOnRule(Output, "Edit quality: 55");
         Assert.Equal("must be 1 to 100", SettingsMenu.ImageEditQualityRangeError);
         pane.Dispose();
     }
@@ -2196,7 +2196,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal("example.com", _settings.Current.WebBrowserHomePage);
         Assert.Contains("Browser home page " + SettingsMenu.HomePageError + "; keeping " + SettingsMenu.BlankHomePageLabel + ".", Output);
-        Assert.Contains("  · Browser home page: example.com\n", Output);
+        PaneMessage.AssertOnRule(Output, "Browser home page: example.com");
         Assert.Equal("must be a web address, or empty for the blank page", SettingsMenu.HomePageError);
         Assert.Equal("(blank page)", SettingsMenu.FieldValue(SettingsField.WebBrowserHomePage, new AppSettingsData(), ""));
         Assert.Equal("", SettingsMenu.EditableValue(SettingsField.WebBrowserHomePage, new AppSettingsData()));
@@ -2218,7 +2218,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal("keep-history", _settings.Current.BrowserPrivacy);
         Assert.Contains("\n  keep-history  keeps the pages it visited, in its history menu too\n▸ clear-history clears its history when the window closes; cookies and sign-ins stay\n", Output);
-        Assert.Contains("  · Browser privacy: keep-history\n", Output);
+        PaneMessage.AssertOnRule(Output, "Browser privacy: keep-history");
         Assert.Equal("Browser privacy", SettingsMenu.FieldName(SettingsField.BrowserPrivacy));
         Assert.False(SettingsMenu.IsToggle(SettingsField.BrowserPrivacy));
         pane.Dispose();
@@ -2238,7 +2238,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal(NeonSidekick.Web.OpenLinksIn.DefaultBrowser, _settings.Current.WebOpenLinksIn);
         Assert.Contains("▸ " + Spectre.Console.Markup.Remove(SettingsMenu.WebOpenLinksInLabel(NeonSidekick.Web.OpenLinksIn.BrowserWindow)) + "\n", Output);
-        Assert.Contains("  · Browser open: default-browser\n", Output);
+        PaneMessage.AssertOnRule(Output, "Browser open: default-browser");
         Assert.Equal("Browser open", SettingsMenu.FieldName(SettingsField.WebOpenLinksIn));
         Assert.False(SettingsMenu.IsToggle(SettingsField.WebOpenLinksIn));
         pane.Dispose();
@@ -2259,7 +2259,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal(2000, _settings.Current.WebDownloadMaxMegabytes);
         Assert.Contains("Download max " + SettingsMenu.WebDownloadMaxMegabytesRangeError + "; keeping 50.", Output);
-        Assert.Contains("  · Download max: 2,000 MB\n", Output);
+        PaneMessage.AssertOnRule(Output, "Download max: 2,000 MB");
         pane.Dispose();
     }
 
@@ -2278,7 +2278,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal(200_000, _settings.Current.QueryResultMaxChars);
         Assert.Contains("SQL query result max chars " + SettingsMenu.QueryResultMaxCharsRangeError + "; keeping 32000.", Output);
-        Assert.Contains("  · SQL query result max chars: 200,000 chars\n", Output);
+        PaneMessage.AssertOnRule(Output, "SQL query result max chars: 200,000 chars");
         pane.Dispose();
     }
 
@@ -2297,7 +2297,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.False(_settings.Current.AskUser);
         Assert.Equal(10, _settings.Current.AskMaxQuestions);
         Assert.Empty(_settings.Current.ToolsDisabled);
-        Assert.Contains("  · Ask user: off\n", Output);
+        PaneMessage.AssertOnRule(Output, "Ask user: off");
         Assert.DoesNotContain(SettingsMenu.PickKeys, Output);
         pane.Dispose();
     }
@@ -2331,7 +2331,7 @@ public partial class ToolsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal([ShiftDateTool.ToolName], _settings.Current.ToolsDisabled);
-        Assert.Contains("  · shift_date: off\n", Output);
+        PaneMessage.AssertOnRule(Output, "shift_date: off");
         Assert.False(pane.OverlayOpen);
         Assert.False(pane.Dismissed);
         Assert.True(input.IsAvailable);
@@ -2430,7 +2430,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal(["git push"], _settings.Current.ShellCommandAllowed);
         Assert.Matches(Regex.Escape("\n" + Titled(ToolsText.Label + " › Shell › Allowed commands │ " + AllowedStrip + " ") + "\n \n") + AddRowAndRule + Regex.Escape("▸ dotnet build\n  git push\n"), Output);
-        Assert.Matches(Regex.Escape("  · Allowed commands: dotnet build removed\n") + AddRowAndRule + Regex.Escape("▸ git push\n"), Output);
+        PaneMessage.AssertOnRule(Output, "Allowed commands: dotnet build removed", new Regex("\n \n" + AddRowAndRule + Regex.Escape("▸ git push\n")));
         Assert.DoesNotContain(Strip, Output);
         Assert.Equal(SettingsMenu.Title, settings.Root);
         Assert.False(pane.OverlayOpen);
@@ -2457,7 +2457,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains(SettingsMenu.ClearAllowedQuestion(3, 1), Output);
         Assert.Equal("Clear all 3 allowed commands (1 for this session)? Each will ask again.", SettingsMenu.ClearAllowedQuestion(3, 1));
         Assert.Equal("Clear all 1 allowed command? Each will ask again.", SettingsMenu.ClearAllowedQuestion(1, 0));
-        Assert.Contains("  · " + SettingsMenu.AllowedClearedNotice(3) + "\n▸ " + SettingsMenu.AddAllowedCommandRow + "\n", Output);   // the add row alone
+        PaneMessage.AssertOnRule(Output, SettingsMenu.AllowedClearedNotice(3), " \n▸ " + SettingsMenu.AddAllowedCommandRow + "\n");   // the add row alone
         Assert.Contains(SettingsMenu.AllowedCommandsEmptyKeys, Output);
         Assert.DoesNotContain(SettingsMenu.UnchangedNotice, Output);
         pane.Dispose();
@@ -2493,7 +2493,7 @@ public partial class ToolsMenuTests : IDisposable
         await AllowedPageAsync(settings, CancellationToken.None);
 
         Assert.Equal(["git push"], _settings.Current.ShellCommandAllowed);
-        Assert.Equal(2, Regex.Matches(Output, Regex.Escape("  · " + ChatScreen.KeptNotice + "\n")).Count);
+        Assert.Equal(2, PaneMessage.Drawings(Output, ChatScreen.KeptNotice).Count);
         Assert.DoesNotContain(SettingsMenu.RemovePrefixQuestion("git push"), Output);   // the button never reaches the row remove
         pane.Dispose();
     }
@@ -2552,9 +2552,9 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.True(changed);
         Assert.Equal(["dotnet build", "get-childitem", "git push"], _settings.Current.ShellCommandAllowed.Order(StringComparer.Ordinal));
-        Assert.Contains("  · " + SettingsMenu.AllowedAddedNotice(["git push"], []) + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SettingsMenu.AllowedAddedNotice(["git push"], []));
         Assert.Equal("Allowed commands: git push added", SettingsMenu.AllowedAddedNotice(["git push"], []));
-        Assert.Contains("  · " + SettingsMenu.AllowedAddedNotice(["get-childitem"], []) + "\n▸ " + SettingsMenu.AddAllowedCommandRow + "\n", Output);   // the cursor stays on the add row
+        PaneMessage.AssertOnRule(Output, SettingsMenu.AllowedAddedNotice(["get-childitem"], []), " \n▸ " + SettingsMenu.AddAllowedCommandRow + "\n");   // the cursor stays on the add row
         Assert.Contains(SettingsMenu.AddAllowedCommandNote, Output);
         Assert.DoesNotContain(SettingsMenu.UnchangedNotice, Output);
         pane.Dispose();
@@ -2573,7 +2573,7 @@ public partial class ToolsMenuTests : IDisposable
         await settings.EditAllowedCommandsAsync(CancellationToken.None);
 
         Assert.Equal(["git add", "git commit"], _settings.Current.ShellCommandAllowed.Order(StringComparer.Ordinal));
-        Assert.Contains("  · " + SettingsMenu.AllowedAddedNotice(["git commit"], ["git add"]) + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SettingsMenu.AllowedAddedNotice(["git commit"], ["git add"]));
         Assert.Equal("Allowed commands: git add, git commit added", SettingsMenu.AllowedAddedNotice(["git add", "git commit"], []));
         Assert.Equal("Allowed commands: git commit added; git add is already in the list", SettingsMenu.AllowedAddedNotice(["git commit"], ["git add"]));
         pane.Dispose();
@@ -2597,8 +2597,8 @@ public partial class ToolsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["git push"], _settings.Current.ShellCommandAllowed);
-        Assert.Contains("  · " + SettingsMenu.AllowedDuplicateNotice(["git push"]) + "\n", Output);
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SettingsMenu.AllowedDuplicateNotice(["git push"]));
+        Assert.Empty(PaneMessage.Drawings(Output, SettingsMenu.UnchangedNotice));
         pane.Dispose();
     }
 
@@ -2619,7 +2619,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.False(changed);
         Assert.Empty(_settings.Current.ShellCommandAllowed);
-        Assert.Contains("  · " + SettingsMenu.AllowedRefusedNotice(typed) + "\n", Output);   // false above: only a refused add leaves it "unchanged"
+        PaneMessage.AssertOnRule(Output, SettingsMenu.AllowedRefusedNotice(typed));   // false above: only a refused add leaves it "unchanged"
         pane.Dispose();
     }
 
@@ -2644,7 +2644,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.DoesNotContain("\n▸ " + SettingsMenu.NoAllowedCommandsRow + "\n", Output);
         Assert.Contains(SettingsMenu.AllowedCommandsEmptyKeys, Output);
         Assert.Equal("Enter = add · Esc = back", SettingsMenu.AllowedCommandsEmptyKeys);
-        Assert.Contains("  · " + SettingsMenu.AllowedAddedNotice(["make"], []) + "\n▸ " + SettingsMenu.AddAllowedCommandRow + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SettingsMenu.AllowedAddedNotice(["make"], []), " \n▸ " + SettingsMenu.AddAllowedCommandRow + "\n");
         pane.Dispose();
     }
 
@@ -2701,7 +2701,7 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Equal(["dotnet build", "git log", "git push"], _settings.Current.ShellCommandAllowed.Order(StringComparer.Ordinal));
         string none = Output[Output.IndexOf(MenuFilter.CaptionOrNull("git pu", 0, 2)!, StringComparison.Ordinal)..];
         Assert.Matches(Regex.Escape("\n▸ " + SettingsMenu.AddAllowedCommandRow + "\n") + "─+ *\n" + Regex.Escape("  " + MenuFilter.NoMatchNameLine("git pu")), none);
-        Assert.Contains("  · " + SettingsMenu.AllowedAddedNotice(["git push"], []) + "\n▸ " + SettingsMenu.AddAllowedCommandRow + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SettingsMenu.AllowedAddedNotice(["git push"], []), " \n▸ " + SettingsMenu.AddAllowedCommandRow + "\n");
         Assert.Contains(MenuFilter.CaptionOrNull("git pu", 1, 3)!, Output);   // the filter kept, the new prefix under it
         pane.Dispose();
     }
@@ -2721,7 +2721,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal(["dotnet test"], _settings.Current.ShellCommandAllowed);
         Assert.Empty(list.SessionOnly());
-        Assert.Contains("  · " + SettingsMenu.AllowedAddedNotice(["dotnet test"], []) + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SettingsMenu.AllowedAddedNotice(["dotnet test"], []));
         pane.Dispose();
     }
 
@@ -2819,8 +2819,8 @@ public partial class ToolsMenuTests : IDisposable
         Assert.True(list.IsAllowed("git log"));
         Assert.Equal(["git log"], _settings.Current.ShellCommandAllowed);
         Assert.Contains(SettingsMenu.ForgetSessionAllowQuestion("dotnet test"), Output);
-        Assert.Contains("  · " + ChatScreen.KeptNotice + "\n", Output);
-        Assert.Matches(Regex.Escape("  · " + SettingsMenu.SessionForgottenNotice("dotnet test") + "\n") + AddRowAndRule + Regex.Escape("▸ git log\n"), Output);   // no headings left: the bare rule under the add row
+        PaneMessage.AssertOnRule(Output, ChatScreen.KeptNotice);
+        PaneMessage.AssertOnRule(Output, SettingsMenu.SessionForgottenNotice("dotnet test"), new Regex("\n \n" + AddRowAndRule + Regex.Escape("▸ git log\n")));   // no headings left: the bare rule under the add row
         Assert.DoesNotContain(SettingsMenu.UnchangedNotice, Output);
         pane.Dispose();
     }
@@ -2840,7 +2840,7 @@ public partial class ToolsMenuTests : IDisposable
 
         await settings.EditAllowedCommandsAsync(CancellationToken.None);
 
-        Assert.Matches(Regex.Escape("  · " + SettingsMenu.SessionForgottenNotice("s") + "\n") + AddRowAndRule + Regex.Escape("▸ a\n  b\n"), Output);
+        PaneMessage.AssertOnRule(Output, SettingsMenu.SessionForgottenNotice("s"), new Regex("\n \n" + AddRowAndRule + Regex.Escape("▸ a\n  b\n")));
         pane.Dispose();
     }
 
@@ -2944,12 +2944,12 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains("\n" + Titled(ForbiddenListTitle.Replace(ToolsText.Label, CoreCrumb, StringComparison.Ordinal)) + "\n \n▸ " + SettingsMenu.AddForbiddenRow + "\n", Output);   // from the pane: under Standard's crumb (later on 2026-10-10)
         Assert.Contains(SettingsMenu.ForbiddenPaneKeys, Output);
         // A bare rule between the add row and the strings (2026-11-24, the user's ask).
-        Assert.Matches(Regex.Escape("  · " + SettingsMenu.ForbiddenAddedNotice("rm -rf") + "\n▸ " + SettingsMenu.AddForbiddenRow + "\n") + "─+ *\n  rm -rf\n", Output);
-        Assert.Matches(Regex.Escape("  · " + SettingsMenu.ForbiddenAddedNotice("Format") + "\n▸ " + SettingsMenu.AddForbiddenRow + "\n") + "─+ *\n  Format\n  rm -rf\n", Output);
-        Assert.Contains("  · Police forbidden: RM -RF is already in the list\n", Output);
-        Assert.Contains("  · Police forbidden: rm -rf removed\n", Output);
+        PaneMessage.AssertOnRule(Output, SettingsMenu.ForbiddenAddedNotice("rm -rf"), new Regex(Regex.Escape("\n \n▸ " + SettingsMenu.AddForbiddenRow + "\n") + "─+ *\n  rm -rf\n"));
+        PaneMessage.AssertOnRule(Output, SettingsMenu.ForbiddenAddedNotice("Format"), new Regex(Regex.Escape("\n \n▸ " + SettingsMenu.AddForbiddenRow + "\n") + "─+ *\n  Format\n  rm -rf\n"));
+        PaneMessage.AssertOnRule(Output, "Police forbidden: RM -RF is already in the list");
+        PaneMessage.AssertOnRule(Output, "Police forbidden: rm -rf removed");
         // The last entry removed: the cursor on the new last one, never the rule or past the list (2026-11-24).
-        Assert.Matches(Regex.Escape("  · Police forbidden: rm -rf removed\n  " + SettingsMenu.AddForbiddenRow + "\n") + "─+ *\n▸ Format\n", Output);
+        PaneMessage.AssertOnRule(Output, "Police forbidden: rm -rf removed", new Regex(Regex.Escape("\n \n  " + SettingsMenu.AddForbiddenRow + "\n") + "─+ *\n▸ Format\n"));
         Assert.Contains("\n▸ Police forbidden            1 string\n  \n" + Heading("── Isolation") + "\n  Isolation                   🦋 unisolated\n", Output);   // the watch only on Windows (2026-11-30)
         pane.Dispose();
     }
@@ -2970,7 +2970,7 @@ public partial class ToolsMenuTests : IDisposable
 
         Assert.Equal(["rm -rf"], _settings.Current.ShellPoliceForbiddenStrings);
         Assert.Contains(SettingsMenu.RemoveForbiddenQuestion("Format"), Output);
-        Assert.Contains("  · Police forbidden: Format removed\n", Output);
+        PaneMessage.AssertOnRule(Output, "Police forbidden: Format removed");
         pane.Dispose();
     }
 
@@ -3046,9 +3046,9 @@ public partial class ToolsMenuTests : IDisposable
         Assert.Contains(SettingsMenu.ForbiddenPaneKeys, Output);
         string question = SettingsMenu.RestoreForbiddenQuestion(1, defaults.Count);
         int asked = Output.IndexOf(question, StringComparison.Ordinal);
-        int kept = Output.IndexOf("  · " + ChatScreen.KeptNotice + "\n", StringComparison.Ordinal);
-        int restored = Output.IndexOf("  · " + SettingsMenu.ForbiddenRestoredNotice(defaults.Count) + "\n", StringComparison.Ordinal);
-        int already = Output.IndexOf("  · " + SettingsMenu.ForbiddenAlreadyDefaultsNotice + "\n", StringComparison.Ordinal);
+        int kept = Output.IndexOf("── " + ChatScreen.KeptNotice + " ──", StringComparison.Ordinal);   // on the pane's top rule since 2026-12-30
+        int restored = Output.IndexOf("── " + SettingsMenu.ForbiddenRestoredNotice(defaults.Count) + " ──", StringComparison.Ordinal);
+        int already = Output.IndexOf("── " + SettingsMenu.ForbiddenAlreadyDefaultsNotice + " ──", StringComparison.Ordinal);
         Assert.True(asked >= 0 && asked < kept && kept < restored && restored < already, Output);
         Assert.True(Output.LastIndexOf(question, StringComparison.Ordinal) < restored, Output);   // never asked once the list is the defaults
         pane.Dispose();

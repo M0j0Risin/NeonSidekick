@@ -116,6 +116,9 @@ public sealed class FavoritesMenuTests : IDisposable
 
     private static string Last(string output) => output[output.LastIndexOf(FavoritesText.PaneTitle, StringComparison.Ordinal)..];
 
+    /// <summary>The last draw from the rule over its title, where the pane's message is (2026-12-30).</summary>
+    private static string LastWithRule(string output) => PaneMessage.LastRule(output) + "\n" + Last(output);
+
     // ── The strip and the more page ──
 
     /// <summary>
@@ -439,7 +442,7 @@ public sealed class FavoritesMenuTests : IDisposable
             {
                 Assert.Contains("  " + PictureMenuText.ShowInFolderHere + "\n", Output);
                 Assert.Contains("▸ b.png", Last(Output));
-                Assert.Contains("b.png: no desktop", Last(Output));
+                Assert.Contains("b.png: no desktop", LastWithRule(Output));
                 _input.Push(Keys.Escape);
             });
 
@@ -467,7 +470,7 @@ public sealed class FavoritesMenuTests : IDisposable
             () => _input.Push(duplicate ? [Keys.Left, Keys.Down, Keys.Alt('e')] : [Keys.Left, Keys.Alt('e')]),   // the last tab: Duplicates, or Missing
             () =>
             {
-                Assert.Equal(!duplicate, string.Join(' ', Last(Output).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Contains(FavoritesText.AllMissing(1), StringComparison.Ordinal));
+                Assert.Equal(!duplicate, string.Join(' ', LastWithRule(Output).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Contains(FavoritesText.AllMissing(1), StringComparison.Ordinal));
                 _input.Push(duplicate ? [Keys.Escape] : [Keys.Alt('m'), Keys.Escape, Keys.Enter, Keys.Escape, Keys.Escape]);
             });
 
@@ -499,7 +502,7 @@ public sealed class FavoritesMenuTests : IDisposable
             () => _input.Push(Keys.Left, Keys.Alt('e')),   // the last tab: More
             () =>
             {
-                Assert.Contains(FavoritesText.NothingInSet, Last(Output));
+                Assert.Contains(FavoritesText.NothingInSet, LastWithRule(Output));
                 _input.Push(Keys.Escape);
             });
         Assert.Null(await ShowAsync(Menu(reveal: true)));
@@ -517,7 +520,7 @@ public sealed class FavoritesMenuTests : IDisposable
             () => _input.Push(Keys.Alt('v')),
             () =>
             {
-                Assert.Contains(FavoritesText.OpenFailed("no desktop"), Last(Output));
+                Assert.Contains(FavoritesText.OpenFailed("no desktop"), LastWithRule(Output));
                 _input.Push(Keys.Escape);
             });
         Assert.Null(await ShowAsync(menu));
@@ -534,12 +537,12 @@ public sealed class FavoritesMenuTests : IDisposable
             () => _input.Push(Keys.Alt('t')),
             () =>
             {
-                Assert.Contains(ThumbsText.UnavailableHere, Last(Output));
+                Assert.Contains(ThumbsText.UnavailableHere, LastWithRule(Output));
                 _input.Push(Keys.Enter, Keys.Enter);
             },
             () =>
             {
-                Assert.Contains(ViewerText.UnavailableHere, Last(Output));
+                Assert.Contains(ViewerText.UnavailableHere, LastWithRule(Output));
                 _input.Push(Keys.Escape);
             });
         Assert.Null(await ShowAsync(menu));
@@ -628,7 +631,7 @@ public sealed class FavoritesMenuTests : IDisposable
             () => _input.Push(Keys.Enter),   // No, where the cursor is
             () =>
             {
-                Assert.Contains(ChatScreen.KeptNotice, Last(Output));
+                Assert.Contains(ChatScreen.KeptNotice, LastWithRule(Output));
                 _input.Push(Keys.Char('a'));   // a find narrows the rows, never the count
             },
             () => _input.Push([.. copy]),

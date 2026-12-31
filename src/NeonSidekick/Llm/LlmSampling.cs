@@ -41,6 +41,9 @@ public sealed record LlmSampling
 
     public double? RepetitionPenalty { get; init; }
 
+    /// <summary>A fixed seed (2026-12-30), sent as the standard <c>seed</c> field; null, the server's own, normally random.</summary>
+    public long? Seed { get; init; }
+
     /// <summary>The extra body's top-level fields, the model's entry's winning a key over <see cref="AnyModel"/>'s.</summary>
     public IReadOnlyDictionary<string, JsonElement> Extra { get; init; } = NoExtra;
 
@@ -78,6 +81,7 @@ public sealed record LlmSampling
         SamplingKey.PresencePenalty => PresencePenalty,
         SamplingKey.FrequencyPenalty => FrequencyPenalty,
         SamplingKey.RepetitionPenalty => RepetitionPenalty,
+        SamplingKey.Seed => Seed,
         _ => null,
     };
 
@@ -194,6 +198,7 @@ public sealed record LlmSampling
             PresencePenalty = values[(int)SamplingKey.PresencePenalty],
             FrequencyPenalty = values[(int)SamplingKey.FrequencyPenalty],
             RepetitionPenalty = values[(int)SamplingKey.RepetitionPenalty],
+            Seed = values[(int)SamplingKey.Seed] is { } s ? (long)s : null,
             Extra = extra.Count > 0 ? extra : NoExtra,
         };
     }
@@ -461,8 +466,8 @@ public sealed record LlmSampling
     }
 
     /// <summary>
-    /// Puts this sampling on <paramref name="options"/>: temperature, top_p, top_k and the two OpenAI penalties as the
-    /// options' own properties (the MEAI adapter writes the four OpenAI ones; top_k it has no field for), and, when
+    /// Puts this sampling on <paramref name="options"/>: temperature, top_p, top_k, the two OpenAI penalties and the seed as the
+    /// options' own properties (the MEAI adapter writes the five OpenAI ones; top_k it has no field for), and, when
     /// anything is set, this record under <see cref="OpenAICompatibleChatClient.SamplingKey"/> for the raw fields.
     /// </summary>
     public void ApplyTo(ChatOptions options)
@@ -478,6 +483,7 @@ public sealed record LlmSampling
         options.TopK = TopK;
         options.PresencePenalty = (float?)PresencePenalty;
         options.FrequencyPenalty = (float?)FrequencyPenalty;
+        options.Seed = Seed;
         (options.AdditionalProperties ??= [])[OpenAICompatibleChatClient.SamplingKey] = this;
     }
 }

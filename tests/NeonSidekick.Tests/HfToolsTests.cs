@@ -471,6 +471,26 @@ public sealed class HfToolsTests
         Assert.Contains("\"model\"", schema);
     }
 
+    /// <summary>The query's own <c>sort:</c> (2026-12-30): used when no sort is given, the argument winning, an unknown one refused only when it would count.</summary>
+    [Fact]
+    public async Task Search_TheQuerysSort_IsUsed_TheArgumentWins_AnUnknownOneRefused()
+    {
+        var stub = new StubHttpMessageHandler().Map(Api, HttpStatusCode.OK, "[" + HfTestData.RepoJson("unsloth/Qwen3-8B-GGUF", ["Qwen3-8B-Q4_K_M.gguf"]) + "]");
+        using var hub = new HfHub(new HttpClient(stub), () => null);
+        var tool = new HfSearchTool(hub, () => HfTestData.NoService());
+
+        Assert.Contains("sorted by likes", await RunAsync(tool, (HfSearchTool.QueryArgument, "qwen sort:likes")));
+        Assert.Contains("sort=likes", stub.Requests[^1].Uri.AbsoluteUri);
+        Assert.Contains("sorted by new", await RunAsync(tool, (HfSearchTool.QueryArgument, "qwen sort:likes"), (HfSearchTool.SortArgument, "new")));
+        Assert.Contains("sort=createdAt", stub.Requests[^1].Uri.AbsoluteUri);
+        Assert.Contains("sorted by new", await RunAsync(tool, (HfSearchTool.QueryArgument, "qwen sort:foo"), (HfSearchTool.SortArgument, "new")));
+        Assert.Contains("sorted by downloads", await RunAsync(tool, (HfSearchTool.QueryArgument, "qwen sort:")));
+        int asked = stub.Requests.Count;
+        Assert.Equal(HfText.BadSort, await RunAsync(tool, (HfSearchTool.QueryArgument, "qwen sort:foo")));
+        Assert.Equal(asked, stub.Requests.Count);
+        Assert.Contains("aligned", tool.JsonSchema.GetRawText());
+    }
+
     /// <summary>
     /// Past 20 matches the lead says "first 20 of N matching (M loaded)", never N over 20 lines (2026-12-08, review fix #87); at 20 or fewer the
     /// lead is as before.

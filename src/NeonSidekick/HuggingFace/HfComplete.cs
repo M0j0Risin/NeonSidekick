@@ -54,8 +54,9 @@ public static class HfComplete
         var given = words.Take(words.Count - 1).Select(w => w.TrimStart('-')).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var matches = Candidates(stem, rows)
             .Where(c => c.Word.StartsWith(stem, StringComparison.OrdinalIgnoreCase) && c.Word.Length > stem.Length && !given.Contains(c.Word))
+            .Where(c => sign.Length == 0 || !c.Word.StartsWith(HfText.SortPrefix, StringComparison.Ordinal))   // no order to leave out (2026-12-30)
             .DistinctBy(c => c.Word, StringComparer.OrdinalIgnoreCase)
-            .Take(MaxMatches)
+            .Take(IsSort(stem) ? HfText.Sorts.Count : MaxMatches)
             .Select(c => c with { Word = sign + (stem[0] == '@' ? c.Word : Cased(stem, c.Word)) })
             .ToList();
 
@@ -77,6 +78,9 @@ public static class HfComplete
         ArgumentNullException.ThrowIfNull(offer);
         return HfText.CompleteLead + " · " + string.Join(" · ", offer.Matches.Select(m => m.Note.Length > 0 ? m.Word + "  " + m.Note : m.Word));
     }
+
+    // A sort being named (2026-12-30): every one is offered then, without notes, so the line stays short.
+    private static bool IsSort(string stem) => stem.StartsWith(HfText.SortPrefix, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsKeyword(string word) => HfText.Keywords.Any(k => string.Equals(k.Word, word, StringComparison.OrdinalIgnoreCase));
 
@@ -131,6 +135,15 @@ public static class HfComplete
         foreach (var (word, note) in HfText.Keywords)
         {
             yield return new HfCompletion(word, note);
+        }
+
+        // The sorts (2026-12-30, the user's ask) from "so" on: a lone "s" still completes to the loaded names.
+        if (stem.Length >= 2)
+        {
+            foreach (var (title, _) in HfText.Sorts)
+            {
+                yield return new HfCompletion(HfText.SortPrefix + title, IsSort(stem) ? "" : HfText.SortNote(title));
+            }
         }
 
         if (char.ToUpperInvariant(first) is 'Q' or 'I' or 'B' or 'F' or 'M' or 'N' or 'U')

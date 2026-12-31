@@ -712,6 +712,7 @@ public sealed class AppSettings : IDisposable
             RetiredWords.Upgrade(data);
             KvItemUpgrade.Apply(data, json);   // 2026-12-05: the KV cache item where the retired Show KV on tool bars had it
             LlmServersUpgrade.Apply(data);   // 2026-12-09, Item #6: the single LLM API key moved onto its server's entry
+            SamplingSeedUpgrade.Apply(data);   // 2026-12-30: an extra body's seed moved to its own field
             if (data.SttInterrupt && !data.SttWake)
             {
                 data.SttInterrupt = false;
@@ -956,6 +957,7 @@ public sealed class AppSettings : IDisposable
                 KvItemUpgrade.Apply(loaded, json);   // 2026-12-05: the KV cache an item of its own on both bars, kept where it showed
                 var hosted = new List<Llm.Hosted.HostedProvider>();
                 bool moved = LlmServersUpgrade.Apply(loaded, hosted);   // 2026-12-09, Item #6: the single LLM API key moved onto its server's entry
+                bool seeds = SamplingSeedUpgrade.Apply(loaded);   // 2026-12-30: an extra body's seed moved to its own field
                 // 2026-12-11, the hosted-providers plan: a saved server on Gemini's or OpenRouter's host moved to its Frontier tab, said once.
                 string profile = Path.GetFileName(Path.GetDirectoryName(filePath)) ?? "";
                 foreach (var row in hosted)
@@ -991,12 +993,12 @@ public sealed class AppSettings : IDisposable
                 // A plain key in the file — a hand edit, a file from before, the LLM API key before 2026-09-28 — is
                 // encrypted as it loads and the file written back at once (the user's call: all three keys, no
                 // retyping). A failed write keeps the encrypted values in memory for the next save to write.
-                if (SettingsSecrets.ProtectAtRest(loaded) | moved | retiredFolders.Count > 0)
+                if (SettingsSecrets.ProtectAtRest(loaded) | moved | seeds | retiredFolders.Count > 0)
                 {
                     try
                     {
                         Profiles.WriteProfileFile(filePath, loaded);
-                        DiagnosticLog.Info(Category, "Wrote the profile back: plain API keys encrypted, a moved server or a retired setting dropped.");
+                        DiagnosticLog.Info(Category, "Wrote the profile back: plain API keys encrypted, a moved setting or a retired one dropped.");
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {

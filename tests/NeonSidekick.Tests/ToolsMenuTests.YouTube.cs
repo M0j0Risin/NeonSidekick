@@ -1,5 +1,6 @@
 using NeonSidekick.App;
 using NeonSidekick.Settings;
+using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
@@ -52,7 +53,7 @@ public partial class ToolsMenuTests
 
         Assert.Equal(NeonSidekick.YouTube.YouTubeOpenLinksIn.WebUiWindow, _settings.Current.YouTubeOpenLinksIn);
         Assert.Contains("▸ " + Spectre.Console.Markup.Remove(SettingsMenu.YouTubeOpenLinksInLabel(NeonSidekick.YouTube.YouTubeOpenLinksIn.YouTubeWindow)) + "\n", Output);
-        Assert.Contains("  · Open links in: webui-window\n", Output);
+        PaneMessage.AssertOnRule(Output, "Open links in: webui-window");
         Assert.False(SettingsMenu.IsToggle(SettingsField.YouTubeOpenLinksIn));
         Assert.Equal("youtube-window", SettingsMenu.FieldValue(SettingsField.YouTubeOpenLinksIn, new AppSettingsData { YouTubeOpenLinksIn = "phone" }, _settings.ProfileDirectory));
         Assert.Equal("browser-window", SettingsMenu.FieldValue(SettingsField.YouTubeOpenLinksIn, new AppSettingsData { YouTubeOpenLinksIn = " Browser-Window " }, _settings.ProfileDirectory));
@@ -86,10 +87,10 @@ public partial class ToolsMenuTests
         if (OperatingSystem.IsWindows())
         {
             Assert.StartsWith(Sql.WindowsCredentials.ProtectedPrefix, saved.YouTubeApiKey);
-            Assert.Contains("  · API key: " + SettingsMenu.ApiKeyEncryptedLabel, Output);
+            PaneMessage.AssertOnRule(Output, "API key: " + SettingsMenu.ApiKeyEncryptedLabel, whole: false);
         }
 
-        Assert.Contains("  ✗ Max results " + SettingsMenu.YouTubeSearchMaxResultsRangeError + "; keeping 8.", Output);
+        PaneMessage.AssertOnRule(Output, "✗ Max results " + SettingsMenu.YouTubeSearchMaxResultsRangeError + "; keeping 8.", whole: false);
         Assert.Equal(12, saved.YouTubeSearchMaxResults);
         pane.Dispose();
     }
@@ -123,8 +124,8 @@ public partial class ToolsMenuTests
 
         var saved = _settings.Current;
         Assert.Equal(("date", "strict", "US", "zh-Hans"), (saved.YouTubeSearchOrder, saved.YouTubeSafeSearch, saved.YouTubeRegion, saved.YouTubeLanguage));
-        Assert.Contains("  ✗ Region " + SettingsMenu.YouTubeRegionError + "; keeping " + SettingsMenu.NoYouTubeRegionLabel + ".", Output);
-        Assert.Contains("  ✗ Language " + SettingsMenu.YouTubeLanguageError + "; keeping " + SettingsMenu.NoYouTubeLanguageLabel + ".", Output);
+        PaneMessage.AssertOnRule(Output, "✗ Region " + SettingsMenu.YouTubeRegionError + "; keeping " + SettingsMenu.NoYouTubeRegionLabel + ".", whole: false);
+        PaneMessage.AssertOnRule(Output, "✗ Language " + SettingsMenu.YouTubeLanguageError + "; keeping " + SettingsMenu.NoYouTubeLanguageLabel + ".", whole: false);
         Assert.Contains("newest first", Output);                                    // the order picker's notes
         Assert.Contains(SettingsMenu.YouTubeSafeSearchNote("strict"), Output);
         pane.Dispose();

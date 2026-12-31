@@ -346,6 +346,7 @@ internal sealed partial class ChatScreen
             // doctor --try (2026-12-04) waits too: its /cmd belongs at the idle line, where the deferred line runs with ReplyRun.Idle.
             _ => MidTurnClass.Deferred,
         },
+        SlashCommand.Sampling when SamplingRowOf(args) is not null => MidTurnClass.Pane,   // 🌱's double-click (2026-12-30): the pane, on the seed's row
         // /window reset waits for the reply to end (2026-12-20: a tool may be using the Browser window); size, bare and a bad word answer at once.
         SlashCommand.Window => IsWindowReset(args) ? MidTurnClass.Deferred : MidTurnClass.Quick,
         _ => MidTurnPolicy(command, args.Length > 0),
@@ -749,7 +750,7 @@ internal sealed partial class ChatScreen
                 break;
             case SlashCommand.Sampling:
                 // /sampling (2026-09-28): an edit saves and is read at the next turn; nothing reconnects.
-                await _samplingMenu.ShowAsync(cancellationToken).ConfigureAwait(false);
+                await _samplingMenu.ShowAsync(SamplingRowOf(args), cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.Mcp:
                 // /mcp (2026-09-20): a tool flip saves for the next turn and the edit rows open the files; a server flip, a retry, a reload and the master switch are refused under the reply.
@@ -1049,7 +1050,7 @@ internal sealed partial class ChatScreen
                 HandleMark(args, midTurn: true);
                 break;
             case SlashCommand.Sampling:
-                // /sampling <field> <value> (2026-09-28): the connected model's entry, read at the next turn.
+                // /sampling <field> <value> (2026-09-28): the connected model's entry, read at the next turn; a field alone says its value.
                 _samplingMenu.Quick(args);
                 break;
             case SlashCommand.Expand or SlashCommand.Collapse:

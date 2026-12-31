@@ -460,7 +460,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     // The close × at the right of the strip's rule (2026-09-28): its column (-1 = none drawn), for TryHitStripClose.
     private int _stripCloseColumn = -1;
 
-    private sealed record Overlay(IRenderable Content, string Hint, bool Input, bool Close, OverlayAim? Aim);
+    private sealed record Overlay(IRenderable Content, string Hint, bool Input, bool Close, OverlayAim? Aim, RuleMessage? Message);
 
     /// <summary>
     /// The overlay on show, taken by a pane that opens over it (2026-10-14: <see cref="InfoPane"/>, <see cref="FolderPane"/>) and
@@ -4811,8 +4811,10 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// <see cref="CloseOverlay"/> ends the hold, as do a change of the window's height and a new Menus max height.</para>
     /// <para>With <paramref name="aim"/> (2026-11-07) the pane says what's on show: a click aimed at an older layout can be told
     /// (<see cref="ClickIsStale"/>) and the row under the pointer gets a slab, hidden by this draw until the pointer next moves.</para>
+    /// <para><paramref name="message"/> (2026-12-30, the user's ask: a pane's response crammed the row under its tabs) is drawn on the upper rule while the
+    /// overlay is on show, and gone with it; the pane asks <see cref="FitsRule"/> first and keeps one that doesn't fit in rows of its own.</para>
     /// </summary>
-    public void ShowOverlay(IRenderable content, string hint, bool input = false, bool close = false, OverlayAim? aim = null)
+    public void ShowOverlay(IRenderable content, string hint, bool input = false, bool close = false, OverlayAim? aim = null, RuleMessage? message = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(hint);
@@ -4833,7 +4835,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 _floorMenuHeight = null;
             }
 
-            _overlay = new Overlay(content, hint, input, close, aim);
+            _overlay = new Overlay(content, hint, input, close, aim, message);
             _keptShown = false;
             _dismissHit = null;
             HideHoverLocked();
@@ -8597,7 +8599,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         string.Join("\u001f", items.Where(i => i.Text.Length > 0).Select(i => ((int)i.Kind).ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + i.Text));
 
     /// <summary>
-    /// Which kinds a narrow lower rule drops first (2026-11-23, the user's ask; the status bar's jobs joined on 2026-11-25): the update's
+    /// Which kinds a narrow lower rule drops first (2026-11-23, the user's ask; the status bar's jobs joined on 2026-11-25): the seed (2026-12-30), the update's
     /// marker, the reflection, the speech and voice setups, the MCP wave, the download, the loop, the botchat's extras, the queued count
     /// (2026-11-26), the processes' count, and last the pictures' timer (2026-11-27, the user's call: the one sign a picture is under way,
     /// now that it's off the hint row) — those three only beside another item (<see cref="LowerRuleFit"/>); the camera never. Lower drops
@@ -8605,6 +8607,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// </summary>
     public static int? LowerRuleDropRank(LowerRuleKind kind) => kind switch
     {
+        LowerRuleKind.Seed => -1,   // 2026-12-30: a standing reminder, under the ranks that were pinned already
         LowerRuleKind.Update => 0,
         LowerRuleKind.Pinned => 1,   // 2026-11-29: the pin's mark, a reminder (the pane names it too)
         LowerRuleKind.Pictures => 11,
@@ -8802,7 +8805,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// The upper rule with <see cref="RuleTitle"/> at its right edge and, while something in the transcript folds and no
     /// overlay is up, ⤡ at its left (<see cref="UpperRule"/>) in <see cref="Theme.AccentSecondary"/>; the title, whether the button
     /// was wanted and where it landed are remembered for the tick and <see cref="TryHitFoldButton"/>. The strip's 🎞️
-    /// (<see cref="StripToggle"/>, 2026-10-03) the same, for <see cref="TryHitStripToggle"/>.
+    /// (<see cref="StripToggle"/>, 2026-10-03) the same, for <see cref="TryHitStripToggle"/>. Under an overlay, where those two hide, its
+    /// <see cref="RuleMessage"/> takes the left end in a style of its own, never the mark's or the gradient's (2026-12-30).
     /// </summary>
     private void WriteUpperRule(int width)
     {
@@ -8811,7 +8815,8 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         _drawnStripToggle = StripToggleWanted();
         _drawnRuleMark = RuleMarks.StyleFor(_ruleMark, Theme.PageGround, Theme.PageInk);
         var rule = _drawnRuleMark ?? Theme.PaneRule;
-        var parts = UpperRule(_drawnRuleTitle, _drawnFolds, width, _drawnStripToggle);
+        var message = _overlay?.Message;
+        var parts = UpperRule(_drawnRuleTitle, _drawnFolds, width, _drawnStripToggle, message?.Drawn);
         _foldColumn = parts.FoldColumn;
         _stripToggleColumn = parts.StripColumn;
         _ruleTitleColumn = parts.TitleColumn;
@@ -8825,10 +8830,15 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             }
         }
 
+        if (parts.Message.Length > 0)
+        {
+            _inner.Write(new RawText(parts.Message, message!.Style));
+        }
+
         // The rest: the glyphs in the rule's style (a mark's, 2026-10-18; the gradient's, 2026-11-01), the session's name between them
         // in the theme's, or under a mark on a slab of the mark's color in the page's ground (2026-12-07, the user's ask, as Claude Code
         // draws its session label): StyleFor floors a mark at 4.5:1 against the page's ground, so the slab reads either way round.
-        int restColumn = TextCells.Width(parts.Lead + parts.Button + parts.Strip);
+        int restColumn = TextCells.Width(parts.Lead + parts.Button + parts.Strip + parts.Message);
         int restWidth = width - restColumn;
         if (FitRuleTitle(_drawnRuleTitle, restWidth) is var (fitted, left))
         {
@@ -8867,12 +8877,65 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// </summary>
     /// <remarks>
     /// <see cref="Strip"/> is the picture strip's 🎞️ and the space after it (2026-10-03, <see cref="StripToggle"/>), drawn between
-    /// the <see cref="Button"/> and the <see cref="Rest"/>, at <see cref="StripColumn"/> (−1 = not drawn).
+    /// the <see cref="Button"/> and the <see cref="Rest"/>, at <see cref="StripColumn"/> (−1 = not drawn). <see cref="Message"/> is an overlay's
+    /// response and the space after it (2026-12-30), in the buttons' place.
     /// </remarks>
-    public readonly record struct UpperRuleParts(string Lead, string Button, string Rest, int FoldColumn, int TitleColumn = -1, int TitleCells = 0, string Strip = "", int StripColumn = -1)
+    public readonly record struct UpperRuleParts(string Lead, string Button, string Rest, int FoldColumn, int TitleColumn = -1, int TitleCells = 0, string Strip = "", int StripColumn = -1, string Message = "")
     {
         /// <summary>The whole rule as one string.</summary>
-        public string Text => Lead + Button + Strip + Rest;
+        public string Text => Lead + Button + Strip + Message + Rest;
+    }
+
+    /// <summary>
+    /// A pane's response for the upper rule (2026-12-30, the user's pick): a warning's and an error's glyph and color as in the transcript, the glyph's indent
+    /// off; a notice without its <c>·</c>, in <see cref="Theme.AccentSecondary"/> as the lower rule's items are (the user's pick).
+    /// </summary>
+    public sealed record RuleMessage(MenuPane.NoticeKind Kind, string Text)
+    {
+        /// <summary>The text as the rule has it, spaced for this terminal's emoji (<see cref="TextCells.Spaced"/>): a rule never passes through <see cref="NarrowGaps"/>.</summary>
+        public string Drawn => TextCells.Spaced(Kind switch
+        {
+            MenuPane.NoticeKind.Warning => TranscriptRenderer.WarningGlyph.TrimStart() + Text,
+            MenuPane.NoticeKind.Error => TranscriptRenderer.ErrorGlyph.TrimStart() + Text,
+            _ => Text,
+        });
+
+        /// <summary>The kind's style, the transcript's but for a notice's.</summary>
+        public Style Style => Kind switch
+        {
+            MenuPane.NoticeKind.Warning => new Style(foreground: Theme.Warn),
+            MenuPane.NoticeKind.Error => Theme.ErrorText,
+            _ => Theme.AccentSecondary,
+        };
+    }
+
+    /// <summary>What stands before a message on the upper rule: two rule glyphs and a space.</summary>
+    private static readonly string s_messageLead = new string(RuleGlyph, 2) + " ";
+
+    /// <summary>
+    /// Whether <paramref name="message"/> (<see cref="RuleMessage.Drawn"/>) fits an upper rule of <paramref name="width"/> cells (2026-12-30): one line, the
+    /// session's name whole and <see cref="RuleTitleMinRule"/> glyphs of rule left between them. Pure, pinned.
+    /// </summary>
+    public static bool MessageFitsRule(string message, string title, int width)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(title);
+        return !string.IsNullOrWhiteSpace(message) && !message.Any(char.IsControl)
+            && TextCells.Width(s_messageLead + message + " ") + RuleTitleMinRule + (title.Length > 0 ? TextCells.Width(title) + 3 : 0) <= width;
+    }
+
+    /// <summary>
+    /// A pane's response as the upper rule would have it now, or null when it doesn't fit there (<see cref="MessageFitsRule"/>) and takes rows of the
+    /// pane's own; for <see cref="ShowOverlay"/>.
+    /// </summary>
+    public RuleMessage? FitsRule(MenuPane.NoticeKind kind, string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var message = new RuleMessage(kind, text);
+        lock (_gate)
+        {
+            return MessageFitsRule(message.Drawn, _ruleTitle(), Width) ? message : null;
+        }
     }
 
     /// <summary>
@@ -8885,12 +8948,23 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// <c>─ 🎞️ ──────── title ─</c>. A width that cannot keep <see cref="RuleTitleMinRule"/> glyphs after the buttons drops
     /// the 🎞️ first, then ⤡; with neither it is <see cref="RuleWithTitle"/> alone. Pure, pinned. The private mark 🕶️ followed the buttons from
     /// 2026-11-25 until 2026-12-03 (the user's call: it leads the status bar's Status icons now, <see cref="App.ChatScreen.PrivateStrip"/>), and
-    /// the shell-isolation mark from 2026-11-30 until 2026-12-02 (the toolbar's isolation item since).
+    /// the shell-isolation mark from 2026-11-30 until 2026-12-02 (the toolbar's isolation item since). An overlay's <paramref name="message"/>
+    /// (2026-12-30) stands where they would, after two glyphs — <c>── Memory mode: read-only ──────── title ─</c>; one that stopped fitting since
+    /// its pane was laid out is cut, the title the way it always is.
     /// </summary>
-    public static UpperRuleParts UpperRule(string title, bool folds, int width, string? strip = null)
+    public static UpperRuleParts UpperRule(string title, bool folds, int width, string? strip = null, string? message = null)
     {
         ArgumentNullException.ThrowIfNull(title);
         width = Math.Max(0, width);
+        int messageRoom = width - TextCells.Width(s_messageLead) - 1 - RuleTitleMinRule;
+        if (!string.IsNullOrEmpty(message) && messageRoom > 0)
+        {
+            string said = Fit(message, messageRoom) + " ";
+            int saidCells = TextCells.Width(s_messageLead + said);
+            var (column, cells) = TitleSpan(title, width - saidCells, saidCells);
+            return new UpperRuleParts(s_messageLead, "", RuleWithTitle(title, width - saidCells), -1, column, cells, Message: said);
+        }
+
         string lead = RuleGlyph + " ";
         string button = folds ? FoldGlyph + " " : "";
         string film = string.IsNullOrEmpty(strip) ? "" : strip + " ";

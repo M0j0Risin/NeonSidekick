@@ -942,7 +942,8 @@ public sealed class InfoPane
     /// <summary>
     /// A message on the status line under the strip (2026-11-28, Item #5 of the /usage cleanup: a Space whose answer is a notice, an MCP server's
     /// connect): in the transcript's glyph and color, one row cut with <c>…</c>, cleared by the next key or replaced by the next message. During
-    /// a visit it is drawn at once, so one written while a stop's handler awaits shows during the wait; outside one it is only kept.
+    /// a visit it is drawn at once, so one written while a stop's handler awaits shows during the wait; outside one it is only kept. On the
+    /// pane's upper rule since 2026-12-30 when it fits there (<see cref="ScreenPane.FitsRule"/>), so the row under the strip keeps its blank or caption.
     /// </summary>
     public void Status(MenuPane.NoticeKind kind, string text)
     {
@@ -1967,8 +1968,9 @@ public sealed class InfoPane
         // one row cut to fit, so the click geometry under it holds.
         var lines = new List<IRenderable>(HeaderRows + _stripRows + _shown + Math.Max(0, pad));
         lines.AddRange(stripLines);
-        // A tab's filter caption (2026-12-04) under a message, back once the next key clears it.
-        lines.Add(_status is { } status ? new FittedMarkup(MenuPane.StatusMarkup(status.Kind, status.Text))
+        // A tab's filter caption (2026-12-04) under a message too long for the rule, back once the next key clears it.
+        var onRule = _status is { } said ? _pane.FitsRule(said.Kind, said.Text) : null;
+        lines.Add(onRule is null && _status is { } status ? new FittedMarkup(MenuPane.StatusMarkup(status.Kind, status.Text))
             : FilterOf(tabs, active)?.Caption() is { } caption ? new FittedMarkup(Theme.DimMarkup(caption))
             : new Text(" "));
         int h = _hits.FindIndex(hit => hit.Line >= _first);
@@ -2047,6 +2049,6 @@ public sealed class InfoPane
             aim = new OverlayAim(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{label}\n{active}\n{_stripRows}"), targets);
         }
 
-        _pane.ShowOverlay(new Rows(lines), hint, close: true, aim: aim);
+        _pane.ShowOverlay(new Rows(lines), hint, close: true, aim: aim, message: onRule);
     }
 }

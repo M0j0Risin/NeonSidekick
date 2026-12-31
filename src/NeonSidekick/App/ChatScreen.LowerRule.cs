@@ -217,6 +217,11 @@ internal sealed partial class ChatScreen
             items.Add(new(LowerRuleKind.Pinned, pinned));   // the pinned favorites set (2026-11-29, G20)
         }
 
+        if (SeedRuleText(_session.Endpoint, _session.Assistant?.Sampling) is { Length: > 0 } seed)
+        {
+            items.Add(new(LowerRuleKind.Seed, seed));   // the fixed seed the requests carry (2026-12-30)
+        }
+
         if (ProcessWindowText.RuleTitle(_processes.Running) is { Length: > 0 } processes)
         {
             items.Add(new(LowerRuleKind.Processes, processes));
@@ -224,6 +229,18 @@ internal sealed partial class ChatScreen
 
         return items;
     }
+
+    /// <summary>
+    /// <c>🌱 313</c> while every request carries a fixed seed (2026-12-30, the user's idea: a reply that repeats says why at a glance), else null. By the
+    /// sampling the assistant holds, kept fresh by <see cref="RefreshSampling"/>, so a draw never copies the settings. Null where it wouldn't count: no model,
+    /// a server that ignores sampling (the pane's own rule, <see cref="SamplingMenu.Current.Ignored"/>), and an OpenRouter model known not to take one (one whose
+    /// parameters aren't known still shows it, since it is sent). A seed the server was started with isn't ours to show. Pure, pinned.
+    /// </summary>
+    internal static string? SeedRuleText(Llm.LlmEndpoint? endpoint, Llm.LlmSampling? sampling) =>
+        sampling?.Seed is { } seed && endpoint?.ModelId is { Length: > 0 }
+        && SamplingMenu.Current.Of(endpoint, null).Ignored is null
+        && (endpoint.HostedFacts?.Parameters is not { } takes || takes.Contains("seed"))
+            ? SamplingText.SeedRule(seed) : null;
 
     /// <summary>The setups behind the line, in the rule's order (2026-11-25), each its own item so a double-click cancels that one.</summary>
     private static readonly (BackgroundJobKind Job, LowerRuleKind Kind)[] SetupItems =
@@ -275,7 +292,8 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// A double-click on the lower rule's <paramref name="kind"/>, under a reply or at the idle line: the word to run for the update's marker
     /// (<c>/update</c>), the processes' count (<c>/process</c>), the queued count (<c>/queue</c>, 2026-11-26) and the downloads' 📥
-    /// (<c>/downloads</c>, 2026-12-07: it canceled the embedded download before, which the pane's ⏸ does now); otherwise it acts here and
+    /// (<c>/downloads</c>, 2026-12-07: it canceled the embedded download before, which the pane's ⏸ does now), and the seed's 🌱 (<c>/sampling</c> on its
+    /// row, 2026-12-30); otherwise it acts here and
     /// answers null — the loop ends after the pass in progress, a setup or the reflection is canceled (their ends said by the drains), the pictures are canceled while the
     /// reply goes on, the camera is let go at once (2026-11-25), its notice queued as the reflection's is so it waits for a running reply.
     /// The extras' 🧟 is <c>/botchat --kill</c>: the word at idle; on the watcher (<paramref name="watched"/>) the line held for the idle line

@@ -22,7 +22,7 @@ public sealed class HfSearchTool(HfHub hub, Func<HfFit> fit) : AIFunction
         {
           "type": "object",
           "properties": {
-            "query": { "type": "string", "description": "Words in the repo id, plus any of: catalog (in this app's embedded catalog), installed (installed here), a quant (Q4_K_M, Q5, IQ3, BF16), a size (27b, <32b, >7b, 20-40b), vision, tools, uncensored, drafter, a drafter kind (mtp, dflash, eagle3, dspark), a context (128k+), open (an open license), gated, @owner, -word to leave out, \"quoted\" for a plain word. Empty for the most downloaded repos." },
+            "query": { "type": "string", "description": "Words in the repo id, plus any of: catalog (in this app's embedded catalog), installed (installed here), a quant (Q4_K_M, Q5, IQ3, BF16), a size (27b, <32b, >7b, 20-40b), vision, tools, uncensored, aligned (not uncensored), drafter, a drafter kind (mtp, dflash, eagle3, dspark), a context (128k+), open (an open license), gated, @owner, sort:likes for the order (sort's names; sort wins), -word to leave out, \"quoted\" for a plain word. Empty for the most downloaded repos." },
             "sort": { "type": "string", "enum": ["downloads", "trending", "likes", "new", "updated", "repo", "model"], "description": "The order (repo is A→Z by owner/name, model A→Z by the name after the slash); downloads when left out." },
             "all": { "type": "boolean", "description": "true lists every model, not only GGUF chat models." }
           }
@@ -51,14 +51,14 @@ public sealed class HfSearchTool(HfHub hub, Func<HfFit> fit) : AIFunction
             return FileText.BadBoolean(AllArgument, raw);
         }
 
-        // A missing sort takes the default, Sorts[0]: downloads since 2026-12-07 (the user's call; trending until then).
-        var sort = HfText.Sorts.FirstOrDefault(s => s.Title == (sortWord.Length == 0 ? HfText.Sorts[0].Title : sortWord));
-        if (sort.Title is null)
+        // A missing sort takes the query's own (sort:likes, 2026-12-30), else the default, Sorts[0]: downloads since 2026-12-07 (the user's call;
+        // trending until then).
+        var query = HfSearch.Parse(text);
+        if ((sortWord.Length > 0 ? HfText.SortNamed(sortWord) : query.BadSort is null ? query.SortInForce : null) is not { } sort)
         {
             return HfText.BadSort;
         }
 
-        var query = HfSearch.Parse(text);
         var fit = _fit();
         bool gguf = all != true;
         var outcome = await _hub.SearchAsync(query, sort.Wire, gguf, cancellationToken).ConfigureAwait(false);

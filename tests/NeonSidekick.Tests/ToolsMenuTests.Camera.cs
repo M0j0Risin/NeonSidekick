@@ -166,10 +166,10 @@ public partial class ToolsMenuTests
         Assert.Equal(was, _settings.Current.CameraTools);
         Assert.Contains("\n" + Titled(ToolsText.Label + " › " + SettingsMenu.FieldName(SettingsField.CameraTools) + " │ " + SettingsMenu.CameraWatchButtonTitle + " ") + "\n", Output);
         Assert.Contains(SettingsMenu.CameraToggleKeys, Output);
-        Assert.Contains("  · Watching now.\n", Output);
-        Assert.Contains("  · Stopped now.\n", Output);
+        PaneMessage.AssertOnRule(Output, "Watching now.");
+        PaneMessage.AssertOnRule(Output, "Stopped now.");
         Assert.Contains("No camera answered.", Output);
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice + "\n", Output);
+        Assert.Empty(PaneMessage.Drawings(Output, SettingsMenu.UnchangedNotice));
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -236,7 +236,7 @@ public partial class ToolsMenuTests
         string strip = TabStrips.Row("", SettingsMenu.CameraWatchButtonTitle, SettingsMenu.CameraLiveButtonTitle, SettingsMenu.CameraSnapButtonTitle, SettingsMenu.CameraScreenButtonTitle);
         Assert.Contains("\n" + Titled(ToolsText.Label + " › " + SettingsMenu.FieldName(SettingsField.CameraTools) + strip) + "\n", Output);
         Assert.Contains("Enter = choose · w = watch · l = live · s = snap · c = screen · Esc = back", Output);
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice + "\n", Output);
+        Assert.Empty(PaneMessage.Drawings(Output, SettingsMenu.UnchangedNotice));
         pane.Dispose();
     }
 

@@ -158,7 +158,7 @@ public class AppSettingsTests : IDisposable
         LlmPreserveThinking = true,
         LlmSampling = new()
         {
-            ["qwen3"] = new() { Temperature = 0.6, TopK = 20, RepetitionPenalty = 1.05, Extra = new() { ["typical_p"] = JsonDocument.Parse("0.9").RootElement.Clone() } },
+            ["qwen3"] = new() { Temperature = 0.6, TopK = 20, RepetitionPenalty = 1.05, Seed = 313, Extra = new() { ["typical_p"] = JsonDocument.Parse("0.9").RootElement.Clone() } },
             ["*"] = new() { MinP = 0.05, PresencePenalty = -0.5 },
         },
         TtsHttpUrl = "http://box:8880/v1",

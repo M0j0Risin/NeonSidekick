@@ -1,5 +1,6 @@
 using NeonSidekick.App;
 using NeonSidekick.Settings;
+using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 using Spectre.Console;
 
@@ -138,7 +139,7 @@ public partial class ToolsMenuTests
 
         Assert.True(_settings.Current.MySqlTools);
         string name = SettingsMenu.FieldName(SettingsField.MySqlTools);
-        Assert.Contains("\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.DatabaseTabTitle) + "\n  · " + name + ": on\n" + HeadingOver(ToolsText.MySqlTabTitle, SettingsField.MySqlTools) + "▸ " + name + "  ", Output);   // the rebuilt page kept MySQL
+        PaneMessage.AssertOnRule(Output, name + ": on", "\n" + Titled(Strip) + "\n" + SubStrip(ToolsText.DatabaseTabTitle) + "\n \n" + HeadingOver(ToolsText.MySqlTabTitle, SettingsField.MySqlTools) + "▸ " + name + "  ");   // the rebuilt page kept MySQL
         pane.Dispose();
     }
 

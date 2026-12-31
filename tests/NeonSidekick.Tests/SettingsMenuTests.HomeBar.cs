@@ -3,6 +3,7 @@ using NeonSidekick.App;
 using NeonSidekick.Emojis;
 using NeonSidekick.HomeAssistant;
 using NeonSidekick.Settings;
+using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
@@ -112,7 +113,7 @@ public partial class SettingsMenuTests
         Assert.Empty(_settings.Current.HomeBarItems!);
         Assert.Equal(["area:den", "entity:switch.kettle"], _settings.Current.HomeBarLastItems);
         Assert.Contains(SettingsMenu.ShowBarButton(false), Output);
-        Assert.Contains("  · Home bar: " + HomeBarText.NoItems, Output);
+        PaneMessage.AssertOnRule(Output, "Home bar: " + HomeBarText.NoItems, whole: false);
         string hiddenPage = Output[Output.LastIndexOf(SettingsMenu.ShowBarButton(false), StringComparison.Ordinal)..];
         Assert.Contains("Den", hiddenPage);
         Assert.Contains("Kettle", hiddenPage);
@@ -139,7 +140,7 @@ public partial class SettingsMenuTests
         Assert.False(await menu.EditHomeBarAsync(own: true, CancellationToken.None));
 
         Assert.Equal("Nothing to show yet: pick items on the other tabs", HomeBarText.NothingToShow);   // no "rooms and devices" since 2026-11-08 (the review)
-        Assert.Contains("  · " + HomeBarText.NothingToShow, Output);
+        PaneMessage.AssertOnRule(Output, HomeBarText.NothingToShow, whole: false);
         Assert.Null(_settings.Current.HomeBarItems);
         Assert.Null(_settings.Current.HomeBarLastItems);
         pane.Dispose();
@@ -296,7 +297,7 @@ public partial class SettingsMenuTests
         input.PushClick(ShowBarColumn(Output, shown: false), 100);
         input.Push(Keys.Escape);
         Assert.False(await menu.EditHomeBarAsync(own: true, CancellationToken.None));
-        Assert.Contains("  · " + HomeBarText.NothingToShow, Output);
+        PaneMessage.AssertOnRule(Output, HomeBarText.NothingToShow, whole: false);
         Assert.Empty(_settings.Current.HomeBarItems!);
         Assert.Empty(_settings.Current.HomeBarLastItems!);
         pane.Dispose();

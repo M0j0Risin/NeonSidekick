@@ -93,8 +93,8 @@ public partial class ToolsMenuTests
         string after = "\n" + Titled(ToolsText.Label + " › File tools │ ≡ browser (show-hidden) ") + "\n";
         Assert.True(Output.IndexOf(before, StringComparison.Ordinal) < Output.IndexOf(picker, StringComparison.Ordinal), Output);
         Assert.True(Output.IndexOf(picker, StringComparison.Ordinal) < Output.LastIndexOf(after, StringComparison.Ordinal), Output);
-        Assert.Contains("  · Hidden files: show-hidden\n", Output);
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice + "\n", Output);
+        PaneMessage.AssertOnRule(Output, "Hidden files: show-hidden");
+        Assert.Empty(PaneMessage.Drawings(Output, SettingsMenu.UnchangedNotice));
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }

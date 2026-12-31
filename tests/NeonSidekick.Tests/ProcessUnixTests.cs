@@ -477,9 +477,9 @@ public sealed class ProcessUnixTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("  · " + ProcessMenu.EndedNotice(done), console.Output);
+        PaneMessage.AssertOnRule(console.Output, ProcessMenu.EndedNotice(done));
         Assert.Contains(ProcessMenu.KillPrompt(running), console.Output);
-        Assert.Contains("  · " + ProcessMenu.StoppingNotice(running.Id), console.Output);
+        PaneMessage.AssertOnRule(console.Output, ProcessMenu.StoppingNotice(running.Id));
         await running.Exited.WaitAsync(TimeSpan.FromSeconds(60));
         Assert.True(running.StoppedByUser);
         Assert.Empty(opened);

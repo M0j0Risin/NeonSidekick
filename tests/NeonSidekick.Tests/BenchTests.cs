@@ -162,11 +162,11 @@ public sealed class BenchTests : IDisposable
         var client = new FakeChatClient();
         var high = new Assistant(client, new ConversationHistory("sys"), new LlmTimeouts(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)), reasoning: ReasoningEffort.High)
         {
-            Sampling = new LlmSampling { Temperature = 0.6, TopK = 20, Extra = new Dictionary<string, JsonElement> { ["seed"] = JsonDocument.Parse("7").RootElement.Clone() } },
+            Sampling = new LlmSampling { Temperature = 0.6, TopK = 20, Seed = 7, Extra = new Dictionary<string, JsonElement> { ["mirostat"] = JsonDocument.Parse("7").RootElement.Clone() } },
         };
 
         var run = BenchRunner.NewRun(high, endpoint, new BenchContext(32768), TimeProvider.System);
-        Assert.Equal(("qwen", 32768, "high", "temperature 0.6 · top_k 20 · seed=7"), (run.Model, run.ContextWindow, run.Reasoning, run.Sampling));
+        Assert.Equal(("qwen", 32768, "high", "temperature 0.6 · top_k 20 · seed 7 · mirostat=7"), (run.Model, run.ContextWindow, run.Reasoning, run.Sampling));
 
         var bare = BenchRunner.NewRun(AssistantOver(client), endpoint, Unknown, TimeProvider.System);
         Assert.Equal((BenchText.ReasoningDefault, ""), (bare.Reasoning, bare.Sampling));
@@ -389,14 +389,14 @@ public sealed class BenchTests : IDisposable
     [Fact]
     public void TheSchema_WinsOverAnExtraBodysResponseFormat()
     {
-        var extra = new Dictionary<string, JsonElement> { ["response_format"] = JsonDocument.Parse("""{"type":"json_object"}""").RootElement.Clone(), ["seed"] = JsonDocument.Parse("7").RootElement.Clone() };
+        var extra = new Dictionary<string, JsonElement> { ["response_format"] = JsonDocument.Parse("""{"type":"json_object"}""").RootElement.Clone(), ["mirostat"] = JsonDocument.Parse("7").RootElement.Clone() };
         var sampling = new LlmSampling { Extra = extra };
         var format = (ChatResponseFormatJson)new StateTrackingTest().BuildRequest(Unknown).Format!;
 
         var body = JsonDocument.Parse(OpenAICompatibleChatClient.RawFieldsJson(false, false, sampling, format)).RootElement;
 
         Assert.Equal("json_schema", body.GetProperty("response_format").GetProperty("type").GetString());
-        Assert.Equal(7, body.GetProperty("seed").GetInt32());
+        Assert.Equal(7, body.GetProperty("mirostat").GetInt32());
         Assert.Equal(1, body.EnumerateObject().Count(p => p.Name == "response_format"));
     }
 

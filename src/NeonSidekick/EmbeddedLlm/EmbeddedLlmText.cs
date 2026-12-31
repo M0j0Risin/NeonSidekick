@@ -256,19 +256,6 @@ public static class EmbeddedLlmText
         FitGlyph(FitMark.Fits) + " fits · " + FitGlyph(FitMark.SmallContext) + " small context only · " + FitGlyph(FitMark.WontFit) + " won't fit"
         + (partlyCpu ? " · " + FitGlyph(FitMark.PartlyCpu) + " partly on the CPU" : "");
 
-    /// <summary>
-    /// The capability columns' legend, the line under <see cref="FitMarksLegendFor"/> (2026-11-20, the user's ask: the columns had none),
-    /// built from the columns' own glyphs. Shown over every embedded list, marked or not. Pinned.
-    /// </summary>
-    public static string CapabilityLegend => CapabilityLegendFor(uncensored: true);
-
-    /// <summary>
-    /// <see cref="CapabilityLegend"/>, with <c>⛓️‍💥 uncensored</c> only when <paramref name="uncensored"/> (2026-12-06, the user's ask:
-    /// <c>/server</c>'s lit <c>⛓️‍💥 uncensored</c> button says what the mark means, the only time its rows show). Pinned.
-    /// </summary>
-    public static string CapabilityLegendFor(bool uncensored) =>
-        DrafterGlyph + " drafter · " + VisionGlyph + " vision · " + ToolsGlyph + " tools" + (uncensored ? " · " + UncensoredGlyph + " uncensored" : "");
-
     /// <summary>A fit mark's word in a legend: <c>fits</c>, <c>small context only</c>, <c>won't fit</c>, <c>partly on the CPU</c>. Pinned.</summary>
     public static string FitMarkWord(FitMark mark) => mark switch
     {

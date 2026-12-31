@@ -51,8 +51,8 @@ public class MenuClicksTests : IDisposable
         var (pane, input, keys) = Rig();
         using var _ = pane;
         var menu = new MenuPane(pane, keys);
-        menu.Warning(Long);                 // two rows: the title 100, the status 101 and 102, the rows from 103
-        input.PushClick(3, 104);            // "two"
+        menu.Warning(Long);                 // two rows: the title 100, the status 102 and 103 between two blanks (2026-12-30), the rows from 105
+        input.PushClick(3, 106);            // "two"
         input.Push(Keys.Enter);
 
         Assert.Equal(new MenuPick(0, 1), await menu.PickAsync(Page("one", "two", "three"), 0, CancellationToken.None));
@@ -66,8 +66,8 @@ public class MenuClicksTests : IDisposable
         var (pane, input, keys) = Rig();
         using var _ = pane;
         var menu = new MenuPane(pane, keys);
-        menu.Notice("first\nsecond\nthird");   // the status 101 to 103, the rows from 104
-        input.PushClick(3, 105);               // "two"
+        menu.Notice("first\nsecond\nthird");   // the status 102 to 104, the rows from 106
+        input.PushClick(3, 107);               // "two"
         input.Push(Keys.Enter);
 
         Assert.Equal(new MenuPick(0, 1), await menu.PickAsync(Page("one", "two", "three"), 0, CancellationToken.None));
@@ -95,8 +95,8 @@ public class MenuClicksTests : IDisposable
         var (pane, input, keys) = Rig();
         using var _ = pane;
         var menu = new MenuPane(pane, keys);
-        menu.Warning(Long);                                      // the cells' first line at 103
-        input.PushClick(TextCells.Width(MenuPane.NoPointer) + 9, 103);   // the second cell
+        menu.Warning(Long);                                      // the cells' first line at 105
+        input.PushClick(TextCells.Width(MenuPane.NoPointer) + 9, 105);   // the second cell
         input.Push(Keys.Enter);
         var page = Page("a", "b", "c") with { Grid = new MenuGrid(8) };
 
@@ -134,7 +134,7 @@ public class MenuClicksTests : IDisposable
         {
             input.OnWait = null;
             menu.ClearStatus();
-            input.PushClick(3, 104);        // drawn with the status: the rows from 103, so "two"
+            input.PushClick(3, 106);        // drawn with the status: the rows from 105, so "two"
             input.Push(Keys.Enter);
         };
 
@@ -159,8 +159,8 @@ public class MenuClicksTests : IDisposable
         var (pane, input, keys) = Rig();
         using var _ = pane;
         var menu = new MenuPane(pane, keys);
-        menu.Warning(warning);                          // the title 100, the status from 101, the rows after it
-        input.PushClick(3, 101 + statusRows + 1);       // "two"
+        menu.Warning(warning);                          // the title 100, a blank, the status from 102, a blank, the rows after it
+        input.PushClick(3, 102 + statusRows + 2);       // "two"
         input.Push(Keys.Enter);
 
         Assert.Equal(new MenuPick(0, 1), await menu.PickAsync(Sided("one", "two", "three"), 0, CancellationToken.None));

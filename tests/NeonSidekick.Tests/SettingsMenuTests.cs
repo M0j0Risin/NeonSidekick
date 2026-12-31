@@ -3262,7 +3262,7 @@ public partial class SettingsMenuTests : IDisposable
 
         Push(Keys.Escape);
         Assert.Null(await _menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, Output);
+        PaneMessage.AssertNever(Output, SettingsMenu.UnchangedNotice);
     }
 
     [Fact]
@@ -3502,7 +3502,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsChanges.None, await _menu.ShowAsync(CancellationToken.None));
 
         Assert.Equal(Profiles.DefaultName, _settings.ProfileName);
-        Assert.DoesNotContain("  · " + SettingsMenu.UnchangedNotice, Output);
+        PaneMessage.AssertNever(Output, SettingsMenu.UnchangedNotice);
     }
 
     private void PushText(string text)
@@ -4106,7 +4106,7 @@ public partial class SettingsMenuTests : IDisposable
         // The on/off page under the breadcrumb: the saved value on the cursor, each row with its sentence.
         Assert.Contains("\n" + Titled(GroupBreadcrumb(SettingsTab.Voice, "TTS output")) + "\n \n▸ on  " + SettingsMenu.ToggleDescribe(SettingsField.TtsOutput, true) + "\n  off " + SettingsMenu.ToggleDescribe(SettingsField.TtsOutput, false) + "\n", Output);
         // The status under the strip: the saved notice and the override warning, the tab's list under them with the cursor kept.
-        Assert.Contains("\n" + Head(SettingsTab.Voice) + "\n  · TTS output: off\n  ! " + SettingsMenu.OverrideNotice("X") + "\n" + MenuLayout.Heading("Text-to-speech", 120) + "\n▸ Output                       off  (overridden by X)\n  Source", Output);
+        Assert.Contains("\n" + Head(SettingsTab.Voice) + "\n \n  · TTS output: off\n  ! " + SettingsMenu.OverrideNotice("X") + "\n \n" + MenuLayout.Heading("Text-to-speech", 120) + "\n▸ Output                       off  (overridden by X)\n  Source", Output);
         Assert.Equal(0, pane.FlowRow);
         pane.Dispose();
     }
@@ -4151,7 +4151,7 @@ public partial class SettingsMenuTests : IDisposable
 
         Assert.Equal("read-only", _settings.Current.MemoryMode);
         Assert.Contains("\n" + Titled(GroupBreadcrumb(SettingsTab.Interface, "Memory mode")) + "\n \n▸ read-write  " + MemoryMode.Describe("read-write") + "\n  read-only   " + MemoryMode.Describe("read-only") + "\n", Output);
-        Assert.Contains("\n" + Head(SettingsTab.Interface) + "\n  · Memory mode: read-only\n" + MenuLayout.Heading("Workspace", 240) + "\n  Profile                      neon (", Output);
+        PaneMessage.AssertOnRule(Output, "Memory mode: read-only", "\n" + Head(SettingsTab.Interface) + "\n \n" + MenuLayout.Heading("Workspace", 240) + "\n  Profile                      neon (");
         Assert.Contains("\n▸ Memory mode                  read-only\n", Output);
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -4206,10 +4206,10 @@ public partial class SettingsMenuTests : IDisposable
         Assert.True(_settings.Current.TtsOutput);
         Assert.False(_settings.Current.SttInput);
         // The refusal on the status line under the strip (a redraw repeats it, so no count), the toggle's own line too.
-        Assert.Contains("\n" + Head(SettingsTab.Interface) + "\n  · " + SettingsMenu.NotWhileReplyRunsNotice + "\n" + MenuLayout.Heading("Workspace", 120) + "\n▸ Profile", Output);
-        Assert.Contains("  · " + SettingsMenu.NotWhileReplyRunsNotice + "\n" + MenuLayout.Heading("Text-to-speech", 120) + "\n▸ Output", Output);
+        PaneMessage.AssertOnRule(Output, SettingsMenu.NotWhileReplyRunsNotice, "\n" + Head(SettingsTab.Interface) + "\n \n" + MenuLayout.Heading("Workspace", 120) + "\n▸ Profile");
+        PaneMessage.AssertOnRule(Output, SettingsMenu.NotWhileReplyRunsNotice, " \n" + MenuLayout.Heading("Text-to-speech", 120) + "\n▸ Output");
         Assert.Contains("\n" + MenuLayout.Heading("Speech-to-text", 120) + "\n▸ Input", Output);   // the same tab's third run since 2026-12-29
-        Assert.Contains("  · Memory mode: read-only", Output);
+        PaneMessage.AssertOnRule(Output, "Memory mode: read-only", whole: false);
         Assert.DoesNotContain(SettingsMenu.ProfileTitle + "\n", Output);
         Assert.Equal(0, pane.FlowRow);
         pane.Dispose();
@@ -4335,7 +4335,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains("\n› \n" + Rule(120) + "\n" + SettingsMenu.EditKeys, Output);
         Assert.Contains("qwen3-typo", Output);
         // The results on the status line, never as a › line or a notice in the flow.
-        Assert.Contains("\n" + Head(SettingsTab.Llm) + "\n  · 🖥️ Model ID: qwen3\n", Output);
+        PaneMessage.AssertOnRule(Output, "🖥️ Model ID: qwen3", "\n" + Head(SettingsTab.Llm) + "\n \n");
         Assert.DoesNotContain(SettingsMenu.UnchangedNotice, Output);   // Esc says nothing (2026-12-20)
         Assert.DoesNotContain("› qwen3", Output);
         Assert.Equal(0, pane.FlowRow);
@@ -4428,7 +4428,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
         Assert.Equal(1.2, _settings.Current.TtsSpeed);
-        Assert.Contains("\n" + Head(SettingsTab.Voice) + "\n  ✗ TTS speed " + SettingsMenu.TtsSpeedRangeError + "; keeping 1.2.\n", Output);
+        PaneMessage.AssertOnRule(Output, "✗ TTS speed " + SettingsMenu.TtsSpeedRangeError + "; keeping 1.2.", "\n" + Head(SettingsTab.Voice) + "\n \n");
         string afterError = Output[Output.IndexOf("✗ TTS speed", StringComparison.Ordinal)..];
         Assert.Contains("\n  Voice mix                    80 % / 20 %\n▸ Speed                        1.2\n", afterError.Split(Rule(120))[0]);
         Assert.Equal(0, pane.FlowRow);
@@ -4735,7 +4735,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
         Assert.False(_settings.Current.TtsVoicePreview);
-        Assert.Contains("\n" + Head(SettingsTab.Voice) + "\n  · TTS voice preview: off\n", Output);
+        PaneMessage.AssertOnRule(Output, "TTS voice preview: off", "\n" + Head(SettingsTab.Voice) + "\n \n");
         Assert.Contains("\n  URL                          http://localhost:8880/v1\n  \n" + MenuLayout.Heading("Voices", 120) + "\n▸ Voice preview                off\n  Voice preset                 neon\n  Voice                        af_heart\n", Output);
         pane.Dispose();
     }
@@ -4790,7 +4790,7 @@ public partial class SettingsMenuTests : IDisposable
 
         Assert.Equal(70, _settings.Current.TtsVoiceMix);
         Assert.Equal(Preview("af_heart(70)+af_sky(30)", 1.5), _synth.Spoken);
-        Assert.Contains("\n" + Head(SettingsTab.Voice) + "\n  · TTS voice mix: 70 % / 30 %\n", Output);
+        PaneMessage.AssertOnRule(Output, "TTS voice mix: 70 % / 30 %", "\n" + Head(SettingsTab.Voice) + "\n \n");
 
         // No second voice: the blend is the primary alone, and that is what plays.
         _settings.Update(d => d.TtsVoice2 = "");
@@ -4820,7 +4820,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
         Assert.Equal(80, _settings.Current.TtsVoiceMix);
-        Assert.Contains("\n" + Head(SettingsTab.Voice) + "\n  ✗ TTS voice mix " + SettingsMenu.TtsVoiceMixRangeError + "; keeping 80.\n", Output);
+        PaneMessage.AssertOnRule(Output, "✗ TTS voice mix " + SettingsMenu.TtsVoiceMixRangeError + "; keeping 80.", "\n" + Head(SettingsTab.Voice) + "\n \n");
         Assert.Empty(_synth.Spoken);
         Assert.Null(_speech.Playing);
 
@@ -4852,7 +4852,7 @@ public partial class SettingsMenuTests : IDisposable
 
         Assert.Equal(1.4, _settings.Current.TtsSpeed);
         Assert.Equal(Preview("af_heart(70)+af_sky(30)", 1.4), _synth.Spoken);
-        Assert.Contains("\n" + Head(SettingsTab.Voice) + "\n  · TTS speed: 1.4\n", Output);
+        PaneMessage.AssertOnRule(Output, "TTS speed: 1.4", "\n" + Head(SettingsTab.Voice) + "\n \n");
         Assert.Equal(1, _synth.ListCalls);
         pane.Dispose();
     }
@@ -4870,7 +4870,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
         Assert.Equal(1.2, _settings.Current.TtsSpeed);
-        Assert.Contains("\n" + Head(SettingsTab.Voice) + "\n  ✗ TTS speed " + SettingsMenu.TtsSpeedRangeError + "; keeping 1.2.\n", Output);
+        PaneMessage.AssertOnRule(Output, "✗ TTS speed " + SettingsMenu.TtsSpeedRangeError + "; keeping 1.2.", "\n" + Head(SettingsTab.Voice) + "\n \n");
         Assert.Empty(_synth.Spoken);
         Assert.Null(_speech.Playing);
 
@@ -5264,14 +5264,14 @@ public partial class SettingsMenuTests : IDisposable
         // from 2026-09-28, under the logging switch since 2026-10-10), in three runs since 2026-10-10, then the picker's page, then the notices on the status line.
         AssertTabEnds("\n" + Head(SettingsTab.Sessions) + "\n \n" + MenuLayout.Heading("Saving", 120) + "\n▸ Session logging              on\n  Save thinking                off\n  Retention                    forever\n  \n" + MenuLayout.Heading("Titles", 120) + "\n  Naming mode                  model-written\n  Show name                    all\n  Tab title                    profile\n  \n" + MenuLayout.Heading("Private", 120) + "\n  Private at start             off\n  Private pictures             ask\n  Private deletes              ask\n  Private learning             off\n", 120);   // padded to 26 since its Search tool rows went to /tools › Core › Sessions (2026-11-21; 28 until then)
         AssertPickerEnds("\n" + Titled(GroupBreadcrumb(SettingsTab.Sessions, "Sessions › Naming mode")) + "\n \n  first-line     the session is named after its first sent line\n▸ model-written  the model writes a short title after the first turn\n", 120);
-        Assert.Contains("\n  · Retention: 30 days\n", Output);
+        PaneMessage.AssertOnRule(Output, "Retention: 30 days");
         Assert.Contains("\n▸ Retention                    30 days\n", Output);
-        Assert.Contains("\n  · Naming mode: first-line\n", Output);
+        PaneMessage.AssertOnRule(Output, "Naming mode: first-line");
         Assert.Contains("\n▸ Naming mode                  first-line\n", Output);
         AssertPickerEnds("\n" + Titled(GroupBreadcrumb(SettingsTab.Sessions, "Sessions › Show name")) + "\n \n▸ all            every session name shows on the line above the input row\n  model-written  only a model-written or typed name shows; the first line never does\n  none           no name shows above the input row\n", 120);
-        Assert.Contains("\n  · Show name: none\n", Output);
+        PaneMessage.AssertOnRule(Output, "Show name: none");
         AssertPickerEnds("\n" + Titled(GroupBreadcrumb(SettingsTab.Sessions, "Sessions › Tab title")) + "\n \n▸ profile          the tab names the profile alone: 🤖 neon\n  profile-session  the profile, then the session's name: 🤖 neon · HELLO\n  session          the session's name, the profile until it has one: 🤖 HELLO\n", 120);
-        Assert.Contains("\n  · Tab title: profile-session\n", Output);
+        PaneMessage.AssertOnRule(Output, "Tab title: profile-session");
         Assert.Contains("\n▸ Show name                    none\n", Output);
         Assert.False(SettingsMenu.IsToggle(SettingsField.SessionShowName));
         Assert.Equal(SettingsTab.Llm, (SettingsTab)1);   // Client's second since 2026-12-06 (the user's change of mind)
@@ -5373,7 +5373,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
         Assert.True(_settings.Current.EmojiPicker);
-        Assert.Contains("  · Emoji picker: on", Output);
+        PaneMessage.AssertOnRule(Output, "Emoji picker: on", whole: false);
         Assert.Equal("the draft row's ☺ opens the emoji picker", SettingsMenu.ToggleDescribe(SettingsField.EmojiPicker, true));
         Assert.Equal("no emoji button on the draft row", SettingsMenu.ToggleDescribe(SettingsField.EmojiPicker, false));
         Assert.Equal(0, _synth.ListCalls);
@@ -5492,8 +5492,8 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains("[x] 🪪  Profile", Output);   // a default since 2026-11-23
         Assert.Contains("[x] 🙋  Ask", Output);   // a default from 2026-11-07 until 2026-11-23, and again since 2026-12-13 (neon's defaults)
         Assert.DoesNotContain("📈  Performance", Output);   // retired (2026-10-14)
-        Assert.Contains("  · Tool bar: 19 of 52", Output);   // of 52 until 📥 (2026-12-08); of 51 since the KV cache (2026-12-05); 18 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 16 of 49 until 2026-11-23; 13 of 49 until 🪄, 📊 and 🙋 became defaults and 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01); "Toolbar" until later on 2026-10-12; 12 until 📱 became a default, 2026-10-17
-        Assert.Contains("  · Tool bar: 18 of 52", Output);   // of 52 until 📥 (2026-12-08); of 51 since 2026-12-05; 17 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 15 of 49 until 2026-11-23; 12 of 49 until 2026-11-07; 11 until 📱 became a default, 2026-10-17
+        PaneMessage.AssertOnRule(Output, "Tool bar: 19 of 52", whole: false);   // of 52 until 📥 (2026-12-08); of 51 since the KV cache (2026-12-05); 18 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 16 of 49 until 2026-11-23; 13 of 49 until 🪄, 📊 and 🙋 became defaults and 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01); "Toolbar" until later on 2026-10-12; 12 until 📱 became a default, 2026-10-17
+        PaneMessage.AssertOnRule(Output, "Tool bar: 18 of 52", whole: false);   // of 52 until 📥 (2026-12-08); of 51 since 2026-12-05; 17 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 15 of 49 until 2026-11-23; 12 of 49 until 2026-11-07; 11 until 📱 became a default, 2026-10-17
         pane.Dispose();
     }
 
@@ -5519,7 +5519,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains(SettingsMenu.SelectNoneButton, Output);
         Assert.Contains(SettingsMenu.DefaultsButton, Output);
         Assert.Contains(SettingsMenu.ToolbarToggleKeys, Output);
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(Output, "  · Tool bar: all"));
+        Assert.Single(PaneMessage.Drawings(Output, "Tool bar: all"));
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
@@ -5556,7 +5556,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Null(_settings.Current.ToolbarItems);
         Assert.Equal(ToolbarItems.Defaults.ToHashSet(StringComparer.Ordinal), ToolbarItems.Resolve(_settings.Current.ToolbarItems));
         Assert.Contains(SettingsMenu.DefaultsButton, Output);
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(Output, "  · Tool bar: " + System.Text.RegularExpressions.Regex.Escape(ToolbarItems.Value(null))));
+        Assert.Single(PaneMessage.Drawings(Output, "Tool bar: " + ToolbarItems.Value(null)));
         pane.Dispose();
     }
 
@@ -5588,8 +5588,8 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Contains(SettingsMenu.SelectAllButton, Output);
         Assert.Contains(PerfBarMode.LookButton(PerfBarStyle.Text), Output);
         Assert.Contains(PerfBarMode.LookButton(PerfBarStyle.Gauge), Output);   // the page again, the button on the new look
-        Assert.Contains("  · Performance bar: CPU, RAM · text", Output);
-        Assert.Contains("  · Performance bar: CPU, RAM · gauge", Output);
+        PaneMessage.AssertOnRule(Output, "Performance bar: CPU, RAM · text", whole: false);
+        PaneMessage.AssertOnRule(Output, "Performance bar: CPU, RAM · gauge", whole: false);
         Assert.DoesNotContain("◔ gauge", Output);
         Assert.DoesNotContain("t / g / l", Output);
         Assert.Contains("l look", SettingsMenu.PerfBarToggleKeys);   // the hint bar's keys and the look (2026-10-14), in the Alt form since 2026-12-23
@@ -5634,7 +5634,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(PerfBarItems.Defaults, _settings.Current.PerformanceBarItems);
         Assert.Equal("gauge", _settings.Current.PerformanceBarLook);
         Assert.Contains(SettingsMenu.DefaultsButton, Output);
-        Assert.Contains("  · Performance bar: CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX, TOKS, TTFT · gauge", Output);   // TOKS and TTFT since 2026-12-13 (neon's defaults)
+        PaneMessage.AssertOnRule(Output, "Performance bar: CPU, RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX, TOKS, TTFT · gauge", whole: false);   // TOKS and TTFT since 2026-12-13 (neon's defaults)
         pane.Dispose();
     }
 
@@ -5657,7 +5657,7 @@ public partial class SettingsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal([], _settings.Current.ToolbarItems);
-        Assert.Contains("  · Tool bar: off", Output);
+        PaneMessage.AssertOnRule(Output, "Tool bar: off", whole: false);
         pane.Dispose();
     }
 
@@ -5965,7 +5965,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(["usage", "memory"], _settings.Current.ToolbarLastItems);
         Assert.Contains(SettingsMenu.ShowBarButton(true), Output);
         Assert.Contains(SettingsMenu.ShowBarButton(false), Output);   // the page again, the button on the new state
-        Assert.Contains("  · Tool bar: off", Output);
+        PaneMessage.AssertOnRule(Output, "Tool bar: off", whole: false);
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
@@ -5978,7 +5978,7 @@ public partial class SettingsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal(["usage", "memory"], _settings.Current.ToolbarItems);
-        Assert.Contains("  · Tool bar: 2 of 52", Output);   // of 52 until 📥 (2026-12-08); of 51 since the KV cache (2026-12-05); of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29)
+        PaneMessage.AssertOnRule(Output, "Tool bar: 2 of 52", whole: false);   // of 52 until 📥 (2026-12-08); of 51 since the KV cache (2026-12-05); of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29)
         pane.Dispose();
     }
 
@@ -6003,7 +6003,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(["cpu", "ram"], _settings.Current.PerformanceBarLastItems);
         Assert.Equal("gauge", _settings.Current.PerformanceBarLook);
         Assert.Contains(SettingsMenu.ShowBarButton(false), Output);
-        Assert.Contains("  · Performance bar: " + NeonSidekick.Perf.PerfText.NoMeters, Output);
+        PaneMessage.AssertOnRule(Output, "Performance bar: " + NeonSidekick.Perf.PerfText.NoMeters, whole: false);
         string hiddenPage = Output[Output.LastIndexOf(SettingsMenu.ShowBarButton(false), StringComparison.Ordinal)..];
         Assert.Contains("[x] " + PerfBarItems.Title(PerfBarItems.Cpu), hiddenPage);
         Assert.Contains("[x] " + PerfBarItems.Title(PerfBarItems.Ram), hiddenPage);
@@ -6229,7 +6229,7 @@ public partial class SettingsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Null(_settings.Current.ToolbarItems);
-        Assert.Contains("  · Tool bar: 20 of 52", Output);   // of 52 until 📥 (2026-12-08); of 51 since the KV cache (2026-12-05); 19 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 17 of 49 until 2026-11-23; 14 of 49 until 🪄, 📊 and 🙋 became defaults and 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01)
+        PaneMessage.AssertOnRule(Output, "Tool bar: 20 of 52", whole: false);   // of 52 until 📥 (2026-12-08); of 51 since the KV cache (2026-12-05); 19 of 50 until 🐚 went (2026-12-01); of 49 until 💖 (2026-11-29); 17 of 49 until 2026-11-23; 14 of 49 until 🪄, 📊 and 🙋 became defaults and 🎭 went (2026-11-07); of 48 until 🪄 (2026-11-01)
         pane.Dispose();
     }
 
@@ -6337,7 +6337,7 @@ public partial class SettingsMenuTests : IDisposable
 
         Assert.True(_settings.Current.SttInput);
         Assert.Contains("\n" + Titled(GroupBreadcrumb(SettingsTab.Voice, "STT input")) + "\n \n  on  " + SettingsMenu.ToggleDescribe(SettingsField.SttInput, true) + "\n▸ off " + SettingsMenu.ToggleDescribe(SettingsField.SttInput, false) + "\n", Output);
-        Assert.Contains("\n" + Head(SettingsTab.Voice) + "\n  · STT input: on\n", Output);
+        PaneMessage.AssertOnRule(Output, "STT input: on", "\n" + Head(SettingsTab.Voice) + "\n \n");
         Assert.Contains("\n" + MenuLayout.Heading("Speech-to-text", 120) + "\n▸ Input                        on\n", Output);
         pane.Dispose();
     }
@@ -6372,7 +6372,7 @@ public partial class SettingsMenuTests : IDisposable
 
         Assert.False(_settings.Current.KeepMessageHistory);
         Assert.Equal("hold", _settings.Current.QueueCancelMode);   // the default since 2026-12-12, untouched
-        Assert.Contains("  · Message history: off\n", Output);
+        PaneMessage.AssertOnRule(Output, "Message history: off");
         Assert.DoesNotContain(Breadcrumb("Interface › Message history"), Output);   // no page
         Assert.DoesNotContain(Breadcrumb("Queue cancel mode"), Output);
         pane.Dispose();
@@ -6390,7 +6390,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
         Assert.False(_settings.Current.SttInterrupt);
-        Assert.Contains("  · " + ChatScreen.InterruptNeedsWakeNotice, Output);
+        PaneMessage.AssertOnRule(Output, ChatScreen.InterruptNeedsWakeNotice, whole: false);
         pane.Dispose();
     }
 
@@ -6524,7 +6524,7 @@ public partial class SettingsMenuTests : IDisposable
         Assert.False(_settings.Current.KeepMessageHistory);
         Assert.Contains(Titled(Breadcrumb(SettingsMenu.SearchCrumbLabel("keep message history"))), Output);
         Assert.Matches(@"▸ Message history +on +/settings › Client › Interface", Output);   // the value column aligned (2026-11-24)
-        Assert.Contains("  · Message history: off", Output);
+        PaneMessage.AssertOnRule(Output, "Message history: off", whole: false);
         Assert.Contains(SettingsMenu.SearchEmptyLine, Output);   // the words cleared
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
@@ -6718,7 +6718,7 @@ public partial class SettingsMenuTests : IDisposable
         // Under the pane's heading (2026-11-24, the user's pick), so the tail drops the pane.
         Assert.Contains(SettingsMenu.PaneLabel("/settings") + SectionRule.CountSeparator + "1", Output);
         Assert.Matches(@"▸ Message history +off  Default: on  Client › Interface", Output);
-        Assert.Contains("  · Message history: on", Output);
+        PaneMessage.AssertOnRule(Output, "Message history: on", whole: false);
         Assert.Contains(SettingsMenu.NothingChangedLine, Output);
         pane.Dispose();
     }

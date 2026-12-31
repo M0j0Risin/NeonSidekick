@@ -158,7 +158,7 @@ public class FolderPaneTests : IDisposable
     }
 
     [Fact]
-    public async Task ADeniedFolder_StaysClosed_WithTheNoticeOnThePathRow_ForOneDraw()
+    public async Task ADeniedFolder_StaysClosed_WithTheNoticeOnTheRule_ForOneDraw()
     {
         var (picker, screen, input) = Picker();
         using var _ = screen;
@@ -170,8 +170,9 @@ public class FolderPaneTests : IDisposable
 
         Assert.Null(await picker.PickAsync(tree, 2, CancellationToken.None));
 
-        Assert.Contains("\n" + TranscriptRenderer.ErrorGlyph + FolderText.DeniedNotice(P(C, "Windows")) + "\n" + Open(false, 0, C) + "\n" + Closed(false, 1, "Users") + "\n" + Leaf(true, 1, "Windows") + "\n", Output);
+        PaneMessage.AssertOnRule(Output, "✗ " + FolderText.DeniedNotice(P(C, "Windows")), "\n" + P(C, "Windows") + "\n" + Open(false, 0, C) + "\n" + Closed(false, 1, "Users") + "\n" + Leaf(true, 1, "Windows") + "\n");   // the path row stays under it (2026-12-30; it took that row until then)
         Assert.Contains("\n" + P(C, "Users") + "\n" + Open(false, 0, C) + "\n" + Closed(true, 1, "Users") + "\n" + Leaf(false, 1, "Windows") + "\n", Output);
+        Assert.DoesNotContain("✗", PaneMessage.LastRule(Output));
     }
 
     [WindowsFact]

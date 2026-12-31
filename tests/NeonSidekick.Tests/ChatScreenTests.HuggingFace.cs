@@ -529,6 +529,9 @@ public partial class ChatScreenTests
 
         Assert.Contains(HfText.HintTyped, output);
         Assert.Contains("sorted by model", output);
+        // Written into the search (2026-12-30, the user's ask), the word swapped where it stands, the caret after it.
+        Assert.Contains("Search: qwxen sort:trending▏", output);
+        Assert.Contains("Search: qwxen sort:downloads▏", output);
         var sorts = _http.Requests.Select(r => r.Uri.AbsoluteUri).Where(u => u.StartsWith(HfApi + "?", StringComparison.Ordinal)).ToList();
         Assert.Contains(sorts, u => u.Contains("sort=trendingScore", StringComparison.Ordinal) && u.Contains("qwxen", StringComparison.Ordinal));
         Assert.Contains(sorts, u => u.Contains("sort=createdAt", StringComparison.Ordinal));
@@ -656,6 +659,27 @@ public partial class ChatScreenTests
         Assert.DoesNotContain(_http.Requests, r => r.Uri.AbsoluteUri.Contains("HauhauCS", StringComparison.Ordinal));
     }
 
+    /// <summary>A sort step with no room for its word changes nothing and says the search is full, on the pane's top rule (2026-12-30).</summary>
+    [Fact]
+    public async Task HuggingFace_ASortStepNearTheCap_ChangesNothing_WithANotice()
+    {
+        HfFixture();
+        _console.Profile.Width = 240;
+        string text = new('q', App.HfMenu.FilterMaxLength - 5);
+        HfSteps(
+            (null, Line("/hf " + text)),
+            ("Search: " + text, Key(Keys.Alt('o'))),
+            (HfText.SearchFull(App.HfMenu.FilterMaxLength), Key(Keys.Escape)),
+            (null, Key(Keys.Escape)),
+            (null, Line("/exit")));
+
+        string output = await RunAsync();
+
+        PaneMessage.AssertOnRule(Output, HfText.SearchFull(App.HfMenu.FilterMaxLength), "\nSearch: " + text + "▏");
+        Assert.DoesNotContain("sort:", output);
+        Assert.DoesNotContain(HfSearchUrls(), u => u.Contains("sort=trendingScore", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task HuggingFace_ALongSearch_IsCut_WithANotice()
     {
@@ -767,13 +791,124 @@ public partial class ChatScreenTests
             (() => HfSearches == 3, Key(Keys.Alt('o'))),
             (() => HfSearches == 4, Key(Keys.Alt('o'))),
             (() => HfSearches == 5, Key(Keys.Alt('o'))),   // updated → repo
-            (() => RepoOrdered(_console.Output), Key(Keys.Escape)),
+            (() => RepoOrdered(_console.Output), Key(Keys.Escape)),   // the search, its sort with it (2026-12-30)
+            (() => HfSearches == 7, Key(Keys.Escape)),
             (() => true, Line("/exit")));
 
         string output = await RunAsync();
 
         Assert.True(RepoOrdered(output));
         Assert.Contains("sort=downloads", _http.Requests.Last(r => r.Uri.AbsoluteUri.StartsWith(HfApi + "?", StringComparison.Ordinal)).Uri.AbsoluteUri);
+    }
+
+    private List<string> HfSearchUrls() =>
+        [.. _http.Requests.Select(r => r.Uri.AbsoluteUri).Where(u => u.StartsWith(HfApi + "?", StringComparison.Ordinal))];
+
+    /// <summary><c>/hf sort:likes</c> (2026-12-30, the user's ask) opens in that order on its first request; Tab completes a sort, which is asked for.</summary>
+    [Fact]
+    public async Task HuggingFace_ATypedSort_OpensSorted_AndTabCompletesOne()
+    {
+        HfFixture();
+        HfStepsWhen(
+            (() => true, Line("/hf qwen sort:likes")),
+            (() => _console.Output.Contains("sorted by likes", StringComparison.Ordinal) && _console.Output.Contains(HfName(HfRepoId) + " ", StringComparison.Ordinal), Key(Keys.Escape)),
+            (() => HfSearches == 2, input => { foreach (char c in "sort:m") { input.Push(Keys.Char(c)); } }),
+            (() => _console.Output.Contains("sort:m▏", StringComparison.Ordinal), Key(Keys.Tab)),
+            (() => _console.Output.Contains("sorted by model", StringComparison.Ordinal), Key(Keys.Escape)),
+            (() => true, Key(Keys.Escape)),
+            (() => true, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Contains("sort=likes", HfSearchUrls()[0]);
+        Assert.Contains("Search: sort:model ▏", output);
+        Assert.DoesNotContain(HfSearchUrls(), u => u.Contains("search=sort", StringComparison.Ordinal));
+    }
+
+    /// <summary>Without the pane the printed rows follow the sort too, and an unknown one lists nothing (2026-12-30).</summary>
+    [Fact]
+    public async Task HuggingFace_WithoutThePane_FollowsTheSort_AndRefusesAnUnknownOne()
+    {
+        HfFixture(pane: false);
+        PushLine("/hf sort:repo");
+        PushLine("/hf sort:foo");
+        PushLine("/hf 900b");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.True(output.IndexOf("bartowski/gemma-3-12b-GGUF", StringComparison.Ordinal) is int first and >= 0 && first < output.IndexOf("  · " + HfRepoId, StringComparison.Ordinal));
+        Assert.Contains(HfText.BadSort, output);
+        Assert.Contains(HfText.NoneOfListed(2, "900b"), output);
+        Assert.Equal(2, HfSearches);
+    }
+
+    // Where a caption legend's button is on the pane drawn last: a step clicking its middle, once.
+    private Action<ScriptedInput> HfLegendClick(string title) => input =>
+    {
+        var lines = _console.Output.Split('\n');
+        int top = Array.FindLastIndex(lines, l => l.EndsWith(ScreenPane.CloseGlyph, StringComparison.Ordinal));
+        int row = Array.FindIndex(lines, top, l => l.Contains(title, StringComparison.Ordinal) && l.Contains(" · ", StringComparison.Ordinal));
+        Assert.True(top >= 0 && row > top);
+        _time.Advance(ScreenPane.ClickGrace + TimeSpan.FromMilliseconds(1));   // a click just after the rows changed is dropped
+        input.PushClick(TextCells.Width(lines[row][..lines[row].IndexOf(title, StringComparison.Ordinal)]) + 1, 100 + row - top);
+    };
+
+    /// <summary>A click on 🔒 gated asks Hugging Face for the gated repos (2026-12-30: it said none matched, having looked at one page alone).</summary>
+    [Fact]
+    public async Task HuggingFace_AClickOnGated_AsksForThem_AndListsOneThatWasntLoaded()
+    {
+        Task? past = null;
+        // Ahead of the fixture's list, which answers for every other search.
+        _http.Map(HfApi + "?filter=gguf&gated=true", HttpStatusCode.OK, "[" + HfTestData.RepoJson("google/gemma-gated-GGUF", ["gemma-Q4_K_M.gguf"], gated: "\"manual\"") + "]");
+        HfFixture();
+        _geometry = new ScreenGeometry(() => null, () => 100);
+        HfStepsWhen(
+            (() => true, Line("/hf")),
+            (() => _console.Output.Contains(HfName(HfRepoId) + " ", StringComparison.Ordinal), input =>
+            {
+                HfLegendClick("🔒 gated")(input);
+                // Past the typing pause, which the word waits out as a typed one does; the read sleeps meanwhile, so from beside it.
+                past = Task.Run(async () =>
+                {
+                    for (int i = 0; i < 4000 && !Output.Contains("gemma-gated-GGUF ", StringComparison.Ordinal); i++)
+                    {
+                        await Task.Delay(5);
+                        _time.Advance(TimeSpan.FromMilliseconds(100));
+                    }
+                });
+            }),
+            (() => _console.Output.Contains("gemma-gated-GGUF ", StringComparison.Ordinal), Key(Keys.Escape)),
+            (() => true, Key(Keys.Escape)),
+            (() => true, Line("/exit")));
+
+        string output = await RunAsync();
+
+        await past!;
+        Assert.Contains("Search: gated▏", output);
+        Assert.Contains(HfSearchUrls(), u => u.Contains("gated=true", StringComparison.Ordinal));
+        Assert.DoesNotContain("Nothing on Hugging Face matches", output);
+    }
+
+    /// <summary>Three clicks on the same button (2026-12-30, the user's pick): 🌗 all → ⛓️‍💥 uncensored → ⛓️ aligned → 🌗 all, the search following.</summary>
+    [Fact]
+    public async Task HuggingFace_TheUncensoredButton_StepsRoundItsThree()
+    {
+        HfFixture();
+        _geometry = new ScreenGeometry(() => null, () => 100);
+        int mark = 0;
+        HfStepsWhen(
+            (() => true, Line("/hf qwen")),
+            (() => _console.Output.Contains(HfName(HfRepoId) + " ", StringComparison.Ordinal), HfLegendClick(HfText.AllTitle)),
+            (() => _console.Output.Contains("Search: qwen uncensored▏", StringComparison.Ordinal), HfLegendClick(HfText.UncensoredTitle)),
+            (() => _console.Output.Contains("Search: qwen aligned▏", StringComparison.Ordinal), i => { mark = _console.Output.Length; HfLegendClick(HfText.AlignedTitle)(i); }),
+            (() => _console.Output[mark..].Contains("Search: qwen▏", StringComparison.Ordinal), Key(Keys.Escape)),
+            (() => true, Key(Keys.Escape)),
+            (() => true, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Contains(HfText.AllTitle, output[mark..]);
     }
 
     // After the last "sorted by repo" drawn, bartowski's row comes before unsloth's (the answer lists unsloth first).

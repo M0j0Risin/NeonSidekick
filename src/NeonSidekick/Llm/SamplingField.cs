@@ -13,6 +13,7 @@ public enum SamplingKey
     PresencePenalty,
     FrequencyPenalty,
     RepetitionPenalty,
+    Seed,
 }
 
 /// <summary>
@@ -20,11 +21,13 @@ public enum SamplingKey
 /// clamped, by the pane, <c>/sampling</c>, <c>NEONSIDEKICK_LLM_SAMPLING</c> and a hand-edited profile alike — and its
 /// slot on <see cref="LlmSamplingEntry"/>. The ranges are the widest the servers agree on: temperature up to 5 (llama.cpp
 /// takes more, OpenAI 2), top_p above 0 (vLLM refuses 0), top_k from -1 (vLLM's old "off"; 0 is "off" on the rest),
-/// the OpenAI penalties' ±2, a repetition penalty above 0 (1 is "none").
+/// the OpenAI penalties' ±2, a repetition penalty above 0 (1 is "none"). The seed (2026-12-30, the user's ask: a fixed one per model, blank
+/// the server's own, normally random) stops one short of 32 bits: llama.cpp reads 4294967295 as "random" and reports it on <c>/props</c>
+/// when none is set, which would otherwise show as a real <c>(server)</c> value.
 /// </summary>
 public sealed record SamplingField(SamplingKey Key, string Wire, double Min, double Max, bool MinExclusive = false, bool Integer = false)
 {
-    /// <summary>Every field in the pane's order: the user's six and <c>frequency_penalty</c>, the other OpenAI penalty.</summary>
+    /// <summary>Every field in the pane's order: the user's six, <c>frequency_penalty</c>, the other OpenAI penalty, and <c>seed</c> (2026-12-30).</summary>
     public static IReadOnlyList<SamplingField> All { get; } =
     [
         new(SamplingKey.Temperature, "temperature", 0, 5),
@@ -34,6 +37,7 @@ public sealed record SamplingField(SamplingKey Key, string Wire, double Min, dou
         new(SamplingKey.PresencePenalty, "presence_penalty", -2, 2),
         new(SamplingKey.FrequencyPenalty, "frequency_penalty", -2, 2),
         new(SamplingKey.RepetitionPenalty, "repetition_penalty", 0, 2, MinExclusive: true),
+        new(SamplingKey.Seed, "seed", 0, 4_294_967_294, Integer: true),
     ];
 
     /// <summary>llama.cpp's and LM Studio's name for <see cref="SamplingKey.RepetitionPenalty"/>: accepted as the field by name, and sent beside it.</summary>
@@ -84,6 +88,7 @@ public sealed record SamplingField(SamplingKey Key, string Wire, double Min, dou
         SamplingKey.PresencePenalty => entry.PresencePenalty,
         SamplingKey.FrequencyPenalty => entry.FrequencyPenalty,
         SamplingKey.RepetitionPenalty => entry.RepetitionPenalty,
+        SamplingKey.Seed => entry.Seed,
         _ => null,
     };
 
@@ -100,6 +105,7 @@ public sealed record SamplingField(SamplingKey Key, string Wire, double Min, dou
             case SamplingKey.PresencePenalty: entry.PresencePenalty = value; break;
             case SamplingKey.FrequencyPenalty: entry.FrequencyPenalty = value; break;
             case SamplingKey.RepetitionPenalty: entry.RepetitionPenalty = value; break;
+            case SamplingKey.Seed: entry.Seed = value is { } s ? (long)s : null; break;
         }
     }
 }

@@ -939,7 +939,8 @@ public sealed class MenuPane : INoticeSink
     private int _clearColumn;
     private int _stripRows = 1;
 
-    // The status lines' rows as drawn, or the spacer's one (2026-11-07): a status added or cleared since the last draw moves no click.
+    // The status lines' rows as drawn with the blanks round them, or the spacer's one (2026-11-07): a status added or cleared since the last draw moves
+    // no click.
     private int _statusRows = 1;
 
     // The row a click put the cursor on (2026-11-07), -1 none: a click never scrolls the list, so while the cursor stays there Show brings no heading in.
@@ -948,7 +949,7 @@ public sealed class MenuPane : INoticeSink
     private int _inputRows;
     private int _sideWidth;
 
-    // The side column's first row under the strip (MenuPage.SideAtList, 2026-12-20): the caption's rows and the blank row over the list, else 0.
+    // The side column's first row under the strip (MenuPage.SideAtList, 2026-12-20): the caption's rows and the blank row (or the status's) over the list, else 0.
     private int _sideTop;
     private int _listWidth;
     private bool _open;
@@ -2558,8 +2559,8 @@ public sealed class MenuPane : INoticeSink
     private int Height => _pane.Profile.Height > 0 ? _pane.LayoutHeight : DefaultHeight;
 
     /// <summary>
-    /// The overlay rows above the first list row, as last drawn: the title (or the tab strip's rows), the caption's rows, then the status lines
-    /// or the one spacer. Measured by <see cref="Show"/> since 2026-11-07: <c>Overflow.Ellipsis</c> still word-wraps a sentence, so a status or a
+    /// The overlay rows above the first list row, as last drawn: the title (or the tab strip's rows), the caption's rows, then the status lines (a
+    /// blank over and under them) or the one spacer. Measured by <see cref="Show"/> since 2026-11-07: <c>Overflow.Ellipsis</c> still word-wraps a sentence, so a status or a
     /// title wider than the window took a row more than a count of lines says, and every click picked the row below the one aimed at.
     /// </summary>
     private int Header => _stripRows + _captionRows + _statusRows;
@@ -2677,6 +2678,9 @@ public sealed class MenuPane : INoticeSink
     /// 2026-10-01, the user's ask: the pane jumped up and down as one tabbed through <c>/settings</c>) — under the list, so
     /// it stays under the strip and the hint row stays put. All of it within <c>Menus max height</c>
     /// (<see cref="ScreenPane.MenuContentRows"/>, the same day): a tab taller than the cap scrolls, the others fill it.
+    /// <para>The status (2026-12-30, the user's ask: it touched the tabs over it and the first heading under it): one line that fits goes on the pane's
+    /// upper rule (<see cref="ScreenPane.FitsRule"/>) and the spacer stays blank; a longer one, or several, take rows here with a blank over and under,
+    /// which go first where the room is short.</para>
     /// </summary>
     private void Show()
     {
@@ -2689,9 +2693,10 @@ public sealed class MenuPane : INoticeSink
         // rows are the drawn ones; a title alone, or a strip whose buttons are all hidden, wraps, with nothing to misclick.
         bool titled = FirstStrip(page).Count > 0;
         var topLines = Drawn(top.Select(row => titled ? new FittedMarkup(row) : (IRenderable)new Markup(row).Overflow(Overflow.Ellipsis)).ToList(), sided: false);
-        var statusLines = Drawn(_status.Select(status => (IRenderable)new Markup(StatusMarkup(status.Kind, status.Text)).Overflow(Overflow.Ellipsis)).ToList(), _sideWidth > 0);
+        var onRule = _status.Count == 1 ? _pane.FitsRule(_status[0].Kind, _status[0].Text) : null;
+        var statusLines = onRule is not null ? [] : Drawn(_status.Select(status => (IRenderable)new Markup(StatusMarkup(status.Kind, status.Text)).Overflow(Overflow.Ellipsis)).ToList(), _sideWidth > 0);
         _stripRows = topLines.Count;
-        _statusRows = _status.Count == 0 ? 1 : statusLines.Count;   // the spacer only when there's no status; one that renders nothing takes no row
+        _statusRows = Math.Max(1, statusLines.Count);   // the spacer's row, or the status's own
         _subRows = SubStripRows(page, Width).Count;
         int footer = page.Footer is null ? 0 : FooterRuleRows + page.FooterSlabRows;
         int content = _pane.MenuContentRows(Height, _inputRows);
@@ -2727,6 +2732,15 @@ public sealed class MenuPane : INoticeSink
                     + ClearEnd(at, row.Text + (ghost is { } h && h.Row == at ? h.Ghost : "")),
                 row.Dim ? Theme.DimText : Theme.Body).Overflow(Overflow.Ellipsis)).ToList(), _sideWidth > 0);
         _captionRows = captionLines.Count;
+        // The blanks round the status's own rows (2026-12-30), where the band keeps its rows and the list CaptionKeepRows of its own.
+        bool statusSpaced = statusLines.Count > 0
+            && content - Header - 2 - (footer > 0 && HasBand(page) ? footer : 0) - (_inputRows > 0 ? 1 : 0) >= Math.Min(Math.Max(1, page.Rows.Count), CaptionKeepRows);
+        if (statusSpaced)
+        {
+            statusLines = [new Text(" "), .. statusLines, new Text(" ")];
+            _statusRows = statusLines.Count;
+        }
+
         int header = Header;
         // The band gives way to the list on a short window (2026-11-24, the last-7 review's #55: a 5-row band on a 6-row pane left no list).
         int slab = page.Footer is null ? 0 : SlabRows(page, content, header);
@@ -2813,7 +2827,7 @@ public sealed class MenuPane : INoticeSink
         var lines = new List<IRenderable>(header + _shown + 1 + Math.Max(0, pad));
         lines.AddRange(topLines);
         lines.AddRange(captionLines);
-        if (_status.Count == 0)
+        if (statusLines.Count == 0)
         {
             // A space, not an empty Text: Rows adds a line break only after a child that rendered something.
             lines.Add(new Text(" "));
@@ -2893,7 +2907,7 @@ public sealed class MenuPane : INoticeSink
             // Under the title, each row is the list's part, the gap and the side's line (2026-10-02); the title row keeps
             // the window's width, so the × keeps its corner. Under SideAtList (2026-12-20) the column's lines start at the list's first row.
             int rows = lines.Count - topLines.Count;
-            _sideTop = page.SideAtList ? Math.Min(_captionRows + 1, rows) : 0;
+            _sideTop = page.SideAtList ? Math.Min(_captionRows + _statusRows, rows) : 0;
             var side = page.Side!(_cursor, _sideWidth, rows - _sideTop);
             for (int i = 0; i < rows; i++)
             {
@@ -2903,7 +2917,7 @@ public sealed class MenuPane : INoticeSink
         }
 
         // No targets under an edit (2026-11-07, the code review): the rows take no click while the input slot is open, so none lights up.
-        _pane.ShowOverlay(new Rows(lines), page.HintAt?.Invoke(_cursor) ?? page.Hint, input: _inputRows > 0, close: true, aim: _inputRows > 0 ? null : Aim(page, header));
+        _pane.ShowOverlay(new Rows(lines), page.HintAt?.Invoke(_cursor) ?? page.Hint, input: _inputRows > 0, close: true, aim: _inputRows > 0 ? null : Aim(page, header), message: onRule);
     }
 
     /// <summary>

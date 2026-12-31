@@ -288,8 +288,8 @@ public static class HelpCommands
         ]),
         new("/hf",
         [
-            new("/hf", "Open the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this GPU. Type to search, Alt+O (or a click on sorted by …) for the sort, ←/→ to move in the search, Alt+R to refresh, click a legend item to filter by it, Enter to open a repo's page (files, card). Browse only: nothing is downloaded."),
-            new("/hf <search>", "Open the pane searched: plain words, `@owner`, a quant (`Q5`), `catalog`, `installed`, a size (`27b`, `<32b`), `vision`, `tools`, `uncensored`, `drafter`, a drafter kind (`mtp`, `dflash`, `eagle3`, `dspark`), `128k+`, `open`, `gated` and `-word`. On a repo's page Enter copies `owner/repo:QUANT` for llama.cpp's `-hf` (a longer tag when the quant shares its label, none when no tag picks it alone), Alt+A drafts a question about it."),
+            new("/hf", "Open the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this GPU. Type to search, Alt+O (or a click on sorted by …) for the sort, which it writes into the search (`sort:repo`), ←/→ to move in the search, Alt+R to refresh, click a legend item to filter by it, Enter to open a repo's page (files, card). Browse only: nothing is downloaded."),
+            new("/hf <search>", "Open the pane searched: plain words, `@owner`, a quant (`Q5`), `catalog`, `installed`, a size (`27b`, `<32b`), `vision`, `tools`, `uncensored`, `aligned` (not uncensored), `drafter`, a drafter kind (`mtp`, `dflash`, `eagle3`, `dspark`), `128k+`, `open`, `gated`, `-word`, and `sort:downloads`, `trending`, `likes`, `new`, `updated`, `repo` or `model` for the order. On a repo's page Enter copies `owner/repo:QUANT` for llama.cpp's `-hf` (a longer tag when the quant shares its label, none when no tag picks it alone), Alt+A drafts a question about it."),
         ]),
         new("/homebar",
         [
@@ -523,7 +523,8 @@ public static class HelpCommands
         new("/sampling",
         [
             new("/sampling", "Edit the per-model sampling overrides on a pane (*Sampling › Your values*)."),
-            new("/sampling [thinking|nothinking] <field> <value>|clear", "Set or clear one of the connected model's values: `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `frequency_penalty` or `repetition_penalty` (`repeat_penalty` too). `thinking` sets the values used while the model thinks, `nothinking` those used while it doesn't; neither sets Both."),
+            new("/sampling [thinking|nothinking] <field> <value>|clear", "Set or clear one of the connected model's values: `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `frequency_penalty`, `repetition_penalty` (`repeat_penalty` too) or `seed` (a fixed one usually repeats a reply; 🌱 on the lower rule while one is sent). `thinking` sets the values used while the model thinks, `nothinking` those used while it doesn't; neither sets Both."),
+            new("/sampling [thinking|nothinking] <field>", "Show the value in effect for one of them and where it comes from, such as `/sampling seed`. Nothing is saved."),
             new("/sampling [thinking|nothinking] extra <json>|clear", "Set the extra request body as a JSON object, or clear it (`{}` clears it too)."),
             new("/sampling [thinking|nothinking] clear", "Clear every override of the connected model, or of that set alone."),
             new("/sampling card", "Copy the model card's values into the connected model's Thinking and No thinking sets; the notice says what they replaced."),

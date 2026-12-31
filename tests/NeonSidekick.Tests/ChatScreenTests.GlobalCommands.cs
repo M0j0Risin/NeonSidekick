@@ -29,7 +29,7 @@ public sealed partial class ChatScreenTests
 
         Assert.False(_settings.Current.GlobalCommands);
         Assert.Contains(CustomCommandText.OptionsTabTitle, output);
-        Assert.Contains("  · Global commands: off", output);
+        PaneMessage.AssertOnRule(output, "Global commands: off", whole: false);
         string after = output[output.LastIndexOf("Global commands: off", StringComparison.Ordinal)..];
         Assert.DoesNotContain("/triage  Triage it. · global", after);
         Assert.Contains("/triage  Triage it. · global", output[..output.LastIndexOf("Global commands: off", StringComparison.Ordinal)]);

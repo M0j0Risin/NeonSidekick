@@ -1,6 +1,7 @@
 using NeonSidekick.App;
 using NeonSidekick.Claude;
 using NeonSidekick.Settings;
+using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
@@ -107,7 +108,7 @@ public partial class SettingsMenuTests
         Assert.Equal(SettingsChanges.Llm, await menu.ShowAsync(CancellationToken.None));
 
         Assert.True(_settings.Current.AnthropicApi);
-        Assert.Contains("  · Anthropic API enabled: on", Output);
+        PaneMessage.AssertOnRule(Output, "Anthropic API enabled: on", whole: false);
         pane.Dispose();
     }
 
@@ -144,7 +145,7 @@ public partial class SettingsMenuTests
             Assert.Contains(SettingsMenu.ApiKeyEncryptedLabel, Output);
         }
 
-        Assert.Contains("  ✗ OpenAI API max tokens " + SettingsMenu.OpenAIApiMaxTokensRangeError + "; keeping 0.", Output);
+        PaneMessage.AssertOnRule(Output, "✗ OpenAI API max tokens " + SettingsMenu.OpenAIApiMaxTokensRangeError + "; keeping 0.", whole: false);
         Assert.Equal(8192, saved.OpenAIApiMaxTokens);
         Assert.Equal("org-1", saved.OpenAIApiOrganization);
         pane.Dispose();
@@ -177,7 +178,7 @@ public partial class SettingsMenuTests
         Assert.DoesNotContain("sk-or-secret", Output);
         Assert.Contains(Fakes.MenuLayout.Heading("Connection", 120) + "\n▸ API enabled                 off\n  API key                     (none)\n", Output);   // trimmed on the tab since 2026-12-12
         Assert.Contains("\n  API enabled                 on\n", Output);   // the first key switched it on
-        Assert.Contains("  · OpenRouter API enabled: off", Output);
+        PaneMessage.AssertOnRule(Output, "OpenRouter API enabled: off", whole: false);
         Assert.Equal(new HostedApiEntry(true, "dpapi:gemini"), HostedApis.Get(saved.HostedApis, "gemini"));
         if (OperatingSystem.IsWindows())
         {

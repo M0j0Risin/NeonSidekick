@@ -40,15 +40,27 @@ public sealed record HfQuery(
     /// <summary>The drafter kinds left out (<c>-dflash</c>): a repo with any of them goes (2026-12-12).</summary>
     public IReadOnlyList<string> ExcludedDraftKinds { get; init; } = [];
 
+    /// <summary>Only repos without the uncensored mark (2026-12-30, <c>aligned</c>): the reverse of <see cref="Uncensored"/>, never on with it.</summary>
+    public bool Aligned { get; init; }
+
+    /// <summary>The sort typed (<c>sort:repo</c>, 2026-12-30), one of <see cref="HfText.Sorts"/>' titles; null, none typed: the default.</summary>
+    public string? Sort { get; init; }
+
+    /// <summary>A <c>sort:</c> word that names no sort, as typed after the colon; null for none. The order stays the default.</summary>
+    public string? BadSort { get; init; }
+
+    /// <summary>The sort the list is in: the one typed, else the first of <see cref="HfText.Sorts"/>.</summary>
+    public (string Title, string Wire) SortInForce => HfText.SortNamed(Sort) ?? HfText.Sorts[0];
+
     /// <summary>The empty search: the top repos.</summary>
     public static readonly HfQuery Empty = new([], [], null, [], null, null, false, false, false, false, null, false);
 
     /// <summary>Anything that only the local filter applies: the list then asks for 100 repos, so it stays full.</summary>
-    public bool AppliesLocally => Excludes.Count > 0 || Quants.Count > 0 || Vision || Tools || Uncensored || Drafter || MinContext is not null || Open || Gated
+    public bool AppliesLocally => Excludes.Count > 0 || Quants.Count > 0 || Vision || Tools || Uncensored || Aligned || Drafter || MinContext is not null || Open || Gated
         || Catalog || Installed || DraftKinds.Count > 0 || ExcludedDraftKinds.Count > 0;
 
-    /// <summary>Anything beyond plain words: the reading line shows.</summary>
-    public bool HasKeywords => AppliesLocally || Owner is not null || MinParams is not null || MaxParams is not null;
+    /// <summary>Anything beyond plain words: the reading line shows. A good sort isn't one: <c>sorted by …</c> says it already.</summary>
+    public bool HasKeywords => AppliesLocally || Owner is not null || MinParams is not null || MaxParams is not null || BadSort is not null;
 }
 
 /// <summary>
@@ -143,13 +155,51 @@ public static partial class HfSearch
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(word);
-        var copies = Spans(text).Where(s => string.Equals(text.Substring(s.Start, s.Length), word, StringComparison.OrdinalIgnoreCase)).ToList();
+        bool Copy(string typed) => string.Equals(typed, word, StringComparison.OrdinalIgnoreCase);
+        return Put(text, Copy, Split(text).Any(Copy) ? null : word);
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> sorted by <paramref name="title"/> (2026-12-30, the user's ask: the sort button writes into the search): the last bare
+    /// <c>sort:</c> word, the one that counts, replaced where it stands, earlier ones taken out; with none, added at the end. Pure.
+    /// </summary>
+    public static string WithSort(string text, string title)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(title);
+        return Put(text, typed => typed.StartsWith(HfText.SortPrefix, StringComparison.OrdinalIgnoreCase), HfText.SortPrefix + title);
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> after a click on the legend's three-step button (2026-12-30): every repo → <c>uncensored</c> → <c>aligned</c> → every repo, the
+    /// word swapped where it stands, then taken out, however it was typed (<c>-uncensored</c> reads as <c>aligned</c>). Pure.
+    /// </summary>
+    public static string StepUncensored(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var query = Parse(text);
+        return Put(text, typed => typed.TrimStart('-').ToLowerInvariant() is HfText.UncensoredWord or HfText.AlignedWord,
+            query.Uncensored ? HfText.AlignedWord : query.Aligned ? null : HfText.UncensoredWord);
+    }
+
+    // The one edit behind the three above: the last word the test takes becomes `word`, the others of its kind go with their space; null takes
+    // them all out. None there: `word` at the end.
+    private static string Put(string text, Func<string, bool> same, string? word)
+    {
+        var copies = Spans(text).Where(s => same(text.Substring(s.Start, s.Length))).ToList();
         if (copies.Count == 0)
         {
-            return text + (text.Length == 0 || char.IsWhiteSpace(text[^1]) ? "" : " ") + word;
+            return word is null ? text : text + (text.Length == 0 || char.IsWhiteSpace(text[^1]) ? "" : " ") + word;
         }
 
         var sb = new StringBuilder(text);
+        if (word is not null)
+        {
+            var (at, cells) = copies[^1];
+            sb.Remove(at, cells).Insert(at, word);
+            copies.RemoveAt(copies.Count - 1);
+        }
+
         foreach (var (start, length) in Enumerable.Reverse(copies))
         {
             int end = start + length;
@@ -188,7 +238,8 @@ public static partial class HfSearch
         On(query.Drafter, "drafter");
         On(query.Vision, "vision");
         On(query.Tools, "tools");
-        On(query.Uncensored, "uncensored");
+        On(query.Uncensored, HfText.UncensoredWord);
+        On(query.Aligned, HfText.AlignedWord);
         On(query.Gated, "gated");
         return lit;
     }
@@ -214,9 +265,9 @@ public static partial class HfSearch
         var notKinds = new List<string>();
         string? owner = null;
         bool vision = false, tools = false, uncensored = false, drafter = false, open = false;
-        bool gated = false, catalog = false, installed = false;
+        bool gated = false, catalog = false, installed = false, aligned = false;
         long? min = null, max = null, context = null;
-        string? sizeWord = null, contextWord = null;
+        string? sizeWord = null, contextWord = null, sort = null, badSort = null;
         foreach (string raw in Split(text))
         {
             string word = raw;
@@ -237,6 +288,22 @@ public static partial class HfSearch
                 {
                     excludes.Add(group);
                 }
+            }
+            else if (lower is HfText.UncensoredWord or "-" + HfText.AlignedWord)
+            {
+                (uncensored, aligned) = (true, false);   // of the two, the last typed wins (2026-12-30)
+            }
+            else if (lower is HfText.AlignedWord or "-" + HfText.UncensoredWord)
+            {
+                // By the ⛓️‍💥 mark, id and tags: -uncensored dropped only ids holding that text until 2026-12-30, so an abliterated one stayed.
+                (uncensored, aligned) = (false, true);
+            }
+            else if (lower.StartsWith(HfText.SortPrefix, StringComparison.Ordinal))
+            {
+                // sort:repo (2026-12-30, the user's ask): the last one counts; an unknown one is said, never searched as a name; a bare sort: is none.
+                string named = lower[HfText.SortPrefix.Length..].Trim('"').Trim();
+                sort = HfText.SortNamed(named)?.Title;
+                badSort = sort is null && named.Length > 0 ? named : null;
             }
             else if (lower.Length > 1 && lower[0] == '-' && HfQuants.DraftKinds.Contains(lower[1..]))
             {
@@ -262,10 +329,6 @@ public static partial class HfSearch
             else if (lower == "tools")
             {
                 tools = true;
-            }
-            else if (lower is "uncensored")
-            {
-                uncensored = true;
             }
             else if (lower == "drafter")
             {
@@ -338,7 +401,7 @@ public static partial class HfSearch
         }
 
         return new HfQuery(words, excludes, owner, quants, min, max, vision, tools, uncensored, drafter, context, open, sizeWord, contextWord,
-            gated, catalog, installed) { DraftKinds = kinds, ExcludedDraftKinds = notKinds };
+            gated, catalog, installed) { DraftKinds = kinds, ExcludedDraftKinds = notKinds, Aligned = aligned, Sort = sort, BadSort = badSort };
 
         static long Count(string number, string unit) =>
             HfParse.Count(double.Parse(number, CultureInfo.InvariantCulture), unit.Equals("m", StringComparison.OrdinalIgnoreCase) ? 1e6 : 1e9);
@@ -376,6 +439,7 @@ public static partial class HfSearch
         return (!query.Vision || repo.Vision)
             && (!query.Tools || repo.Tools == true)
             && (!query.Uncensored || repo.Uncensored)
+            && (!query.Aligned || !repo.Uncensored)
             && (!query.Drafter || repo.Drafter)
             && query.DraftKinds.All(kind => repo.DraftKinds.Contains(kind))
             && !query.ExcludedDraftKinds.Any(kind => repo.DraftKinds.Contains(kind))
@@ -435,7 +499,8 @@ public static partial class HfSearch
     /// The search URL: the plain words as <c>search=</c>, the owner as <c>author=</c>, the size as <c>num_parameters</c> in plain integers (an
     /// <c>M</c> is misread on the server, checked live; no <c>fits</c> ceiling since 2026-12-07); GGUF only with <paramref name="ggufOnly"/>;
     /// 100 repos when anything applies locally, else 50. <paramref name="byKind"/> false (2026-12-13, review #6) leaves a drafter kind out of
-    /// <c>search=</c>, for <see cref="HfHub.SearchAsync"/>'s second request.
+    /// <c>search=</c>, for <see cref="HfHub.SearchAsync"/>'s second request. <c>gated</c> goes out as <c>gated=true</c> since 2026-12-30: filtered here alone it
+    /// found nothing, none of the 100 most downloaded GGUF repos being gated (checked live).
     /// </summary>
     public static Uri ServerQuery(HfQuery query, string sortWire, bool ggufOnly, bool byKind = true)
     {
@@ -463,6 +528,11 @@ public static partial class HfSearch
         if (ggufOnly)
         {
             parts.Add("filter=gguf");
+        }
+
+        if (query.Gated)
+        {
+            parts.Add("gated=true");
         }
 
         parts.Add("sort=" + sortWire);
@@ -493,12 +563,12 @@ public static partial class HfSearch
     /// <summary>
     /// The server's part of a search, to tell whether a changed search needs a new request. It carries the catalog fill's words too (2026-12-08,
     /// P8 Item #1): <c>catalog</c> and <c>installed</c> fetch repos the loaded page lacks, so turning one on while another local word already
-    /// asks for 100 repos still runs a new search.
+    /// asks for 100 repos still runs a new search. <c>gated</c>'s too (2026-12-30), sent to the server.
     /// </summary>
     public static string ServerKey(HfQuery query) =>
         string.Join('|', ServerWords(query), query.Owner ?? "", query.MinParams?.ToString(CultureInfo.InvariantCulture) ?? "",
             query.MaxParams?.ToString(CultureInfo.InvariantCulture) ?? "", query.AppliesLocally ? "100" : "50",
-            (query.Catalog ? "c" : "") + (query.Installed ? "i" : ""));
+            (query.Catalog ? "c" : "") + (query.Installed ? "i" : "") + (query.Gated ? "g" : ""));
 
     /// <summary>
     /// The caption's reading line: how the search was read, so a word taken as a keyword is never a surprise. Empty for plain words alone. Its
@@ -556,7 +626,12 @@ public static partial class HfSearch
 
         if (query.Uncensored)
         {
-            parts.Add(HfText.CapabilityTitle("uncensored"));
+            parts.Add(HfText.CapabilityTitle(HfText.UncensoredWord));
+        }
+
+        if (query.Aligned)
+        {
+            parts.Add(HfText.CapabilityTitle(HfText.AlignedWord));
         }
 
         if (query.Drafter)
@@ -580,6 +655,11 @@ public static partial class HfSearch
         if (query.Gated)
         {
             parts.Add(HfText.CapabilityTitle("gated"));
+        }
+
+        if (query.BadSort is { } badSort)
+        {
+            parts.Add(HfText.ReadingBadSort(badSort));
         }
 
         return string.Join(" · ", parts);

@@ -168,6 +168,115 @@ public sealed class HfSearchTests
         Assert.Equal([(0, 4), (5, 5), (11, 2)], HfSearch.Spans("qwen \"a b\" -x"));
     }
 
+    /// <summary><c>sort:</c> (2026-12-30, the user's ask): each sort by its title, case ignored, anywhere, the last one winning; quoted it is a plain word.</summary>
+    [Fact]
+    public void Parse_ASort_IsTheOrder_NeverAnIdWord()
+    {
+        foreach (var (title, wire) in HfText.Sorts)
+        {
+            var query = HfSearch.Parse("qwen SORT:" + title.ToUpperInvariant() + " vision");
+            Assert.Equal((title, null, (title, wire)), (query.Sort, query.BadSort, query.SortInForce));
+            Assert.Equal(["qwen"], query.Words);
+        }
+
+        Assert.Equal("likes", HfSearch.Parse("sort:repo sort:foo sort:likes").Sort);
+        Assert.Null(HfSearch.Parse("sort:repo sort:foo sort:likes").BadSort);
+        Assert.Equal(("downloads", "downloads"), HfSearch.Parse("qwen").SortInForce);
+        var quoted = HfSearch.Parse("\"sort:repo\"");
+        Assert.Null(quoted.Sort);
+        Assert.Equal(["sort:repo"], quoted.Words);
+
+        var good = HfSearch.Parse("qwen sort:repo");
+        Assert.False(good.AppliesLocally);
+        Assert.Equal("", HfSearch.Reading(good));   // "sorted by repo" says it
+    }
+
+    /// <summary>An unknown sort is said, the order the default's, never sent as a name; an unfinished <c>sort:</c> says nothing (2026-12-30).</summary>
+    [Fact]
+    public void Parse_AnUnknownSort_IsRead_AnUnfinishedOneIsNone()
+    {
+        var bad = HfSearch.Parse("sort:repo sort:Foo");
+        Assert.Equal((null, "foo", "downloads"), (bad.Sort, bad.BadSort, bad.SortInForce.Title));
+        Assert.Empty(bad.Words);
+        Assert.Equal("no sort \"foo\"", HfSearch.Reading(bad));
+        Assert.DoesNotContain("search=", HfSearch.ServerQuery(bad, "downloads", ggufOnly: true).AbsoluteUri);
+
+        var bare = HfSearch.Parse("qwen sort:");
+        Assert.Equal((null, null), (bare.Sort, bare.BadSort));
+        Assert.Equal(["qwen"], bare.Words);
+        Assert.Equal("", HfSearch.Reading(bare));
+    }
+
+    [Theory]
+    [InlineData("", "sort:repo")]
+    [InlineData("qwen", "qwen sort:repo")]
+    [InlineData("qwen ", "qwen sort:repo")]
+    [InlineData("qwen sort:likes vision", "qwen sort:repo vision")]
+    [InlineData("sort:likes qwen Sort:new vision", "qwen sort:repo vision")]
+    [InlineData("\"sort:likes\" sort:", "\"sort:likes\" sort:repo")]
+    [InlineData("sort:foo", "sort:repo")]
+    public void WithSort_ReplacesTheWordInPlace_OrAddsIt(string text, string expected) =>
+        Assert.Equal(expected, HfSearch.WithSort(text, "repo"));
+
+    /// <summary><c>aligned</c> (2026-12-30, the user's word): the repos without the mark, by id and tags; <c>-uncensored</c> the same, the last of the two winning.</summary>
+    [Fact]
+    public void Aligned_LeavesOutEveryMarkedRepo_WhateverItsName()
+    {
+        var plain = HfTestData.Repo("a/Qwen-GGUF");
+        var abliterated = HfTestData.Repo("b/Qwen-abliterated-GGUF");
+        var tagged = HfTestData.Repo("c/Qwen-GGUF", tags: ["uncensored"]);
+        foreach (string text in new[] { "aligned", "-uncensored", "ALIGNED", "uncensored aligned", "-aligned -uncensored" })
+        {
+            var query = HfSearch.Parse(text);
+            Assert.Equal((true, false, true), (query.Aligned, query.Uncensored, query.AppliesLocally));
+            Assert.Empty(query.Excludes);
+            Assert.Equal([plain], new[] { plain, abliterated, tagged }.Where(r => HfSearch.Matches(query, r)));
+            Assert.Equal("⛓️ aligned", HfSearch.Reading(query));
+            Assert.Equal(new HashSet<string> { "aligned" }, HfSearch.Lit(query));
+        }
+
+        foreach (string text in new[] { "-aligned", "aligned uncensored" })
+        {
+            var query = HfSearch.Parse(text);
+            Assert.Equal([abliterated, tagged], new[] { plain, abliterated, tagged }.Where(r => HfSearch.Matches(query, r)));
+            Assert.Equal("⛓️‍💥 uncensored", HfSearch.Reading(query));   // the word's own title, never the button's 🌗 all
+        }
+
+        Assert.Equal(["aligned"], HfSearch.Parse("\"aligned\"").Words);
+    }
+
+    [Theory]
+    [InlineData("qwen Q4", "qwen Q4 uncensored", "qwen Q4 aligned", "qwen Q4")]
+    [InlineData("", "uncensored", "aligned", "")]
+    public void StepUncensored_GoesRoundTheThree(string all, string uncensored, string aligned, string back)
+    {
+        Assert.Equal(uncensored, HfSearch.StepUncensored(all));
+        Assert.Equal(aligned, HfSearch.StepUncensored(uncensored));
+        Assert.Equal(back, HfSearch.StepUncensored(aligned));
+    }
+
+    [Theory]
+    [InlineData("qwen uncensored Q4", "qwen aligned Q4")]
+    [InlineData("qwen -uncensored Q4", "qwen Q4")]
+    [InlineData("-aligned qwen", "aligned qwen")]
+    [InlineData("uncensored qwen aligned", "qwen")]
+    [InlineData("\"uncensored\"", "\"uncensored\" uncensored")]
+    public void StepUncensored_ActsOnTheWordWhereItStands(string text, string expected) =>
+        Assert.Equal(expected, HfSearch.StepUncensored(text));
+
+    /// <summary><c>gated</c> goes to the server (2026-12-30: filtered here alone, none of the first 100 repos was gated), on both asks of a drafter kind's search.</summary>
+    [Fact]
+    public void ServerQuery_Gated_IsAsked_AndAsksAgain()
+    {
+        static string Url(string text, bool byKind = true) => HfSearch.ServerQuery(HfSearch.Parse(text), "downloads", ggufOnly: true, byKind: byKind).AbsoluteUri;
+        Assert.Contains("gated=true", Url("gated"));
+        Assert.Contains("gated=true", Url("dflash gated"));
+        Assert.Contains("gated=true", Url("dflash gated", byKind: false));
+        Assert.All(new[] { "", "qwen", "-gated", "\"gated\"" }, text => Assert.DoesNotContain("gated=true", Url(text)));
+        Assert.NotEqual(HfSearch.ServerKey(HfSearch.Parse("vision")), HfSearch.ServerKey(HfSearch.Parse("vision gated")));
+        Assert.True(HfSearch.Parse("gated").AppliesLocally);   // the loaded rows still filter at once
+    }
+
     [Fact]
     public void QuantMarked_ReadsTheBareLabel()
     {

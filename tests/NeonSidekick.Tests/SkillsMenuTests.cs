@@ -348,7 +348,7 @@ public partial class SkillsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Contains("\n  edit     open its SKILL.md in your editor\n  revert   pick an earlier version to put back\n  lock     keep the model, reflection and updates from changing it\n  disable  stop offering it; a reflection still sees it, and changes nothing\n  delete   remove the folder and everything in it\n", Output);
-        Assert.Contains("  · " + SkillRecordText.NoVersionsNotice("haiku") + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SkillRecordText.NoVersionsNotice("haiku"));
         Assert.DoesNotContain(SkillsMenu.VersionsTitle("haiku"), Output);
         Assert.Empty(_restored);
     }
@@ -383,9 +383,9 @@ public partial class SkillsMenuTests : IDisposable
         Assert.Equal(2, Assert.Single(_restored).Id);   // once: the No put nothing back
         Assert.Contains(SkillRecordText.PutBackQuestion("haiku", "v1"), Output);
         Assert.Contains(SkillRecordText.PutBackCaption(kept[1], TimeZoneInfo.Utc), Output);
-        Assert.Contains("  · " + ChatScreen.KeptNotice + "\n", Output);
+        PaneMessage.AssertOnRule(Output, ChatScreen.KeptNotice);
         Assert.Equal("↩️ Put v1 of haiku back?", SkillRecordText.PutBackQuestion("haiku", "v1"));
-        Assert.Contains("  · " + SkillRecordText.RevertedNotice("haiku", kept[1], TimeZoneInfo.Utc) + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SkillRecordText.RevertedNotice("haiku", kept[1], TimeZoneInfo.Utc));
     }
 
     /// <summary>A kept list the forget seam changes, as the records would.</summary>
@@ -1129,7 +1129,7 @@ public partial class SkillsMenuTests : IDisposable
 
         AssertPadded("\n" + Titled(Strip) + "\n" + Scopes + "\n \n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n" + ShadowedHead(1) + "\n  haiku  global   shadowed by the profile skills\n", Rule(100) + "\n" + MenuFilter.Fitted(SkillsMenu.LoadedKeys, 99) + "\n");   // cut at 100 columns since convert joined it (2026-11-28)
         Assert.DoesNotContain("\n" + Titled(SkillsText.Label + " › Project file") + "\n", Output);   // no page: Space saved at once
-        Assert.Contains("\n" + Titled(Strip) + "\n  · Project file: off\n" + Head("Sources") + "\n  Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n  \n" + Head("Project notes") + "\n▸ Project file                      off\n", Output);   // the flip on the status line, the row re-read, the cursor kept
+        PaneMessage.AssertOnRule(Output, "Project file: off", "\n" + Titled(Strip) + "\n \n" + Head("Sources") + "\n  Global skills                     on\n  " + SettingsMenu.ExternalSkillsName + "  off\n  Project skills                    on\n  \n" + Head("Project notes") + "\n▸ Project file                      off\n");   // the flip on the status line, the row re-read, the cursor kept
         Assert.False(_settings.Current.ProjectFile);
         Assert.DoesNotContain("Project    ", Output);   // no Project tab in the strip
         Assert.DoesNotContain("Roots", Output);
@@ -1292,7 +1292,7 @@ public partial class SkillsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None, midTurn: true);
 
         Assert.False(_settings.Current.ProjectFile);
-        Assert.Contains("\n  · Project file: off\n", Output);
+        PaneMessage.AssertOnRule(Output, "Project file: off");
         Assert.DoesNotContain(SettingsMenu.NotWhileReplyRunsNotice, Output);
         pane.Dispose();
     }
@@ -1328,7 +1328,7 @@ public partial class SkillsMenuTests : IDisposable
 
         HeldRows.AssertContains("\n" + Titled(SkillsMenu.ScopeTitle("haiku")) + "\n \n" + Fitted("▸ profile  " + _roots.Profile) + "\n" + Fitted("  global   " + _roots.Global) + "\n" + Rule(100) + "\n  view     read its SKILL.md and its files\n  move     send it to another profile's skills\n  copy     copy it into another profile's skills\n  rename   give it a new name (letters, digits and hyphens)\n  edit     open its SKILL.md in your editor\n  lock     keep the model, reflection and updates from changing it\n  disable  stop offering it; a reflection still sees it, and changes nothing\n  delete   remove the folder and everything in it\n", Rule(100) + "\n" + SkillsMenu.ScopeKeys + "\n", Output);   // delete always offered since 2026-09-23
         HeldRows.AssertContains("\n" + Titled(SkillsMenu.MovePrompt("haiku", SkillScope.Profile, SkillScope.Global)) + "\n \n▸ No\n  Yes\n", Rule(100) + "\n" + SettingsMenu.ConfirmKeys + "\n", Output);
-        Assert.Contains("\n" + Titled(Strip) + "\n" + Scopes + "\n  · " + SkillsMenu.MovedNotice("haiku", SkillScope.Global) + "\n" + NewRows + SkillsHead(1) + "\n▸ haiku  global   Writes haiku.\n", Output);
+        PaneMessage.AssertOnRule(Output, SkillsMenu.MovedNotice("haiku", SkillScope.Global), "\n" + Titled(Strip) + "\n" + Scopes + "\n \n" + NewRows + SkillsHead(1) + "\n▸ haiku  global   Writes haiku.\n");
         Assert.False(Exists(SkillScope.Profile, "haiku"));
         Assert.True(Exists(SkillScope.Global, "haiku"));
         Assert.Equal(flow, pane.FlowRow);
@@ -1358,7 +1358,7 @@ public partial class SkillsMenuTests : IDisposable
         string work = SkillsMenu.ProfileSkillsRoot(_dir, "work");
         HeldRows.AssertContains("\n" + Titled(SkillsMenu.MoveToTitle("haiku")) + "\n \n" + Fitted("▸ ada   " + SkillsMenu.ProfileSkillsRoot(_dir, "ada")) + "\n" + Fitted("  work  " + work) + "\n", Rule(100) + "\n" + SkillsMenu.ScopeKeys + "\n", Output);
         Assert.Contains("\n" + Titled(SkillsMenu.MoveToPrompt("haiku", "work")) + "\n \n▸ No\n  Yes\n", Output);
-        Assert.Contains("\n  · " + SkillsMenu.MovedToNotice("haiku", "work") + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SkillsMenu.MovedToNotice("haiku", "work"));
         Assert.True(File.Exists(Path.Combine(work, "haiku", SkillCatalog.FileName)));
         Assert.False(Exists(SkillScope.Profile, "haiku"));
         Assert.DoesNotContain("default ", Output);   // the loaded profile is not listed
@@ -1376,7 +1376,7 @@ public partial class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n  · " + SkillsMenu.NoOtherProfileNotice + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SkillsMenu.NoOtherProfileNotice);
         Assert.DoesNotContain(SkillsMenu.MoveToTitle("haiku"), Output);
 
         string work = SkillsMenu.ProfileSkillsRoot(_dir, "work");
@@ -1384,7 +1384,7 @@ public partial class SkillsMenuTests : IDisposable
         Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter);   // move, work: taken
         Push(Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
-        Assert.Contains("\n  ✗ " + SkillsMenu.ProfileExistsError("haiku", "haiku", "work") + "\n", Output);
+        PaneMessage.AssertOnRule(Output, "✗ " + SkillsMenu.ProfileExistsError("haiku", "haiku", "work"));
         Assert.DoesNotContain(SkillsMenu.MoveToPrompt("haiku", "work"), Output);
 
         Directory.Delete(Path.Combine(work, "haiku"));
@@ -1392,7 +1392,7 @@ public partial class SkillsMenuTests : IDisposable
         Push(Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         Assert.Contains(SkillsMenu.MoveToPrompt("haiku", "work"), Output);
-        Assert.Contains("\n  · " + SkillsMenu.KeptNotice + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SkillsMenu.KeptNotice);
         Assert.True(Exists(SkillScope.Profile, "haiku"));
         Assert.False(Directory.Exists(Path.Combine(work, "haiku")));
         pane.Dispose();
@@ -1412,7 +1412,7 @@ public partial class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n  · " + SkillRecordText.LockedNotice("haiku") + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SkillRecordText.LockedNotice("haiku"));
         Assert.DoesNotContain(SkillsMenu.MoveToTitle("haiku"), Output);
         Assert.True(Exists(SkillScope.Profile, "haiku"));
 
@@ -1446,7 +1446,7 @@ public partial class SkillsMenuTests : IDisposable
         string work = SkillsMenu.ProfileSkillsRoot(_dir, "work");
         HeldRows.AssertContains("\n" + Titled(SkillsMenu.CopyToTitle("haiku")) + "\n \n" + Fitted("▸ work  " + work) + "\n", Rule(100) + "\n" + SkillsMenu.ScopeKeys + "\n", Output);
         Assert.Contains("\n" + Titled(SkillsMenu.CopyToPrompt("haiku", "work")) + "\n \n▸ No\n  Yes\n", Output);
-        Assert.Contains("\n  · " + SkillsMenu.CopiedToNotice("haiku", "work") + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SkillsMenu.CopiedToNotice("haiku", "work"));
         Assert.True(File.Exists(Path.Combine(work, "haiku", SkillCatalog.FileName)));
         Assert.True(SkillLock.IsLocked(Path.Combine(work, "haiku")));
         Assert.True(Exists(SkillScope.Profile, "haiku"));
@@ -1462,7 +1462,7 @@ public partial class SkillsMenuTests : IDisposable
         Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter);   // copy: no other profile yet
         Push(Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
-        Assert.Contains("\n  · " + SkillsMenu.NoOtherProfileForCopyNotice + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SkillsMenu.NoOtherProfileForCopyNotice);
         Assert.DoesNotContain(SkillsMenu.CopyToTitle("haiku"), Output);
 
         string work = SkillsMenu.ProfileSkillsRoot(_dir, "work");
@@ -1470,7 +1470,7 @@ public partial class SkillsMenuTests : IDisposable
         Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter);   // copy, work: the folder's there
         Push(Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
-        Assert.Contains("\n  ✗ " + SkillsMenu.CopyExistsError("haiku", "haiku", "work") + "\n", Output);
+        PaneMessage.AssertOnRule(Output, "✗ " + SkillsMenu.CopyExistsError("haiku", "haiku", "work"));
         Assert.DoesNotContain(SkillsMenu.CopyToPrompt("haiku", "work"), Output);
 
         Directory.Delete(Path.Combine(work, "haiku"));
@@ -1479,7 +1479,7 @@ public partial class SkillsMenuTests : IDisposable
         Push(Keys.Enter, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Enter, Keys.Enter);   // copy, work: a skill named haiku there
         Push(Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
-        Assert.Contains("\n  ✗ " + SkillsMenu.CopyExistsError("haiku", "haiku", "work", byName: true) + "\n", Output);
+        PaneMessage.AssertOnRule(Output, "✗ " + SkillsMenu.CopyExistsError("haiku", "haiku", "work", byName: true));
         Assert.DoesNotContain(SkillsMenu.CopyToPrompt("haiku", "work"), Output);
 
         Directory.Delete(Path.Combine(work, "verse"), recursive: true);
@@ -1487,7 +1487,7 @@ public partial class SkillsMenuTests : IDisposable
         Push(Keys.Escape);
         await menu.ShowAsync(CancellationToken.None);
         Assert.Contains(SkillsMenu.CopyToPrompt("haiku", "work"), Output);
-        Assert.Contains("\n  · " + SkillsMenu.KeptNotice + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SkillsMenu.KeptNotice);
         Assert.False(Directory.Exists(Path.Combine(work, "haiku")));
         Assert.True(Exists(SkillScope.Profile, "haiku"));
         pane.Dispose();
@@ -1505,7 +1505,7 @@ public partial class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Equal(2, Output.Split("\n  · " + SkillsMenu.KeptNotice + "\n" + NewRows + SkillsHead(1) + "\n▸ haiku  global   Writes haiku.\n").Length - 1);
+        Assert.Equal(2, PaneMessage.Drawings(Output, SkillsMenu.KeptNotice).Count(d => d.Contains("\n \n" + NewRows + SkillsHead(1) + "\n▸ haiku  global   Writes haiku.\n", StringComparison.Ordinal)));
         Assert.True(Exists(SkillScope.Global, "haiku"));
         Assert.False(Exists(SkillScope.Profile, "haiku"));
         pane.Dispose();
@@ -1524,9 +1524,9 @@ public partial class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n  · " + SettingsMenu.UnchangedNotice + "\n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n", Output);
-        Assert.Contains("\n  ✗ " + SkillsMenu.ExistsError("haiku", "haiku", SkillScope.Global) + "\n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n", Output);
-        Assert.Contains("\n  ✗ " + SkillsMenu.ExistsError("haiku", "haiku", SkillScope.Profile) + "\n" + NewRows + SkillsHead(1) + "\n  haiku  profile  Writes haiku.\n" + ShadowedHead(1) + "\n▸ haiku  global   shadowed by the profile skills\n", Output);
+        PaneMessage.AssertOnRule(Output, SettingsMenu.UnchangedNotice, "\n \n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n");
+        PaneMessage.AssertOnRule(Output, "✗ " + SkillsMenu.ExistsError("haiku", "haiku", SkillScope.Global), "\n \n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n");
+        PaneMessage.AssertOnRule(Output, "✗ " + SkillsMenu.ExistsError("haiku", "haiku", SkillScope.Profile), "\n \n" + NewRows + SkillsHead(1) + "\n  haiku  profile  Writes haiku.\n" + ShadowedHead(1) + "\n▸ haiku  global   shadowed by the profile skills\n");
         Assert.DoesNotContain("Move skill", Output);
         Assert.True(Exists(SkillScope.Profile, "haiku") && Exists(SkillScope.Global, "haiku"));
         pane.Dispose();
@@ -1542,7 +1542,7 @@ public partial class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n  · " + SkillsMenu.ExternalReadOnlyNotice + "\n" + NewRows + SkillsHead(1) + "\n▸ pdf   external Extracts PDF text.\n", Output);
+        PaneMessage.AssertOnRule(Output, SkillsMenu.ExternalReadOnlyNotice, "\n \n" + NewRows + SkillsHead(1) + "\n▸ pdf   external Extracts PDF text.\n");
         Assert.DoesNotContain(SkillsMenu.ScopeTitle("pdf"), Output);
         Assert.True(Exists(SkillScope.External, "pdf"));
         pane.Dispose();
@@ -1567,8 +1567,8 @@ public partial class SkillsMenuTests : IDisposable
 
         Assert.Contains("\n" + Titled(SkillsMenu.ScopeTitle("haiku")) + "\n \n" + Fitted("  profile  " + _roots.Profile) + "\n" + Fitted("▸ global   " + _roots.Global) + "\n" + Rule(100) + "\n  view     read its SKILL.md and its files\n  rename   give it a new name (letters, digits and hyphens)\n  edit     open its SKILL.md in your editor\n  lock     keep the model, reflection and updates from changing it\n  disable  stop offering it; a reflection still sees it, and changes nothing\n  delete   remove the folder and everything in it\n", Output);
         Assert.Contains("\n" + Titled(SkillsMenu.DeletePrompt("haiku", SkillScope.Global)) + "\n \n▸ No\n  Yes\n", Output);
-        Assert.Contains("\n  · " + SkillsMenu.KeptNotice + "\n" + NewRows + SkillsHead(1) + "\n▸ haiku  global   Writes haiku.\n", Output);
-        Assert.Contains("\n" + Titled(Strip) + "\n  · " + SkillsMenu.DeletedNotice("haiku", SkillScope.Global) + "\n" + Fitted("▸ " + SkillsText.NewSkillRow) + "\n" + Fitted("  " + SkillsText.NoneNewLine) + "\n", Output);   // new skill… over the pane's none line (2026-11-30)
+        PaneMessage.AssertOnRule(Output, SkillsMenu.KeptNotice, "\n \n" + NewRows + SkillsHead(1) + "\n▸ haiku  global   Writes haiku.\n");
+        PaneMessage.AssertOnRule(Output, SkillsMenu.DeletedNotice("haiku", SkillScope.Global), "\n" + Titled(Strip) + "\n \n" + Fitted("▸ " + SkillsText.NewSkillRow) + "\n" + Fitted("  " + SkillsText.NoneNewLine) + "\n");   // new skill… over the pane's none line (2026-11-30)
         Assert.False(Directory.Exists(Path.Combine(_roots.Global, "haiku")));
         pane.Dispose();
     }
@@ -1655,7 +1655,7 @@ public partial class SkillsMenuTests : IDisposable
 
         Assert.True(SkillLock.IsLocked(folder));
         Assert.True(File.Exists(Path.Combine(folder, SkillCatalog.FileName)));
-        Assert.Contains("  · " + SkillRecordText.LockSetNotice("haiku", true) + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SkillRecordText.LockSetNotice("haiku", true));
         Assert.Contains("lock     keep the model, reflection and updates from changing it", Output);
         Assert.Contains("unlock   let it be changed again", Output);
         Assert.Contains(SkillRecordText.LockedNotice("haiku"), Output);
@@ -1683,10 +1683,10 @@ public partial class SkillsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.False(SkillDisable.IsDisabled(folder));
-        Assert.Contains("  · " + SkillRecordText.DisableSetNotice("haiku", true) + "\n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n", Output);   // still listed
+        PaneMessage.AssertOnRule(Output, SkillRecordText.DisableSetNotice("haiku", true), " \n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n");   // still listed
         Assert.Contains(SkillRecordText.DisabledFooter, Output);
         Assert.Contains("\n▸ enable   offer it to the model again\n", Output);
-        Assert.Contains("  · " + SkillRecordText.DisableSetNotice("haiku", false) + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SkillRecordText.DisableSetNotice("haiku", false));
         Assert.True(File.Exists(Path.Combine(folder, SkillCatalog.FileName)));
     }
 
@@ -1709,7 +1709,7 @@ public partial class SkillsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         HeldRows.AssertContains("\n▸ rename   give it a new name (letters, digits and hyphens)\n  edit     open its SKILL.md in your editor\n  lock     keep the model, reflection and updates from changing it\n  disable  stop offering it; a reflection still sees it, and changes nothing\n  delete   remove the folder and everything in it\n", "› \n" + Rule(100) + "\n" + SettingsMenu.EditKeys, Output);
-        Assert.Contains("\n" + Titled(Strip) + "\n" + Scopes + "\n  · " + SkillsMenu.RenamedNotice("haiku", "my-haiku") + "\n" + NewRows + SkillsHead(1) + "\n▸ my-haiku  profile  Writes haiku.\n", Output);
+        PaneMessage.AssertOnRule(Output, SkillsMenu.RenamedNotice("haiku", "my-haiku"), "\n" + Titled(Strip) + "\n" + Scopes + "\n \n" + NewRows + SkillsHead(1) + "\n▸ my-haiku  profile  Writes haiku.\n");
         Assert.False(Directory.Exists(Path.Combine(_roots.Profile, "haiku")));
         Assert.True(Exists(SkillScope.Profile, "my-haiku"));
         Assert.Equal("---\nname: my-haiku\ndescription: Writes haiku.\nlicense: MIT\n---\n\nbody\n", File.ReadAllText(Path.Combine(_roots.Profile, "my-haiku", SkillCatalog.FileName)));
@@ -1741,9 +1741,9 @@ public partial class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n  ✗ " + SkillsMenu.RenameExistsError("haiku", "pdf", SkillScope.Global) + "\n" + NewRows + SkillsHead(2) + "\n▸ haiku  profile  Writes haiku.\n", Output);
-        Assert.Contains("\n  · " + SettingsMenu.UnchangedNotice + "\n" + NewRows + SkillsHead(2) + "\n▸ haiku  profile  Writes haiku.\n", Output);
-        Assert.Contains("\n  ✗ " + SkillsMenu.RenameEmptyError + "\n" + NewRows + SkillsHead(2) + "\n▸ haiku  profile  Writes haiku.\n", Output);
+        PaneMessage.AssertOnRule(Output, "✗ " + SkillsMenu.RenameExistsError("haiku", "pdf", SkillScope.Global), "\n \n" + NewRows + SkillsHead(2) + "\n▸ haiku  profile  Writes haiku.\n");
+        PaneMessage.AssertOnRule(Output, SettingsMenu.UnchangedNotice, "\n \n" + NewRows + SkillsHead(2) + "\n▸ haiku  profile  Writes haiku.\n");
+        PaneMessage.AssertOnRule(Output, "✗ " + SkillsMenu.RenameEmptyError, "\n \n" + NewRows + SkillsHead(2) + "\n▸ haiku  profile  Writes haiku.\n");
         Assert.DoesNotContain("(renamed:", Output);
         Assert.True(Exists(SkillScope.Profile, "haiku"));
         Assert.True(Exists(SkillScope.Global, "pdf"));
@@ -1764,7 +1764,7 @@ public partial class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("\n  ✗ " + SkillsMenu.MissingError("haiku") + "\n" + Fitted("▸ " + SkillsText.NewSkillRow) + "\n" + Fitted("  " + SkillsText.NoneNewLine) + "\n", Output);
+        PaneMessage.AssertOnRule(Output, "✗ " + SkillsMenu.MissingError("haiku"), "\n \n" + Fitted("▸ " + SkillsText.NewSkillRow) + "\n" + Fitted("  " + SkillsText.NoneNewLine) + "\n");
         pane.Dispose();
     }
 
@@ -1777,7 +1777,7 @@ public partial class SkillsMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None, midTurn: true);
 
-        Assert.Contains("\n  · " + SettingsMenu.NotWhileReplyRunsNotice + "\n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n", Output);
+        PaneMessage.AssertOnRule(Output, SettingsMenu.NotWhileReplyRunsNotice, "\n \n" + NewRows + SkillsHead(1) + "\n▸ haiku  profile  Writes haiku.\n");
         Assert.DoesNotContain(SkillsMenu.ScopeTitle("haiku"), Output);
         pane.Dispose();
     }
@@ -1856,10 +1856,10 @@ public partial class SkillsMenuTests : IDisposable
         Assert.False(_settings.Current.ReflectionIncludesSessions);
         AssertPadded("\n" + Titled(Strip) + "\n \n" + OptionsRows, Rule(100) + "\n" + SettingsMenu.TabKeys + "\n");   // each tab's caption under the strip names where the moved rows went (2026-11-30)
         AssertPadded("\n" + Titled(Strip) + "\n \n" + ReflectionRows, Rule(100) + "\n" + SettingsMenu.TabKeys + "\n");   // the flip's notice dropped by the tab switch (2026-09-20)
-        Assert.DoesNotContain("\n  · Global skills: off\n" + ReflectionRows, Output);
+        Assert.DoesNotContain(PaneMessage.Drawings(Output, "Global skills: off"), d => d.Contains(ReflectionRows, StringComparison.Ordinal));
         Assert.Contains("\n" + Titled(SkillsText.Label + " › Reflection › Include sessions") + "\n", Output);
-        Assert.Contains("\n" + Titled(Strip) + "\n  · Include sessions: off\n", Output);
-        Assert.Contains("\n" + Titled(Strip) + "\n  · Global skills: off\n" + Head("Sources") + "\n▸ Global skills                     off\n", Output);
+        PaneMessage.AssertOnRule(Output, "Include sessions: off", "\n" + Titled(Strip) + "\n \n");
+        PaneMessage.AssertOnRule(Output, "Global skills: off", "\n" + Titled(Strip) + "\n \n" + Head("Sources") + "\n▸ Global skills                     off\n");
         Assert.False(pane.OverlayOpen);
         pane.Dispose();
     }
@@ -1879,7 +1879,7 @@ public partial class SkillsMenuTests : IDisposable
         Assert.Equal("unprotected", _settings.Current.SkillCompactMode);
         Assert.Contains("\n" + Titled(SkillsText.Label + " › Skill compact mode") + "\n", Output);
         Assert.DoesNotContain(SettingsMenu.Title + " › Skill compact mode", Output);
-        Assert.Contains("  · Skill compact mode: unprotected\n", Output);
+        PaneMessage.AssertOnRule(Output, "Skill compact mode: unprotected");
         Assert.Equal(SettingsMenu.Title, settings.Root);   // restored for /settings
         pane.Dispose();
     }
@@ -1897,7 +1897,7 @@ public partial class SkillsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None, midTurn: true);
 
         Assert.False(_settings.Current.ProjectFile);
-        Assert.Contains("  · " + SettingsMenu.NotWhileReplyRunsNotice + "\n", Output);
+        PaneMessage.AssertOnRule(Output, SettingsMenu.NotWhileReplyRunsNotice);
         Assert.DoesNotContain(SkillsMenu.ScopeTitle("haiku"), Output);
         Assert.Contains("\n" + Titled(SkillsText.Label + " › Project file") + "\n", Output);
         pane.Dispose();
@@ -1945,7 +1945,7 @@ public partial class SkillsMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.False(_settings.Current.GlobalSkills);
-        Assert.Contains("\n  · Global skills: off\n", Output);
+        PaneMessage.AssertOnRule(Output, "Global skills: off");
         string after = Output[Output.LastIndexOf("Global skills: off", StringComparison.Ordinal)..];
         Assert.Contains("\n" + Markup.Remove(InfoPane.SubStripRows(SkillsText.Label, ["Profile"], 0, 100)[0]) + "\n", after);
         Assert.DoesNotContain("Reads PDFs.", after);
@@ -2240,7 +2240,7 @@ public partial class SkillsMenuTests : IDisposable
         Assert.True(Exists(SkillScope.Profile, "haiku"));
         Assert.Contains(Titled(ConvertText.CloneSkillQuestion("haiku", "/haiku")), Output);
         Assert.Contains(ConvertText.FrontmatterKeysNote(["license"]), Output);
-        Assert.Contains("\n  · " + ConvertText.SkillClonedNotice("haiku", "/haiku") + "\n", Output);
+        PaneMessage.AssertOnRule(Output, ConvertText.SkillClonedNotice("haiku", "/haiku"));
         Assert.Equal(1, _commandsChanged);
         pane.Dispose();
     }

@@ -142,7 +142,7 @@ public partial class SettingsMenuTests
         Assert.Equal(["ram", "gpu", "vram", "ctx", "toks", "ttft"], _settings.Current.PerformanceBarItems);   // TOKS and TTFT since 2026-12-13 (neon's defaults)
         Assert.Equal("gauge", _settings.Current.PerformanceBarLook);
         Assert.Contains(SettingsMenu.PerfBarToggleKeys, Output);
-        Assert.Contains("  · Performance bar: RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX, TOKS, TTFT · gauge", Output);   // the look set before the page opened; GMEM on a Mac (2026-10-17, the Mac pass)
+        PaneMessage.AssertOnRule(Output, "Performance bar: RAM, GPU, " + Perf.PerfText.VramLabel + ", CTX, TOKS, TTFT · gauge", whole: false);   // the look set before the page opened; GMEM on a Mac (2026-10-17, the Mac pass)
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
@@ -189,7 +189,7 @@ public partial class SettingsMenuTests
         Assert.Contains(SettingsMenu.BarOrderKeys, Output);
         Assert.Contains(SettingsMenu.DefaultsButton, Output);
         Assert.Contains("Home bar         " + PaneBars.OffMark + PaneBars.Describe(PaneBars.Home), Output);
-        Assert.Contains("  · Toolbar order: Hints bar, Tool bar, Performance bar, Status bar, Home bar", Output);   // "Toolbar" until later on 2026-10-12
+        PaneMessage.AssertOnRule(Output, "Toolbar order: Hints bar, Tool bar, Performance bar, Status bar, Home bar", whole: false);   // "Toolbar" until later on 2026-10-12
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
@@ -203,7 +203,7 @@ public partial class SettingsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Null(_settings.Current.BarOrder);
-        Assert.Contains("  · Toolbar order: " + PaneBars.DefaultValue, Output);
+        PaneMessage.AssertOnRule(Output, "Toolbar order: " + PaneBars.DefaultValue, whole: false);
         pane.Dispose();
     }
 
@@ -317,7 +317,7 @@ public partial class SettingsMenuTests
         Assert.Contains(SettingsMenu.PinnedRightHeading, Output);
         Assert.Contains(SettingsMenu.StatusBarToggleKeys, Output);
         Assert.Contains(GroupBreadcrumb(SettingsTab.Layout, "Status bar") + " ", Output);
-        Assert.Contains("  · Status bar: Reading | Usage, KV cache, Model", Output);
+        PaneMessage.AssertOnRule(Output, "Status bar: Reading | Usage, KV cache, Model", whole: false);
         pane.Dispose();
 
         // Shift+→ pins the cursor's section right, at the right group's start; Shift+← back to the left group's end (2026-10-13).
@@ -333,7 +333,7 @@ public partial class SettingsMenuTests
 
         Assert.Equal(["reading", "usage", "kv", "model", "cwd"], _settings.Current.StatusBarRight);   // Usage there by default since 2026-12-13 (neon's defaults)
         Assert.Equal(["spinner", "status", "reading", "usage", "kv", "model", "cwd"], _settings.Current.StatusBarOrder);
-        Assert.Contains("  · Status bar: | Reading, Usage, KV cache, Model", Output);   // Status unchecked, the spinner at home: the left names none
+        PaneMessage.AssertOnRule(Output, "Status bar: | Reading, Usage, KV cache, Model", whole: false);   // Status unchecked, the spinner at home: the left names none
         pane.Dispose();
 
         (menu, pane) = PaneMenu();
@@ -363,7 +363,7 @@ public partial class SettingsMenuTests
         Assert.Null(_settings.Current.StatusBarItems);
         Assert.Null(_settings.Current.StatusBarOrder);
         Assert.Null(_settings.Current.StatusBarRight);   // the sides back too
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(Output, "  · Status bar: " + StatusBarItems.DefaultValue));
+        Assert.Single(PaneMessage.Drawings(Output, "Status bar: " + StatusBarItems.DefaultValue, whole: false));
         pane.Dispose();
     }
 
@@ -478,7 +478,7 @@ public partial class SettingsMenuTests
         Assert.Contains(SettingsMenu.PinnedLeftHeading, Output);
         Assert.Contains(SettingsMenu.PinnedCenterHeading, Output);
         Assert.Contains(SettingsMenu.PinnedRightHeading, Output);
-        Assert.Contains("  · Performance bar: CPU, GPU, " + Perf.PerfText.VramLabel + ", CTX, TOKS, TTFT, RAM · ", Output);   // TOKS and TTFT since 2026-12-13 (neon's defaults)
+        PaneMessage.AssertOnRule(Output, "Performance bar: CPU, GPU, " + Perf.PerfText.VramLabel + ", CTX, TOKS, TTFT, RAM · ", whole: false);   // TOKS and TTFT since 2026-12-13 (neon's defaults)
         pane.Dispose();
 
         (menu, pane) = PaneMenu();

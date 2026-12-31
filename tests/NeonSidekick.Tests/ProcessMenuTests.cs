@@ -209,7 +209,7 @@ public sealed class ProcessMenuTests : IDisposable
         Assert.Equal([second, first], _opened);
         Assert.Contains(ProcessMenu.Title, MenuLayout.Rows(_console.Output));
         Assert.Contains("2 processes (2 running)", MenuLayout.Rows(_console.Output));
-        Assert.Contains("  · " + ProcessWindowText.OpenedNotice(second.Id), MenuLayout.Rows(_console.Output));   // on the status line
+        PaneMessage.AssertOnRule(MenuLayout.Rows(_console.Output), ProcessWindowText.OpenedNotice(second.Id), whole: false);   // on the status line
         Assert.False(pane.OverlayOpen);
         Assert.False(first.HasExited || second.HasExited);
         pane.Dispose();
@@ -253,8 +253,8 @@ public sealed class ProcessMenuTests : IDisposable
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Contains(ProcessMenu.KillPrompt(running), MenuLayout.Rows(_console.Output));
-        Assert.Contains("  · " + ProcessMenu.KeptNotice, MenuLayout.Rows(_console.Output));
-        Assert.Contains("  · " + ProcessMenu.StoppingNotice(running.Id), MenuLayout.Rows(_console.Output));
+        PaneMessage.AssertOnRule(MenuLayout.Rows(_console.Output), ProcessMenu.KeptNotice, whole: false);
+        PaneMessage.AssertOnRule(MenuLayout.Rows(_console.Output), ProcessMenu.StoppingNotice(running.Id), whole: false);
         await running.Exited.WaitAsync(TimeSpan.FromSeconds(60));
         Assert.True(running.StoppedByUser);
         Assert.Empty(_opened);
@@ -273,7 +273,7 @@ public sealed class ProcessMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains("  · " + ProcessMenu.EndedNotice(done), MenuLayout.Rows(_console.Output));
+        PaneMessage.AssertOnRule(MenuLayout.Rows(_console.Output), ProcessMenu.EndedNotice(done), whole: false);
         Assert.DoesNotContain(ProcessMenu.KillPrompt(done), MenuLayout.Rows(_console.Output));
         Assert.False(done.StoppedByUser);
         pane.Dispose();

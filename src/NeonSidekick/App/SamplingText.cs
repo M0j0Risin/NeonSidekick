@@ -32,6 +32,12 @@ public static class SamplingText
     /// </summary>
     public static string KeyName(string key) => key == LlmSampling.AnyModel ? "the " + AnyModelTabTitle + " tab" : key;
 
+    /// <summary>The mark of a fixed seed on the lower rule (2026-12-30, the user's idea). Pinned.</summary>
+    public const string SeedGlyph = "🌱";
+
+    /// <summary>The lower rule's item while a fixed seed is sent: <c>🌱 313</c>. Pinned.</summary>
+    public static string SeedRule(long seed) => SeedGlyph + " " + seed.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>A field no layer sets: the server's own default stands. Pinned.</summary>
     public const string ServerDefault = "(server default)";
 
@@ -478,7 +484,7 @@ public static class SamplingText
 
     /// <summary>
     /// The extra body row's value: every layer that adds a key to what is sent, each with where it comes from, the row's own whole and first
-    /// (2026-12-26, the last-10 review's #65: it stopped at the first layer with a body, though they merge, so a sent <c>seed</c> could stand nowhere).
+    /// (2026-12-26, the last-10 review's #65: it stopped at the first layer with a body, though they merge, so a sent <c>mirostat</c> could stand nowhere).
     /// In <see cref="LlmSampling.Resolve(AppSettingsData, string?, bool, SamplingMode, bool)"/>'s order, the winner of a key showing it: the mode's set
     /// (<see cref="FromSet"/>, on Both the mode in force's), Both (<see cref="FromBoth"/>), then <c>*</c>'s set and Both together
     /// (<see cref="FromAny"/>). <see cref="NoExtra"/> for none.
@@ -557,6 +563,13 @@ public static class SamplingText
     public static string ClearedNotice(string key, string name, string? now) =>
         $"{NoticeGlyphs.Llm}Sampling for {KeyName(key)}: {name} " + (now is null ? "cleared" : now is ServerDefault or NoExtra ? "back to the server's default" : "cleared, now " + now);
 
+    /// <summary>
+    /// What <c>/sampling seed</c>, a field alone, answers (2026-12-30): the value in effect with where it comes from,
+    /// <c>Sampling for qwen3-8b: seed 42 (from Any model)</c>, or <c>seed (server default)</c>; null, the model is off. Pinned.
+    /// </summary>
+    public static string ShownNotice(string key, string name, string? now) =>
+        $"{NoticeGlyphs.Llm}Sampling for {KeyName(key)}: " + (now is null ? $"off, so {name} is the server's default" : $"{name} {now}");
+
     /// <summary>The status line after a whole tab is cleared. Pinned.</summary>
     public static string ClearedAllNotice(string key) => $"{NoticeGlyphs.Llm}Sampling for {KeyName(key)}: every override cleared";
 
@@ -578,9 +591,9 @@ public static class SamplingText
 
     /// <summary>What <c>/sampling</c> answers to arguments it cannot read. Pinned.</summary>
     public static readonly string UsageError =
-        "/sampling takes nothing (the pane), [thinking|nothinking] <field> <value>|clear, [thinking|nothinking] extra <json>|clear, "
+        "/sampling takes nothing (the pane), [thinking|nothinking] <field> [<value>|clear], [thinking|nothinking] extra <json>|clear, "
         + "[thinking|nothinking] clear, card, off or on; <field> is one of "
-        + string.Join(", ", SamplingField.All.Select(f => f.Wire)) + ".";   // the mode words and card since 2026-12-07
+        + string.Join(", ", SamplingField.All.Select(f => f.Wire)) + ".";   // the mode words and card since 2026-12-07; a field alone shows its value since 2026-12-30
 
     /// <summary>The word that clears a field, or the whole entry alone. Pinned.</summary>
     public const string ClearWord = "clear";

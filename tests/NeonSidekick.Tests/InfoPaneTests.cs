@@ -1691,12 +1691,11 @@ public class InfoPaneTests : IDisposable
         int mark = Output.Length;
         await info.ShowAsync("/usage", [tab, new InfoTab("Other", () => new Text("  x"))], 0, CancellationToken.None);
 
-        string warning = Markup.Remove(TranscriptRenderer.WarningMarkup("connecting chrome…"));
-        Assert.Contains(warning, drawnDuring![mark..], StringComparison.Ordinal);   // drawn while the handler still ran
+        const string warning = "! connecting chrome…";   // on the pane's top rule since 2026-12-30, the row under the strip blank
+        PaneMessage.AssertOnRule(drawnDuring![mark..], warning, "\n \n  head\n");   // drawn while the handler still ran
         Assert.Equal("connecting chrome…", afterSpace);
         Assert.Null(info.StatusLine);   // the ↓ after it cleared it
-        string last = Output[Output.LastIndexOf(InfoPane.StopPointer + "row2", StringComparison.Ordinal)..];
-        Assert.DoesNotContain(warning, last, StringComparison.Ordinal);
+        Assert.DoesNotContain(warning, PaneMessage.LastRule(Output), StringComparison.Ordinal);
     }
 
     /// <summary>A status longer than the pane is one row cut with …: the content's first line stays right under it.</summary>

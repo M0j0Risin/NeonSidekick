@@ -106,7 +106,8 @@ Elsewhere:
 | `/hf <search>` | Opens it searched; see [Hugging Face search](#hugging-face-search). |
 | `/reasoning [none\|low\|medium\|high\|xhigh]` | Picks or sets the reasoning effort (*Model › Reasoning*), from the levels the model has; `/reasoning on` where thinking is only on or off. A model loaded for the first time asks after its load. |
 | `/sampling` | Edits the per-model sampling in a pane; see [Sampling per model](SETTINGS.md#sampling-per-model). |
-| `/sampling [thinking\|nothinking] <field> <value>\|clear` | Sets or clears one of the connected model's values: `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `frequency_penalty` or `repetition_penalty`. A mode word sets that set alone, else Both. |
+| `/sampling [thinking\|nothinking] <field> <value>\|clear` | Sets or clears one of the connected model's values: `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `frequency_penalty`, `repetition_penalty` or `seed`. A mode word sets that set alone, else Both. |
+| `/sampling [thinking\|nothinking] <field>` | Shows that value in effect and where it comes from (`/sampling seed`), saving nothing. |
 | `/sampling [thinking\|nothinking] extra <json>\|clear`, `/sampling [thinking\|nothinking] clear` | Sets or clears the extra request body, or clears every override of the connected model (or of that set). |
 | `/sampling card` | Copies the model card's values into the connected model's Thinking and No thinking sets, saying what they replaced. |
 | `/sampling off\|on` | Switches the connected model's tab off, so it gets the server's own defaults with your values kept, or back on. |
@@ -596,11 +597,13 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 | `installed` | installed here (✓), every installed catalog repo listed |
 | `27b`, `<32b`, `>7b`, `20-40b`, `500m` | of that parameter count (`27b` is within 10 %) |
 | `vision`, `tools`, `uncensored`, `drafter` | with that capability |
+| `aligned` | that aren't uncensored (no ⛓️‍💥 mark) |
 | `mtp`, `dflash`, `eagle3`, `dspark` | with a drafter of that kind (a file or the name); `-dflash` leaves them out |
 | `128k+`, `32k+`, `1m+` | with at least that context |
 | `open` | under an open license (Apache-2.0, MIT, BSD…) |
 | `gated` | gated: accept the terms on huggingface.co first (🔒) |
 
+* **The order:** `sort:downloads` (the default), `sort:trending`, `sort:likes`, `sort:new`, `sort:updated`, `sort:repo` or `sort:model` (both A→Z). Alt+O or a click on `sorted by …` writes the next one.
 * **On a repo's page,** Enter on a quant copies `owner/repo:QUANT`, the name llama.cpp's `-hf` takes (a longer tag when quants share a label); when no tag picks that file alone, it says so and copies nothing. Ollama wants `hf.co/` before the short form.
 * **Keys and glyphs:** [INTERFACE.md](INTERFACE.md#the-hugging-face-pane).
 

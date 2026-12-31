@@ -13,14 +13,13 @@ namespace NeonSidekick.App;
 
 /// <summary>
 /// What the list page shows (2026-12-05, the Hugging Face plan), gathered by <see cref="HfMenu"/>'s loop so <see cref="HfMenu.ListPage"/> stays
-/// pure: the search typed, the sort, the rows of the last answer (null before one, or after a failure), the failure's sentence, whether a
+/// pure: the search typed (its sort too, <c>sort:repo</c>, since 2026-12-30), the rows of the last answer (null before one, or after a failure), the failure's sentence, whether a
 /// search waits or runs, the embedded service's catalog (<see cref="HfFit"/>; the list's fit marks went on 2026-12-07, the user's call), the
 /// completion offered (its line) and the ghost drawn. One tab since 2026-12-06 (the user's call: GGUF chat models alone, the All tab and the
 /// hidden count gone).
 /// </summary>
 internal sealed record HfListView(
     string Text,
-    int Sort,
     IReadOnlyList<HfRepo>? Loaded,
     string? Failure,
     bool Pending,
@@ -152,7 +151,6 @@ internal sealed partial class HfMenu
     // The search's caret (2026-12-06, the user's ask: ←/→ move in the search): set by the pane's picks, at the end after any change the host
     // makes to the text (a legend word, a completion, the opening argument).
     private int _caret;
-    private int _sort;
 
     private IReadOnlyList<HfRepo>? _loaded;
     private string? _failure;
@@ -241,7 +239,7 @@ internal sealed partial class HfMenu
         {
             string line = view.Loaded is null ? view.Failure ?? HfText.Searching
                 : view.Pending ? HfText.NoLoadedMatch
-                : HfText.NothingMatches(view.Text.Trim());
+                : HfText.EmptyAnswer(view.Loaded.Count, view.Text.Trim());
             rows.Add(Theme.DimMarkup(line));
         }
 
@@ -251,7 +249,6 @@ internal sealed partial class HfMenu
         // One tab, no sub-tabs (2026-12-06): the sort is the hidden button's, so ←/→ are the caret's.
         var tab = Leaf(new MenuTab(HfText.ListTab, rows), caption, hint, view.Text, placeholder);
         var (note, legend) = Legend(fit, HfSearch.Lit(query), width);
-        string sortTitle = HfText.Sorts[Math.Clamp(view.Sort, 0, HfText.Sorts.Count - 1)].Title;
         var page = MenuPage.Tabbed(HfText.Title, [tab], 0, hint) with
         {
             Buttons =
@@ -260,7 +257,7 @@ internal sealed partial class HfMenu
                 new MenuButton("sort", 'o') { Hidden = true },
             ],
             CaptionBlanksRuled = true,   // rules above and below Search: (2026-12-06, the user's ask)
-            CaptionLink = (HfText.SortedBy(sortTitle), SortIndex),
+            CaptionLink = (HfText.SortedBy(query.SortInForce.Title), SortIndex),
             CaptionClear = true,   // the search row's ✕ (2026-12-10, the user's ask: as the draft row's)
             FilterCaret = caret,
             TabButtons = true,
@@ -290,7 +287,7 @@ internal sealed partial class HfMenu
             words.AddRange(HfText.HereLegendItems.Select(i => i.Word));
         }
 
-        words.AddRange(HfText.CapabilityLegendItems.Select(i => i.Word));
+        words.AddRange(HfText.CapabilityLegendItems(HfSearch.Lit(HfQuery.Empty)).Select(i => i.Word));
         return words;
     }
 
@@ -298,24 +295,28 @@ internal sealed partial class HfMenu
     /// The legend's parts (2026-12-06, the user's layout): the caption's note and its buttons, the "this PC" row (📦 catalog and ✓ installed; the
     /// fit cycle and the fit marks' list note went on 2026-12-07, the user's call) and the capability row. One row, the groups split by │, when
     /// it fits <paramref name="width"/> (2026-12-07, the user's ask; caption button rows never wrap), two rows otherwise; the words' order is the
-    /// same either way. Without the embedded service the capability row alone (no catalog).
+    /// same either way. Without the embedded service the capability row alone (no catalog). The three-step button (2026-12-30: 🌗 all, ⛓️‍💥 uncensored, ⛓️ aligned)
+    /// wears the title in force; one row or two goes by its widest, so a press never makes the row jump.
     /// </summary>
     private static (string Note, IReadOnlyList<IReadOnlyList<MenuButton>?> Buttons) Legend(HfFit fit, IReadOnlySet<string> lit, int width)
     {
         IReadOnlyList<MenuButton> Row(IEnumerable<(string Title, string Word)> items) =>
-            [.. items.Select(i => new MenuButton(i.Title, null, lit.Contains(i.Word)))];
+            [.. items.Select(i => new MenuButton(i.Title, null, lit.Contains(i.Word) || (i.Word == HfText.UncensoredWord && lit.Contains(HfText.AlignedWord))))];
 
-        var capability = Row(HfText.CapabilityLegendItems);
+        var items = HfText.CapabilityLegendItems(lit);
+        var capability = Row(items);
+        string tail = HfText.ListLegendTail(lit);
         if (!fit.Service)
         {
-            return (HfText.ListLegendTail, [capability]);
+            return (tail, [capability]);
         }
 
         var here = Row(HfText.HereLegendItems);
         IReadOnlyList<MenuButton> joined = [.. here, capability[0] with { GroupStart = true }, .. capability.Skip(1)];
-        return TextCells.Width(MenuPane.ButtonRowText(joined)) <= width
-            ? (HfText.HereLegend() + " " + InfoPane.GroupSeparator + " " + HfText.ListLegendTail, [joined])
-            : (HfText.HereLegend() + "\n" + HfText.ListLegendTail, [here, capability]);
+        int spare = HfText.UncensoredSteps.Max(TextCells.Width) - TextCells.Width(items.First(i => i.Word == HfText.UncensoredWord).Title);
+        return TextCells.Width(MenuPane.ButtonRowText(joined)) + spare <= width
+            ? (HfText.HereLegend() + " " + InfoPane.GroupSeparator + " " + tail, [joined])
+            : (HfText.HereLegend() + "\n" + tail, [here, capability]);
     }
 
     private static MenuTab Leaf(MenuTab tab, string caption, string hint, string filter, bool placeholder) =>
@@ -324,7 +325,7 @@ internal sealed partial class HfMenu
     // The caption's last row: the counts, then the completion's offer or how the search was read.
     private static string SecondRow(HfListView view, HfQuery query, int shown)
     {
-        string sort = HfText.Sorts[Math.Clamp(view.Sort, 0, HfText.Sorts.Count - 1)].Title;
+        string sort = query.SortInForce.Title;
         string counts = view.Loaded is { } loaded ? HfText.Counts(shown, loaded.Count, query.AppliesLocally, sort) : HfText.SortedBy(sort);
         string reading = HfSearch.Reading(query);
         return counts + (view.Offer is { } offer ? " · " + HfComplete.Line(offer) : reading.Length > 0 ? " · " + reading : "");
@@ -420,8 +421,11 @@ internal sealed partial class HfMenu
     }
 
     // The key of what Hugging Face was (or is being) asked: the search's server part and the sort.
-    private static string KeyOf(string text, int sort) =>
-        HfSearch.ServerKey(HfSearch.Parse(text)) + "|" + sort.ToString(CultureInfo.InvariantCulture);
+    private static string KeyOf(string text)
+    {
+        var query = HfSearch.Parse(text);
+        return HfSearch.ServerKey(query) + "|" + query.SortInForce.Title;
+    }
 
     private async Task<string?> BrowseAsync(CancellationToken cancellationToken)
     {
@@ -495,7 +499,17 @@ internal sealed partial class HfMenu
             if (pick.Button == SortIndex)
             {
                 // Alt+O or a click on "sorted by …" (2026-12-06, the user's asks; F6 until 2026-12-13): the next sort, wrapping, searched at once from the top row.
-                _sort = (_sort + 1) % HfText.Sorts.Count;
+                // Written into the search since 2026-12-30 (the user's ask), the one source of truth for it as for the legend's words.
+                int at = HfText.Sorts.Select(s => s.Title).ToList().IndexOf(HfSearch.Parse(_text).SortInForce.Title);
+                string sorted = HfSearch.WithSort(_text, HfText.Sorts[(at + 1) % HfText.Sorts.Count].Title);
+                if (sorted.Length > FilterMaxLength)
+                {
+                    _pane.Notice(HfText.SearchFull(FilterMaxLength));
+                    continue;
+                }
+
+                _text = sorted;
+                _caret = _text.Length;
                 cursor = 0;
                 Search(TimeSpan.Zero);
                 continue;
@@ -506,7 +520,8 @@ internal sealed partial class HfMenu
 
             if (pick.Button >= LegendIndex && pick.Button - LegendIndex < words.Count)
             {
-                string toggled = HfSearch.Toggle(_text, words[pick.Button - LegendIndex]);
+                string word = words[pick.Button - LegendIndex];
+                string toggled = word == HfText.UncensoredWord ? HfSearch.StepUncensored(_text) : HfSearch.Toggle(_text, word);
                 if (toggled.Length > FilterMaxLength)
                 {
                     _pane.Notice(HfText.SearchFull(FilterMaxLength));   // a word cut in half would be another word: nothing added
@@ -561,7 +576,7 @@ internal sealed partial class HfMenu
             bool atEnd = _caret >= _text.Length;
             HfOffer? offer = !atEnd ? null : _cycle is { } c ? c.Offer : HfComplete.For(_text, _loaded ?? []);
             string? ghost = !atEnd ? null : _cycle is { } cycling ? HfText.CycleGhost(cycling.Offer.Matches[(cycling.Index + 1) % cycling.Offer.Matches.Count].Word) : offer?.Ghost;
-            return new HfListView(_text, _sort, _loaded, _failure, _pendingKey is not null, fit, offer, ghost, _width() - 4, _caret);
+            return new HfListView(_text, _loaded, _failure, _pendingKey is not null, fit, offer, ghost, _width() - 4, _caret);
         }
     }
 
@@ -611,7 +626,7 @@ internal sealed partial class HfMenu
     // A search after the pause when the server part changed; none (and a waiting one dropped) when it is what is loaded.
     private void SearchIfChanged()
     {
-        string key = KeyOf(_text, _sort);
+        string key = KeyOf(_text);
         lock (_gate)
         {
             if (key == _loadedKey && _failure is null)
@@ -635,8 +650,7 @@ internal sealed partial class HfMenu
     private void Search(TimeSpan delay)
     {
         string text = _text;
-        int sort = _sort;
-        string key = KeyOf(text, sort);
+        string key = KeyOf(text);
         var fit = _fit();   // read on the loop's thread, as the list's is
         CancellationTokenSource cts;
         lock (_gate)
@@ -647,7 +661,7 @@ internal sealed partial class HfMenu
             _pendingKey = key;
         }
 
-        _ = RunSearchAsync(text, sort, key, delay, fit, cts);
+        _ = RunSearchAsync(text, key, delay, fit, cts);
     }
 
     /// <summary>
@@ -656,7 +670,7 @@ internal sealed partial class HfMenu
     /// #5: the added repos placed by the sort's field; <c>repo</c> and <c>model</c> asked by downloads and sorted here). The merged list lands, so
     /// the counts' <c>N of M</c> counts it.
     /// </summary>
-    private async Task RunSearchAsync(string text, int sort, string key, TimeSpan delay, HfFit fit, CancellationTokenSource cts)
+    private async Task RunSearchAsync(string text, string key, TimeSpan delay, HfFit fit, CancellationTokenSource cts)
     {
         var token = cts.Token;
         try
@@ -667,7 +681,8 @@ internal sealed partial class HfMenu
             }
 
             var query = HfSearch.Parse(text);
-            var outcome = await _hub.SearchAsync(query, HfText.Sorts[sort].Wire, ggufOnly: true, token).ConfigureAwait(false);
+            var sort = query.SortInForce;
+            var outcome = await _hub.SearchAsync(query, sort.Wire, ggufOnly: true, token).ConfigureAwait(false);
             if (!outcome.Ok)
             {
                 Land(cts, key, null, _hub.Sentence(outcome));
@@ -675,7 +690,7 @@ internal sealed partial class HfMenu
             }
 
             var rows = fit.Service ? await _hub.CatalogFillAsync(outcome.Value!, query, fit.Local, _hub.CatalogCache(), token).ConfigureAwait(false) : outcome.Value!;
-            Land(cts, key, HfSearch.SortLocally([.. rows.Where(r => r.IsChat)], HfText.Sorts[sort].Title), null);
+            Land(cts, key, HfSearch.SortLocally([.. rows.Where(r => r.IsChat)], sort.Title), null);
         }
         catch (OperationCanceledException)
         {

@@ -53,22 +53,22 @@ public sealed class LlmSamplingTests : IDisposable
     public void Resolve_TheModelsValue_ThenAnyModels_FieldByField_IgnoringCase()
     {
         var data = With(
-            ("Qwen3-8B", new() { Temperature = 0.6, TopK = 20, Extra = new() { ["typical_p"] = Json("0.9"), ["seed"] = Json("1") } }),
-            ("*", new() { Temperature = 0.7, MinP = 0.05, Extra = new() { ["seed"] = Json("42"), ["mirostat"] = Json("0") } }));
+            ("Qwen3-8B", new() { Temperature = 0.6, TopK = 20, Extra = new() { ["typical_p"] = Json("0.9"), ["mirostat"] = Json("1") } }),
+            ("*", new() { Temperature = 0.7, MinP = 0.05, Extra = new() { ["mirostat"] = Json("42"), ["top_a"] = Json("0") } }));
 
         var sampling = LlmSampling.Resolve(data, "qwen3-8b", local: true);
         Assert.Equal(0.6, sampling.Temperature);   // the model's own wins
         Assert.Equal(20, sampling.TopK);
         Assert.Equal(0.05, sampling.MinP);         // inherited from *
         Assert.Null(sampling.TopP);                // nobody set it: the server's
-        Assert.Equal(1, sampling.Extra["seed"].GetInt32());   // the model's key wins
+        Assert.Equal(1, sampling.Extra["mirostat"].GetInt32());   // the model's key wins
         Assert.Equal(0.9, sampling.Extra["typical_p"].GetDouble());
-        Assert.Equal(0, sampling.Extra["mirostat"].GetInt32());
+        Assert.Equal(0, sampling.Extra["top_a"].GetInt32());
 
         var other = LlmSampling.Resolve(data, "gemma-3", local: true);
         Assert.Equal(0.7, other.Temperature);
         Assert.Null(other.TopK);
-        Assert.Equal(42, other.Extra["seed"].GetInt32());
+        Assert.Equal(42, other.Extra["mirostat"].GetInt32());
     }
 
     [Fact]
@@ -97,9 +97,9 @@ public sealed class LlmSamplingTests : IDisposable
     // ── Fields and parsing ──────────────────────────────────────────────────
 
     [Fact]
-    public void Fields_AreTheSevenInThePanesOrder_WithTheirRanges()
+    public void Fields_AreTheEightInThePanesOrder_WithTheirRanges()
     {
-        Assert.Equal(["temperature", "top_p", "top_k", "min_p", "presence_penalty", "frequency_penalty", "repetition_penalty"], SamplingField.All.Select(f => f.Wire));
+        Assert.Equal(["temperature", "top_p", "top_k", "min_p", "presence_penalty", "frequency_penalty", "repetition_penalty", "seed"], SamplingField.All.Select(f => f.Wire));
         Assert.Equal("0 to 5", SamplingField.For(SamplingKey.Temperature).RangeText);
         Assert.Equal("above 0, up to 1", SamplingField.For(SamplingKey.TopP).RangeText);
         Assert.Equal("a whole number from -1 to 100000", SamplingField.For(SamplingKey.TopK).RangeText);
@@ -114,6 +114,154 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal(0.6, t);
         Assert.False(SamplingField.For(SamplingKey.Temperature).TryParse("0,6", out _));   // invariant culture only
         Assert.False(SamplingField.For(SamplingKey.MinP).TryParse("NaN", out _));
+    }
+
+    // ── The seed (2026-12-30, the user's ask) ───────────────────────────────
+
+    /// <summary>0 to 4294967294: one short of what llama.cpp reads as "random" and reports when none is set.</summary>
+    [Fact]
+    public void TheSeed_IsAWholeNumber_ShortOfLlamaCppsRandom()
+    {
+        var seed = SamplingField.For(SamplingKey.Seed);
+        Assert.Equal("a whole number from 0 to 4294967294", seed.RangeText);
+        Assert.All(new[] { "0", "313", "4294967294" }, text => Assert.True(seed.TryParse(text, out _)));
+        Assert.All(new[] { "-1", "4294967295", "1.5" }, text => Assert.False(seed.TryParse(text, out _)));
+        var entry = new LlmSamplingEntry();
+        seed.Set(entry, 4294967294);
+        Assert.Equal(4294967294L, entry.Seed);
+        Assert.False(entry.IsEmpty);
+        Assert.Equal(4294967294L, entry.Copy().Seed);
+    }
+
+    [Fact]
+    public void TheSeed_ResolvesAsAnyField_AndGoesOutAsTheOptionsOwn()
+    {
+        var data = With(("m", new() { Seed = 42, Thinking = new() { Seed = 7 } }), ("*", new() { Seed = 1 }));
+        Assert.Equal(7, LlmSampling.Resolve(data, "m", local: true, SamplingMode.Thinking).Seed);
+        Assert.Equal(1, LlmSampling.Resolve(data, "other", local: true, SamplingMode.Thinking).Seed);
+        var sampling = LlmSampling.Resolve(data, "m", local: true, SamplingMode.NoThinking);
+        Assert.Equal(42, sampling.Seed);
+        Assert.False(sampling.IsEmpty);
+        Assert.False(sampling.HasRawFields);
+        Assert.Equal("seed 42", sampling.Describe());
+        var options = new ChatOptions();
+        sampling.ApplyTo(options);
+        Assert.Equal(42, options.Seed);
+
+        Assert.False(LlmSampling.TryParseEntry("""{"seed":4294967295}""", out _, out string range));
+        Assert.Equal("seed must be a whole number from 0 to 4294967294", range);
+        var env = new EnvironmentOverrides(name => name == EnvironmentOverrides.LlmSamplingVariable ? """{"seed":9}""" : null);
+        Assert.Equal(9, LlmSampling.Resolve(env.ApplyTo(data), "m", local: true, SamplingMode.Thinking).Seed);
+    }
+
+    [Fact]
+    public void Quick_TheSeed_SetClearedAndForAMode_NeverInTheExtraBody()
+    {
+        using var rig = new Rig(_dir, Qwen);
+        Assert.True(rig.Menu.Quick("seed 42"));
+        Assert.True(rig.Menu.Quick("thinking seed 7"));
+        var entry = rig.Settings.Current.LlmSampling!["mistral-7b"];
+        Assert.Equal((42L, 7L), (entry.Seed, entry.Thinking!.Seed));
+        Assert.False(rig.Menu.Quick("seed 4294967295"));
+        Assert.False(rig.Menu.Quick("extra {\"seed\":1}"));
+        Assert.Null(rig.Settings.Current.LlmSampling!["mistral-7b"].Extra);
+        Assert.True(rig.Menu.Quick("seed clear"));
+        Assert.Null(rig.Settings.Current.LlmSampling!["mistral-7b"].Seed);
+    }
+
+    /// <summary>
+    /// A field alone (2026-12-30, the user's pick: "Show the seed"): the value that is sent and where it comes from, the mode in force's own set before Both, and
+    /// nothing saved.
+    /// </summary>
+    [Theory]
+    [InlineData("Both", "none", "seed", "mistral-7b: seed 42")]
+    [InlineData("Both", "none", "temperature", "mistral-7b: temperature (server default)")]
+    [InlineData("Thinking", "medium", "seed", "mistral-7b: seed 7 (from Thinking)")]
+    [InlineData("Thinking", "none", "seed", "mistral-7b: seed (server default)")]
+    [InlineData("Both,Thinking", "medium", "seed", "mistral-7b: seed 7 (from Thinking)")]
+    [InlineData("Both,Thinking", "none", "seed", "mistral-7b: seed 42")]
+    [InlineData("Both,Thinking", "none", "thinking seed", "mistral-7b (thinking): seed 7")]
+    [InlineData("Any", "medium", "seed", "mistral-7b: seed 1 (from Any model)")]
+    [InlineData("Both,Off", "none", "seed", "mistral-7b: off, so seed is the server's default")]
+    [InlineData("", "none", "seed", "mistral-7b: seed (server default)")]
+    public void Quick_AFieldAlone_ShowsWhatIsInEffect_SavingNothing(string set, string reasoning, string args, string says)
+    {
+        using var rig = new Rig(_dir, Qwen);
+        string[] sets = set.Split(',');
+        rig.Settings.Update(d =>
+        {
+            d.LlmReasoning = reasoning;
+            d.LlmSampling = new()
+            {
+                ["mistral-7b"] = new()
+                {
+                    Seed = sets.Contains("Both") ? 42 : null,
+                    Thinking = sets.Contains("Thinking") ? new() { Seed = 7 } : null,
+                    Off = sets.Contains("Off"),
+                },
+                ["*"] = new() { Seed = sets.Contains("Any") ? 1 : null },
+            };
+        });
+
+        Assert.False(rig.Menu.Quick(args));
+
+        Assert.Contains("Sampling for " + says + "\n", rig.Console.Output.Replace("\r", "").Replace(" \n", "\n"), StringComparison.Ordinal);
+        Assert.Equal(0, rig.Refreshed);
+    }
+
+    [Fact]
+    public void Quick_AFieldAlone_SaysWhenItIsntWhatIsSent()
+    {
+        using (var rig = new Rig(_dir, Qwen, overriddenBy: EnvironmentOverrides.LlmSamplingVariable))
+        {
+            Assert.False(rig.Menu.Quick("seed"));
+            Assert.Contains(SettingsMenu.OverrideNotice(EnvironmentOverrides.LlmSamplingVariable), rig.Console.Output);
+        }
+
+        using var ignoring = new Rig(_dir, new LlmEndpoint(new Uri("https://api.openai.com/v1"), "gpt", "k", "configured"));
+        Assert.False(ignoring.Menu.Quick("seed"));
+        Assert.Contains(SamplingText.OpenAIApiCaption[..40], ignoring.Console.Output);
+        Assert.False(ignoring.Menu.Quick("extra"));   // no field: the usage line, as ever
+        Assert.Contains(SamplingText.UsageError[..40], ignoring.Console.Output);
+    }
+
+    /// <summary>Where 🌱's double-click lands (2026-12-30): the tab and set the seed in effect comes from; This model › Both when no tab holds it.</summary>
+    [Fact]
+    public void PlaceOf_IsWhereTheValueInEffectIsSet()
+    {
+        var seed = SamplingField.For(SamplingKey.Seed);
+        static (SamplingMenu.SamplingTab, SamplingMode) Of(SamplingMenu.Current current, SamplingMode mode, params (string, LlmSamplingEntry)[] entries) =>
+            SamplingMenu.PlaceOf(With(entries).LlmSampling, current, SamplingField.For(SamplingKey.Seed), mode);
+        var m = new SamplingMenu.Current("m");
+        Assert.Equal((SamplingMenu.SamplingTab.This, SamplingMode.Both), Of(m, SamplingMode.Thinking, ("m", new() { Seed = 1 }), ("*", new() { Seed = 2 })));
+        Assert.Equal((SamplingMenu.SamplingTab.This, SamplingMode.Thinking), Of(m, SamplingMode.Thinking, ("M", new() { Seed = 1, Thinking = new() { Seed = 3 } })));
+        Assert.Equal((SamplingMenu.SamplingTab.This, SamplingMode.Both), Of(m, SamplingMode.NoThinking, ("m", new() { Seed = 1, Thinking = new() { Seed = 3 } })));
+        Assert.Equal((SamplingMenu.SamplingTab.Any, SamplingMode.Both), Of(m, SamplingMode.Thinking, ("*", new() { Seed = 2 })));
+        Assert.Equal((SamplingMenu.SamplingTab.Any, SamplingMode.Thinking), Of(m, SamplingMode.Thinking, ("m", new() { TopK = 1 }), ("*", new() { Seed = 2, Thinking = new() { Seed = 4 } })));
+        Assert.Equal((SamplingMenu.SamplingTab.This, SamplingMode.Both), Of(m, SamplingMode.Thinking));
+        Assert.Equal((SamplingMenu.SamplingTab.This, SamplingMode.Both), Of(m with { OwnOnly = true }, SamplingMode.Thinking, ("*", new() { Seed = 2 })));
+        Assert.Equal((SamplingMenu.SamplingTab.This, SamplingMode.Both), Of(m with { OverriddenBy = "X" }, SamplingMode.Thinking, ("*", new() { Seed = 2 })));
+    }
+
+    [Fact]
+    public async Task OnThePane_OpenedOnTheSeed_TheCursorIsOnItsRow_WhereItIsSet()
+    {
+        using var rig = new Rig(_dir, Qwen);
+        rig.Settings.Update(d => { d.LlmReasoning = "medium"; d.LlmSampling = With(("*", new() { Thinking = new() { Seed = 5 } })).LlmSampling; });
+        rig.Push(Keys.Enter, Keys.Backspace);
+        rig.Type("6");
+        rig.Push(Keys.Enter, Keys.Escape);
+
+        await rig.Menu.ShowAsync(SamplingField.For(SamplingKey.Seed), CancellationToken.None);
+
+        Assert.Equal(6, rig.Settings.Current.LlmSampling!["*"].Thinking!.Seed);
+        Assert.Contains("▸ seed", rig.Console.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("▸ temperature", rig.Console.Output, StringComparison.Ordinal);
+
+        int mark = rig.Console.Output.Length;
+        rig.Push(Keys.Escape);
+        await rig.Menu.ShowAsync(CancellationToken.None);   // as typed: its first row
+        Assert.Contains("▸ temperature", rig.Console.Output[mark..], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -373,13 +521,13 @@ public sealed class LlmSamplingTests : IDisposable
     [Fact]
     public void TheExtraRow_OnBoth_ShowsTheModeSetInForce()
     {
-        var entry = new LlmSamplingEntry { Thinking = new() { Extra = new() { ["seed"] = Json("7") } } };
-        Assert.Equal("{\"seed\":7} " + SamplingText.FromSet(SamplingMode.Thinking), SamplingText.ExtraValue(entry, null, anyTab: false, SamplingMode.Both, SamplingMode.Thinking));
+        var entry = new LlmSamplingEntry { Thinking = new() { Extra = new() { ["mirostat"] = Json("7") } } };
+        Assert.Equal("{\"mirostat\":7} " + SamplingText.FromSet(SamplingMode.Thinking), SamplingText.ExtraValue(entry, null, anyTab: false, SamplingMode.Both, SamplingMode.Thinking));
         Assert.Equal("(none)", SamplingText.ExtraValue(entry, null, anyTab: false, SamplingMode.Both, SamplingMode.NoThinking));
 
         entry.Extra = new() { ["typical_p"] = Json("0.9") };
-        Assert.Equal("{\"typical_p\":0.9} · {\"seed\":7} (from Thinking)", SamplingText.ExtraValue(entry, null, anyTab: false, SamplingMode.Both, SamplingMode.Thinking));
-        Assert.Equal("{\"seed\":7} · {\"typical_p\":0.9} (from Both)", SamplingText.ExtraValue(entry, null, anyTab: false, SamplingMode.Thinking, SamplingMode.Thinking));   // Both's goes out too (the last-10 review's #65)
+        Assert.Equal("{\"typical_p\":0.9} · {\"mirostat\":7} (from Thinking)", SamplingText.ExtraValue(entry, null, anyTab: false, SamplingMode.Both, SamplingMode.Thinking));
+        Assert.Equal("{\"mirostat\":7} · {\"typical_p\":0.9} (from Both)", SamplingText.ExtraValue(entry, null, anyTab: false, SamplingMode.Thinking, SamplingMode.Thinking));   // Both's goes out too (the last-10 review's #65)
     }
 
     // ── The variable ────────────────────────────────────────────────────────
@@ -387,14 +535,14 @@ public sealed class LlmSamplingTests : IDisposable
     [Fact]
     public void TheVariable_OverlaysEveryEntryAndAnyModel_TheSavedRestKept()
     {
-        var env = new EnvironmentOverrides(name => name == EnvironmentOverrides.LlmSamplingVariable ? """{"temperature":0.2,"seed":7}""" : null);
+        var env = new EnvironmentOverrides(name => name == EnvironmentOverrides.LlmSamplingVariable ? """{"temperature":0.2,"mirostat":7}""" : null);
         var saved = With(("qwen3", new() { Temperature = 0.6, TopK = 20 }));
 
         var effective = env.ApplyTo(saved);
         Assert.Equal(0.2, LlmSampling.Resolve(effective, "qwen3", local: true).Temperature);
         Assert.Equal(20, LlmSampling.Resolve(effective, "qwen3", local: true).TopK);
         Assert.Equal(0.2, LlmSampling.Resolve(effective, "anything", local: true).Temperature);
-        Assert.Equal(7, LlmSampling.Resolve(effective, "anything", local: true).Extra["seed"].GetInt32());
+        Assert.Equal(7, LlmSampling.Resolve(effective, "anything", local: true).Extra["mirostat"].GetInt32());
         Assert.Equal(0.6, saved.LlmSampling!["qwen3"].Temperature);   // the saved snapshot is not touched
         Assert.Contains(EnvironmentOverrides.LlmSamplingVariable, env.ActiveVariables());
 
@@ -453,11 +601,11 @@ public sealed class LlmSamplingTests : IDisposable
     {
         var map = With(
             ("inkling-2-mini", new() { Thinking = new() { Temperature = 1 }, NoThinking = new() { Temperature = 1 } }),
-            ("[b]", new() { TopK = 20, Extra = new() { ["seed"] = Json("1") }, Off = true }),
+            ("[b]", new() { TopK = 20, Extra = new() { ["mirostat"] = Json("1") }, Off = true }),
             ("idle", new() { Off = true })).LlmSampling;
         var tab = SamplingMenu.Page(map, new("qwen3", Ignored: SamplingText.ClaudeApiCaption), SamplingMenu.SamplingTab.Others).Tabs![^1];
         Assert.Equal(
-            ["idle (off)", "inkling-2-mini   Thinking: temperature 1 · No thinking: temperature 1", "[b] (off)        top_k 20 · seed"],
+            ["idle (off)", "inkling-2-mini   Thinking: temperature 1 · No thinking: temperature 1", "[b] (off)        top_k 20 · mirostat"],
             tab.Rows.Select(Markup.Remove));
         Assert.Equal(SamplingText.OthersCaption, tab.Caption);   // its own, whatever the server
         Assert.Equal(SamplingText.OthersKeys, tab.Hint);
@@ -541,7 +689,7 @@ public sealed class LlmSamplingTests : IDisposable
     public void OnOpenRouter_ThisModelsRows_ShowNoValueOfAnyModels()
     {
         // 2026-12-26: they read as sent, and only the model's own are (LlmSampling.Resolve's ownOnly).
-        var map = With(("m", new() { TopK = 5 }), ("*", new() { Temperature = 0.7, Extra = new() { ["seed"] = Json("1") } })).LlmSampling;
+        var map = With(("m", new() { TopK = 5 }), ("*", new() { Temperature = 0.7, Extra = new() { ["mirostat"] = Json("1") } })).LlmSampling;
         var sent = SamplingMenu.Page(map, new("m", OwnOnly: true)).Rows.Select(Markup.Remove).ToList();
         Assert.EndsWith(SamplingText.ServerDefault, sent[0], StringComparison.Ordinal);
         Assert.EndsWith("5", sent[2], StringComparison.Ordinal);
@@ -564,7 +712,7 @@ public sealed class LlmSamplingTests : IDisposable
     [Fact]
     public void Lines_ShowOwnInheritedAndDefaultValues()
     {
-        var map = With(("mistral", new() { Temperature = 0.6 }), ("*", new() { Temperature = 0.7, TopP = 0.9, Extra = new() { ["seed"] = Json("1") } })).LlmSampling;
+        var map = With(("mistral", new() { Temperature = 0.6 }), ("*", new() { Temperature = 0.7, TopP = 0.9, Extra = new() { ["mirostat"] = Json("1") } })).LlmSampling;
         var lines = SamplingMenu.Lines(map, new("mistral")).ToList();
         int w = SamplingText.LabelWidth;
         Assert.Equal("This model: mistral", lines[0]);
@@ -573,10 +721,10 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal("  " + "temperature".PadRight(w) + "0.6", lines[3]);
         Assert.Equal("  " + "top_p".PadRight(w) + "0.9 (from Any model)", lines[4]);
         Assert.Equal("  " + "top_k".PadRight(w) + SamplingText.ServerDefault, lines[5]);
-        Assert.Equal("  " + SamplingText.ExtraRowName.PadRight(w) + """{"seed":1} (from Any model)""", lines[10]);
-        Assert.Equal(SamplingText.AnyModelTabTitle, lines[11]);
-        Assert.Equal("  " + SamplingText.AnyModelCaption, lines[12]);
-        Assert.Equal("  " + "temperature".PadRight(w) + "0.7", lines[13]);
+        Assert.Equal("  " + SamplingText.ExtraRowName.PadRight(w) + """{"mirostat":1} (from Any model)""", lines[11]);   // seed over it since 2026-12-30
+        Assert.Equal(SamplingText.AnyModelTabTitle, lines[12]);
+        Assert.Equal("  " + SamplingText.AnyModelCaption, lines[13]);
+        Assert.Equal("  " + "temperature".PadRight(w) + "0.7", lines[14]);
     }
 
     [Fact]
@@ -686,7 +834,7 @@ public sealed class LlmSamplingTests : IDisposable
         rig.Type("""{"model":"x"}""");
         rig.Push(Keys.Enter);                                      // refused: reserved
         rig.Push(Keys.Enter);
-        rig.Type("""{"seed":7}""");
+        rig.Type("""{"mirostat":7}""");
         rig.Push(Keys.Enter);                                      // saved
         rig.Push(Keys.Down, Keys.Down, Keys.Enter, Keys.Char('y'), Keys.Enter);   // past the turn-off row: clear, yes
         rig.Push(Keys.Escape);
@@ -694,7 +842,7 @@ public sealed class LlmSamplingTests : IDisposable
         await rig.Menu.ShowAsync(CancellationToken.None);
 
         Assert.Null(rig.Settings.Current.LlmSampling);
-        Assert.Contains(SamplingText.SavedNotice("*", SamplingText.ExtraRowName, """{"seed":7}"""), rig.Console.Output);
+        Assert.Contains(SamplingText.SavedNotice("*", SamplingText.ExtraRowName, """{"mirostat":7}"""), rig.Console.Output);
         Assert.Contains(SamplingText.ClearedAllNotice("*"), rig.Console.Output);
         Assert.Contains("the Any model tab", rig.Console.Output, StringComparison.Ordinal);   // never "for *"
         Assert.Contains(SamplingText.AnyModelTabTitle, rig.Console.Output);
@@ -727,7 +875,7 @@ public sealed class LlmSamplingTests : IDisposable
     [Fact]
     public void OnOpenRouter_AnotherModelsPage_ShowsItsOwnValuesAlone()   // #8
     {
-        var map = With(("qwen3-8b", new() { TopP = 0.9 }), ("*", new() { TopK = 7, Extra = new() { ["seed"] = Json("1") } })).LlmSampling;
+        var map = With(("qwen3-8b", new() { TopP = 0.9 }), ("*", new() { TopK = 7, Extra = new() { ["mirostat"] = Json("1") } })).LlmSampling;
         var current = new SamplingMenu.Current("m", OwnOnly: true);
         var view = new SamplingMenu.View(SamplingMode.Thinking, Cards: true, Local: false);
         var page = SamplingMenu.ModelPage(map, "qwen3-8b", 0, view, current);
@@ -806,16 +954,16 @@ public sealed class LlmSamplingTests : IDisposable
     [Fact]
     public void TheExtraBodysRow_ListsEveryLayerThatAddsAKey()   // #65
     {
-        var any = new LlmSamplingEntry { Extra = new() { ["seed"] = Json("1"), ["typical_p"] = Json("0.5") }, Thinking = new() { Extra = new() { ["seed"] = Json("2") } } };
+        var any = new LlmSamplingEntry { Extra = new() { ["mirostat"] = Json("1"), ["typical_p"] = Json("0.5") }, Thinking = new() { Extra = new() { ["mirostat"] = Json("2") } } };
         var entry = new LlmSamplingEntry { Extra = new() { ["top_a"] = Json("0.2") }, Thinking = new() { Extra = new() { ["typical_p"] = Json("0.9") } } };
-        Assert.Equal("""{"top_a":0.2} · {"typical_p":0.9} (from Thinking) · {"seed":2} (from Any model)""", SamplingText.ExtraValue(entry, any, anyTab: false));
-        Assert.Equal("""{"typical_p":0.9} · {"top_a":0.2} (from Both) · {"seed":2} (from Any model)""", SamplingText.ExtraValue(entry, any, anyTab: false, SamplingMode.Thinking));
-        Assert.Equal("""{"top_a":0.2} (from Both) · {"seed":1,"typical_p":0.5} (from Any model)""", SamplingText.ExtraValue(entry, any, anyTab: false, SamplingMode.NoThinking));
+        Assert.Equal("""{"top_a":0.2} · {"typical_p":0.9} (from Thinking) · {"mirostat":2} (from Any model)""", SamplingText.ExtraValue(entry, any, anyTab: false));
+        Assert.Equal("""{"typical_p":0.9} · {"top_a":0.2} (from Both) · {"mirostat":2} (from Any model)""", SamplingText.ExtraValue(entry, any, anyTab: false, SamplingMode.Thinking));
+        Assert.Equal("""{"top_a":0.2} (from Both) · {"mirostat":1,"typical_p":0.5} (from Any model)""", SamplingText.ExtraValue(entry, any, anyTab: false, SamplingMode.NoThinking));
         Assert.Equal(SamplingText.NoExtra, SamplingText.ExtraValue(null, null, anyTab: false));
 
         // What the row says is what goes out.
         var sent = LlmSampling.Resolve(With(("m", entry), ("*", any)), "m", local: true, SamplingMode.Thinking).Extra;
-        Assert.Equal(["seed 2", "top_a 0.2", "typical_p 0.9"], sent.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + " " + p.Value.GetRawText()));
+        Assert.Equal(["mirostat 2", "top_a 0.2", "typical_p 0.9"], sent.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + " " + p.Value.GetRawText()));
     }
 
     [Theory]
@@ -897,18 +1045,18 @@ public sealed class LlmSamplingTests : IDisposable
         using var rig = new Rig(_dir, Qwen, overriddenBy: EnvironmentOverrides.LlmSamplingVariable);
         Assert.True(rig.Menu.Quick("temperature 0.6"));
         Assert.True(rig.Menu.Quick("REPEAT_PENALTY 1.1"));
-        Assert.True(rig.Menu.Quick("extra {\"seed\":3}"));
+        Assert.True(rig.Menu.Quick("extra {\"mirostat\":3}"));
         var entry = rig.Settings.Current.LlmSampling!["mistral-7b"];
         Assert.Equal(0.6, entry.Temperature);
         Assert.Equal(1.1, entry.RepetitionPenalty);
-        Assert.Equal(3, entry.Extra!["seed"].GetInt32());
+        Assert.Equal(3, entry.Extra!["mirostat"].GetInt32());
         Assert.Contains(SettingsMenu.OverrideNotice(EnvironmentOverrides.LlmSamplingVariable), rig.Console.Output);
 
         Assert.True(rig.Menu.Quick("temperature clear"));
         Assert.Null(rig.Settings.Current.LlmSampling!["mistral-7b"].Temperature);
         Assert.False(rig.Menu.Quick("top_p 2"));
         Assert.False(rig.Menu.Quick("typical_p 0.9"));
-        Assert.False(rig.Menu.Quick("temperature"));
+        Assert.False(rig.Menu.Quick("temperature"));   // its value, since 2026-12-30
         Assert.Contains(SamplingText.UsageError[..40], rig.Console.Output);   // the line wraps at the fixture's width
 
         Assert.True(rig.Menu.Quick("clear"));
@@ -930,6 +1078,13 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal((SlashCommand.Sampling, "temperature 0.6"), SlashCommands.Parse("/sampling temperature 0.6"));
         Assert.Equal(MidTurnClass.Quick, ChatScreen.MidTurnPolicy(SlashCommand.Sampling, hasArgs: true));
         Assert.Equal(MidTurnClass.Pane, ChatScreen.MidTurnPolicy(SlashCommand.Sampling, hasArgs: false));
+        // 🌱's own line (2026-12-30) opens the pane; it and a bare /sampling are one line, so either over the pane only closes it.
+        Assert.Equal("/sampling row:seed", ChatScreen.SeedRowLine);
+        Assert.Equal(MidTurnClass.Pane, ChatScreen.MidTurnPolicy(SlashCommand.Sampling, "row:seed"));
+        Assert.Equal(MidTurnClass.Quick, ChatScreen.MidTurnPolicy(SlashCommand.Sampling, "seed"));
+        Assert.True(ChatScreen.SameLine(SlashCommand.Sampling, "row:seed", SlashCommand.Sampling, ""));
+        Assert.True(ChatScreen.SameLine(SlashCommand.Sampling, "", SlashCommand.Sampling, "row:seed"));
+        Assert.False(ChatScreen.SameLine(SlashCommand.Sampling, "seed", SlashCommand.Sampling, ""));
         Assert.Contains("/sampling", SlashCommands.Words);
     }
 
@@ -1117,14 +1272,14 @@ public sealed class LlmSamplingTests : IDisposable
         Assert.Equal(0.3, sampling.Temperature);   // Both over the card
         Assert.Equal(0.95, sampling.TopP);         // the card where Both is silent
 
-        var nested = With(("m", new() { Thinking = new() { TopK = 4, Extra = new() { ["seed"] = Json("1") } }, NoThinking = new() { TopK = 6 } }));
+        var nested = With(("m", new() { Thinking = new() { TopK = 4, Extra = new() { ["mirostat"] = Json("1") } }, NoThinking = new() { TopK = 6 } }));
         var back = JsonSerializer.Deserialize(JsonSerializer.Serialize(nested, SettingsJsonContext.Default.AppSettingsData), SettingsJsonContext.Default.AppSettingsData)!;
         Assert.Equal(4, back.LlmSampling!["m"].Thinking!.TopK);
         Assert.Equal(6, back.LlmSampling["m"].NoThinking!.TopK);
 
         var copy = nested.LlmSampling!["m"].Copy();
         Assert.NotSame(nested.LlmSampling["m"].Thinking, copy.Thinking);
-        Assert.Equal(1, copy.Thinking!.Extra!["seed"].GetInt32());
+        Assert.Equal(1, copy.Thinking!.Extra!["mirostat"].GetInt32());
         Assert.False(new LlmSamplingEntry { NoThinking = new() { TopK = 1 } }.IsEmpty);
         Assert.True(new LlmSamplingEntry { NoThinking = new() }.IsEmpty);
     }
@@ -1318,8 +1473,8 @@ public sealed class LlmSamplingTests : IDisposable
         using var rig = new Rig(_dir, Carded8b);
         Assert.True(rig.Menu.Quick("thinking temperature 0.5"));
         Assert.Contains(SamplingText.SavedNotice("qwen3-8b (thinking)", "temperature", "0.5"), rig.Console.Output, StringComparison.Ordinal);
-        Assert.True(rig.Menu.Quick("NOTHINKING extra {\"seed\":1}"));
-        Assert.Equal(1, rig.Settings.Current.LlmSampling!["qwen3-8b"].NoThinking!.Extra!["seed"].GetInt32());
+        Assert.True(rig.Menu.Quick("NOTHINKING extra {\"mirostat\":1}"));
+        Assert.Equal(1, rig.Settings.Current.LlmSampling!["qwen3-8b"].NoThinking!.Extra!["mirostat"].GetInt32());
         Assert.True(rig.Menu.Quick("nothinking clear"));
         Assert.Null(rig.Settings.Current.LlmSampling!["qwen3-8b"].NoThinking);
         Assert.False(rig.Menu.Quick("thinking off"));    // off and on act on the whole tab

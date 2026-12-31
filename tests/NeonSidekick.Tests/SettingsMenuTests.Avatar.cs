@@ -1,6 +1,7 @@
 using NeonSidekick.App;
 using NeonSidekick.Emojis;
 using NeonSidekick.Settings;
+using NeonSidekick.Tests.Fakes;
 using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
@@ -54,8 +55,8 @@ public partial class SettingsMenuTests
 
         Assert.Equal("", _settings.Current.UserAvatar);   // none: empty (null is the default since 2026-10-13, 🙊 again since 2026-11-01)
         Assert.Equal(Emojis.AvatarRules.DefaultAvatar, _settings.Current.ModelAvatar);   // the model's untouched
-        Assert.Contains("  · User avatar: 🦊 fox", Output);
-        Assert.Contains("  · User avatar: " + SettingsMenu.NoAvatarLabel, Output);
+        PaneMessage.AssertOnRule(Output, "User avatar: 🦊 fox", whole: false);
+        PaneMessage.AssertOnRule(Output, "User avatar: " + SettingsMenu.NoAvatarLabel, whole: false);
         Assert.Contains(EmojiText.UserPreviewLine("🦊"), Output);
         Assert.DoesNotContain(EmojiText.ForYouTab, Output);
         pane.Dispose();
@@ -73,7 +74,7 @@ public partial class SettingsMenuTests
         Assert.Equal(SettingsChanges.None, await menu.ShowAsync(CancellationToken.None));
 
         Assert.Equal("🦊", _settings.Current.ModelAvatar);
-        Assert.Contains("  · Model avatar: 🦊 fox", Output);
+        PaneMessage.AssertOnRule(Output, "Model avatar: 🦊 fox", whole: false);
         Assert.Contains(EmojiText.Caption("fox", EmojiSearch.Rank("fox", EmojiCatalog.Shipped.Entries).Count, EmojiCatalog.Shipped.Entries.Count), Output);
         Assert.Contains(EmojiText.PreviewLine("🦊", "neon"), Output);
         Assert.Equal(["🦊"], EmojiPrefs.Load(_settings.ProfileDirectory).Recent);
@@ -110,7 +111,7 @@ public partial class SettingsMenuTests
         await menu.ShowAsync(CancellationToken.None);
 
         Assert.Equal("", _settings.Current.ModelAvatar);
-        Assert.Contains("  · Model avatar: " + SettingsMenu.NoAvatarLabel, Output);
+        PaneMessage.AssertOnRule(Output, "Model avatar: " + SettingsMenu.NoAvatarLabel, whole: false);
         Assert.Contains(EmojiText.GroupTab("Animals & Nature"), Output);
         pane.Dispose();
     }

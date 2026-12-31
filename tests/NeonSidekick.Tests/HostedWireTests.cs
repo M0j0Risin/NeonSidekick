@@ -89,7 +89,7 @@ public class HostedWireTests
                 ["transforms"] = JsonDocument.Parse("[]").RootElement,
             },
         };
-        var options = new ChatOptions { Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None }, MaxOutputTokens = 99, AdditionalProperties = new() { [OpenAICompatibleChatClient.PreserveThinkingKey] = true, [OpenAICompatibleChatClient.SamplingKey] = sampling } };
+        var options = new ChatOptions { Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None }, MaxOutputTokens = 99, Seed = 313, AdditionalProperties = new() { [OpenAICompatibleChatClient.PreserveThinkingKey] = true, [OpenAICompatibleChatClient.SamplingKey] = sampling } };
         var (client, stub) = Client(_ => Sse(Text("ok") + Finish("stop") + Done), "anthropic/claude-haiku-5.5", Facts(parameters: ["top_k"]), isPrivate: () => true);
 
         await Stream(client, options: options);
@@ -105,6 +105,7 @@ public class HostedWireTests
         Assert.DoesNotContain("repeat_penalty", json, StringComparison.Ordinal);
         Assert.False(body.TryGetProperty("min_p", out _));   // not among the model's parameters
         Assert.Equal(40, body.GetProperty("top_k").GetInt32());
+        Assert.Equal(313, body.GetProperty("seed").GetInt32());   // 2026-12-30
         Assert.Equal("none", body.GetProperty("reasoning").GetProperty("effort").GetString());   // written once, the extra body's dropped
         Assert.Equal("ephemeral", body.GetProperty("cache_control").GetProperty("type").GetString());
         Assert.Equal("deny", body.GetProperty("provider").GetProperty("data_collection").GetString());

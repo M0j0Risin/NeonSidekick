@@ -198,8 +198,14 @@ internal sealed partial class ChatScreen
 
         // No pane: the top hits as notices, hf_search's lines.
         var query = HfSearch.Parse(search);
+        if (query.BadSort is not null)
+        {
+            sink.Error(HfText.BadSort);   // 2026-12-30: no counts row here to say it on
+            return;
+        }
+
         var fit = HfFitNow();
-        var outcome = await _hfHub.SearchAsync(query, HfText.Sorts[0].Wire, ggufOnly: true, cancellationToken).ConfigureAwait(false);
+        var outcome = await _hfHub.SearchAsync(query, query.SortInForce.Wire, ggufOnly: true, cancellationToken).ConfigureAwait(false);
         if (!outcome.Ok)
         {
             sink.Error(_hfHub.Sentence(outcome));
@@ -211,11 +217,12 @@ internal sealed partial class ChatScreen
         var rows = fit.Service
             ? await _hfHub.CatalogFillAsync(outcome.Value!, query, fit.Local, _hfHub.CatalogCache(), cancellationToken).ConfigureAwait(false)
             : outcome.Value!;
-        var shown = HfSearch.SortLocally([.. rows.Where(r => r.IsChat)], HfText.Sorts[0].Title)
+        var listed = HfSearch.SortLocally([.. rows.Where(r => r.IsChat)], query.SortInForce.Title);
+        var shown = listed
             .Where(r => HfSearch.Matches(query, r, fit.Service ? fit.Local : null)).Take(HfPrintedRows).ToList();
         if (shown.Count == 0)
         {
-            sink.Notice(HfText.NothingMatches(search));
+            sink.Notice(HfText.EmptyAnswer(listed.Count, search));
             return;
         }
 

@@ -84,7 +84,8 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The same command with the same words. A bare <c>/settings</c> is the same over settings a bar's double-click opened on a tab of its own (2026-12-19):
-    /// ⚙️ or Ctrl+Alt+, there closes them, where it opened them again on another tab.
+    /// ⚙️ or Ctrl+Alt+, there closes them, where it opened them again on another tab. The <c>/sampling</c> pane is one line however it was opened
+    /// (2026-12-30): 🌱 over it only closes it.
     /// </summary>
     internal static bool SameLine(SlashCommand nextCommand, string nextArgs, SlashCommand command, string args)
     {
@@ -96,7 +97,8 @@ internal sealed partial class ChatScreen
         string next = nextArgs.Trim();
         string current = args.Trim();
         return string.Equals(next, current, StringComparison.OrdinalIgnoreCase)
-            || (command == SlashCommand.Settings && next.Length == 0 && current.StartsWith(SettingsBarPrefix, StringComparison.Ordinal));
+            || (command == SlashCommand.Settings && next.Length == 0 && current.StartsWith(SettingsBarPrefix, StringComparison.Ordinal))
+            || (command == SlashCommand.Sampling && OpensSampling(next) && OpensSampling(current));
     }
 
     /// <summary>
