@@ -119,7 +119,7 @@ The file tools are restricted to the working directory by design, so they police
   
   - 🏛️ **Admin commands**: the model can't use the shell to get around the native admin tools, which ask before making any changes.
 
-**Tier 3** - `shell isolation` runs the shell in a container, as an `unprivileged identity` ([Sandbox on a Mac](docs/MAC.md#shell-isolation)).
+**Tier 3** - `shell isolation` runs the shell in a container, as an unprivileged identity ([Sandbox on a Mac](docs/MAC.md#shell-isolation)).
 
 - 🦋 **unisolated** (default)
   * Shell commands run normally, with your own identity and rights.  
