@@ -1,4 +1,5 @@
 using System.Globalization;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.Plans;
 
@@ -1357,7 +1358,7 @@ public static class PlanText
         static string Listed(IReadOnlyList<string> items) =>
             string.Join(", ", items.Take(5).Select(i => "\"" + Clip(i.Trim(), 60) + "\"")) + (items.Count > 5 ? $" and {N(items.Count - 5)} more" : "");
 
-        static string Clip(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
+        static string Clip(string text, int max) => text.Length <= max ? text : TextCut.Safe(text, max - 1) + "…";
     }
 
     /// <summary>

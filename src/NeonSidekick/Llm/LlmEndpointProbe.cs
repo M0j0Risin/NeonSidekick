@@ -547,6 +547,9 @@ public sealed class LlmEndpointProbe
     private static bool Same(Uri a, Uri b) =>
         string.Equals(a.AbsoluteUri.TrimEnd('/'), b.AbsoluteUri.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The endpoint's source when the configured URL did not answer <c>/v1/models</c> and is used anyway. Pinned.</summary>
+    public const string NotAnsweringSource = "configured, not answering";
+
     /// <summary>
     /// The endpoint for a probed server: the ONE place a probe answer becomes what the client
     /// talks to. The model is <paramref name="configuredModel"/> when given, else the first the
@@ -558,9 +561,6 @@ public sealed class LlmEndpointProbe
     /// the model, if any, rides along (<see cref="LlmEndpoint.PublishedContextLength"/>): the same
     /// payload read twice, no second request.
     /// </summary>
-    /// <summary>The endpoint's source when the configured URL did not answer <c>/v1/models</c> and is used anyway. Pinned.</summary>
-    public const string NotAnsweringSource = "configured, not answering";
-
     public static LlmEndpoint Endpoint(LlmServer server, string? apiKey, string? configuredModel, bool configured)
     {
         ArgumentNullException.ThrowIfNull(server);

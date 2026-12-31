@@ -56,6 +56,7 @@ public sealed class UnzipTool : FileTool
             return new ValueTask<object?>(error);
         }
 
-        return new ValueTask<object?>(Describe(path, ToolArguments.ReadString(arguments, ToArgument), overwrite.Value));
+        string to = ToolArguments.ReadString(arguments, ToArgument);
+        return new ValueTask<object?>(Files.MentionRefusal(to, ToArgument) ?? Describe(path, to, overwrite.Value));
     }
 }

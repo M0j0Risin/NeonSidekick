@@ -5,6 +5,7 @@ using System.Threading.Channels;
 using Microsoft.Extensions.AI;
 using NeonSidekick.Diagnostics;
 using NeonSidekick.EmbeddedLlm;
+using NeonSidekick.Files;
 using NeonSidekick.Shell;
 
 namespace NeonSidekick.Claude;
@@ -101,7 +102,7 @@ public sealed class ClaudeServerHost : IClaudeServerHost
             lock (_stderr)
             {
                 string text = _stderr.ToString().Trim();
-                return text.Length <= ClaudeProcess.StderrTailChars ? text : text[^ClaudeProcess.StderrTailChars..];
+                return TextCut.Tail(text, ClaudeProcess.StderrTailChars);
             }
         }
     }

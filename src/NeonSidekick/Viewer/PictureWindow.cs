@@ -1183,7 +1183,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
                 if (action == ViewerAction.None)
                 {
                     // TAB to the terminal, a Ctrl or Alt chord to the chat (2026-10-03); Alt+F4 and the rest to the default.
-                    if (TerminalHandoff.Take((int)wParam))
+                    if (TerminalHandoff.Take((int)wParam, ViewerState.IsAutoRepeat((long)lParam)))
                     {
                         return IntPtr.Zero;
                     }

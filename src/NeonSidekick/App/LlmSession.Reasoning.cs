@@ -100,13 +100,14 @@ internal sealed partial class LlmSession
 
     /// <summary>
     /// Asks the picked server, running already, for the levels of the model <paramref name="effective"/> names now, before its reasoning picker opens:
-    /// llama.cpp, vLLM and SGLang by their model list's own word. Any other server is asked nothing.
+    /// llama.cpp, vLLM, SGLang and, since 2026-12-30 (the last-15 review's #21: its picker offered five where the model takes two), LM Studio, by their model
+    /// list's own word. Any other server is asked nothing.
     /// </summary>
     public async Task AskReasoningAsync(AppSettingsData effective, LlmServer server, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(effective);
         ArgumentNullException.ThrowIfNull(server);
-        if (!server.Result.Exists || !(LlmServer.IsLlamaCpp(server.Result.OwnedBy) || LlmServer.TokenizesMessages(server.Result.OwnedBy)) || !SelfHostedServers.IsSelfHosted(server.BaseUrl))
+        if (!server.Result.Exists || !(LlmServer.IsLlamaCpp(server.Result.OwnedBy) || LlmServer.TokenizesMessages(server.Result.OwnedBy) || IsLmStudio(server.Result.OwnedBy)) || !SelfHostedServers.IsSelfHosted(server.BaseUrl))
         {
             return;
         }
@@ -126,7 +127,8 @@ internal sealed partial class LlmSession
                 own.LlamaCpp = true;
             }
 
-            await LearnOnAsync(client, endpoint, named, cancellationToken).ConfigureAwait(false);
+            // The endpoint's own key (2026-12-31): KeyFor goes by the last connect's settings, and a server just picked isn't in them yet.
+            await LearnAnywhereAsync(client, endpoint, endpoint.ApiKey, named, lmStudio: false, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
@@ -210,7 +212,7 @@ internal sealed partial class LlmSession
             return own;
         }
 
-        var levels = lmStudio || string.Equals(endpoint.OwnedBy?.Trim(), LmStudio.Owner, StringComparison.OrdinalIgnoreCase)
+        var levels = lmStudio || IsLmStudio(endpoint.OwnedBy)
             ? await LearnFromLmStudioAsync(endpoint, key, cancellationToken).ConfigureAwait(false) : null;
         if (levels is null && !_levelsMeasured.TryGetValue(SeenKey(endpoint.BaseUrl, endpoint.ModelId), out levels))
         {
@@ -221,6 +223,8 @@ internal sealed partial class LlmSession
         Tell(client, levels);
         return levels;
     }
+
+    private static bool IsLmStudio(string? ownedBy) => string.Equals(ownedBy?.Trim(), LmStudio.Owner, StringComparison.OrdinalIgnoreCase);
 
     private static void Tell(IChatClient client, ReasoningChoices levels) => (client.GetService(typeof(IReasoningClient)) as IReasoningClient)?.TellReasoning(levels);
 

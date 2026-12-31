@@ -5,7 +5,6 @@ using NeonSidekick.Plans;
 
 namespace NeonSidekick.Audits;
 
-/// <summary>How much of a scope the passes have read (2026-10-18): the files read out of the scope's, and the ones no pass has read yet.</summary>
 /// <summary>
 /// One pass as the shadow rule sees it (2026-11-17, the gap-audit-reliability plan's step 8, for phase 3 to judge on real logs): the findings it
 /// added or reopened by severity (indexed by <see cref="AuditSeverity"/>), the shadow streak after it, whether it called <c>present_audit</c>,
@@ -13,6 +12,7 @@ namespace NeonSidekick.Audits;
 /// </summary>
 public sealed record AuditShadowPass(IReadOnlyList<int> Severities, int Streak, bool Called, bool Serious);
 
+/// <summary>How much of a scope the passes have read (2026-10-18): the files read out of the scope's, and the ones no pass has read yet.</summary>
 public sealed record AuditCoverage(int Read, int Scope, IReadOnlyList<string> Unread, IReadOnlyList<string> ReadFiles)
 {
     /// <summary>

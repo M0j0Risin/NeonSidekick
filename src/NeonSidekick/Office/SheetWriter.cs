@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Xml;
+using NeonSidekick.Files;
 using NeonSidekick.UI;
 
 namespace NeonSidekick.Office;
@@ -423,7 +424,7 @@ public sealed class SheetWriter : ISheetRows
         int widest = 0;
         foreach (string line in text.Split('\n'))
         {
-            widest = Math.Max(widest, TextCells.Width(line.Length > 200 ? line[..200] : line));
+            widest = Math.Max(widest, TextCells.Width(line.Length > 200 ? TextCut.Safe(line, 200) : line));
         }
 
         return widest;

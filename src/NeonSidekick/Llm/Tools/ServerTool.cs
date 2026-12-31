@@ -227,6 +227,12 @@ public abstract class ServerTool<TAccess> : AIFunction, IAcceptsArguments where 
 
         string folder = files.Root;
 
+        // Before the name's ending is judged (2026-12-30, the last-15 review's #14): a mention keeps its quotes, and with them no ending anyone knows.
+        if (files.MentionRefusal(export.To, ToArgument) is { } mentioned)
+        {
+            return mentioned;
+        }
+
         // Asked once (2026-11-15, the database-tools review's #128): the refusal and the format both read it.
         bool intoFolder = OutputNames.IntoFolder(export.To, files.IsExistingDirectory);
         if (OutputNames.QueryRefusal(export.To, intoFolder) is { } wrongKind)

@@ -746,7 +746,6 @@ public sealed class ObsidianVault
 
     // ---- writing ----
 
-    /// <summary>A note's text as it sits on disk: decoded, with whether it had a byte-order mark and its line ending.</summary>
     /// <summary>A note's text with the encoding it is in (2026-10-22, the codec: a UTF-16 or code-page note is written back as it was) and its main line ending.</summary>
     private readonly record struct NoteText(string Text, TextCodec Codec, string NewLine);
 

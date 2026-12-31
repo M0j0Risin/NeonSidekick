@@ -1,4 +1,5 @@
 using System.Text;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.Diagnostics;
 
@@ -66,7 +67,7 @@ public static class LogText
 
         if (sb.Length > max)
         {
-            sb.Length = max - 1;
+            sb.Length = TextCut.SafeLength(sb, max - 1);
             while (sb.Length > 0 && sb[^1] == ' ')
             {
                 sb.Length--;

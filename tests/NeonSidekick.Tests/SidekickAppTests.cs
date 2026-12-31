@@ -709,6 +709,21 @@ public partial class SidekickAppTests : IDisposable
         Assert.DoesNotContain("[notice] ", WithoutAdminNote(output));   // nothing refused: no summary, exit 0 (Headless' default); an elevated run's admin note aside
     }
 
+    /// <summary>A seed out of range is left out with one line for the run (2026-12-31): the variables are read again with every look at the settings.</summary>
+    [Fact]
+    public async Task Headless_ABadSeedInTheVariable_IsSaidOnce()
+    {
+        ServerOn1234("llama");
+        var env = new EnvironmentOverrides(n => n == EnvironmentOverrides.LlmSamplingVariable ? """{"temperature":0.2,"seed":-1}""" : TestPath.Read(n));
+        _chat.EnqueueText("One.");
+        _chat.EnqueueText("Two.");
+
+        string output = await Headless("first\nsecond\n", env);
+
+        Assert.Equal(1, output.Split("[Environment] NEONSIDEKICK_LLM_SAMPLING: left out seed -1; a seed is ").Length - 1);
+        Assert.Contains("Two.", output);
+    }
+
     /// <summary>
     /// The admin-dropped note prints with the command that raised it, right after its result line, not after the answer (2026-12-01, gap review 9).
     /// Only an elevated run (GitHub's Windows runner) raises it; headless builds its own runner, so unelevated there is nothing to place and the

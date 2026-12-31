@@ -3775,11 +3775,6 @@ public sealed class Assistant
         return new SideResponse(response.Messages.ToList(), text.ToString().Trim(), calls, usage.IsEmpty ? null : usage) { WrittenCalls = writtenCalls, AfterWritten = afterWritten };
     }
 
-    /// <summary>
-    /// Replaces the text of a response with what the filter let through: every
-    /// <see cref="TextContent"/> goes, and the cleaned text (if any) becomes one item at the front
-    /// of the first message. Function calls and reasoning items stay where they are.
-    /// </summary>
     /// <summary>The <c>--log</c> line when a call written as text never closed and was dropped (2026-09-25).</summary>
     internal const string TextCallBrokenNote = "The model wrote a tool call out as text and never closed it; it was dropped from the reply.";
 
@@ -3847,7 +3842,7 @@ public sealed class Assistant
 
     /// <summary>The <c>--log</c> line for a call the model wrote out as text (2026-09-25): <c>Text tool call generate_image: prompt="…"</c>, cut like <see cref="ToolCallLogLine"/>.</summary>
     internal static string TextCallLogLine(string name, string arguments) =>
-        "Text tool call " + name + ": " + (arguments.Length <= ToolCallLogChars ? arguments : arguments[..(ToolCallLogChars - 1)] + "…");
+        "Text tool call " + name + ": " + (arguments.Length <= ToolCallLogChars ? arguments : TextCut.Safe(arguments, ToolCallLogChars - 1) + "…");
 
     /// <summary>
     /// <paramref name="tools"/>' names, each with its schema's parameter names for the line form (2026-09-30, code review): what
@@ -3976,6 +3971,11 @@ public sealed class Assistant
         return WrittenCallIdPrefix + new string(tail);
     }
 
+    /// <summary>
+    /// Replaces the text of a response with what the filter let through: every
+    /// <see cref="TextContent"/> goes, and the cleaned text (if any) becomes one item at the front
+    /// of the first message. Function calls and reasoning items stay where they are.
+    /// </summary>
     internal static void ReplaceText(IList<ChatMessage> messages, string text)
     {
         foreach (var message in messages)
@@ -4277,7 +4277,7 @@ public sealed class Assistant
 
     /// <summary>The <c>--log</c> line for a tool call as the model sent it: <c>Tool call ask_user: {"questions": …}</c>, the arguments cut to <see cref="ToolCallLogChars"/> with an ellipsis. Pinned.</summary>
     internal static string ToolCallLogLine(string name, string argumentsJson) =>
-        "Tool call " + name + ": " + (argumentsJson.Length <= ToolCallLogChars ? argumentsJson : argumentsJson[..(ToolCallLogChars - 1)] + "…");
+        "Tool call " + name + ": " + (argumentsJson.Length <= ToolCallLogChars ? argumentsJson : TextCut.Safe(argumentsJson, ToolCallLogChars - 1) + "…");
 
     /// <summary>
     /// Whether a reply was only thinking (2026-11-30): no call (an informational one aside), no text but white space, and some thinking.
@@ -4386,7 +4386,7 @@ public sealed class Assistant
         ArgumentNullException.ThrowIfNull(body);
         string text = ErrorBody.Parse(body)?.Message ?? body.Trim();
         text = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return text.Length > MaxServerDetail ? text[..MaxServerDetail] + "…" : text;
+        return text.Length > MaxServerDetail ? TextCut.Safe(text, MaxServerDetail) + "…" : text;
     }
 
     /// <summary>

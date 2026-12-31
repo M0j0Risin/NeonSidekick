@@ -77,6 +77,17 @@ public static class OutputNames
     }
 
     /// <summary>
+    /// <see cref="WorkingDirectory.MentionRefusal"/> for a <c>to</c> that gets <paramref name="extension"/> when it has another ending (2026-12-30, the last-15
+    /// review's #14 and #17): the name as given, before anything reads it, then with its extension, since <c>@report</c> stands for <c>report.xlsx</c> too.
+    /// </summary>
+    public static string? MentionRefusal(WorkingDirectory files, string? to, string extension, string argument = "to")
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        return files.MentionRefusal(to, argument)
+            ?? (IntoFolder(to, files.IsExistingDirectory) ? null : files.MentionRefusal(WithExtension(to!.Trim(), extension), argument));
+    }
+
+    /// <summary>
     /// Whether the file at <paramref name="relative"/> lies in a folder nothing may be written beside: a <c>.neon</c>, <c>.git</c> or
     /// <c>.claude</c> at any depth (<see cref="WriteGuard.GuardedFolder"/>, any case, either separator).
     /// </summary>

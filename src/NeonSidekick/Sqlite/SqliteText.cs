@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using NeonSidekick.Files;
 using NeonSidekick.Sql;
 
 namespace NeonSidekick.Sqlite;
@@ -334,7 +335,7 @@ public static class SqliteText
         }
 
         string text = sb.ToString().TrimEnd();
-        return text.Length <= maxChars ? text : text[..maxChars] + "\n… (cut at the text cap)";
+        return text.Length <= maxChars ? text : TextCut.Safe(text, maxChars) + "\n… (cut at the text cap)";
     }
 
     private static string Rule(string what, string action) => action is "" or "NO ACTION" ? "" : " " + what + " " + action;
@@ -345,7 +346,7 @@ public static class SqliteText
 
     private static string Millis(TimeSpan elapsed) => Invariant((long)elapsed.TotalMilliseconds) + " ms";
 
-    private static string Clip(string text, int max) => text.Length <= max ? text : text[..max] + "…";
+    private static string Clip(string text, int max) => text.Length <= max ? text : TextCut.Safe(text, max) + "…";
 
     private static string Invariant(long value) => value.ToString(CultureInfo.InvariantCulture);
 }

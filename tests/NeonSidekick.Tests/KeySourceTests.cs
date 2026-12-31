@@ -235,7 +235,7 @@ public partial class KeySourceTests
     }
 
     /// <summary>Ctrl+Q used to quit; it is an ordinary key now, kept as type-ahead like any other.</summary>
-    /// <summary>The kill switch (2026-10-01): a read spends Ctrl+Alt+X on the hook and returns the next event; without a hook the key passes.</summary>
+    /// <summary>The kill switch (2026-10-01): a read spends Ctrl+Alt+Z on the hook and returns the next event; without a hook the key passes.</summary>
     [Fact]
     public async Task ReadInputAsync_KillSwitch_IsSpentOnTheHook_OrPassesWithoutOne()
     {
@@ -243,29 +243,29 @@ public partial class KeySourceTests
         var keys = new KeySource(input, FastPoll);
         int kills = 0;
         keys.KillSwitch = () => kills++;
-        input.PushKey(Keys.CtrlAlt(ConsoleKey.X));
+        input.PushKey(Keys.CtrlAlt(ConsoleKey.Z));
         input.PushKey(Keys.Char('a'));
 
         Assert.Equal(new InputEvent.Key(Keys.Char('a')), await keys.ReadInputAsync(CancellationToken.None));
         Assert.Equal(1, kills);
 
-        input.PushKey(Keys.CtrlAlt(ConsoleKey.X));
+        input.PushKey(Keys.CtrlAlt(ConsoleKey.Z));
         input.PushKey(Keys.Char('b'));
         Assert.Equal('b', (await keys.ReadKeyAsync(CancellationToken.None))!.Value.KeyChar);
-        input.PushKey(Keys.CtrlAlt(ConsoleKey.X));
+        input.PushKey(Keys.CtrlAlt(ConsoleKey.Z));
         input.PushKey(Keys.Char('c'));
         Assert.Equal('c', ((IAnsiConsoleInput)keys).ReadKey(intercept: true)!.Value.KeyChar);
         Assert.Equal(3, kills);
 
         // A hook that throws still spends the key.
         keys.KillSwitch = () => throw new InvalidOperationException("boom");
-        input.PushKey(Keys.CtrlAlt(ConsoleKey.X));
+        input.PushKey(Keys.CtrlAlt(ConsoleKey.Z));
         input.PushKey(Keys.Char('d'));
         Assert.Equal(new InputEvent.Key(Keys.Char('d')), await keys.ReadInputAsync(CancellationToken.None));
 
         keys.KillSwitch = null;
-        input.PushKey(Keys.CtrlAlt(ConsoleKey.X));
-        Assert.Equal(new InputEvent.Key(Keys.CtrlAlt(ConsoleKey.X)), await keys.ReadInputAsync(CancellationToken.None));
+        input.PushKey(Keys.CtrlAlt(ConsoleKey.Z));
+        Assert.Equal(new InputEvent.Key(Keys.CtrlAlt(ConsoleKey.Z)), await keys.ReadInputAsync(CancellationToken.None));
     }
 
     /// <summary>
@@ -306,7 +306,7 @@ public partial class KeySourceTests
         var keys = new KeySource(input, FastPoll);
         int kills = 0;
         keys.KillSwitch = () => kills++;
-        input.PushKey(Keys.CtrlAlt(ConsoleKey.X));
+        input.PushKey(Keys.CtrlAlt(ConsoleKey.Z));
         input.PushKey(Keys.Char('h'));
         using var turn = new CancellationTokenSource();
         using var stop = new CancellationTokenSource();
@@ -339,7 +339,7 @@ public partial class KeySourceTests
         Assert.Equal(new InputEvent.Key(Keys.Char('a')), await keys.ReadInputAsync(CancellationToken.None));
         Assert.Equal((1, 0), (cancels, kills));
 
-        input.PushKey(Keys.CtrlAlt(ConsoleKey.X));
+        input.PushKey(Keys.CtrlAlt(ConsoleKey.Z));
         input.PushKey(Keys.Ctrl(ConsoleKey.L));
         input.PushKey(Keys.Char('b'));
         Assert.Equal('b', (await keys.ReadKeyAsync(CancellationToken.None))!.Value.KeyChar);

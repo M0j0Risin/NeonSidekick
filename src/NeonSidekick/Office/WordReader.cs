@@ -1735,7 +1735,7 @@ public sealed partial class WordReader
             }
 
             _spaceNext = false;
-            var added = text.AsSpan(0, Math.Min(text.Length, Math.Max(Left, 0)));
+            var added = TextCut.Safe(text.AsSpan(), Math.Max(Left, 0));
 
             // 2026-12-08, review fix #65: deleted text (changes: true writes it inside its mark) is never covered text, so a range reads
             // the document as it stands, not its old words mixed with the new.

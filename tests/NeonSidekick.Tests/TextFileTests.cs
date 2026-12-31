@@ -101,6 +101,13 @@ public sealed class TextFileTests : IDisposable
         Assert.Equal("ab\U0001F600", TextCut.Safe(text, 4));
         Assert.Equal(4, TextCut.SafeStart(text, 3));
         Assert.Equal(text, TextCut.Safe(text, 100));
+
+        // From the end, and a builder's (2026-12-30, the last-15 review's #12).
+        Assert.Equal("cd", TextCut.Tail(text, 3));
+        Assert.Equal("\U0001F600cd", TextCut.Tail(text, 4));
+        Assert.Equal((text, ""), (TextCut.Tail(text, 100), TextCut.Tail(text, 0)));
+        var sb = new System.Text.StringBuilder(text);
+        Assert.Equal([0, 2, 2, 4, 6], new[] { -1, 2, 3, 4, 100 }.Select(max => TextCut.SafeLength(sb, max)));
     }
 
     // ── read_file ────────────────────────────────────────────────────────────

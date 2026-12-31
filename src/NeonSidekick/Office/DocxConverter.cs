@@ -66,7 +66,7 @@ public sealed class DocxConverter
         }
 
         // The target's name judged before the source is read and parsed (2026-10-29, review P5-13).
-        if (OutputNames.Refusal(request.To, Extension, _files.IsExistingDirectory) is { } refusal)
+        if ((OutputNames.MentionRefusal(_files, request.To, Extension) ?? OutputNames.Refusal(request.To, Extension, _files.IsExistingDirectory)) is { } refusal)
         {
             return refusal;
         }

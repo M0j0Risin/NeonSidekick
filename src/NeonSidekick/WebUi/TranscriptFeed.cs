@@ -1,4 +1,5 @@
 using System.Text;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.WebUi;
 
@@ -148,7 +149,7 @@ public sealed class TranscriptFeed
         ArgumentNullException.ThrowIfNull(text);
         if (kind == FeedKind.ToolResult && text.Length > MaxResultChars)
         {
-            text = text[..MaxResultChars] + "…";
+            text = TextCut.Safe(text, MaxResultChars) + "…";
         }
 
         WebEntry added;
@@ -367,7 +368,7 @@ public sealed class TranscriptFeed
             int room = MaxThinkingChars - open.Text.Length;
             if (text.Length >= room)
             {
-                text = text[..Math.Max(0, room)] + "…";
+                text = TextCut.Safe(text, Math.Max(0, room)) + "…";
                 open.Capped = true;
             }
 
@@ -419,7 +420,7 @@ public sealed class TranscriptFeed
             int room = MaxOutputChars - open.Text.Length;
             if (text.Length >= room)
             {
-                text = text[..Math.Max(0, room)] + "…";
+                text = TextCut.Safe(text, Math.Max(0, room)) + "…";
                 open.Capped = true;
             }
 

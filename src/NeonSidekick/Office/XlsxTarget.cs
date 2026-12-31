@@ -87,7 +87,7 @@ public sealed class XlsxTarget : ITableFileTarget
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(time);
-        refusal = OutputNames.Refusal(request.To, Extension, files.IsExistingDirectory);
+        refusal = OutputNames.MentionRefusal(files, request.To, Extension) ?? OutputNames.Refusal(request.To, Extension, files.IsExistingDirectory);
         if (refusal is not null)
         {
             return null;

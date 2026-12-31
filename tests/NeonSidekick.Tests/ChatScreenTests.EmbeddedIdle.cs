@@ -59,6 +59,132 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
+    /// A redraw while the model is only unloaded prints no "no server set" (2026-12-30, the user's find), and loads nothing; the next message does.
+    /// </summary>
+    [Fact]
+    public async Task IdleUnload_ThenClear_SaysNothingAboutAServer_AndTheNextMessageReloads()
+    {
+        var embedded = OnTheEmbeddedE2bUnloadingAt20();
+        _chat.EnqueueText("Back.");
+        StepsWhenIdle(
+            _ => _time.Advance(IdleTwenty),
+            input => { Assert.True(_session.ShownUnloaded); PushLine(input, "/clear"); },
+            input => { Assert.True(_session.ShownUnloaded); Assert.Single(embedded.Starts); PushLine(input, "hello"); },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Equal(1, Refreshes(output));
+        Assert.DoesNotContain(LlmSession.NoServerLine, output);
+        Assert.Contains("● Back.", output);
+        Assert.Equal(2, embedded.Starts.Count);
+    }
+
+    /// <summary>The same after the embedded server crashed (2026-12-30).</summary>
+    [Fact]
+    public async Task ACrash_ThenClear_SaysNothingAboutAServer_AndTheNextMessageRestarts()
+    {
+        var embedded = OnTheEmbeddedE2b();
+        _chat.EnqueueText("Back.");
+        StepsWhenIdle(
+            _ => embedded.Crash(),
+            input => { Assert.True(_session.ShownUnloaded); PushLine(input, "/clear"); },
+            Line("hello"),
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Equal(1, Refreshes(output));
+        Assert.DoesNotContain(LlmSession.NoServerLine, output);
+        Assert.Contains("● Back.", output);
+        Assert.Equal(2, embedded.Starts.Count);
+    }
+
+    /// <summary>A model unloaded for good is no server: a redraw still says so (2026-12-30).</summary>
+    [WindowsFact]
+    public async Task KillSwitch_AfterAnIdleUnload_ThenClear_StillSaysNoServer()
+    {
+        OnTheEmbeddedE2bUnloadingAt20();
+        StepsWhenIdle(
+            _ => _time.Advance(IdleTwenty),
+            input => input.Push(Keys.CtrlAlt(ConsoleKey.Z), Keys.CtrlAlt(ConsoleKey.Z)),
+            Line("/clear"),
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Equal(1, Refreshes(output));
+        Assert.Contains(LlmSession.NoServerLine, output);
+        Assert.False(_session.ShownUnloaded);
+    }
+
+    [Fact]
+    public void IdleRuleText_ShowsTheLastMinuteAlone()
+    {
+        Assert.Null(ChatScreen.IdleRuleText(null));
+        Assert.Null(ChatScreen.IdleRuleText(TimeSpan.FromSeconds(60)));
+        Assert.Equal("💤 00:59", ChatScreen.IdleRuleText(TimeSpan.FromSeconds(59)));
+        Assert.Equal("💤 00:01", ChatScreen.IdleRuleText(TimeSpan.FromSeconds(1)));
+        Assert.Null(ChatScreen.IdleRuleText(TimeSpan.Zero));
+        Assert.Null(ChatScreen.IdleRuleText(TimeSpan.FromSeconds(-3)));
+    }
+
+    /// <summary>The last minute on the lower rule (2026-12-30, the user's ask), gone once the model is unloaded.</summary>
+    [Fact]
+    public async Task IdleUnload_TheLastMinute_CountsDownOnTheLowerRule()
+    {
+        var embedded = OnTheEmbeddedE2bUnloadingAt20();
+        LoadOnThePane();
+        int unloaded = 0;
+        StepsWhenIdle(
+            input =>
+            {
+                _time.Advance(TimeSpan.FromMinutes(19));
+                Assert.DoesNotContain("💤 0", Output);
+                _time.Advance(TimeSpan.FromSeconds(3));
+                Assert.Contains("💤 00:57 ─", Output);
+                _time.Advance(TimeSpan.FromSeconds(57));
+            },
+            input => { Assert.True(_session.ShownUnloaded); unloaded = Output.Length; PushLine(input, "/echo one"); },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Equal(1, embedded.Stops);
+        Assert.DoesNotContain("💤 0", output[unloaded..]);
+    }
+
+    /// <summary>A double-click on 💤 keeps the model loaded (2026-12-30): the full minutes start again.</summary>
+    [Fact]
+    public async Task IdleUnload_ADoubleClickOnTheLastMinute_StartsTheFullMinutesAgain()
+    {
+        var embedded = OnTheEmbeddedE2bUnloadingAt20();
+        LoadOnThePane();
+        int clicked = 0;
+        StepsWhenIdle(
+            input =>
+            {
+                _time.Advance(TimeSpan.FromMinutes(19) + TimeSpan.FromSeconds(3));
+                input.PushClick(234, 101);
+                input.PushClick(234, 101);
+            },
+            input =>
+            {
+                Assert.Equal(IdleTwenty, _session.IdleLeft);
+                clicked = Output.Length;
+                _time.Advance(TimeSpan.FromMinutes(19));   // well past the first 20
+                PushLine(input, "/echo one");
+            },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.DoesNotContain("💤 0", output[clicked..]);
+        Assert.Equal(0, embedded.Stops);
+        Assert.False(_session.ShownUnloaded);
+    }
+
+    /// <summary>
     /// A botchat's extras kept past the chat (<c>Botchat stop extra servers</c> off) unload by the same setting (2026-12-05, feature idea #27),
     /// one line each, never while the chat runs.
     /// </summary>
@@ -285,7 +411,7 @@ public partial class ChatScreenTests
             {
                 embedded.StartGate = async ct =>
                 {
-                    input.Push(Keys.CtrlAlt(ConsoleKey.X), Keys.CtrlAlt(ConsoleKey.X));
+                    input.Push(Keys.CtrlAlt(ConsoleKey.Z), Keys.CtrlAlt(ConsoleKey.Z));
                     await Task.Delay(TimeSpan.FromSeconds(10), ct);
                 };
                 PushLine(input, "hello");
@@ -310,7 +436,7 @@ public partial class ChatScreenTests
         var embedded = OnTheEmbeddedE2bUnloadingAt20();
         StepsWhenIdle(
             _ => _time.Advance(IdleTwenty),
-            input => input.Push(Keys.CtrlAlt(ConsoleKey.X), Keys.CtrlAlt(ConsoleKey.X)),
+            input => input.Push(Keys.CtrlAlt(ConsoleKey.Z), Keys.CtrlAlt(ConsoleKey.Z)),
             Line("hello"),
             input => { input.Push(Keys.Ctrl(ConsoleKey.A), Keys.Backspace); PushLine(input, "/exit"); });
 

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.HomeAssistant;
 
@@ -53,7 +54,6 @@ public static partial class HaText
 
     // ─── /ha's argument list and /ha stills (moved here 2026-10-27, the review: they were inline in HaCommand and HaStillsCommand) ──
 
-    /// <summary>A <c>/ha</c> verb's note in the argument list; empty for one with none.</summary>
     /// <summary><c>/ha on|off|toggle</c>'s two words for every one of them (2026-12-23, the completion review's #25), as the resolve reads them.</summary>
     public const string AllWord = "all";
     public const string EverythingWord = "everything";
@@ -61,6 +61,7 @@ public static partial class HaText
     /// <summary>Their note on the argument list. Pinned.</summary>
     public const string AllTargetsNote = "every one it can switch that is on hand";
 
+    /// <summary>A <c>/ha</c> verb's note in the argument list; empty for one with none.</summary>
     public static string VerbNote(string verb) => verb switch
     {
         "on" => "turn a room or a light on, optionally at a brightness",
@@ -84,10 +85,10 @@ public static partial class HaText
     public const string StillsThumbsNote = "open the camera stills' folder as thumbnails";
     public const string StillsPurgeNote = "delete every camera still saved there";
 
-    /// <summary>Bare <c>/ha stills</c>, or a word it does not know. Pinned.</summary>
     /// <summary>The camera stills' fixed folder, as a picture-folder setting's refusal names it (2026-11-28, #60).</summary>
     public const string StillsFolderOwner = "the Home Assistant camera stills (" + HaCamera.FolderName + ")";
 
+    /// <summary>Bare <c>/ha stills</c>, or a word it does not know. Pinned.</summary>
     public const string StillsUsage = "Usage: /ha stills browse|view|thumbs|purge";
 
     /// <summary><c>/ha stills</c>' refusal headless. Pinned.</summary>
@@ -834,5 +835,5 @@ public static partial class HaText
 
     private static string Single(string text) => string.Join(' ', text.Split(['\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries)).Trim();
 
-    private static string Clip(string text, int max) => text.Length <= max ? text : text[..max] + "…";
+    private static string Clip(string text, int max) => text.Length <= max ? text : TextCut.Safe(text, max) + "…";
 }

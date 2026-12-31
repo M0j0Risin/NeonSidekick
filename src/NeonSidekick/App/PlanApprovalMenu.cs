@@ -33,7 +33,6 @@ public sealed class PlanApprovalMenu
         _checkLine = checkLine ?? (_ => null);
     }
 
-    /// <summary>The hotkeys: the rows' letters, lower case.</summary>
     /// <summary>The hotkeys: the rows' letters, lower case (<c>l</c> for the Ralph loop since 2026-10-18).</summary>
     public static readonly IReadOnlyDictionary<char, int> Hotkeys = new Dictionary<char, int> { ['a'] = 0, ['f'] = 1, ['l'] = 2, ['r'] = 3, ['g'] = 4, ['c'] = 5 };
 

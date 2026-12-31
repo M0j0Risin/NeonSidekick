@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using NeonSidekick.Files;
 using NeonSidekick.Sql;
 
 namespace NeonSidekick.DuckDb;
@@ -415,7 +416,7 @@ public static class DuckDbText
         }
 
         string text = sb.ToString().TrimEnd();
-        return text.Length <= maxChars ? text : text[..maxChars] + "\n… (cut at the text cap)";
+        return text.Length <= maxChars ? text : TextCut.Safe(text, maxChars) + "\n… (cut at the text cap)";
     }
 
     /// <summary>An index's expressions as DuckDB lists them (<c>['(lower(x))', 'y']</c>) read as <c>lower(x), y</c>.</summary>
@@ -435,7 +436,7 @@ public static class DuckDbText
 
     private static string Millis(TimeSpan elapsed) => Invariant((long)elapsed.TotalMilliseconds) + " ms";
 
-    private static string Clip(string text, int max) => text.Length <= max ? text : text[..max] + "…";
+    private static string Clip(string text, int max) => text.Length <= max ? text : TextCut.Safe(text, max) + "…";
 
     private static string Invariant(long value) => value.ToString(CultureInfo.InvariantCulture);
 }

@@ -3862,7 +3862,7 @@ internal sealed partial class SettingsMenu
     public static string LimitedSkillRow(Skills.Skill skill, bool chosen, int width)
     {
         ArgumentNullException.ThrowIfNull(skill);
-        string about = skill.Description.Length > 60 ? skill.Description[..59] + "…" : skill.Description;
+        string about = skill.Description.Length > 60 ? TextCut.Safe(skill.Description, 59) + "…" : skill.Description;
         return Markup.Escape((chosen ? "[x] " : "[ ] ") + skill.Name.PadRight(width)) + Theme.DimMarkup(about);
     }
 
@@ -3890,7 +3890,7 @@ internal sealed partial class SettingsMenu
             rows.Add((SectionRule.Markup(group.Label, group.Count, group.Note.Length > 0 ? group.Note : null), null, true));
             foreach (var tool in group.Tools)
             {
-                string about = tool.Description.Length > 60 ? tool.Description[..59] + "…" : tool.Description;
+                string about = tool.Description.Length > 60 ? TextCut.Safe(tool.Description, 59) + "…" : tool.Description;
                 string note = group.Offered && group.ToolNotes.TryGetValue(tool.Name, out var why) ? "  " + why : "";
                 rows.Add((Markup.Escape((chosen.Contains(tool.Name) ? "[x] " : "[ ] ") + tool.Name.PadRight(ToolsText.NameWidth)) + Theme.DimMarkup(about + note), tool.Name, false));
             }
@@ -4130,7 +4130,6 @@ internal sealed partial class SettingsMenu
     /// <summary>How the menu shows an empty <see cref="AppSettingsData.ImageEditOutputFolder"/> (2026-10-04): the result lands beside its source. Pinned.</summary>
     public const string ImageEditBesideLabel = "(beside the source)";
 
-    /// <summary>The settings-menu wording for a bad <see cref="SettingsField.ImageEditOutputFolder"/>: a folder under the profile's images folder since 2026-10-10 (the user's ask; the working directory's from 2026-10-04, the Camera output folder's words until it moved, 2026-10-09). Pinned.</summary>
     /// <summary>A picture folder another picture setting already saves into (2026-11-28, the a9235f1e review's #60): each folder has its own purge.</summary>
     public static string PictureFolderShared(string other) => $"is the same folder as {other}: each picture folder needs its own, since each has a purge";
 
@@ -4161,6 +4160,7 @@ internal sealed partial class SettingsMenu
             : null;
     }
 
+    /// <summary>The settings-menu wording for a bad <see cref="SettingsField.ImageEditOutputFolder"/>: a folder under the profile's images folder since 2026-10-10 (the user's ask; the working directory's from 2026-10-04, the Camera output folder's words until it moved, 2026-10-09). Pinned.</summary>
     public const string ImageEditOutputFolderError = "must be a folder under the profile's images folder (a relative path), or empty";
 
     /// <summary>A row of the image-edit metadata picker: the name padded, what it keeps dim (2026-10-04).</summary>
@@ -5875,13 +5875,6 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// <see cref="PickAsync"/> for a list whose rows can be removed (2026-10-16, the user's ask: Delete removes the highlighted row on every
-    /// list that removes one): the page as <see cref="MenuPage.Removes"/>, with <paramref name="buttons"/> on its title row when given; the row
-    /// (the cursor's for a button or Delete), the button pressed (−1 for none) and whether it was Delete, which the caller sends to its own
-    /// remove, skipping a row that is no item (an add row). The two wrappers above drop <see cref="MenuPick.Remove"/>, so a Delete on an add
-    /// row would come back as Enter on it. Without the pane (the Spectre prompt) there are no buttons and no Delete.
-    /// </summary>
-    /// <summary>
     /// <see cref="PickListAsync"/> with Space's toggle (2026-11-27, the Advisor list's and a workflow's LoRAs page's on/off): on the pane the
     /// page's <see cref="MenuPage.SpaceToggles"/> returns <see cref="MenuPick.Toggle"/>; without it a pick is Enter, never a toggle.
     /// </summary>
@@ -5897,6 +5890,13 @@ internal sealed partial class SettingsMenu
         return await PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is { } row ? (row, -1, false, false) : null;
     }
 
+    /// <summary>
+    /// <see cref="PickAsync"/> for a list whose rows can be removed (2026-10-16, the user's ask: Delete removes the highlighted row on every
+    /// list that removes one): the page as <see cref="MenuPage.Removes"/>, with <paramref name="buttons"/> on its title row when given; the row
+    /// (the cursor's for a button or Delete), the button pressed (−1 for none) and whether it was Delete, which the caller sends to its own
+    /// remove, skipping a row that is no item (an add row). The two wrappers above drop <see cref="MenuPick.Remove"/>, so a Delete on an add
+    /// row would come back as Enter on it. Without the pane (the Spectre prompt) there are no buttons and no Delete.
+    /// </summary>
     /// <param name="stale">Makes the page a live one (<see cref="MenuPane.PickAsync"/>): when it fires, <c>Refresh</c> comes back true with the cursor's row and nothing picked.</param>
     private async Task<(int Row, int Button, bool Remove, bool Refresh)?> PickListAsync(MenuPage page, int cursor, CancellationToken cancellationToken, IReadOnlyList<MenuButton>? buttons = null,
         CancellationToken stale = default)
@@ -9315,11 +9315,6 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// The default-printer picker (2026-09-28): <see cref="WindowsDefaultPrinterLabel"/> first, then every installed printer (the
-    /// Windows default marked), the saved one under the cursor; a saved printer no longer installed stays as a row of its own, so
-    /// the picker never drops it silently.
-    /// </summary>
-    /// <summary>
     /// <c>Profile monitor setup</c>'s picker (2026-11-30, saved setups): <c>none</c> first, then each saved setup with its layout as the note; a saved
     /// value no longer saved keeps its own row; with nothing saved, a dim line saying where one is made. Nothing on the monitors changes here.
     /// </summary>
@@ -9358,6 +9353,11 @@ internal sealed partial class SettingsMenu
         return true;
     }
 
+    /// <summary>
+    /// The default-printer picker (2026-09-28): <see cref="WindowsDefaultPrinterLabel"/> first, then every installed printer (the
+    /// Windows default marked), the saved one under the cursor; a saved printer no longer installed stays as a row of its own, so
+    /// the picker never drops it silently.
+    /// </summary>
     private async Task<bool> PickDefaultPrinterAsync(AppSettingsData saved, CancellationToken cancellationToken)
     {
         var printers = _printers();
@@ -9420,11 +9420,6 @@ internal sealed partial class SettingsMenu
     }
 
     /// <summary>
-    /// <c>HomeAssistant › API key</c> (2026-09-28): a masked slot on the pane (<see cref="UI.InputLine"/>'s <c>mask</c>), the token
-    /// never put back on the line — typing replaces it, empty clears it — then encrypted for this Windows user before it reaches
-    /// the file (<see cref="HomeAssistant.HaSession.Protect"/>); where DPAPI fails, kept as typed and said so.
-    /// </summary>
-    /// <summary>
     /// A key that needs nothing else, the YouTube API key (2026-10-05) and the Brave Search API key (2026-11-07):
     /// <see cref="SetHomeAssistantTokenAsync"/>'s masked field, typed or pasted, never put back on the line; empty clears it. Saved
     /// DPAPI-encrypted, kept as typed (with <paramref name="plainWarning"/>) when DPAPI refuses.
@@ -9457,6 +9452,11 @@ internal sealed partial class SettingsMenu
         return true;
     }
 
+    /// <summary>
+    /// <c>HomeAssistant › API key</c> (2026-09-28): a masked slot on the pane (<see cref="UI.InputLine"/>'s <c>mask</c>), the token
+    /// never put back on the line — typing replaces it, empty clears it — then encrypted for this Windows user before it reaches
+    /// the file (<see cref="HomeAssistant.HaSession.Protect"/>); where DPAPI fails, kept as typed and said so.
+    /// </summary>
     private async Task<bool> SetHomeAssistantTokenAsync(MenuPage page, int row, CancellationToken cancellationToken)
     {
         InputResult result;
@@ -13756,6 +13756,17 @@ internal sealed partial class SettingsMenu
             : trimmed;
     }
 
+    /// <summary>
+    /// <see cref="UnquotePath"/> for a path that may be a mention (2026-12-30, the last-15 review's #18): <c>@"my clip.mp4"</c> is <c>@my clip.mp4</c>, whose
+    /// ending can be read and whose sign the lookup drops, unless a file is really called so.
+    /// </summary>
+    public static string UnquoteMention(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        string trimmed = text.Trim();
+        return trimmed.Length > 3 && trimmed[0] == '@' && trimmed[1] is ('"' or '\'') && trimmed[^1] == trimmed[1] ? "@" + UnquotePath(trimmed[1..]) : UnquotePath(trimmed);
+    }
+
     /// <summary>A working directory the row and <c>/cwd</c> accept: a full (rooted) path, or nothing at all.</summary>
     public static bool IsWorkingDirectoryCandidate(string? text) =>
         text is not null && (text.Trim().Length == 0 || Path.IsPathRooted(text.Trim()));
@@ -13901,10 +13912,10 @@ internal sealed partial class SettingsMenu
     /// <summary><c>100 round trips</c>, <c>1 round trip</c>: the tool-iteration cap as the row shows it.</summary>
     public static string RoundTrips(int value) => value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " round trip" : " round trips");
 
-    /// <summary><c>5 passes</c>, <c>1 pass</c>, <see cref="NoCapLabel"/> for 0: <see cref="AppSettingsData.PlanGapPasses"/> as the row shows it (2026-10-13).</summary>
     /// <summary><c>Plan size limit</c>'s value (2026-12-08): <c>20,000 characters</c>.</summary>
     public static string PlanSizeValue(int value) => Plans.RalphText.Count(value) + " characters";
 
+    /// <summary><c>5 passes</c>, <c>1 pass</c>, <see cref="NoCapLabel"/> for 0: <see cref="AppSettingsData.PlanGapPasses"/> as the row shows it (2026-10-13).</summary>
     public static string GapPasses(int value) => value <= 0 ? NoCapLabel : value.ToString("N0", CultureInfo.InvariantCulture) + (value == 1 ? " pass" : " passes");
 
     /// <summary>The Ralph loop's automatic cap (2026-10-18): three a remaining step.</summary>

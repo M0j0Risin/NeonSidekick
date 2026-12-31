@@ -97,13 +97,14 @@ public sealed class GitAccess
     /// <remarks>
     /// The path as written while the disk, the index or HEAD holds it (2026-12-30, the review's #2: a deleted <c>@types/x.ts</c> was answered with
     /// <c>types/x.ts</c>), else what a read finds (<see cref="WorkingDirectory.Resolve(string, bool, out string)"/>: the user's mention without its
-    /// sign). <paramref name="asWritten"/>: a name the app itself gives, never a mention.
+    /// sign). <paramref name="asWritten"/>: a name the app itself gives, never a mention. <paramref name="commits"/> (the last-15 review's #22): the commits the
+    /// call asks about, whose trees, and their parents', count too, or a file deleted two commits back was answered with the other one's.
     /// </remarks>
-    public GitOutcome Locate(string relative, out RepoLocation? location, out string full, out string detail, bool asWritten = false)
+    public GitOutcome Locate(string relative, out RepoLocation? location, out string full, out string detail, bool asWritten = false, IReadOnlyList<string?>? commits = null)
     {
         var written = _files.ResolveAsWritten(relative, out full);
         if (!asWritten && _files.Resolve(relative, forWrite: false, out string found) == FileOutcome.Ok && !string.Equals(found, full, StringComparison.Ordinal)
-            && !(written == FileOutcome.Ok && IsKept(full)))
+            && !(written == FileOutcome.Ok && IsKept(full, commits ?? [])))
         {
             (written, full) = (FileOutcome.Ok, found);
         }
@@ -118,8 +119,11 @@ public sealed class GitAccess
         return LocateFull(full, out location, out detail);
     }
 
-    /// <summary>Whether the repository <paramref name="full"/> lies in holds it in its index or in HEAD; false when there is none, or it can't be read.</summary>
-    private bool IsKept(string full)
+    /// <summary>
+    /// Whether the repository <paramref name="full"/> lies in holds it in its index, in HEAD or in one of <paramref name="commits"/>; false when there is none,
+    /// or it can't be read.
+    /// </summary>
+    private bool IsKept(string full, IReadOnlyList<string?> commits)
     {
         if (LocateFull(full, out var location, out _) != GitOutcome.Ok || RepoPath(location!, full) is not { Length: > 0 } repoPath)
         {
@@ -129,7 +133,8 @@ public sealed class GitAccess
         try
         {
             using var repo = new Repository(location!.GitDirectory);
-            return IsKept(repo, repoPath);
+            return IsKept(repo, repoPath)
+                || commits.Any(name => TryCommit(repo, name ?? "", out var commit, out _) == GitOutcome.Ok && (commit![repoPath] is not null || commit.Parents.Any(p => p[repoPath] is not null)));
         }
         catch (Exception ex) when (ex is LibGit2SharpException or IOException or UnauthorizedAccessException)
         {
@@ -317,7 +322,17 @@ public sealed class GitAccess
     public GitLogReport Log(string relative, string reference, int max, GitLogFilter? filter = null) => Log(relative, reference, max, filter, MaxLogWalk);
 
     /// <summary><see cref="Log(string, string, int, GitLogFilter?)"/> with the walk's cap given (tests reach it over a small repository).</summary>
-    internal GitLogReport Log(string relative, string reference, int max, GitLogFilter? filter, int walkCap) => Run(relative, GitLogReport.Refused, (repo, location, full) =>
+    /// <remarks>
+    /// A name with a mention's sign is looked for as written first (2026-12-30, the last-15 review's #22): any commit that changed it, the filter aside, makes
+    /// it the file meant, though no tree at hand holds it any more.
+    /// </remarks>
+    internal GitLogReport Log(string relative, string reference, int max, GitLogFilter? filter, int walkCap)
+    {
+        bool asWritten = Llm.MentionName.Path(relative) is not null && LogOf(relative, reference, 1, null, walkCap, asWritten: true) is { Outcome: GitOutcome.Ok, Commits.Count: > 0 };
+        return LogOf(relative, reference, max, filter, walkCap, asWritten);
+    }
+
+    private GitLogReport LogOf(string relative, string reference, int max, GitLogFilter? filter, int walkCap, bool asWritten) => Run(relative, GitLogReport.Refused, (repo, location, full) =>
     {
         if (RepoPath(location, full) is not { } prefix)
         {
@@ -384,7 +399,7 @@ public sealed class GitAccess
             WalkCap = walkCap,
             MaybeMore = maybeMore,
         };
-    });
+    }, asWritten);
 
     /// <summary>One commit (<paramref name="relative"/> = <c>""</c>: its header and the files it changed) or the path at that commit (a file's text, a folder's entries).</summary>
     /// <remarks><paramref name="asWritten"/>: <see cref="Locate"/>'s.</remarks>
@@ -436,8 +451,8 @@ public sealed class GitAccess
 
         var lines = UnifiedDiff.Split(text);
         bool cut = text.Length > MaxShowChars;
-        return new GitShowReport(GitOutcome.Ok, "", info, [], false, shown, cut ? text[..MaxShowChars] : text, lines.Lines.Count, cut, []);
-    }, asWritten);
+        return new GitShowReport(GitOutcome.Ok, "", info, [], false, shown, cut ? TextCut.Safe(text, MaxShowChars) : text, lines.Lines.Count, cut, []);
+    }, asWritten, [reference]);
 
     /// <summary>The changes <paramref name="request"/> names, narrowed to its path, the patch cut at <paramref name="maxLines"/>.</summary>
     public GitDiffReport Diff(GitDiffRequest request, int maxLines) => DiffCore(request, maxLines, pathsOnly: false, MaxChangedFiles, CancellationToken.None);
@@ -531,7 +546,7 @@ public sealed class GitAccess
             bool truncated = all.Count > maxLines;
             string patch = string.Join("\n", truncated ? all.Take(maxLines) : all);
             return new GitDiffReport(GitOutcome.Ok, "", request.Kind, label, files.Select(f => f.Change).ToList(), filesTruncated, patch, added, deleted, truncated, all.Count, subject);
-        });
+        }, commits: request.Kind switch { GitDiffKind.Commit => [request.Reference], GitDiffKind.Range => [request.From, request.To], _ => null });
     }
 
     /// <summary>Who last changed each line of the file <paramref name="relative"/> at <paramref name="reference"/> (blank = HEAD), over the window <paramref name="fromLine"/>–<paramref name="toLine"/> (1-based; null = the start / <see cref="MaxBlameLines"/> on).</summary>
@@ -582,7 +597,7 @@ public sealed class GitAccess
         }
 
         return new GitBlameReport(GitOutcome.Ok, "", shown, ReferenceName(repo, reference), from, to, total, blamed, shas.Count);
-    });
+    }, commits: [reference]);
 
     /// <summary>The local branches, the remote-tracking branches and the tags, each capped.</summary>
     public GitRefsReport Refs(string relative) => Run(relative, GitRefsReport.Refused, (repo, location, full) =>
@@ -2485,9 +2500,9 @@ public sealed class GitAccess
     // ---- the frame ----
 
     /// <summary>Locates the repository for <paramref name="relative"/>, opens it for <paramref name="act"/> alone and maps what libgit2 refuses.</summary>
-    private T Run<T>(string relative, Func<GitOutcome, string, T> refused, Func<Repository, RepoLocation, string, T> act, bool asWritten = false)
+    private T Run<T>(string relative, Func<GitOutcome, string, T> refused, Func<Repository, RepoLocation, string, T> act, bool asWritten = false, IReadOnlyList<string?>? commits = null)
     {
-        var located = Locate(relative ?? "", out var location, out string full, out string detail, asWritten);
+        var located = Locate(relative ?? "", out var location, out string full, out string detail, asWritten, commits);
         if (located != GitOutcome.Ok)
         {
             // The sentence names the path as the model gave it, or the root itself when that is what it named.

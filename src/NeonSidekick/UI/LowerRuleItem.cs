@@ -50,7 +50,7 @@ public enum LowerRuleKind
     Camera = 11,
 
     /// <summary>
-    /// The messages waiting to be sent, <c>📤 2 queued</c> (the status bar's until 2026-11-26, the user's ask): pinned at the rule's left end, the
+    /// The messages waiting to be sent, <c>⏳ 2 queued</c> (📤 until 2026-12-30; the status bar's until 2026-11-26, the user's ask): pinned at the rule's left end, the
     /// jobs at its right. A double-click is <c>/queue</c>.
     /// </summary>
     Queued = 12,
@@ -85,6 +85,12 @@ public enum LowerRuleKind
     /// seed does and only reminds, so a narrow window drops it before anything else. A double-click opens <c>/sampling</c> on the seed's row.
     /// </summary>
     Seed = 17,
+
+    /// <summary>
+    /// The last minute before the embedded model's idle unload, <c>💤 00:57</c> (2026-12-30, the user's ask), between the camera and the pin; dropped with the
+    /// pin's rank, before it. A double-click keeps the model loaded: the full minutes start again.
+    /// </summary>
+    IdleUnload = 18,
 }
 
 /// <summary>One item on the lower rule (2026-11-23): its kind and its text, drawn whole or not at all (<see cref="ScreenPane.LowerRuleFit"/>).</summary>

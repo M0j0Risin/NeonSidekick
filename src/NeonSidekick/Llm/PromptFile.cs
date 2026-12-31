@@ -1,5 +1,6 @@
 using System.Globalization;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.Llm;
 
@@ -264,7 +265,7 @@ public abstract class PromptFile
         truncated = text.Length > maxLength;
         if (truncated)
         {
-            text = text[..(maxLength - 1)].TrimEnd() + "…";
+            text = TextCut.Safe(text, maxLength - 1).TrimEnd() + "…";
         }
 
         return text;

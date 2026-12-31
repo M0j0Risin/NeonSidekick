@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
+using NeonSidekick.Files;
 using NeonSidekick.Llm;
 
 namespace NeonSidekick.Claude;
@@ -161,7 +162,7 @@ public static class ClaudeServerInput
         string body = string.Join("\n\n", lines);
         if (body.Length > PreambleChars)
         {
-            body = "…" + body[^PreambleChars..];
+            body = "…" + TextCut.Tail(body, PreambleChars);
         }
 
         return ClaudeCliText.PreambleHeader + "\n\n" + body;

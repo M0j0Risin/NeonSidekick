@@ -205,7 +205,6 @@ public sealed class PrivateConversation
         }
     }
 
-    /// <summary>The conversation's lists emptied: a new conversation (not a private one carrying on). The owed files stay.</summary>
     /// <summary>
     /// Which conversation this is (2026-11-28, the a9235f1e review's #34): bumped by every <see cref="Reset"/>, so a job started in one (the
     /// 📹 chip's still) can tell, when it lands, that the conversation it was started in has ended.
@@ -214,6 +213,7 @@ public sealed class PrivateConversation
 
     private int _serial;
 
+    /// <summary>The conversation's lists emptied: a new conversation (not a private one carrying on). The owed files stay.</summary>
     public void Reset()
     {
         Interlocked.Increment(ref _serial);

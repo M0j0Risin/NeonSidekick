@@ -47,6 +47,7 @@ public sealed class ZipTool : FileTool
             return new ValueTask<object?>(FileText.BadBoolean(OverwriteArgument, raw));
         }
 
-        return new ValueTask<object?>(Describe(ReadPath(arguments), ToolArguments.ReadString(arguments, ToArgument), overwrite.Value));
+        string to = ToolArguments.ReadString(arguments, ToArgument);
+        return new ValueTask<object?>(Files.MentionRefusal(to, ToArgument) ?? Describe(ReadPath(arguments), to, overwrite.Value));
     }
 }

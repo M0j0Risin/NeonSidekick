@@ -275,6 +275,8 @@ public sealed class DuckDbToolsTests : IDisposable
         // create: a new file's path in the working directory, its extension and folder checked.
         Assert.NotNull(access.Resolve("new.duckdb", create: true, out _, out bool creating));
         Assert.True(creating);
+        Assert.Null(access.Resolve("@text.duckdb", create: true, out var mentioned, out creating));   // 2026-12-30, the last-15 review's #19
+        Assert.Equal((FileText.MentionedForWrite("@text.duckdb", "text.duckdb", null, "database"), false), (DuckDbText.Error(mentioned!), creating));
         Assert.Null(access.Resolve("new.db", create: true, out var badExtension, out _));
         Assert.Equal(DuckDbText.BadExtension("new.db"), DuckDbText.Error(badExtension!));
         Assert.Null(access.Resolve("nofolder/new.duckdb", create: true, out var noFolder, out _));

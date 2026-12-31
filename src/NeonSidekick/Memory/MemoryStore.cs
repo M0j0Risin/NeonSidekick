@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.Memory;
 
@@ -498,7 +499,7 @@ public sealed class MemoryStore
 
         if (sb.Length > MaxTextLength)
         {
-            sb.Length = MaxTextLength - 1;
+            sb.Length = TextCut.SafeLength(sb, MaxTextLength - 1);
             sb.Append('…');
         }
 

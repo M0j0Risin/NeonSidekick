@@ -216,7 +216,7 @@ public static class ComfyWorkflowFile
         string stem = name.Length == 0 ? "workflow" : name;
         if (stem.Length > room)
         {
-            stem = stem[..room].TrimEnd('-', '_', '.');
+            stem = TextCut.Safe(stem, room).TrimEnd('-', '_', '.');
         }
 
         bool Free(string candidate) => tails.All(t => NameProblem(candidate + t, roots, folder, null) is null);
@@ -228,7 +228,7 @@ public static class ComfyWorkflowFile
         for (int n = 2; n < 1000; n++)
         {
             string tail = "-" + n.ToString(CultureInfo.InvariantCulture);
-            string candidate = (stem.Length + tail.Length > room ? stem[..(room - tail.Length)].TrimEnd('-') : stem) + tail;
+            string candidate = (stem.Length + tail.Length > room ? TextCut.Safe(stem, room - tail.Length).TrimEnd('-') : stem) + tail;
             if (Free(candidate))
             {
                 return candidate;

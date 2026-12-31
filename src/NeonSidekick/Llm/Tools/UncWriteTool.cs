@@ -89,6 +89,11 @@ public sealed class UncWriteTool : UncTool, IRefusesPrunedStubs, IAcceptsArgumen
         FileDiff? diff = null;
         string text = await WriteAsync(ReadShare(arguments), path, action, (files, relative) =>
         {
+            if (WriteFileTool.MentionRefusal(files, relative, raw, mode) is { } mentioned)
+            {
+                return (mentioned, false);
+            }
+
             var (sentence, done, changed) = WriteFileTool.Write(files, relative, content, mode, onShare: true);
             diff = done ? changed : null;
             return (sentence, done);

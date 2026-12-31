@@ -53,14 +53,19 @@ public sealed class LmStudio
             ? Parse(body)
             : null;
 
-    /// <summary>Loads <paramref name="key"/> with LM Studio's own settings: the instance's id, or null and why.</summary>
-    public async Task<(string? Instance, string? Problem)> LoadAsync(Uri baseUrl, string? apiKey, string key, CancellationToken cancellationToken)
+    /// <summary>
+    /// Loads <paramref name="key"/> with LM Studio's own settings: the instance's id, or null and why. <c>Refused</c> (2026-12-30, the last-15 review's #4) is
+    /// a status that says it won't: nothing of it loads later. No answer, an answer without an instance and a status that only gave up waiting (408, 502, 503,
+    /// 504) don't say so.
+    /// </summary>
+    public async Task<(string? Instance, string? Problem, bool Refused)> LoadAsync(Uri baseUrl, string? apiKey, string key, CancellationToken cancellationToken)
     {
         var reply = await NativeRequest.ReadAsync(_loads, Url(baseUrl, "api/v1/models/load"), apiKey, LoadLimit, Category, cancellationToken, Body("model", key)).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        return reply.Text is null ? (null, reply.Status is { } status ? "LM Studio answered " + status.ToString(System.Globalization.CultureInfo.InvariantCulture) : "LM Studio didn't answer")
-            : InstanceOf(reply.Text) is { } instance ? (instance, null)
-            : (null, "LM Studio didn't say what it loaded");
+        return reply.Text is null ? (null, reply.Status is { } status ? "LM Studio answered " + status.ToString(System.Globalization.CultureInfo.InvariantCulture) : "LM Studio didn't answer",
+                reply.Status is not (null or 408 or 502 or 503 or 504))
+            : InstanceOf(reply.Text) is { } instance ? (instance, null, false)
+            : (null, "LM Studio didn't say what it loaded", false);
     }
 
     /// <summary>Unloads <paramref name="instance"/>; false (logged) when it wouldn't.</summary>

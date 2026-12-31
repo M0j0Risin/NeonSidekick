@@ -446,6 +446,12 @@ public sealed class UncMacTests : IDisposable
         var bob = new MountInfo(3, Uid, MacMountRules.SmbType, "//me@fs01/Bob's%20Files%20(2024)", "/Volumes/b");
         Assert.Equal(bob, MacMountRules.Find([bob], "fs01", "Bob's Files (2024)"));
         Assert.NotNull(MacMountRules.Find([bob with { From = "//me@fs01/Bob%27s%20Files%20%282024%29" }], "fs01", "Bob's Files (2024)"));
+        // An accent as one letter or as two (2026-12-30, the last-15 review's #11): one share, either way round.
+        var cafe = bob with { From = "//me@fs01/Cafe%CC%81" };
+        Assert.Equal(cafe, MacMountRules.Find([cafe], "fs01", "Caf\u00e9"));
+        Assert.NotNull(MacMountRules.Find([bob with { From = "//me@fs01/Caf%C3%A9" }], "fs01", "CAFE\u0301"));
+        Assert.Null(MacMountRules.Find([cafe], "fs01", "Cafe"));
+        Assert.Null(MacMountRules.Find([cafe], "fs01", "\ud800"));   // not valid Unicode: no match, no throw
         Assert.Equal(("fs01", "eng"), MacMountRules.FromShare("//a@b@fs01/eng/"));
         Assert.Null(MacMountRules.FromShare("fs01/eng"));
     }

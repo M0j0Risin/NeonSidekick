@@ -65,6 +65,11 @@ public abstract class UncTransferTool : UncTool
                 return (UncText.CrossShare(to), false);
             }
 
+            if (files.MentionRefusal(spelled, ToArgument, source: relative) is { } mentioned)
+            {
+                return (mentioned, false);
+            }
+
             var result = _move ? files.Move(relative, spelled, overwrite ?? false) : files.Copy(relative, spelled, overwrite ?? false);
             return new UncChange(UncText.Scoped(() => _move ? FileText.Moved(result) : FileText.Copied(result), share), result.Outcome == FileOutcome.Ok, Partial: result.Outcome == FileOutcome.Failed);
         }, cancellationToken, to).ConfigureAwait(false);

@@ -1,4 +1,5 @@
 using System.Globalization;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.ActiveDirectory;
 
@@ -199,18 +200,18 @@ public static class DirectoryText
         int to = tailLine.IndexOf(" to ", StringComparison.Ordinal);
         if (!tailLine.StartsWith(SavedPrefix, StringComparison.Ordinal) || to < 0)
         {
-            return "(" + Glyph + " " + (first.Length > 160 ? first[..159] + "…" : first) + ")";
+            return "(" + Glyph + " " + (first.Length > 160 ? TextCut.Safe(first, 159) + "…" : first) + ")";
         }
 
         string file = tailLine[(to + 4)..].Split(';')[0];
         if (file.Length > 80)
         {
-            file = file[..38] + "…" + file[^41..];
+            file = TextCut.Safe(file, 38) + "…" + TextCut.Tail(file, 41);
         }
 
         string tail = " · saved to " + file + ")";
         int room = NoteLimit - 3 - Glyph.Length - tail.Length;
-        return "(" + Glyph + " " + (first.Length > room ? first[..Math.Max(0, room - 1)] + "…" : first) + tail;
+        return "(" + Glyph + " " + (first.Length > room ? TextCut.Safe(first, Math.Max(0, room - 1)) + "…" : first) + tail;
     }
 
     public static string WithheldFromAdvisor(string tool, string? name) =>

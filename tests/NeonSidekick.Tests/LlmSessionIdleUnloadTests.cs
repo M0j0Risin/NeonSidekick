@@ -99,6 +99,66 @@ public class LlmSessionIdleUnloadTests
         Assert.Null(session.IdleUnloaded);   // a model is connected: nothing put back
     }
 
+    /// <summary>
+    /// The time left, for the lower rule's last minute (2026-12-30): the timer's own due, so a fire while busy shows the new full minutes; null with nothing to
+    /// count or anything busy; a parked model's goes on.
+    /// </summary>
+    [Fact]
+    public async Task TheTimeLeft_CountsDown_HidesWhileBusy_AndGoesOnForAParkedModel()
+    {
+        using var session = Session();
+        Assert.Null(session.IdleLeft);
+        await session.ConnectAsync(Embedded(oneLocal: false), CancellationToken.None);
+        Assert.Equal(Twenty, session.IdleLeft);
+        _time.Advance(TimeSpan.FromMinutes(19) + TimeSpan.FromSeconds(3));
+        Assert.Equal(TimeSpan.FromSeconds(57), session.IdleLeft);
+
+        session.IdleFromNow();   // the double-click
+        Assert.Equal(Twenty, session.IdleLeft);
+
+        // Busy: hidden, and a fire meanwhile starts the full minutes from then.
+        _time.Advance(TimeSpan.FromMinutes(19));
+        _busy = true;
+        Assert.Null(session.IdleLeft);
+        _time.Advance(TimeSpan.FromMinutes(1));
+        _busy = false;
+        Assert.Equal((0, (TimeSpan?)Twenty), (_dues, session.IdleLeft));
+
+        // A request hides it; its end starts the full minutes.
+        _time.Advance(TimeSpan.FromMinutes(5));
+        var held = await HeldRequestAsync(session);
+        Assert.Null(session.IdleLeft);
+        await held.DisposeAsync();
+        Assert.Equal(Twenty, session.IdleLeft);
+
+        // Parked behind another server it goes on, then ends with the unload.
+        await session.ConnectAsync(new AppSettingsData { LlmUrl = "http://127.0.0.1:1234/v1", EmbeddedLlmServer = true, LlmOneLocalModel = false }, CancellationToken.None);
+        Assert.True(session.EmbeddedParked);
+        var from = session.IdleLeft!.Value;
+        _time.Advance(TimeSpan.FromSeconds(10));
+        Assert.Equal(from - TimeSpan.FromSeconds(10), session.IdleLeft);
+        _time.Advance(Twenty);
+        session.TakeUnloadDue();
+        Assert.NotNull(session.UnloadIfIdle());
+        await session.IdleStopping;
+        Assert.Null(session.IdleLeft);
+    }
+
+    [Fact]
+    public async Task TheTimeLeft_IsNull_WithTheSettingOff()
+    {
+        _minutes = TimeSpan.Zero;
+        using var session = Session();
+        await session.ConnectAsync(Embedded(), CancellationToken.None);
+        Assert.Null(session.IdleLeft);
+        _minutes = Twenty;
+        session.RearmIdle();
+        Assert.Equal(Twenty, session.IdleLeft);
+        _minutes = TimeSpan.Zero;
+        session.RearmIdle();
+        Assert.Null(session.IdleLeft);
+    }
+
     [Fact]
     public async Task ARequestInFlight_HoldsIt_TwoLinksOnOneCount()
     {
@@ -251,6 +311,7 @@ public class LlmSessionIdleUnloadTests
         Assert.Equal(LlmSession.UnloadDue.Idle, session.TakeUnloadDue());
         var done = session.UnloadIfIdle()!;
         Assert.Equal("LM Studio", done.ParkedBehind);
+        await session.IdleStopping;   // the stop runs behind the line since 2026-12-02
         Assert.Null(_embedded.Running);
         Assert.NotNull(session.Assistant);
         Assert.Equal(new Uri("http://127.0.0.1:1234/v1"), session.Endpoint!.BaseUrl);

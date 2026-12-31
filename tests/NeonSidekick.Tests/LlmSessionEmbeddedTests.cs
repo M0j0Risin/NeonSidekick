@@ -201,7 +201,7 @@ public class LlmSessionEmbeddedTests
     }
 
     [Fact]
-    public async Task AnotherServer_WithOneLocalModelOff_KeepsTheEmbeddedOne_CtrlAltXUnloadsIt_TheSwitchOffStopsIt()
+    public async Task AnotherServer_WithOneLocalModelOff_KeepsTheEmbeddedOne_CtrlAltZUnloadsIt_TheSwitchOffStopsIt()
     {
         // 2026-11-10 (the user's ask): Model › One local model off keeps the embedded model loaded beside the next server.
         _embedded.Installed("gemma-4-e2b");
@@ -221,7 +221,7 @@ public class LlmSessionEmbeddedTests
         Assert.True(session.Connect(lm, new LlmEndpoint(new Uri("http://127.0.0.1:1234/v1"), "qwen", "k", "picked")));
         Assert.NotNull(_embedded.Running);
 
-        // Ctrl+Alt+X unloads it; the server in use stays connected.
+        // Ctrl+Alt+Z unloads it; the server in use stays connected.
         Assert.Equal(["gemma-4-e2b"], session.KillEmbedded());
         session.EmbeddedUnloaded();
         Assert.Null(_embedded.Running);

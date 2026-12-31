@@ -615,7 +615,6 @@ public sealed partial class SidekickApp
         return effective;
     }
 
-    /// <summary>Runs the mode selected by <paramref name="options"/> and returns the process exit code.</summary>
     /// <summary>
     /// The write guard's facts over the live settings (2026-10-22, <see cref="Files.WriteGuard"/>): the home, the working directory whose root
     /// holds the project file, every skill root, the SQLite databases and the shopping tripwire while their tools are on, the bin, and the
@@ -643,6 +642,7 @@ public sealed partial class SidekickApp
         return folders;
     }
 
+    /// <summary>Runs the mode selected by <paramref name="options"/> and returns the process exit code.</summary>
     public async Task<int> RunAsync(SidekickOptions options, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -1022,12 +1022,6 @@ public sealed partial class SidekickApp
         return failed == 0 ? 0 : 1;
     }
 
-    /// <summary>
-    /// A stdin/stdout REPL with no TUI. stdout <em>is</em> the interface here, so these are the
-    /// only sanctioned direct console writes in the codebase. A null line (closed stdin) is the
-    /// correct exit for a piped run. Diagnostics of Warning and above are forwarded to the same
-    /// writer on their own lines; the raw echo is off while this mode owns stdout.
-    /// </summary>
     /// <summary>Headless's launch sweep of the working folder's stale temps (2026-10-30, review F88); kept so a test can wait for it.</summary>
     internal Task? LaunchSweep { get; private set; }
 
@@ -1114,6 +1108,12 @@ public sealed partial class SidekickApp
         _ => PrivateReason.Setting,
     };
 
+    /// <summary>
+    /// A stdin/stdout REPL with no TUI. stdout <em>is</em> the interface here, so these are the
+    /// only sanctioned direct console writes in the codebase. A null line (closed stdin) is the
+    /// correct exit for a piped run. Diagnostics of Warning and above are forwarded to the same
+    /// writer on their own lines; the raw echo is off while this mode owns stdout.
+    /// </summary>
     private async Task<int> RunHeadlessAsync(CancellationToken cancellationToken)
     {
         StartHeadlessOutput();
@@ -3325,10 +3325,6 @@ public sealed partial class SidekickApp
         ChatScreen.AdvisorsOffered(EffectiveSettings) && !ToolsText.DisabledSet(EffectiveSettings.ToolsDisabled).Contains(Llm.Tools.NeonAdvisorTool.ToolName);
 
     /// <summary>
-    /// Whether <c>Advisors › Confirm</c> keeps a headless review from its advisors (2026-11-19, feature idea #45): on, and the run has no
-    /// <c>--allow advisor</c>. The gap review's, the audit's and the Ralph loop's fallbacks to the model alone read it.
-    /// </summary>
-    /// <summary>
     /// The start's notices for the <c>--allow</c> entries that let nothing through under this run's settings (2026-11-20, the mcp-ask
     /// review's #110): a family switched off, or one that never asks. Each read as the tool itself reads it (<see cref="Printing.PrintPolicy.Resolve"/>,
     /// <see cref="HomeAssistant.HaPolicy.Resolve"/>), so a notice can't disagree with the tool. An <c>mcp:&lt;server&gt;</c> whose <c>"ask"</c> is
@@ -3388,6 +3384,10 @@ public sealed partial class SidekickApp
         return notices;
     }
 
+    /// <summary>
+    /// Whether <c>Advisors › Confirm</c> keeps a headless review from its advisors (2026-11-19, feature idea #45): on, and the run has no
+    /// <c>--allow advisor</c>. The gap review's, the audit's and the Ralph loop's fallbacks to the model alone read it.
+    /// </summary>
     private bool HeadlessAdvisorsConfirmBlocked() => EffectiveSettings.AdvisorConfirm && !_headlessAllowances.Allows(AllowKind.Advisor);
 
     /// <summary>
@@ -3906,19 +3906,17 @@ public sealed partial class SidekickApp
     }
 
     /// <summary>
-    /// One turn on the headless writer: <c>Neon: </c> then every delta as it arrives (flushed, so
-    /// a pipe sees tokens live), tool activity and notices on their own bracketed lines, and a
-    /// newline at the end. Cancellation ends the line with <c>(cancelled)</c>. The opening calls'
-    /// <c>[tool]</c> lines (the first turn of a conversation) come <em>before</em> the prefix,
-    /// so <c>Neon: </c> and the reply stay on one line for a script that splits on it.
-    /// </summary>
-    /// <summary>
     /// What the session store keeps of a headless turn: the streamed reply, the trace (the model's own tool calls, their names, the skills loaded, the
     /// errors), whether Ctrl+C cut it, and since 2026-10-18 whether it failed (an error notice seen, or a thrown failure: the Ralph loop's retry rule).
     /// </summary>
     private readonly record struct HeadlessTurn(string Reply, TurnTrace Trace, bool Cancelled, bool Failed = false, TurnFailure Failure = TurnFailure.None);
 
     /// <summary>
+    /// One turn on the headless writer: <c>Neon: </c> then every delta as it arrives (flushed, so
+    /// a pipe sees tokens live), tool activity and notices on their own bracketed lines, and a
+    /// newline at the end. Cancellation ends the line with <c>(cancelled)</c>. The opening calls'
+    /// <c>[tool]</c> lines (the first turn of a conversation) come <em>before</em> the prefix,
+    /// so <c>Neon: </c> and the reply stay on one line for a script that splits on it.
     /// One headless turn with pictures (2026-10-18, a plan's reference pictures). <paramref name="loopPass"/>: an audit or Ralph pass, whose
     /// own stop line says how to go on (2026-10-30, review F96: a stopped call's notice leaves out "ask again" there).
     /// </summary>
@@ -4466,10 +4464,6 @@ public sealed partial class SidekickApp
     private YouTube.YouTubeLibrary HeadlessYouTubeLibrary() => new(_settings.ProfileDirectory, _time);
 
     /// <summary>
-    /// Headless <c>/youtube search</c> (its switches checked over the saved choices, 2026-10-08) and <c>/youtube playlist &lt;id|link&gt;</c>
-    /// (2026-10-08): the answer's text, a refusal led by <c>Error: </c>.
-    /// </summary>
-    /// <summary>
     /// <c>/avatar user|model</c> headless (2026-10-10): alone, the avatar said; <c>clear</c> clears it; an emoji sets it; words set the best of a
     /// search, as there is no picker to show its results. The line to print, <c>[error] </c> leading a refusal, the usage of a line that names
     /// neither among them (2026-12-28, the user's ask). The user's is in its own words (<see cref="Emojis.EmojiText.UserCurrent"/>).
@@ -4525,6 +4519,10 @@ public sealed partial class SidekickApp
     private YouTube.YouTubeSearchRouter HeadlessYouTubeSearch() =>
         YouTube.YouTubeSearchRouter.Over(_web.Http, () => Web.BrowserIdentity.ForHttp(_web.Browser.Identify(EffectiveSettings.WebBrowserPath)), _time);
 
+    /// <summary>
+    /// Headless <c>/youtube search</c> (its switches checked over the saved choices, 2026-10-08) and <c>/youtube playlist &lt;id|link&gt;</c>
+    /// (2026-10-08): the answer's text, a refusal led by <c>Error: </c>.
+    /// </summary>
     private async Task<string> HeadlessYouTubeAsync(YouTube.YouTubeCommandLine line, string? key, CancellationToken cancellationToken)
     {
         var api = HeadlessYouTubeSearch();
@@ -4710,24 +4708,12 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
     /// <summary>A new file the picture menu's edit wrote (2026-11-26, <see cref="Viewer.PictureMenu.Created"/>): the running screen lists it. Any thread.</summary>
     public void PictureCreated(string source, string written) => _screen?.PictureCreated(source, written);
 
-    /// <summary>
-    /// The flag or variable that outranks the saved value of <paramref name="field"/> this launch,
-    /// or null. Flags beat variables, so a flag is named first.
-    /// </summary>
     /// <summary>The headless loop's last line in the log: <c>Headless exit: end of input</c>. Pinned.</summary>
     public static string HeadlessExitLogLine(string reason) => "Headless exit: " + reason;
 
     /// <summary>The category of the one startup block in the log.</summary>
     public const string StartupCategory = "Startup";
 
-    /// <summary>
-    /// The run's opening lines in the log, once the mode is known and (interactive, headless) the
-    /// console echo is off: the process facts and this launch's flags (<see cref="StartupLogLine"/>),
-    /// the environment variables in force (<see cref="EnvironmentOverrides.Describe"/>, under
-    /// <c>Environment</c>) and the settings that are not the defaults
-    /// (<see cref="AppSettings.NotDefaultLogLine"/>, Debug under <c>Settings</c> — the effective
-    /// snapshot, so a flag's or a variable's value shows as the setting it became).
-    /// </summary>
     /// <summary>
     /// Every stored secret typed in plain text encrypted before the first screen or turn, whatever each family's switch says: a secret on
     /// disk is the thing to fix, not only a secret about to be used. The interactive and headless modes only. One call for every family
@@ -4777,6 +4763,14 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
         return (result.Lines, result.Failed);
     }
 
+    /// <summary>
+    /// The run's opening lines in the log, once the mode is known and (interactive, headless) the
+    /// console echo is off: the process facts and this launch's flags (<see cref="StartupLogLine"/>),
+    /// the environment variables in force (<see cref="EnvironmentOverrides.Describe"/>, under
+    /// <c>Environment</c>) and the settings that are not the defaults
+    /// (<see cref="AppSettings.NotDefaultLogLine"/>, Debug under <c>Settings</c> — the effective
+    /// snapshot, so a flag's or a variable's value shows as the setting it became).
+    /// </summary>
     private void LogStartup()
     {
         var facts = AboutFacts.Runtime(Version, _settings.StorageDirectory, _settings.ProfileDirectory, ModelsDirectory);
@@ -4893,6 +4887,10 @@ public void ViewerBrowsed(string path) => _screen?.ViewerBrowsed(path);
             : (main ?? throw new InvalidOperationException(Claude.ClaudeCliText.NotRunningError), false);
     }
 
+    /// <summary>
+    /// The flag or variable that outranks the saved value of <paramref name="field"/> this launch,
+    /// or null. Flags beat variables, so a flag is named first.
+    /// </summary>
     public string? OverriddenBy(SettingsField field) => field switch
     {
         SettingsField.LlmUrl => _options.Url is not null ? SidekickOptions.UrlFlag : _environment.LlmUrl is not null ? EnvironmentOverrides.LlmUrlVariable : null,

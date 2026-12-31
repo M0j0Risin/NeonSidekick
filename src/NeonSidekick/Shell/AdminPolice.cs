@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using NeonSidekick.Files;
 using NeonSidekick.Settings;
 
 namespace NeonSidekick.Shell;
@@ -171,7 +172,7 @@ public static class AdminPolice
             string body = run.Groups["body"].Value;
             if (depth >= MaxEncodedDepth || Decode(body) is not { } decoded)
             {
-                return (EncodedFamily, run.Value.Length <= 80 ? run.Value.Trim() : run.Value[..80].Trim() + "…");
+                return (EncodedFamily, run.Value.Length <= 80 ? run.Value.Trim() : TextCut.Safe(run.Value, 80).Trim() + "…");
             }
 
             if (Find(decoded, guard, depth + 1) is { } inner)

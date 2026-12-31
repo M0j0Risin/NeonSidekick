@@ -43,14 +43,16 @@ internal interface IBenchBatchHost
 /// </summary>
 internal sealed class BenchBatch(LlmSession session, BenchHistory history, TimeProvider time, IBenchBatchHost host)
 {
-    // How often one run connects again to a server that stopped answering (2026-12-30).
-    private const int Reconnects = 4;
+    // How often in a row one run connects again to a server or a model that stopped answering (2026-12-30; 4 in all until later that day, the last-15 review's
+    // #36, which ended a good run for tests that each failed on their own). A graded result starts the count again.
+    private const int Reconnects = 8;
 
     private readonly string? _modelBefore = session.ShownModelId;
     private readonly Action<IReadOnlyCollection<string>, IReadOnlyCollection<string>> _containersAsBefore = session.MarkContainers();
 
-    // LM Studio's loads that never answered with an instance (2026-12-30, the review's #20): each may still be on the GPU.
-    private readonly List<(BenchTarget Target, string Key)> _owed = [];
+    // What LM Studio may still hold of the batch's (2026-12-30): a load that never answered with an instance (the review's #20), and an instance it didn't
+    // unload (the last-15 review's #37), which is looked for by its own id alone.
+    private readonly List<(BenchTarget Target, string Key, string? Instance)> _owed = [];
 
     // The chosen containers that held memory as the batch began: the user's, never the batch's to let go, and started again after it.
     private IReadOnlyList<DockerContainer> _ranBefore = [];
@@ -92,6 +94,14 @@ internal sealed class BenchBatch(LlmSession session, BenchHistory history, TimeP
         }
 
         await UnloadOwedAsync().ConfigureAwait(false);
+        foreach (var (target, _, instance) in _owed)
+        {
+            if (instance is not null)
+            {
+                host.Error(BenchText.MissingStillLoaded(target.Group, instance));
+            }
+        }
+
         await host.BetweenAsync(null).ConfigureAwait(false);
     }
 
@@ -210,22 +220,40 @@ internal sealed class BenchBatch(LlmSession session, BenchHistory history, TimeP
     /// <summary>Whether <see cref="ExitAsync"/> ran.</summary>
     public bool Exited { get; private set; }
 
-    // Every instance of an owed load that LM Studio lists by now, unloaded; one it lists only later is looked for again. Under no token of the batch's.
+    // Every instance of an owed load that LM Studio lists by now, unloaded; one it lists only later is looked for again. An instance it wouldn't let go is
+    // tried again, by its id alone, until it isn't listed. Under no token of the batch's.
     private async Task UnloadOwedAsync()
     {
         foreach (var owed in _owed.ToList())
         {
-            var (target, key) = owed;
-            var there = (await session.LmStudio.ModelsAsync(target.Url, key, CancellationToken.None).ConfigureAwait(false))?.FirstOrDefault(m => m.Key == target.Model)?.Instances ?? [];
-            foreach (string instance in there)
+            var (target, key, instance) = owed;
+            if (await session.LmStudio.ModelsAsync(target.Url, key, CancellationToken.None).ConfigureAwait(false) is not { } models)
             {
-                await host.StepAsync(BenchText.MissingUnloading(target.Name), _ => session.LmStudio.UnloadAsync(target.Url, key, instance, CancellationToken.None)).ConfigureAwait(false);
+                continue;   // it doesn't say what it holds
             }
 
-            if (there.Count > 0)
+            var there = models.FirstOrDefault(m => m.Key == target.Model)?.Instances ?? [];
+            if (instance is null ? there.Count > 0 : !there.Contains(instance, StringComparer.Ordinal))
             {
                 _owed.Remove(owed);
             }
+
+            foreach (string id in there.Where(id => instance is null || id == instance))
+            {
+                _owed.Remove((target, key, id));
+                await UnloadAsync(target, key, id).ConfigureAwait(false);
+            }
+        }
+    }
+
+    // One instance of the batch's own let go; owed when LM Studio wouldn't.
+    private async Task UnloadAsync(BenchTarget target, string key, string instance)
+    {
+        bool done = false;
+        await host.StepAsync(BenchText.MissingUnloading(target.Name), async _ => done = await session.LmStudio.UnloadAsync(target.Url, key, instance, CancellationToken.None).ConfigureAwait(false)).ConfigureAwait(false);
+        if (!done)
+        {
+            _owed.Add((target, key, instance));
         }
     }
 
@@ -251,16 +279,17 @@ internal sealed class BenchBatch(LlmSession session, BenchHistory history, TimeP
                 if (entry.Instances.Count == 0)
                 {
                     string? problem = null;
-                    _owed.Add((target, key));   // nothing of it was loaded before this, so what turns up is the batch's
+                    bool refused = false;
+                    _owed.Add((target, key, null));   // nothing of it was loaded before this, so what turns up is the batch's
                     try
                     {
-                        await host.StepAsync(BenchText.MissingLoading(target.Name), async _ => (loaded, problem) = await session.LmStudio.LoadAsync(target.Url, key, target.Model, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
+                        await host.StepAsync(BenchText.MissingLoading(target.Name), async _ => (loaded, problem, refused) = await session.LmStudio.LoadAsync(target.Url, key, target.Model, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
                     }
                     finally
                     {
-                        if (loaded is not null)
+                        if (loaded is not null || refused)   // refused: one that turns up later is the user's own load (2026-12-30, the last-15 review's #4)
                         {
-                            _owed.Remove((target, key));
+                            _owed.Remove((target, key, null));
                         }
                         else
                         {
@@ -284,7 +313,7 @@ internal sealed class BenchBatch(LlmSession session, BenchHistory history, TimeP
             }
 
             string model = target.Kind == BenchTargetKind.Docker ? session.Endpoint!.ModelId : target.Model;
-            if (await LevelsAsync(target, entry, id, level, cancellationToken).ConfigureAwait(false) is not { } levels)
+            if (await LevelsAsync(target, entry, id, level, cancellationToken).ConfigureAwait(false) is not var (levels, told))
             {
                 return;
             }
@@ -302,7 +331,7 @@ internal sealed class BenchBatch(LlmSession session, BenchHistory history, TimeP
             if (missing.Count == 0)
             {
                 host.Notice(BenchText.MissingComplete(target.Name));
-                if (target.ContainerId is { } container)
+                if (told && target.ContainerId is { } container)
                 {
                     history.NoteContainer(model, container, levels.ByLevel);
                 }
@@ -323,7 +352,7 @@ internal sealed class BenchBatch(LlmSession session, BenchHistory history, TimeP
                 }
 
                 await host.BetweenAsync(missing[i].Word).ConfigureAwait(false);
-                if (!await RunLevelAsync(target, id, model, missing[i], levels, cancellationToken).ConfigureAwait(false))
+                if (!await RunLevelAsync(target, id, model, missing[i], told ? levels : null, cancellationToken).ConfigureAwait(false))
                 {
                     _total -= missing.Count - i - 1;
                     Skip(BenchText.MissingGone(target.Name, target.Group));
@@ -337,31 +366,31 @@ internal sealed class BenchBatch(LlmSession session, BenchHistory history, TimeP
             if (loaded is not null)
             {
                 // On Esc too, so under no token of the batch's: only what the batch loaded, by the instance the load answered with.
-                string instance = loaded;
-                await host.StepAsync(BenchText.MissingUnloading(target.Name), _ => session.LmStudio.UnloadAsync(target.Url, ApiKeys.For(CopyFor(target, id, level), target.Url), instance, CancellationToken.None)).ConfigureAwait(false);
+                await UnloadAsync(target, ApiKeys.For(CopyFor(target, id, level), target.Url), loaded).ConfigureAwait(false);
             }
         }
     }
 
-    // The levels once the model runs: what its server says, what a saved run kept, else measured; all five when nothing tells. Null (said) when the
-    // server refused the question at each of them.
-    private async Task<ReasoningChoices?> LevelsAsync(BenchTarget target, LmStudioModel? entry, string id, string level, CancellationToken cancellationToken)
+    // The levels once the model runs: what its server says, what a saved run kept, else measured; all five when nothing tells, and then Told is false: a run
+    // that kept them made one busy answer the last word on the model (2026-12-30, the last-15 review's #38). An embedded model's are what the app knows. Null
+    // (said) when the server refused the question at each of them.
+    private async Task<(ReasoningChoices Levels, bool Told)?> LevelsAsync(BenchTarget target, LmStudioModel? entry, string id, string level, CancellationToken cancellationToken)
     {
         var copy = CopyFor(target, id, level);
         if (entry?.Levels is null && session.ReasoningChoicesFor(copy) is { } said)
         {
-            return said;
+            return (said, true);
         }
 
         if (target.Kind == BenchTargetKind.Embedded)
         {
-            return target.Levels ?? ReasoningChoices.All;
+            return (target.Levels ?? ReasoningChoices.All, true);
         }
 
         if ((entry?.Levels ?? target.Levels) is { } known)
         {
             session.UseLevels(copy, session.Endpoint!, known);   // its requests too, not the rows alone
-            return known;
+            return (known, true);
         }
 
         MeasuredReasoning? measured = null;
@@ -373,34 +402,35 @@ internal sealed class BenchBatch(LlmSession session, BenchHistory history, TimeP
             return null;
         }
 
-        return measured?.Levels ?? ReasoningChoices.All;
+        return measured?.Levels is { } found ? (found, true) : (ReasoningChoices.All, false);
     }
 
-    // One level's run, saved as it ends; false when the server went away under it. One that comes back is connected to again and the run goes on from the test
-    // it was lost on (2026-12-30, the review's #21); a second loss on the same test is that test's error, since it is what takes the server down.
-    private async Task<bool> RunLevelAsync(BenchTarget target, string id, string model, ReasoningRow row, ReasoningChoices levels, CancellationToken cancellationToken)
+    // One level's run, saved as it ends; false when the server or its model went away under it. One that comes back is connected to again and the run goes on
+    // from the test it was lost on (2026-12-30, the review's #21); a second loss on the same test is that test's error, since it is what takes the server down.
+    private async Task<bool> RunLevelAsync(BenchTarget target, string id, string model, ReasoningRow row, ReasoningChoices? levels, CancellationToken cancellationToken)
     {
         var tests = BenchCatalog.All;
         var context = new BenchContext(session.ContextLength?.Tokens) { Unique = BenchContext.NewUnique() };
         var run = BenchRunner.NewRun(session.Assistant!, session.Endpoint!, context, time);
         run.Model = model;
-        run.Levels = [.. levels.ByLevel];
+        run.Levels = levels is null ? null : [.. levels.ByLevel];
         run.ContainerId = target.ContainerId;
         string at = BenchText.MissingAt(++_done, _total, _more, target.Name, row.Word);
         bool gone = false;
+        int reconnects = 0;
         try
         {
             await host.StepAsync(at + BenchText.LevelSeparator + BenchText.MeasuringLabel, _ => BenchRunner.MeasureAsync(session.Assistant!, session.Endpoint!, tests, context, cancellationToken)).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             host.Heading(run, tests, context);
             int from = 0, lostBefore = -1;
-            for (int reconnects = 0; ; reconnects++)
+            for (; ; reconnects++)
             {
                 (int At, BenchResult Error)? lost = null;
                 await host.StepAsync(at, async setLabel => await BenchRunner.RunAsync(
                     session.Assistant!, tests, context, BenchText.NoResponseFormat(session.Endpoint!), time,
                     (index, count, test) => setLabel(at + BenchText.LevelSeparator + BenchText.Label(index, count, test)),
-                    Done, cancellationToken, session.AnswersAsync, from, (index, error) => lost = (index, error)).ConfigureAwait(false)).ConfigureAwait(false);
+                    Done, cancellationToken, token => StillAnswersAsync(target, id, token), from, (index, error) => lost = (index, error)).ConfigureAwait(false)).ConfigureAwait(false);
                 if (lost is not { } loss)
                 {
                     break;
@@ -441,13 +471,18 @@ internal sealed class BenchBatch(LlmSession session, BenchHistory history, TimeP
 
         void Done(BenchResult result)
         {
+            if (result.Verdict is BenchVerdict.Pass or BenchVerdict.Fail)
+            {
+                reconnects = 0;
+            }
+
             run.Results.Add(result);
             host.Result(result, tests);
         }
     }
 
-    // The same model and level again after its server stopped answering; false, unsaid, when it isn't back. LM Studio may be back without the model, and then
-    // every later test would be an error.
+    // The same model and level again after its server stopped answering; false, unsaid, when it isn't back. It may be back without the
+    // model, and then every later test would be an error.
     private async Task<bool> ConnectAgainAsync(BenchTarget target, string id, ReasoningRow row, CancellationToken cancellationToken)
     {
         if (!await ConnectAsync(target, id, row.Saves, cancellationToken, BenchText.MissingAgain(target.Group), quiet: true).ConfigureAwait(false))
@@ -455,19 +490,37 @@ internal sealed class BenchBatch(LlmSession session, BenchHistory history, TimeP
             return false;
         }
 
+        if (!await StillAnswersAsync(target, id, cancellationToken).ConfigureAwait(false))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return false;
+        }
+
+        await host.BetweenAsync(row.Word).ConfigureAwait(false);   // the connect cleared the level the bars show
+        return true;
+    }
+
+    // Whether the model itself still answers after an error (2026-12-30, the last-15 review's #1 and #39), not only its server: LM Studio and a router in front
+    // of llama.cpp go on listing a model whose process died, and every later test was then an error in a run that counted as full. LM Studio is asked first
+    // whether the instance is still loaded: a question to one that isn't would load it again.
+    private async Task<bool> StillAnswersAsync(BenchTarget target, string id, CancellationToken cancellationToken)
+    {
+        if (!await session.AnswersAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
         if (target.LmStudio is not null)
         {
-            string key = ApiKeys.For(CopyFor(target, id, row.Saves), target.Url);
+            string key = ApiKeys.For(CopyFor(target, id, host.Settings.LlmReasoning), target.Url);
             var there = (await session.LmStudio.ModelsAsync(target.Url, key, cancellationToken).ConfigureAwait(false))?.FirstOrDefault(m => m.Key == target.Model);
-            cancellationToken.ThrowIfCancellationRequested();
             if (there?.Instances.Contains(id, StringComparer.Ordinal) != true)
             {
                 return false;
             }
         }
 
-        await host.BetweenAsync(row.Word).ConfigureAwait(false);   // the connect cleared the level the bars show
-        return true;
+        return await session.RepliesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     // One connect, straight through the session: the screen's own would save a container's model in the profile.

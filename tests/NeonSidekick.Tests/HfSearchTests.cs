@@ -245,6 +245,37 @@ public sealed class HfSearchTests
         Assert.Equal(["aligned"], HfSearch.Parse("\"aligned\"").Words);
     }
 
+    /// <summary>
+    /// A <c>-</c> before a filter word leaves out the repos that have it, by the property (2026-12-30, the last-15 review's #15: <c>-gated</c> dropped
+    /// only ids holding "gated"). The ids here hold none of the words.
+    /// </summary>
+    [Fact]
+    public void AMinusBeforeAFilterWord_LeavesOutWhatHasIt()
+    {
+        foreach (string word in HfSearch.PropertyWords)
+        {
+            var query = HfSearch.Parse("qwen -" + word);
+            Assert.Equal([word], query.Without);
+            Assert.Empty(query.Excludes);
+            Assert.True(query.AppliesLocally);
+            Assert.Equal("words qwen · not " + word, HfSearch.Reading(query));
+            Assert.Empty(HfSearch.Lit(query));   // the legend lights only the plain word
+            Assert.DoesNotContain(word, new Uri(HfSearch.ServerQuery(query, "downloads", ggufOnly: true).AbsoluteUri).Query.Replace("expand%5B%5D=gated", "", StringComparison.Ordinal), StringComparison.Ordinal);
+
+            Assert.Empty(HfSearch.Parse("-" + word + " " + word).Without);              // the last typed wins
+            Assert.Equal([word], HfSearch.Parse(word + " -" + word.ToUpperInvariant()).Without);
+            Assert.Empty(HfSearch.Lit(HfSearch.Parse(word + " -" + word)));
+            Assert.Equal([word], HfSearch.Parse("-\"" + word + "\"").Excludes);           // quoted, it's the text
+        }
+
+        var plain = HfTestData.Repo("a/Qwen-GGUF", tools: false);
+        var gated = plain with { Id = "b/Qwen-GGUF", Gated = true };
+        var tools = plain with { Id = "c/Qwen-GGUF", Tools = true };
+        Assert.Equal([plain, tools], new[] { plain, gated, tools }.Where(r => HfSearch.Matches(HfSearch.Parse("-gated"), r)));
+        Assert.Equal([plain, gated], new[] { plain, gated, tools }.Where(r => HfSearch.Matches(HfSearch.Parse("-tools"), r)));
+        Assert.All(new[] { plain, gated, tools }, r => Assert.True(HfSearch.Matches(HfSearch.Parse("-installed -catalog"), r)));   // no embedded service
+    }
+
     [Theory]
     [InlineData("qwen Q4", "qwen Q4 uncensored", "qwen Q4 aligned", "qwen Q4")]
     [InlineData("", "uncensored", "aligned", "")]

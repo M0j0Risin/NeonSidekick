@@ -42,6 +42,7 @@ public sealed class CreateDirectoryTool : FileTool
             return new ValueTask<object?>(error);
         }
 
-        return new ValueTask<object?>(Describe(path));
+        // A bare @docs is made as written: it is the way to mean one. Not @docs/sub beside docs (2026-12-30).
+        return new ValueTask<object?>(Files.MentionRefusal(path, create: true) ?? Describe(path));
     }
 }

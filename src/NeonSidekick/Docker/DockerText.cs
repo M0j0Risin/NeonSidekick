@@ -485,5 +485,5 @@ public static class DockerText
     public static string Single(string text) => string.Join(' ', (text ?? "").Split([' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary><paramref name="text"/> cut to <paramref name="max"/> characters with an ellipsis.</summary>
-    public static string Clip(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
+    public static string Clip(string text, int max) => text.Length <= max ? text : TextCut.Safe(text, max - 1) + "…";
 }

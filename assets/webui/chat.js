@@ -557,7 +557,8 @@ let shown = null;   // { list, at, fromStrip, fromSheet }
 // in its thumbnail browser, the viewer opened on a picture) moves an open full view to the picture with that file's key, as a step would; a view
 // on the newest moved to an older one holds there, and a point at the newest makes it live again (isLive reads the slot). A pick still pending
 // from a swipe is dropped, so the page never sends the PC back. A closed view, or a file the view doesn't hold, moves nothing. The sequence
-// only rises: a fresh page takes the snapshot's without moving; a reconnect follows one newer than it had.
+// only rises within one start of the app: a fresh page takes the snapshot's without moving; a reconnect follows one newer than it had, and takes an
+// older one as a fresh page does.
 let lastPointSeq = null;
 
 function applyPoint(p) {
@@ -3768,8 +3769,11 @@ function connect() {
     adoptSpeaking(s.speaking);   // the clips made while the stream was down
     applyStrip(s.strip);
     applyFavorites(s.favorites);   // the favorites' marks (2026-11-29, X2)
-    // The PC's point: a fresh page takes its sequence without moving; a reconnect follows one newer than it had (the strip's view survives it).
-    if (lastPointSeq === null) lastPointSeq = s.point ? s.point.seq : 0; else applyPoint(s.point);
+    // The PC's point: a fresh page takes its sequence without moving; a reconnect follows one newer than it had (the strip's view survives it). An
+    // older one, or none, is another start of the app, which counts from the beginning again (2026-12-30, the last-15 review's #40: the page kept the
+    // old count, and followed no point until the new one passed it).
+    const pointSeq = s.point ? s.point.seq : 0;
+    if (lastPointSeq === null || pointSeq < lastPointSeq) lastPointSeq = pointSeq; else applyPoint(s.point);
     backToPlace(place);
     floatSoon();
     // A video waiting for the Video tab (2026-10-16): last, once the asks are drawn, so a question is never left behind.

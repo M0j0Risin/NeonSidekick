@@ -235,7 +235,7 @@ public static class SkillText
             line = line[..newline].TrimEnd();
         }
 
-        return line.Length <= EchoChars ? line : line[..(EchoChars - 1)] + "…";
+        return line.Length <= EchoChars ? line : TextCut.Safe(line, EchoChars - 1) + "…";
     }
 
     /// <summary>
@@ -434,14 +434,13 @@ public static class SkillText
 
         if (sb.Length > MaxSummaryChars)
         {
-            sb.Length = MaxSummaryChars;
-            sb[^1] = '…';
+            sb.Length = TextCut.SafeLength(sb, MaxSummaryChars - 1);
+            sb.Append('…');
         }
 
         return sb.ToString();
     }
 
-    /// <summary><c>created skill 'x' (profile, 1,234 bytes)</c> / <c>updated skill 'x' (global, 1,234 bytes)</c>.</summary>
     /// <summary>A reflection's write the user said no to (2026-10-12, <c>Reflection › Confirm mode</c>): nothing written; the reflection ends. Pinned.</summary>
     public static string Declined(string name, SkillChangeKind kind) => kind == SkillChangeKind.New
         ? $"the user declined the new skill '{name}'; nothing was written"
@@ -451,6 +450,7 @@ public static class SkillText
     private static SkillChangeKind DeclinedKind(SkillEditResult result) =>
         string.Equals(result.Detail, Llm.Tools.SkillEditorTool.CreateAction, StringComparison.Ordinal) ? SkillChangeKind.New : SkillChangeKind.Edit;
 
+    /// <summary><c>created skill 'x' (profile, 1,234 bytes)</c> / <c>updated skill 'x' (global, 1,234 bytes)</c>.</summary>
     public static string Edited(SkillEditResult result)
     {
         ArgumentNullException.ThrowIfNull(result);

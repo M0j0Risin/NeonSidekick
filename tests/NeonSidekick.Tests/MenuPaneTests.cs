@@ -2031,7 +2031,7 @@ public class MenuPaneTests : IDisposable
         var menu = new MenuPane(pane, keys);
         int kills = 0;
         keys.KillSwitch = () => kills++;
-        input.Push(Keys.CtrlAlt(ConsoleKey.X), Keys.Down, Keys.Enter);
+        input.Push(Keys.CtrlAlt(ConsoleKey.Z), Keys.Down, Keys.Enter);
 
         Assert.Equal(new MenuPick(0, 1), await menu.PickAsync(Page("one", "two", "three"), 0, CancellationToken.None));
         Assert.Equal(1, kills);

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using NeonSidekick.Files;
 using NeonSidekick.Llm;
 using NeonSidekick.Settings;
 
@@ -154,7 +155,7 @@ public static class SamplingText
     public static string ModelTitle(string key)
     {
         ArgumentNullException.ThrowIfNull(key);
-        return Label + " › " + (key.Length <= 32 ? key : key[..31] + "…");
+        return Label + " › " + (key.Length <= 32 ? key : TextCut.Safe(key, 31) + "…");
     }
 
     /// <summary>A part's heading in the plain lines (2026-12-26): <c>This model: qwen3-8b</c>, <c>Any model</c>, <c>Other model: gemma</c>. Pinned.</summary>

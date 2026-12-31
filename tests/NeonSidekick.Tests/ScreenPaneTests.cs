@@ -329,6 +329,15 @@ public partial class ScreenPaneTests : IDisposable
         LowerRuleItem[] seeded = [update, loop, download, seed, processes];
         Assert.Equal(seeded, ScreenPane.LowerRuleFit(seeded, Room(seeded)).Kept);
         Assert.Equal(all, ScreenPane.LowerRuleFit(seeded, Room(seeded) - 1).Kept);
+
+        // The embedded model's last minute (2026-12-30) goes after the update's marker and before the pin beside it.
+        LowerRuleItem asleep = new(LowerRuleKind.IdleUnload, "💤 00:57");
+        LowerRuleItem pin = new(LowerRuleKind.Pinned, "📌 pets 12");
+        LowerRuleItem brain = new(LowerRuleKind.Learning, "🧠");
+        LowerRuleItem[] resting = [update, brain, asleep, pin, processes];
+        Assert.Equal([brain, asleep, pin, processes], ScreenPane.LowerRuleFit(resting, Room(resting) - 1).Kept);
+        Assert.Equal([brain, pin, processes], ScreenPane.LowerRuleFit(resting, Room(brain, asleep, pin, processes) - 1).Kept);
+        Assert.Equal([brain, processes], ScreenPane.LowerRuleFit(resting, Room(brain, pin, processes) - 1).Kept);
     }
 
     /// <summary>
@@ -431,8 +440,8 @@ public partial class ScreenPaneTests : IDisposable
         _time.Advance(ScreenPane.Tick);
         Assert.Contains(" ⟳ 3/10 · ending ── ▶ 1 ─", Output[mark..]);
         Assert.Equal(
-            new[] { -600_001, -600_002, -600_003, -600_004, -600_005, -600_006, -600_007, -600_008, -600_009, -600_010, -600_011, -600_012, -600_013, -600_014, -600_017 },
-            new[] { LowerRuleKind.Processes, LowerRuleKind.Update, LowerRuleKind.Loop, LowerRuleKind.Download, LowerRuleKind.Pictures, LowerRuleKind.Mcp, LowerRuleKind.Voice, LowerRuleKind.Speech, LowerRuleKind.Learning, LowerRuleKind.Extras, LowerRuleKind.Camera, LowerRuleKind.Queued, LowerRuleKind.Pinned, LowerRuleKind.Timers, LowerRuleKind.Seed }.Select(InputLine.LowerRulePairKey));
+            new[] { -600_001, -600_002, -600_003, -600_004, -600_005, -600_006, -600_007, -600_008, -600_009, -600_010, -600_011, -600_012, -600_013, -600_014, -600_017, -600_018 },
+            new[] { LowerRuleKind.Processes, LowerRuleKind.Update, LowerRuleKind.Loop, LowerRuleKind.Download, LowerRuleKind.Pictures, LowerRuleKind.Mcp, LowerRuleKind.Voice, LowerRuleKind.Speech, LowerRuleKind.Learning, LowerRuleKind.Extras, LowerRuleKind.Camera, LowerRuleKind.Queued, LowerRuleKind.Pinned, LowerRuleKind.Timers, LowerRuleKind.Seed, LowerRuleKind.IdleUnload }.Select(InputLine.LowerRulePairKey));
     }
 
     /// <summary>
@@ -1617,12 +1626,12 @@ public partial class ScreenPaneTests : IDisposable
         Assert.Equal("thinking 00:12", ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), ""));
         Assert.Equal("thinking 00:12 · Esc closes · ←/→ = tabs · ↑/↓ scroll", ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "Esc closes · ←/→ = tabs · ↑/↓ scroll"));
         // The queued part between the label and the overlay's hint (2026-09-18); empty, the row as before.
-        Assert.Equal("thinking 00:12 · 📤 2 queued", ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "", "📤 2 queued"));
-        Assert.Equal("thinking 00:12 · 📤 2 queued · Esc closes", ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "Esc closes", "📤 2 queued"));
+        Assert.Equal("thinking 00:12 · ⏳ 2 queued", ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "", "⏳ 2 queued"));
+        Assert.Equal("thinking 00:12 · ⏳ 2 queued · Esc closes", ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "Esc closes", "⏳ 2 queued"));
         Assert.Equal(ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "Esc closes"), ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "Esc closes", ""));
         // The tally right after the label (2026-09-25), ahead of the queued part; empty, the row as before.
-        Assert.Equal("thinking 00:12 · ~1.7k / 4.1k · ~42% · 📤 2 queued · Esc closes", ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "Esc closes", "📤 2 queued", "~1.7k / 4.1k · ~42%"));
-        Assert.Equal(ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "Esc closes", "📤 2 queued"), ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "Esc closes", "📤 2 queued", ""));
+        Assert.Equal("thinking 00:12 · ~1.7k / 4.1k · ~42% · ⏳ 2 queued · Esc closes", ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "Esc closes", "⏳ 2 queued", "~1.7k / 4.1k · ~42%"));
+        Assert.Equal(ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "Esc closes", "⏳ 2 queued"), ScreenPane.BusyRow("thinking", TimeSpan.FromSeconds(12), "Esc closes", "⏳ 2 queued", ""));
     }
 
     /// <summary>
@@ -1833,7 +1842,7 @@ public partial class ScreenPaneTests : IDisposable
     }
 
     /// <summary>
-    /// The queued count on the lower rule (2026-11-26, the user's ask; the hint row's from 2026-09-18): pinned at the left end, <c>─ 📤 2 queued </c>,
+    /// The queued count on the lower rule (2026-11-26, the user's ask; the hint row's from 2026-09-18): pinned at the left end, <c>─ ⏳ 2 queued </c>,
     /// the fill after it and the jobs at the right; its click area its cells and the space either side; never on the standing or the busy hint row.
     /// Alone, the fill runs to the end.
     /// </summary>
@@ -1841,7 +1850,7 @@ public partial class ScreenPaneTests : IDisposable
     public void Queued_IsPinnedAtTheLowerRulesLeft_TheJobsAtItsRight_NeverOnTheHintRow()
     {
         _cursorTop = 100;
-        string queued = "📤 2 queued";
+        string queued = "⏳ 2 queued";
         bool processes = true;
         using var pane = Pane();
         pane.Hint = () => "idle";
@@ -1851,7 +1860,7 @@ public partial class ScreenPaneTests : IDisposable
         pane.ShowInput("abc", 3);   // rule 99, row 100, rule 101, hint 102
 
         // 40 cells: "─ " (2), the count (11), " ", 20 glyphs of fill, " ▶ 1 ─" (6).
-        Assert.Contains("\n" + Rule(1) + " 📤 2 queued " + Rule(20) + " ▶ 1 ─\n", Output);
+        Assert.Contains("\n" + Rule(1) + " ⏳ 2 queued " + Rule(20) + " ▶ 1 ─\n", Output);
         Assert.Contains("\n🔊 · idle", Output);
         Assert.Null(pane.LowerRuleItemAt(0, 101));
         foreach (int x in new[] { 1, 2, 12, 13 })
@@ -1871,16 +1880,16 @@ public partial class ScreenPaneTests : IDisposable
             _time.Advance(ScreenPane.Tick);
             pane.RefreshHint();
             Assert.Contains("🔊 · " + Theme.SpinnerFrames[0] + " thinking 00:00", Output);
-            Assert.DoesNotContain("00:00 · 📤", Output);
+            Assert.DoesNotContain("00:00 · ⏳", Output);
             Assert.Equal(LowerRuleKind.Queued, pane.LowerRuleItemAt(2, 101));
         }
 
-        // Alone: the fill runs to the end, 26 glyphs after "─ 📤 1 queued ".
+        // Alone: the fill runs to the end, 26 glyphs after "─ ⏳ 1 queued ".
         processes = false;
-        queued = "📤 1 queued";
+        queued = "⏳ 1 queued";
         int after = Output.Length;
         _time.Advance(ScreenPane.Tick);
-        Assert.Contains(Rule(1) + " 📤 1 queued " + Rule(26), Output[after..]);
+        Assert.Contains(Rule(1) + " ⏳ 1 queued " + Rule(26), Output[after..]);
         Assert.Equal(LowerRuleKind.Queued, pane.LowerRuleItemAt(13, 101));
         Assert.Null(pane.LowerRuleItemAt(14, 101));
     }
@@ -1892,7 +1901,7 @@ public partial class ScreenPaneTests : IDisposable
     [Fact]
     public void LowerRuleFit_TheQueuedCount_DropsAfterTheExtras_BeforeTheProcesses_AloneIsCut()
     {
-        LowerRuleItem queued = new(LowerRuleKind.Queued, "📤 2 queued");
+        LowerRuleItem queued = new(LowerRuleKind.Queued, "⏳ 2 queued");
         LowerRuleItem extras = new(LowerRuleKind.Extras, "🧟");
         LowerRuleItem camera = new(LowerRuleKind.Camera, "📷");
         LowerRuleItem processes = new(LowerRuleKind.Processes, "⚡ 1");
@@ -7431,7 +7440,7 @@ public partial class ScreenPaneTests : IDisposable
     public void LowerRuleFit_ThePicturesTimer_StaysLongest_BesideTheCameraItGoes_AloneItIsCut()
     {
         LowerRuleItem pictures = new(LowerRuleKind.Pictures, "🖼️  2 · 00:12");
-        LowerRuleItem queued = new(LowerRuleKind.Queued, "📤 2 queued");
+        LowerRuleItem queued = new(LowerRuleKind.Queued, "⏳ 2 queued");
         LowerRuleItem brain = new(LowerRuleKind.Learning, "🧠");
         LowerRuleItem processes = new(LowerRuleKind.Processes, "⚡ 1");
         LowerRuleItem camera = new(LowerRuleKind.Camera, "📷");
@@ -7462,7 +7471,7 @@ public partial class ScreenPaneTests : IDisposable
     {
         _cursorTop = 100;
         LowerRuleItem pictures = new(LowerRuleKind.Pictures, "🖼️  00:12");
-        LowerRuleItem queued = new(LowerRuleKind.Queued, "📤 2 queued");
+        LowerRuleItem queued = new(LowerRuleKind.Queued, "⏳ 2 queued");
         LowerRuleItem processes = new(LowerRuleKind.Processes, "⚡ 1");
         _console.Profile.Width = 60;
         using var pane = Pane();

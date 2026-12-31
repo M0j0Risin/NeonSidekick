@@ -92,6 +92,11 @@ public sealed class MoveTool : FileTool
             return new ValueTask<object?>(refused);
         }
 
+        if (Files.MentionRefusal(to, ToArgument, source: from) is { } mentioned)
+        {
+            return new ValueTask<object?>(mentioned);
+        }
+
         return new ValueTask<object?>(Describe(from, to, overwrite.Value));
     }
 }

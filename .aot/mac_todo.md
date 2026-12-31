@@ -256,6 +256,17 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] */settings › PDF engine* on `printer`, and *Docker servers* on and off: each says what a Mac lacks (no such printer, no GPU in Docker), never "needs Windows".
 - [ ] A file whose name really holds quotes (`"a b".txt`) still opens by that name, and `@"my notes.txt"` and `"my notes.txt"` both find `my notes.txt`.
 
+## The fixes of the last-15 review (2026-12-30, review-fixes-2026-12-30)
+
+- [ ] `pwsh ./build.ps1 -TestOnly` is green, `SeatbeltLiveTests.TheTrustedFiles_HoldInAnyCasing_AndTheGitFolderStaysPut` run, not skipped.
+- [ ] *Isolation* on, in a git folder: `mv .git g` and `mv ../<folder> ../other` are refused, and so are writes to `.MCP.json`, `.Claude/settings.json` and `.git/commondir`; `touch .` and a tar with a `./` entry work; a new `node_modules/x/AGENTS.md` can be written.
+- [ ] The same: `git commit` and `npm install` still work.
+- [ ] `/eventlog` on install.log, a summary of a window a few weeks back: it has entries, and its counts match a search of the same window.
+- [ ] A share with an accent in its name (`Café`) already mounted in Finder: the app reads it under that mount and mounts nothing of its own.
+- [ ] Terminal.app and iTerm2, Option as Meta: Ctrl+Option+X shows the splash. Ctrl+Option+Z puts the embedded model to sleep (💤, the memory freed), and the next message loads it; twice quickly, the next message asks for a server.
+- [ ] Ctrl+Option+Z held in the picture viewer counts as one press: the model sleeps and isn't unloaded. In the terminal a long hold may count as two, as it reports no key-ups.
+- [ ] *Embedded idle unload* at 1: the lower rule counts `💤 00:59` down after a reply, and a double-click there starts the minute again.
+
 ## Later, out of this pass (2026-12-18, the user's call)
 
 Design work, not checks: plain bullets, counted by no tally.

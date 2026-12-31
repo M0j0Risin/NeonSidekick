@@ -1,3 +1,4 @@
+using NeonSidekick.Files;
 using NeonSidekick.Mcp;
 using NeonSidekick.UI;
 using Spectre.Console;
@@ -367,7 +368,7 @@ public static class McpRows
         }
 
         string name = string.Concat(server.Select(c => char.IsControl(c) ? ' ' : c));
-        return name.Length > MaxSubTitleLength ? name[..(MaxSubTitleLength - 1)] + "…" : name;
+        return name.Length > MaxSubTitleLength ? TextCut.Safe(name, MaxSubTitleLength - 1) + "…" : name;
     }
 
     /// <summary>

@@ -1291,13 +1291,6 @@ public static partial class SmokeChecks
     }
 
     /// <summary>
-    /// Constructs <see cref="OpenAICompatibleChatClient"/> — the OpenAI SDK plus its
-    /// Microsoft.Extensions.AI adapter — without sending anything. Under NativeAOT the failure
-    /// this catches is a static constructor or an adapter path that needs reflection, which
-    /// surfaces as a <see cref="TypeInitializationException"/> or
-    /// <see cref="NotSupportedException"/> only in the published binary.
-    /// </summary>
-    /// <summary>
     /// The session store's native half (<see cref="Sessions.SessionStore"/>): a store in a temp
     /// folder through Microsoft.Data.Sqlite (the e_sqlite3 bundle must load beside the exe) — a
     /// session begun, a turn appended, the FTS5 search finding it (the virtual table and its
@@ -1375,6 +1368,13 @@ public static partial class SmokeChecks
         }
     }
 
+    /// <summary>
+    /// Constructs <see cref="OpenAICompatibleChatClient"/> — the OpenAI SDK plus its
+    /// Microsoft.Extensions.AI adapter — without sending anything. Under NativeAOT the failure
+    /// this catches is a static constructor or an adapter path that needs reflection, which
+    /// surfaces as a <see cref="TypeInitializationException"/> or
+    /// <see cref="NotSupportedException"/> only in the published binary.
+    /// </summary>
     private static SmokeCheck ProbeOpenAiSdk()
     {
         try

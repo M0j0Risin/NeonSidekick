@@ -76,7 +76,7 @@ public static class MacMountRules
 
     /// <summary>
     /// The mount of <paramref name="server"/>'s <paramref name="share"/> among <paramref name="mounts"/> (its <c>f_mntfromname</c>,
-    /// <c>//user@server/share</c> with the share percent-encoded, compared without case), or null: what EEXIST meant. With
+    /// <c>//user@server/share</c> with the share percent-encoded, compared without case and in one Unicode form), or null: what EEXIST meant. With
     /// <paramref name="readOnly"/> given, only a mount whose read-only flag is that (2026-10-11, code review: an <c>access: read</c>
     /// share never runs on a writable mount, nor a <c>readwrite</c> one on a read-only mount).
     /// </summary>
@@ -86,7 +86,21 @@ public static class MacMountRules
         return mounts.FirstOrDefault(m => (readOnly is not { } ro || m.ReadOnly == ro)
             && FromShare(m.From) is var (from, name)
             && string.Equals(from, server, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(name, share, StringComparison.OrdinalIgnoreCase));
+            && string.Equals(Composed(name), Composed(share), StringComparison.OrdinalIgnoreCase));
+    }
+
+    // One form for an accented name (2026-12-30, the last-15 review's #11): the kernel's record may spell é as e and its accent, where unc.json has the
+    // one letter, so a mounted share wasn't found. Text that isn't valid Unicode stays as it is (Normalize throws on it).
+    private static string Composed(string name)
+    {
+        try
+        {
+            return name.Normalize(System.Text.NormalizationForm.FormC);
+        }
+        catch (ArgumentException)
+        {
+            return name;
+        }
     }
 
     /// <summary>

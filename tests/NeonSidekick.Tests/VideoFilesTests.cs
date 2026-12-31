@@ -429,6 +429,7 @@ public sealed class VideoFilesTests : IDisposable
     [InlineData("close", VideoFileVerb.Close, null, null)]
     [InlineData("\"pause\"", VideoFileVerb.Play, "pause", null)]   // quoted: always a path
     [InlineData("'my clip.mp4'", VideoFileVerb.Play, "my clip.mp4", null)]
+    [InlineData("@\"my clip.mp4\"", VideoFileVerb.Play, "@my clip.mp4", null)]   // a mention's form (2026-12-30, the last-15 review's #18)
     [InlineData("clip.avi", VideoFileVerb.Play, "clip.avi", null)]   // looks like a file: the tool says it is no video file
     [InlineData("Videos/holiday", VideoFileVerb.Play, "Videos/holiday", null)]
     public void Command_ReadsAPath_OrAVerb(string args, VideoFileVerb verb, string? path, string? value)

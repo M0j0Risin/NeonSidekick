@@ -49,9 +49,8 @@ public static class VideoFileCommand
             return new VideoFileLine(VideoFileVerb.Status);
         }
 
-        if (text.Length >= 2 && text[0] is '"' or '\'' && text[^1] == text[0])
+        if (App.SettingsMenu.UnquoteMention(text) is var unquoted && unquoted != text)   // @"my clip.mp4" too since 2026-12-30 (the last-15 review's #18)
         {
-            string unquoted = App.SettingsMenu.UnquotePath(text);
             return unquoted.Length == 0 ? new VideoFileLine(VideoFileVerb.Unknown, Error: VideoText.CommandUsage) : new VideoFileLine(VideoFileVerb.Play, unquoted);
         }
 

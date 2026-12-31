@@ -143,6 +143,9 @@ public static partial class BenchText
 
     public static string MissingGone(string name, string server) => server + " stopped answering, so the rest of " + name + " is skipped.";
 
+    /// <summary>What LM Studio wouldn't let go, named at the batch's end (2026-12-30, the last-15 review's #37): it holds GPU memory nobody asked it to.</summary>
+    public static string MissingStillLoaded(string server, string instance) => server + " didn't unload " + instance + "; unload it there to free its memory.";
+
     /// <summary>The line after Esc.</summary>
     public const string MissingStopped = "Stopped. What finished is saved; /bench missing goes on from there.";
 

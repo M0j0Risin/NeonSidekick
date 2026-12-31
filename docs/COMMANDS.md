@@ -589,7 +589,7 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 |---|---|
 | words | whose id has every word, in any order |
 | `"word"` | whose id has the word, even a keyword's |
-| `-word` | whose id lacks the word |
+| `-word` | whose id lacks the word; before a filter word below (`-gated`, `-vision`, `-installed`), those without it |
 | `-"two words"` | whose id lacks those words together |
 | `@owner` | of one owner |
 | `Q5`, `q4_k_m`, `IQ3`, `BF16`, `MXFP4` | with a matching quant; several mean any of them |

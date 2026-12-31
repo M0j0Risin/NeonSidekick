@@ -71,6 +71,11 @@ public sealed class UncPutTool : UncTool
         string target = to.Length > 0 ? to : Path.GetFileName(source);
         return await WriteAsync(ReadShare(arguments), target, "put", (files, relative, share) =>
         {
+            if (to.Length > 0 && files.MentionRefusal(relative, ToArgument) is { } mentioned)
+            {
+                return (mentioned, false);
+            }
+
             var result = WorkingDirectory.CopyBetween(_sandbox, from, files, relative, overwrite ?? false);
             return new UncChange(UncText.Put(result, share), result.Outcome == FileOutcome.Ok, Partial: result.Outcome == FileOutcome.Failed);
         }, cancellationToken).ConfigureAwait(false);

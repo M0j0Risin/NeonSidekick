@@ -1235,6 +1235,9 @@ internal sealed partial class ChatScreen
     private readonly DoubleClick _queuedClicks;
     private readonly Action<IAnsiConsole> _renderScreen;
     private readonly ConcurrentQueue<DiagnosticEvent> _pending = new();
+
+    /// <summary>The environment lines shown already (<see cref="EnvironmentOverrides.Shows"/>).</summary>
+    private readonly ConcurrentDictionary<string, byte> _environmentSaid = new(StringComparer.Ordinal);
     private readonly InterruptTracker _interrupts = new();
     private readonly TimerBoard _timers;
 
@@ -1882,7 +1885,7 @@ internal sealed partial class ChatScreen
             TitleSync = SyncWindowTitleOnTick,
             // The lower rule's jobs group (2026-11-23, the user's ask): 📦 the update, 🔁/🔎/⟳ the loop, 📥 the download, 🔌 🎙️ 🔈 the setups,
             // 🧠 the reflection, 🧟 the extras, 📷 the camera (those since 2026-11-25), ⚡ n the running processes (since 2026-10-12; ▶ n
-            // until 2026-11-24), each only while it has something to say; 🖼️ the pictures' timer and 📤 the queued count at its left
+            // until 2026-11-24), each only while it has something to say; 🖼️ the pictures' timer and ⏳ the queued count at its left
             // (2026-11-27; the queued count since 2026-11-26, off the status bar, where it rode the hint row from 2026-09-18).
             LowerRuleItems = LowerRuleItemsNow,
             // The model and its mark while the Hint bar's Model is checked (2026-10-12).
@@ -1970,7 +1973,7 @@ internal sealed partial class ChatScreen
             }
         };
         _pane.ChordInPlace = ChordInPlace;
-        // Ctrl+Alt+X (2026-10-01): the embedded model's kill switch, wherever the key is read.
+        // Ctrl+Alt+Z (2026-10-01; Ctrl+Alt+X until 2026-12-30): the embedded model's kill switch, wherever the key is read.
         _keys.KillSwitch = KillSwitch;
         _keys.LearnCancel = CancelLearnByKey;
         // The ☺ and Ctrl+J under a reply (2026-12-05, the user's ask): the picker over the reply, closed with the turn's other panes.
@@ -2192,7 +2195,7 @@ internal sealed partial class ChatScreen
         _menu.Effective = _effective;
         _menu.RunningContext = () => RunningEmbeddedContext(_session);   // /server's running row reads its real context (2026-12-06)
         _menu.HoldsLearningBack = () => !LearnsNow(_effective());   // the Skills menu's notes (2026-11-30)
-        _menu.ReflectionFacts = () => new ReflectionProfileFacts(_session.Endpoint, _effective(), _session.LinkedModelOf);   // Reflection › Profile's notes (2026-12-11)
+        _menu.ReflectionFacts = () => new ReflectionProfileFacts(_session.Endpoint, _effective(), _session.LinkedModelOf, _session.ResolveSampling);   // Reflection › Profile's notes (2026-12-11)
         _menu.SessionAllows = _allowList;   // the allowed-commands list's This session group (2026-11-23)
         // The shopping stores' manager (2026-10-11): /tools › Home › Shopping's row and the /shopping pane's store button.
         _menu.Shopping = _shopping;
@@ -3005,16 +3008,6 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// A window chord pressed while its window is open closes it (later on 2026-10-02, the user's ask: "close if they are
-    /// already open when their key chord is pressed"): Ctrl+G the log window (Ctrl+Alt+G until 2026-10-12), Ctrl+Alt+U the picture viewer (the camera's
-    /// window left alone) and Ctrl+Alt+V <c>/camera live</c>'s window — only while <c>/camera live</c> holds it; a live preview
-    /// another use opened (the shutter pane's, botchat's) is not the chord's to close, and the chord takes it over as before.
-    /// The chord alone toggles: the typed <c>/log</c>, <c>/comfy view</c> and <c>/camera live</c> still open the window or bring
-    /// it forward. Asked where the act runs (the idle line, or the turn task under a reply), never when the key is read, so a
-    /// window the user closed in between is opened again. A chord held under a spinner waits for the idle line as a typed line
-    /// and opens, as every chord there runs as typed. True when a window closed (and the notice is out); false runs the opener.
-    /// </summary>
-    /// <summary>
     /// <paramref name="run"/> with <see cref="s_byChord"/> set while <paramref name="chord"/> (2026-10-13): an async run takes the flag
     /// into its awaits; the caller's own is put back as it returns.
     /// </summary>
@@ -3046,6 +3039,16 @@ internal sealed partial class ChatScreen
         return CloseByChord(command, args);
     }
 
+    /// <summary>
+    /// A window chord pressed while its window is open closes it (later on 2026-10-02, the user's ask: "close if they are
+    /// already open when their key chord is pressed"): Ctrl+G the log window (Ctrl+Alt+G until 2026-10-12), Ctrl+Alt+U the picture viewer (the camera's
+    /// window left alone) and Ctrl+Alt+V <c>/camera live</c>'s window — only while <c>/camera live</c> holds it; a live preview
+    /// another use opened (the shutter pane's, botchat's) is not the chord's to close, and the chord takes it over as before.
+    /// The chord alone toggles: the typed <c>/log</c>, <c>/comfy view</c> and <c>/camera live</c> still open the window or bring
+    /// it forward. Asked where the act runs (the idle line, or the turn task under a reply), never when the key is read, so a
+    /// window the user closed in between is opened again. A chord held under a spinner waits for the idle line as a typed line
+    /// and opens, as every chord there runs as typed. True when a window closed (and the notice is out); false runs the opener.
+    /// </summary>
     private bool CloseByChord(SlashCommand command, string args)
     {
         switch (command)
@@ -3186,8 +3189,8 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// The pane a lower rule item opens, by its command: 📦 <c>/update</c>, ⚡ <c>/process</c>, 📤 <c>/queue</c>, 📥 <c>/downloads</c> and 🌱 <see cref="SeedRowLine"/>; null for an item
-    /// that acts instead (the loop, the setups, 🖼️, 🧠, 🧟, 📷, 📌). Read by the item's double-click and, since 2026-12-18 (the user's ask), by one over
+    /// The pane a lower rule item opens, by its command: 📦 <c>/update</c>, ⚡ <c>/process</c>, ⏳ <c>/queue</c>, 📥 <c>/downloads</c> and 🌱 <see cref="SeedRowLine"/>; null for an item
+    /// that acts instead (the loop, the setups, 🖼️, 🧠, 🧟, 📷, 💤, 📌). Read by the item's double-click and, since 2026-12-18 (the user's ask), by one over
     /// an open pane (<see cref="OffPaneLine"/>). Pure; pinned.
     /// </summary>
     public static string? LowerRulePane(LowerRuleKind kind) => kind switch
@@ -3860,8 +3863,8 @@ internal sealed partial class ChatScreen
         rows.Add(new("Ctrl+Alt+U", "show or hide the ComfyUI picture viewer", "/comfy view"));
         rows.Add(new("Ctrl+Alt+V", "show or hide the camera's live view", "/camera live"));
         rows.Add(new("Ctrl+Alt+W", "open the Web UI pane", SlashCommands.WebUiWord));   // 2026-10-18, the user's pick
-        rows.Add(new("Ctrl+Alt+X", "unload the embedded model at once (press twice)"));
-        rows.Add(new("Ctrl+Alt+Z", "start a new conversation with the splash", "/splash"));   // 2026-10-18, the user's pick (Ctrl+Alt+P until then)
+        rows.Add(new("Ctrl+Alt+X", "start a new conversation with the splash", "/splash"));   // 2026-12-30, the user's ask (Ctrl+Alt+Z until then)
+        rows.Add(new("Ctrl+Alt+Z", "put the embedded model to sleep (press twice to unload it)"));   // 2026-12-30, the user's ask (Ctrl+Alt+X twice until then)
         return (rows.ToArray(), [0, editing, transcript, talk, ctrl, ctrlAlt]);
     }
 
@@ -4312,11 +4315,14 @@ internal sealed partial class ChatScreen
     /// <summary>What every reflection line opens with, inside its parentheses (2026-09-18): the brain (<see cref="LearnStripGlyph"/>, the strip's) and a space. U+1F9E0 is two cells wide, so no trailing-space fix as the gear needs. Pinned.</summary>
     public const string LearnGlyph = LearnStripGlyph + " ";
 
-    /// <summary>What the queued count opens with (2026-09-18; on the lower rule since 2026-11-26): the outbox tray (the incoming envelope 📨 until 2026-09-28, the user's call). U+1F4E4 is two cells wide, a surrogate pair with no variation selector. Pinned.</summary>
-    public const string QueueGlyph = "📤";
+    /// <summary>
+    /// What the queued count opens with (2026-09-18; on the lower rule since 2026-11-26): the queue's hourglass, as on the toolbar and in its notices
+    /// (2026-12-30, the user's ask; the outbox tray 📤 from 2026-09-28, the incoming envelope 📨 before it). Two cells wide, as they were. Pinned.
+    /// </summary>
+    public const string QueueGlyph = QueueToolGlyph;
 
     /// <summary>
-    /// The queued count, <c>📤 2 queued</c>: pinned at the lower rule's left end while anything waits (2026-11-26, the user's ask; the hint row's
+    /// The queued count, <c>⏳ 2 queued</c>: pinned at the lower rule's left end while anything waits (2026-11-26, the user's ask; the hint row's
     /// part after the speech strip and the spinner's label from 2026-09-18). Pinned.
     /// </summary>
     public static string QueuedRulePart(int count) => $"{QueueGlyph} {count.ToString(CultureInfo.InvariantCulture)} queued";
@@ -4563,10 +4569,16 @@ internal sealed partial class ChatScreen
     /// typed under a later <c>/botchat</c> from the bots, and held it after the chat too), <c>drain</c> leaves the loop top
     /// to send the next one, <c>empty</c> drops them all with the notice. A line a queue send already took off the queue still goes
     /// (2026-12-14, review #2 of the series over 906496a9^..ce6dae73, the user's call): only an explicit clear drops it.
+    /// With the embedded model put to sleep by Ctrl+Alt+Z (2026-12-30) <c>drain</c> holds: sending the next one would wake it at once.
     /// </summary>
     private void ApplyQueueCancelMode()
     {
         var mode = QueueCancelMode.Resolve(_effective());
+        if (mode == QueueCancel.Drain && AsleepByKey())
+        {
+            mode = QueueCancel.Hold;
+        }
+
         if (_queue.Count > 0)
         {
             DiagnosticLog.Debug(AppCategory, QueueCancelLogLine(mode, _queue.Count));
@@ -8153,12 +8165,6 @@ internal sealed partial class ChatScreen
     /// </summary>
     public static bool ShellOffered(AppSettingsData effective) => CommandPolicy.Resolve(effective) != CommandPolicyMode.Off && Shell.ShellContainment.Available(effective);
 
-    /// <summary>
-    /// What <c>/tools</c>' Offered tab lists (<see cref="ToolsMenu"/>, read again after every flip): the
-    /// groups as <see cref="ToolGroups"/> builds them but over the whole web list (so <c>download_file</c>
-    /// is shown with its reason under <c>File tools</c> off, not dropped) and with <c>load_skill</c> noted
-    /// while no skill is installed.
-    /// </summary>
     /// <summary>The <c>/mcp</c> pane's facts (2026-09-20): the session's rows and problems, the two switches, the per-tool list and the two file paths; re-read after every act.</summary>
     private McpFacts McpFacts()
     {
@@ -8173,6 +8179,12 @@ internal sealed partial class ChatScreen
     /// <summary>Set as <c>/tools</c> opens (2026-12-02, <see cref="ToolsMenu.Opened"/>): its first facts walk the PATH, the rest of the visit revalidates.</summary>
     private bool _toolsWalkPath = true;
 
+    /// <summary>
+    /// What <c>/tools</c>' Offered tab lists (<see cref="ToolsMenu"/>, read again after every flip): the
+    /// groups as <see cref="ToolGroups"/> builds them but over the whole web list (so <c>download_file</c>
+    /// is shown with its reason under <c>File tools</c> off, not dropped) and with <c>load_skill</c> noted
+    /// while no skill is installed.
+    /// </summary>
     private ToolsFacts ToolsFacts()
     {
         var effective = _effective();
@@ -8641,8 +8653,8 @@ internal sealed partial class ChatScreen
     public static string OverloadedError(string token) =>
         string.Equals(token, "/clear", StringComparison.OrdinalIgnoreCase) ? SlashCommands.ClearUsageError : NoArgumentError(token);
 
-    /// <summary>The tools a turn offers while memory is on: the save and, since 2026-09-17, the recall (also the opening memory call's). Shared with headless.</summary>
     /// <summary>
+    /// The tools a turn offers while memory is on: the save and, since 2026-09-17, the recall (also the opening memory call's). Shared with headless.
     /// <c>save_memory</c> and <c>recall_memory</c> over a store. <paramref name="folder"/> (2026-11-21, feature idea #6) is the working folder whose
     /// memories join the everywhere ones and where a <c>here</c> save goes; null (a bot, a test) offers the everywhere ones alone and no <c>here</c>.
     /// </summary>
@@ -8884,17 +8896,17 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <paramref name="webTools"/> as a turn offers them: whole with the file tools on, less
-    /// <see cref="DownloadFileTool"/> with them off (2026-09-18) — a download is a file write, and
-    /// <c>File tools</c> off means none. The same list itself when nothing is dropped. Pure.
-    /// </summary>
-    /// <summary>
     /// The web tools as offered now: the <c>browser_*</c> tools only under <c>Web › Browser open</c> <c>browser-control</c> with a window to drive
     /// and the pane (2026-12-09, Item #3: <see cref="BrowserControlOffered"/>).
     /// </summary>
     private IReadOnlyList<AIFunction> WebToolsNow(AppSettingsData effective) =>
         BrowserControlOffered(effective) || !_webTools.Any(t => t is BrowserTool) ? _webTools : _webTools.Where(t => t is not BrowserTool).ToList();
 
+    /// <summary>
+    /// <paramref name="webTools"/> as a turn offers them: whole with the file tools on, less
+    /// <see cref="DownloadFileTool"/> with them off (2026-09-18) — a download is a file write, and
+    /// <c>File tools</c> off means none. The same list itself when nothing is dropped. Pure.
+    /// </summary>
     public static IReadOnlyList<AIFunction> WebToolsFor(IReadOnlyList<AIFunction> webTools, bool filesEnabled)
     {
         ArgumentNullException.ThrowIfNull(webTools);
@@ -10112,12 +10124,6 @@ internal sealed partial class ChatScreen
         transcriptMarkdown && paneEnabled;
 
     /// <summary>
-    /// What <see cref="PrepareTurn"/> needs for the skills: the catalog to rescan, the two tools
-    /// (<see cref="SkillTools"/>), the project file, and the three settings as of this turn
-    /// (<c>Agent skills</c>, <c>Use external skills</c>, and <c>Project file</c> — whether the notes
-    /// are read at all, later on 2026-09-19). Shared with headless.
-    /// </summary>
-    /// <summary>
     /// The skill tools a turn offers over the catalog's last scan (2026-10-25, out of <c>PrepareTurn</c> for the manual's live line): none while
     /// skills are off, <c>load_skill</c> only with a skill installed. Scans nothing; <c>PrepareTurn</c> scans first.
     /// </summary>
@@ -10126,6 +10132,12 @@ internal sealed partial class ChatScreen
         : skills.Catalog.Skills.Count > 0 ? skills.Tools
         : skills.Tools.Where(t => !string.Equals(t.Name, LoadSkillTool.ToolName, StringComparison.Ordinal)).ToList();
 
+    /// <summary>
+    /// What <see cref="PrepareTurn"/> needs for the skills: the catalog to rescan, the two tools
+    /// (<see cref="SkillTools"/>), the project file, and the three settings as of this turn
+    /// (<c>Agent skills</c>, <c>Use external skills</c>, and <c>Project file</c> — whether the notes
+    /// are read at all, later on 2026-09-19). Shared with headless.
+    /// </summary>
     public sealed record SkillsForTurn(SkillCatalog Catalog, IReadOnlyList<AIFunction> Tools, ProjectFile Project, bool Enabled, bool External, bool ProjectFile = true, ProjectSkillSource? ProjectSource = null);
 
     /// <summary>The skill tools (2026-09-16): <c>load_skill</c> over the catalog and <c>skill_editor</c> over the live roots and the live external switch (whether <c>.agents\skills</c> is read, so a skill there blocks its name); <paramref name="files"/> gives the editor its <c>write_file</c> / <c>edit_file</c> (2026-09-27). Shared with headless.</summary>
@@ -11437,10 +11449,6 @@ internal sealed partial class ChatScreen
         ? $"Copy \"{profile}\"'s server settings into this profile? This profile's Model › Server, Saved servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced."
         : $"Copy this profile's server settings into \"{profile}\"? Its Model › Server, Saved servers list (keys stay), model, reasoning, sampling and one local model setting, and its Embedded, Docker, Anthropic, OpenAI, Gemini, OpenRouter, Claude Code server and /claude settings are replaced.";
 
-    /// <summary>
-    /// A <c>servers</c> copy done: <c>(copied the server settings into "work": Model › Server http://…, Model › Model ID qwen3)</c> — what the target now
-    /// connects to, in the settings pane's words (<c>(scan the local network)</c>, <c>(first listed)</c> when they are empty); a pull says from.
-    /// </summary>
     /// <summary>An avatar section with none to copy (2026-10-12): <c>(nothing to copy: "amanda" has no user avatar)</c>. Pinned.</summary>
     public static string ProfileAvatarNothingNotice(string subject, string profile, bool pull = false) => $"(nothing to copy: {SourceName(profile, pull)} has no {subject})";
 
@@ -11453,6 +11461,10 @@ internal sealed partial class ChatScreen
     public static string ProfileAvatarCopiedNotice(string subject, string avatar, string profile, bool pull = false) =>
         $"(copied the {subject} {avatar} {(pull ? "from" : "into")} \"{profile}\")";
 
+    /// <summary>
+    /// A <c>servers</c> copy done: <c>(copied the server settings into "work": Model › Server http://…, Model › Model ID qwen3)</c> — what the target now
+    /// connects to, in the settings pane's words (<c>(scan the local network)</c>, <c>(first listed)</c> when they are empty); a pull says from.
+    /// </summary>
     public static string ProfileServersCopiedNotice(string profile, string url, string model, bool pull = false) =>
         $"(copied the server settings {(pull ? "from" : "into")} \"{profile}\": Model › Server {url}, Model › Model ID {model})";
 
@@ -12425,8 +12437,8 @@ internal sealed partial class ChatScreen
     /// <c>default</c> leaves out hidden and system entries and every dot-file and dot-folder, <c>show-hidden</c> lists them all. A <c>.git</c>
     /// folder at any depth is left out either way since 2026-09-30, unless it is the folder asked for. A path outside the root or missing is the
     /// usual file error.
+    /// <c>/tree</c>'s walk as its lines; null with the error line (later on 2026-09-27: split out so a reply's info pane shows the same).
     /// </summary>
-    /// <summary><c>/tree</c>'s walk as its lines; null with the error line (later on 2026-09-27: split out so a reply's info pane shows the same).</summary>
     private IReadOnlyList<string>? TreeLines(string args, out string? error)
     {
         error = null;
@@ -12476,8 +12488,8 @@ internal sealed partial class ChatScreen
     /// vault, resolved as <c>/tree</c> resolves one under the sandbox — outside the vault, missing or a file is
     /// <c>/tree</c>'s error line — and a path through a dot-folder (<c>.obsidian</c>, <c>.trash/…</c>) is the
     /// missing one, since the vault tools never show those.
+    /// <c>/vault</c>'s walk as its lines; null with the error line (later on 2026-09-27, as <see cref="TreeLines"/>).
     /// </summary>
-    /// <summary><c>/vault</c>'s walk as its lines; null with the error line (later on 2026-09-27, as <see cref="TreeLines"/>).</summary>
     private IReadOnlyList<string>? VaultLines(string args, out string? error)
     {
         var effective = _effective();
@@ -13279,7 +13291,7 @@ internal sealed partial class ChatScreen
             window |= flag == ViewWindowFlag;
         }
 
-        return (SettingsMenu.UnquotePath(text), chat, thumbs, window);
+        return (SettingsMenu.UnquoteMention(text), chat, thumbs, window);
     }
 
     /// <summary>One of <c>/view</c>'s flags taken off the whole of <paramref name="text"/>, its front or its back (a whole word only), or null.</summary>
@@ -13680,7 +13692,8 @@ internal sealed partial class ChatScreen
         }
 
         var installed = _comfy.Catalog.Workflows;
-        if (installed.FirstOrDefault(w => string.Equals(w.Name, words[2].Trim(), StringComparison.OrdinalIgnoreCase)) is not { } workflow)
+        string wanted = Llm.MentionName.Without(words[2], '*') ?? words[2].Trim();   // *portrait, picked from the mention list (2026-12-30, the last-15 review's #23)
+        if (installed.FirstOrDefault(w => string.Equals(w.Name, wanted, StringComparison.OrdinalIgnoreCase)) is not { } workflow)
         {
             _transcript.Error(ComfyText.UnknownWorkflow(words[2].Trim(), installed).Replace("Error: ", "", StringComparison.Ordinal));
             return;
@@ -14520,20 +14533,6 @@ internal sealed partial class ChatScreen
     public static string InterruptedLabel(string key) => $"interrupted — say your request… · {key} or Enter = done · Esc = discard";
 
     /// <summary>
-    /// What to print when a turn ends, and what to do next, decided once after everything has
-    /// stopped. Keys win over the microphone: ESC prints what it always printed, and a hit that
-    /// landed after the reply had fully played changes nothing. ESC before the model's first
-    /// event (<paramref name="returned"/> false) withdraws the message instead
-    /// (<see cref="TurnOutcome.Withdrawn"/>): the keys alone (ESC, and Ctrl+C the same since
-    /// 2026-09-17), never the phrase or the app token. Pure; pinned by tests.
-    /// </summary>
-    /// <param name="cancelled">The turn's token fired before the text finished.</param>
-    /// <param name="stoppedEarly">The spoken tail was cut short (the device silenced with audio still owed).</param>
-    /// <param name="interrupt">What the key watcher saw.</param>
-    /// <param name="heardPhrase">The interrupt listener heard the phrase.</param>
-    /// <param name="appCancelled">The app token: Ctrl+Break, or Ctrl+C where the console input is not the app's.</param>
-    /// <param name="returned">The model's first event (after the opening calls) had arrived.</param>
-    /// <summary>
     /// The turn's reason line in the log (2026-09-19), decided from the same facts as
     /// <see cref="TurnEndNotice"/>: the keys after the model's first event, the keys before it (the
     /// message withdrawn), the wake phrase, the app token, or a mid-turn command's cancel (a cancel
@@ -14576,6 +14575,20 @@ internal sealed partial class ChatScreen
     /// <summary>The idle line's ESC over the tail.</summary>
     public const string TailStoppedLogLine = "Tail stopped by Esc.";
 
+    /// <summary>
+    /// What to print when a turn ends, and what to do next, decided once after everything has
+    /// stopped. Keys win over the microphone: ESC prints what it always printed, and a hit that
+    /// landed after the reply had fully played changes nothing. ESC before the model's first
+    /// event (<paramref name="returned"/> false) withdraws the message instead
+    /// (<see cref="TurnOutcome.Withdrawn"/>): the keys alone (ESC, and Ctrl+C the same since
+    /// 2026-09-17), never the phrase or the app token. Pure; pinned by tests.
+    /// </summary>
+    /// <param name="cancelled">The turn's token fired before the text finished.</param>
+    /// <param name="stoppedEarly">The spoken tail was cut short (the device silenced with audio still owed).</param>
+    /// <param name="interrupt">What the key watcher saw.</param>
+    /// <param name="heardPhrase">The interrupt listener heard the phrase.</param>
+    /// <param name="appCancelled">The app token: Ctrl+Break, or Ctrl+C where the console input is not the app's.</param>
+    /// <param name="returned">The model's first event (after the opening calls) had arrived.</param>
     public static (string? Notice, TurnOutcome Outcome) TurnEndNotice(bool cancelled, bool stoppedEarly, Interrupt interrupt, bool heardPhrase, bool appCancelled, bool returned)
     {
         string? keyNotice = cancelled ? CancelledNotice : stoppedEarly ? SpeechStoppedNotice : null;
@@ -17046,7 +17059,7 @@ internal sealed partial class ChatScreen
     {
         using var workCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var stop = new CancellationTokenSource();
-        // A connect's load, a draft's or a loop's wait (2026-10-01): Ctrl+Alt+X cancels it as Ctrl+C does. Its kind (2026-10-14) says
+        // A connect's load, a draft's or a loop's wait (2026-10-01): Ctrl+Alt+Z cancels it as Ctrl+C does. Its kind (2026-10-14) says
         // whether the Web UI's Stop may: a loop's wait yes, the user's own editor or a model's load no.
         using var killScope = BeginKillScope(workCts, kind);
         if (pointer)
@@ -17428,7 +17441,8 @@ internal sealed partial class ChatScreen
     /// The <c>LLM:</c> line for the endpoint as it stands. Quiet (<paramref name="quiet"/>: under the
     /// banner, or after the settings pane) only the no-server error and an endpoint the saved settings
     /// do not name (<see cref="SettingsNameEndpoint"/>: the discovered server, the resolved model) are
-    /// printed; a configured server that did not answer already drained its warning.
+    /// printed; a configured server that did not answer already drained its warning. An embedded model that is only unloaded prints nothing (2026-12-30, the
+    /// user's find: after an idle unload or a crash every redraw said no server was set): the Status bar's 💤 says it, and the next message loads it.
     /// </summary>
     private void ReportLlm(bool quiet = false)
     {
@@ -17445,6 +17459,11 @@ internal sealed partial class ChatScreen
 
         if (_session.Endpoint is null)
         {
+            if (_session.ShownUnloaded)
+            {
+                return;
+            }
+
             var effective = _effective();
             if (NoEmbeddedDownloaded(effective))
             {
@@ -17685,7 +17704,6 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>The notice when a /command was sent with pictures on the line: they go with a message only. Pinned.</summary>
     /// <summary>
     /// <see cref="ImagesIgnoredNotice(int)"/> over the line's attachments (2026-10-14, the PDF plan's gap 26): pictures and PDFs counted apart,
     /// <c>(1 image and 1 PDF were ignored: …)</c>; the pictures' wording alone when there is no PDF. Pinned.
@@ -17705,6 +17723,7 @@ internal sealed partial class ChatScreen
         return pictures + documents == 1 ? $"(the PDF was ignored: a /command takes none)" : $"({all} were ignored: a /command takes none)";
     }
 
+    /// <summary>The notice when a /command was sent with pictures on the line: they go with a message only. Pinned.</summary>
     public static string ImagesIgnoredNotice(int count) =>
         count == 1 ? "(the image was ignored: a /command takes none)" : $"({count.ToString(CultureInfo.InvariantCulture)} images were ignored: a /command takes none)";
 
@@ -17767,11 +17786,6 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// What the settings menu's changes ask for once it closed (out of <see cref="OpenSettingsAsync"/> on 2026-10-12, for a pane a reply
-    /// ended under too): an embedded model picked installed and connected, a profile switch's reconnects, else each session's own.
-    /// <paramref name="run"/> is a run's hand-over (2026-11-17, #76): a theme change's repaint waits for the idle line.
-    /// </summary>
-    /// <summary>
     /// After <c>/server</c>'s picker (2026-12-09, Item #2, the user's pick): with a settings-row button saved (KV, VRAM only, VRAM budget) and Esc
     /// pressed, a running embedded model reloads at once, as the same change in <c>/settings</c> does; true then, and the caller does nothing more.
     /// A row picked loads with the saved settings, so the flag is only cleared.
@@ -17792,6 +17806,11 @@ internal sealed partial class ChatScreen
         return true;
     }
 
+    /// <summary>
+    /// What the settings menu's changes ask for once it closed (out of <see cref="OpenSettingsAsync"/> on 2026-10-12, for a pane a reply
+    /// ended under too): an embedded model picked installed and connected, a profile switch's reconnects, else each session's own.
+    /// <paramref name="run"/> is a run's hand-over (2026-11-17, #76): a theme change's repaint waits for the idle line.
+    /// </summary>
     private async Task ApplyMenuChangesAsync(SettingsChanges changes, EmbeddedLlm.EmbeddedModel? embeddedPick, CancellationToken cancellationToken, bool run = false)
     {
         // An embedded model used from the catalog (2026-09-29): its own connect below stands for the LLM reconnect any other change on the tab asked for.
@@ -20187,7 +20206,7 @@ internal sealed partial class ChatScreen
         var botMemories = new Dictionary<string, (MemoryStore Store, IReadOnlyList<AIFunction> Tools)>(StringComparer.OrdinalIgnoreCase);
         // ESC's ladder (2026-09-25): the voice, then the bot replying, then the chat.
         var ladder = new BotEscLadder();
-        Volatile.Write(ref _botLadder, ladder);   // Ctrl+Alt+X ends the chat through it (2026-10-01)
+        Volatile.Write(ref _botLadder, ladder);   // Ctrl+Alt+Z ends the chat through it (2026-10-01)
         _botNoWorkflowTold = false;
         _botChatRunning = true;
         // Where the chat speaks (2026-11-13, Design 2b): the page that started it, fixed for the chat; a PC, MIDI or Ctrl+Alt+B start is the PC's.
@@ -21668,8 +21687,9 @@ internal sealed partial class ChatScreen
                 return true;
             }
 
-            if (killed)
+            if (killed || !ReferenceEquals(_session.Assistant, assistant))
             {
+                // Ctrl+Alt+Z too (2026-12-30), once or twice: the model it was for is asleep or gone, and the message went on with its closed client.
                 // /loop kill (2026-12-19): the pass goes back as a canceled reload's does, and whatever loop sent it reads a canceled turn. Esc here
                 // stops the compaction alone, as ever.
                 PutBackWithdrawn(text, keep);
@@ -22187,7 +22207,7 @@ internal sealed partial class ChatScreen
         // A bot's reply is not the main model's (2026-10-11, the review): its reads mark no file seen, and its write_file without a mode
         // finds none marked, so neither side replaces a file on the other's read.
         using var seenOff = bot is null ? null : WorkingDirectory.SeenOff();
-        // The reply is the model's work: Ctrl+Alt+X cancels it, and its unload is finished once the turn has wound down.
+        // The reply is the model's work: Ctrl+Alt+Z cancels it, and its unload is finished once the turn has wound down.
         using var killScope = BeginKillScope(turnCts);
         // The mid-turn line hook (the pane only: without it nothing can be shown or typed under
         // a reply): a pane it opens reads the keys under the app token and the close signal the
@@ -23682,7 +23702,7 @@ internal sealed partial class ChatScreen
     /// <summary>Runs on whichever thread logged; only queues. Warning and above reach the transcript.</summary>
     private void OnDiagnostic(DiagnosticEvent evt)
     {
-        if (evt.Level >= DiagnosticLevel.Warning)
+        if (evt.Level >= DiagnosticLevel.Warning && EnvironmentOverrides.Shows(evt, _environmentSaid))
         {
             _pending.Enqueue(evt);
         }

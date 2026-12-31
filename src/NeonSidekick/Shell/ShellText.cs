@@ -101,7 +101,6 @@ public static partial class ShellText
         return (stdout.Length == 0 ? "" : stdout.ToString() + "\n") + StderrSeparator + "\n" + stderr.ToString().TrimEnd('\n');
     }
 
-    /// <summary>The head and the tail of <paramref name="text"/> within <paramref name="maxChars"/>, cut at line ends, <see cref="CutLine"/> between them.</summary>
     /// <summary>The model's sentence for the trusted files' tripwire (2026-10-22, the fix plan's D8). Prompt text.</summary>
     public const string TrustedPoliced =
         "Error: refused by the shell police: the command names .git, .neon, the project file or the app's own folder, which only the app's tools change (the git tools, write_file with the user's yes for the project file); use those";
@@ -170,6 +169,7 @@ public static partial class ShellText
     public static string ScriptMissingLogLine(CommandRequest request, string name) =>
         $"police: script not there yet ('{name}') — {request.Kind} {Quote(request.Command)}";
 
+    /// <summary>The head and the tail of <paramref name="text"/> within <paramref name="maxChars"/>, cut at line ends, <see cref="CutLine"/> between them.</summary>
     public static string Cut(string text, int maxChars, string? spill, bool whole = true)
     {
         ArgumentNullException.ThrowIfNull(text);

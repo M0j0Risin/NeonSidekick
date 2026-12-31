@@ -196,19 +196,38 @@ public sealed class BenchMissingTests : IDisposable
         _http.Map(Lms + "api/v1/models/load", HttpStatusCode.OK, "{\"type\":\"llm\",\"instance_id\":\"qwen:1\",\"status\":\"loaded\"}")
             .Map(Lms + "api/v1/models/unload", HttpStatusCode.OK, "{\"instance_id\":\"qwen:1\"}");
         var studio = new LmStudio(new HttpClient(_http));
-        var (instance, problem) = await studio.LoadAsync(new Uri(Lms + "v1"), "key", "qwen", CancellationToken.None);
+        var (instance, problem, refused) = await studio.LoadAsync(new Uri(Lms + "v1"), "key", "qwen", CancellationToken.None);
         Assert.Equal("qwen:1", instance);
         Assert.Null(problem);
+        Assert.False(refused);
         Assert.True(await studio.UnloadAsync(new Uri(Lms + "v1"), "key", instance!, CancellationToken.None));
         Assert.Equal(["{\"model\":\"qwen\"}", "{\"instance_id\":\"qwen:1\"}"], _http.Requests.Select(r => r.Body));
         Assert.All(_http.Requests, r => Assert.Equal("Bearer key", r.Authorization));
+    }
+
+    /// <summary>A refusal by status is one (2026-12-30, the last-15 review's #4); a status that only gave up waiting isn't, nor an answer without an instance.</summary>
+    [Theory]
+    [InlineData(500, true)]
+    [InlineData(404, true)]
+    [InlineData(408, false)]
+    [InlineData(502, false)]
+    [InlineData(503, false)]
+    [InlineData(504, false)]
+    [InlineData(200, false)]
+    public async Task LmStudio_ALoad_IsRefusedByAStatusThatSaysSo(int status, bool refused)
+    {
+        _http.Map(Lms + "api/v1/models/load", (HttpStatusCode)status, "{}");
+        var load = await new LmStudio(new HttpClient(_http)).LoadAsync(new Uri(Lms + "v1"), null, "qwen", CancellationToken.None);
+        Assert.Null(load.Instance);
+        Assert.NotNull(load.Problem);
+        Assert.Equal(refused, load.Refused);
     }
 
     [Fact]
     public async Task LmStudio_ARefusedLoad_SaysTheStatus_NeverTheKey()
     {
         _http.Map(Lms + "api/v1/models/load", HttpStatusCode.Unauthorized, "{\"error\":\"no\"}");
-        var (instance, problem) = await new LmStudio(new HttpClient(_http)).LoadAsync(new Uri(Lms + "v1"), "s3cret", "qwen", CancellationToken.None);
+        var (instance, problem, _) = await new LmStudio(new HttpClient(_http)).LoadAsync(new Uri(Lms + "v1"), "s3cret", "qwen", CancellationToken.None);
         Assert.Null(instance);
         Assert.Contains("401", problem);
         Assert.DoesNotContain("s3cret", problem);
@@ -410,6 +429,24 @@ public sealed class BenchMissingTests : IDisposable
         Assert.Empty(_chat.Requests);
     }
 
+    /// <summary>A damaged file is no empty one (2026-12-30, the last-15 review's #5): every level looked missing.</summary>
+    [Fact]
+    public async Task ADamagedFile_BetweenModels_SkipsTheModel_AndRunsNothing()
+    {
+        _embedded.Installed("gemma-4-e2b");
+        Levels("gemma-4-e2b");
+        var list = await FindAsync();
+        Directory.CreateDirectory(Path.GetDirectoryName(_history.FilePath)!);
+        File.WriteAllText(_history.FilePath, "{ not json");
+        var batch = new BenchBatch(_session, _history, _time, new Host(_settings));
+
+        await batch.RunAsync(list.Ticked, CancellationToken.None);
+
+        Assert.StartsWith("gemma-4-e2b is skipped. Couldn't read the saved bench runs: tests.json is damaged (", Assert.Single(batch.Skipped), StringComparison.Ordinal);
+        Assert.Empty(_chat.Requests);
+        Assert.Equal("{ not json", File.ReadAllText(_history.FilePath));
+    }
+
     // One saved server whose model's levels nobody says, so a batch measures them.
     private void MineToMeasure()
     {
@@ -477,6 +514,10 @@ public sealed class BenchMissingTests : IDisposable
 
         Assert.Equal(asked, _chat.Requests.Count(r => r.Temperature == 0));
         Assert.Equal(runs, batch.Runs.Count);
+
+        // What nothing told isn't kept as the model's levels (2026-12-30, the last-15 review's #38): one busy answer was the last word on it.
+        Assert.All(_history.Runs(), r => Assert.Equal(runs == 5, r.Levels is null));
+        Assert.Equal(runs == 5, BenchMissing.SavedLevels(_history.Runs(), ["mine"], new Uri("http://127.0.0.1:8000/v1")) is null);
     }
 
     /// <summary>
@@ -595,7 +636,7 @@ public sealed class BenchMissingTests : IDisposable
     [Fact]
     public async Task ATestThatTakesTheServerDownTwice_IsAnError_AndTheRestRuns()
     {
-        MineThatGoesAway([7, 8]);
+        MineThatGoesAway([7, 9]);   // 8 is the short question after the connect
 
         var (batch, _) = await RunAsync();
 
@@ -605,20 +646,187 @@ public sealed class BenchMissingTests : IDisposable
         Assert.Empty(batch.Skipped);
     }
 
-    /// <summary>Four reconnects a run, no more.</summary>
+    /// <summary>
+    /// Eight reconnects in a row, no more (2026-12-30, the last-15 review's #36; four in all before): a server that dies on each test ends the run after four
+    /// of them, twice each.
+    /// </summary>
     [Fact]
-    public async Task AServerThatKeepsGoing_EndsTheRunAfterFourReconnects()
+    public async Task AServerThatKeepsGoing_EndsTheRunAfterEightReconnectsInARow()
     {
-        MineThatGoesAway([.. Enumerable.Range(5, 200)]);
+        MineThatGoesAway([.. Enumerable.Range(0, 100).Select(i => 5 + (2 * i))]);   // the tests; the short questions between are answered
+
+        var (batch, _) = await RunAsync();
+
+        var run = Assert.Single(batch.Runs);
+        Assert.True(run.Cancelled);
+        Assert.Equal(4, run.Results.Count);
+        Assert.Equal([BenchText.MissingGone("mine", "Mine")], batch.Skipped);
+        Assert.Equal(5 + 9 + 8, _chat.Requests.Count);
+    }
+
+    /// <summary>A model that can't answer the short question after a reconnect ends the run at once (2026-12-30).</summary>
+    [Fact]
+    public async Task AModelThatCantAnswerAfterAReconnect_EndsTheRun()
+    {
+        MineThatGoesAway([.. Enumerable.Range(7, 200)]);
 
         var (batch, _) = await RunAsync();
 
         Assert.True(Assert.Single(batch.Runs).Cancelled);
         Assert.Equal([BenchText.MissingGone("mine", "Mine")], batch.Skipped);
-        Assert.Equal(5 + 5, _chat.Requests.Count);
+        Assert.Equal(7 + 2, _chat.Requests.Count);
     }
 
-    /// <summary>LM Studio back without the model: every later test would be an error, so the run ends.</summary>
+    // Mine, up at all times, whose model fails the tests at these places (from 0) every time, and with them the question that follows each.
+    private void MineWhoseModelCrashesOn(params int[] places)
+    {
+        MineToMeasure();
+        string[] ids = [.. BenchCatalog.All.Select(t => t.Id)];
+        int graded = 0, crashes = 0;
+        bool down = false;
+        _chat.Answer = (at, _) =>
+        {
+            bool asks = _chat.Requests[at].Text == LlmSession.ReplyQuestion;
+            if (at < 5)
+            {
+                return [FakeChatClient.Text("drawer"), FakeChatClient.Usage(90, 2)];
+            }
+
+            if (asks)
+            {
+                bool dead = down;
+                down = false;   // the reconnect loads it again
+                return dead ? throw new HttpRequestException("the model crashed") : [FakeChatClient.Text("OK")];
+            }
+
+            if (places.Contains(graded))
+            {
+                (down, graded) = (true, graded + (++crashes % 2 == 0 ? 1 : 0));   // twice, and the run goes on after it
+                throw new HttpRequestException("the model crashed");
+            }
+
+            graded++;
+            return [FakeChatClient.Text("drawer"), FakeChatClient.Usage(90, 2)];
+        };
+        Assert.True(ids.Length > places.Max());
+    }
+
+    /// <summary>
+    /// A model that dies while its server goes on listing it is a lost one (2026-12-30, the last-15 review's #1): its error went into a run that counted as
+    /// full, and nothing connected again. Single bad tests far apart never add up to an end (#36).
+    /// </summary>
+    [Fact]
+    public async Task AModelThatDiesUnderALivingServer_IsConnectedToAgain_AndSingleBadTestsDontAddUp()
+    {
+        MineWhoseModelCrashesOn(1, 3, 5, 7);
+
+        var (batch, host) = await RunAsync();
+
+        var run = Assert.Single(batch.Runs);
+        Assert.True(BenchMissing.IsFull(run));
+        Assert.Equal([1, 3, 5, 7], run.Results.Select((r, i) => (r, i)).Where(p => p.r.Verdict == BenchVerdict.Error).Select(p => p.i));
+        Assert.Equal(8, host.Steps.Count(s => s == BenchText.MissingAgain("Mine")));
+        Assert.Empty(batch.Skipped);
+    }
+
+    /// <summary>One request the server refuses is that test's own error: the model still answers, so nothing is connected again.</summary>
+    [Fact]
+    public async Task ARefusedTest_IsItsError_AndNothingIsConnectedAgain()
+    {
+        MineToMeasure();
+        _chat.Answer = (at, _) => at == 7 ? throw new NeonSidekick.Llm.Hosted.HostedApiException("x", 400, null, "no") : [FakeChatClient.Text("drawer"), FakeChatClient.Usage(90, 2)];
+
+        var (batch, host) = await RunAsync();
+
+        Assert.Equal(1, Assert.Single(batch.Runs).Results.Count(r => r.Verdict == BenchVerdict.Error));
+        Assert.DoesNotContain(BenchText.MissingAgain("Mine"), host.Steps);
+        Assert.Single(_chat.Requests, r => r.Text == LlmSession.ReplyQuestion);
+    }
+
+    /// <summary>The short question has a limit of its own: a model that hangs on it doesn't answer.</summary>
+    [Fact]
+    public async Task TheShortQuestion_EndsAfterTwoMinutes()
+    {
+        MineToMeasure();
+        _settings.LlmUrl = "http://127.0.0.1:8000/v1";
+        await _session.ConnectAsync(_settings, null, CancellationToken.None);
+        _chat.Before = (_, token) => Task.Delay(Timeout.Infinite, token);
+        var asked = _session.RepliesAsync(CancellationToken.None);
+        _time.Advance(LlmSession.ReplyLimit - TimeSpan.FromSeconds(1));
+        Assert.False(asked.IsCompleted);
+        _time.Advance(TimeSpan.FromSeconds(2));
+        Assert.False(await asked);
+    }
+
+    /// <summary>LM Studio lists a model the user ejected mid-run, but not its instance: nothing is asked of it, or it would load again (2026-12-30, #39).</summary>
+    [Fact]
+    public async Task LmStudio_AModelEjectedMidRun_IsAskedNothing()
+    {
+        bool loaded = false;
+        StudioThatLoads(() => loaded, on => loaded = on);
+        _chat.Answer = (at, _) =>
+        {
+            if (at < 3)
+            {
+                return [FakeChatClient.Text("drawer"), FakeChatClient.Usage(90, 2)];
+            }
+
+            loaded = false;
+            throw new NeonSidekick.Llm.Hosted.HostedApiException("x", 404, null, "no such model");
+        };
+
+        var (batch, _) = await RunAsync();
+
+        Assert.Equal([BenchText.MissingGone("qwen/q", "LMS")], batch.Skipped);
+        Assert.True(Assert.Single(batch.Runs).Cancelled);
+        Assert.Equal(4, _chat.Requests.Count);
+        Assert.DoesNotContain(_chat.Requests, r => r.Text == LlmSession.ReplyQuestion);
+    }
+
+    // An LM Studio with qwen/q, one level, that loads as q:1 (or what a test makes of it) and lists what is loaded.
+    private void StudioThatLoads(Func<bool> loaded, Action<bool> set, Func<HttpResponseMessage?>? load = null, Func<HttpResponseMessage?>? unload = null)
+    {
+        _http.Map(Lms + "v1/models", (_, _) => Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, loaded() ? "{\"data\":[{\"id\":\"q:1\",\"owned_by\":\"organization_owner\"}]}" : "{\"data\":[]}")))
+            .Map(Lms + "api/v1/models/load", (_, _) => { if (load?.Invoke() is { } other) { return Task.FromResult(other); } set(true); return Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, "{\"instance_id\":\"q:1\"}")); })
+            .Map(Lms + "api/v1/models/unload", (_, _) => { if (unload?.Invoke() is { } other) { return Task.FromResult(other); } set(false); return Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, "{}")); })
+            .Map(Lms + "api/v1/models", (_, _) => Task.FromResult(StubHttpMessageHandler.Json(HttpStatusCode.OK, "{\"models\":[{\"type\":\"llm\",\"key\":\"qwen/q\",\"loaded_instances\":[" + (loaded() ? "{\"id\":\"q:1\"}" : "") + "],\"capabilities\":{\"reasoning\":{\"allowed_options\":[\"on\"]}}}]}")));
+        SavedServer(Lms + "v1", "LMS");
+    }
+
+    /// <summary>A load LM Studio refused owes nothing (2026-12-30, the last-15 review's #4): the user's own load of that model later was unloaded.</summary>
+    [Fact]
+    public async Task LmStudio_ARefusedLoad_LeavesTheUsersOwnLoadLaterAlone()
+    {
+        bool loaded = false;
+        int unloads = 0;
+        StudioThatLoads(() => loaded, on => loaded = on, load: () => { loaded = true; return StubHttpMessageHandler.Json(HttpStatusCode.InternalServerError, ""); }, unload: () => { unloads++; return null; });
+
+        var (batch, _) = await RunAsync();
+
+        Assert.StartsWith("qwen/q didn't load", Assert.Single(batch.Skipped), StringComparison.Ordinal);
+        Assert.Equal(0, unloads);
+        Assert.True(loaded);
+    }
+
+    /// <summary>An unload that failed is tried again by its own id (2026-12-30, the last-15 review's #37), and one that never works is named at the end.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(99)]
+    public async Task LmStudio_AFailedUnload_IsTriedAgain_AndNamedWhenItStays(int failures)
+    {
+        bool loaded = false;
+        int unloads = 0;
+        StudioThatLoads(() => loaded, on => loaded = on, unload: () => ++unloads <= failures ? StubHttpMessageHandler.Json(HttpStatusCode.InternalServerError, "") : null);
+
+        var (batch, host) = await RunAsync();
+
+        Assert.Empty(batch.Skipped);
+        Assert.Equal(2, unloads);
+        Assert.Equal(failures > 1, loaded);
+        Assert.Equal(failures > 1, host.Said.Contains("error: " + BenchText.MissingStillLoaded("LMS", "q:1")));
+    }
+
+    /// <summary>LM Studio back without the model    /// <summary>LM Studio back without the model: every later test would be an error, so the run ends.</summary>
     [Fact]
     public async Task LmStudioBackWithoutTheModel_EndsTheRun()
     {

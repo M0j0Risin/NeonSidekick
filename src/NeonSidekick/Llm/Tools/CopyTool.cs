@@ -73,6 +73,11 @@ public sealed class CopyTool : FileTool
             return new ValueTask<object?>(refused);
         }
 
+        if (Files.MentionRefusal(to, ToArgument, source: from) is { } mentioned)
+        {
+            return new ValueTask<object?>(mentioned);
+        }
+
         if (!ReferenceEquals(FilesFor(from), Files))
         {
             return new ValueTask<object?>(CopyOutOfImages(from, to, overwrite.Value));

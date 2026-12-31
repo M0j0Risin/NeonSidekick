@@ -135,6 +135,47 @@ internal sealed partial class LlmSession
     public async Task<bool> AnswersAsync(CancellationToken cancellationToken) =>
         Endpoint is { } endpoint && (await _probe.ProbeAsync(endpoint.WireUrl, KeyFor(endpoint), cancellationToken).ConfigureAwait(false)).Exists;
 
+    /// <summary>How long the question of <see cref="RepliesAsync"/> may take: the session's own request limit is an hour by default.</summary>
+    internal static readonly TimeSpan ReplyLimit = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// Whether the connected model itself answers (2026-12-30, the last-15 review's #1): one very short question over the session's client. Any reply counts,
+    /// thinking alone or a cut one too; an error, or none within <see cref="ReplyLimit"/>, doesn't. A server can list a model whose process died. It names no
+    /// reasoning level, so a level the server refuses is that test's error and not a lost model.
+    /// </summary>
+    public async Task<bool> RepliesAsync(CancellationToken cancellationToken)
+    {
+        if (_client is not { } client)
+        {
+            return false;
+        }
+
+        using var limit = new CancellationTokenSource(ReplyLimit, _time);
+        using var both = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
+        try
+        {
+            await foreach (var update in client.GetStreamingResponseAsync([new ChatMessage(ChatRole.User, ReplyQuestion)], new ChatOptions { MaxOutputTokens = 16 }, both.Token).ConfigureAwait(false))
+            {
+                if (update.Contents.OfType<ErrorContent>().FirstOrDefault() is { } error)
+                {
+                    DiagnosticLog.Debug(Category, "The model didn't answer a short question: " + error.Message);
+                    return false;
+                }
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            cancellationToken.ThrowIfCancellationRequested();   // a failure as Esc was pressed is the cancel, which the batch catches
+            DiagnosticLog.Debug(Category, "The model didn't answer a short question: " + Llm.Assistant.Explain(ex));
+            return false;
+        }
+    }
+
+    /// <summary>The question that tells a model that answers from a server that only lists it.</summary>
+    internal const string ReplyQuestion = "Answer with the word OK alone.";
+
     /// <summary>The question every level is asked when they are measured: short, with one right answer.</summary>
     private const string LevelQuestion = "What is 17 + 26? Answer with the number alone.";
 

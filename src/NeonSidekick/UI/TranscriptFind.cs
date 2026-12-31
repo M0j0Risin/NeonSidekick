@@ -1,3 +1,4 @@
+using NeonSidekick.Files;
 using Spectre.Console;
 
 namespace NeonSidekick.UI;
@@ -61,7 +62,7 @@ public sealed class TranscriptFind
             return;
         }
 
-        string find = initial.Length > TextFindMax ? initial[..TextFindMax] : initial;
+        string find = initial.Length > TextFindMax ? TextCut.Safe(initial, TextFindMax) : initial;
         var opened = new List<Scrollback.Unfolded>();
         string unfoldedFor = "";
         List<TextFind.Hit> hits = [];

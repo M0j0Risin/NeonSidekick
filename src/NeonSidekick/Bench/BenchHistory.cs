@@ -7,11 +7,13 @@ namespace NeonSidekick.Bench;
 /// <summary>
 /// The profile's saved <c>/bench</c> runs (2026-09-28, the user's call: kept, so runs compare across models), in
 /// <see cref="FileName"/> beside <c>memory.json</c>: the last <see cref="MaxRuns"/>, oldest first. Read on each use — the
-/// file is small and read only when <c>/bench</c> is typed. Missing is empty; damaged is empty with a warning, and the
-/// next run's save writes over it. A save that fails is logged and reported false, never thrown: the run's results are on
+/// file is small and read only when <c>/bench</c> is typed. Missing is empty. A save that fails is logged and reported false, never thrown: the run's results are on
 /// the screen whatever happens to the file.
 /// <para>A file another program holds is neither (2026-12-30, the review's #12 and #22): read as empty, one held for a moment lost every saved run to the
 /// next save. A save or a delete tries the read and the replace again for about 2 seconds (<see cref="Tries"/>), and writes nothing when the read stays refused.</para>
+/// <para>Nor is a damaged one (later that day, the last-15 review's #5): <c>/bench missing</c> took every level for missing, and the next save wrote its one run
+/// over all of them. It is a refused read (<see cref="DamagedException"/>) for <see cref="TryRuns"/>, a delete and a note; a save moves it aside to
+/// <see cref="BadSuffix"/> first. What only prints (<see cref="Runs"/>, <see cref="ReadOnce"/>) shows none, with a warning.</para>
 /// </summary>
 public sealed class BenchHistory
 {
@@ -23,7 +25,13 @@ public sealed class BenchHistory
     /// </summary>
     public const int MaxRuns = 1000;
 
+    /// <summary>What a file that won't parse is moved to before a save, as the app's others are.</summary>
+    internal const string BadSuffix = ".bad";
+
     private const string Category = BenchText.LogCategory;
+
+    /// <summary>A file that won't parse. An <see cref="IOException"/>, so every caller's filter takes it for a refused read; no wait helps it.</summary>
+    internal sealed class DamagedException(string detail, Exception inner) : IOException(BenchText.RunsDamaged(detail), inner);
 
     /// <summary>How often a refused read or replace is tried, <see cref="Pause"/> apart: a scanner or a backup lets go within a second or two.</summary>
     internal const int Tries = 10;
@@ -84,7 +92,10 @@ public sealed class BenchHistory
         }
     }
 
-    /// <summary>The saved runs read once, for a reader that comes back at every keystroke; a refused read throws (<see cref="IOException"/>, <see cref="UnauthorizedAccessException"/>).</summary>
+    /// <summary>
+    /// The saved runs read once, for a reader that comes back at every keystroke; a refused read throws (<see cref="IOException"/>,
+    /// <see cref="UnauthorizedAccessException"/>), but a damaged file is none, with a warning: thrown, it would be read and logged again at each key.
+    /// </summary>
     internal IReadOnlyList<BenchRun> ReadOnce()
     {
         try
@@ -94,6 +105,11 @@ public sealed class BenchHistory
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
+            return [];
+        }
+        catch (DamagedException ex)
+        {
+            DiagnosticLog.Warn(Category, ex.Message + ".");
             return [];
         }
     }
@@ -167,13 +183,16 @@ public sealed class BenchHistory
         return null;
     }
 
-    /// <summary>Adds <paramref name="run"/> as the newest, dropping the oldest past <see cref="MaxRuns"/>. False (logged) when the file could not be written.</summary>
+    /// <summary>
+    /// Adds <paramref name="run"/> as the newest, dropping the oldest past <see cref="MaxRuns"/>; a damaged file is moved aside first, with a warning. False
+    /// (logged) when the file could not be written, or not moved.
+    /// </summary>
     public bool Append(BenchRun run)
     {
         ArgumentNullException.ThrowIfNull(run);
         lock (_gate)
         {
-            if (LoadToWrite(out _) is not { } runs)
+            if (LoadToWrite(out _, moveDamaged: true) is not { } runs)
             {
                 return false;
             }
@@ -233,8 +252,8 @@ public sealed class BenchHistory
     /// the reason) when the file could not be read or written, the file as it was.
     /// </summary>
     /// <remarks>
-    /// It writes only when something matched (review 3, pass 6): <see cref="Load"/> reads a damaged file as no runs, so a remove that
-    /// always wrote back would replace a damaged file with an empty one. With nothing matched the count is 0 and the file is untouched.
+    /// It writes only when something matched (review 3, pass 6): with nothing matched the count is 0 and the file is untouched. A damaged file is null and
+    /// its reason since 2026-12-30: "nothing to delete" said its runs were gone.
     /// </remarks>
     public int? Remove(Func<BenchRun, bool> match, out string? error)
     {
@@ -291,13 +310,25 @@ public sealed class BenchHistory
         }
     }
 
-    /// <summary>The file's runs before a write over them; null (logged, the reason out) when it can't be read, and then nothing is written. Caller holds the lock.</summary>
-    private List<BenchRun>? LoadToWrite(out string? error)
+    /// <summary>
+    /// The file's runs before a write over them; null (logged, the reason out) when it can't be read, and then nothing is written. With
+    /// <paramref name="moveDamaged"/> one that won't parse is moved aside and there are none. Caller holds the lock.
+    /// </summary>
+    private List<BenchRun>? LoadToWrite(out string? error, bool moveDamaged = false)
     {
         try
         {
             error = null;
-            return Load();
+            try
+            {
+                return Load();
+            }
+            catch (DamagedException ex) when (moveDamaged)
+            {
+                File.Move(_filePath, _filePath + BadSuffix, overwrite: true);
+                DiagnosticLog.Warn(Category, $"{FileName} won't parse ({ex.InnerException!.Message}); moved to {FileName}{BadSuffix}, and the saved runs start again.");
+                return [];
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -308,7 +339,7 @@ public sealed class BenchHistory
     }
 
     /// <summary>
-    /// The file's runs; missing or damaged is empty, one that stays refused throws. The wait is around <see cref="ContendedFile.ReadText"/> and not its own
+    /// The file's runs; missing is empty, one that stays refused throws, and a damaged one at once. The wait is around <see cref="ContendedFile.ReadText"/> and not its own
     /// <c>pause</c>, which runs once for a missing file too: every first run would sit through it.
     /// </summary>
     private List<BenchRun> Load()
@@ -319,7 +350,7 @@ public sealed class BenchHistory
             {
                 return Parse(ContendedFile.ReadText(_filePath, _gate));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < Tries)
+            catch (Exception ex) when (ex is not DamagedException and (IOException or UnauthorizedAccessException) && attempt < Tries)
             {
                 _wait();
             }
@@ -339,8 +370,7 @@ public sealed class BenchHistory
         }
         catch (JsonException ex)
         {
-            DiagnosticLog.Warn(Category, $"Could not read {FileName}; starting with no saved test runs: {ex.Message}", ex);
-            return [];
+            throw new DamagedException(ex.Message, ex);
         }
     }
 }

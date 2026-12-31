@@ -1,4 +1,5 @@
 using System.Globalization;
+using NeonSidekick.Files;
 using NeonSidekick.MySql;
 using NeonSidekick.Sql;
 using NeonSidekick.UI;
@@ -151,7 +152,7 @@ internal static class MySqlCheck
         var unreadable = cells.Where(c => c.Second.StartsWith('(') && c.Second.Contains(':', StringComparison.Ordinal)).Select(c => c.First).ToList();
         bool whole = cells.Any(c => c.First == "decimal65" && c.Second.StartsWith("12345678901234567890123456789012345.1234567890", StringComparison.Ordinal));
         bool ok = unreadable.Count == 0 && whole;
-        string detail = string.Join(", ", cells.Select(c => c.First + "=" + (c.Second.Length > 24 ? c.Second[..24] + "…" : c.Second)));
+        string detail = string.Join(", ", cells.Select(c => c.First + "=" + (c.Second.Length > 24 ? TextCut.Safe(c.Second, 24) + "…" : c.Second)));
         return new SmokeCheck("mysql:types", ok, ok ? detail : "unreadable: " + string.Join(", ", unreadable) + (whole ? "" : "; DECIMAL(65,30) not whole") + " — " + detail);
     }
 

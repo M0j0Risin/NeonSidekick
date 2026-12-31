@@ -381,7 +381,9 @@ public sealed record LlmSampling
     /// — a named field (<see cref="SamplingField.ByWire"/>) must be a number in its range or null (unset), any other key
     /// joins the extra body under <see cref="ExtraProblem"/>'s rule. False with the reason otherwise. Since 2026-12-07
     /// <c>"when_thinking": {…}</c> and <c>"when_not_thinking": {…}</c> (<see cref="ModeSetFields"/>; an object or null) are read by the same
-    /// rules into the entry's mode sets; one nested inside another is refused, as any extra key named so is.
+    /// rules into the entry's mode sets; one nested inside another is refused, as any extra key named so is. A seed that is a number but none the field takes
+    /// (-1, or 4294967295, "a new one each time" to llama.cpp) is left out with a warning (2026-12-30, the last-15 review's #3), as the saved ones are
+    /// (<c>SamplingSeedUpgrade</c>): it went through in the extra body before the seed was a field, and the whole variable was thrown away after.
     /// </summary>
     public static bool TryParseEntry(string text, out LlmSamplingEntry entry, out string problem)
     {
@@ -432,6 +434,12 @@ public sealed record LlmSampling
 
                 if (property.Value.ValueKind != JsonValueKind.Number || !property.Value.TryGetDouble(out double value) || !field.Accepts(value))
                 {
+                    if (field.Key == SamplingKey.Seed && property.Value.ValueKind == JsonValueKind.Number)
+                    {
+                        DiagnosticLog.Warn(EnvironmentOverrides.Category, $"{EnvironmentOverrides.LlmSamplingVariable}: left out {field.Wire} {property.Value.GetRawText()}; a seed is {field.RangeText}.");
+                        continue;
+                    }
+
                     problem = $"{field.Wire} must be {field.RangeText}";
                     return false;
                 }

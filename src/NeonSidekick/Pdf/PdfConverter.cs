@@ -96,6 +96,11 @@ public sealed class PdfConverter
             return PdfText.OneSource;
         }
 
+        if (OutputNames.MentionRefusal(_files, request.To, PdfFile.Extension) is { } mentioned)
+        {
+            return mentioned;   // before a page is fetched for it
+        }
+
         var effective = _effective();
         var (source, error) = request.Url is not null
             ? await WebSourceAsync(request, effective, cancellationToken).ConfigureAwait(false)

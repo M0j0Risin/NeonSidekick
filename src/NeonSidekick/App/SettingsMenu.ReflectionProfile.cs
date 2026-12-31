@@ -8,9 +8,9 @@ namespace NeonSidekick.App;
 /// <summary>
 /// What the Skills menu's Reflection rows read about the chat for the <c>Reflection › Profile</c> setting (2026-12-11, the user's ask): the chat's live
 /// endpoint, the loaded profile's effective settings, and the model a profile's link would answer on without asking a server
-/// (<see cref="LlmSession.LinkedModelOf"/>).
+/// (<see cref="LlmSession.LinkedModelOf"/>), and how that endpoint resolves some settings' sampling (<see cref="LlmSession.ResolveSampling"/>).
 /// </summary>
-internal sealed record ReflectionProfileFacts(LlmEndpoint? Chat, AppSettingsData ChatSettings, Func<AppSettingsData, string?> LinkedModel);
+internal sealed record ReflectionProfileFacts(LlmEndpoint? Chat, AppSettingsData ChatSettings, Func<AppSettingsData, string?> LinkedModel, Func<AppSettingsData, LlmSampling>? Sampling = null);
 
 // ── /skills › Reflection › Where it runs (2026-12-11, the user's ask and mockup) ─────────────────────────────
 
@@ -45,7 +45,7 @@ internal sealed partial class SettingsMenu
         var facts = ReflectionFacts?.Invoke();
         return field switch
         {
-            SettingsField.ReflectionProfile => ReflectionProfile.Note(target.Name, profile, facts?.Chat, facts?.ChatSettings ?? saved, facts?.LinkedModel ?? (_ => null)),
+            SettingsField.ReflectionProfile => ReflectionProfile.Note(target.Name, profile, facts?.Chat, facts?.ChatSettings ?? saved, facts?.LinkedModel ?? (_ => null), facts?.Sampling),
             SettingsField.ReflectionReasoning when Skills.ReflectionReasoning.TryParse(saved.ReflectionReasoning, out var effort) && effort is null
                 => ReflectionProfile.ReasoningNote(target.Name, profile, ReflectionReasoningChoices(saved)),
             SettingsField.ReflectionYieldsToTurns when !ReflectionProfile.SameServer(profile.LlmUrl, facts?.Chat) => ReflectionProfile.YieldNote(target.Name),

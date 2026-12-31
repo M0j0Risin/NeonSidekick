@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.Docker;
 
@@ -272,5 +273,5 @@ public static class DockerInspect
 
     private static string Single(string text) => string.Join(' ', text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()));
 
-    private static string Clip(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
+    private static string Clip(string text, int max) => text.Length <= max ? text : TextCut.Safe(text, max - 1) + "…";
 }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using NeonSidekick.Files;
 using NeonSidekick.Oracle;
 using NeonSidekick.Sql;
 using NeonSidekick.UI;
@@ -170,7 +171,7 @@ internal static class OracleCheck
         var unreadable = cells.Where(c => c.Second.StartsWith('(') && c.Second.Contains(':', StringComparison.Ordinal)).Select(c => c.First).ToList();
         bool whole = cells.Any(c => c.First == "number38" && c.Second == "12345678901234567890123456789012345678");
         bool ok = unreadable.Count == 0 && whole;
-        string detail = string.Join(", ", cells.Select(c => c.First + "=" + (c.Second.Length > 24 ? c.Second[..24] + "…" : c.Second)));
+        string detail = string.Join(", ", cells.Select(c => c.First + "=" + (c.Second.Length > 24 ? TextCut.Safe(c.Second, 24) + "…" : c.Second)));
         return new SmokeCheck("oracle:types", ok, ok ? detail : "unreadable: " + string.Join(", ", unreadable) + (whole ? "" : "; NUMBER(38) not whole") + " — " + detail);
     }
 

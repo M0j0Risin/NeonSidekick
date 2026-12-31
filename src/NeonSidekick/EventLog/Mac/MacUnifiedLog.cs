@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using NeonSidekick.Files;
 using NeonSidekick.Platform;
 using static NeonSidekick.Viewer.AppKitNative;
 
@@ -238,7 +239,7 @@ public sealed unsafe partial class MacUnifiedLog : IUnifiedLog
         private static (MacLogEntry Entry, string Whole) Copy(nint entry, DateTimeOffset time)
         {
             string whole = FromNSString(Send(entry, Selectors.ComposedMessage)) ?? "";
-            string message = whole.Length > MacLogLimits.MessageChars ? whole[..MacLogLimits.MessageChars] : whole;
+            string message = whole.Length > MacLogLimits.MessageChars ? TextCut.Safe(whole, MacLogLimits.MessageChars) : whole;
             int level = (int)SendLong(entry, Selectors.Level);
             string subsystem = FromNSString(Send(entry, Selectors.Subsystem)) ?? "";
             string category = FromNSString(Send(entry, Selectors.Category)) ?? "";

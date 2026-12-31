@@ -530,7 +530,7 @@ internal sealed unsafe class VideoWindowThread
                 break;
             case WmKeyDown:
             case WmSysKeyDown:
-                if (OnKey((int)wParam))
+                if (OnKey((int)wParam, ViewerState.IsAutoRepeat((long)lParam)))
                 {
                     return IntPtr.Zero;
                 }
@@ -765,7 +765,7 @@ internal sealed unsafe class VideoWindowThread
     }
 
     // A key the window has (from the view's accelerators, or its own procedure): F11, Esc, then a chord for the chat.
-    private bool OnKey(int virtualKey)
+    private bool OnKey(int virtualKey, bool autoRepeat)
     {
         bool control = GetKeyState(VkControl) < 0;
         bool alt = GetKeyState(VkMenu) < 0;
@@ -788,7 +788,7 @@ internal sealed unsafe class VideoWindowThread
                 PostMessageW(_hwnd, WmClose, IntPtr.Zero, IntPtr.Zero);
                 return true;
             default:
-                return TerminalHandoff.Take(virtualKey);
+                return TerminalHandoff.Take(virtualKey, autoRepeat);
         }
     }
 

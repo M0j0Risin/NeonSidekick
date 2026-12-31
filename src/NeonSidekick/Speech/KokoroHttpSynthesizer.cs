@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using NeonSidekick.Audio;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Files;
 using NeonSidekick.Llm;
 
 namespace NeonSidekick.Speech;
@@ -210,7 +211,7 @@ public sealed class KokoroHttpSynthesizer : ISpeechSynthesizer
             if (!response.IsSuccessStatusCode)
             {
                 string body = await response.Content.ReadAsStringAsync(budget.Token).ConfigureAwait(false);
-                string snippet = body.Length > 160 ? body[..160] + "…" : body;
+                string snippet = body.Length > 160 ? TextCut.Safe(body, 160) + "…" : body;
                 return SynthesisResult.Failed($"HTTP {(int)response.StatusCode} on /v1/audio/speech" + (snippet.Length > 0 ? ": " + snippet.Trim() : ""));
             }
 

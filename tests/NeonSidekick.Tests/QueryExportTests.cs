@@ -106,6 +106,22 @@ public sealed class QueryExportTests : IDisposable
         Assert.Contains("not a date", sheet);
     }
 
+    /// <summary>A mention as the export's name (2026-12-30, the last-15 review's #14), in quotes too, whose ending the sign's quotes hid: refused, nothing written.</summary>
+    [Theory]
+    [InlineData("@report.csv", "report.csv")]
+    [InlineData("@\"my report.csv\"", "my report.csv")]
+    [InlineData("@book", "book.xlsx")]
+    public async Task AMentionedName_IsRefused(string to, string bare)
+    {
+        File.WriteAllText(Path.Combine(_root, bare), "old");
+
+        string result = await Invoke(Sqlite(), ("sql", "SELECT 1 AS one"), ("database", "shop.db"), ("to", to), ("overwrite", true));
+
+        Assert.Equal(FileText.MentionedForWrite(to == "@book" ? "@book.xlsx" : to, bare, null, "to"), result);
+        Assert.Equal("old", File.ReadAllText(Path.Combine(_root, bare)));
+        Assert.Equal(2, Directory.GetFiles(_root).Length);   // the database and the old file
+    }
+
     [Fact]
     public async Task MaxRows_CutsTheExport_AndSaysSo_AndItsRangeIsExcels()
     {

@@ -335,6 +335,33 @@ public sealed class GitAccessTests : IDisposable
         Assert.Equal(GitOutcome.Missing, _git.Stage("", ["@gone.txt"], unstage: false).Outcome);
     }
 
+    /// <summary>
+    /// A file of that name deleted two commits back (2026-12-30, the last-15 review's #22), in no index and no HEAD: asked about at a commit that holds it, or
+    /// that took it away, it is git's own file, never the one without the sign; the log finds its commits.
+    /// </summary>
+    [Fact]
+    public void AnAtNameDeletedCommitsBack_IsStillGitsOwnFile()
+    {
+        Init();
+        CommitFile(_root, "types/x.ts", "plain\n", "plain");
+        string held = CommitFile(_root, "@types/x.ts", "signed\n", "signed");
+        string gone = CommitRemove(_root, "@types/x.ts", "kept.txt", "gone");
+        string later = CommitFile(_root, "types/x.ts", "plain, later\n", "later");
+
+        Assert.Equal("signed\n", _git.Show(held, "@types/x.ts").Text);
+        Assert.Equal("signed\n", Assert.Single(_git.Blame("@types/x.ts", held, null, null).Lines).Text + "\n");
+        Assert.Contains("-signed", _git.Diff(new GitDiffRequest(GitDiffKind.Commit, "@types/x.ts", Reference: gone), 100).Patch, StringComparison.Ordinal);
+        Assert.Contains("-signed", _git.Diff(new GitDiffRequest(GitDiffKind.Range, "@types/x.ts", From: held, To: later), 100).Patch, StringComparison.Ordinal);
+        Assert.Equal(["gone", "signed"], _git.Log("@types/x.ts", "", 10).Commits.Select(c => c.Subject));
+        Assert.Equal(["gone"], _git.Log("@types/x.ts", "", 1).Commits.Select(c => c.Subject));
+        Assert.Empty(_git.Log("@types/x.ts", "", 10, new GitLogFilter(Grep: "later")).Commits);   // the filter never moves the question to the other file
+
+        // Where no commit asked about holds it, a mention as before.
+        Assert.Equal("plain, later\n", _git.Show(later, "@types/x.ts").Text);
+        CommitFile(_root, "src/a.txt", "a\n", "src");
+        Assert.Equal(["src"], _git.Log("@src/a.txt", "", 10).Commits.Select(c => c.Subject));
+    }
+
     [Fact]
     public void Locate_FromAPathThatIsNotThere_UsesTheNearestFolder()
     {

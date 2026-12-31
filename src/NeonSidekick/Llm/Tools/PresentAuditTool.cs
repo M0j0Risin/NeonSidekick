@@ -38,7 +38,7 @@ public sealed record AuditCallReport(
 /// sent as a pruned stub, the lists read, at most <see cref="AuditText.MaxFindingsPerCall"/> findings, a stub in any field, the required
 /// fields, the words, the file (in the sandbox, not <c>.neon/</c>, read this session by <c>read_file</c>: <see cref="WorkingDirectory.WasViewed"/>),
 /// the line, the evidence (found within ±5 lines of the line, whitespace forgiven) and the ids; each text field redacted
-/// (<see cref="ToolRedaction.Text"/>), then cut to its cap; the duplicates on the capped titles; retractions, then revisions, then reopenings and
+/// (<see cref="ToolRedaction.Prose"/>), then cut to its cap; the duplicates on the capped titles; retractions, then revisions, then reopenings and
 /// new findings; the size; the save; and only then the coverage sidecar, the loop (<see cref="Plans.PlanGapLoop.Record"/>, or a clean report)
 /// and the <c>reported</c> seam. A refusal at any step leaves the file, its sidecar and the loop untouched (2026-10-19, the review: the sidecar
 /// was written before the size check, so a call refused as full had still changed it). A secret-looking file's finding takes no evidence
@@ -482,16 +482,16 @@ public sealed partial class PresentAuditTool : AIFunction, IRefusesPrunedStubs, 
         }
 
         // 3. Redacted, then 4. cut to the caps: every limit measures the text that is saved.
-        var minor = strings[MinorArgument].Select(m => Cap(ToolRedaction.Text(m), MaxNoteChars)).ToList();
-        var questions = strings[QuestionsArgument].Select(q => Cap(ToolRedaction.Text(q), MaxNoteChars)).ToList();
-        var checkedLines = @checked.Select(c => Cap(ToolRedaction.Text(c), MaxNoteChars)).ToList();
+        var minor = strings[MinorArgument].Select(m => Cap(ToolRedaction.Prose(m), MaxNoteChars)).ToList();
+        var questions = strings[QuestionsArgument].Select(q => Cap(ToolRedaction.Prose(q), MaxNoteChars)).ToList();
+        var checkedLines = @checked.Select(c => Cap(ToolRedaction.Prose(c), MaxNoteChars)).ToList();
         var shaped = added.Select(f => f with
         {
-            Title = Cap(AuditReport.Flatten(ToolRedaction.Text(f.Title)), MaxTitleChars),
-            Detail = Cap(ToolRedaction.Text(f.Detail).Trim(), MaxDetailChars),
-            Fix = Cap(ToolRedaction.Text(f.Fix).Trim(), MaxFixChars),
-            Evidence = ToolRedaction.Text(f.Evidence),
-            Reopen = f.Reopen is { } why ? Cap(ToolRedaction.Text(why).Trim(), MaxNoteChars) : null,
+            Title = Cap(AuditReport.Flatten(ToolRedaction.Prose(f.Title)), MaxTitleChars),
+            Detail = Cap(ToolRedaction.Prose(f.Detail).Trim(), MaxDetailChars),
+            Fix = Cap(ToolRedaction.Prose(f.Fix).Trim(), MaxFixChars),
+            Evidence = ToolRedaction.Prose(f.Evidence),
+            Reopen = f.Reopen is { } why ? Cap(ToolRedaction.Prose(why).Trim(), MaxNoteChars) : null,
         }).ToList();
 
         // 5. The duplicates, on the capped titles, after this call's retractions: an open one refused, a settled one reopened.
@@ -556,7 +556,7 @@ public sealed partial class PresentAuditTool : AIFunction, IRefusesPrunedStubs, 
             var finding = report.Findings.First(f => f.Id == id);
             serious |= finding.Severity <= Audits.AuditSeverity.Medium;
             report.Findings.Remove(finding);
-            string why = Cap(ToolRedaction.Text(reason), MaxNoteChars);
+            string why = Cap(ToolRedaction.Prose(reason), MaxNoteChars);
             report.Retracted.Add(finding with { Retracted = true, RetractReason = $"retracted in pass {N(pass)}: {why}" });
             retractedNotice.Add((id, why));
             keys.Add("retract " + id);
@@ -584,7 +584,7 @@ public sealed partial class PresentAuditTool : AIFunction, IRefusesPrunedStubs, 
             if (revision.Detail is { } detail)
             {
                 said.Add("detail");
-                after = after with { Detail = Cap(ToolRedaction.Text(detail).Trim(), MaxDetailChars) };
+                after = after with { Detail = Cap(ToolRedaction.Prose(detail).Trim(), MaxDetailChars) };
             }
 
             // Judged here, where before and after are both in hand: a severity raised to medium or above (the enum runs critical first), or new detail.
@@ -593,13 +593,13 @@ public sealed partial class PresentAuditTool : AIFunction, IRefusesPrunedStubs, 
             if (revision.Fix is { } fix)
             {
                 said.Add("fix");
-                after = after with { Fix = Cap(ToolRedaction.Text(fix).Trim(), MaxFixChars) };
+                after = after with { Fix = Cap(ToolRedaction.Prose(fix).Trim(), MaxFixChars) };
             }
 
             if (revision.Evidence is { } evidence)
             {
                 said.Add("evidence");
-                after = after with { Evidence = ToolRedaction.Text(evidence) };
+                after = after with { Evidence = ToolRedaction.Prose(evidence) };
             }
 
             after = after with { Notes = [.. before.Notes, $"revised in pass {N(pass)}: " + (said.Count > 0 ? string.Join("; ", said) : "confirmed as it stands")] };
@@ -712,7 +712,7 @@ public sealed partial class PresentAuditTool : AIFunction, IRefusesPrunedStubs, 
 
         if (summary.Length > 0)
         {
-            report.Summary = Cap(ToolRedaction.Text(summary), MaxSummaryChars);
+            report.Summary = Cap(ToolRedaction.Prose(summary), MaxSummaryChars);
         }
 
         // The coverage counts the sidecar and this session's reads alike, so it is known before the sidecar is merged, after the save.
@@ -779,7 +779,7 @@ public sealed partial class PresentAuditTool : AIFunction, IRefusesPrunedStubs, 
     /// <summary>A covered entry in the one path form when it names a file or folder here, else its words on one line.</summary>
     private string Area(string entry)
     {
-        string flat = Cap(AuditReport.Flatten(ToolRedaction.Text(entry)), MaxNoteChars);
+        string flat = Cap(AuditReport.Flatten(ToolRedaction.Prose(entry)), MaxNoteChars);
         return AuditCommand.LooksLikePath(flat) && AuditPath.Of(_files, flat, out _) is { Length: > 0 } path
             && _files.Resolve(path, forWrite: false, out string full) == FileOutcome.Ok && (File.Exists(full) || Directory.Exists(full))
             ? path
@@ -1014,7 +1014,7 @@ public sealed partial class PresentAuditTool : AIFunction, IRefusesPrunedStubs, 
     private static List<string> Lines(IEnumerable<string> sent) => sent.Select(line => line.Trim()).Where(line => line.Length > 0).ToList();
 
     /// <summary><paramref name="text"/> cut to <paramref name="max"/> characters with an ellipsis.</summary>
-    private static string Cap(string text, int max) => text.Length <= max ? text : text[..(max - 1)].TrimEnd() + "…";
+    private static string Cap(string text, int max) => text.Length <= max ? text : TextCut.Safe(text, max - 1).TrimEnd() + "…";
 
     private static string N(int value) => value.ToString(CultureInfo.InvariantCulture);
 

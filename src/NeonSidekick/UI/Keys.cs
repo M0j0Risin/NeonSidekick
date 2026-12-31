@@ -206,6 +206,8 @@ public static class Keys
     /// ESC ACK reaches it with Option as Meta.
     /// On 2026-12-14 (the user's ask) Ctrl+Alt+Q is <c>/queue send</c>, the queue pane's ➤ send, in place of <c>/queue clear</c>: clearing
     /// is left to the pane's <c>x</c> and the typed <c>/queue clear</c>, with no chord. Its DC1 still counts as no character.
+    /// On 2026-12-30 (the user's ask) Ctrl+Alt+X is <c>/splash</c> and Ctrl+Alt+Z the kill switch (<see cref="IsKillSwitch"/>), the two swapped. Its CAN
+    /// counts as no character, so an AltGr+X that types ź is still ź.
     /// </summary>
     public static string? ShortcutLine(ConsoleKeyInfo key)
     {
@@ -275,24 +277,25 @@ public static class Keys
             (ConsoleKey.W, '\0' or '\x17') => "/webui",   // 2026-10-18, the user's pick (/prompts until then)
             // Ctrl+Alt+Y was /sessions from 2026-10-18 until 2026-11-08 (the user's pick): freed for plain Ctrl+Y, and still free since
             // 2026-11-29, when /sessions moved to Ctrl+Alt+E.
-            (ConsoleKey.Z, '\0' or '\x1a') => "/splash",   // 2026-10-18, the user's pick (Ctrl+Alt+P until then)
+            (ConsoleKey.X, '\0' or '\x18') => "/splash",   // 2026-12-30, the user's ask (Ctrl+Alt+Z until then, the kill switch's now)
             (ConsoleKey.A, '\0' or '\x01') when OperatingSystem.IsMacOS() => "/memory",
             _ => null,
         };
     }
 
     /// <summary>
-    /// Ctrl+Alt+X, the embedded model's kill switch (2026-10-01, the user's ask: "immediately unload an embedded model if one
-    /// is loaded", nothing with any other server). A chord with no command, so never a <see cref="ShortcutLine"/>: the chord
+    /// Ctrl+Alt+Z, the embedded model's kill switch (2026-10-01, the user's ask: "immediately unload an embedded model if one
+    /// is loaded", nothing with any other server; Ctrl+Alt+X until 2026-12-30, which is <c>/splash</c> now: the user's pick). A chord with no command, so never a <see cref="ShortcutLine"/>: the chord
     /// lines run through the dispatch, the mid-turn hook and the panes as typed commands, and a spinner's watch holds them for
     /// the idle line — a kill switch cannot wait for any of that. <see cref="KeySource.KillSwitch"/> spends it wherever the
     /// key is read instead. <see cref="ShortcutLine"/>'s shape: Control and Alt held, Shift not, and no character but the
-    /// console's own CAN (<c>'\x18'</c>; a test builds <c>'\0'</c>), so an AltGr+X that types a character stays that character.
-    /// Every press is spent on the hook; the screen's wants two in a row (later on 2026-10-01, the user's ask).
+    /// console's own SUB (<c>'\x1a'</c>; a test builds <c>'\0'</c>), so an AltGr+Z that types ż stays that character.
+    /// Every press is spent on the hook: the screen's puts the model to sleep on one and unloads it for good on two in a row (2026-12-30, the user's
+    /// ask; one only armed it from later on 2026-10-01 until then). A held key is one press (<see cref="HeldChord"/>).
     /// </summary>
     public static bool IsKillSwitch(ConsoleKeyInfo key) =>
-        key.Key == ConsoleKey.X
-        && key.KeyChar is '\0' or '\x18'
+        key.Key == ConsoleKey.Z
+        && key.KeyChar is '\0' or '\x1a'
         && (key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt | ConsoleModifiers.Shift)) == (ConsoleModifiers.Control | ConsoleModifiers.Alt);
 
     /// <summary>

@@ -39,6 +39,11 @@ public sealed class PdfEditing
             return refused;
         }
 
+        if (OutputNames.MentionRefusal(_files, request.To, PdfFile.Extension) is { } mentioned)
+        {
+            return mentioned;
+        }
+
         var paths = request.Paths.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()).ToList();
         var displays = new List<string>(paths.Count);
         var inputs = new List<byte[]>(paths.Count);

@@ -98,6 +98,12 @@ public sealed class TextTableTarget : ITableFileTarget
             return null;
         }
 
+        refusal = files.MentionRefusal(to, "to");
+        if (refusal is not null)
+        {
+            return null;
+        }
+
         string target = to.Trim();
         var outcome = files.Resolve(target, forWrite: true, out string full);
         if (outcome != FileOutcome.Ok)

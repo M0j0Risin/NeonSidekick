@@ -1286,6 +1286,45 @@ public sealed class WorkingDirectory
     /// </summary>
     public string Unmentioned(string path) => Mentioned(path, ResolveAsWritten(path, out string full), full, out _) ?? path;
 
+    /// <summary>
+    /// Why <paramref name="path"/>, the name a write is to have, is a mention rather than a name; null when it may be written (2026-12-30, the last-15 review's
+    /// #14 and #17): the bare name is there and the one as written isn't (<see cref="FileText.MentionedForWrite"/>), or, the user's yes that day, its first
+    /// folder is there without the sign alone (<see cref="FileText.MentionedFolderForWrite"/>). Asked by the tools on the name the model gave, never inside
+    /// <see cref="Resolve(string, bool, out string)"/>: git's restores and the app's own names stay as written.
+    /// </summary>
+    /// <param name="argument">The argument the name came in, for the sentence.</param>
+    /// <param name="createWord">The tool's way to make the file all the same; null for a tool with none.</param>
+    /// <param name="create">Whether that way was taken: then only the folder counts, since models send it for any new file.</param>
+    /// <param name="source">What a move or a copy starts from: renaming <c>types</c> to <c>@types</c> means it.</param>
+    public string? MentionRefusal(string? path, string argument = "path", string? createWord = null, bool create = false, string? source = null)
+    {
+        string text = (path ?? "").Trim();
+        if (Llm.MentionName.Path(text) is not { } name)
+        {
+            return null;
+        }
+
+        // Its own source under the sign is meant, but not a folder made up on the way (2026-12-31): docs/Notes.txt to @docs/notes.txt is judged below.
+        bool own = source is not null && Resolve(source, forWrite: false, out string from) == FileOutcome.Ok && ResolveAsWritten(name, out string target) == FileOutcome.Ok
+            && string.Equals(from, target, OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        if (!own && !create && Unmentioned(text) is { } bare && bare != text)
+        {
+            return FileText.MentionedForWrite(text, bare, createWord, argument);
+        }
+
+        char[] separators = OperatingSystem.IsWindows() ? ['/', '\\'] : ['/'];
+        int end = name.IndexOfAny(separators);
+        if (end <= 0 || name[end..].Trim(separators).Length == 0 || Path.IsPathRooted(name))
+        {
+            return null;   // a name alone, or the folder itself
+        }
+
+        string folder = text[..text.IndexOfAny(separators)];
+        return !IsFolderAsWritten(folder) && IsFolderAsWritten(name[..end]) ? FileText.MentionedFolderForWrite(folder, name[..end], name, argument) : null;
+
+        bool IsFolderAsWritten(string relative) => ResolveAsWritten(relative, out string full) == FileOutcome.Ok && Directory.Exists(full);
+    }
+
     /// <summary>The bare name a mention stands for and its full path; null when <paramref name="relative"/> is there as written, isn't a mention, or names nothing.</summary>
     private string? Mentioned(string relative, FileOutcome outcome, string full, out string bare)
     {
@@ -5328,15 +5367,6 @@ public sealed class WorkingDirectory
         && ((attributes & FileAttributes.Hidden) != 0 && !name.StartsWith('.') || name.Equals(GitFolderName, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// One enumeration for every walk: files matching <paramref name="namePattern"/> (a Win32
-    /// glob over the name, null = all; a path glob — a separator or <c>**</c> in it — over the
-    /// file's path under <paramref name="directory"/> or under the root, <see cref="PathGlob"/>,
-    /// 2026-09-17), folders too when asked, never into a reparse point, never below <paramref name="maxDepth"/> levels (1 = the folder's own entries; <c>search_files</c>'s
-    /// <c>depth</c>, 2026-09-19). Each entry's size and write time come with it — no second stat.
-    /// Brace groups are expanded first (<see cref="PathGlob.ExpandBraces"/>, 2026-09-24) and each
-    /// alternative is judged name-or-path on its own, so <c>{src/*.cs,*.md}</c> mixes the two.
-    /// </summary>
-    /// <summary>
     /// What a read-side walk left out as hidden (2026-10-22, D14), counted as it goes; with <see cref="Max"/> also the walk's budget over every
     /// entry it looks at, matching or not (review G18: find counted its matches alone, so a pattern that matched nothing walked everything),
     /// and the call's token read between entries (Esc inside the walk).
@@ -5367,6 +5397,15 @@ public sealed class WorkingDirectory
             ? (entry.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0
             : IsHiddenOffWindows(entry.Attributes, entry.FileName);
 
+    /// <summary>
+    /// One enumeration for every walk: files matching <paramref name="namePattern"/> (a Win32
+    /// glob over the name, null = all; a path glob — a separator or <c>**</c> in it — over the
+    /// file's path under <paramref name="directory"/> or under the root, <see cref="PathGlob"/>,
+    /// 2026-09-17), folders too when asked, never into a reparse point, never below <paramref name="maxDepth"/> levels (1 = the folder's own entries; <c>search_files</c>'s
+    /// <c>depth</c>, 2026-09-19). Each entry's size and write time come with it — no second stat.
+    /// Brace groups are expanded first (<see cref="PathGlob.ExpandBraces"/>, 2026-09-24) and each
+    /// alternative is judged name-or-path on its own, so <c>{src/*.cs,*.md}</c> mixes the two.
+    /// </summary>
     private FileSystemEnumerable<WalkEntry> Walk(string directory, string? namePattern, bool recurse, bool includeDirectories = false, int maxDepth = int.MaxValue) =>
         Walk(directory, namePattern, recurse, null, includeDirectories, maxDepth);
 

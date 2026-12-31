@@ -1411,7 +1411,7 @@ public class EmbeddedModelsTests : IDisposable
     }
 
     /// <summary>
-    /// The kill switch (Ctrl+Alt+X, 2026-10-01, the user's ask) during a load: the start's model unloaded without waiting for
+    /// The kill switch (Ctrl+Alt+Z, 2026-10-01, the user's ask) during a load: the start's model unloaded without waiting for
     /// it, the start failing as the kill's — no Vulkan fallback, CUDA not marked failed — and nothing left to kill after.
     /// </summary>
     [Fact]

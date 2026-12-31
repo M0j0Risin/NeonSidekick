@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.Llm.Tools;
 
@@ -21,7 +22,7 @@ public static class ArgumentText
     public static string Echo(string raw)
     {
         ArgumentNullException.ThrowIfNull(raw);
-        return UntrustedText.Defang(UntrustedText.Name(UntrustedText.Cut(raw.Length > 4 * EchoChars ? raw[..(4 * EchoChars)] : raw, EchoChars)));
+        return UntrustedText.Defang(UntrustedText.Name(UntrustedText.Cut(raw.Length > 4 * EchoChars ? TextCut.Safe(raw, 4 * EchoChars) : raw, EchoChars)));
     }
 
     public static string Missing(string argument) => $"Error: {argument} is required.";

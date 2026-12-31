@@ -126,6 +126,26 @@ public sealed partial class WebUiPageTests
         await page.WaitAsync(OverlayName + " === 'pic-1.png'", "the reconnect's newer point");
     }
 
+    /// <summary>The app started again, its points counted from the beginning (2026-12-30, the last-15 review's #40): the page moves at none old, and follows the next.</summary>
+    [WindowsTheory]
+    [InlineData(false)]   // no point yet
+    [InlineData(true)]    // one already, lower than the old count
+    public async Task AfterTheAppRestarts_ThePageFollowsThePcAgain(bool pointed)
+    {
+        if (await KeyedStripOverlayAsync(3, new WebPoint("k3", 50), 3, 2, 1) is not { } page)
+        {
+            return;
+        }
+
+        _backend.Snap = new WebSnapshot([], [], State(), WebUiText.Words, null, null, KeyedStrip(null, 3, 2, 1), pointed ? new WebPoint("k2", 1) : null);
+        await page.EvalAsync("reconnect()");
+        await page.WaitAsync("lastPointSeq === " + (pointed ? "1" : "0"), "the new count");
+        Assert.Equal("pic-3.png", await page.TextAsync(OverlayName));
+
+        PublishPoint("k1", 2);
+        await page.WaitAsync(OverlayName + " === 'pic-1.png'", "the restarted app's next point");
+    }
+
     [WindowsFact]
     public async Task TheDrawer_OpensOnThePcsPick_AndScrollsToItWhenItMoves()
     {

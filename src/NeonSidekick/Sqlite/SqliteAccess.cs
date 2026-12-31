@@ -178,6 +178,13 @@ public sealed class SqliteAccess
 
             if (create && outcome == FileOutcome.Ok)
             {
+                // A mention of a database that is there (2026-12-30, the last-15 review's #19): @shop.db was made, empty, beside shop.db.
+                if (sandbox.MentionRefusal(wanted, "database") is { } mentioned)
+                {
+                    refused = SqlRun.Refused(SqlOutcome.UnknownConnection, mentioned, wanted);
+                    return null;
+                }
+
                 if (!CreateExtensions.Contains(Path.GetExtension(full)) || Directory.Exists(full))
                 {
                     refused = SqlRun.Refused(SqlOutcome.UnknownConnection, SqliteText.BadExtension(wanted), wanted);

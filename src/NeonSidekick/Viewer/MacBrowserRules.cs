@@ -1,5 +1,6 @@
 using System.Globalization;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Files;
 using NeonSidekick.Web;
 
 namespace NeonSidekick.Viewer;
@@ -100,7 +101,7 @@ public static class MacBrowserRules
         if (name.Length > 200)
         {
             string extension = Path.GetExtension(name);
-            name = name[..(200 - Math.Min(extension.Length, 20))] + (extension.Length <= 20 ? extension : "");
+            name = TextCut.Safe(name, 200 - Math.Min(extension.Length, 20)) + (extension.Length <= 20 ? extension : "");
         }
 
         string first = Path.Combine(folder, name);
@@ -354,7 +355,7 @@ public static class MacBrowserRules
             return "";
         }
 
-        return text.Length <= 160 ? text : text[..100] + "…" + text[^59..];
+        return text.Length <= 160 ? text : TextCut.Safe(text, 100) + "…" + TextCut.Tail(text, 59);
     }
 
     /// <summary>The script that reads the main frame's own title, run in the app's world at a load's end (<see cref="PageTitle"/>).</summary>

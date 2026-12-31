@@ -176,9 +176,9 @@ public sealed class WriteFileTool : FileTool, IRefusesPrunedStubs, IAcceptsArgum
         }
 
         // The user's mention written as a name (2026-12-30, the review's #15): @notes.txt would be a second file beside notes.txt.
-        if (!(raw.Trim().Length > 0 && mode == WriteMode.Create) && Files.Unmentioned(path) is { } bare && bare != path)
+        if (MentionRefusal(Files, path, raw, mode) is { } mentioned)
         {
-            return new ValueTask<object?>(FileText.MentionedForWrite(path, bare, ModeArgument + ": " + CreateMode));
+            return new ValueTask<object?>(mentioned);
         }
 
         // No mode on a file the model read whole, wrote or patched this session and that is unchanged since (2026-10-10, the user's call: a run
@@ -198,6 +198,13 @@ public sealed class WriteFileTool : FileTool, IRefusesPrunedStubs, IAcceptsArgum
 
         return new ValueTask<object?>(ToolDiffResult.Of(text, diff));
     }
+
+    /// <summary>
+    /// <see cref="WorkingDirectory.MentionRefusal"/> for a text written under the mode word <paramref name="raw"/>, read as <paramref name="mode"/>; an explicit
+    /// <c>create</c> is the way to a file really called so. Shared with <c>unc_write</c> since 2026-12-30 (the last-15 review's #14).
+    /// </summary>
+    internal static string? MentionRefusal(WorkingDirectory files, string path, string raw, WriteMode mode) =>
+        files.MentionRefusal(path, PathArgument, ModeArgument + ": " + CreateMode, create: raw.Trim().Length > 0 && mode == WriteMode.Create);
 
     /// <summary>
     /// The refusal of a write whose <paramref name="argument"/> is a pruned stub copied back from the history (2026-10-17,

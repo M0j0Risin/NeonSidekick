@@ -45,18 +45,19 @@ From top to bottom:
 * **The picture strip**, while there are ComfyUI pictures: × closes it. The [picture viewer](#the-picture-viewer) opens with Ctrl+Alt+U.
 * **The upper rule:** the session's name (a double-click renames it), **⤡** (a click folds or unfolds everything, like Ctrl+O), and 🎞️ (a click closes or opens the picture strip).
 * **[The input line](#the-input-line).** A dim ✕ at its right end clears the draft (*Clear button*), and a ☺ after it opens the emoji picker (*Emoji picker*).
-* **The lower rule** shows the pictures under way, the queued count and the timers at its left and the running jobs at its right, whatever the Status section shows: `─ 🖼️  00:38 ── 📤 2 queued ── ⏰ pasta 07:12 ── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── ⠋ 📥 42% ── ⠋ 🔌 1/3 ── ⠋ 🎙️ 42% ── ⠋ 🔈 ── ⠋ 🫖 ── ⠋ 🧠 ── 🧟 ── 📷 ── 📌 pets 12 ── 🌱 313 ── ⚡ 1 ─`.
+* **The lower rule** shows the pictures under way, the queued count and the timers at its left and the running jobs at its right, whatever the Status section shows: `─ 🖼️  00:38 ── ⏳ 2 queued ── ⏰ pasta 07:12 ── 📦 0.5.9 at quit ── 🔁 step 2/5 · pass 3 ── ⠋ 📥 42% ── ⠋ 🔌 1/3 ── ⠋ 🎙️ 42% ── ⠋ 🔈 ── ⠋ 🫖 ── ⠋ 🧠 ── 🧟 ── 📷 ── 💤 00:57 ── 📌 pets 12 ── 🌱 313 ── ⚡ 1 ─`.
   * **🖼️** (🎨 for a rework) ComfyUI pictures under way, with the oldest one's time (`🖼️  00:38`, or `🖼️  2 · 00:38` for two).
-  * **📤** your messages waiting to be sent (`📤 2 queued`), shown while any wait.
+  * **⏳** your messages waiting to be sent (`⏳ 2 queued`), shown while any wait.
   * **⏰** the timers running: countdowns, `ringing`, ⏱️ stopwatches, ➤ one that sends a prompt.
   * **📦** a new version and how its [update](COMMANDS.md#updating) stands (`📦 0.5.7`, `42%`, `checking`, `at quit`, `back to 0.5.6 at quit`); *Check for updates at start* off hides the plain `📦 0.5.7`.
   * **The loop:** 🔁 a [Ralph loop](COMMANDS.md#ralph-loop) (`🔁 step 2/5 · pass 3`), 🔎 a [code audit](COMMANDS.md#code-audit) (`🔎 2/5`), ⟳ a [`/loop`](COMMANDS.md#loops) (`⟳ 3/10`, `⟳ 3/∞` with no end). A double-click, or `/loop end`, ends it after the pass in progress (`· ending`); another before then takes that back.
   * **📥** any download, `+n` for more at once (a double-click opens `/downloads`); **🔌**, **🎙️**, **🔈** the MCP servers, voice input and speech output setting up; **🫖** the embedded model reading its first prompt ahead ([Embedded warm-up](SETTINGS.md#embedded)); **🫧** a shell command setting up [Shell isolation](SETTINGS.md#shell-isolation) for its folder.
   * A spinner left of an item means it's working: 📦 downloading or checking, 📥, 🫧, 🔌, 🎙️, 🔈, 🫖 and 🧠 (still while it waits for your Keep or Discard).
   * **🧠** background learning, **🧟** a botchat's extra embedded servers left running, **📷** the camera on, **⚡ n** the running processes.
+  * **💤** the last minute before the embedded model unloads ([Embedded idle unload](SETTINGS.md#embedded)), counted down (`💤 00:57`) while nothing uses it.
   * **📌** a [pinned set of favorites](COMMANDS.md#picture-favorites), or a folder's pictures pinned in the picture pane, and its count (`sent once` on the Claude Code server, `not sent` while the model can't see pictures or the set no longer fits the picture limits); `· unpinning` while an unpin waits for the reply's end.
   * **🌱** the [fixed seed](SETTINGS.md#sampling-per-model) sent with every request (`🌱 313`), hidden on a server or a model that ignores one.
-  * **A narrow window** drops 🌱, 📦, 📌, 🧠, 🔈 and 🫖, 🎙️, 🔌, 📥 and 🫧, the loop, 🧟, 📤, then ⚡ n and 🖼️; ⏰ stays longest, and 📷 always stays. Each is shown whole, except one left alone, which is cut to fit.
+  * **A narrow window** drops 🌱, 📦, 💤, 📌, 🧠, 🔈 and 🫖, 🎙️, 🔌, 📥 and 🫧, the loop, 🧟, ⏳, then ⚡ n and 🖼️; ⏰ stays longest, and 📷 always stays. Each is shown whole, except one left alone, which is cut to fit.
 
 | Double-click on the lower rule | Does |
 |---|---|
@@ -71,13 +72,14 @@ From top to bottom:
 | 🧠 | cancels the learning, like Ctrl+L |
 | 🧟 | `/botchat --kill` (after a reply, if one is running) |
 | 📷 | `/camera off` |
+| 💤 | keeps the model loaded: the full minutes start again |
 | 📌 | `/favorites unpin` (after a reply, if one is running) |
 | 🌱 | `/sampling`, on the seed's row |
 | ⚡ n | `/process` |
-| 📤 n queued | `/queue` |
+| ⏳ n queued | `/queue` |
 | ⏰ | asks, then cancels them all (at the idle line) |
 
-Over an open pane, 📥, 📤, ⚡, 🌱 and 📦 close it and open their own (or only close it, when it is their own); the other items only close the pane.
+Over an open pane, 📥, ⏳, ⚡, 🌱 and 📦 close it and open their own (or only close it, when it is their own); the other items only close the pane.
 * **A mark:** `/mark <color>` colors both rules and puts the session's name on a slab of that color for the conversation, kept with its session; `/mark default` takes it off.
 * **Five bars**, in *Toolbar order*: [hints](#the-hints-bar) (while there is a hint), [status](#the-status-bar), [toolbar](#the-toolbar), [performance](#the-performance-bar), [home](#the-home-bar).
 * **A short window** drops the home bar, then the performance bar, then the toolbar; the hints bar goes last.
@@ -386,16 +388,19 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 | Ctrl+Alt+U | `/comfy view` (the [picture viewer](#the-picture-viewer)) | at once |
 | Ctrl+Alt+V | `/camera live` (the [camera window](#the-camera-window)) | at once |
 | Ctrl+Alt+W | `/webui` (the Web UI pane) | over it |
-| Ctrl+Alt+X ×2 | unloads the embedded model | at once |
-| Ctrl+Alt+Z | `/splash` | stops it first |
+| Ctrl+Alt+X | `/splash` | stops it first |
+| Ctrl+Alt+Z | puts the embedded model to sleep; twice, unloads it | at once |
 | F9 | `/camera snap`, attached to the line | waits |
 | F10 | `/screen`, attached to the line | waits |
 
-* **In a pane** a shortcut closes the pane and runs. Ctrl+., Ctrl+Alt+., Ctrl+E, Ctrl+W, Ctrl+L, the window chords and Ctrl+Alt+X leave it open; Ctrl+F in a find closes it. A pane that asks you something ignores them all.
+* **In a pane** a shortcut closes the pane and runs. Ctrl+., Ctrl+Alt+., Ctrl+E, Ctrl+W, Ctrl+L, the window chords and Ctrl+Alt+Z leave it open; Ctrl+F in a find closes it. A pane that asks you something ignores them all.
 * **Window chords** (Ctrl+G, Ctrl+B, Ctrl+Alt+U, Ctrl+Alt+V) close their window when pressed again (Ctrl+B a minimized Browser window too); the typed command only opens it. Ctrl+B leaves the Browser window open while a bot check waits in it.
 * **A MIDI button** you bound runs its command as a shortcut does, or its action, here and during a reply, even with the terminal in the background ([The MIDI pane](#the-midi-pane)).
 * **Bars** have no shortcut: `/perfbar`, `/toolbar`, `/homebar` and `/header` show or hide them.
-* **Ctrl+Alt+X** twice within two seconds unloads the embedded model, canceling any reply, load or botchat on it. If it was in use, pick a server again (*Model › Server* is kept); another server stays ([One local model](SETTINGS.md#model)).
+* **Ctrl+Alt+Z** puts the embedded model to sleep: its memory is freed and your next message loads it again.
+  * It stops any reply, load, botchat or loop on the model first, and queued messages wait. An open `/draft` or `/prompts` editor stays open.
+  * Twice within two seconds unloads it: pick a server again to go on (*Model › Server* is kept).
+  * A model kept loaded behind another server ([One local model](SETTINGS.md#model)) is unloaded by one press, and that server's reply goes on.
 * **F9 and F10** need no modifier; the picture viewer and thumbnail browser use them for their own keys.
 * **On a Mac**, Ctrl+] stands in for Ctrl+Alt+. (`/terminal`), Ctrl+D for Ctrl+M and Ctrl+Option+A for Ctrl+Alt+M (the originals work in the app's windows). Ctrl+Option chords need Option as Meta ([What differs](MAC.md#what-differs)).
 * **A chord that does nothing**, a pane's Alt+ key too, may be another program's global hotkey: `/keycheck`, or Alt+K on `/help`'s Keys tab, shows which are held.
@@ -422,7 +427,7 @@ In a pane over a reply, rows that would disturb it (a reconnect, the profile, th
 
 The keys that apply right now, on a row of their own over the status bar (*Hints bar*). It shows one hint at a time, the first of:
 
-1. The kill switch's warning (Ctrl+Alt+X, press again to unload).
+1. The offer after Ctrl+Alt+Z: press it again to unload the model.
 2. A waiting second press: Ctrl+C to exit, Esc to rewind, Del for a splash picture.
 3. A custom command's argument hint (`/review <subject>`) while you type its arguments and no list is open.
 4. An open pane's keys.
@@ -431,7 +436,7 @@ The keys that apply right now, on a row of their own over the status bar (*Hints
 
 * **auto** (the default): the row comes with a hint and stays, blank, until you send, a reply ends, a pane opens or closes, the window is resized, or 10 idle seconds pass. Typing never moves the input line; a hover never brings the row up.
 * **always** keeps the row; **off** puts the hints at the end of the status bar's left group.
-* During a reply it shows only a pane's keys or the kill switch's warning; **Esc to stop** stays on the status bar.
+* During a reply it shows only a pane's keys or the Ctrl+Alt+Z offer; **Esc to stop** stays on the status bar.
 * A double-click or a right-click opens its setting, *Layout › Hints bar*. It moves with the other bars in *Toolbar order*.
 
 ## The status bar
@@ -439,7 +444,7 @@ The keys that apply right now, on a row of their own over the status bar (*Hints
 The row under the hints bar (*Status bar*); [Bar checklists](#bar-checklists) moves and pins its sections.
 
 * **Left by default:** **Status** (🕶️, 🔊 🎤 👂 ✋, 🏷️, 📝, 👥), **Spinner** (during a reply, with its clock and **Esc to stop**; always on), **Reading** (`/read`, `/echo`).
-* **Right by default:** **Usage** (context and tokens), **KV cache** (an embedded model's KV precision, like `8-bit`; nothing on other servers), **Model** (name and reasoning icon, 💤 while [unloaded when idle](SETTINGS.md#embedded)) and **Working directory** (off by default). The busy row keeps the same sides.
+* **Right by default:** **Usage** (context and tokens), **KV cache** (an embedded model's KV precision, like `8-bit`; nothing on other servers), **Model** (name and reasoning icon, 💤 while unloaded, [when idle](SETTINGS.md#embedded) or by Ctrl+Alt+Z) and **Working directory** (off by default). The busy row keeps the same sides.
 * **The spinner's word:** `thinking`, `writing` for the text, `writing present_audit` while the model writes a tool call, then the tool's name while it runs.
 * **A call's size**, `(41.0k chars)`, shows past 1,000 characters where the server sends the call as it's written; elsewhere nothing shows until it's done.
 * **A runaway `present_audit` call** (the model repeating itself) is stopped, and the reply ends on an error.

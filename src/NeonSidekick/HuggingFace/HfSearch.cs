@@ -40,6 +40,12 @@ public sealed record HfQuery(
     /// <summary>The drafter kinds left out (<c>-dflash</c>): a repo with any of them goes (2026-12-12).</summary>
     public IReadOnlyList<string> ExcludedDraftKinds { get; init; } = [];
 
+    /// <summary>
+    /// The filter words left out (<c>-gated</c>, <c>-vision</c>; 2026-12-30, the last-15 review's #15: each dropped only ids holding that text), of
+    /// <see cref="HfSearch.PropertyWords"/>: a repo with any of them goes. A local filter, never sent; never on with its own plain word.
+    /// </summary>
+    public IReadOnlyList<string> Without { get; init; } = [];
+
     /// <summary>Only repos without the uncensored mark (2026-12-30, <c>aligned</c>): the reverse of <see cref="Uncensored"/>, never on with it.</summary>
     public bool Aligned { get; init; }
 
@@ -57,7 +63,7 @@ public sealed record HfQuery(
 
     /// <summary>Anything that only the local filter applies: the list then asks for 100 repos, so it stays full.</summary>
     public bool AppliesLocally => Excludes.Count > 0 || Quants.Count > 0 || Vision || Tools || Uncensored || Aligned || Drafter || MinContext is not null || Open || Gated
-        || Catalog || Installed || DraftKinds.Count > 0 || ExcludedDraftKinds.Count > 0;
+        || Catalog || Installed || Without.Count > 0 || DraftKinds.Count > 0 || ExcludedDraftKinds.Count > 0;
 
     /// <summary>Anything beyond plain words: the reading line shows. A good sort isn't one: <c>sorted by …</c> says it already.</summary>
     public bool HasKeywords => AppliesLocally || Owner is not null || MinParams is not null || MaxParams is not null || BadSort is not null;
@@ -79,6 +85,9 @@ public static partial class HfSearch
     /// </summary>
     public static readonly IReadOnlyList<string> Expand =
         ["downloads", "likes", "lastModified", "createdAt", "pipeline_tag", "tags", "gated", "cardData", "siblings", "gguf", "trendingScore"];
+
+    /// <summary>The filter words that name something a repo has or is, each with a reverse, <c>-word</c> (<see cref="HfQuery.Without"/>; 2026-12-30).</summary>
+    public static readonly IReadOnlyList<string> PropertyWords = ["vision", "tools", "drafter", "open", "gated", "catalog", "installed"];
 
     [GeneratedRegex(@"^(?:UD-)?(?:PQ2_0|IQ[1-4](?:_[A-Z]+)?|Q[2-8](?:_[A-Z0-9]+)*|BF16|F16|F32|MXFP4(?:_MOE)?|NVFP4)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex QuantWord();
@@ -264,8 +273,9 @@ public static partial class HfSearch
         var kinds = new List<string>();
         var notKinds = new List<string>();
         string? owner = null;
-        bool vision = false, tools = false, uncensored = false, drafter = false, open = false;
-        bool gated = false, catalog = false, installed = false, aligned = false;
+        var with = new HashSet<string>(StringComparer.Ordinal);
+        var without = new List<string>();
+        bool uncensored = false, aligned = false;
         long? min = null, max = null, context = null;
         string? sizeWord = null, contextWord = null, sort = null, badSort = null;
         foreach (string raw in Split(text))
@@ -313,6 +323,15 @@ public static partial class HfSearch
                     notKinds.Add(lower[1..]);
                 }
             }
+            else if (lower.Length > 1 && lower[0] == '-' && PropertyWords.Contains(lower[1..]))
+            {
+                // -gated leaves out the gated repos, by the property and not the id (2026-12-30, the last-15 review's #15); the last of the two wins.
+                with.Remove(lower[1..]);
+                if (!without.Contains(lower[1..]))
+                {
+                    without.Add(lower[1..]);
+                }
+            }
             else if (lower.Length > 1 && lower[0] == '-')
             {
                 excludes.Add(lower[1..]);
@@ -322,17 +341,10 @@ public static partial class HfSearch
                 // The fixed list's spelling when it knows the owner (2026-12-06): the Hub's owner filter is case-sensitive.
                 owner = HfText.Owners.FirstOrDefault(o => string.Equals(o, word[1..], StringComparison.OrdinalIgnoreCase)) ?? word[1..];
             }
-            else if (lower == "vision")
+            else if (PropertyWords.Contains(lower))
             {
-                vision = true;
-            }
-            else if (lower == "tools")
-            {
-                tools = true;
-            }
-            else if (lower == "drafter")
-            {
-                drafter = true;
+                with.Add(lower);
+                without.Remove(lower);
             }
             else if (HfQuants.DraftKinds.Contains(lower))
             {
@@ -340,22 +352,6 @@ public static partial class HfSearch
                 {
                     kinds.Add(lower);
                 }
-            }
-            else if (lower == "open")
-            {
-                open = true;
-            }
-            else if (lower == "gated")
-            {
-                gated = true;
-            }
-            else if (lower == "catalog")
-            {
-                catalog = true;
-            }
-            else if (lower == "installed")
-            {
-                installed = true;
             }
             else if (QuantWord().IsMatch(word))
             {
@@ -400,8 +396,9 @@ public static partial class HfSearch
             }
         }
 
-        return new HfQuery(words, excludes, owner, quants, min, max, vision, tools, uncensored, drafter, context, open, sizeWord, contextWord,
-            gated, catalog, installed) { DraftKinds = kinds, ExcludedDraftKinds = notKinds, Aligned = aligned, Sort = sort, BadSort = badSort };
+        return new HfQuery(words, excludes, owner, quants, min, max, with.Contains("vision"), with.Contains("tools"), uncensored, with.Contains("drafter"),
+            context, with.Contains("open"), sizeWord, contextWord, with.Contains("gated"), with.Contains("catalog"), with.Contains("installed"))
+            { Without = without, DraftKinds = kinds, ExcludedDraftKinds = notKinds, Aligned = aligned, Sort = sort, BadSort = badSort };
 
         static long Count(string number, string unit) =>
             HfParse.Count(double.Parse(number, CultureInfo.InvariantCulture), unit.Equals("m", StringComparison.OrdinalIgnoreCase) ? 1e6 : 1e9);
@@ -447,8 +444,23 @@ public static partial class HfSearch
             && (!query.Open || repo.OpenLicense)
             && (!query.Gated || repo.Gated)
             && (!query.Catalog || local?.InCatalog(repo) == true)
-            && (!query.Installed || local?.IsInstalled(repo) == true);
+            && (!query.Installed || local?.IsInstalled(repo) == true)
+            && !query.Without.Any(word => Has(repo, word, local));
     }
+
+    // One of PropertyWords against a repo, as its plain word reads it. With no embedded service nothing is in the catalog or installed, so
+    // -installed leaves everything in.
+    private static bool Has(HfRepo repo, string word, HfLocal? local) => word switch
+    {
+        "vision" => repo.Vision,
+        "tools" => repo.Tools == true,
+        "drafter" => repo.Drafter,
+        "open" => repo.OpenLicense,
+        "gated" => repo.Gated,
+        "catalog" => local?.InCatalog(repo) == true,
+        "installed" => local?.IsInstalled(repo) == true,
+        _ => false,
+    };
 
     /// <summary>
     /// The search's id-only parts against <paramref name="id"/>: every word contained in it, no exclusion contained, and the owner equal (case
@@ -656,6 +668,8 @@ public static partial class HfSearch
         {
             parts.Add(HfText.CapabilityTitle("gated"));
         }
+
+        parts.AddRange(query.Without.Select(HfText.ReadingNot));
 
         if (query.BadSort is { } badSort)
         {

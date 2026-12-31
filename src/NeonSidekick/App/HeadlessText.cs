@@ -73,12 +73,12 @@ public static class HeadlessText
     /// <summary>A <c>--prompt-file</c> that couldn't be read.</summary>
     public static string PromptFileUnreadable(string path, string reason) => $"--prompt-file {path} couldn't be read: {reason}";
 
-    /// <summary>The <c>[notice]</c> at the end naming the session the run wrote, for the next run's <c>--session</c>.</summary>
     /// <summary>Why a headless code audit stopped short (2026-11-22, the review's #15: out of the loop's code).</summary>
     public const string FolderMovedWord = "the working folder moved";
 
     public const string PassStalledWord = "a pass didn't end on its own";
 
+    /// <summary>The <c>[notice]</c> at the end naming the session the run wrote, for the next run's <c>--session</c>.</summary>
     public static string SessionLine(long id) => "session #" + id.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>A <c>--session</c> naming no stored session.</summary>

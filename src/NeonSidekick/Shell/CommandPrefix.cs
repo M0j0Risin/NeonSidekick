@@ -2244,12 +2244,6 @@ public static partial class CommandPrefix
     private static partial Regex EnvTargetPattern();
 
     /// <summary>
-    /// <paramref name="text"/> with every substitution <paramref name="shell"/> would run replaced by <see cref="Hole"/>, its body added
-    /// to <paramref name="bodies"/>; <paramref name="unreadable"/> when one is left open, or (PowerShell) a call operator runs a value
-    /// (<c>&amp; $x</c>, <c>&amp; (…)</c>). Quotes and escapes are the shell's: nothing in single quotes, only <c>$(…)</c> (and bash's
-    /// backticks) in double ones; a comment is passed over.
-    /// </summary>
-    /// <summary>
     /// The body of each substitution <paramref name="shell"/> would run in <paramref name="text"/>, read with its quotes and escapes
     /// (<see cref="Substitutions(string, ShellKind, List{string}, out bool)"/>): none in single quotes, none escaped, none for cmd. For the shell
     /// police's missing-script refusal (2026-12-14, review #8: a <c>$( )</c> quoted in a commit message was refused as a script that isn't there).
@@ -2262,6 +2256,12 @@ public static partial class CommandPrefix
         return bodies;
     }
 
+    /// <summary>
+    /// <paramref name="text"/> with every substitution <paramref name="shell"/> would run replaced by <see cref="Hole"/>, its body added
+    /// to <paramref name="bodies"/>; <paramref name="unreadable"/> when one is left open, or (PowerShell) a call operator runs a value
+    /// (<c>&amp; $x</c>, <c>&amp; (…)</c>). Quotes and escapes are the shell's: nothing in single quotes, only <c>$(…)</c> (and bash's
+    /// backticks) in double ones; a comment is passed over.
+    /// </summary>
     private static string Substitutions(string text, ShellKind shell, List<string> bodies, out bool unreadable)
     {
         unreadable = false;

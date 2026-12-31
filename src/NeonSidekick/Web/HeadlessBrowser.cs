@@ -1451,7 +1451,6 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
         }
     }
 
-    /// <summary>A session on the run's page, attached flat so commands carry its id; null while the browser has no page yet.</summary>
     /// <summary>
     /// Whether a page target is the read's own (2026-10-19, the CI-like runs): never one the browser opened for itself. A fresh Edge profile
     /// now and then opened <c>edge://sync-confirmation-dialog/</c> as a page listed before ours, the read attached to it, and pdf.js's
@@ -1463,6 +1462,7 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
 
     private static readonly string[] InternalSchemes = ["edge:", "chrome:", "brave:", "devtools:", "chrome-extension:", "extension:", "chrome-untrusted:"];
 
+    /// <summary>A session on the run's page, attached flat so commands carry its id; null while the browser has no page yet.</summary>
     private static async Task<string?> AttachAsync(DevToolsClient client, CancellationToken cancellationToken)
     {
         var targets = await client.SendAsync("Target.getTargets", null, null, cancellationToken).ConfigureAwait(false);

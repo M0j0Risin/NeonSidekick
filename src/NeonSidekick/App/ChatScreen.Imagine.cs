@@ -110,7 +110,7 @@ internal sealed partial class ChatScreen
     /// between): the generation in the foreground under a spinner ESC cancels, so the loop knows each pass's end. Under the
     /// reply's own watch since 2026-10-04 (<see cref="UnderWatchAsync{T}"/>; the user's report, with the plain one's: the watch
     /// held every line, command and chord until the loop stopped): a pane opens, a message is queued for after the loop, a
-    /// quick command runs at the pass's end, and Ctrl+Alt+X cancels as ESC does.
+    /// quick command runs at the pass's end, and Ctrl+Alt+Z cancels as ESC does.
     ///
     /// <para><paramref name="loopBase"/> is how much was queued when the loop began: each pass trims the queue back to it first, so
     /// the next message carries the last pass's pictures alone, never an infinite loop's pile. Every picture is still drawn,
@@ -246,7 +246,7 @@ internal sealed partial class ChatScreen
     /// The wait between two passes of a looped command (2026-10-04, the user's report: the pointer watch held every line, command
     /// and chord until the loop stopped): the delay on the screen's clock under the reply's own watch (<see cref="StartReplyWatch"/>)
     /// — a pane opens, a message is queued for after the loop, a quick command runs at the wait's end, a cancelling one
-    /// (<c>/clear</c>, <c>/new</c>) stops the loop and then runs. ESC, Ctrl+C and Ctrl+Alt+X stop it. True when it was cancelled
+    /// (<c>/clear</c>, <c>/new</c>) stops the loop and then runs. ESC, Ctrl+C and Ctrl+Alt+Z stop it. True when it was cancelled
     /// that way, not by <paramref name="cancellationToken"/>. ⟳'s double-click (<paramref name="ended"/>, 2026-11-23) ends the wait too, and
     /// answers false: the loop says its own ended notice. <paramref name="webUiBack"/> (2026-12-19): a <c>/webui</c> pane that stepped aside is back for the
     /// wait, for a delay the user named; not in the unnamed moment between two passes, where it would only flash.

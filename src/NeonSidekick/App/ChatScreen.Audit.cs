@@ -456,7 +456,6 @@ internal sealed partial class ChatScreen
     /// </summary>
     private string BeginAuditPass(PlanGapLoop loop) => BeginAuditPass(loop, AuditFiles.Read(_audit.Files, _audit.Path!)?.StallBody());
 
-    /// <summary><see cref="BeginAuditPass(PlanGapLoop)"/> over the stall body the caller read just now (2026-10-20, a review: read again for each pass).</summary>
     /// <summary>
     /// A confirming audit pass's <c>code audit focus:</c> line (2026-11-18, Phase 3 item 3), right after <see cref="PlanGapLoop.BeginPass"/>: the
     /// dimension or angle it looks hardest at and how it was picked. Nothing on a pass that isn't confirming. Headless writes it too.
@@ -472,6 +471,7 @@ internal sealed partial class ChatScreen
         DiagnosticLog.Info(AppCategory, AuditText.FocusLogLine(loop.Pass, focus, Plans.PlanText.FocusHow(loop, dimensions)));
     }
 
+    /// <summary><see cref="BeginAuditPass(PlanGapLoop)"/> over the stall body the caller read just now (2026-10-20, a review: read again for each pass).</summary>
     private string BeginAuditPass(PlanGapLoop loop, string? body)
     {
         bool offered = AdvisorPassOffered();

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.EventLog;
 
@@ -79,7 +80,7 @@ public static class EventLogText
         ArgumentNullException.ThrowIfNull(result);
         int newline = result.IndexOf('\n', StringComparison.Ordinal);
         string first = newline < 0 ? result : result[..newline];
-        return "(" + Glyph + " " + (first.Length > 160 ? first[..159] + "…" : first) + ")";
+        return "(" + Glyph + " " + (first.Length > 160 ? TextCut.Safe(first, 159) + "…" : first) + ")";
     }
 
     // ── Times ────────────────────────────────────────────────────────────────
@@ -166,7 +167,7 @@ public static class EventLogText
     public static string NotBoolean(string argument, string raw) => Llm.Tools.ArgumentText.NotBoolean(argument, raw);
 
     public static string BadLiteral(string text) =>
-        $"Error: '{(text.Length > 40 ? text[..40] + "…" : text)}' cannot be searched for: it holds both quote marks, a control character, or more than {EventLogXPath.MaxLiteral.ToString(CultureInfo.InvariantCulture)} characters.";
+        $"Error: '{(text.Length > 40 ? TextCut.Safe(text, 40) + "…" : text)}' cannot be searched for: it holds both quote marks, a control character, or more than {EventLogXPath.MaxLiteral.ToString(CultureInfo.InvariantCulture)} characters.";
 
     public static string TooManyTerms(int terms, int max) =>
         $"Error: the search has {terms.ToString(CultureInfo.InvariantCulture)} terms and the event log takes {max.ToString(CultureInfo.InvariantCulture)} at most (each level, id, range end, provider, field and time bound counts one); narrow it, or split it into two searches.";

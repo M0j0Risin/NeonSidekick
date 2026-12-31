@@ -97,6 +97,23 @@ public sealed class SeatbeltLiveTests : IDisposable
         Assert.NotEqual(0, await RunAsync(Want(files), "cat " + Q(Path.Combine(_home, "secret.txt"))));
     }
 
+    /// <summary>
+    /// The trusted files in any casing, and <c>.git</c> and the working folder kept from being renamed away and back (2026-12-30, the last-15 review's #7
+    /// and #8); a subfolder's own <c>AGENTS.md</c>, and git's work inside <c>.git</c>, still go.
+    /// </summary>
+    [MacFact]
+    public async Task TheTrustedFiles_HoldInAnyCasing_AndTheGitFolderStaysPut()
+    {
+        Directory.CreateDirectory(Path.Combine(_work, ".git", "hooks"));
+        Directory.CreateDirectory(Path.Combine(_work, "pkg"));
+        foreach (string script in new[] { "echo x > .mcp.json", "echo x > .MCP.json", "mkdir .Claude", "echo x > .git/Config", "echo x > .git/HOOKS/pre-commit", "echo ../g > .git/commondir", "mv .git g", "mv ../work ../gone", "echo x > agents.MD" })
+        {
+            Assert.NotEqual(0, await RunAsync(Want(_work), script));
+        }
+
+        Assert.Equal(0, await RunAsync(Want(_work), "echo ok > pkg/AGENTS.md && echo ok > .git/index && mkdir .git/objects && echo ok > .gitignore && mv pkg other && touch . && chmod u+rwx ."));
+    }
+
     /// <summary>A folder name that would end an SBPL string early: every path is a <c>-D</c> parameter, never spliced into the profile.</summary>
     [MacFact]
     public async Task AnOddFolderName_StillSandboxes()

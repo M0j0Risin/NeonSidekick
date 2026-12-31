@@ -223,9 +223,9 @@ public sealed class PatchFileTool : FileTool, IRefusesPrunedStubs
             return form;
         }
 
-        if (Files.Unmentioned(path) is { } bare && bare != path)
+        if (Files.MentionRefusal(path) is { } mentioned)
         {
-            return FileText.MentionedForWrite(path, bare);   // 2026-12-30, the review's #15
+            return mentioned;   // 2026-12-30, the review's #15
         }
 
         if (list)

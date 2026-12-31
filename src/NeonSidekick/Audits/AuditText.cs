@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using NeonSidekick.Files;
 using NeonSidekick.Git;
 using NeonSidekick.Plans;
 
@@ -562,7 +563,7 @@ public static class AuditText
         if (s.Brief.Trim().Length > 0)
         {
             string brief = Flat(s.Brief);
-            sb.Append("- The user's brief: \"").Append(brief.Length > MaxBriefChars ? brief[..MaxBriefChars] + "…" : brief).Append("\"\n");
+            sb.Append("- The user's brief: \"").Append(brief.Length > MaxBriefChars ? TextCut.Safe(brief, MaxBriefChars) + "…" : brief).Append("\"\n");
         }
 
         // The names fenced as data (2026-10-19, the second review: the audited repository names its files, and a name may read as an order; the
@@ -1233,7 +1234,7 @@ public static class AuditText
 
     private static string Flat(string text) => AuditReport.Flatten(text);
 
-    private static string Clip(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
+    private static string Clip(string text, int max) => text.Length <= max ? text : TextCut.Safe(text, max - 1) + "…";
 
     private static string N(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
 }

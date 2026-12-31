@@ -1,4 +1,5 @@
 using System.Globalization;
+using NeonSidekick.Files;
 using NeonSidekick.Llm.Tools;
 using NeonSidekick.Web;
 
@@ -31,7 +32,7 @@ public static class NetworkText
         ArgumentNullException.ThrowIfNull(result);
         int newline = result.IndexOf('\n', StringComparison.Ordinal);
         string first = newline < 0 ? result : result[..newline];
-        return "(" + Glyph + " " + (first.Length > 160 ? first[..159] + "…" : first) + ")";
+        return "(" + Glyph + " " + (first.Length > 160 ? TextCut.Safe(first, 159) + "…" : first) + ")";
     }
 
     // ── Refusals of a call ──────────────────────────────────────────────────
@@ -343,5 +344,5 @@ public static class NetworkText
     public static string CheckLine(string what, string outcome) => $"  {what,-6} {outcome}";
 
     /// <summary>A string cut for a sentence: 80 characters.</summary>
-    public static string Short(string text) => Llm.Tools.UntrustedText.Name(Llm.Tools.UntrustedText.Cut(text.Length > 320 ? text[..320] : text, 80));   // escaped and cut whole (2026-10-23, K6)
+    public static string Short(string text) => Llm.Tools.UntrustedText.Name(Llm.Tools.UntrustedText.Cut(text.Length > 320 ? TextCut.Safe(text, 320) : text, 80));   // escaped and cut whole (2026-10-23, K6)
 }

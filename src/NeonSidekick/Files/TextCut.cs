@@ -34,6 +34,20 @@ public static class TextCut
         return char.IsHighSurrogate(text[max - 1]) && char.IsLowSurrogate(text[max]) ? max - 1 : max;
     }
 
+    /// <summary><see cref="SafeLength(ReadOnlySpan{char}, int)"/> of a builder about to be shortened (2026-12-30, the last-15 review's #12).</summary>
+    public static int SafeLength(System.Text.StringBuilder text, int max)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return max <= 0 ? 0 : max >= text.Length ? text.Length : char.IsHighSurrogate(text[max - 1]) && char.IsLowSurrogate(text[max]) ? max - 1 : max;
+    }
+
+    /// <summary>The last <paramref name="max"/> characters of <paramref name="text"/>, one fewer when the first would be half a pair (2026-12-30, the last-15 review's #12).</summary>
+    public static string Tail(string text, int max)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Length <= max ? text : text[SafeStart(text, text.Length - Math.Max(0, max))..];
+    }
+
     /// <summary>The text from <paramref name="start"/> on, one later when <paramref name="start"/> would begin on a pair's second half.</summary>
     public static int SafeStart(ReadOnlySpan<char> text, int start)
     {

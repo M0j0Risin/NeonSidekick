@@ -1,4 +1,5 @@
 using System.Globalization;
+using NeonSidekick.Files;
 using NeonSidekick.Llm.Tools;
 
 namespace NeonSidekick.Plans;
@@ -206,10 +207,6 @@ public static class RalphText
     /// </summary>
     public const int NoteTailChars = 1200;
 
-    /// <summary>
-    /// A failed check's tail as the next pass's note: its last <see cref="NoteTailChars"/> (2026-10-20, a review: a long tail was cut from its end by
-    /// the directive's budget, losing the error and leaving its fence open). Pinned.
-    /// </summary>
     /// <summary>The next pass's note after a check whose script wasn't there (2026-10-24): told to write it, not that the check failed. Pinned.</summary>
     public static string CheckNotThereNote(string command, string script) =>
         $"The last pass's check {Cmd(command)} wasn't run: {Flatten(script)} isn't there yet. This step must write it.";
@@ -217,6 +214,10 @@ public static class RalphText
     /// <summary>The tail a <see cref="RalphCheckKind.NotThereYet"/> result carries, for the log and the final check's fix pass. Pinned.</summary>
     public static string ScriptNotThereTail(string script) => $"{Flatten(script)} isn't there yet, so the check wasn't run.";
 
+    /// <summary>
+    /// A failed check's tail as the next pass's note: its last <see cref="NoteTailChars"/> (2026-10-20, a review: a long tail was cut from its end by
+    /// the directive's budget, losing the error and leaving its fence open). Pinned.
+    /// </summary>
     public static string CheckFailedNote(string command, string tail) => $"The last pass's check {Cmd(command)} failed; its output ends:\n" + Fence(KeepEnd(tail, NoteTailChars));
 
     /// <summary>A checkpoint's Redo as the next pass's note. Pinned.</summary>
@@ -367,7 +368,7 @@ public static class RalphText
     public static string FinishStepLine(RalphOutcome outcome, string summary)
     {
         ArgumentNullException.ThrowIfNull(summary);
-        return $"{Glyph} finish_step: {outcome.ToString().ToLowerInvariant()} — {(summary.Length <= 200 ? summary : summary[..199] + "…")}";
+        return $"{Glyph} finish_step: {outcome.ToString().ToLowerInvariant()} — {(summary.Length <= 200 ? summary : TextCut.Safe(summary, 199) + "…")}";
     }
 
     /// <summary>The prefix of the error a failed Ralph confirm pane writes (the pane's own message after it).</summary>
@@ -1135,7 +1136,7 @@ public static class RalphText
     // ── Helpers ────────────────────────────────────────────────────────────
 
     /// <summary><paramref name="text"/>'s last <paramref name="max"/> characters, led by "…" when it was longer.</summary>
-    private static string KeepEnd(string text, int max) => text.Length <= max ? text : "…" + text[^(max - 1)..];
+    internal static string KeepEnd(string text, int max) => text.Length <= max ? text : "…" + TextCut.Tail(text, max - 1);
 
     /// <summary><paramref name="text"/> in a code fence long enough to hold it.</summary>
     public static string Fence(string text)
@@ -1149,7 +1150,7 @@ public static class RalphText
         return fence + "\n" + text.TrimEnd() + "\n" + fence;
     }
 
-    private static string Cut(string text, int max) => text.Length <= max ? text : max <= 1 ? "" : text[..(max - 1)] + "…";
+    private static string Cut(string text, int max) => text.Length <= max ? text : max <= 1 ? "" : TextCut.Safe(text, max - 1) + "…";
 
     private static string Steps(int steps) => steps == 1 ? "1 step" : $"{N(steps)} steps";
 
@@ -1207,7 +1208,6 @@ public static class RalphText
 
     private static string N(int value) => value.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>A count with thousands separators (<c>170,298</c>), invariant.</summary>
     /// <summary>A count with its thousands marked (24,000): every figure of the plans' text, <see cref="PlanText"/>'s too (2026-10-22, a review: two helpers).</summary>
     internal static string Count(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
 }

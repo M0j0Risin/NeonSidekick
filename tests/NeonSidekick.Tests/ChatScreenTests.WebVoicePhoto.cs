@@ -130,6 +130,43 @@ public sealed partial class ChatScreenTests
         Assert.Single(_chat.Requests[0][^1].Contents.OfType<Microsoft.Extensions.AI.DataContent>());
     }
 
+    /// <summary>
+    /// A reply that begins while the page's listen only waits for its photo (2026-12-30, the last-15 review's #13): nothing records any more, so its voice isn't
+    /// held. A page that never plays it is given up on, as ever; held, it was owed for good, and the turn's voice with it.
+    /// </summary>
+    [Fact]
+    public async Task AReplyDuringTheWaitForAPhoto_SpeaksUnheld()
+    {
+        WebVoiceOn();
+        _recognizer.Text = "what is this";
+        _chat.EnqueueText("One.");
+        var seen = new List<WebEvent>();
+        var input = WebSteps(
+            _ =>
+            {
+                WaitSpeakReady();
+                _phoneStream = Web.Events.Subscribe(PhonePage, PhoneLoad);
+                HearWithAPhotoOnItsWay();
+                SendFromPhone("hi", speak: true);
+            },
+            i =>
+            {
+                Assert.True(SpinWait.SpinUntil(() =>
+                {
+                    _time.Advance(TimeSpan.FromMilliseconds(50));
+                    DrainInto(_phoneStream!, seen);
+                    return ClipsOf(seen).Count > 0;
+                }, TimeSpan.FromSeconds(20)), "no clip reached the page");
+                _time.Advance(WebAudioPlayback.SilentAfter + TimeSpan.FromSeconds(1));
+                Assert.True(SpinWait.SpinUntil(() => Web.Snapshot(PhonePage).Speaking is null, TimeSpan.FromSeconds(10)), "the voice is still held");
+                Web.Voice!.End(new WebVoiceEnd { Page = PhonePage, Listen = PhoneListen, How = "cancel" }, IPAddress.Loopback);
+                PushLine(i, "/exit");
+            });
+
+        await RunAsync(input);
+        _phoneStream?.Dispose();
+    }
+
     [Theory]
     [InlineData(true)]    // the phone went out of reach
     [InlineData(false)]   // an upload that never lands

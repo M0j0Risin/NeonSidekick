@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using NeonSidekick.Files;
 using NeonSidekick.Web;
 
 namespace NeonSidekick.Viewer;
@@ -486,7 +487,7 @@ internal static class BrowserCheckWatch
             {
                 if (html.Length > WebFetcher.MaxDownloadBytes)
                 {
-                    html = html[..WebFetcher.MaxDownloadBytes];
+                    html = TextCut.Safe(html, WebFetcher.MaxDownloadBytes);
                     check.Truncated = true;
                 }
 

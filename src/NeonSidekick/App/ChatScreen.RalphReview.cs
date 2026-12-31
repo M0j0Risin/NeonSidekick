@@ -102,7 +102,7 @@ internal static class RalphReviewers
     {
         int windowChars = contextTokens * ConversationCompactor.CharsPerToken;
         int room = windowChars > 0 ? Math.Min(RalphChanges.MaxDiffChars, windowChars / 4) : RalphChanges.MaxDiffChars;
-        string diff = delta.Diff.Length <= room ? delta.Diff : delta.Diff[..room] + RalphText.ReviewDiffCut;
+        string diff = delta.Diff.Length <= room ? delta.Diff : TextCut.Safe(delta.Diff, room) + RalphText.ReviewDiffCut;
         return RalphText.ReviewRequest(step.Text, step.DoneWhen, report?.Summary ?? RalphText.NoReportSummary, report?.Verified ?? [], delta.Flags, delta.Changed, diff, step.ByHand, appCheck);
     }
 

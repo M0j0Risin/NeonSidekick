@@ -1502,7 +1502,7 @@ public static class SettingsArchive
         for (int i = 1; ; i++)
         {
             string suffix = i == 1 ? "-imported" : "-imported-" + i.ToString(CultureInfo.InvariantCulture);
-            string stem = name.Length + suffix.Length > Profiles.MaxNameLength ? name[..(Profiles.MaxNameLength - suffix.Length)] : name;
+            string stem = name.Length + suffix.Length > Profiles.MaxNameLength ? TextCut.Safe(name, Profiles.MaxNameLength - suffix.Length) : name;
             string candidate = stem + suffix;
             if (!taken.Contains(candidate) && Profiles.IsValidName(candidate))
             {

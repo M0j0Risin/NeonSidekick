@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using NeonSidekick.Files;
 using NeonSidekick.Sql;
 
 namespace NeonSidekick.Oracle;
@@ -406,7 +407,7 @@ public static class OracleText
         }
 
         string text = sb.ToString().TrimEnd('\n');
-        return text.Length <= maxChars ? text : text[..maxChars] + "\n[… cut at the text cap]";
+        return text.Length <= maxChars ? text : TextCut.Safe(text, maxChars) + "\n[… cut at the text cap]";
     }
 
     /// <summary>A generated <c>"COL" IS NOT NULL</c> check: what every NOT NULL column carries, shown already by the null column.</summary>
@@ -494,7 +495,7 @@ public static class OracleText
         }
 
         string text = sb.ToString().TrimEnd('\n');
-        return text.Length <= maxChars ? text : text[..maxChars] + "\n[… cut at the text cap]";
+        return text.Length <= maxChars ? text : TextCut.Safe(text, maxChars) + "\n[… cut at the text cap]";
     }
 
     /// <summary>The mark on an index <c>DBA_INDEX_USAGE</c> has no use of (it samples; a key's index is never marked). Pinned.</summary>
@@ -602,7 +603,7 @@ public static class OracleText
 
     private static string At(string[] row, int index) => row.Length > index ? row[index] : SqlText.Null;
 
-    private static string Clip(string text, int max) => text.Length <= max ? text : text[..max] + "…";
+    private static string Clip(string text, int max) => text.Length <= max ? text : TextCut.Safe(text, max) + "…";
 
     private static string Millis(TimeSpan elapsed) => Invariant((long)Math.Round(elapsed.TotalMilliseconds)) + " ms";
 

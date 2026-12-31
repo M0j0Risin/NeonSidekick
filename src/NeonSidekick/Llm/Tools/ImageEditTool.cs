@@ -440,6 +440,11 @@ public sealed class ImageEditTool : FileTool
         }
 
         string to = ToolArguments.ReadString(arguments, ToArgument).Trim();
+        if (FilesFor(to).MentionRefusal(to, ToArgument) is { } mentioned)
+        {
+            return mentioned;
+        }
+
         // Esc returns the turn (2026-10-22, review I7: the run was awaited bare, so Esc waited out every max_kb try).
         return await Task.Run(() => Edit(path, to, overwrite, view, request, reencodes, effective, cancellationToken), cancellationToken).WaitAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -491,6 +496,11 @@ public sealed class ImageEditTool : FileTool
         }
 
         bool named = to.Length > 0 && !toIsFolder;
+        if (named && FilesFor(target).MentionRefusal(target, ToArgument) is { } mentioned)
+        {
+            return mentioned;   // with the extension it was given
+        }
+
         if (!overwrite && !replace && ImageOutput.SamePath(target, read.Relative))
         {
             return ImageText.OverwriteSource;
@@ -567,6 +577,11 @@ public sealed class ImageEditTool : FileTool
         string target = inPlace
             ? relative
             : ImageOutput.LosslessOutputFor(to, toIsFolder, relative, MetadataStripper.ExtensionFor(container, relative), OutputFolderFor(effective.ImageEditOutputFolder, Images?.Root));
+        if (to.Length > 0 && !toIsFolder && FilesFor(target).MentionRefusal(target, ToArgument) is { } mentioned)
+        {
+            return mentioned;
+        }
+
         if (!overwrite && !inPlace && ImageOutput.SamePath(target, relative))
         {
             return ImageText.OverwriteSource;

@@ -11,7 +11,7 @@ namespace NeonSidekick.App;
 /// <summary>
 /// The lower rule's jobs group (2026-11-23, the user's ask, #17 and #18): left to right the update's marker, the loop under way (🔁 a Ralph
 /// loop, 🔎 a code audit, ⟳ a <c>/loop</c>), an embedded model's download, the MCP, voice and speech setups, the ComfyUI pictures still
-/// rendering, the reflection, the botchat's idle extra servers, the camera held open, and the running processes' count — each drawn whole,
+/// rendering, the reflection, the botchat's idle extra servers, the camera held open, the embedded model's last minute (2026-12-30), and the running processes' count — each drawn whole,
 /// each with its own double-click (<see cref="LowerRuleClick"/>). The loop, the download and the pictures were the status bar's until then;
 /// the setups, the reflection, the extras and the camera until 2026-11-25 (the user's ask: unchecking Status hid them, the camera too).
 /// </summary>
@@ -212,6 +212,11 @@ internal sealed partial class ChatScreen
             items.Add(new(LowerRuleKind.Camera, CameraText.Glyph));
         }
 
+        if (IdleRuleText(_session.IdleLeft) is { Length: > 0 } asleepSoon)
+        {
+            items.Add(new(LowerRuleKind.IdleUnload, asleepSoon));   // the embedded model's last minute (2026-12-30)
+        }
+
         if (PinnedRuleText() is { Length: > 0 } pinned)
         {
             items.Add(new(LowerRuleKind.Pinned, pinned));   // the pinned favorites set (2026-11-29, G20)
@@ -229,6 +234,13 @@ internal sealed partial class ChatScreen
 
         return items;
     }
+
+    /// <summary>
+    /// <c>💤 00:57</c> in the last minute before the embedded model's idle unload (2026-12-30, the user's ask: a warning, and a way to keep it), else null: from
+    /// 59 whole seconds left to 1. Pure, pinned.
+    /// </summary>
+    internal static string? IdleRuleText(TimeSpan? left) =>
+        left is { } time && Math.Round(time.TotalSeconds) is >= 1 and <= 59 ? UnloadedGlyph + " " + TimerText.Countdown(time) : null;
 
     /// <summary>
     /// <c>🌱 313</c> while every request carries a fixed seed (2026-12-30, the user's idea: a reply that repeats says why at a glance), else null. By the
@@ -299,7 +311,8 @@ internal sealed partial class ChatScreen
     /// The extras' 🧟 is <c>/botchat --kill</c>: the word at idle; on the watcher (<paramref name="watched"/>) the line held for the idle line
     /// here, as Ctrl+Alt+K's is, since a clicked word has no row behind it and a deferred one would be declined. The 📌 is <c>/favorites
     /// unpin</c> (2026-11-30, the user's ask; it opened the pane until then, G20): the line at idle; on the watcher a flag the idle loop's top
-    /// takes (<see cref="HoldUnpin"/>), never a held line, since a click isn't the user speaking to a run.
+    /// takes (<see cref="HoldUnpin"/>), never a held line, since a click isn't the user speaking to a run. The 💤 (2026-12-30) keeps the model loaded: its
+    /// full minutes start again, with no notice, as the clock goes from the rule.
     /// </summary>
     private string? LowerRuleClick(LowerRuleKind kind, bool watched = false)
     {
@@ -341,6 +354,9 @@ internal sealed partial class ChatScreen
                 // write the transcript beside its one writer, and a posted act would wait for the next message's turn.
                 _learnNotices.Enqueue(CameraText.Off(CameraOff()));
                 SignalAlert();
+                return null;
+            case LowerRuleKind.IdleUnload:
+                _session.IdleFromNow();   // 2026-12-30: safe from any thread
                 return null;
             case LowerRuleKind.Extras when watched:
                 HoldExtrasKill();

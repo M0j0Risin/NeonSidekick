@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
 using NeonSidekick.App;
+using NeonSidekick.Diagnostics;
 using NeonSidekick.Llm;
 using NeonSidekick.Llm.Anthropic;
 using NeonSidekick.Settings;
@@ -148,10 +149,38 @@ public sealed class LlmSamplingTests : IDisposable
         sampling.ApplyTo(options);
         Assert.Equal(42, options.Seed);
 
-        Assert.False(LlmSampling.TryParseEntry("""{"seed":4294967295}""", out _, out string range));
+        Assert.False(LlmSampling.TryParseEntry("""{"seed":"soon"}""", out _, out string range));
         Assert.Equal("seed must be a whole number from 0 to 4294967294", range);
         var env = new EnvironmentOverrides(name => name == EnvironmentOverrides.LlmSamplingVariable ? """{"seed":9}""" : null);
         Assert.Equal(9, LlmSampling.Resolve(env.ApplyTo(data), "m", local: true, SamplingMode.Thinking).Seed);
+    }
+
+    /// <summary>
+    /// A seed no field takes, "a new one each time" to llama.cpp (2026-12-30, the last-15 review's #3), is left out of <c>NEONSIDEKICK_LLM_SAMPLING</c> with a
+    /// warning; the whole variable was thrown away for it.
+    /// </summary>
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("4294967295")]
+    [InlineData("1.5")]
+    [InlineData("1e999")]
+    public void ASeedOutOfRange_IsLeftOut_AndTheRestKept(string seed)
+    {
+        var warned = new List<string>();
+        void Heard(DiagnosticEvent entry) => warned.Add(entry.Message);
+        DiagnosticLog.Emitted += Heard;
+        try
+        {
+            Assert.True(LlmSampling.TryParseEntry("{\"temperature\":0.2,\"seed\":" + seed + ",\"when_thinking\":{\"top_k\":5,\"seed\":" + seed + "}}", out var entry, out string problem), problem);
+            Assert.Equal((0.2, (long?)null, 5, (long?)null), (entry.Temperature, entry.Seed, entry.Thinking!.TopK, entry.Thinking.Seed));
+            Assert.Null(entry.Extra);
+        }
+        finally
+        {
+            DiagnosticLog.Emitted -= Heard;
+        }
+
+        Assert.Equal(2, warned.Count(m => m.Contains("seed " + seed, StringComparison.Ordinal)));
     }
 
     [Fact]

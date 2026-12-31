@@ -104,7 +104,8 @@ internal sealed partial class ChatScreen
     /// and after a bare <c>/server</c> with nothing offered; the self-hosted row opens <c>Saved servers</c> (2026-12-11), and the embedded row lets
     /// the catalog put a model to use with <c>Embedded servers enabled</c> off, switching it on then (<see cref="EmbeddedRowAsync"/>). A profile
     /// switched during a row's visit ends the page: that switch connected the new profile and offered its own (one check for every row,
-    /// <see cref="VisitAsync"/>, 2026-10-22, a review: each row had its own copy).
+    /// <see cref="VisitAsync"/>, 2026-10-22, a review: each row had its own copy). A model put to sleep while it loads from here (Ctrl+Alt+Z, 2026-12-30)
+    /// ends it as a connected one does: the next message loads it.
     /// </remarks>
     private async Task ConnectPageAsync(CancellationToken cancellationToken)
     {
@@ -114,7 +115,7 @@ internal sealed partial class ChatScreen
         }
 
         string profile = _settings.ProfileName;
-        while (_session.Endpoint is null)
+        while (_session.Endpoint is null && !_session.ShownUnloaded)
         {
             var rows = ConnectRows(EmbeddedAvailable, DockerEndpoint.Here);
             int width = rows.Max(r => r.Label.Length) + 2;

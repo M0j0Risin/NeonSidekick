@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.Bench;
 
@@ -118,7 +119,6 @@ public static partial class BenchText
     /// <summary>The argument list's note on <c>all</c>.</summary>
     public static string AllNote => string.Create(CultureInfo.InvariantCulture, $"every test ({BenchCatalog.All.Count}), the context saturation last");
 
-    /// <summary>The error for a word that names no test, group or verb.</summary>
     /// <summary>
     /// <c>/bench history</c>, gone with the 2026-11-27 rework (2026-11-28, the a9235f1e review's #36/#84): a pointer, not "no test named". The
     /// same on the screen, headless and the Web UI (which runs the screen's handler).
@@ -128,6 +128,7 @@ public static partial class BenchText
     /// <summary>Whether <paramref name="args"/> is the old <c>history</c> word alone, in any case.</summary>
     public static bool IsHistoryWord(string args) => string.Equals(args.Trim(), "history", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The error for a word that names no test, group or verb.</summary>
     public static string UnknownTest(string word) => "No test named '" + word + "'. " + Usage;
 
     /// <summary>
@@ -182,7 +183,7 @@ public static partial class BenchText
         }
 
         string flat = string.Join(' ', result.Answer.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-        return "  answered: " + (flat.Length <= 160 ? flat : flat[..160] + "…");
+        return "  answered: " + (flat.Length <= 160 ? flat : TextCut.Safe(flat, 160) + "…");
     }
 
     /// <summary>
@@ -650,6 +651,9 @@ public static partial class BenchText
 
     /// <summary>The saved runs couldn't be read (2026-12-30, the review's #12): said instead of "none saved", which a locked file read as.</summary>
     public static string RunsUnread(string? reason) => "Couldn't read the saved bench runs: " + (string.IsNullOrWhiteSpace(reason) ? "see the log" : reason.TrimEnd('.')) + ".";
+
+    /// <summary>Why a saved-runs file that won't parse can't be read (2026-12-30, the last-15 review's #5), and what a run does with it.</summary>
+    public static string RunsDamaged(string detail) => BenchHistory.FileName + " is damaged (" + detail.TrimEnd('.') + "). Repair or delete it; or the next saved /bench run moves it aside to " + BenchHistory.FileName + BenchHistory.BadSuffix;
 
     /// <summary>A delete from the Bench tab while <c>/bench</c> runs (it appends to the same file). Pinned.</summary>
     public const string NotWhileRunning = "Not while a bench run is going.";

@@ -316,6 +316,13 @@ public sealed class SqliteExecuteTests : IDisposable
         Assert.Equal("shop", access.Resolve("shop", create: true, out _, out creating)!.Name);
         Assert.False(creating);
 
+        // A mention of one that is there (2026-12-30, the last-15 review's #19): a new, empty @data/new.sqlite was made beside it.
+        File.WriteAllText(Path.Combine(_work, "data", "there.db"), "");
+        Assert.Null(access.Resolve("@data/there.db", create: true, out var mentioned, out creating));
+        Assert.Equal((FileText.MentionedForWrite("@data/there.db", "data/there.db", null, "database"), false), (SqliteText.Error(mentioned!), creating));
+        Assert.Null(access.Resolve("@data/fresh.db", create: true, out mentioned, out creating));
+        Assert.Equal((FileText.MentionedFolderForWrite("@data", "data", "data/fresh.db", "database"), false), (SqliteText.Error(mentioned!), creating));
+
         Assert.Null(access.Resolve(null, create: true, out var blank, out _));
         Assert.Equal(SqliteText.CreateNeedsPath, SqliteText.Error(blank!));
         Assert.Null(access.Resolve("notes.txt", create: true, out var extension, out _));

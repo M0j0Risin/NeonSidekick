@@ -20,6 +20,89 @@ namespace NeonSidekick.Tests;
 /// </summary>
 public class ConsistencyPassTests
 {
+    /// <summary>
+    /// One <c>summary</c> a member (2026-12-30, the last-15 review's #6 and #25: 65 members carried a second one, left behind when a new member was put
+    /// between a comment and its own).
+    /// </summary>
+    [Fact]
+    public void NoMember_HasTwoSummaries()
+    {
+        string root = Path.Combine(SearXNGBoundaryTests.RepoRoot(), "src", "NeonSidekick");
+        var doubled = new List<string>();
+        foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (relative.StartsWith("bin/", StringComparison.Ordinal) || relative.StartsWith("obj/", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            int number = 0, summaries = 0;
+            foreach (string line in File.ReadLines(file))
+            {
+                number++;
+                string text = line.TrimStart();
+                summaries = !text.StartsWith("///", StringComparison.Ordinal) ? 0 : summaries + (text.Contains("<summary>", StringComparison.Ordinal) ? 1 : 0);
+                if (summaries > 1 && text.Contains("<summary>", StringComparison.Ordinal))
+                {
+                    doubled.Add(relative + ":" + number.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                }
+            }
+        }
+
+        Assert.Empty(doubled);
+    }
+
+    /// <summary>
+    /// No raw cut of free text by length (2026-12-30, the last-15 review's #12 and #27): <c>text[..80]</c> splits an emoji at the edge, and the half left can't
+    /// be sent, saved or drawn. <see cref="NeonSidekick.Files.TextCut"/> cuts text; a hash, an id, bytes, or a name made ASCII is cut as it is, listed here.
+    /// </summary>
+    [Fact]
+    public void NoTextIsCutRaw()
+    {
+        string[] fine =
+        [
+            "App/SidekickApp.HeadlessStart.cs|piped.Head[..headKeep]", "App/SidekickApp.HeadlessStart.cs|tail[^tailKeep..]", "Docker/DockerLogFollow.cs|text[..keep]",
+            "Llm/Tools/UntrustedText.cs|body[..room]", "Printing/PrintLayout.cs|text[..keep]",   // step back themselves
+            "App/SkillsMenu.cs|name[..SkillFrontmatter.MaxNameLength]", "Comfy/ComfyWorkflowFile.cs|name[..64]", "HomeAssistant/HaCamera.cs|kept[..40]", "HuggingFace/HfRepo.cs|Id[..Math.Max(0, Id.IndexOf('/', StringComparison.Ordinal))]",
+            "HuggingFace/HfSearch.cs|id[..Math.Max(0, slash)]", "Llm/Anthropic/AnthropicRequest.cs|clean[..(MaxToolName - 9)]", "Mcp/McpToolName.cs|name[..MaxLength]", "Mcp/McpToolName.cs|name[..keep]",
+            "Monitors/NvidiaDisplays.cs|target[..16]", "Plans/PlanSlug.cs|slug[..MaxLength]", "Shopping/ShoppingList.cs|slug[..60]",   // ASCII names
+            "Docker/DockerInspect.cs|name[..12]", "Docker/DockerModels.cs|Id[..12]", "Docker/DockerModels.cs|hash[..12]", "EmbeddedLlm/EmbeddedFitMemory.cs|Sha256[..16]", "EmbeddedLlm/EmbeddedModelCatalog.cs|Sha256[..16]",
+            "Skills/ProjectSkillTrust.cs|fingerprint[..Math.Min(16, fingerprint.Length)]",   // hashes
+            "Docker/DockerLogFollow.cs|text[..19]", "Tasks/TaskWords.cs|from[..10]", "Tasks/TaskWords.cs|text[..16]",   // dates
+            "Files/MarkOfTheWeb.cs|value[..Math.Min(value.Length, MaxVerdictBytes)]", "Gguf/GgufReader.cs|span[..width]", "Images/MetadataStripper.cs|payload[..12]",
+            "Monitors/NvidiaDdc.cs|ids[..(int)Math.Min(count, (uint)ids.Length)]", "Speech/VoicePipeline.cs|seed[..maxBytes]", "Sql/MacKeychain.cs|key[..32]", "Sql/SqlAccess.cs|buffer[..SqlText.MaxBinaryBytes]",   // bytes and lists
+        ];
+        string root = Path.Combine(SearXNGBoundaryTests.RepoRoot(), "src", "NeonSidekick");
+        var cut = new Regex(@"(?:Hex\w*|""N"")\)*\)\[\.\.\d+\]|(?<made>[\w.]*[\w)""])\[(?:\.\.(?!\^)(?<by>[^\[\]]*)|\^(?<by>[^\[\]]*)\.\.)\]", RegexOptions.CultureInvariant);
+        var length = new Regex(@"(?i:max|chars|limit|room|keep|width|\bcount\b)|\b\d{2,}\b", RegexOptions.CultureInvariant);
+        var raw = new List<string>();
+        foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (relative.StartsWith("bin/", StringComparison.Ordinal) || relative.StartsWith("obj/", StringComparison.Ordinal) || relative.StartsWith("SearXNG/", StringComparison.Ordinal) || relative == "Files/TextCut.cs")
+            {
+                continue;
+            }
+
+            int number = 0;
+            foreach (string line in File.ReadLines(file))
+            {
+                number++;
+                if (line.TrimStart().StartsWith("//", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                raw.AddRange(cut.Matches(line).Where(m => m.Groups["by"].Success && length.IsMatch(m.Groups["by"].Value) && !line.Contains("HashData(", StringComparison.Ordinal))
+                    .Where(m => !fine.Any(f => f.StartsWith(relative + "|", StringComparison.Ordinal) && m.Value.EndsWith(f[(relative.Length + 1)..], StringComparison.Ordinal)))
+                    .Select(m => $"{relative}:{number}: {m.Value}"));
+            }
+        }
+
+        Assert.Empty(raw);
+    }
+
     /// <summary>The removal questions and the empty pane's hint, pinned.</summary>
     [Fact]
     public void TheRemovalQuestions_AndTheEmptyHint_ArePinned()

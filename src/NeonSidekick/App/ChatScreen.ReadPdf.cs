@@ -12,13 +12,6 @@ internal sealed partial class ChatScreen
     public const int ReadAloudPages = 40;
 
     /// <summary>
-    /// A PDF's text for <c>/read</c>: its first <see cref="ReadAloudPages"/> pages through <c>read_pdf</c>'s reader and cache
-    /// (<see cref="PdfReading"/>; a looped <c>/read</c> of one reads it once, then speaks from the cache), joined back into sentences
-    /// (<see cref="PdfReflow"/>) and cut at <see cref="WorkingDirectory.MaxReadChars"/> as a text file is. The read runs under a spinner and
-    /// the watch (<see cref="WaitUnderWatchAsync"/>): ESC stops it, and it is a <see cref="KillScopeKind.Work"/> scope, so the Web UI's Stop
-    /// does too (gap 100). The text, whether it was cut, or the error to print (null with no text: stopped, the notice printed).
-    /// </summary>
-    /// <summary>
     /// The display path of the PDF <paramref name="path"/> names in the working directory (its extension and the tolerant header within the
     /// first KB, <see cref="PdfFile.IsPdfFile"/>: only that much read), or null for anything else: <c>/read</c>'s test before any text read
     /// (2026-10-20, review). The name found is judged, not the one typed (2026-12-30, the review's #14: a mention's last quote hid the ending).
@@ -30,6 +23,13 @@ internal sealed partial class ChatScreen
     private bool FileAt(string path) =>
         _files.Resolve(path, forWrite: false, out string full) == FileOutcome.Ok && File.Exists(full);
 
+    /// <summary>
+    /// A PDF's text for <c>/read</c>: its first <see cref="ReadAloudPages"/> pages through <c>read_pdf</c>'s reader and cache
+    /// (<see cref="PdfReading"/>; a looped <c>/read</c> of one reads it once, then speaks from the cache), joined back into sentences
+    /// (<see cref="PdfReflow"/>) and cut at <see cref="WorkingDirectory.MaxReadChars"/> as a text file is. The read runs under a spinner and
+    /// the watch (<see cref="WaitUnderWatchAsync"/>): ESC stops it, and it is a <see cref="KillScopeKind.Work"/> scope, so the Web UI's Stop
+    /// does too (gap 100). The text, whether it was cut, or the error to print (null with no text: stopped, the notice printed).
+    /// </summary>
     private async Task<(string? Text, bool Cut, string? Error)> PdfAloudAsync(string path, CancellationToken cancellationToken)
     {
         if (PdfReading.Locate(_files, path, out var key, out string display) is { } refused)
@@ -62,6 +62,6 @@ internal sealed partial class ChatScreen
 
         string prose = PdfReflow.Reflow(texts);
         bool cut = texts.Count < pages.PageCount || prose.Length > WorkingDirectory.MaxReadChars;
-        return (prose.Length > WorkingDirectory.MaxReadChars ? prose[..WorkingDirectory.MaxReadChars] : prose, cut, null);
+        return (prose.Length > WorkingDirectory.MaxReadChars ? TextCut.Safe(prose, WorkingDirectory.MaxReadChars) : prose, cut, null);
     }
 }

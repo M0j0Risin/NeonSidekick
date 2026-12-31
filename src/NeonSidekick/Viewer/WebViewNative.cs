@@ -20,7 +20,7 @@ namespace NeonSidekick.Viewer;
 /// 23 NotifyParentWindowPositionChanged, 24 Close, 25 get_CoreWebView2; ICoreWebView2 3 get_Settings, 5 Navigate,
 /// 7 add_NavigationStarting, 29 ExecuteScript, 32 PostWebMessageAsJson, 34 add_WebMessageReceived, 44 add_NewWindowRequested,
 /// 52 add_ContainsFullScreenElementChanged, 54 get_ContainsFullScreenElement; the accelerator key's arguments 3
-/// get_KeyEventKind, 4 get_VirtualKey, 8 put_Handled; ICoreWebView2_3 71
+/// get_KeyEventKind, 4 get_VirtualKey, 5 get_KeyEventLParam, 8 put_Handled; ICoreWebView2_3 71
 /// SetVirtualHostNameToFolderMapping; ICoreWebView2Environment5 12 add_BrowserProcessExited; ICoreWebView2Settings 8 put_AreDefaultScriptDialogsEnabled, 10 put_IsStatusBarEnabled,
 /// 12 put_AreDevToolsEnabled, 14 put_AreDefaultContextMenusEnabled, 16 put_AreHostObjectsAllowed, 18 put_IsZoomControlEnabled;
 /// the navigation-starting arguments 3 get_Uri, 8 put_Cancel; the web message's 5 TryGetWebMessageAsString; the new window's
@@ -119,6 +119,7 @@ internal static unsafe partial class WebViewNative
     private const int GetContainsFullScreenElementSlot = 54;
     private const int KeyGetKeyEventKindSlot = 3;
     private const int KeyGetVirtualKeySlot = 4;
+    private const int KeyGetLParamSlot = 5;
     private const int KeyPutHandledSlot = 8;
 
     /// <summary><c>COREWEBVIEW2_KEY_EVENT_KIND</c>: a key going down, plain (0) or with Alt, a system key (2).</summary>
@@ -512,6 +513,13 @@ internal static unsafe partial class WebViewNative
         }
 
         return ((delegate* unmanaged<nint, uint*, int>)Slot(args, KeyGetVirtualKeySlot))(args, &key) >= 0 ? (int)key : null;
+    }
+
+    /// <summary>Whether the key going down is a held key's repeat (2026-12-30): the bit of its window message's lParam (<see cref="ViewerState.IsAutoRepeat"/>).</summary>
+    internal static unsafe bool KeyRepeats(nint args)
+    {
+        int lParam = 0;
+        return ((delegate* unmanaged<nint, int*, int>)Slot(args, KeyGetLParamSlot))(args, &lParam) >= 0 && ViewerState.IsAutoRepeat(lParam);
     }
 
     internal static int HandleKey(nint args) =>

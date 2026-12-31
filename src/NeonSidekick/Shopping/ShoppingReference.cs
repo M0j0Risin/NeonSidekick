@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Files;
 using NeonSidekick.Web;
 
 namespace NeonSidekick.Shopping;
@@ -155,7 +156,7 @@ public sealed class ShoppingReference(ShoppingList list, IHeadlessBrowser? brows
             if (TextExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
             {
                 string text = await File.ReadAllTextAsync(full, cancellationToken).ConfigureAwait(false);
-                text = text.Length > MaxTextChars ? text[..MaxTextChars] : text;
+                text = text.Length > MaxTextChars ? TextCut.Safe(text, MaxTextChars) : text;
                 return store.SaveRefDoc(shop.Id, file, size, modified, 1, "", [(1, BrowserPdfReader.TidyText(text.Replace("\r", "", StringComparison.Ordinal)), null)]) ? null : ShoppingText.WriteFailed;
             }
 

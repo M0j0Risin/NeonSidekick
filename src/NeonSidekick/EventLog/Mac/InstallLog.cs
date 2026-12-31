@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.EventLog;
 
@@ -277,7 +278,7 @@ public static partial class InstallLog
 
     private static string Decode(ReadOnlySpan<byte> bytes) => Encoding.UTF8.GetString(bytes).TrimEnd('\r');
 
-    private static string Cap(string text) => text.Length <= MacLogLimits.MessageChars ? text : text[..MacLogLimits.MessageChars];
+    private static string Cap(string text) => text.Length <= MacLogLimits.MessageChars ? text : TextCut.Safe(text, MacLogLimits.MessageChars);
 
     [GeneratedRegex(@"^(?<moment>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})(?<h>[+-]\d{2}):?(?<m>\d{2})? (?<host>\S+)(?: (?<rest>.*))?$", RegexOptions.CultureInvariant)]
     private static partial Regex HeadLine();

@@ -101,7 +101,7 @@ public partial class ChatScreenTests
             if (kill && !killed && embedded.Running is not null)
             {
                 killed = true;
-                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.X), Keys.CtrlAlt(ConsoleKey.X));
+                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Z), Keys.CtrlAlt(ConsoleKey.Z));
                 while (!token.IsCancellationRequested)
                 {
                     await Task.Delay(5, CancellationToken.None);
@@ -356,7 +356,7 @@ public partial class ChatScreenTests
         {
             if (++asked == 3)
             {
-                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.X), Keys.CtrlAlt(ConsoleKey.X));
+                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Z), Keys.CtrlAlt(ConsoleKey.Z));
                 while (!token.IsCancellationRequested)
                 {
                     await Task.Delay(5, CancellationToken.None);
@@ -370,6 +370,41 @@ public partial class ChatScreenTests
         Assert.Contains("Embedded model unloaded", output);
         Assert.Null(_session.Assistant);
         Assert.Null(_session.Endpoint);
+    }
+
+    /// <summary>
+    /// One press during a batch on the embedded models (2026-12-30): the batch stops, no model is loaded again, and the one asleep is the profile's own,
+    /// whichever was under test.
+    /// </summary>
+    [WindowsFact]
+    public async Task BenchMissing_ASleep_LoadsNothingAgain_AndTheProfilesOwnModelIsTheOneAsleep()
+    {
+        var embedded = UseBenchModels();
+        _settings.Update(d => { d.LlmUrl = EmbeddedEndpoint.BaseUrl.AbsoluteUri; d.LlmModel = "gemma-4-e2b"; });
+        bool pressed = false;
+        int starts = 0;
+        _endless.Before = async (_, token) =>
+        {
+            if (!pressed && embedded.Running?.ModelId == "gemma-4-e4b-qat")
+            {
+                pressed = true;
+                starts = embedded.Starts.Count;
+                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Z));
+                while (!token.IsCancellationRequested)
+                {
+                    await Task.Delay(5, CancellationToken.None);
+                }
+            }
+        };
+        StepsWhenIdle(input => { PushLine(input, "/bench missing"); input.Push(Keys.Enter); }, Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.True(pressed);
+        Assert.Equal(starts, embedded.Starts.Count);
+        Assert.Contains(AsleepE2b, output);
+        Assert.Equal("gemma-4-e2b", _session.IdleUnloaded?.Model.Id);
+        Assert.True(_session.ShownUnloaded);
     }
 
     [WindowsFact]

@@ -1,3 +1,4 @@
+using NeonSidekick.Files;
 using Spectre.Console;
 using Spectre.Console.Rendering;
 
@@ -1178,7 +1179,7 @@ public sealed class MenuPane : INoticeSink
                 string cut = ghost;
                 while (cut.Length > 0 && TextCells.Width(cut) > room)
                 {
-                    cut = cut[..^1];
+                    cut = TextCut.Safe(cut, cut.Length - 1);
                 }
 
                 return cut.Length == 0 ? null : (i, cut);

@@ -1,5 +1,6 @@
 using System.Formats.Asn1;
 using System.Text;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.ActiveDirectory.Ldap;
 
@@ -320,5 +321,5 @@ public static class LdapFilterCodec
     }
 
     private static DirectoryException Malformed(string filter, string why) =>
-        new(LdapResultCodes.FilterError, "the filter could not be encoded (" + why + "): " + (filter.Length > 200 ? filter[..200] + "…" : filter));
+        new(LdapResultCodes.FilterError, "the filter could not be encoded (" + why + "): " + (filter.Length > 200 ? TextCut.Safe(filter, 200) + "…" : filter));
 }

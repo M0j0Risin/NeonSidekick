@@ -82,11 +82,11 @@ public sealed class SqlConnectionConfig : ISignInConfig
     /// <summary>Seconds a connect may take, 1 to <see cref="MaxConnectTimeoutSeconds"/>; <see cref="DefaultConnectTimeoutSeconds"/> when absent.</summary>
     public int? ConnectTimeoutSeconds { get; set; }
 
-    /// <summary>What the database holds, in the user's words; the model reads it to pick a connection.</summary>
     /// <summary><c>read</c> (the default) or <c>readwrite</c>: whether <c>sql_execute</c> may change this connection's databases while
     /// <c>SQL mode</c> is <c>read-write</c> too (2026-10-05, the user's two-key call, <c>unc.json</c>'s shape; <see cref="Sql.ConnectionAccess"/>).</summary>
     public string? Access { get; set; }
 
+    /// <summary>What the database holds, in the user's words; the model reads it to pick a connection.</summary>
     public string? Description { get; set; }
 
 

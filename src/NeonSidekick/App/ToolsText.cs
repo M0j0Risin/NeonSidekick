@@ -643,8 +643,9 @@ public static class ToolsText
     public const string NoScreenReason = "there is no screen capture support";
     public const string NoPaneReason = "no pane";
 
-    /// <summary>The Monitors group's reason while there is no monitor system (2026-10-23): a Mac, another OS, a test without one. Pinned.</summary>
-    public const string NoMonitorReason = "monitor control needs Windows";
+    /// <summary>The Monitors group's reason while there is no monitor system (2026-10-23): a Mac, another OS, a test without one. "monitor control needs Windows" until
+    /// 2026-12-30 (the last-15 review's #20: no message tells a Mac that). Pinned.</summary>
+    public const string NoMonitorReason = "there is no monitor control here";
     public const string BlindReason = "the model reads no pictures";
     public const string NoVaultReason = "no Obsidian vault is set";
 

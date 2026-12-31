@@ -48,10 +48,24 @@ public sealed class TerminalHandoffTests
     [InlineData(0x14, true, false, WindowKey.None)]     // Caps Lock
     [InlineData(0x5A, true, false, WindowKey.None)]     // Ctrl+Z: the line's undo, unseen from a window (2026-11-29)
     [InlineData(0x59, true, false, WindowKey.None)]     // Ctrl+Y: its redo
-    [InlineData(0x5A, true, true, WindowKey.Pass)]      // Ctrl+Alt+Z: /splash
+    [InlineData(0x5A, true, true, WindowKey.Pass)]      // Ctrl+Alt+Z: the kill switch
     [InlineData(0x48, true, true, WindowKey.Pass)]      // Ctrl+Alt+H: /theme
     public void Decide_TabFocuses_ChordsPass_TheRestStay(int key, bool control, bool alt, WindowKey expected) =>
         Assert.Equal(expected, TerminalHandoff.Decide(key, control, alt));
+
+    /// <summary>The kill switch's chord held in a window is one press (2026-12-30: a second one unloads the model for good); any other chord's repeats still pass.</summary>
+    [Fact]
+    public void PassKey_DropsAHeldKillSwitchsRepeats_Alone()
+    {
+        var passed = new List<ConsoleKeyInfo>();
+        var sleep = TerminalHandoff.ToKey((int)ConsoleKey.Z, control: true, alt: true, shift: false);
+        var splash = TerminalHandoff.ToKey((int)ConsoleKey.X, control: true, alt: true, shift: false);
+        TerminalHandoff.PassKey(passed.Add, sleep, autoRepeat: false);
+        TerminalHandoff.PassKey(passed.Add, sleep, autoRepeat: true);
+        TerminalHandoff.PassKey(passed.Add, splash, autoRepeat: true);
+        TerminalHandoff.PassKey(passed.Add, sleep, autoRepeat: false);
+        Assert.Equal([sleep, splash, sleep], passed);
+    }
 
     [Fact]
     public void ToKey_IsTheConsolesShape_SoTheChatReadsItAsTyped()
@@ -59,7 +73,7 @@ public sealed class TerminalHandoffTests
         Assert.Equal("/log", Keys.ShortcutLine(TerminalHandoff.ToKey((int)ConsoleKey.G, control: true, alt: false, shift: false)));
         Assert.Equal("/comfy view", Keys.ShortcutLine(TerminalHandoff.ToKey((int)ConsoleKey.U, control: true, alt: true, shift: false)));
         Assert.Equal("/model", Keys.ShortcutLine(TerminalHandoff.ToKey((int)ConsoleKey.M, control: true, alt: false, shift: false)));
-        Assert.True(Keys.IsKillSwitch(TerminalHandoff.ToKey((int)ConsoleKey.X, control: true, alt: true, shift: false)));
+        Assert.True(Keys.IsKillSwitch(TerminalHandoff.ToKey((int)ConsoleKey.Z, control: true, alt: true, shift: false)));
         Assert.True(Keys.IsInterrupt(TerminalHandoff.ToKey((int)ConsoleKey.C, control: true, alt: false, shift: false)));
 
         var key = TerminalHandoff.ToKey((int)ConsoleKey.T, control: true, alt: true, shift: true);

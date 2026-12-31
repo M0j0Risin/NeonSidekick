@@ -867,8 +867,32 @@ public sealed class BenchTests : IDisposable
         File.WriteAllText(history.FilePath, "{ not json");
         byte[] before = File.ReadAllBytes(history.FilePath);
 
-        Assert.Equal(0, history.RemoveAll(out _));
+        // Null and why since 2026-12-30 (the last-15 review's #5); 0 before, which said there was nothing to delete.
+        Assert.Null(history.RemoveAll(out string? error));
+        Assert.StartsWith("tests.json is damaged (", error, StringComparison.Ordinal);
+        Assert.False(history.TryRuns(out _, out string? unread));
+        Assert.Equal(error, unread);
+        Assert.Empty(history.Runs());
+        history.NoteContainer("qwen", "id-1", null);
         Assert.Equal(before, File.ReadAllBytes(history.FilePath));
+    }
+
+    /// <summary>A save over a damaged file moves it aside first, over an earlier one; nothing waits for it to mend.</summary>
+    [Fact]
+    public void History_ADamagedFile_IsMovedAside_ByASave()
+    {
+        int waits = 0;
+        var history = new BenchHistory(_dir, () => waits++);
+        Directory.CreateDirectory(Path.GetDirectoryName(history.FilePath)!);
+        File.WriteAllText(history.FilePath, "{ not json");
+        File.WriteAllText(history.FilePath + ".bad", "an older one");
+
+        Assert.True(history.Append(At("qwen", "low", DateTimeOffset.UnixEpoch)));
+
+        Assert.Equal("{ not json", File.ReadAllText(history.FilePath + ".bad"));
+        Assert.True(history.TryRuns(out var runs, out _));
+        Assert.Single(runs);
+        Assert.Equal(0, waits);
     }
 
     /// <summary>A write that fails leaves the file and answers null with the reason.</summary>

@@ -73,7 +73,8 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// A speaker on <paramref name="page"/>: a fresh <see cref="WebAudioPlayback"/> (its own turn id) the session owns, kept in the page's
-    /// entry until it completes. Held from the start while the page listens. Null when Kokoro isn't loaded.
+    /// entry until it completes. Held from the start while the page still records (2026-12-30, the last-15 review's #13: a spoken message's own reply began
+    /// while its listen, all heard, waited for the words, and stayed held, silent). Null when Kokoro isn't loaded.
     /// </summary>
     private SpeechOutput? BeginPageSpeaker(string page, BotParticipant? bot, CancellationToken cancellationToken)
     {
@@ -90,7 +91,7 @@ internal sealed partial class ChatScreen
             var entry = EntryOf(page);
             entry.Speaker = speaker;
             entry.Playback = playback;
-            if (entry.Listen is not null)
+            if (entry.Listen is { Waiting: false })
             {
                 playback.Hold(true);
             }

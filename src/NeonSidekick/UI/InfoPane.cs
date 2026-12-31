@@ -1,3 +1,4 @@
+using NeonSidekick.Files;
 using Spectre.Console;
 using Spectre.Console.Rendering;
 
@@ -979,15 +980,15 @@ public sealed class InfoPane
     // erases a find never goes on to a stop's delete question or the delete-all button.
     private bool _findErased;
 
+    /// <summary>Told the pane's label as it opens (later on 2026-10-14, as <see cref="MenuPane.Opening"/>).</summary>
+    public Action<string>? Opening { get; set; }
+
     /// <summary>
     /// Shows the pane under <paramref name="label"/> on <paramref name="tabs"/>[<paramref name="initial"/>]
     /// and reads keys until ESC, the token, or the end of input; on every path the pane is closed, or the one it opened over
     /// handed back as it was (2026-10-14, <see cref="ScreenPane.RestoreOverlay"/>); one of <paramref name="actions"/>, the pane's buttons,
     /// closes it too, named by <see cref="Pressed"/>.
     /// </summary>
-    /// <summary>Told the pane's label as it opens (later on 2026-10-14, as <see cref="MenuPane.Opening"/>).</summary>
-    public Action<string>? Opening { get; set; }
-
     /// <param name="initialStop">The initial tab's cursor stop (2026-11-27, a host reopening on the row it left); -1 for the tab's own start.</param>
     /// <param name="keepSubTabs">
     /// A host's reopen of the same pane (2026-11-29, the review of 48472034's #57: /usage after a jump): each group keeps the sub-tab it
@@ -1431,7 +1432,7 @@ public sealed class InfoPane
                     }
 
                     string grown = find.ToString();
-                    _find = grown.Length > FindMaxLength ? grown[..FindMaxLength] : grown;
+                    _find = grown.Length > FindMaxLength ? TextCut.Safe(grown, FindMaxLength) : grown;
                     _findMoved = true;
                     redraw = true;
                 }

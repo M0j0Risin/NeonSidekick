@@ -532,25 +532,6 @@ internal sealed partial class ChatScreen
     // each draw and tick (the home bar reconnects by itself when its URL or key change; the ha_ tools read them each turn).
 
     /// <summary>
-    /// What each mirrored profile.json section carries (<c>servers</c> joined the five on 2026-10-26, the review's R16: one list of names, one
-    /// copy loop): each <see cref="AppSettingsData"/> property by name (<c>nameof</c>, as
-    /// <see cref="Profiles.ResetKeptSettings"/> keys them: most have no settings row) and the copy of its stored value, lists and maps
-    /// copied deep and null staying null, as <see cref="AppSettings.Copy"/> does. <c>homeassistant</c> carries the <c>Home Assistant API
-    /// key</c> too, as stored (a home bar without it shows nothing; it stays in <c>keys</c>): a <c>dpapi:</c> value reads the same in any
-    /// profile of this Windows user, a Mac's <c>keychain:</c> one likewise (one app key, nothing per profile), <see cref="CopyKeys"/>'
-    /// reasoning. Not <c>WebUI › Home</c>, not the ha_ tools' Offered switches (the user's call). Each prefix
-    /// (<c>HomeAssistant</c>/<c>HomeBar</c>, <c>Toolbar</c>, <c>PerformanceBar</c>, <c>StatusBar</c> and <c>HintsBar</c>, <c>BarOrder</c>)
-    /// names exactly these properties, which a test holds, so a new one can't be missed. <c>servers</c> (2026-10-07, the user's list, and the
-    /// three groups they added: the Claude Code server, the embedded tuning, the Docker server timings) spans several prefixes in part, so its
-    /// test pins its names instead: <c>Embedded catalog</c> stores nothing per profile (the models are shared under the home, the one in use is
-    /// in <c>Model › Server</c> and <c>Model › Model ID</c>), and the keys are <c>keys</c>'. 2026-10-10 (the user's list): how the model answers — LLM
-    /// reasoning, its estimate, the sampling overrides (every model's, a deep copy) and the cards' switch (the Hugging Face switch until 2026-12-11) — and the Anthropic and OpenAI
-    /// APIs' own rows beyond their switches; later that day (the user's pick) <c>/claude</c>'s four rows. Each name is its settings row's too
-    /// (<c>SettingsField</c>), so the done line reads the pane's words. The order each joined in, pinned, as nothing reads it by position.
-    /// 2026-11-10 (the user's ask): <c>Model › One local model</c> and <c>Docker containers one at a time</c>, what a connect stops. 2026-11-16 (plan
-    /// lucid-roaming-lantern #44): <c>Embedded idle unload (min)</c>, with the embedded tuning.
-    /// </summary>
-    /// <summary>
     /// The <c>servers</c> section's copy of the saved LLM servers (2026-12-09, Item #6): the source's URLs and names in its order, none of its keys; a
     /// server the target already had keeps the target's key, and a target's server the source lacks stays when it holds a key, so copying servers
     /// never wipes a key typed there (keys move only with <c>keys</c>).
@@ -567,6 +548,25 @@ internal sealed partial class ChatScreen
         return from is null && copied.Count == 0 ? null : copied;
     }
 
+    /// <summary>
+    /// What each mirrored profile.json section carries (<c>servers</c> joined the five on 2026-10-26, the review's R16: one list of names, one
+    /// copy loop): each <see cref="AppSettingsData"/> property by name (<c>nameof</c>, as
+    /// <see cref="Profiles.ResetKeptSettings"/> keys them: most have no settings row) and the copy of its stored value, lists and maps
+    /// copied deep and null staying null, as <see cref="AppSettings.Copy"/> does. <c>homeassistant</c> carries the <c>Home Assistant API
+    /// key</c> too, as stored (a home bar without it shows nothing; it stays in <c>keys</c>): a <c>dpapi:</c> value reads the same in any
+    /// profile of this Windows user, a Mac's <c>keychain:</c> one likewise (one app key, nothing per profile), <see cref="CopyKeys"/>'
+    /// reasoning. Not <c>WebUI › Home</c>, not the ha_ tools' Offered switches (the user's call). Each prefix
+    /// (<c>HomeAssistant</c>/<c>HomeBar</c>, <c>Toolbar</c>, <c>PerformanceBar</c>, <c>StatusBar</c> and <c>HintsBar</c>, <c>BarOrder</c>)
+    /// names exactly these properties, which a test holds, so a new one can't be missed. <c>servers</c> (2026-10-07, the user's list, and the
+    /// three groups they added: the Claude Code server, the embedded tuning, the Docker server timings) spans several prefixes in part, so its
+    /// test pins its names instead: <c>Embedded catalog</c> stores nothing per profile (the models are shared under the home, the one in use is
+    /// in <c>Model › Server</c> and <c>Model › Model ID</c>), and the keys are <c>keys</c>'. 2026-10-10 (the user's list): how the model answers — LLM
+    /// reasoning, the sampling overrides (every model's, a deep copy) and the cards' switch (the Hugging Face switch until 2026-12-11) — and the Anthropic and OpenAI
+    /// APIs' own rows beyond their switches; later that day (the user's pick) <c>/claude</c>'s four rows. Each name is its settings row's too
+    /// (<c>SettingsField</c>), so the done line reads the pane's words. The order each joined in, pinned, as nothing reads it by position.
+    /// 2026-11-10 (the user's ask): <c>Model › One local model</c> and <c>Docker containers one at a time</c>, what a connect stops. 2026-11-16 (plan
+    /// lucid-roaming-lantern #44): <c>Embedded idle unload (min)</c>, with the embedded tuning.
+    /// </summary>
     public static readonly IReadOnlyDictionary<ProfileSection, IReadOnlyList<(string Name, Action<AppSettingsData, AppSettingsData> Copy)>> ProfileSettingGroups =
         new Dictionary<ProfileSection, IReadOnlyList<(string Name, Action<AppSettingsData, AppSettingsData> Copy)>>
         {

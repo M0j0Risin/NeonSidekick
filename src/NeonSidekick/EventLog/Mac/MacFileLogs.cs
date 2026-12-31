@@ -312,14 +312,27 @@ public static class MacFileLogs
 
             older = 0;
 
-            if (walk.Read >= scan.ScanLimit || scan.Time.GetElapsedTime(started) >= scan.Budget)
+            if (scan.Time.GetElapsedTime(started) >= scan.Budget)
+            {
+                stopped = true;
+                break;
+            }
+
+            if (query.Until is { } until && entry.Time > until)
+            {
+                // Newer than the window: stepped over without spending the scan limit, nor in the walk's tally, as SearchInstall does (2026-12-30, the
+                // last-15 review's #10: a window far enough back was never reached, and its summary was empty).
+                continue;
+            }
+
+            if (walk.Read >= scan.ScanLimit)
             {
                 stopped = true;
                 break;
             }
 
             walk.Step(entry.Process, entry.Time);
-            if ((query.Until is { } until && entry.Time > until) || !Keeps(query, entry.Process, entry.Pid))
+            if (!Keeps(query, entry.Process, entry.Pid))
             {
                 continue;
             }

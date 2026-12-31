@@ -112,7 +112,7 @@ internal sealed partial class ChatScreen
                     break;
                 }
 
-                PdfText.AppendPage(sb, page, pages.LabelOf(page), text.AsSpan(0, Math.Min(text.Length, AttachChars)));
+                PdfText.AppendPage(sb, page, pages.LabelOf(page), TextCut.Safe(text.AsSpan(), AttachChars));
 
                 read++;
             }
@@ -191,7 +191,7 @@ internal sealed partial class ChatScreen
             {
                 // Gap 43: the text alone would fill most of a local server's window; cut to half of it, the rest read_pdf's.
                 int keep = tokens / 2 * ConversationCompactor.CharsPerToken;
-                var cut = read with { Text = read.Text[..keep] + PdfText.AttachedCut(name) };
+                var cut = read with { Text = TextCut.Safe(read.Text, keep) + PdfText.AttachedCut(name) };
                 _transcript.Notice(PdfText.AttachedCut(name).Trim());
                 ready.Add(image with { DocumentText = Task.FromResult(cut) });
                 continue;
@@ -203,13 +203,13 @@ internal sealed partial class ChatScreen
         return (ready, null);
     }
 
+    /// <summary><c>LLM picture megabytes</c> for the server in use, lowered to its provider's own limit (<see cref="PictureBudget.MegabytesFor(Settings.AppSettingsData, Uri?)"/>, 2026-12-11).</summary>
+    private int PictureMegabytes(Settings.AppSettingsData effective) => PictureBudget.MegabytesFor(effective, _session.Endpoint?.BaseUrl);
+
     /// <summary>
     /// Whether the chat's endpoint takes a PDF itself (the Anthropic API, the OpenAI API, Gemini: <see cref="ApiKeys.TakesDocuments"/> since 2026-12-11,
     /// any hosted API until then); every other one, OpenRouter's compatible client among them, is sent its text (<see cref="PictureBudget.DocumentsAsText"/>).
     /// </summary>
-    /// <summary><c>LLM picture megabytes</c> for the server in use, lowered to its provider's own limit (<see cref="PictureBudget.MegabytesFor(Settings.AppSettingsData, Uri?)"/>, 2026-12-11).</summary>
-    private int PictureMegabytes(Settings.AppSettingsData effective) => PictureBudget.MegabytesFor(effective, _session.Endpoint?.BaseUrl);
-
     private bool TakesPdf() => ApiKeys.TakesDocuments(_session.Endpoint?.BaseUrl);
 
     /// <summary>

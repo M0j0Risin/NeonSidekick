@@ -1036,7 +1036,7 @@ internal sealed partial class LlmSession : IDisposable
     }
 
     /// <summary>
-    /// The kill switch (Ctrl+Alt+X, 2026-10-01, the user's ask): every embedded server killed at once
+    /// The kill switch (Ctrl+Alt+Z, Ctrl+Alt+X until 2026-12-30; 2026-10-01, the user's ask): every embedded server killed at once
     /// (<see cref="IEmbeddedLlm.Kill"/>), from whatever task read the key — the session's own state is left for
     /// <see cref="EmbeddedUnloaded"/> on the screen's task. The ids of the models unloaded; empty when there were none (no
     /// embedded model here, or another server in use with none left loaded), and the screen then does nothing. With
@@ -1404,7 +1404,7 @@ internal sealed partial class LlmSession : IDisposable
         if (!EmbeddedEndpoint.IsEmbedded(endpoint.BaseUrl))
         {
             // Another server picked (2026-09-29): the embedded one's memory is free again. With Model › One local model off (2026-11-10)
-            // it stays loaded beside the new one; Ctrl+Alt+X unloads it. No switch follows here, so whether it stopped matters to no one.
+            // it stays loaded beside the new one; Ctrl+Alt+Z unloads it. No switch follows here, so whether it stopped matters to no one.
             EmbeddedServer = null;
             StopEmbeddedUnlessKept(effective);
         }

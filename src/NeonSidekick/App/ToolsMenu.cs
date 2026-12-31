@@ -223,12 +223,6 @@ internal sealed class ToolsMenu
     /// <returns><see cref="SettingsChanges.Llm"/> when a reconnect row saved (none on the pane since 2026-10-03), else none.</returns>
     public Task<SettingsChanges> ShowAsync(CancellationToken cancellationToken, bool midTurn = false) => ShowAsync(cancellationToken, ReplyRun.Of(midTurn));
 
-    /// <summary>The pane under a reply asked live (2026-10-12, <see cref="ReplyRun"/>): the rows it held back open when it ends, the pane saying so.</summary>
-    /// <param name="at">
-    /// The row to open on (2026-12-01, the user's ask: every toolbar switch and <c>/tools &lt;group&gt;</c> lands on its row in the pane, and
-    /// <c>/shell</c>'s bare forms on theirs): its tab and menu shown, the cursor on it, no edit run. A row this system's pane doesn't draw opens
-    /// on Offered, as with none.
-    /// </param>
     /// <summary>
     /// Core › Shell's two keys (2026-12-02, the user's ask): <see cref="ToolsText.ShellDoctorKey"/> and <see cref="ToolsText.ShellEnvKey"/>, tied to that
     /// menu's tab and sub-tab, hidden (no strip to draw them on). Their order is <see cref="ButtonLines"/>'. Pinned.
@@ -268,6 +262,12 @@ internal sealed class ToolsMenu
     /// </summary>
     public Action<string>? RunTyped { get; set; }
 
+    /// <summary>The pane under a reply asked live (2026-10-12, <see cref="ReplyRun"/>): the rows it held back open when it ends, the pane saying so.</summary>
+    /// <param name="at">
+    /// The row to open on (2026-12-01, the user's ask: every toolbar switch and <c>/tools &lt;group&gt;</c> lands on its row in the pane, and
+    /// <c>/shell</c>'s bare forms on theirs): its tab and menu shown, the cursor on it, no edit run. A row this system's pane doesn't draw opens
+    /// on Offered, as with none.
+    /// </param>
     public Task<SettingsChanges> ShowAsync(CancellationToken cancellationToken, ReplyRun reply, SettingsField? at = null) =>
         ShowCoreAsync(cancellationToken, reply, at, open: false);
 

@@ -1511,13 +1511,14 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// <see cref="EndTurnAsync"/>'s second half: the reconnects the quick switches owe, quietly. Without <paramref name="reconnectLlm"/>
     /// (2026-10-01, the review's finding: a <c>/reasoning</c> owed under a cancelled load reconnected, which started the load the user
-    /// had just cancelled) the LLM's is dropped — its setting is saved, and the next connect reads it.
+    /// had just cancelled) the LLM's is dropped — its setting is saved, and the next connect reads it. Dropped too while the embedded model the settings
+    /// name is asleep by Ctrl+Alt+Z (2026-12-30), or the reply's end would load it again: the next message loads it with the new settings.
     /// </summary>
     private async Task ApplyDeferredAsync(bool reconnectLlm, CancellationToken cancellationToken)
     {
         var owed = _deferred;
         _deferred = SettingsChanges.None;
-        if (owed.HasFlag(SettingsChanges.Llm) && reconnectLlm)
+        if (owed.HasFlag(SettingsChanges.Llm) && reconnectLlm && !StaysAsleep())
         {
             await ConnectLlmAsync(cancellationToken, quiet: true).ConfigureAwait(false);
         }

@@ -251,6 +251,7 @@ public sealed class WindowsConsoleInput : IAnsiConsoleInput, IInputEvents, IMous
         // The key records the buffer held together, and when the last paste ended (PasteBurst).
         var run = new List<(ConsoleKeyInfo Key, int Repeat)>();
         long? pasteEndedAt = null;
+        var held = new HeldChord();   // 2026-12-30: the kill switch's chord held is one press
         try
         {
             while (!_stop)
@@ -274,14 +275,16 @@ public sealed class WindowsConsoleInput : IAnsiConsoleInput, IInputEvents, IMous
                 switch (record.EventType)
                 {
                     case KeyEvent:
-                        if (ConsoleInputRecords.TryTranslateKey(record.KeyEvent, out var key, out int repeat))
+                        held.Note(record.KeyEvent);
+                        if (ConsoleInputRecords.TryTranslateKey(record.KeyEvent, out var key, out int repeat)
+                            && ConsoleInputRecords.Presses(ref held, key, repeat) is > 0 and var presses)
                         {
                             if (_wanted)
                             {
                                 SetMouse(true);
                             }
 
-                            run.Add((key, repeat));
+                            run.Add((key, presses));
                         }
 
                         // A paste is a burst: while the buffer still holds records, they are this run's.
@@ -341,6 +344,7 @@ public sealed class WindowsConsoleInput : IAnsiConsoleInput, IInputEvents, IMous
                     case FocusEvent:
                         // The window's focus (2026-10-20): the robot goes idle on a loss. It ends a run, as before.
                         FlushRun();
+                        held.Release();
                         FocusChanged?.Invoke(record.FocusSetFocus != 0);
                         break;
 

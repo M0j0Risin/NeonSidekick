@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using NeonSidekick.Files;
 using NeonSidekick.Sql;
 
 namespace NeonSidekick.Postgres;
@@ -417,7 +418,7 @@ public static class PostgresText
         Section(sb, "Indexes", Set(run, 3), r => At(r, 1));
         Section(sb, "Checks", Set(run, 4), r => $"{At(r, 0)}: {At(r, 1)}");
         string text = sb.ToString().TrimEnd();
-        return text.Length <= maxChars ? text : text[..maxChars] + "\n… (cut at the text cap)";
+        return text.Length <= maxChars ? text : TextCut.Safe(text, maxChars) + "\n… (cut at the text cap)";
     }
 
     private static void Section(StringBuilder sb, string title, SqlGrid grid, Func<string[], string> line)
@@ -452,7 +453,7 @@ public static class PostgresText
 
     private static string Millis(TimeSpan elapsed) => Invariant((long)elapsed.TotalMilliseconds) + " ms";
 
-    private static string Clip(string text, int max) => text.Length <= max ? text : text[..max] + "…";
+    private static string Clip(string text, int max) => text.Length <= max ? text : TextCut.Safe(text, max) + "…";
 
     private static string Invariant(long value) => value.ToString(CultureInfo.InvariantCulture);
 }

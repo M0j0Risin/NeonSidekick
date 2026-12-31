@@ -13859,8 +13859,8 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+Alt+U", "show or hide the ComfyUI picture viewer", "/comfy view"),   // 2026-10-02, the user's ask
             new("Ctrl+Alt+V", "show or hide the camera's live view", "/camera live"),   // 2026-10-02, the user's ask
             new("Ctrl+Alt+W", "open the Web UI pane", "/webui"),   // 2026-10-18, the user's pick
-            new("Ctrl+Alt+X", "unload the embedded model at once (press twice)"),   // 2026-10-01, the user's place
-            new("Ctrl+Alt+Z", "start a new conversation with the splash", "/splash"),   // 2026-10-18, the user's pick (Ctrl+Alt+P until then)
+            new("Ctrl+Alt+X", "start a new conversation with the splash", "/splash"),   // 2026-12-30, the user's ask (Ctrl+Alt+Z until then)
+            new("Ctrl+Alt+Z", "put the embedded model to sleep (press twice to unload it)"),   // 2026-12-30, the user's ask (Ctrl+Alt+X twice until then)
         ], rows[^18..]);   // Ctrl+Alt+F joined 2026-12-18   // Ctrl+Alt+O (the police) and T (the allowed commands) went 2026-12-01; Ctrl+Alt+L joined 2026-11-30; Ctrl+Alt+Y's row went 2026-11-08 (/sessions on Ctrl+Y); Ctrl+Alt+E and H joined 2026-11-29
 
         // Every chord's command is the one it runs, and a row with none runs none: Ctrl+L (the learning's cancel, 2026-10-04) and
@@ -13902,7 +13902,7 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Null(Keys.ShortcutLine(Keys.CtrlL));
         Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.Y)));   // /sessions until 2026-11-08 (the user's pick): plain Ctrl+Y, then Ctrl+Alt+E since 2026-11-29
-        Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.X)));
+        Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.Z)));
         Assert.All(rows.Where(r => r.Command is not null && !chords.ContainsKey(r.Key)), r => Assert.Contains(r.Key, new[] { "Esc Esc", "say \"hey neon\"" }));
         Assert.All(rows, r => Assert.DoesNotContain("(/", r.Meaning, StringComparison.Ordinal));   // the command in its own column
         Assert.DoesNotContain(rows, r => r.Meaning.Contains("quit", StringComparison.OrdinalIgnoreCase));   // Ctrl+Q quit once; /queue's since 2026-10-05
@@ -16803,7 +16803,7 @@ public partial class ChatScreenTests : IDisposable
         string output = await RunAsync();
 
         Assert.Single(_chat.Requests);
-        Assert.DoesNotContain(ChatScreen.QueueGlyph, output);
+        Assert.DoesNotContain(ChatScreen.QueuedRulePart(1), output);
     }
 
     /// <summary>
@@ -17393,7 +17393,7 @@ public partial class ChatScreenTests : IDisposable
             Line("hi"),
             input =>
             {
-                // "─ 📤 1 queued " leads the lower rule (2026-11-26; the hint row's until then): the count's cells from column 2.
+                // "─ ⏳ 1 queued " leads the lower rule (2026-11-26; the hint row's until then): the count's cells from column 2.
                 input.PushClick(3, 101);
                 input.PushClick(4, 101);
             },
@@ -17597,16 +17597,16 @@ public partial class ChatScreenTests : IDisposable
 
         Assert.Equal(2, _chat.Requests.Count);
         Assert.Equal("a\nb", _chat.Requests[1][^1].Text);
-        Assert.DoesNotContain(ChatScreen.QueueGlyph, output);
+        Assert.DoesNotContain(ChatScreen.QueuedRulePart(1), output);
     }
 
     [Fact]
     public void QueueStrings_ArePinned()
     {
-        Assert.Equal("📤", ChatScreen.QueueGlyph);
+        Assert.Equal("⏳", ChatScreen.QueueGlyph);
         Assert.Equal(2, TextCells.Width(ChatScreen.QueueGlyph));
-        Assert.Equal("📤 1 queued", ChatScreen.QueuedRulePart(1));
-        Assert.Equal("📤 12 queued", ChatScreen.QueuedRulePart(12));
+        Assert.Equal("⏳ 1 queued", ChatScreen.QueuedRulePart(1));
+        Assert.Equal("⏳ 12 queued", ChatScreen.QueuedRulePart(12));
         Assert.Equal("(⏳ 1 queued message dropped)", ChatScreen.QueueDroppedNotice(1));
         Assert.Equal("(⏳ 3 queued messages dropped)", ChatScreen.QueueDroppedNotice(3));
     }
@@ -19418,6 +19418,9 @@ public partial class ChatScreenTests : IDisposable
     [InlineData("--chat", "", true)]
     [InlineData("--chatty.png", "--chatty.png", false)]
     [InlineData("my --chat pics", "my --chat pics", false)]
+    [InlineData("@\"my clip.mp4\"", "@my clip.mp4", false)]   // a mention's form (2026-12-30, the last-15 review's #18): the lookup drops the sign
+    [InlineData("--chat @'a b.png'", "@a b.png", true)]
+    [InlineData("@\"half", "@\"half", false)]
     [InlineData("", "", false)]
     public void ParseViewArgs_ReadsTheFlagFirstOrLast(string args, string path, bool chat) =>
         Assert.Equal((path, chat, false, false), ChatScreen.ParseViewArgs(args));
@@ -20295,7 +20298,7 @@ public partial class ChatScreenTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "bare.json"), graph);
         PushLine("/comfy edit markdown PONY-txt2img");
         PushLine("/comfy edit md bare");
-        PushLine("/comfy edit json bare");
+        PushLine("/comfy edit json *bare");   // picked from the mention list (2026-12-30, the last-15 review's #23)
         PushLine("/comfy edit json nope");
         PushLine("/comfy edit bare");
         PushLine("/comfy open pony-txt2img");
@@ -21281,13 +21284,13 @@ public partial class ChatScreenTests : IDisposable
     }
 
     [WindowsFact]
-    public async Task CtrlAltZ_ShowsTheSplash_AsSlashSplash()   // Ctrl+Alt+P until 2026-10-18 (the user's pick)
+    public async Task CtrlAltX_ShowsTheSplash_AsSlashSplash()   // Ctrl+Alt+P until 2026-10-18, Ctrl+Alt+Z until 2026-12-30 (the user's picks)
     {
         _settings.Update(d => d.TtsOutput = false);
         PaneOf40Rows();
         _random = new Random(7);
         SplashOf(2380, 100);
-        StepsWhenIdle(Line("hi"), Key(Keys.CtrlAlt(ConsoleKey.Z)), Line("again"), Line("/exit"));
+        StepsWhenIdle(Line("hi"), Key(Keys.CtrlAlt(ConsoleKey.X)), Line("again"), Line("/exit"));
 
         string output = await RunAsync();
 
@@ -21298,7 +21301,7 @@ public partial class ChatScreenTests : IDisposable
     }
 
     [WindowsFact]
-    public async Task MidTurn_CtrlAltZ_CancelsTheReply_AndRunsAtTheIdleLine()
+    public async Task MidTurn_CtrlAltX_CancelsTheReply_AndRunsAtTheIdleLine()
     {
         _settings.Update(d => d.WelcomeSplashMode = "off");
         SplashOf(2380, 100);
@@ -21306,7 +21309,7 @@ public partial class ChatScreenTests : IDisposable
         {
             if (i == 1)
             {
-                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Z));
+                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.X));
             }
         });
 

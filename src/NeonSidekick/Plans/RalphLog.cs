@@ -54,7 +54,7 @@ public sealed record RalphLogDocument(RalphLogHead? Head, IReadOnlyList<string> 
 /// The Ralph loop's log beside the plan (2026-10-18): <c>.neon/plans/&lt;slug&gt;/ralph.md</c>, written by the app, read back tolerant of hand edits
 /// (the code audit's report way): a head, a <c>## Learned</c> section — each pass's lasting facts, redacted, the newest kept within
 /// <see cref="LearnedChars"/>, carried whole into every pass's directive (the loop's own AGENTS.md) — and a <c>## Pass N</c> entry a pass. A check's
-/// output is scrubbed, redacted (<see cref="ToolRedaction.Text"/>) and fenced, at most <see cref="TailLines"/> lines. <c>ralph.lock</c> beside it holds
+/// output is scrubbed, redacted (<see cref="ToolRedaction.Prose"/> since 2026-12-30: a build line's <c>-p</c> stays) and fenced, at most <see cref="TailLines"/> lines. <c>ralph.lock</c> beside it holds
 /// the process that runs the loop (its pid and start time): another live one refuses a start, a stale one is taken over.
 /// </summary>
 public static partial class RalphLog
@@ -197,7 +197,7 @@ public static partial class RalphLog
         {
             Summary = Shorten(Clean(entry.Summary), EntryTextChars),
             Verified = entry.Verified.Take(VerifiedLines).Select(v => Shorten(Clean(v), VerifiedChars)).ToList(),
-            Tail = entry.Tail is { } tail ? KeepEnd(CleanTail(tail), TailChars) : null,
+            Tail = entry.Tail is { } tail ? RalphText.KeepEnd(CleanTail(tail), TailChars) : null,
             Notes = entry.Notes is { } notes ? Shorten(Clean(notes), EntryTextChars) : null,
             Checkpoint = entry.Checkpoint is { } checkpoint ? CleanCheckpoint(checkpoint) : null,
             Changed = changed,
@@ -206,9 +206,6 @@ public static partial class RalphLog
 
     /// <summary>A checkpoint field as the log keeps it, by every writer: redacted, scrubbed, on one line, cut at <see cref="EntryTextChars"/>.</summary>
     private static string CleanCheckpoint(string checkpoint) => Shorten(Flat(Clean(checkpoint)), EntryTextChars);
-
-    /// <summary><paramref name="text"/>'s last <paramref name="max"/> characters, led by "…" when it was longer.</summary>
-    private static string KeepEnd(string text, int max) => text.Length <= max ? text : "…" + text[^(max - 1)..];
 
     /// <summary>The head set (a start, a resume, a stop), the rest as it was; null when written.</summary>
     public static string? SetHead(WorkingDirectory files, string planPath, RalphLogHead head)
@@ -848,11 +845,11 @@ public static partial class RalphLog
     /// </summary>
     public static string CleanTail(string tail)
     {
-        var lines = ToolRedaction.Text(UntrustedText.Scrub(tail).TrimEnd()).Split('\n');
+        var lines = ToolRedaction.Prose(UntrustedText.Scrub(tail).TrimEnd()).Split('\n');
         return string.Join('\n', lines.Skip(Math.Max(0, lines.Length - TailLines)));
     }
 
-    private static string Clean(string text) => ToolRedaction.Text(UntrustedText.Scrub(text));
+    private static string Clean(string text) => ToolRedaction.Prose(UntrustedText.Scrub(text));
 
     private static string? CheckOf(string? text) => text is null || text == "none" ? null : Unquote(text);
 
@@ -865,7 +862,7 @@ public static partial class RalphLog
 
     private static string Flat(string text) => PlanDocument.OneLine(text);
 
-    private static string Shorten(string text, int max) => text.Length <= max ? text : text[..(max - 1)].TrimEnd() + "…";
+    private static string Shorten(string text, int max) => text.Length <= max ? text : TextCut.Safe(text, max - 1).TrimEnd() + "…";
 
     private static string N(int value) => value.ToString(CultureInfo.InvariantCulture);
 }

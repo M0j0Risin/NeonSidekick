@@ -361,6 +361,35 @@ public sealed class MacFileLogTests : IDisposable
         Assert.Equal(MacLogText.BadFileHandle("u1.2.3.0", "install"), bad);
     }
 
+    /// <summary>
+    /// A window further back than the scan limit still gets its summary (2026-12-30, the last-15 review's #10): the newer entries are stepped over, not
+    /// counted, as a search steps over them.
+    /// </summary>
+    [Fact]
+    public void ASummaryOfAPastWindow_ReachesIt_PastMoreNewerEntriesThanTheLimit()
+    {
+        var start = new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.FromHours(-5));
+        var text = new StringBuilder();
+        for (int i = 0; i < 300; i++)
+        {
+            text.Append(start.AddMinutes(i).ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))
+                .Append(i < 20 ? "-05 mac installd[1]: old\n" : "-05 mac loud[2]: new\n");
+        }
+
+        var scan = new EventScan(false, 100, EventScan.DefaultBudget, TimeProvider.System);
+        MacFileSummary Summary(DateTimeOffset? until)
+        {
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text.ToString()));
+            return MacFileLogs.SummarizeInstall(stream, _places, new MacLogQuery("install", [], start.AddMinutes(-1), until), scan, CancellationToken.None);
+        }
+
+        var past = Summary(start.AddMinutes(19.5));
+        Assert.Equal((20, 20, false), (past.Total, past.Read, past.BudgetStop));
+        Assert.Equal("installd", Assert.Single(past.Groups).Process);
+
+        Assert.Equal((100, 100, true), (Summary(null).Total, Summary(null).Read, Summary(null).BudgetStop));   // with no end, the limit still holds
+    }
+
     [Fact]
     public async Task Logs_NameTheCrashesAndInstall()
     {

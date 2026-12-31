@@ -85,6 +85,19 @@ public sealed class PdfTests : IDisposable
 
     private Task<string> Convert(PdfRequest request) => _pdf.ConvertAsync(request, CancellationToken.None);
 
+    /// <summary>A mention as the PDF's name (2026-12-30, the last-15 review's #17), as given and with the extension it would get: refused, nothing printed.</summary>
+    [Theory]
+    [InlineData("@report.pdf")]
+    [InlineData("@report")]
+    public async Task AMentionedName_IsRefused(string to)
+    {
+        Write("notes.md", "# Hi\n");
+        Write("report.pdf", "old");
+
+        Assert.Equal(FileText.MentionedForWrite("@report.pdf", "report.pdf", null, "to"), await Convert(new PdfRequest(Path: "notes.md", To: to, Overwrite: true)));
+        Assert.Equal("old", File.ReadAllText(Path.Combine(_root, "report.pdf")));
+    }
+
     // ── the page ────────────────────────────────────────────────────────────
 
     [Fact]

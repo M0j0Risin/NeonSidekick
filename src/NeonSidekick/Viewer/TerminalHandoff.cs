@@ -18,7 +18,7 @@ public enum WindowKey
 
 /// <summary>
 /// The way back from the picture viewer, the camera's window and the log window to the terminal (2026-10-03, the user's ask):
-/// a Ctrl or Alt chord the window does not use itself (Ctrl+Alt+T, Ctrl+M, Ctrl+Alt+X…) is handed to the chat through
+/// a Ctrl or Alt chord the window does not use itself (Ctrl+Alt+T, Ctrl+M, Ctrl+Alt+Z…) is handed to the chat through
 /// <see cref="Passed"/> — <c>WindowsConsoleInput.Inject</c>, so it is read as though typed in the terminal and
 /// <c>ChatScreen.CloseByChord</c> closes the window its own chord opened — and TAB brings the terminal forward. The user's
 /// picks: only chords (a plain key, Enter or a letter still does nothing in a window), and the keyboard stays in the window
@@ -49,7 +49,7 @@ public static class TerminalHandoff
     /// a key with Ctrl or Alt held is passed, unless it is a modifier or lock key itself, Alt+F4 (the window's close) or
     /// Alt+Space (its system menu); anything else is nothing. Pure.
     /// On 2026-11-29 (the line's undo, the user's pick) Ctrl+Z and Ctrl+Y without Alt are nothing too: they undo and redo the
-    /// draft, which a window hides, so a press there would change it unseen. Ctrl+Alt+Z (<c>/splash</c>) still passes. There is no
+    /// draft, which a window hides, so a press there would change it unseen. Ctrl+Alt+Z (<c>/splash</c> then, the kill switch since 2026-12-30) still passes. There is no
     /// Shift input, so Ctrl+Shift+Z is nothing as well (never a chord).
     /// </summary>
     public static WindowKey Decide(int virtualKey, bool control, bool alt)
@@ -85,6 +85,18 @@ public static class TerminalHandoff
         new('\0', (ConsoleKey)virtualKey, shift, alt, control);
 
     /// <summary>
+    /// A chord handed to the chat, a held key's repeats too, but for the kill switch's (2026-12-30): one press puts the embedded model to sleep and a
+    /// second unloads it for good, so a held one is one press, as in the terminal (<see cref="UI.HeldChord"/>).
+    /// </summary>
+    internal static void PassKey(Action<ConsoleKeyInfo> passed, ConsoleKeyInfo key, bool autoRepeat)
+    {
+        if (!autoRepeat || !UI.Keys.IsKillSwitch(key))
+        {
+            passed(key);
+        }
+    }
+
+    /// <summary>
     /// The terminal's window found and kept (once, at startup, before any window opens). On a Mac (2026-10-07) this process's
     /// ancestors and <paramref name="termProgram"/> (<c>TERM_PROGRAM</c>) are kept instead, and the terminal app is picked from them
     /// when TAB first asks (<see cref="MacTerminal"/>, <see cref="TerminalPick"/>). Nothing elsewhere.
@@ -113,8 +125,9 @@ public static class TerminalHandoff
     /// <summary>
     /// A key the window had no use for, on its thread: TAB brings the terminal forward, a chord goes to <see cref="Passed"/>.
     /// The modifiers are read as the key arrived. True when it was taken (the window returns 0, no default handling).
+    /// <paramref name="autoRepeat"/> (2026-12-30) says a held key's repeat: <see cref="PassKey"/>.
     /// </summary>
-    internal static bool Take(int virtualKey)
+    internal static bool Take(int virtualKey, bool autoRepeat)
     {
         bool control = GetKeyState(VkControl) < 0;
         bool alt = GetKeyState(VkMenu) < 0;
@@ -125,7 +138,7 @@ public static class TerminalHandoff
                 FocusTerminal();
                 return true;
             case WindowKey.Pass when Passed is { } passed:
-                passed(ToKey(virtualKey, control, alt, shift));
+                PassKey(passed, ToKey(virtualKey, control, alt, shift), autoRepeat);
                 return true;
             default:
                 return false;
@@ -155,7 +168,7 @@ public static class TerminalHandoff
                 MacTerminal.Focus();
                 return true;
             case WindowKey.Pass when Passed is { } passed:
-                passed(ToKey(vk, control, alt, shift));
+                PassKey(passed, ToKey(vk, control, alt, shift), key.Repeat);
                 return true;
             default:
                 return false;

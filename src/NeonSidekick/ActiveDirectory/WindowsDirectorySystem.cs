@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using NeonSidekick.Files;
 using NeonSidekick.Sql;
 
 namespace NeonSidekick.ActiveDirectory;
@@ -158,7 +159,7 @@ public sealed unsafe class WindowsDirectorySystem : IDirectorySystem
         try
         {
             string value = new string(text).Trim();
-            return value.Length <= 300 ? value : value[..300];
+            return value.Length <= 300 ? value : TextCut.Safe(value, 300);
         }
         finally
         {

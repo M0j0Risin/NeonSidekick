@@ -160,6 +160,7 @@ public static partial class ComfyImagine
         string? workflow = null;
         int space = positive.IndexOfAny([' ', '\t']);
         string first = space < 0 ? positive : positive[..space];
+        first = Llm.MentionName.Without(first, '*') ?? first;   // as ComfyStudio.Pick (2026-12-30, the last-15 review's #23); a *word that is no workflow stays the prompt's
         if (workflows.Any(w => string.Equals(w.Name, first, StringComparison.OrdinalIgnoreCase)))
         {
             workflow = first;

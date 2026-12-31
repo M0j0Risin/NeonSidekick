@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Files;
 using NeonSidekick.Shell;
 
 namespace NeonSidekick.Claude;
@@ -233,6 +234,6 @@ public sealed class ClaudeProcess : IClaudeCli
         }
 
         string text = tail.ToString().Trim();
-        return text.Length <= StderrTailChars ? text : text[^StderrTailChars..];
+        return TextCut.Tail(text, StderrTailChars);
     }
 }

@@ -112,11 +112,11 @@ internal sealed unsafe partial class WebViewHost
     public Action<string>? Refused { get; set; }
 
     /// <summary>
-    /// A key going down while the view has the keyboard, its virtual-key code: true when the window took it (the view then
+    /// A key going down while the view has the keyboard, its virtual-key code and whether it is a held key's repeat (2026-12-30): true when the window took it (the view then
     /// never sees it). Only accelerators come here — a key that types nothing, or one with Ctrl or Alt held, Escape always —
     /// so Space, the arrows and the letters stay the player's.
     /// </summary>
-    public Func<int, bool>? Key { get; set; }
+    public Func<int, bool, bool>? Key { get; set; }
 
     /// <summary>The page entered (true) or left (false) full screen — the player's own button, a double-click on the video.</summary>
     public Action<bool>? FullScreen { get; set; }
@@ -715,7 +715,7 @@ internal sealed unsafe partial class WebViewHost
 
     private void OnKey(nint sender, nint args)
     {
-        if (!_closed && KeyGoingDown(args) is { } key && Key?.Invoke(key) == true)
+        if (!_closed && KeyGoingDown(args) is { } key && Key?.Invoke(key, KeyRepeats(args)) == true)
         {
             HandleKey(args);
         }

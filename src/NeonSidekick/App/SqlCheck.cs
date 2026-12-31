@@ -1,4 +1,5 @@
 using System.Globalization;
+using NeonSidekick.Files;
 using NeonSidekick.Sql;
 using NeonSidekick.UI;
 using Spectre.Console;
@@ -166,7 +167,7 @@ internal static class SqlCheck
         bool clr = cells.Any(c => c.First == "geography" && c.Second == clrMarker);
         bool whole = cells.Any(c => c.First == "decimal38" && c.Second == "99999999999999999999999999999999999999");
         bool ok = unreadable.Count == 0 && clr && whole;
-        string detail = string.Join(", ", cells.Select(c => c.First + "=" + (c.Second.Length > 24 ? c.Second[..24] + "…" : c.Second)));
+        string detail = string.Join(", ", cells.Select(c => c.First + "=" + (c.Second.Length > 24 ? TextCut.Safe(c.Second, 24) + "…" : c.Second)));
         return new SmokeCheck("sql:types", ok, ok ? detail
             : "unreadable: " + string.Join(", ", unreadable) + (whole ? "" : "; decimal(38) not whole") + (clr ? "" : "; geography not the unreadable marker") + " — " + detail);
     }

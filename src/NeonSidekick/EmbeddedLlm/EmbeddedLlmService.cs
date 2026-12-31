@@ -9,7 +9,7 @@ namespace NeonSidekick.EmbeddedLlm;
 /// The embedded model as the rest of the app sees it (2026-09-29): the catalog and each model's state, installing and
 /// removing, and the one server — started for a model under the settings, reused while nothing it depends on changed,
 /// stopped when another server is chosen (with <c>Model › One local model</c> on; off, 2026-11-10, it stays loaded behind the other
-/// server until Ctrl+Alt+X, and another embedded model still replaces it). <see cref="EmbeddedLlmService"/> is the real one; the tests fake it. Beside it,
+/// server until Ctrl+Alt+Z, and another embedded model still replaces it). <see cref="EmbeddedLlmService"/> is the real one; the tests fake it. Beside it,
 /// later on 2026-09-29 (the user's ask: <c>Botchat multi-embedded</c> <c>multi-server</c>), the extra servers a botchat starts
 /// for the bots' other embedded models, one per model (<see cref="StartExtraAsync"/>, <see cref="StopExtras()"/>), and since
 /// 2026-10-10 an advisor's under <c>Advisors › Embedded mode</c> <c>multi-server</c>; each held by the <see cref="ExtraOwner"/>s using it.
@@ -163,7 +163,7 @@ public interface IEmbeddedLlm : IAsyncDisposable
     bool Starting { get; }
 
     /// <summary>
-    /// The kill switch (Ctrl+Alt+X, 2026-10-01, the user's ask: "immediately unload an embedded model"): every server, the
+    /// The kill switch (Ctrl+Alt+Z, 2026-10-01, the user's ask: "immediately unload an embedded model"): every server, the
     /// main one and the extras, killed at once without waiting for a start in progress, which then throws with
     /// <see cref="EmbeddedLlmException.Killed"/> — never a CUDA to Vulkan fallback. The ids of the models it unloaded, running
     /// or loading — a model left loaded behind another server too (<c>Model › One local model</c> off, 2026-11-10); empty when there was
@@ -191,7 +191,7 @@ public enum ExtraOwner
 /// so later starts in this run go to Vulkan directly instead of failing CUDA again first. A CUDA runtime that could not
 /// be downloaded is not such a failure: it is reported as it is, and the next start tries CUDA again. Nor is a load
 /// Embedded VRAM only refused (2026-10-01): the model did not fit, which Vulkan would not change. Nor is a start the kill
-/// switch took (Ctrl+Alt+X, later that day, <see cref="Kill"/>): whatever such a start throws is the kill's
+/// switch took (Ctrl+Alt+Z, later that day, <see cref="Kill"/>): whatever such a start throws is the kill's
 /// (<see cref="EmbeddedLlmException.Killed"/>), and CUDA is not marked failed by it.
 /// </summary>
 public sealed class EmbeddedLlmService : IEmbeddedLlm

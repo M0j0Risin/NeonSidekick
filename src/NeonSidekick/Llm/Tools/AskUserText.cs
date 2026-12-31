@@ -1,4 +1,5 @@
 using System.Globalization;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.Llm.Tools;
 
@@ -121,7 +122,7 @@ public static class AskUserText
         else if (flat.Length > RawCells)
         {
             int head = (RawCells - 1) / 2;
-            flat = flat[..head] + "…" + flat[^(RawCells - 1 - head)..];
+            flat = TextCut.Safe(flat, head) + "…" + TextCut.Tail(flat, RawCells - 1 - head);
         }
 
         return $"Error: questions must be a list of 1 to {N(maxQuestions)} objects like {Shape}; got: {flat}";

@@ -18,7 +18,8 @@ public static partial class MonitorText
 
     // ----- The system's refusals -----
 
-    public const string NoneHere = "Monitor control isn't available here: it needs Windows.";
+    /// <summary>No monitor system: a Mac, another OS. Says what isn't there, never that it needs Windows (2026-12-30, the last-15 review's #20).</summary>
+    public const string NoneHere = "Monitor control isn't available here.";
 
     public const string NoMonitorControl = "This Windows has no monitor-control library (dxva2), so inputs can't be switched here; the layout still can.";
 

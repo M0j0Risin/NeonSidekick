@@ -35,7 +35,7 @@ internal sealed class NewFileTarget
     {
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(name);
-        if (OutputNames.Refusal(to, extension, files.IsExistingDirectory) is { } refusal)
+        if ((OutputNames.MentionRefusal(files, to, extension) ?? OutputNames.Refusal(to, extension, files.IsExistingDirectory)) is { } refusal)
         {
             return (null, refusal);
         }

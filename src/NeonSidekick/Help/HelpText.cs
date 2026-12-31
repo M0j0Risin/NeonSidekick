@@ -1,5 +1,6 @@
 using System.Text;
 using NeonSidekick.App;
+using NeonSidekick.Files;
 using NeonSidekick.Mcp;
 
 namespace NeonSidekick.Help;
@@ -444,7 +445,7 @@ public static class HelpText
         ArgumentNullException.ThrowIfNull(text);
         int end = text.IndexOf(". ", StringComparison.Ordinal);
         string first = end < 0 ? text : text[..(end + 1)];
-        return first.Length <= 200 ? first : first[..199].TrimEnd() + "…";
+        return first.Length <= 200 ? first : TextCut.Safe(first, 199).TrimEnd() + "…";
     }
 
     /// <summary><paramref name="text"/> at most <see cref="MaxChars"/> long: cut at the last line break before it, then <see cref="CutNote"/>.</summary>
@@ -457,6 +458,6 @@ public static class HelpText
         }
 
         int cut = text.LastIndexOf('\n', MaxChars - CutNote.Length - 1);
-        return text[..(cut > 0 ? cut : MaxChars - CutNote.Length - 1)] + "\n" + CutNote;
+        return TextCut.Safe(text, cut > 0 ? cut : MaxChars - CutNote.Length - 1) + "\n" + CutNote;
     }
 }

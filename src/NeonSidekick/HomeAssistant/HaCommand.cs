@@ -16,21 +16,6 @@ public sealed record HaCommandResult(IReadOnlyList<string> Lines, bool Failed, b
 }
 
 /// <summary>
-/// <c>/ha</c> (2026-09-28, the user's call: a direct command beside the model's tools): the house driven without the model —
-/// instant, and working with a weak model or none. The user's own hand, so <see cref="HaPolicy"/> never judges it. One engine
-/// for the screen and headless; its argument list (<see cref="Complete"/>) reads the last snapshot and never the network.
-/// <list type="bullet">
-/// <item><c>/ha</c> — the server and the overview;</item>
-/// <item><c>/ha on|off|toggle &lt;name&gt; [brightness%]</c> — lights by room or name, or any switchable entity;</item>
-/// <item><c>/ha scene &lt;name&gt;</c>;</item>
-/// <item><c>/ha tv on|off|mute|unmute|up|down|vol &lt;0-100&gt;|source &lt;name&gt;</c> — the only media player;</item>
-/// <item><c>/ha states [filter]</c> — a domain (<c>scene</c>) or words of the name, or an id for its attributes;</item>
-/// <item><c>/ha say &lt;sentence&gt;</c> — Assist;</item>
-/// <item><c>/ha camera [&lt;name&gt;]</c> (2026-11-13, the user's ask: a still from any camera, not only the bar's chips) — the screen takes
-/// it before <see cref="RunAsync"/> (<see cref="HaCameraCommand"/>); only headless reaches the <c>camera</c> case, which saves the still.</item>
-/// </list>
-/// </summary>
-/// <summary>
 /// How <c>/ha</c> asks before a change from the Web UI's page (later on 2026-10-14): <paramref name="Confirm"/> asks the question (true a yes;
 /// false or null keeps it), and <paramref name="Safe"/> is <i>Home Assistant safe services</i> (null its defaults).
 /// </summary>
@@ -48,6 +33,21 @@ public sealed record HaAsk(Func<string, CancellationToken, Task<bool?>> Confirm,
     }
 }
 
+/// <summary>
+/// <c>/ha</c> (2026-09-28, the user's call: a direct command beside the model's tools): the house driven without the model —
+/// instant, and working with a weak model or none. The user's own hand, so <see cref="HaPolicy"/> never judges it. One engine
+/// for the screen and headless; its argument list (<see cref="Complete"/>) reads the last snapshot and never the network.
+/// <list type="bullet">
+/// <item><c>/ha</c> — the server and the overview;</item>
+/// <item><c>/ha on|off|toggle &lt;name&gt; [brightness%]</c> — lights by room or name, or any switchable entity;</item>
+/// <item><c>/ha scene &lt;name&gt;</c>;</item>
+/// <item><c>/ha tv on|off|mute|unmute|up|down|vol &lt;0-100&gt;|source &lt;name&gt;</c> — the only media player;</item>
+/// <item><c>/ha states [filter]</c> — a domain (<c>scene</c>) or words of the name, or an id for its attributes;</item>
+/// <item><c>/ha say &lt;sentence&gt;</c> — Assist;</item>
+/// <item><c>/ha camera [&lt;name&gt;]</c> (2026-11-13, the user's ask: a still from any camera, not only the bar's chips) — the screen takes
+/// it before <see cref="RunAsync"/> (<see cref="HaCameraCommand"/>); only headless reaches the <c>camera</c> case, which saves the still.</item>
+/// </list>
+/// </summary>
 public static class HaCommand
 {
     /// <summary>The domains <c>/ha on|off|toggle</c> reaches; a light gets the light service, any other <c>homeassistant.*</c>.</summary>

@@ -34,16 +34,6 @@ public readonly record struct CommandVerdict(bool Allowed, string Error)
     public static CommandVerdict Refuse(string error) => new(false, error);
 }
 
-/// <summary>
-/// What stands between a shell tool and the shell (2026-09-21): the setting <c>Shell command
-/// policy</c> read at every call (<see cref="CommandPolicy.Resolve"/>) — <c>yolo</c> runs
-/// everything, <c>ask</c> runs what the allow list covers and puts the rest to the user through
-/// <paramref name="asker"/> (the screen's approval pane; null headless, where nothing can ask and
-/// the list alone decides), <c>off</c> refuses (the tools are not offered then; this is the guard
-/// behind that). A pick of Session or Permanent widens the <see cref="CommandAllowList"/> before the
-/// answer. Every judgement is one log line under <see cref="ShellKinds.Category"/>. The one
-/// gate is shared by <c>run_command</c> and <c>execute_code</c>.
-/// </summary>
 /// <summary>What <see cref="CommandGate.Preview"/> says the policy would do with a line.</summary>
 public enum CommandPreviewKind
 {
@@ -66,6 +56,16 @@ public enum CommandPreviewKind
 /// <summary><see cref="CommandGate.Preview"/>'s answer: the kind and, for <see cref="CommandPreviewKind.Asks"/> and <see cref="CommandPreviewKind.CantAsk"/>, the first prefix not allowed.</summary>
 public readonly record struct CommandPreview(CommandPreviewKind Kind, string? FirstRefused);
 
+/// <summary>
+/// What stands between a shell tool and the shell (2026-09-21): the setting <c>Shell command
+/// policy</c> read at every call (<see cref="CommandPolicy.Resolve"/>) — <c>yolo</c> runs
+/// everything, <c>ask</c> runs what the allow list covers and puts the rest to the user through
+/// <paramref name="asker"/> (the screen's approval pane; null headless, where nothing can ask and
+/// the list alone decides), <c>off</c> refuses (the tools are not offered then; this is the guard
+/// behind that). A pick of Session or Permanent widens the <see cref="CommandAllowList"/> before the
+/// answer. Every judgement is one log line under <see cref="ShellKinds.Category"/>. The one
+/// gate is shared by <c>run_command</c> and <c>execute_code</c>.
+/// </summary>
 public sealed class CommandGate
 {
     private readonly Func<AppSettingsData> _effective;

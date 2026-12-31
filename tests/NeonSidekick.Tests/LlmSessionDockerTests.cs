@@ -995,7 +995,7 @@ public sealed class LlmSessionDockerTests
     }
 
     [EmbeddedHereFact]
-    public async Task AContainerPicked_WithOneLocalModelOff_KeepsTheEmbeddedModel_CtrlAltXUnloadsIt_TheContainerStays()
+    public async Task AContainerPicked_WithOneLocalModelOff_KeepsTheEmbeddedModel_CtrlAltZUnloadsIt_TheContainerStays()
     {
         var embedded = StartLogged(new FakeEmbeddedLlm().Installed("gemma-4-e2b"));
         using var session = Session(embedded);

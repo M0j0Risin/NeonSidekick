@@ -100,7 +100,7 @@ internal sealed partial class ChatScreen
                     WriteBenchBatchEnd(batch);
                 }
 
-                bool killed = killScope.Notice is not null;
+                bool killed = killScope.Kill is not null;   // once (asleep, 2026-12-30) or twice
                 try
                 {
                     await EndTurnAsync(closePane: batchCts.IsCancellationRequested, cancellationToken, run: true,

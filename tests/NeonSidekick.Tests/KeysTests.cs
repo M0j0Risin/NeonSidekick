@@ -58,13 +58,15 @@ public class KeysTests
     public void ShortcutLine_IsCtrlAltCNP_WithoutShift_AndAnAltGrCharacterStaysACharacter()
     {
         // 2026-09-30 (the user's ask): the test factory's '\0' and the console's control characters count. /splash was
-        // Ctrl+Alt+S until later still on 2026-10-01 (the user's ask), Ctrl+Alt+P since, Ctrl+Alt+Z since 2026-10-18 (the user's pick).
+        // Ctrl+Alt+S until later still on 2026-10-01 (the user's ask), Ctrl+Alt+P since, Ctrl+Alt+Z since 2026-10-18 (the user's pick), Ctrl+Alt+X since 2026-12-30.
         Assert.Equal("/clear", Keys.ShortcutLine(Keys.CtrlAltC));
         Assert.Equal("/new", Keys.ShortcutLine(Keys.CtrlAltN));
-        Assert.Equal("/splash", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.Z)));
+        Assert.Equal("/splash", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.X)));
+        Assert.Equal("/splash", Keys.ShortcutLine(new ConsoleKeyInfo('\x18', ConsoleKey.X, shift: false, alt: true, control: true)));
+        Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('ź', ConsoleKey.X, shift: false, alt: true, control: true)));   // AltGr+X on a Polish layout
         Assert.Equal("/clear", Keys.ShortcutLine(new ConsoleKeyInfo('\x03', ConsoleKey.C, shift: false, alt: true, control: true)));
         Assert.Equal("/new", Keys.ShortcutLine(new ConsoleKeyInfo('\x0e', ConsoleKey.N, shift: false, alt: true, control: true)));   // Alt held tells it from Ctrl+N's /rename
-        Assert.Equal("/splash", Keys.ShortcutLine(new ConsoleKeyInfo('\x1a', ConsoleKey.Z, shift: false, alt: true, control: true)));
+        Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('\x1a', ConsoleKey.Z, shift: false, alt: true, control: true)));   // the kill switch
         Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('ż', ConsoleKey.Z, shift: false, alt: true, control: true)));      // AltGr+Z on a Polish layout
 
         Assert.Null(Keys.ShortcutLine(Keys.CtrlC));
@@ -72,7 +74,7 @@ public class KeysTests
         Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('\0', ConsoleKey.N, shift: true, alt: true, control: true)));
         Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('ć', ConsoleKey.C, shift: false, alt: true, control: true)));      // AltGr+C on a Polish layout
         Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('S', ConsoleKey.S, shift: false, alt: false, control: true)));      // a typed "S" in Spectre's test input
-        Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('\0', ConsoleKey.X, shift: false, alt: true, control: true)));
+        Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('\0', ConsoleKey.Z, shift: false, alt: true, control: true)));
         Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('\0', ConsoleKey.C, shift: false, alt: true, control: false)));   // Alt+C alone
         Assert.False(Keys.IsInterrupt(Keys.CtrlAltC));
     }
@@ -86,7 +88,7 @@ public class KeysTests
     [InlineData(ConsoleKey.F, '\x06', "/favorites")]   // 2026-12-18, the user's ask (plain Ctrl+F stays /find)
     [InlineData(ConsoleKey.P, '\x10', "/prompts")]   // 2026-10-18, the user's pick (Ctrl+Alt+W until then)
     // Ctrl+Alt+Y was /sessions from 2026-10-18 until 2026-11-08 (plain Ctrl+Y since): KeysTests.ShortcutLine_CtrlAltY_IsFree.
-    [InlineData(ConsoleKey.Z, '\x1a', "/splash")]   // 2026-10-18, the user's pick (Ctrl+Alt+P until then)
+    [InlineData(ConsoleKey.X, '\x18', "/splash")]   // 2026-12-30, the user's ask (Ctrl+Alt+P until 2026-10-18, Ctrl+Alt+Z until then)
     public void ShortcutLine_ThePaneChords_AreTheirBareCommands(ConsoleKey key, char control, string line)
     {
         // Later on 2026-09-30 (the user's ask): the test factory's '\0' and the console's control character count; Shift,
@@ -176,7 +178,7 @@ public class KeysTests
         Assert.False(InputLine.Editor.UndoKey(new ConsoleKeyInfo('\x1a', ConsoleKey.Z, shift: false, alt: false, control: true)));
         Assert.True(InputLine.Editor.UndoKey(new ConsoleKeyInfo('\x19', ConsoleKey.Y, shift: false, alt: false, control: true)));
         Assert.Null(InputLine.Editor.UndoKey(new ConsoleKeyInfo('Y', ConsoleKey.Y, shift: false, alt: false, control: true)));   // a typed capital (Spectre's test console sets Control)
-        Assert.Null(InputLine.Editor.UndoKey(Keys.CtrlAlt(ConsoleKey.Z)));   // /splash
+        Assert.Null(InputLine.Editor.UndoKey(Keys.CtrlAlt(ConsoleKey.Z)));   // the kill switch
         Assert.Null(InputLine.Editor.UndoKey(new ConsoleKeyInfo('\x1a', ConsoleKey.Z, shift: true, alt: false, control: true)));
         Assert.Null(Keys.ShortcutLine(new ConsoleKeyInfo('€', ConsoleKey.E, shift: false, alt: true, control: true)));   // AltGr+E types
     }
@@ -234,7 +236,7 @@ public class KeysTests
         Assert.False(Keys.IsLineBreak(Keys.CtrlM));
         Assert.Equal("/memory", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.M)));
         Assert.Equal("/skills", Keys.ShortcutLine(Keys.CtrlAltS));
-        Assert.Equal("/splash", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.Z)));   // Ctrl+Alt+P until 2026-10-18
+        Assert.Equal("/splash", Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.X)));   // Ctrl+Alt+P until 2026-10-18, Ctrl+Alt+Z until 2026-12-30
         Assert.Equal("/rename", Keys.ShortcutLine(Keys.CtrlN));   // 2026-10-18 (Ctrl+Alt+R from 2026-10-05 until then)
         Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.R)));
 
@@ -338,20 +340,20 @@ public class KeysTests
     }
 
     [Fact]
-    public void IsKillSwitch_IsCtrlAltX_WithoutShift_AndNeverAShortcutLine()
+    public void IsKillSwitch_IsCtrlAltZ_WithoutShift_AndNeverAShortcutLine()
     {
-        // 2026-10-01 (the user's ask): the test factory's '\0' and the console's CAN count; Ctrl+X (cut), Shift, Alt alone and an
-        // AltGr+X that types a character do not. A chord with no command: never a ShortcutLine.
-        Assert.True(Keys.IsKillSwitch(Keys.CtrlAlt(ConsoleKey.X)));
-        Assert.True(Keys.IsKillSwitch(new ConsoleKeyInfo('\x18', ConsoleKey.X, shift: false, alt: true, control: true)));
-        Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.X)));
-        Assert.False(Keys.IsKillSwitch(Keys.Ctrl(ConsoleKey.X)));
-        Assert.False(Keys.IsKillSwitch(new ConsoleKeyInfo('\x18', ConsoleKey.X, shift: false, alt: false, control: true)));
-        Assert.False(Keys.IsKillSwitch(new ConsoleKeyInfo('\0', ConsoleKey.X, shift: true, alt: true, control: true)));
-        Assert.False(Keys.IsKillSwitch(new ConsoleKeyInfo('\0', ConsoleKey.X, shift: false, alt: true, control: false)));
-        Assert.False(Keys.IsKillSwitch(new ConsoleKeyInfo('ź', ConsoleKey.X, shift: false, alt: true, control: true)));   // AltGr+X on a Polish layout
+        // 2026-10-01 (the user's ask): the test factory's '\0' and the console's SUB count; Ctrl+Z (the undo), Shift, Alt alone and an
+        // AltGr+Z that types a character do not. A chord with no command: never a ShortcutLine. Ctrl+Alt+X until 2026-12-30.
+        Assert.True(Keys.IsKillSwitch(Keys.CtrlAlt(ConsoleKey.Z)));
+        Assert.True(Keys.IsKillSwitch(new ConsoleKeyInfo('\x1a', ConsoleKey.Z, shift: false, alt: true, control: true)));
+        Assert.Null(Keys.ShortcutLine(Keys.CtrlAlt(ConsoleKey.Z)));
+        Assert.False(Keys.IsKillSwitch(Keys.Ctrl(ConsoleKey.Z)));
+        Assert.False(Keys.IsKillSwitch(new ConsoleKeyInfo('\x1a', ConsoleKey.Z, shift: false, alt: false, control: true)));
+        Assert.False(Keys.IsKillSwitch(new ConsoleKeyInfo('\0', ConsoleKey.Z, shift: true, alt: true, control: true)));
+        Assert.False(Keys.IsKillSwitch(new ConsoleKeyInfo('\0', ConsoleKey.Z, shift: false, alt: true, control: false)));
+        Assert.False(Keys.IsKillSwitch(new ConsoleKeyInfo('ż', ConsoleKey.Z, shift: false, alt: true, control: true)));   // AltGr+Z on a Polish layout
         Assert.False(Keys.IsKillSwitch(Keys.CtrlAltC));
-        Assert.False(Keys.IsKillSwitch(Keys.Char('x')));
+        Assert.False(Keys.IsKillSwitch(Keys.Char('z')));
     }
 
     [Fact]

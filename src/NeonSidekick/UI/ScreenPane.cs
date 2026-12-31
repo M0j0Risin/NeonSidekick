@@ -5376,10 +5376,6 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         set => _stopHintShown = value ?? throw new ArgumentNullException(nameof(value));
     }
 
-    /// <summary>
-    /// Whether the busy row shows the step's own clock beside the turn's (2026-10-04, <see cref="BusyText(string, TimeSpan, TimeSpan?)"/>):
-    /// the screen says so while a tool runs; a thinking or writing stage, or any other spinner, keeps the one clock. False by default.
-    /// </summary>
     /// <summary>The setting <c>User line style</c> as the screen reads it (2026-10-04): how a sent line is kept in the transcript (<see cref="InputLine.SubmittedMarkup"/>).</summary>
     public Func<string> UserLineStyle
     {
@@ -5397,6 +5393,10 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         set => _userGlyph = value ?? throw new ArgumentNullException(nameof(value));
     }
 
+    /// <summary>
+    /// Whether the busy row shows the step's own clock beside the turn's (2026-10-04, <see cref="BusyText(string, TimeSpan, TimeSpan?)"/>):
+    /// the screen says so while a tool runs; a thinking or writing stage, or any other spinner, keeps the one clock. False by default.
+    /// </summary>
     public Func<bool> StepClockShown
     {
         get => _stepClockShown;
@@ -5413,13 +5413,13 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     /// <summary>
     /// <see cref="BusyRow(string, TimeSpan, string)"/> with the <paramref name="queued"/> part between the
-    /// label and the overlay's hint (<c>thinking 00:12 · 📤 2 queued</c>, 2026-09-18); empty = the row as before. Pinned.
+    /// label and the overlay's hint (<c>thinking 00:12 · ⏳ 2 queued</c>, 2026-09-18); empty = the row as before. Pinned.
     /// </summary>
     public static string BusyRow(string label, TimeSpan elapsed, string overlayHint, string queued) => BusyRow(label, elapsed, overlayHint, queued, "");
 
     /// <summary>
     /// <see cref="BusyRow(string, TimeSpan, string, string)"/> with the token tally right after the label (2026-09-25,
-    /// <see cref="BusyUsage"/>): <c>thinking 00:12 · ~5.1k / 151.4k · ~3% · ~41 tok/s · 📤 2 queued</c> — beside the
+    /// <see cref="BusyUsage"/>): <c>thinking 00:12 · ~5.1k / 151.4k · ~3% · ~41 tok/s · ⏳ 2 queued</c> — beside the
     /// spinner, so the two make one zone; empty = the row as before. Pinned.
     /// </summary>
     public static string BusyRow(string label, TimeSpan elapsed, string overlayHint, string queued, string usage)
@@ -8471,9 +8471,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// the bare rule until then and while none is answered): the items remembered for the tick and where each landed for
     /// <see cref="LowerRuleItemAt"/>. The items are in the upper rule's ⤡ style, <see cref="Theme.AccentSecondary"/> (2026-10-12, the user's
     /// ask), the rule around them in <see cref="Theme.PaneRule"/>, two rule glyphs (<see cref="LowerRuleGap"/>) between each two. The queued
-    /// count (<see cref="LowerRuleKind.Queued"/>, 2026-11-26, the user's ask) is pinned at the left end instead, <c>─ 📤 2 queued </c>, the
+    /// count (<see cref="LowerRuleKind.Queued"/>, 2026-11-26, the user's ask) is pinned at the left end instead, <c>─ ⏳ 2 queued </c>, the
     /// fill after it, in the same styles; since 2026-11-27 the pictures' timer (<see cref="LowerRuleKind.Pictures"/>) before it,
-    /// <c>─ 🖼️  00:38 ── 📤 2 queued </c>, the two as the right items are spaced.
+    /// <c>─ 🖼️  00:38 ── ⏳ 2 queued </c>, the two as the right items are spaced.
     /// </summary>
     private void WriteLowerRule(int width)
     {
@@ -8600,7 +8600,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     /// <summary>
     /// Which kinds a narrow lower rule drops first (2026-11-23, the user's ask; the status bar's jobs joined on 2026-11-25): the seed (2026-12-30), the update's
-    /// marker, the reflection, the speech and voice setups, the MCP wave, the download, the loop, the botchat's extras, the queued count
+    /// marker, the idle unload's last minute (2026-12-30) and the pin, the reflection, the speech and voice setups, the MCP wave, the download, the loop, the botchat's extras, the queued count
     /// (2026-11-26), the processes' count, and last the pictures' timer (2026-11-27, the user's call: the one sign a picture is under way,
     /// now that it's off the hint row) — those three only beside another item (<see cref="LowerRuleFit"/>); the camera never. Lower drops
     /// sooner; null is never dropped.
@@ -8609,6 +8609,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     {
         LowerRuleKind.Seed => -1,   // 2026-12-30: a standing reminder, under the ranks that were pinned already
         LowerRuleKind.Update => 0,
+        LowerRuleKind.IdleUnload => 1,   // 2026-12-30: beside the pin's; of two equal ranks the first item goes first, so 💤 before 📌
         LowerRuleKind.Pinned => 1,   // 2026-11-29: the pin's mark, a reminder (the pane names it too)
         LowerRuleKind.Pictures => 11,
         LowerRuleKind.Learning => 2,
@@ -8629,7 +8630,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// <summary>
     /// The lower rule's layout over <paramref name="width"/> cells (2026-11-23, the jobs group; <c>MarkerFit</c> until then): the items kept,
     /// in their order, and the rule glyphs at their left. Items are dropped whole by <see cref="LowerRuleDropRank"/> until
-    /// <see cref="RuleTitleMinRule"/> glyphs stay at the left; an item is never cut, except <c>⚡ n</c>, <c>📷</c>, <c>📤</c> or the pictures' timer left alone, which is
+    /// <see cref="RuleTitleMinRule"/> glyphs stay at the left; an item is never cut, except <c>⚡ n</c>, <c>📷</c>, <c>⏳</c> or the pictures' timer left alone, which is
     /// <see cref="RuleWithTitle"/>'s fit as before. <c>⚡ n</c> goes only with another item beside it (2026-11-25: the camera, which is
     /// never dropped; else two that don't fit would leave the bare rule). Empty texts are skipped; nothing kept = the bare rule. The queued
     /// count (2026-11-26) is weighed with the rest, then drawn at the left end: <c>─ </c>, its text and a space, the fill (the returned

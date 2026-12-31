@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.Network;
 
@@ -31,12 +32,12 @@ public static class NetworkPorts
         {
             if (++seen > NetworkChecks.MaxPortsPerCall)
             {
-                return ([], NetworkText.BadPorts(raw.Length > 200 ? raw[..200] : raw));
+                return ([], NetworkText.BadPorts(raw.Length > 200 ? TextCut.Safe(raw, 200) : raw));
             }
 
             if (!int.TryParse(part.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int port) || port < 1 || port > 65535)
             {
-                return ([], NetworkText.BadPorts(raw.Length > 200 ? raw[..200] : raw));
+                return ([], NetworkText.BadPorts(raw.Length > 200 ? TextCut.Safe(raw, 200) : raw));
             }
 
             if (!ports.Contains(port))

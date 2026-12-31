@@ -49,7 +49,7 @@ public sealed record RalphDelta(IReadOnlyList<string> Changed, string Diff, bool
 /// review, a project's <c>node_modules</c> or build output filled the cap and a source file past it changed unseen), with no diff. A binary file is listed with its size, never diffed; a file past
 /// <see cref="UnifiedDiff.MaxDistinctLines"/> is "too large to diff" with its line counts. The flags (nothing changed, a file the step names missing,
 /// test files touched) go to the log, the notices and the reviewer, and never untick a step on their own. A secret-looking file
-/// (<see cref="Audits.AuditScopes.LooksSecret"/>) is listed, never diffed, and the diff is redacted (<see cref="Llm.Tools.ToolRedaction.Text"/>;
+/// (<see cref="Audits.AuditScopes.LooksSecret"/>) is listed, never diffed, and the diff is redacted (<see cref="Llm.Tools.ToolRedaction.Prose"/>;
 /// 2026-10-19, the third review: a pass that edited <c>.env</c> sent it whole to the reviewer).
 /// </summary>
 public static class RalphChanges
@@ -226,10 +226,10 @@ public static class RalphChanges
         }
 
         // Redacted as a tool result is (a key or a password in an ordinary file's change), before the reviewer, the log or the checkpoint reads it.
-        string text = Llm.Tools.ToolRedaction.Text(diff.ToString());
+        string text = Llm.Tools.ToolRedaction.Prose(diff.ToString());
         if (text.Length > MaxDiffChars)
         {
-            text = text[..MaxDiffChars] + RalphText.DiffCut(MaxDiffChars);
+            text = TextCut.Safe(text, MaxDiffChars) + RalphText.DiffCut(MaxDiffChars);
         }
 
         var slashedNames = named.Select(Slash).ToList();

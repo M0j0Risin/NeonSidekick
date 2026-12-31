@@ -44,6 +44,11 @@ public sealed class UncCreateDirectoryTool : UncTool
 
         return await WriteAsync(ReadShare(arguments), path, "created", (files, relative) =>
         {
+            if (files.MentionRefusal(relative, create: true) is { } mentioned)
+            {
+                return (mentioned, false);   // create_directory's rule
+            }
+
             var created = files.CreateDirectory(relative);
             return (FileText.Created(created), created.Outcome == FileOutcome.Ok);
         }, cancellationToken).ConfigureAwait(false);

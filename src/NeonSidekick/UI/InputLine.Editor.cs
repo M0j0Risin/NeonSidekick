@@ -1370,7 +1370,7 @@ public sealed partial class InputLine
                     // Ctrl+X (2026-09-25, the user's ask): the selection cut — copied, then removed as
                     // Backspace would. A failed copy (a masked field, no clipboard writer) says so and
                     // keeps the text, so nothing is lost. Nothing without a selection; the same on the
-                    // live row under a reply, where the key is no watcher's. Ctrl+Alt+X is AltGr+X, typed above.
+                    // live row under a reply, where the key is no watcher's. Ctrl+Alt+X with a character is AltGr+X, typed above.
                     if (HasSelection && CopySelection())
                     {
                         DeleteSelection();

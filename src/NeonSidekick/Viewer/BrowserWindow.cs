@@ -756,7 +756,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
             {
                 Created = OnCreated,
                 Failed = OnFailed,
-                Key = OnKey,
+                Key = (key, _) => OnKey(key),
                 FullScreen = OnPageFullScreen,
                 NavigationDone = OnNavigationDone,
                 TitleChanged = OnTitleChanged,

@@ -21,9 +21,10 @@ internal sealed partial class LlmSession
 {
     /// <summary>
     /// The model a main embedded connection had when it was unloaded or crashed, and the URL it connected to, for the reload (2026-11-16, #44;
-    /// the URL alone since the review's #83, not a whole settings copy).
+    /// the URL alone since the review's #83, not a whole settings copy). <paramref name="ByKey"/>: put to sleep by Ctrl+Alt+Z (2026-12-30), so
+    /// nothing but the user's next message wakes it.
     /// </summary>
-    public sealed record IdleUnload(string LlmUrl, EmbeddedModel Model);
+    public sealed record IdleUnload(string LlmUrl, EmbeddedModel Model, bool ByKey = false);
 
     /// <summary>
     /// What an idle unload stopped, for the screen's line: the model, the minutes, the server it was parked behind (null for the main one, or a
@@ -49,6 +50,7 @@ internal sealed partial class LlmSession
     private int _unloadDue;
     private IdleUnload? _idleUnloaded;
     private long _idleEpoch;
+    private long _idleDueAt;   // when the armed timer fires, UTC ticks; 0 = not armed. Written with the timer, read anywhere.
 
     /// <summary>
     /// Bumped by <see cref="ForgetIdleUnload"/> alone (2026-11-16, the review's #2): a reload reads it before its connect, and
@@ -71,6 +73,21 @@ internal sealed partial class LlmSession
     /// leaves <see cref="Endpoint"/> on the embedded sentinel, as any connect that didn't answer.
     /// </summary>
     public bool ShownUnloaded => Assistant is null && IdleUnloaded is not null;
+
+    /// <summary>
+    /// How long until the main embedded model unloads (2026-12-30, the user's ask: the lower rule counts the last minute down), parked behind another
+    /// server or not; null with no countdown (the setting off, nothing loaded, the time up) and while anything is busy, when the end of that starts the full
+    /// minutes again. The timer's own due, never the last use plus the minutes: a fire while busy arms again without moving the last use. Lock-free: the
+    /// pane's draw reads it.
+    /// </summary>
+    public TimeSpan? IdleLeft
+    {
+        get
+        {
+            long due = Volatile.Read(ref _idleDueAt);
+            return due == 0 || !HasIdleTarget || Busy() ? null : TimeSpan.FromTicks(due - _time.GetUtcNow().UtcTicks);
+        }
+    }
 
     /// <summary>Whether a due is waiting for the screen's drain: the idle read checks it right after arming its signal.</summary>
     public bool UnloadPending => Volatile.Read(ref _unloadDue) != (int)UnloadDue.None || ExtraDuePending;   // an extra's too (2026-12-05)
@@ -238,7 +255,7 @@ internal sealed partial class LlmSession
             return null;
         }
 
-        LetGoMain(model);
+        LetGoMain(new IdleUnload(_configuredUrl, model));
         StopBehind(embedded);
         DiagnosticLog.Info(Category, EmbeddedLlmText.IdleUnloadedLogLine(model.Id, span));
         return new IdleUnloadDone(model, span, null, Reloads: true);
@@ -280,17 +297,18 @@ internal sealed partial class LlmSession
             return false;
         }
 
-        LetGoMain(model);
+        LetGoMain(new IdleUnload(_configuredUrl, model));
         return true;
     }
 
     /// <summary>
     /// A reload that was cancelled or failed puts back what it held, so the next message tries again (<c>EnsureLlmAsync</c>); not when a
-    /// forget came since <paramref name="epoch"/> was read (<see cref="IdleEpoch"/>) or a model is connected.
+    /// forget came since <paramref name="epoch"/> was read (<see cref="IdleEpoch"/>) or a model is connected, nor over one put to sleep during the
+    /// reload (2026-12-30, <see cref="EmbeddedAsleep"/>).
     /// </summary>
     public void RestoreIdleUnload(IdleUnload? kept, long epoch)
     {
-        if (kept is not null && Assistant is null && IdleEpoch == epoch)
+        if (kept is not null && Assistant is null && IdleEpoch == epoch && IdleUnloaded is null)
         {
             Volatile.Write(ref _idleUnloaded, kept);
         }
@@ -309,6 +327,34 @@ internal sealed partial class LlmSession
         {
             DisposeIdleTimerLocked();
         }
+    }
+
+    /// <summary>
+    /// The model Ctrl+Alt+Z's one press keeps for the next message (2026-12-30): the one <paramref name="effective"/> names, not the endpoint's. A stopped
+    /// load has no endpoint, <c>/bench missing</c> may be testing another model, and a pick is saved before its load starts. Null when the settings name
+    /// another server, or no installed model.
+    /// </summary>
+    public EmbeddedModel? KeptAsleep(AppSettingsData effective)
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        return EmbeddedEndpoint.Chosen(effective) ? EmbeddedModelFor(effective.LlmModel) : null;
+    }
+
+    /// <summary>
+    /// The embedded model put to sleep by the key (2026-12-30, the user's ask: as the idle unload, but at once), after <see cref="KillEmbedded"/>, on the
+    /// screen's task: let go as an idle unload does, so 💤 shows and the next message loads <see cref="KeptAsleep"/> again. Null, and the session as
+    /// <see cref="EmbeddedUnloaded"/> leaves it, when nothing is kept.
+    /// </summary>
+    public EmbeddedModel? EmbeddedAsleep(AppSettingsData effective)
+    {
+        if (KeptAsleep(effective) is not { } model)
+        {
+            EmbeddedUnloaded();
+            return null;
+        }
+
+        LetGoMain(new IdleUnload(effective.LlmUrl, model, ByKey: true));
+        return model;
     }
 
     /// <summary>The model is the main embedded one or one parked behind another server: something to unload.</summary>
@@ -375,12 +421,14 @@ internal sealed partial class LlmSession
     {
         _idleTimer?.Dispose();
         _idleTimer = _time.CreateTimer(OnIdleTimer, _use, due, Timeout.InfiniteTimeSpan);
+        Volatile.Write(ref _idleDueAt, (_time.GetUtcNow() + due).UtcTicks);
     }
 
     private void DisposeIdleTimerLocked()
     {
         _idleTimer?.Dispose();
         _idleTimer = null;
+        Volatile.Write(ref _idleDueAt, 0);
     }
 
     /// <summary>At every disconnect: the count retired (a request it cancelled arms nothing when it ends), the timer and any due gone.</summary>
@@ -397,16 +445,15 @@ internal sealed partial class LlmSession
     }
 
     /// <summary>
-    /// The main embedded model let go and kept for the reload (an idle unload after its stop, a crash): the client dropped, the endpoint
-    /// cleared, the configured URL and the model remembered (2026-11-16, the review's #30: one block for both).
+    /// The main embedded model let go and kept for the reload (an idle unload after its stop, a crash, the key's one press since 2026-12-30): the client
+    /// dropped, the endpoint cleared, the configured URL and the model remembered (2026-11-16, the review's #30: one block for all).
     /// </summary>
-    private void LetGoMain(EmbeddedModel model)
+    private void LetGoMain(IdleUnload kept)
     {
-        string url = _configuredUrl;
         Disconnect();
         EmbeddedServer = null;
         Endpoint = null;
-        Volatile.Write(ref _idleUnloaded, new IdleUnload(url, model));
+        Volatile.Write(ref _idleUnloaded, kept);
     }
 
     private string ServerNameOf(LlmEndpoint endpoint) => LlmServer.NameFor(endpoint.BaseUrl, ownedBy: null, SelfHostedServers.Find(_effective.LlmServers, endpoint.BaseUrl)?.Name);

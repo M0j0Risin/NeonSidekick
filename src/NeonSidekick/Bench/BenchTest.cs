@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.Bench;
 
@@ -158,7 +159,7 @@ public abstract class BenchTest
     public virtual string Reason(BenchJudgement judgement, long? promptTokens, BenchContext context) => judgement.Reason;
 
     /// <summary>The first <paramref name="max"/> characters of <paramref name="text"/>, an ellipsis after a cut: what a failing judge quotes.</summary>
-    protected static string Truncate(string text, int max) => text.Length <= max ? text : text[..max] + "…";
+    protected static string Truncate(string text, int max) => text.Length <= max ? text : TextCut.Safe(text, max) + "…";
 
     protected static ChatMessage System(string text) => new(ChatRole.System, text);
 

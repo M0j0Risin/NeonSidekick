@@ -3,6 +3,42 @@ using static NeonSidekick.UI.ConsoleInputNative;
 namespace NeonSidekick.UI;
 
 /// <summary>
+/// The kill switch's chord held down is one press (2026-12-30): a second key-down of it with no key-up between, and a record's repeat count, are the
+/// keyboard's own repeats. Told by <see cref="Note"/> of every key record; a key-down of any other key, or the window losing the focus (its key-up goes
+/// elsewhere), ends the hold. A terminal that sends no key-ups, seen from none having come yet, has every press through, as before.
+/// </summary>
+internal struct HeldChord
+{
+    private bool _upsSeen;
+    private bool _down;
+
+    /// <summary>Every key record, before it is read as a key.</summary>
+    public void Note(in KeyEventRecord record)
+    {
+        if (record.bKeyDown == 0)
+        {
+            _upsSeen = true;
+            _down &= record.wVirtualKeyCode != (ushort)ConsoleKey.Z;
+        }
+        else if (record.wVirtualKeyCode != (ushort)ConsoleKey.Z)
+        {
+            _down = false;
+        }
+    }
+
+    /// <summary>The focus lost or won: nothing is held any more.</summary>
+    public void Release() => _down = false;
+
+    /// <summary>The chord's key-down: how many presses it is.</summary>
+    public int Press(int repeat)
+    {
+        bool held = _down;
+        _down = true;
+        return !_upsSeen ? repeat : held ? 0 : 1;
+    }
+}
+
+/// <summary>
 /// What a raw console input record means, as pure functions so the reader thread in
 /// <see cref="WindowsConsoleInput"/> stays a loop and the rules are pinned by tests.
 ///
@@ -146,6 +182,12 @@ public static class ConsoleInputRecords
         int delta = (short)(buttonState >> 16);
         return delta == 0 ? 0 : Math.Sign(delta) * Math.Max(1, Math.Abs(delta) / 120);
     }
+
+    /// <summary>
+    /// How many presses a key record is for the kill switch's chord (2026-12-30: one press puts the embedded model to sleep, a second one unloads it for
+    /// good, and Windows repeats a held key, so holding it half a second did both): <paramref name="repeat"/> for any other key.
+    /// </summary>
+    internal static int Presses(ref HeldChord held, ConsoleKeyInfo key, int repeat) => Keys.IsKillSwitch(key) ? held.Press(repeat) : repeat;
 
     private static bool IsAltDown(uint state) => (state & (LeftAltPressed | RightAltPressed)) != 0;
 

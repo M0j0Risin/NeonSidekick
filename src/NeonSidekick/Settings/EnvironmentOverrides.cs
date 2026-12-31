@@ -164,6 +164,13 @@ public sealed class EnvironmentOverrides
     public const string Category = "Environment";
     private readonly Func<string, string?> _read;
 
+    /// <summary>
+    /// Whether a warning is shown: any but an environment line this run has <paramref name="said"/> already (2026-12-31). The variables are read again
+    /// with every look at the settings, so one bad value filled the transcript, or headless output, with the same line. The log keeps each.
+    /// </summary>
+    internal static bool Shows(DiagnosticEvent evt, System.Collections.Concurrent.ConcurrentDictionary<string, byte> said) =>
+        evt.Category != Category || said.TryAdd(evt.Message, 0);
+
     /// <param name="read">Typically <c>Environment.GetEnvironmentVariable</c>; a dictionary lookup in tests.</param>
     public EnvironmentOverrides(Func<string, string?> read)
     {

@@ -363,6 +363,11 @@ public sealed class DownloadFileTool : AIFunction
         }
 
         string path = ToolArguments.ReadString(arguments, PathArgument);
+        if (_files.MentionRefusal(path, PathArgument) is { } mentioned)
+        {
+            return mentioned;
+        }
+
         var (text, source) = await DownloadSourcedAsync(ToolArguments.ReadString(arguments, UrlArgument), path, overwrite ?? false, expected, cancellationToken).ConfigureAwait(false);
         return ToolSourcedResult.Of(text, source);
     }

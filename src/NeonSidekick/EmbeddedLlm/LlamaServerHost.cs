@@ -52,7 +52,7 @@ public sealed class EmbeddedLlmException : Exception
     public bool VisualCppMissing { get; }
 
     /// <summary>
-    /// True when the kill switch (Ctrl+Alt+X, 2026-10-01) stopped the start: the user's own act, not a failure, so no CUDA to
+    /// True when the kill switch (Ctrl+Alt+Z, 2026-10-01) stopped the start: the user's own act, not a failure, so no CUDA to
     /// Vulkan fallback and no error line.
     /// </summary>
     public bool Killed { get; }
@@ -105,7 +105,7 @@ public interface ILlamaServerHost : IAsyncDisposable
     void Stop();
 
     /// <summary>
-    /// The kill switch (Ctrl+Alt+X, 2026-10-01, the user's ask): <see cref="Stop"/> without waiting for a start in progress —
+    /// The kill switch (Ctrl+Alt+Z, 2026-10-01, the user's ask): <see cref="Stop"/> without waiting for a start in progress —
     /// the process killed whether it is up or still loading, and that start then throws with
     /// <see cref="EmbeddedLlmException.Killed"/>. True when there was a process to kill.
     /// </summary>
@@ -149,7 +149,7 @@ public interface ILlamaServerHost : IAsyncDisposable
 /// is refused as not checked (<see cref="VramRefusal"/>). The report is fed only then (the same day's review): before and
 /// after, lines go to the log and the tail alone. The <c>-lv 4</c> the launch passed stays for the server's life — llama-server
 /// has no way to lower it at run time — so its request lines stay in the Debug log.</item>
-/// <item>the kill switch (Ctrl+Alt+X, later on 2026-10-01, <see cref="Kill"/>) stops the process outside the gate, so a load in
+/// <item>the kill switch (Ctrl+Alt+Z, later on 2026-10-01, <see cref="Kill"/>) stops the process outside the gate, so a load in
 /// progress never holds it up; that start finds its process gone and throws with <see cref="EmbeddedLlmException.Killed"/>,
 /// and a server killed between ready and its record is never reported running.</item>
 /// </list>

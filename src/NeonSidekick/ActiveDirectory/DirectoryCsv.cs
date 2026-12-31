@@ -117,6 +117,11 @@ public static class DirectoryCsv
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(to);
+        if (root.MentionRefusal(to, "to") is { } mentioned)
+        {
+            return (null, mentioned);
+        }
+
         string path = to.Trim();
         if (path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase))
         {

@@ -88,6 +88,37 @@ public class LlmSessionTests
         Assert.Equal("none", session.ReasoningChoicesFor(blank, linked: true)!.Words);
     }
 
+    /// <summary>LM Studio too (2026-12-30, the last-15 review's #21): its own API says the levels, so <c>/server</c>'s picker offers those and not all five.</summary>
+    [Fact]
+    public async Task ReasoningLevels_OfAPickedLmStudio_AreItsOwnApis()
+    {
+        _http.Map("http://127.0.0.1:1234/api/v1/models", HttpStatusCode.OK,
+            """{"models":[{"type":"llm","key":"qwen","loaded_instances":[],"capabilities":{"reasoning":{"allowed_options":["off","on"],"default":"on"}}}]}""");
+        var blank = new AppSettingsData { LlmUrl = "http://127.0.0.1:1234/v1" };
+        using var session = new LlmSession(new LlmEndpointProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)), new ContextLengthProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)),
+            (_, _) => new FakeChatClient { ReasoningFinal = false });
+
+        await session.AskReasoningAsync(blank, LlmServer.From(new Uri(blank.LlmUrl), new ProbeResult(true, ["qwen"], "1 model", LmStudio.Owner), null), CancellationToken.None);
+
+        Assert.Equal("none or on", session.ReasoningChoicesFor(blank)!.Words);
+    }
+
+    /// <summary>The picked server's own key goes with the question (2026-12-31): the settings of the last connect don't hold it yet.</summary>
+    [Fact]
+    public async Task ReasoningLevels_OfAPickedLmStudio_AreAskedWithItsOwnKey()
+    {
+        _http.Map("http://127.0.0.1:1234/api/v1/models", (request, _) => Task.FromResult(request.Headers.Authorization?.Parameter == "sk-lm"
+            ? StubHttpMessageHandler.Json(HttpStatusCode.OK, """{"models":[{"type":"llm","key":"qwen","loaded_instances":[],"capabilities":{"reasoning":{"allowed_options":["off","on"],"default":"on"}}}]}""")
+            : StubHttpMessageHandler.Json(HttpStatusCode.Unauthorized, "{}")));
+        var picked = new AppSettingsData { LlmUrl = "http://127.0.0.1:1234/v1", LlmApiKey = "sk-lm" };
+        using var session = new LlmSession(new LlmEndpointProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)), new ContextLengthProbe(new HttpClient(_http), TimeSpan.FromMilliseconds(500)),
+            (_, _) => new FakeChatClient { ReasoningFinal = false });
+
+        await session.AskReasoningAsync(picked, LlmServer.From(new Uri(picked.LlmUrl), new ProbeResult(true, ["qwen"], "1 model", LmStudio.Owner), null), CancellationToken.None);
+
+        Assert.Equal("none or on", session.ReasoningChoicesFor(picked)!.Words);
+    }
+
     /// <summary>
     /// The server asked again with no model named and no answer this time (2026-12-26, the last-10 review's #6): what it ran before says nothing of what it
     /// runs now, so its levels aren't offered.

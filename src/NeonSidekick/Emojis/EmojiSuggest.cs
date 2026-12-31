@@ -1,3 +1,5 @@
+using NeonSidekick.Files;
+
 namespace NeonSidekick.Emojis;
 
 /// <summary>
@@ -36,7 +38,7 @@ public static class EmojiSuggest
         ArgumentNullException.ThrowIfNull(profileName);
         ArgumentNullException.ThrowIfNull(entries);
         var nameWords = Useful(SplitName(profileName));
-        string head = persona is null ? "" : persona.Length > PersonaChars ? persona[..PersonaChars] : persona;
+        string head = persona is null ? "" : persona.Length > PersonaChars ? TextCut.Safe(persona, PersonaChars) : persona;
         var personaWords = Useful(EmojiSearch.Words(head)).Where(w => !nameWords.Contains(w)).ToList();
         if (nameWords.Count == 0 && personaWords.Count == 0)
         {

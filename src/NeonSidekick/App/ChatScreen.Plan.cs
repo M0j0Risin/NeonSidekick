@@ -319,11 +319,6 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// <c>/plan ralph</c>'s words (2026-10-18): none, a name, a count, or one of each in either order is true (<paramref name="name"/> empty for none,
-    /// <paramref name="passes"/> null for none); a count out of <see cref="AppSettingsData.MinRalphLoopPasses"/>–<see cref="AppSettingsData.MaxRalphLoopPasses"/>
-    /// is false with the word in <paramref name="badCount"/>; anything else (more words, two names) is null — not this form. Pure.
-    /// </summary>
-    /// <summary>
     /// The plan <paramref name="rest"/> names when it is one word of digits and a plan has that name (2026-10-20, a review: such a name parsed as a
     /// pass count and could not be named); else null.
     /// </summary>
@@ -333,6 +328,11 @@ internal sealed partial class ChatScreen
         return word.Length > 0 && word.All(char.IsAsciiDigit) && PlanFiles.Resolve(files, word) is not null ? word : null;
     }
 
+    /// <summary>
+    /// <c>/plan ralph</c>'s words (2026-10-18): none, a name, a count, or one of each in either order is true (<paramref name="name"/> empty for none,
+    /// <paramref name="passes"/> null for none); a count out of <see cref="AppSettingsData.MinRalphLoopPasses"/>–<see cref="AppSettingsData.MaxRalphLoopPasses"/>
+    /// is false with the word in <paramref name="badCount"/>; anything else (more words, two names) is null — not this form. Pure.
+    /// </summary>
     internal static bool? RalphArgs(string after, out string name, out int? passes, out string badCount)
     {
         name = "";

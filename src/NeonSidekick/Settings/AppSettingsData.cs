@@ -1201,7 +1201,7 @@ public sealed class AppSettingsData
     /// Whether a local model's load stops the others on this computer's GPU first (2026-11-10, the user's ask: someone with the VRAM keeps
     /// several up): an embedded model's load or a server on this computer stops the running chosen Docker containers, and any other pick
     /// unloads the embedded model. On by default (the old behavior). Off, they run side by side (embedded models still swap: the main
-    /// server runs one, 2026-11-11, the review); Ctrl+Alt+X still unloads the embedded model. Container to container is <see cref="DockerServerOneAtATime"/>'s. Read at each connect or load, so no reconnect. No variable.
+    /// server runs one, 2026-11-11, the review); Ctrl+Alt+Z still unloads the embedded model. Container to container is <see cref="DockerServerOneAtATime"/>'s. Read at each connect or load, so no reconnect. No variable.
     /// </summary>
     public bool LlmOneLocalModel { get; set; } = true;
 

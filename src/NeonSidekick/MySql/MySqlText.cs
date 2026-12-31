@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using NeonSidekick.Files;
 using NeonSidekick.Sql;
 
 namespace NeonSidekick.MySql;
@@ -350,7 +351,7 @@ public static class MySqlText
         }
 
         string text = sb.ToString().TrimEnd('\n');
-        return text.Length <= maxChars ? text : text[..maxChars] + "\n[… cut at the text cap]";
+        return text.Length <= maxChars ? text : TextCut.Safe(text, maxChars) + "\n[… cut at the text cap]";
     }
 
     /// <summary><c>mysql_columns</c>' answer: the rows as a listing, nullability a word, the description column only when a column has one.</summary>
@@ -430,7 +431,7 @@ public static class MySqlText
         }
 
         string text = sb.ToString().TrimEnd('\n');
-        return text.Length <= maxChars ? text : text[..maxChars] + "\n[… cut at the text cap]";
+        return text.Length <= maxChars ? text : TextCut.Safe(text, maxChars) + "\n[… cut at the text cap]";
     }
 
     /// <summary>The mark on an index nothing has read since the server started (a key's index is never marked). Pinned.</summary>
@@ -572,7 +573,7 @@ public static class MySqlText
 
     private static string At(string[] row, int index) => row.Length > index ? row[index] : SqlText.Null;
 
-    private static string Clip(string text, int max) => text.Length <= max ? text : text[..max] + "…";
+    private static string Clip(string text, int max) => text.Length <= max ? text : TextCut.Safe(text, max) + "…";
 
     private static string Millis(TimeSpan elapsed) => Invariant((long)Math.Round(elapsed.TotalMilliseconds)) + " ms";
 

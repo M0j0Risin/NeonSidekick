@@ -749,7 +749,7 @@ internal sealed unsafe class ThumbsWindowThread
                 if (action == ThumbsAction.None)
                 {
                     // F10 alone: no menu bar to enter (the default's menu mode would swallow the next key).
-                    if (TerminalHandoff.Take(key) || (key == ThumbsState.VkF10 && !alt))
+                    if (TerminalHandoff.Take(key, ViewerState.IsAutoRepeat((long)lParam)) || (key == ThumbsState.VkF10 && !alt))
                     {
                         return IntPtr.Zero;
                     }

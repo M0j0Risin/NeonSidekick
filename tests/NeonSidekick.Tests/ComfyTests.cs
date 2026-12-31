@@ -559,6 +559,12 @@ public sealed class ComfyTests : IDisposable
         Assert.Equal("faceswap", request!.Workflow);
         Assert.Equal("", request.Prompt);
         Assert.Equal(["target.png", "my face.png"], request.Images);
+
+        // The mention's * (2026-12-30, the last-15 review's #23); before a word that is no workflow it is the prompt's.
+        Assert.Equal("faceswap", ComfyImagine.Parse("*faceswap --image a.png --image2 b.png", workflows).Request!.Workflow);
+        var plain = ComfyImagine.Parse("*glowing* cat", workflows).Request!;
+        Assert.Equal((null, "*glowing* cat"), (plain.Workflow, plain.Prompt));
+
         Assert.Equal(ComfyText.ImagineUsage, ComfyImagine.Parse("restyle --image a.png", workflows).Error);
         Assert.Equal("Error: --image2 needs --image: the input pictures fill image, image2, image3 in order", ComfyImagine.Parse("faceswap --image2 a.png", workflows).Error);
         Assert.Equal("--image3 takes a path, not ''", ComfyImagine.Parse("faceswap --image a --image3", workflows).Error);

@@ -1,5 +1,6 @@
 using System.Globalization;
 using NeonSidekick.Computers;
+using NeonSidekick.Files;
 using NeonSidekick.Llm.Tools;
 
 namespace NeonSidekick.Tasks;
@@ -45,7 +46,7 @@ public static class TaskText
         ArgumentNullException.ThrowIfNull(result);
         int newline = result.IndexOf('\n', StringComparison.Ordinal);
         string first = newline < 0 ? result : result[..newline];
-        return "(" + Glyph + " " + (first.Length > 160 ? first[..159] + "…" : first) + ")";
+        return "(" + Glyph + " " + (first.Length > 160 ? TextCut.Safe(first, 159) + "…" : first) + ")";
     }
 
     public static string WithheldFromAdvisor(string tool, string? path) =>

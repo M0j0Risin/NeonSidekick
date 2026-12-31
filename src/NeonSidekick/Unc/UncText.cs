@@ -70,16 +70,16 @@ public static class UncText
     public const string NoSharesOffered = "Error: no UNC share is offered; the user turns on UNC tools and offers a share in UNC shares (the UNC tab of /tools)";
 
     /// <summary>
-    /// <c>open</c> on a <c>runas</c> share on the network (2026-10-01, the user's call): the program the shell starts runs as the
-    /// user, never with the share's sign-in, so the model is pointed to a copy instead. Pinned.
-    /// </summary>
-    /// <summary>
     /// The line's note for a pasted picture path on a host the app doesn't know (2026-10-22, review K7, the fix plan's D13): it stays text,
     /// unopened, so pasting a stranger's path never signs in to it.
     /// </summary>
     public static string PasteNotOpened(string host) =>
         $"(not attached: {host} is not a UNC share's server or a mapped drive's, so the app left the path as text)";
 
+    /// <summary>
+    /// <c>open</c> on a <c>runas</c> share on the network (2026-10-01, the user's call): the program the shell starts runs as the
+    /// user, never with the share's sign-in, so the model is pointed to a copy instead. Pinned.
+    /// </summary>
     public static string OpenRunAsRefused(string name) =>
         $"Error: share '{name}' signs in as another account, which a program the shell starts cannot use; unc_fetch the file into the working directory, then open the copy there";
 

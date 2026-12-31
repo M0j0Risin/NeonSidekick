@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.Sql;
 
@@ -607,7 +608,7 @@ public static class SqlText
         }
 
         string text = sb.ToString().TrimEnd('\n');
-        return text.Length <= maxChars ? text : text[..maxChars] + "\n[… cut at the text cap]";
+        return text.Length <= maxChars ? text : TextCut.Safe(text, maxChars) + "\n[… cut at the text cap]";
     }
 
     /// <summary>
@@ -715,7 +716,7 @@ public static class SqlText
         }
 
         string text = sb.ToString().TrimEnd('\n');
-        return text.Length <= maxChars ? text : text[..maxChars] + "\n[… cut at the text cap]";
+        return text.Length <= maxChars ? text : TextCut.Safe(text, maxChars) + "\n[… cut at the text cap]";
     }
 
     /// <summary>The mark on a nonclustered index no query has read since the server started. Pinned.</summary>

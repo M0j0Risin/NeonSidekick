@@ -67,6 +67,11 @@ public sealed class UncFetchTool : UncTool
             return error!;
         }
 
+        if (_sandbox.MentionRefusal(to, ToArgument) is { } mentioned)
+        {
+            return mentioned;
+        }
+
         // Waited out as a write is, the copy reading the token between files (2026-10-22, review H3: it writes the working directory, but
         // ran as a read, so Esc returned the turn while the copy ran on and a retry raced a second one); what it wrote is logged.
         var result = await Unc.RunAsync(target, write: true, files =>

@@ -1,4 +1,5 @@
 using System.Globalization;
+using NeonSidekick.Files;
 using NeonSidekick.Postgres;
 using NeonSidekick.Sql;
 using NeonSidekick.UI;
@@ -101,7 +102,7 @@ internal static class PostgresCheck
         {
             var cells = types.Grids[0].Columns.Zip(types.Grids[0].Rows[0]).ToList();
             var unreadable = cells.Where(c => c.First != "numeric_big" && c.Second.StartsWith('(') && c.Second.Contains(':', StringComparison.Ordinal)).Select(c => c.First).ToList();
-            string detail = string.Join(", ", cells.Select(c => c.First + "=" + (c.Second.Length > 24 ? c.Second[..24] + "…" : c.Second)));
+            string detail = string.Join(", ", cells.Select(c => c.First + "=" + (c.Second.Length > 24 ? TextCut.Safe(c.Second, 24) + "…" : c.Second)));
             checks.Add(new SmokeCheck("postgres:types", unreadable.Count == 0, unreadable.Count == 0 ? detail : "unreadable: " + string.Join(", ", unreadable) + " — " + detail));
         }
         else

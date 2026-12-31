@@ -275,16 +275,6 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// A click on the screen (2026-10-12, <see cref="KeySource.HomeBarClick"/>, on the reading task): not the bar's, or the bar's
-    /// — a single click on a chip flashes its note, a second within the pair's interval does what the chip does (a call at once,
-    /// marked pending until the state changes; or the line that asks or opens its pane); a right-click opens its pane; ‹ › turn
-    /// the page (the ⌂ status glyph's note and its double-click to the picker went later on 2026-10-12, the user's call). A click on the bar's blanks is not the bar's: it
-    /// goes on to the readers as a click on the toolbar's blanks (<see cref="ScreenPane.TryHitToolbar"/>), so a double-click there
-    /// opens the bar's settings page as on every other bar (2026-10-12, the user's ask; spent until then). Since 2026-10-13 (the user's ask: as
-    /// on the home bar) a right-click on a toolbar glyph is its double-click's line too (<see cref="ToolbarRightClick"/>), and later that
-    /// day (the user's ask) a right-click on a bar's open space is the blanks' line too.
-    /// </summary>
-    /// <summary>
     /// A right-click on a toolbar glyph (2026-10-13, the user's ask: as a home bar chip's): its double-click's line
     /// (<see cref="ToolbarWord"/>), read as a command chord's wherever the click is read — the idle line, a pane, under a reply — and never
     /// the line's paste. The path, the model's name and its mark are not ours (the user's call). Later on 2026-10-13 (the user's ask: "just
@@ -313,6 +303,16 @@ internal sealed partial class ChatScreen
         return (tool is { } bar ? BarSettingsLine(bar.Zone) : hint is { } text ? BarSettingsLine(text.Zone) : null) is { } page ? HomeClick.Run(page) : HomeClick.NotOurs;
     }
 
+    /// <summary>
+    /// A click on the screen (2026-10-12, <see cref="KeySource.HomeBarClick"/>, on the reading task): not the bar's, or the bar's
+    /// — a single click on a chip flashes its note, a second within the pair's interval does what the chip does (a call at once,
+    /// marked pending until the state changes; or the line that asks or opens its pane); a right-click opens its pane; ‹ › turn
+    /// the page (the ⌂ status glyph's note and its double-click to the picker went later on 2026-10-12, the user's call). A click on the bar's blanks is not the bar's: it
+    /// goes on to the readers as a click on the toolbar's blanks (<see cref="ScreenPane.TryHitToolbar"/>), so a double-click there
+    /// opens the bar's settings page as on every other bar (2026-10-12, the user's ask; spent until then). Since 2026-10-13 (the user's ask: as
+    /// on the home bar) a right-click on a toolbar glyph is its double-click's line too (<see cref="ToolbarRightClick"/>), and later that
+    /// day (the user's ask) a right-click on a bar's open space is the blanks' line too.
+    /// </summary>
     private HomeClick HomeBarClick(InputEvent.Click click)
     {
         if (!_pane.TryHitHomeBar(click.X, click.Y, out var span))

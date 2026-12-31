@@ -129,6 +129,38 @@ public sealed class UncToolsTests : IDisposable
         Assert.Contains(UncDeleteTool.ToolName, new AppSettingsData().ToolsDisabled);   // opt-in even under UNC writes
     }
 
+    /// <summary>
+    /// A mention as the name to write, on a share and from one (2026-12-30, the last-15 review's #14): refused as <c>write_file</c> refuses it, the bare name and
+    /// the argument named, and nothing is made. The sandbox and the share are each asked about their own names.
+    /// </summary>
+    [WindowsFact]
+    public async Task AMentionAsTheNameToWrite_IsRefused_OnTheShareAndFromIt()
+    {
+        _settings.UncWrites = true;
+        Put(_data, @"docs\old.txt", "old\n");
+        Put(_sandboxRoot, "notes.txt", "mine\n");
+        Put(_sandboxRoot, "put.txt", "mine\n");
+        string[] Everything() => [.. Directory.EnumerateFileSystemEntries(_dir, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
+        string Mentioned(string argument, string? create = null) => UncText.Scoped(() => FileText.MentionedForWrite("@notes.txt", "notes.txt", create, argument), _catalog.Shares[1]);
+        string InDocs(string argument, string name = "docs/new.txt") => FileText.MentionedFolderForWrite("@docs", "docs", name, argument);
+        var before = Everything();
+
+        Assert.Equal(Mentioned("path", "mode: create"), await Invoke<UncWriteTool>(("share", "data"), ("path", "@notes.txt"), ("content", "x")));
+        Assert.Equal(InDocs("path"), await Invoke<UncWriteTool>(("share", "data"), ("path", "@docs/new.txt"), ("content", "x"), ("mode", "create")));
+        Assert.Equal(InDocs("path", "docs/sub"), await Invoke<UncCreateDirectoryTool>(("share", "data"), ("path", "@docs/sub")));
+        Assert.Equal(Mentioned("to"), await Invoke<UncCopyTool>(("share", "data"), ("from", "docs/old.txt"), ("to", "@notes.txt"), ("overwrite", true)));
+        Assert.Equal(InDocs("to"), await Invoke<UncMoveTool>(("share", "data"), ("from", "notes.txt"), ("to", "@docs/new.txt")));
+        Assert.Equal(Mentioned("to"), await Invoke<UncPutTool>(("share", "data"), ("from", "put.txt"), ("to", "@notes.txt"), ("overwrite", true)));
+        Assert.Equal(Mentioned("to"), await Invoke<UncFetchTool>(("share", "data"), ("path", "docs/old.txt"), ("to", "@notes.txt"), ("overwrite", true)));
+        Assert.Equal(before, Everything());
+
+        // Its own source under the sign, a name with nothing behind it, and a file really called so by mode: create.
+        Assert.DoesNotContain("Error", await Invoke<UncMoveTool>(("share", "data"), ("from", "notes.txt"), ("to", "@notes.txt")));
+        Assert.DoesNotContain("Error", await Invoke<UncFetchTool>(("share", "data"), ("path", "docs/old.txt"), ("to", "@fresh.txt")));
+        Assert.DoesNotContain("Error", await Invoke<UncCreateDirectoryTool>(("share", "data"), ("path", "@docs")));
+        Assert.True(File.Exists(Path.Combine(_data, "@notes.txt")));
+    }
+
     [WindowsFact]
     public async Task UncShares_ListsEachShare_AndCheckReachesThem()
     {

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.Llm.Hosted;
 
@@ -662,7 +663,7 @@ public sealed class HostedRepairStream : Stream
         return new HostedApiException(_provider, status, type, message);
     }
 
-    private static string UntrustedWord(string word) => Tools.UntrustedText.OneLine(word.Length > 40 ? word[..40] : word);
+    private static string UntrustedWord(string word) => Tools.UntrustedText.OneLine(word.Length > 40 ? TextCut.Safe(word, 40) : word);
 
     private void Emit(string text)
     {

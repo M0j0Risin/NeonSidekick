@@ -131,7 +131,7 @@ The [Browser window](INTERFACE.md#the-browser-window) does what it does on Windo
 *Shell › Isolation* runs the shell under a macOS sandbox profile instead of Windows' container. It needs `/usr/bin/sandbox-exec`, which macOS ships.
 
 * **Blocked:** writes outside the working directory and its private temp folder, the app's home, the credential folders and files (`~/.ssh`, `~/.aws`, `~/.kube`, the Keychains, `.git-credentials`, `.netrc`, `.npmrc`…), the SSH and gpg agents, local servers, every usual Docker socket, `open` and AppleScript.
-* **The project's trusted files:** a command can't write the working directory's `.claude`, `.neon`, `.git/hooks`, `.git/config`, `.mcp.json`, `NEON.md`, `AGENTS.md` or `CLAUDE.md`.
+* **The project's trusted files:** a command can't write the working directory's `.claude`, `.neon`, `.git/hooks`, `.git/config`, `.git/commondir`, `.mcp.json`, `NEON.md`, `AGENTS.md` or `CLAUDE.md`, in any casing, nor rename `.git` or the working directory. git still works inside it.
 * **A private temp:** isolated commands get their own temp folder, and .NET, NuGet, npm and pip caches there, one set per working directory.
 * **Still readable:** your other files (git reads your own git settings, with no fallback to *Git › User name* and *email*), which a command can send out unless *Shell › Isolation network* is `none`. Remote git over SSH needs isolation off.
 * **The network:** `none` closes it; `internet`, `lan` and `both` all allow everything off this Mac, since the sandbox can't tell them apart. This Mac's own network addresses are closed like loopback, so a server on this Mac that listens on every address stays out of reach.

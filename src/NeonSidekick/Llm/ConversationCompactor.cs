@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.AI;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.Llm;
 
@@ -1819,7 +1820,7 @@ public static partial class ConversationCompactor
                         break;
                     case DataContent document when ConversationHistory.DocumentText(document) is { } pdf:
                         // An attached PDF (2026-10-14, the PDF plan's gap 5): its text, cut, so the summary keeps what it said.
-                        parts.Add(pdf.Length <= Pdf.PdfText.LeftOutChars ? pdf : pdf[..Pdf.PdfText.LeftOutChars] + LeanCut(pdf.Length - Pdf.PdfText.LeftOutChars));
+                        parts.Add(pdf.Length <= Pdf.PdfText.LeftOutChars ? pdf : TextCut.Safe(pdf, Pdf.PdfText.LeftOutChars) + LeanCut(pdf.Length - Pdf.PdfText.LeftOutChars));
                         break;
                     case DataContent:
                         parts.Add(LeanPicture);

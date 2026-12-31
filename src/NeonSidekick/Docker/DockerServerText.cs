@@ -142,7 +142,7 @@ public static class DockerServerText
     /// What a failed load says with <c>Model › One local model</c> or <c>Docker containers one at a time</c> off (2026-11-11, the review): the models
     /// this app keeps running beside it may be what left too little memory, and the ways to free it.
     /// </summary>
-    public const string SideBySideHint = "other models this app keeps running may hold the GPU's memory: Model › One local model, Docker containers one at a time, Ctrl+Alt+X";
+    public const string SideBySideHint = "other models this app keeps running may hold the GPU's memory: Model › One local model, Docker containers one at a time, Ctrl+Alt+Z";
 
     /// <summary>
     /// A side-by-side start refused before the engine's raw bind error (2026-11-11, the review: with <c>Docker containers one at a time</c> off,

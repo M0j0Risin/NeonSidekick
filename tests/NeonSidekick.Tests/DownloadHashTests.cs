@@ -49,6 +49,19 @@ public sealed class DownloadHashTests : IDisposable
     private async Task<string> CallAsync(params (string Name, object? Value)[] pairs) =>
         ToolAnswers.Text(await _download.InvokeAsync(new AIFunctionArguments(pairs.ToDictionary(p => p.Name, p => p.Value)), CancellationToken.None))!;
 
+    /// <summary>A mention as the name to save under (2026-12-30, the last-15 review's #14): refused before anything is fetched.</summary>
+    [Fact]
+    public async Task AMentionedPath_IsRefused_BeforeTheDownload()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "docs"));
+        File.WriteAllText(Path.Combine(_root, "tool.zip"), "old");
+
+        Assert.Equal(Files.FileText.MentionedForWrite("@tool.zip", "tool.zip"), await CallAsync(("url", "https://example.com/tool.zip"), ("path", "@tool.zip"), ("overwrite", true)));
+        Assert.Equal(Files.FileText.MentionedFolderForWrite("@docs", "docs", "docs/tool.zip"), await CallAsync(("url", "https://example.com/tool.zip"), ("path", "@docs/tool.zip")));
+        Assert.Empty(_http.Requests);
+        Assert.Equal("old", File.ReadAllText(Path.Combine(_root, "tool.zip")));
+    }
+
     [Fact]
     public async Task AMatch_IsSaved_AndSaysVerified()
     {

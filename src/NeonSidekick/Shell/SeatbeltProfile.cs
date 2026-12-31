@@ -8,7 +8,7 @@ namespace NeonSidekick.Shell;
 /// <c>)</c>, which would end an SBPL string early): every path goes in as a <c>-D NAME=value</c> parameter, read with <c>(param "NAME")</c> —
 /// <c>ROOT</c> the working directory, <c>TMP</c> the temp folder, <c>APP_HOME</c> the app's home (never <c>HOME</c>, which SBPL readers take for
 /// your user folder), <c>CRED_0</c>… the credential folders, <c>SOCKET_0</c>… the denied sockets (Docker's, the SSH agent's, gpg's), and
-/// <c>TRUSTED_DIR_0</c>…/<c>TRUSTED_FILE_0</c>… the working folder's trusted files (2026-12-03, the review's #102).
+/// <c>TRUSTED_DIR_0</c>…/<c>TRUSTED_FILE_0</c>… the working folder's trusted files (2026-12-03, the review's #102), <c>GIT</c> its <c>.git</c>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -32,6 +32,10 @@ public static class SeatbeltProfile
     public const string SocketParam = "SOCKET_";
     public const string TrustedFolderParam = "TRUSTED_DIR_";
     public const string TrustedFileParam = "TRUSTED_FILE_";
+    public const string GitParam = "GIT";
+
+    /// <summary>The working folder's <c>.git</c>, itself never written (what is in it is, but for the trusted names): see <see cref="Text"/>.</summary>
+    public const string GitFolder = ".git";
 
     /// <summary>
     /// The working folder's folders an isolated command may not write (2026-12-03, the review's #102): what a later <c>/claude</c>, the app or git
@@ -39,14 +43,62 @@ public static class SeatbeltProfile
     /// </summary>
     public static readonly IReadOnlyList<string> TrustedFolders = [".claude", ".neon", ".git/hooks"];
 
-    /// <summary>The working folder's files an isolated command may not write, as <see cref="TrustedFolders"/>. Pinned.</summary>
-    public static readonly IReadOnlyList<string> TrustedFiles = [".mcp.json", ".git/config", "NEON.md", "AGENTS.md", "CLAUDE.md"];
+    /// <summary>
+    /// The working folder's files an isolated command may not write, as <see cref="TrustedFolders"/>. <c>.git/commondir</c> (2026-12-31) names another
+    /// folder to take config and hooks from, and git writes it for its worktrees alone, under <c>.git/worktrees</c>. Pinned.
+    /// </summary>
+    public static readonly IReadOnlyList<string> TrustedFiles = [".mcp.json", ".git/config", ".git/config.worktree", ".git/commondir", "NEON.md", "AGENTS.md", "CLAUDE.md"];
 
     /// <summary>launchd's per-login sockets (<c>SSH_AUTH_SOCK</c>'s agent), refused whatever the variable says (2026-12-03, the review's #97).</summary>
     public const string LaunchdListeners = "^/private/tmp/com\\.apple\\.launchd\\.[^/]+/Listeners$";
 
-    /// <summary>The profile for <paramref name="network"/> naming <paramref name="credentials"/> credential folders and <paramref name="sockets"/> denied sockets.</summary>
-    public static string Text(IsolationNetwork network, int credentials, int sockets)
+    /// <summary>
+    /// The regex that finds a trusted name in any casing in a folder <paramref name="depth"/> levels down (2026-12-30, the last-15 review's #8: a Mac's
+    /// disk takes <c>.MCP.json</c> for <c>.mcp.json</c>, and the names were compared as written). Tied to the depth, so a package's own
+    /// <c>AGENTS.md</c> in a subfolder can still be written; the caller holds it to ROOT. The disk also folds a few letters that aren't ASCII (ſ is s,
+    /// K is k, ﬁ is fi), so any such run counts for those; the text itself stays ASCII. Only what every SBPL regex has: classes, groups, <c>|</c>, <c>+</c>.
+    /// Pure.
+    /// </summary>
+    public static string AnyCase(string name, int depth, bool folder)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var sb = new StringBuilder("^");
+        for (int i = 0; i < depth; i++)
+        {
+            sb.Append("/[^/]+");
+        }
+
+        sb.Append('/');
+        for (int i = 0; i < name.Length; i++)
+        {
+            char upper = char.ToUpperInvariant(name[i]), lower = char.ToLowerInvariant(name[i]);
+            if (lower == 'f' && i + 1 < name.Length && char.ToLowerInvariant(name[i + 1]) == 'i')
+            {
+                sb.Append("([Ff][Ii]|[^ -~]+)");
+                i++;
+            }
+            else if (lower is 's' or 'k')
+            {
+                sb.Append("([").Append(upper).Append(lower).Append("]|[^ -~]+)");
+            }
+            else if (char.IsAsciiLetter(lower))
+            {
+                sb.Append('[').Append(upper).Append(lower).Append(']');
+            }
+            else
+            {
+                sb.Append(lower == '.' ? "\\." : lower.ToString());
+            }
+        }
+
+        return sb.Append(folder ? "(/|$)" : "$").ToString();
+    }
+
+    /// <summary>
+    /// The profile for <paramref name="network"/> naming <paramref name="credentials"/> credential folders and <paramref name="sockets"/> denied sockets;
+    /// <paramref name="depth"/> is how many levels down the working folder is (<c>/Users/a/repo</c> is 3), for <see cref="AnyCase"/>.
+    /// </summary>
+    public static string Text(IsolationNetwork network, int credentials, int sockets, int depth)
     {
         var sb = new StringBuilder();
         sb.Append("(version 1)\n");
@@ -74,7 +126,11 @@ public static class SeatbeltProfile
         // The working directory again, after the app's home: the default one is <home>/profiles/<name>/files.
         sb.Append("(allow file-read* file-write* (subpath (param \"").Append(RootParam).Append("\")))\n");
         // The working folder's trusted files, after it (2026-12-03, the review's #102): never written, nor made.
-        sb.Append("(deny file-write*");
+        // The working folder itself and its .git too (2026-12-30, the last-15 review's #7): either could be renamed away, its hooks written, and renamed
+        // back, or a made-up .git moved in. The rule is the folder's own path, so git still writes inside it. Of the working folder only its removal, which a
+        // rename needs (2026-12-31): its time and mode are set by an ordinary tar, rsync or cp -p into it.
+        sb.Append("(deny file-write-unlink (literal (param \"").Append(RootParam).Append("\")))\n");
+        sb.Append("(deny file-write*\n  (literal (param \"").Append(GitParam).Append("\"))");
         for (int i = 0; i < TrustedFolders.Count; i++)
         {
             sb.Append("\n  (subpath (param \"").Append(TrustedFolderParam).Append(i.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append("\"))");
@@ -86,6 +142,20 @@ public static class SeatbeltProfile
         }
 
         sb.Append(")\n");
+        // The same names in any casing, within ROOT (2026-12-30, the last-15 review's #8), .git with them.
+        sb.Append("(deny file-write* (require-all (subpath (param \"").Append(RootParam).Append("\")) (require-any");
+        sb.Append("\n  (regex #\"").Append(AnyCase(GitFolder, depth, folder: false)).Append("\")");
+        foreach (string folder in TrustedFolders)
+        {
+            sb.Append("\n  (regex #\"").Append(AnyCase(folder, depth, folder: true)).Append("\")");
+        }
+
+        foreach (string file in TrustedFiles)
+        {
+            sb.Append("\n  (regex #\"").Append(AnyCase(file, depth, folder: false)).Append("\")");
+        }
+
+        sb.Append(")))\n");
         // Network: loopback never, all IP under none.
         if (network is IsolationNetwork.None or IsolationNetwork.Hosts)   // hosts never reaches a Mac; closed if it did (2026-12-24)
         {
@@ -236,10 +306,11 @@ public static class SeatbeltLaunch
         ArgumentNullException.ThrowIfNull(paths);
         var arguments = new List<string>
         {
-            "-p", SeatbeltProfile.Text(paths.Network, paths.Credentials.Count, paths.DeniedSockets.Count),
+            "-p", SeatbeltProfile.Text(paths.Network, paths.Credentials.Count, paths.DeniedSockets.Count, paths.Root.Split('/', StringSplitOptions.RemoveEmptyEntries).Length),
             "-D", SeatbeltProfile.RootParam + "=" + paths.Root,
             "-D", SeatbeltProfile.TmpParam + "=" + paths.Tmp,
             "-D", SeatbeltProfile.AppHomeParam + "=" + paths.AppHome,
+            "-D", SeatbeltProfile.GitParam + "=" + paths.Root + "/" + SeatbeltProfile.GitFolder,
         };
         for (int i = 0; i < paths.Credentials.Count; i++)
         {

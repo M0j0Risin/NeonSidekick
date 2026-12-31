@@ -823,20 +823,30 @@ public static class EmbeddedLlmText
     public static string DrafterUnreadable(string? model, string reason) =>
         $"llama.cpp {LlamaRelease.Tag} can't load {(string.IsNullOrWhiteSpace(model) ? "the model" : model)}'s drafter: {reason} (turn Embedded drafter off, or a newer llama.cpp may be needed)";
 
-    /// <summary>A start the kill switch (Ctrl+Alt+X, 2026-10-01) stopped mid-load: what the connect logs, at Info. Pinned.</summary>
-    public static string KilledStart(EmbeddedModel model) => $"{model.Display} was unloaded (Ctrl+Alt+X) before it finished loading";
+    /// <summary>A start the kill switch (Ctrl+Alt+Z, 2026-10-01) stopped mid-load: what the connect logs, at Info. Pinned.</summary>
+    public static string KilledStart(EmbeddedModel model) => $"{model.Display} was unloaded (Ctrl+Alt+Z) before it finished loading";
 
     /// <summary>
-    /// The hint row after a first Ctrl+Alt+X with an embedded model to unload (later on 2026-10-01, the user's ask: two presses
-    /// as a safeguard against a stray one); the next within the confirm window unloads it. <c>ExitHint</c>'s shape. Pinned.
+    /// The hint row after a first Ctrl+Alt+Z (later on 2026-10-01, the user's ask), which has put the embedded model to sleep since 2026-12-30 (the user's
+    /// ask; it only armed until then); the next within the confirm window unloads it for good. <c>ExitHint</c>'s shape. Pinned.
     /// </summary>
-    public const string KillArmedHint = "Press Ctrl+Alt+X again to unload the embedded model";
+    public const string KillArmedHint = "Press Ctrl+Alt+Z again to unload the embedded model";
 
-    /// <summary>The log line when a first Ctrl+Alt+X arms the kill switch. Pinned.</summary>
-    public const string KillArmedLog = "Kill switch (Ctrl+Alt+X): armed; a second press within two seconds unloads the embedded model.";
+    /// <summary>The log line when a first Ctrl+Alt+Z arms the kill switch. Pinned.</summary>
+    public const string KillArmedLog = "Kill switch (Ctrl+Alt+Z): armed; a second press within two seconds unloads the embedded model.";
+
+    /// <summary>The notice after Ctrl+Alt+Z's one press (2026-12-30, the user's ask): the model asleep, and what wakes it. Pinned.</summary>
+    public static string AsleepNotice(EmbeddedModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        return $"🦙 {model.Display} is asleep; the next message loads it again";
+    }
+
+    /// <summary>The same in the log. Pinned.</summary>
+    public static string AsleepLogLine(string modelId) => $"Put {modelId} to sleep (Ctrl+Alt+Z).";
 
     /// <summary>
-    /// The screen's notice after the kill switch (Ctrl+Alt+X, 2026-10-01, the user's ask): the models it unloaded, by their
+    /// The screen's notice after the kill switch (Ctrl+Alt+Z twice, 2026-10-01, the user's ask): the models it unloaded, by their
     /// display names (a botchat's extras too), and the way back. Pinned.
     /// </summary>
     public static string KilledNotice(IReadOnlyList<string> names)
@@ -855,11 +865,11 @@ public static class EmbeddedLlmText
         return $"Embedded model unloaded: {string.Join(", ", names)}. The server in use stays connected.";
     }
 
-    /// <summary>The log line of a kill (Ctrl+Alt+X, 2026-10-01): the model ids whose llama-server it stopped.</summary>
+    /// <summary>The log line of a kill (Ctrl+Alt+Z, 2026-10-01): the model ids whose llama-server it stopped.</summary>
     public static string KilledLog(IReadOnlyList<string> ids)
     {
         ArgumentNullException.ThrowIfNull(ids);
-        return $"Kill switch (Ctrl+Alt+X): stopped llama-server for {string.Join(", ", ids)}.";
+        return $"Kill switch (Ctrl+Alt+Z): stopped llama-server for {string.Join(", ", ids)}.";
     }
 
     /// <summary>

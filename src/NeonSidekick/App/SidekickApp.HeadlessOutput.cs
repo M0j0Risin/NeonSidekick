@@ -320,6 +320,9 @@ public sealed partial class SidekickApp
         }
     }
 
+    /// <summary>The environment lines written already (<see cref="Settings.EnvironmentOverrides.Shows"/>).</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _environmentSaid = new(StringComparer.Ordinal);
+
     /// <summary>
     /// Warnings and errors reach the headless info writer as <c>[category] message</c> lines; anything
     /// quieter is dropped. Synchronous because <see cref="DiagnosticLog"/> calls subscribers
@@ -327,7 +330,7 @@ public sealed partial class SidekickApp
     /// </summary>
     private void OnHeadlessDiagnostic(DiagnosticEvent evt)
     {
-        if (evt.Level < DiagnosticLevel.Warning)
+        if (evt.Level < DiagnosticLevel.Warning || !Settings.EnvironmentOverrides.Shows(evt, _environmentSaid))
         {
             return;
         }

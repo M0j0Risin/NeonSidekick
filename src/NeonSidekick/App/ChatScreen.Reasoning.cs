@@ -39,7 +39,7 @@ internal sealed partial class ChatScreen
         return $"{model} takes {choices.Words} for reasoning: /reasoning picks one.";
     }
 
-    /// <summary>The picker of a server that runs already, its levels asked first (llama.cpp, vLLM, SGLang).</summary>
+    /// <summary>The picker of a server that runs already, its levels asked first (llama.cpp, vLLM, SGLang, LM Studio).</summary>
     private async Task AskAndPickReasoningAsync(LlmServer picked, CancellationToken cancellationToken, bool close = true)
     {
         await _session.AskReasoningAsync(_effective(), picked, cancellationToken).ConfigureAwait(false);

@@ -179,7 +179,9 @@ internal static class ReflectionProfile
     /// on the chat's own server and model what differs from <paramref name="chatSettings"/> (<c>same server and model; its own sampling</c>), or
     /// <c>same as this chat</c>.
     /// </summary>
-    public static string Note(string name, AppSettingsData saved, LlmEndpoint? chat, AppSettingsData chatSettings, Func<AppSettingsData, string?> linkedModel)
+    /// <param name="sampling">How the connection resolves some settings (<see cref="LlmSession.ResolveSampling"/>; 2026-12-30, the last-15 review's #24): by its
+    /// cards, its hosted rule and its model's levels, which no name says. Null (the menus of tests): a local server's.</param>
+    public static string Note(string name, AppSettingsData saved, LlmEndpoint? chat, AppSettingsData chatSettings, Func<AppSettingsData, string?> linkedModel, Func<AppSettingsData, LlmSampling>? sampling = null)
     {
         ArgumentNullException.ThrowIfNull(saved);
         ArgumentNullException.ThrowIfNull(chatSettings);
@@ -207,7 +209,8 @@ internal static class ReflectionProfile
                 differs.Add("reasoning");
             }
 
-            if (!SameSampling(LlmSampling.Resolve(saved, chat.ModelId, local: true), LlmSampling.Resolve(chatSettings, chat.ModelId, local: true)))
+            sampling ??= settings => LlmSampling.Resolve(settings, chat.ModelId, local: true);
+            if (!SameSampling(sampling(saved), sampling(chatSettings)))
             {
                 differs.Add("sampling");
             }

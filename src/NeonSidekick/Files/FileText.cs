@@ -226,7 +226,6 @@ public static class FileText
     public static string InProjectSkillFolder(string path) =>
         $"Error: '{path}' is a file of this repo's skill, outside the working directory; read it with load_skill (name: the skill's name, file: the path inside its folder); it's the repo's skill and isn't changed from here";
 
-    /// <summary><c>open</c> on a file in the images folder that is no picture (code review, 2026-10-11): the shell would run it. Pinned.</summary>
     /// <summary>
     /// <c>open</c> on a file it may not start (2026-10-22, review G1, the fix plan's D1: an allow-list of safe types): the kind, what does
     /// open, and the user's own way. Prompt text for the model; the kinds are <see cref="OpenRules"/>'.
@@ -244,6 +243,7 @@ public static class FileText
         return $"Error: '{path}' is {what}: open shows only folders, documents, pictures, PDFs, audio, video and plain text; the user can open it themselves with /open";
     }
 
+    /// <summary><c>open</c> on a file in the images folder that is no picture (code review, 2026-10-11): the shell would run it. Pinned.</summary>
     public static string OpenImagesFolderNotPicture(string path) => $"Error: '{path}' is not a picture: in the user's images folder open shows only pictures and folders";
 
     /// <summary>
@@ -261,8 +261,13 @@ public static class FileText
     /// A write to a name passed with its mention's sign or quotes still on, when the file without them is there (2026-12-30, the review's #15): it made a
     /// second file beside the one the user meant. <paramref name="createWord"/>: <c>write_file</c>'s way to make it all the same; null for a tool with none.
     /// </summary>
-    public static string MentionedForWrite(string path, string bare, string? createWord = null) =>
-        $"Error: nothing is at '{path}', but '{bare}' is there; pass path: {bare}" + (createWord is null ? "" : $", or {createWord} to make a new file really called '{path}'");
+    /// <param name="argument">The argument the name came in (2026-12-30, the last-15 review's #14: every tool that writes, not the two text ones alone).</param>
+    public static string MentionedForWrite(string path, string bare, string? createWord = null, string argument = "path") =>
+        $"Error: nothing is at '{path}', but '{bare}' is there; pass {argument}: {bare}" + (createWord is null ? "" : $", or {createWord} to make a new file really called '{path}'");
+
+    /// <summary>A new file under a mentioned folder (2026-12-30): <c>@docs/new.txt</c> made a second folder, named <c>@docs</c>, beside <c>docs</c>.</summary>
+    public static string MentionedFolderForWrite(string folder, string bareFolder, string bare, string argument = "path") =>
+        $"Error: there is no folder '{folder}', but '{bareFolder}' is there; pass {argument}: {bare}. To mean a second folder really called '{folder}', make that folder first";
 
     public static string Missing(string path) => $"Error: nothing is at '{path}'";
     public static string IsDirectory(string path) => $"Error: '{path}' is a folder, not a file";
@@ -355,7 +360,6 @@ public static class FileText
     public static string EscapeDriftDoubled(string path) =>
         $"Error: every backslash run in old_text is twice as long as in '{path}'; read the file again and pass old_text and new_text with the backslashes as the file has them";
 
-    /// <summary>A <c>patch_file</c> whose <c>new_text</c> is in the file and whose <c>old_text</c> is not: done before, nothing written (2026-09-19). Not an error. Pinned.</summary>
     /// <summary>
     /// An <c>edits</c> list that leaves the file as it was (2026-11-15, the tool-arguments review's #61, #134): nothing saved or journaled. Not an
     /// error, as <see cref="AlreadyApplied"/> isn't. Pinned.
@@ -369,6 +373,7 @@ public static class FileText
     public static string NewTextOnly(string path) =>
         $"Error: its new_text is in {path} but its old_text isn't, while other edits still apply; nothing changed. Read the file and send the edits that are left";
 
+    /// <summary>A <c>patch_file</c> whose <c>new_text</c> is in the file and whose <c>old_text</c> is not: done before, nothing written (2026-09-19). Not an error. Pinned.</summary>
     public static string AlreadyApplied(string path) =>
         $"nothing changed in {path}: it already holds new_text and old_text is not in it, so the edit appears to be applied; do not send it again";
 
@@ -459,16 +464,16 @@ public static class FileText
         null => $"the change to {path} was not answered",
     };
 
-    /// <summary>
-    /// The clause the writer tools' descriptions end on (2026-10-22, the write guard), so the model doesn't spend calls finding the refusals out.
-    /// Prompt text.
-    /// </summary>
     /// <summary>copy from the images folder while the conversation is private (2026-11-28, the a9235f1e review's #29/#74).</summary>
     public const string CopyPrivatePicture = "Error: a saved picture isn't copied out of the images folder in a private conversation; its end deletes the pictures it made, and the copy would stay";
 
     /// <summary>copy of a folder of the images folder (#29/#74): its files go one at a time.</summary>
     public const string CopyPictureFolder = "Error: only a file is copied out of the images folder, not a folder; copy its pictures one at a time";
 
+    /// <summary>
+    /// The clause the writer tools' descriptions end on (2026-10-22, the write guard), so the model doesn't spend calls finding the refusals out.
+    /// Prompt text.
+    /// </summary>
     public const string GuardedPathsSentence =
         " .git, .neon, .claude, .agents/skills, a root .mcp.json and the app's own settings are never written; the project file (NEON.md, AGENTS.md, CLAUDE.md) changes only when the user allows it.";
 
@@ -544,7 +549,7 @@ public static class FileText
     {
         ArgumentNullException.ThrowIfNull(line);
         string trimmed = line.Trim();
-        return trimmed.Length <= WorkingDirectory.MaxQuotedChars ? trimmed : trimmed[..(WorkingDirectory.MaxQuotedChars - 1)] + "…";
+        return trimmed.Length <= WorkingDirectory.MaxQuotedChars ? trimmed : TextCut.Safe(trimmed, WorkingDirectory.MaxQuotedChars - 1) + "…";
     }
     public static string IntoItself(string from, string to) => $"Error: cannot put '{Name(from)}' inside itself ('{to}')";
     public static string TooBig(string path) => $"Error: '{path}' is too large to handle as text";

@@ -337,6 +337,10 @@ public class ClaudeCodeSupportTests
         Assert.Equal(ReflectionProfile.SameAsChat, ReflectionProfile.Note("ada", new AppSettingsData { LlmUrl = "http://localhost:1234", LlmReasoning = "medium" }, Local, chatSettings, linked));
         Assert.Equal("same server and model; its own reasoning", ReflectionProfile.Note("ada", new AppSettingsData { LlmReasoning = "low" }, Local, chatSettings, linked));
         Assert.Equal(ReflectionProfile.AnotherServerOnThisPc, ReflectionProfile.Note("ada", new AppSettingsData { LlmUrl = "embedded" }, Local, chatSettings, linked));
+        // By the connection's own way with sampling (2026-12-30, the last-15 review's #24), not a local server's.
+        var ada = new AppSettingsData { LlmReasoning = "medium", LlmSampling = new() { ["qwen3"] = new() { Temperature = 0.2 } } };
+        Assert.Equal("same server and model; its own sampling", ReflectionProfile.Note("ada", ada, Local, chatSettings, linked));
+        Assert.Equal(ReflectionProfile.SameAsChat, ReflectionProfile.Note("ada", ada, Local, chatSettings, linked, _ => LlmSampling.Resolve(new AppSettingsData(), "qwen3", local: false)));
         Assert.Equal("not needed: ada runs on another server", ReflectionProfile.YieldNote("ada"));
 
         Assert.Equal("ada is on Claude Code: your recent turns go to Anthropic.", ReflectionProfile.PrivacyNote("ada", new AppSettingsData { LlmUrl = "claude-code" }, Local));

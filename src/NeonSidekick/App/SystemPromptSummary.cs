@@ -495,10 +495,10 @@ public static partial class SystemPromptSummary
     /// <summary>The Mac's note when <c>local</c> is unticked (2026-10-20, the code review): the archives are all the tools read then.</summary>
     public const string MacEventLogArchivesOnlyNote = "local not ticked; .logarchive folders only";
 
-    /// <summary>The tail of the ComfyUI group while the image tools cannot be offered (2026-09-24). Pinned.</summary>
     /// <summary>Why the profile advisors' group is not offered (2026-10-10). Pinned.</summary>
     public const string AdvisorsOffSuffix = "Advisors enabled is off";
 
+    /// <summary>The tail of the ComfyUI group while the image tools cannot be offered (2026-09-24). Pinned.</summary>
     public const string ComfyOffSuffix = "ComfyUI tools is off, no ComfyUI URL is set or no workflow is offered";
 
     /// <summary>The tail of the Home Assistant group while its tools cannot be offered (2026-09-28). Pinned.</summary>

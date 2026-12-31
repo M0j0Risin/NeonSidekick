@@ -241,7 +241,7 @@ public sealed class MonitorWords
         foreach (var (entry, name) in settings.Names ?? [])
         {
             string clean = (name ?? "").Trim();
-            clean = clean.Length > MaxName ? clean[..MaxName].TrimEnd() : clean;
+            clean = clean.Length > MaxName ? TextCut.Safe(clean, MaxName).TrimEnd() : clean;
             if (clean.Length > 0 && Normal(entry) is { } normal)
             {
                 names.TryAdd(normal, clean);
@@ -403,7 +403,7 @@ public sealed class MonitorWords
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(rows);
         string clean = NameScrub.Display(name.Trim());
-        clean = clean.Length > MaxName ? clean[..MaxName].TrimEnd() : clean;
+        clean = clean.Length > MaxName ? TextCut.Safe(clean, MaxName).TrimEnd() : clean;
         bool taken = rows.Any(r => r.Code != code
             && ((r.Given is { } g && string.Equals(g, clean, StringComparison.OrdinalIgnoreCase))
                 || (r.Standard is { } s && string.Equals(s, clean, StringComparison.OrdinalIgnoreCase))))

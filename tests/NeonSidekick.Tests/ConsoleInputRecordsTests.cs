@@ -21,6 +21,43 @@ public class ConsoleInputRecordsTests
         Assert.Equal(1, repeat);
     }
 
+    /// <summary>
+    /// The kill switch's chord held is one press (2026-12-30, <see cref="HeldChord"/>): a key's records as Windows sends them, and how many presses the app
+    /// sees. A key-up seen first, as the shell's own Enter leaves one.
+    /// </summary>
+    [Fact]
+    public void TheKillSwitchHeld_IsOnePress_AndTwoRealOnesAreTwo()
+    {
+        var held = new HeldChord();
+        const uint CtrlAlt = LeftCtrlPressed | LeftAltPressed;
+        int Send(ConsoleKey key, char ch, bool down = true, ushort repeat = 1, uint state = CtrlAlt)
+        {
+            var record = Key((ushort)key, ch, down, state, repeat);
+            held.Note(record);
+            return ConsoleInputRecords.TryTranslateKey(record, out var info, out int times) ? ConsoleInputRecords.Presses(ref held, info, times) : 0;
+        }
+
+        // No key-up ever seen: a terminal that sends none, so every press goes through.
+        Assert.Equal([1, 1, 3], new[] { Send(ConsoleKey.Z, '\x1a'), Send(ConsoleKey.Z, '\x1a'), Send(ConsoleKey.Z, '\x1a', repeat: 3) });
+
+        Send(ConsoleKey.Enter, '\r', down: false, state: 0);
+        Send(ConsoleKey.Z, '\x1a', down: false);
+        Assert.Equal([1, 0, 0], new[] { Send(ConsoleKey.Z, '\x1a'), Send(ConsoleKey.Z, '\x1a'), Send(ConsoleKey.Z, '\x1a', repeat: 5) });
+        Send(ConsoleKey.Z, '\x1a', down: false);
+        Assert.Equal(1, Send(ConsoleKey.Z, '\x1a', repeat: 4));   // one record that counts its repeats
+
+        // The key-up gone to another window: the focus back, or another key, and the next press counts.
+        held.Release();
+        Assert.Equal(1, Send(ConsoleKey.Z, '\x1a'));
+        Assert.Equal(1, Send(ConsoleKey.X, '\x18'));
+        Assert.Equal(1, Send(ConsoleKey.Z, '\x1a'));
+
+        // Every other key repeats as it did, the plain Ctrl+Z undo and an AltGr+Z's letter among them.
+        Assert.Equal([1, 1, 4], new[] { Send(ConsoleKey.A, 'a', state: 0), Send(ConsoleKey.A, 'a', state: 0), Send(ConsoleKey.A, 'a', repeat: 4, state: 0) });
+        Assert.Equal([1, 1], new[] { Send(ConsoleKey.Z, '\x1a', state: LeftCtrlPressed), Send(ConsoleKey.Z, '\x1a', state: LeftCtrlPressed) });
+        Assert.Equal([1, 1], new[] { Send(ConsoleKey.Z, 'ż', state: RightAltPressed | LeftCtrlPressed), Send(ConsoleKey.Z, 'ż', state: RightAltPressed | LeftCtrlPressed) });
+    }
+
     [Fact]
     public void Modifiers_ComeFromTheControlKeyState()
     {

@@ -68,7 +68,13 @@ public sealed class FavoriteCopyTool : FileTool
         }
 
         var chosen = numbers.Count > 0 ? numbers.Distinct().Select(n => set[n - 1]).ToList() : set.ToList();
-        string folder = ToolArguments.ReadString(arguments, FolderArgument).Trim().Trim('"').Replace('\\', '/').TrimEnd('/');
+        string asked = MentionName.Unquoted(ToolArguments.ReadString(arguments, FolderArgument));   // "Trips" in plain quotes is Trips
+        if (Files.MentionRefusal(asked, FolderArgument) is { } mentioned)
+        {
+            return mentioned;   // before the trim below takes @"my docs"'s quotes off
+        }
+
+        string folder = asked.Trim().Trim('"').Replace('\\', '/').TrimEnd('/');
         folder = folder is "." ? "" : folder;
         if (folder.Length > 0 && Files.Resolve(folder, forWrite: true, out _) is var where && where != FileOutcome.Ok)
         {

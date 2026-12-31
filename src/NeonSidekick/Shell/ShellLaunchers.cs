@@ -70,11 +70,6 @@ public static class ShellLaunchers
     };
 
     /// <summary>
-    /// Whether <paramref name="word"/> is an option of <paramref name="runner"/>'s, read after the runner and before its script (2026-12-13,
-    /// review #1): for PowerShell any dash word (an unknown one a plain flag, so the word after it is still read) and a <c>/</c> word only when it
-    /// names a switch (pwsh runs <c>/tmp/x.ps1</c> as its script); for every other runner a dash word or a two-character <c>/x</c>.
-    /// </summary>
-    /// <summary>
     /// Whether <paramref name="word"/> is what PowerShell runs as its script though it looks like a switch (2026-12-14, review #3, probed on pwsh
     /// 7.7.1): pwsh reads no switch in a colon form (<c>-File:./w.ps1</c>, <c>-Command:x</c>, <c>-ExecutionPolicy:Bypass</c> all answer "not
     /// recognized as the name of a script file"), so the whole word is its script file, on a Mac a real relative path (<c>-File:.</c>, a folder).
@@ -86,6 +81,11 @@ public static class ShellLaunchers
         return Runner(runner) is "powershell" or "pwsh" && word.Length > 1 && IsDash(word[0]) && word.Contains(':', StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Whether <paramref name="word"/> is an option of <paramref name="runner"/>'s, read after the runner and before its script (2026-12-13,
+    /// review #1): for PowerShell any dash word (an unknown one a plain flag, so the word after it is still read) and a <c>/</c> word only when it
+    /// names a switch (pwsh runs <c>/tmp/x.ps1</c> as its script); for every other runner a dash word or a two-character <c>/x</c>.
+    /// </summary>
     public static bool IsOptionWord(string word, string? runner)
     {
         ArgumentNullException.ThrowIfNull(word);

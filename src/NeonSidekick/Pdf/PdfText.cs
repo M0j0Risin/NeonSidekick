@@ -549,7 +549,7 @@ public static class PdfText
 
     /// <summary>A PDF part taken out of a request to keep it small (gap 18): its text stays, cut to <see cref="LeftOutChars"/>. Pinned.</summary>
     public static string DocumentLeftOut(string text) =>
-        "(an attached PDF taken out to keep the request small; its text was:)\n" + (text.Length > LeftOutChars ? text[..LeftOutChars] + "…" : text);
+        "(an attached PDF taken out to keep the request small; its text was:)\n" + (text.Length > LeftOutChars ? TextCut.Safe(text, LeftOutChars) + "…" : text);
 
     /// <summary>How much of an attached PDF's text stays when the PDF is taken out of a request, or goes into a summary.</summary>
     public const int LeftOutChars = 4_000;

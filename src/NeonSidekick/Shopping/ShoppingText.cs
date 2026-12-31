@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using NeonSidekick.Files;
 
 namespace NeonSidekick.Shopping;
 
@@ -363,7 +364,7 @@ public static class ShoppingText
     public static string ReferencePage(ShopRefPage page, bool picture, int maxChars)
     {
         ArgumentNullException.ThrowIfNull(page);
-        string text = page.Text.Length > maxChars ? page.Text[..maxChars] + "\n…" : page.Text;
+        string text = page.Text.Length > maxChars ? TextCut.Safe(page.Text, maxChars) + "\n…" : page.Text;
         return PageName(page.File, page.Page) + (picture ? " (its picture is in the next message)" : page.Image is null ? "" : " (it has a picture: picture: true to see it)") + ":\n" + (text.Length == 0 ? "(no text on this page)" : text);
     }
 
