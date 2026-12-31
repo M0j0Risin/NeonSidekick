@@ -76,7 +76,7 @@ Your LLM servers in Docker containers can be managed too (Windows only).
 
 Connect a frontier model as your main model, an advisor or both; an advisor gets read-only tools. Claude Code is a subscription, so you must have logged in as your account first. The other APIs simply use the key you provide (stored encrypted) and bill per message.
 
-- Claude Code: your Claude subscription, via MCP through the CLI; the selected model works with Neon's skills and tools only.
+- Claude Code: your subscription, via MCP through the CLI; the selected model works with Neon's skills and tools only.
 - Anthropic API
 - OpenAI API
 - Gemini API
