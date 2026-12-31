@@ -39,7 +39,7 @@ Just for fun, `botchat` lets your profiles (and you) chat with eachother in a co
 - Purpose-built tools recover when small local models fumble a call.
 - Flexible auto-compaction for local and frontier models alike.
 - Multiple `profiles` and `advisors` allow local and frontier models to be freely mixed for any workflow.
-- Keys, passwords and sign-ins are saved encrypted and never put in the conversation.
+- Keys, passwords and sign-ins are saved encrypted and never put in the conversation or logs.
 - Shell policy, police and isolation modes to secure the processes and builds run by models.
 - `/shell doctor` checks your shell configuration and offers solutions for common isolation problems.
 
@@ -54,8 +54,8 @@ On Windows or an Apple Silicon Mac, the app can run a model itself, privately, o
 - Customizable sampling settings adjust automatically for thinking and non-thinking modes.
 - Selectable vision projectors and drafters.
 - Simple aliasing for local models with extremely long or complex names.
-- `VRAM-only` mode keeps every model layer on the GPU, in VRAM or a Mac's unified memory.
-  * After loading, only the prompt cache can grow in system RAM, up to 8 GB by default.
+- Intelligent `VRAM-only` mode keeps every model layer in VRAM or a Mac's unified memory.
+  * Only the prompt cache can grow in system RAM, up to 8 GB by default.
   * Optional `idle unload` automatically frees VRAM when not in use.
 - Support for optimized NVFP4 quants on NVIDIA Blackwell GPUs, RTX 50 series or newer (Windows only).
 
@@ -74,7 +74,7 @@ Your LLM servers in Docker containers can be managed too (Windows only).
 
 ## Frontier models
 
-Connect a frontier model as your main model, an advisor or both; an advisor gets read-only tools. Claude Code is a subscription, so you must have logged in as your account first. The other APIs simply use the key you provide and bill per message.
+Connect a frontier model as your main model, an advisor or both; an advisor gets read-only tools. Claude Code is a subscription, so you must have logged in as your account first. The other APIs simply use the key you provide (stored encrypted) and bill per message.
 
 - Claude Code: your Claude subscription, via MCP through the CLI; the selected model works with Neon's skills and tools only.
 - Anthropic API
