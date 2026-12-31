@@ -20,6 +20,9 @@ Just for fun, `botchat` lets your profiles (and you) chat with eachother in a co
 <p align="center">
   <img src="assets/screenshots/screen_splash.png" alt="Neon Sidekick screenshot" width="50%">
 </p>
+<p align="center">
+  <b>v0.6.0 releasing soon!</b>
+</p>
 
 ## Privacy first, No black box
 
