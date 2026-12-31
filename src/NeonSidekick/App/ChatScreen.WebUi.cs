@@ -1565,6 +1565,13 @@ internal sealed partial class ChatScreen
         once |= onceOnly;
         if (httpsTab)
         {
+            // Another copy may hold the address (2026-12-31, the last-10 review's #20): its link would go to the wrong Web UI, so no link and no code is made.
+            if (baseAddress is null || !await WebUiAnswers(baseAddress, _webUiController.RunId).ConfigureAwait(false))
+            {
+                sink.Error(WebUi.WebUiText.BrowserHttpsNotOurs(baseAddress ?? ""));
+                return;
+            }
+
             _ownHttpsAddress = baseAddress;   // as below: a Tailscale Serve address is in no setting, so nothing else tells the page is the app's own
         }
 

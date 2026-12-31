@@ -96,6 +96,8 @@ public static class UncText
 
     public const string WritesOff = "Error: UNC writes is off, so every share is read-only; the user turns it on (the UNC tab of /tools)";
     public static string ReadOnlyShare(string name) => $"Error: share '{name}' is read-only (\"access\": \"read\" in unc.json); the user makes it readwrite to allow changes";
+    /// <summary>A folder deleted, moved or written over while a share that takes no change lies in it (2026-12-31, the last-10 review's #23).</summary>
+    public static string HoldsReadOnlyShare(string path, string name) => $"Error: '{path}' holds the read-only share '{name}', which would change with it; name what is beside that share instead";
     public static string AuditLogLine(string share, string account, string action, string path) => $"{share} ({account}): {action} {path}";
 
     /// <summary>The audit line naming a move's or copy's other end, and a change that failed partway (review J8).</summary>

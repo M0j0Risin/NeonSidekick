@@ -78,6 +78,6 @@ public sealed class UncPutTool : UncTool
 
             var result = WorkingDirectory.CopyBetween(_sandbox, from, files, relative, overwrite ?? false);
             return new UncChange(UncText.Put(result, share), result.Outcome == FileOutcome.Ok, Partial: result.Outcome == FileOutcome.Failed);
-        }, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken, UncTouch.Over).ConfigureAwait(false);
     }
 }

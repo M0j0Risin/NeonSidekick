@@ -16,6 +16,22 @@ public readonly record struct UncResult<T>(T? Value, string? Error)
     public static UncResult<T> Failed(string error) => new(default, error);
 }
 
+/// <summary>What a change does to the path it names, for <see cref="UncAccess.NestedRefusal"/> (2026-12-31).</summary>
+public enum UncTouch
+{
+    /// <summary>A file written, or a folder made.</summary>
+    Write,
+
+    /// <summary>Where a copy, a move or a put goes: a folder there is written over with what it holds.</summary>
+    Over,
+
+    /// <summary>A delete, or what a move takes away: everything under it goes; a link goes itself.</summary>
+    Remove,
+
+    /// <summary>A copy's source: nothing changes there.</summary>
+    Read,
+}
+
 /// <summary>
 /// The UNC tools' one way in (2026-09-30, the user's ask: SQL's integrated auth and run-as, for file shares): the share a call
 /// means, then the call itself run against a <see cref="WorkingDirectory"/> over the share's root under
@@ -90,7 +106,10 @@ public sealed class UncAccess
     /// relative, or full under the share — on a Mac a full path under a network share comes back relative to it, the files being
     /// under its mount point. Null with the sentence on a refusal.
     /// </summary>
-    public UncNamedShare? Resolve(string? share, string? path, out string relative, out string? error)
+    /// <param name="mention">A read's path (2026-12-31, the last-10 review's #2): one that lies in no nested share as written is tried without a mention's sign
+    /// and quotes, so <c>@finance/x</c> is read as <c>finance</c>'s own account. By the shares' names, not the disk: beside a share <c>finance</c>, a folder
+    /// really named <c>@finance</c> is read by its full path. Never a change's.</param>
+    public UncNamedShare? Resolve(string? share, string? path, out string relative, out string? error, bool mention = false)
     {
         relative = (path ?? "").Trim();
         error = null;
@@ -102,6 +121,12 @@ public sealed class UncAccess
         }
 
         bool windows = OperatingSystem.IsWindows();
+        // A full path behind a sign is no full path yet, so nothing below would find its share.
+        if (mention && Llm.MentionName.Path(relative) is { } full && catalog.Locate(full) is not null)
+        {
+            relative = full;
+        }
+
         string spelled = UncPath.Spell(relative, windows);
         bool absolute = UncPath.IsAbsolute(spelled, windows);
         if (windows && (absolute ? spelled[2..] : spelled).Contains(':', StringComparison.Ordinal))
@@ -149,16 +174,132 @@ public sealed class UncAccess
 
         // The most specific share holding the target decides its access and account (2026-10-22, review J13: a read-only share nested in a
         // read-write one was writable by naming its parent).
-        string joined = found.Config.Root + (windows ? "\\" : "/") + relative.TrimStart('\\', '/');
-        if (relative is not ("" or ".") && catalog.Locate(joined) is { } deepest && !ReferenceEquals(deepest, found)
-            && deepest.Config.Root.Length > found.Config.Root.Length && WorkingDirectory.IsInside(found.Config.Root, deepest.Config.Root)
-            && ForFiles(deepest, joined) is { } under)
+        if (Nested(catalog, found, relative) is { } deepest)
         {
-            found = deepest;
-            relative = under;
+            relative = deepest.Path;
+            return deepest.Share;
+        }
+
+        if (mention && Llm.MentionName.Path(relative) is { } bare && Nested(catalog, found, bare) is { } mentioned)
+        {
+            relative = mentioned.Path;
+            return mentioned.Share;
         }
 
         return found;
+    }
+
+    /// <summary>
+    /// Why a change to <paramref name="relative"/> on <paramref name="target"/> would reach a share that takes none, or null (2026-12-31, the last-10 review's
+    /// #23, the user's most specific share rule of 2026-10-22): the path lies in a share nested deeper that isn't readwrite, or, where a folder goes or is
+    /// written over, holds one. <see cref="Resolve"/> has judged the name already; this judges the place, since a Windows short name or a link inside the
+    /// parent leads into the nested share under another name. Both ends are asked where they really lead, the shares' own roots too, any of which may be a
+    /// link. A share of the target's own root doesn't count: two entries may name one folder, and the one named decides.
+    /// </summary>
+    /// <remarks>
+    /// Asked inside the call, as the share's account, over <paramref name="files"/> (on a Mac's network share its mount). A path the sandbox refuses is left to
+    /// the change, which refuses it in its own words.
+    /// </remarks>
+    public string? NestedRefusal(UncNamedShare target, WorkingDirectory files, string relative, UncTouch touch)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(files);
+        if (touch == UncTouch.Read)
+        {
+            return null;
+        }
+
+        // What removes a link takes the link, never what it leads to, so it is judged by the folder the link lies in.
+        bool itself = touch == UncTouch.Remove;
+        if ((itself ? files.ResolveLinkItself(relative, out string full) : files.ResolveAsWritten(relative, out full)) != FileOutcome.Ok)
+        {
+            return null;
+        }
+
+        string root = files.Root;
+        string realRoot = WorkingDirectory.RealPlace(root);
+        string[] paths = [full, itself ? RealName(full) : WorkingDirectory.RealPlace(full)];
+        UncNamedShare? within = null;
+        UncNamedShare? held = null;
+        int depth = 0;
+        foreach (var share in Catalog().Shares)
+        {
+            if (string.Equals(share.Name, target.Name, StringComparison.OrdinalIgnoreCase) || PlaceOf(share, target, root, realRoot) is not { } place)
+            {
+                continue;
+            }
+
+            // As it is written, where it leads, and the link itself when it is one.
+            string real = WorkingDirectory.RealPlace(place);
+            string[] places = [place, real, RealName(place)];
+            if (places.Any(p => Deeper(root, p) || Deeper(realRoot, p)) && places.Any(p => paths.Any(path => WorkingDirectory.IsInside(p, path))))
+            {
+                // The deepest one decides; of two for one folder, the one that takes no change.
+                if (real.Length > depth || (real.Length == depth && !share.Config.IsReadWrite))
+                {
+                    within = share;
+                    depth = real.Length;
+                }
+            }
+            else if (touch != UncTouch.Write && !share.Config.IsReadWrite && places.Any(p => paths.Any(path => Deeper(path, p))))
+            {
+                held = share;
+            }
+        }
+
+        return within is { Config.IsReadWrite: false } ? UncText.ReadOnlyShare(within.Name)
+            : held is not null ? UncText.HoldsReadOnlyShare(relative, held.Name) : null;
+
+        static bool Deeper(string folder, string path) => path.Length > folder.Length && WorkingDirectory.IsInside(folder, path);
+
+        static string RealName(string path) =>
+            Path.GetDirectoryName(path) is { Length: > 0 } folder ? Path.Join(WorkingDirectory.RealPlace(folder), Path.GetFileName(path)) : path;
+    }
+
+    /// <summary>
+    /// Where <paramref name="share"/>'s root lies among <paramref name="target"/>'s files, or null when it can't be there: on a Mac's network share its place
+    /// under the mount. A network share of another server or share name is never asked (its host may be down, and each question would wait for it).
+    /// </summary>
+    private static string? PlaceOf(UncNamedShare share, UncNamedShare target, string root, string realRoot)
+    {
+        bool windows = OperatingSystem.IsWindows();
+        try
+        {
+            if (!windows && target.Config.IsUnc)
+            {
+                return share.Config.IsUnc && ForFiles(target, share.Config.Root) is { } under ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Join(root, under))) : null;
+            }
+
+            if (!share.Config.IsUnc)
+            {
+                return Path.TrimEndingDirectorySeparator(Path.GetFullPath(share.Config.Root));
+            }
+
+            string? volume = windows ? Path.GetPathRoot(share.Config.Root) : null;
+            return volume is not null && (string.Equals(volume, Path.GetPathRoot(root), StringComparison.OrdinalIgnoreCase) || string.Equals(volume, Path.GetPathRoot(realRoot), StringComparison.OrdinalIgnoreCase))
+                ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(share.Config.Root)) : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or PathTooLongException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    // A full path is one already (2026-12-31, the last-10 review's #23): put behind the root it lay in no share but the named one, whose access then decided.
+    private static string Joined(UncNamedShare share, string relative)
+    {
+        bool windows = OperatingSystem.IsWindows();
+        string spelled = UncPath.Spell(relative, windows);
+        return UncPath.IsAbsolute(spelled, windows) ? spelled : share.Config.Root + (windows ? "\\" : "/") + relative.TrimStart('\\', '/');
+    }
+
+    /// <summary>The share nested in <paramref name="found"/> that holds <paramref name="relative"/> and the path as its files take it, or null when none does.</summary>
+    private static (UncNamedShare Share, string Path)? Nested(UncCatalog catalog, UncNamedShare found, string relative)
+    {
+        string joined = Joined(found, relative);
+        return relative is not ("" or ".") && catalog.Locate(joined) is { } deepest && !ReferenceEquals(deepest, found)
+            && deepest.Config.Root.Length > found.Config.Root.Length && WorkingDirectory.IsInside(found.Config.Root, deepest.Config.Root)
+            && ForFiles(deepest, joined) is { } under ? (deepest, under) : null;
     }
 
     /// <summary>

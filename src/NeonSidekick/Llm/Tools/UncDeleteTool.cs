@@ -53,6 +53,6 @@ public sealed class UncDeleteTool : UncTool
         {
             var deleted = files.Delete(relative);
             return new UncChange(FileText.Deleted(deleted), deleted.Outcome == FileOutcome.Ok, Partial: deleted.Outcome == FileOutcome.Failed);
-        }, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken, UncTouch.Remove).ConfigureAwait(false);
     }
 }

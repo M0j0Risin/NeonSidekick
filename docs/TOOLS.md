@@ -390,6 +390,7 @@ Under *UNC tools*. They reach named network shares (`\\server\share`, or a folde
 
 * **Setting up:** shares live in `unc.json`, in the home's or profile's `configs` folder like the [database connections](#managing-connections). *UNC shares* adds, tests, offers and deletes them as [the database lists](#managing-connections) do; Edit's Password row changes a password.
 * **Changes need two keys:** *UNC writes* on **and** the share's `access` `readwrite`; only then do the changing tools appear. Changes are logged, even one that failed partway; on a network share they're permanent (no trash). `unc_delete` starts off even then.
+* **A share inside another** keeps its own access and account, whichever name or link leads there. A folder that holds a read-only share can't be deleted, moved or written over.
 * **Signing in:** `windows` uses what your sign-in has for that server (a mapped drive, a `cmdkey` entry); `runas` signs in fresh each call. Use server names, not IP addresses. The shell can't use a `runas` sign-in: `unc_fetch` the file.
 * **An entry:**
   * **`path`** (required): a share, a folder under one or a full local path, never a whole drive. In JSON double the backslashes or use `/`.

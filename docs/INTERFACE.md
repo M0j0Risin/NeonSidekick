@@ -771,7 +771,7 @@ Out of the box only this computer reaches it. For a phone, set *WebUI › Reach*
 * Alt+E turns *Web UI* on or off, Alt+L switches *WebUI › Reach* between `lan` and `local`, Alt+R makes a new token after a yes (as `/webui reset`). The server restarts at once.
 * **copy** (Alt+C) puts the shown tab's sign-in link on the clipboard; `/webui copy` puts the first tab's. On **Set up HTTPS** it copies the command.
 * **↻ check** (Alt+K, Windows only) is there with the **Set up HTTPS** tab: it asks Tailscale again.
-* **A double-click on the link or the QR code** opens it on the app's computer, as `/webui browser` does.
+* **A double-click on the link or the QR code** opens it on the app's computer, as `/webui browser` does. The HTTPS tab's opens only when this copy of the app answers there.
 * **Over a reply** the buttons act at once; a phone watching that reply drops for a moment and reconnects.
 
 #### On the app's computer: `/webui browser`

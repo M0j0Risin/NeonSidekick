@@ -68,12 +68,15 @@ public sealed class CopyTool : FileTool
             return new ValueTask<object?>(error);
         }
 
+        // The user's mention of the source is the file it means (2026-12-31, the user's ask), settled before anything judges the name: a copy only reads it.
+        bool named = MentionName.Path(from) is null;
+        from = FilesFor(from).Unmentioned(from);
         if (ShoppingListRefusal(from, to) is { } refused)
         {
             return new ValueTask<object?>(refused);
         }
 
-        if (Files.MentionRefusal(to, ToArgument, source: from) is { } mentioned)
+        if (Files.MentionRefusal(to, ToArgument, source: named ? from : null) is { } mentioned)
         {
             return new ValueTask<object?>(mentioned);
         }

@@ -366,6 +366,37 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
+    /// The HTTPS tab's double-click where another copy of the app answers (2026-12-31, the last-10 review's #20: its Web UI was sent this one's link): nothing opens,
+    /// no one-time code is made, and one line says so.
+    /// </summary>
+    [Fact]
+    public async Task ADoubleClickOnTheHttpsTabsLink_OpensNothing_WhereAnotherCopyAnswers()
+    {
+        HttpsReady();
+        ServeAnswers(_ => new TailscaleServeResult(ServeAddress, false, []));
+        string? asked = null;
+        _webUiAnswers = (address, _) => { asked = address; return Task.FromResult(false); };
+        bool? own = null;
+        var input = WhenIdle(
+            i =>
+            {
+                var link = new WebUiLink(ServeAddress + "/signin?once=shown", WebUiLinkKind.Https);
+                _running!.OpenLinkLine(link, once: true, link.Url, _running.FlowForTests);
+                WaitUntil(() => _console.Output.Contains("doesn't answer at", StringComparison.Ordinal));
+                own = _running.IsOwnPage(new Uri(ServeAddress + "/"));
+                PushLine(i, "/exit");
+            });
+
+        string output = await RunAsync(input);
+
+        Assert.Empty(_openedUrls);
+        Assert.Equal(ServeAddress, asked);
+        Assert.False(own);
+        Assert.Equal(1, Count(output, "doesn't answer at"));
+        Assert.DoesNotContain("?" + WebUiAuth.OnceQuery + "=", output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The localhost tab under <c>local</c> has no QR code (2026-11-08, the user's call: a phone that scans it opens its own localhost), but keeps its
     /// link and the note on how a phone gets in; the HTTPS tab beside it keeps its code.
     /// </summary>

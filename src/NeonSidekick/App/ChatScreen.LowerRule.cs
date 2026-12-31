@@ -350,7 +350,7 @@ internal sealed partial class ChatScreen
                 CancelLearnNow();
                 return null;
             case LowerRuleKind.Camera:
-                // Never RunOrPost: clicks are live on the watcher in waits that are no turn (/claude, a compaction, a listen), where it would
+                // Never RunOrPost: clicks are live on the watcher in waits that are no turn (a compaction, a listen), where it would
                 // write the transcript beside its one writer, and a posted act would wait for the next message's turn.
                 _learnNotices.Enqueue(CameraText.Off(CameraOff()));
                 SignalAlert();

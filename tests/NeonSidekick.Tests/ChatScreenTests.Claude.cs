@@ -151,6 +151,63 @@ public partial class ChatScreenTests
         Assert.Contains(_session.History.Messages, m => m.Text == "[Claude] partial");
     }
 
+    /// <summary>
+    /// Ctrl+Alt+Z while Claude Code answers (2026-12-31, the last-10 review's #19: the server stopped at once, but the model was shown as loaded until the reply
+    /// ended): the notice comes between two of its words, and the reply goes on. Once sleeps, twice unloads.
+    /// </summary>
+    [WindowsTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task Claude_CtrlAltZ_IsSaidWhileItAnswers_AndTheReplyGoesOn(int presses)
+    {
+        var embedded = OnTheEmbeddedE2b();
+        string wanted = presses == 1 ? AsleepE2b : KilledE2b;
+        bool said = false;
+        _claudeCli.Enqueue(new ClaudeEvent.TextDelta("first "), new ClaudeEvent.TextDelta("second"), FakeClaudeCli.Ok("s-1"));
+        _claudeCli.BeforeEvent = async (i, ct) =>
+        {
+            if (i == 1)
+            {
+                _scripted!.Push([.. Enumerable.Repeat(Keys.CtrlAlt(ConsoleKey.Z), presses)]);
+                await WaitUntilAsync(() => _console.Output.Contains(wanted, StringComparison.Ordinal));
+                said = true;
+            }
+        };
+        StepsWhenIdle(Line("/claude go"), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.True(said);
+        Assert.Contains("second", output);
+        Assert.Equal(1, embedded.Kills);
+        Assert.Equal(1, Count(output, wanted));
+        Assert.Equal(presses == 1, _session.ShownUnloaded);
+    }
+
+    /// <summary>What a chord or a watcher says under <c>/claude</c> is written by its loop, between two of its events, never beside it (2026-12-31, #19).</summary>
+    [Fact]
+    public async Task Claude_ANoticeFromAnotherTask_PrintsBetweenItsWords()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _claudeCli.Enqueue(new ClaudeEvent.TextDelta("first words\n\n"), new ClaudeEvent.TextDelta("last words"), FakeClaudeCli.Ok("s-1"));
+        _claudeCli.BeforeEvent = async (i, ct) =>
+        {
+            if (i == 1)
+            {
+                _running!.FlowForTests.Notice("said meanwhile");
+                await WaitUntilAsync(() => _console.Output.Contains("said meanwhile", StringComparison.Ordinal));
+            }
+        };
+        PushLine("/claude go");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        int first = output.IndexOf("first words", StringComparison.Ordinal), notice = output.IndexOf("said meanwhile", StringComparison.Ordinal), last = output.IndexOf("last words", StringComparison.Ordinal);
+        Assert.True(first >= 0 && first < notice && notice < last, output);
+        Assert.Equal(1, Count(output, "said meanwhile"));
+    }
+
     [Fact]
     public async Task Claude_TheExchangeIsStored_AndARestoreResumesItsThread()
     {

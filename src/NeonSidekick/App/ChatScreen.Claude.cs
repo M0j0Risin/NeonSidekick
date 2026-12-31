@@ -117,6 +117,7 @@ internal sealed partial class ChatScreen
         using var stopSpeech = speaker is null ? default : claudeCts.Token.Register(_speech.Stop);
         _queuedClicks.Reset();
         bool renewed = RenewPaneClose(cancellationToken);
+        _asideRunning = true;   // before the watch: a press it reads at once is posted
         var watcher = _keys.WatchAsync(claudeCts, stop.Token, null, null, LiveLineHook, spend: SpendScroll, onClick: _pane.Enabled ? HintClickLine : null, editor: LiveEditor);
         bool styled = StyledReply(effective.TranscriptMarkdown, _pane.Enabled);
         var level = ClaudePermission.Resolve(effective);
@@ -146,9 +147,11 @@ internal sealed partial class ChatScreen
         {
             try
             {
-                await foreach (var evt in _claude.RunAsync(request, claudeCts.Token).WithCancellation(claudeCts.Token).ConfigureAwait(false))
+                // Beside the mid-turn acts, as a turn's events are (2026-12-31, the last-10 review's #19).
+                await using var events = _claude.RunAsync(request, claudeCts.Token).GetAsyncEnumerator(claudeCts.Token);
+                while (await NextEventAsync(events.MoveNextAsync().AsTask()).ConfigureAwait(false))
                 {
-                    switch (evt)
+                    switch (events.Current)
                     {
                         case ClaudeEvent.TextDelta delta:
                             Open();
@@ -187,6 +190,8 @@ internal sealed partial class ChatScreen
                 stop.Cancel();
                 await watcher.ConfigureAwait(false);
                 await EndAsideWatchAsync(renewed).ConfigureAwait(false);
+                _asideRunning = false;   // before the drain: what comes after runs at once
+                await DrainActsAsync().ConfigureAwait(false);
                 if (speaker is not null && claudeCts.IsCancellationRequested)
                 {
                     await _speech.StopAsync().ConfigureAwait(false);

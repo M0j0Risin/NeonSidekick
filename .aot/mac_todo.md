@@ -267,6 +267,17 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] Ctrl+Option+Z held in the picture viewer counts as one press: the model sleeps and isn't unloaded. In the terminal a long hold may count as two, as it reports no key-ups.
 - [ ] *Embedded idle unload* at 1: the lower rule counts `💤 00:59` down after a reply, and a double-click there starts the minute again.
 
+## The fixes of the last-10 review (2026-12-31, review-fixes-2026-12-31)
+
+- [ ] `pwsh ./build.ps1 -TestOnly`: the new `UncGuardTests` make a symlink where Windows makes a junction, and run on local outside folders.
+- [ ] A readwrite `smb://` share with a read-only one listed in a folder of it, both mounted by the app: `unc_write`, `unc_put`, `unc_copy`, `unc_move` and `unc_delete`
+  into the inner one, naming the outer (`share` outer, the path relative and as a full `smb://` one), are refused, and a file beside it is still written. The inner
+  root's place under the mount (`UncAccess.PlaceOf`) was never run.
+- [ ] The same through a symlink in the outer share that leads to the inner one's folder.
+- [ ] `unc_copy` with `from` as `@name` on the mount: copied, and the audit line names the file without the sign.
+- [ ] Ctrl+Alt+Z under `/claude` with the embedded model loaded: once says it sleeps between two of the reply's words, twice unloads it, and the reply goes on.
+- [ ] `/webui`'s HTTPS tab, its link double-clicked while another copy of the app holds the address: nothing opens, one line says so.
+
 ## Later, out of this pass (2026-12-18, the user's call)
 
 Design work, not checks: plain bullets, counted by no tally.

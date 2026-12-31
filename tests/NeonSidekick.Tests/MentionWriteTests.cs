@@ -162,6 +162,41 @@ public sealed class MentionWriteTests : IDisposable
         Assert.Equal("other", File.ReadAllText(Path.Combine(_root, "b.txt")));
     }
 
+    /// <summary>A copy only reads its source, so a mention of it is the file it means (2026-12-31, the user's ask); one really so called wins, and a move keeps the name.</summary>
+    [Fact]
+    public async Task Copy_TakesAMentionedSource_AMoveDoesNot()
+    {
+        Put("a.txt", "a");
+        Put("my notes.txt", "notes");
+        Put(Path.Combine("docs", "in.txt"), "in");
+        Put("@real.txt", "signed");
+        Put("real.txt", "plain");
+
+        Assert.StartsWith("copied a.txt to a2.txt", await Invoke("copy", ("from", "@a.txt"), ("to", "a2.txt")), StringComparison.Ordinal);
+        Assert.DoesNotContain("Error", await Invoke("copy", ("from", "@\"my notes.txt\""), ("to", "n2.txt")));
+        Assert.DoesNotContain("Error", await Invoke("copy", ("from", "@docs"), ("to", "docs2")));
+        Assert.DoesNotContain("Error", await Invoke("copy", ("from", "@real.txt"), ("to", "r2.txt")));
+        Assert.Equal("a", File.ReadAllText(Path.Combine(_root, "a2.txt")));
+        Assert.Equal("notes", File.ReadAllText(Path.Combine(_root, "n2.txt")));
+        Assert.Equal("in", File.ReadAllText(Path.Combine(_root, "docs2", "in.txt")));
+        Assert.Equal("signed", File.ReadAllText(Path.Combine(_root, "r2.txt")));
+
+        await RefusedAsync(FileText.MentionedForWrite("@a.txt", "a.txt", null, "to"), () => Invoke("copy", ("from", "@a.txt"), ("to", "@a.txt")));   // the same file, not a new name for it
+        var before = Everything();
+        Assert.StartsWith("Error", await Invoke("move", ("from", "@a.txt"), ("to", "moved.txt")), StringComparison.Ordinal);
+        Assert.StartsWith("Error", await Invoke("copy", ("from", "@nothing.txt"), ("to", "x.txt")), StringComparison.Ordinal);
+        Assert.Equal(before, Everything());
+    }
+
+    [Fact]
+    public async Task Copy_OfAMentionedShoppingList_IntoAFolder_IsStillRefused()
+    {
+        Put("shopping list.txt");
+        Folder("docs");
+        _files.ShoppingListGuard = () => true;
+        await RefusedAsync(NeonSidekick.Shopping.ShoppingText.NotAFile("docs/shopping list.txt"), () => Invoke("copy", ("from", "@\"shopping list.txt\""), ("to", "docs/")));
+    }
+
     [Fact]
     public async Task ZipAndUnzip_RefuseAMentionedDestination()
     {

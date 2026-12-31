@@ -1191,11 +1191,6 @@ public sealed class WorkingDirectory
     /// <summary>Whether the root exists, without creating it.</summary>
     public bool Exists => Directory.Exists(Root);
 
-    /// <summary>
-    /// Whether <paramref name="path"/> is a full path naming the root or something under it, by spelling (2026-10-09: which of the
-    /// working directory and the profile's images folder a picture tool's path belongs to, <see cref="Llm.Tools.FileTool"/>). A
-    /// relative path is never contained; <see cref="Resolve(string, bool, out string)"/> still judges the links.
-    /// </summary>
     // Whether a refused candidate lies in the profile's images folder (ImagesFolder); a bad hook answer is no folder.
     private bool InImagesFolderOf(string candidate)
     {
@@ -1237,6 +1232,11 @@ public sealed class WorkingDirectory
         return images is not null && !files.Contains(path) && images.Contains(path) ? images : files;
     }
 
+    /// <summary>
+    /// Whether <paramref name="path"/> is a full path naming the root or something under it, by spelling (2026-10-09: which of the
+    /// working directory and the profile's images folder a picture tool's path belongs to, <see cref="Llm.Tools.FileTool"/>). A
+    /// relative path is never contained; <see cref="Resolve(string, bool, out string)"/> still judges the links.
+    /// </summary>
     public bool Contains(string path)
     {
         string text = (path ?? "").Trim();
@@ -1340,6 +1340,9 @@ public sealed class WorkingDirectory
     /// <c>@types/x.ts</c>, deleted, was read as <c>types/x.ts</c>).
     /// </summary>
     public FileOutcome ResolveAsWritten(string relative, out string full) => Resolve(relative, forWrite: false, linkItself: false, out full);
+
+    /// <summary><see cref="ResolveAsWritten"/> for a name about to be deleted or moved (2026-12-31): a link there is itself meant, wherever it leads.</summary>
+    internal FileOutcome ResolveLinkItself(string relative, out string full) => Resolve(relative, forWrite: false, linkItself: true, out full);
 
     /// <summary>
     /// <see cref="Resolve(string, bool, out string)"/>, with <paramref name="linkItself"/> for a caller that acts on the last
@@ -5910,6 +5913,16 @@ public sealed class WorkingDirectory
         }
 
         return current;
+    }
+
+    /// <summary>
+    /// <see cref="FinalPath"/> with Windows' short names spelled long (2026-12-31, the last-10 review's #23): a link may lead to one, and two places are
+    /// compared by their spelling.
+    /// </summary>
+    internal static string RealPlace(string path)
+    {
+        string real = FinalPath(path);
+        return OperatingSystem.IsWindows() && real.Contains('~', StringComparison.Ordinal) && Path.GetPathRoot(real) is { Length: > 0 } volume ? LongNames(volume, real) : real;
     }
 
     /// <summary>

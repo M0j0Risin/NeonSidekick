@@ -65,6 +65,12 @@ internal sealed partial class ChatScreen
     private volatile bool _turnRunning;
 
     /// <summary>
+    /// A <c>/claude</c> run streams (2026-12-31, the last-10 review's #19): its loop runs the acts, as a turn's does. Until then <see cref="RunOrPost"/>
+    /// ran them on the watcher, beside the transcript's one writer.
+    /// </summary>
+    private volatile bool _asideRunning;
+
+    /// <summary>
     /// Whether a reply runs (2026-11-02, the review: the <c>/usage</c> Context tab said "a reply is running" under any watched wait): set
     /// by <see cref="RunTurnAsync"/> beside <see cref="_turnRunning"/>, never by a wait of <see cref="StartReplyWatch"/> alone (a model load,
     /// <c>/print</c>, a bot's speech); cleared where <see cref="_turnRunning"/> is.
@@ -1250,10 +1256,10 @@ internal sealed partial class ChatScreen
         return Task.CompletedTask;
     });
 
-    /// <summary>Runs <paramref name="act"/> here at the idle line, or posts it to the turn task while a turn runs (the pane phase of a confirmation).</summary>
+    /// <summary>Runs <paramref name="act"/> here at the idle line, or posts it to the turn task while a turn or <c>/claude</c> runs (the pane phase of a confirmation).</summary>
     private void RunOrPost(Action act)
     {
-        if (_turnRunning)
+        if (_turnRunning || _asideRunning)
         {
             Post(act);
         }
@@ -1463,7 +1469,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The end of a <see cref="RenewPaneClose"/> watch, after its watcher: a picker still open closes, and its pick lands before the next reader
-    /// (<see cref="EndWatchAsync"/>'s close, without the acts: these watches' lines only pend). Nothing when <paramref name="renewed"/> is false,
+    /// (<see cref="EndWatchAsync"/>'s close, without the acts: these watches' lines only pend, and <c>/claude</c>, whose loop runs acts, drains its last itself). Nothing when <paramref name="renewed"/> is false,
     /// whose pane close and pending line are the outer watch's.
     /// </summary>
     private async Task EndAsideWatchAsync(bool renewed)

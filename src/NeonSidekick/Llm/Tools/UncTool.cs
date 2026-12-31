@@ -51,7 +51,7 @@ public abstract class UncTool : AIFunction
     /// </summary>
     protected async Task<string> ReadAsync(string? share, string path, Func<WorkingDirectory, string, UncNamedShare, string> describe, CancellationToken cancellationToken)
     {
-        var target = Unc.Resolve(share, path, out string relative, out string? error);
+        var target = Unc.Resolve(share, path, out string relative, out string? error, mention: true);
         if (target is null)
         {
             return error!;
@@ -65,18 +65,21 @@ public abstract class UncTool : AIFunction
     /// A change on the share the call means: refused unless <c>UNC writes</c> is on and the share is <c>readwrite</c>
     /// (<see cref="UncAccess.WriteRefusal"/>); else <paramref name="change"/> over the share's sandbox as the share's account, waited
     /// out, and on success an audit line naming <paramref name="action"/> and the path. The result scoped to the share.
+    /// <paramref name="touch"/> is what it does to the path, for a share nested in this one (<see cref="UncAccess.NestedRefusal"/>, 2026-12-31).
     /// </summary>
-    protected Task<string> WriteAsync(string? share, string path, string action, Func<WorkingDirectory, string, UncChange> change, CancellationToken cancellationToken, string? to = null) =>
-        WriteAsync(share, path, action, (files, relative, target) => UncText.Scoped(() => change(files, relative), target), cancellationToken, to);
+    protected Task<string> WriteAsync(string? share, string path, string action, Func<WorkingDirectory, string, UncChange> change, CancellationToken cancellationToken, UncTouch touch = UncTouch.Write) =>
+        WriteAsync(share, path, action, (files, relative, target) => UncText.Scoped(() => change(files, relative), target), cancellationToken, touch);
 
     /// <summary>
     /// <see cref="WriteAsync(string?, string, string, Func{WorkingDirectory, string, ValueTuple{string, bool}}, CancellationToken)"/> for a
     /// tool that words its own result (<c>unc_put</c>, whose other end is the working directory): <paramref name="change"/> gets the
-    /// share too, and its text is returned as it stands.
+    /// share too, and its text is returned as it stands. With <paramref name="mention"/> (2026-12-31, the user's ask: <c>unc_copy</c>'s source, which is only
+    /// read) a path written as the user's mention of it is the file it means, and <paramref name="change"/> and the audit line name that one.
     /// </summary>
-    protected async Task<string> WriteAsync(string? share, string path, string action, Func<WorkingDirectory, string, UncNamedShare, UncChange> change, CancellationToken cancellationToken, string? to = null)
+    protected async Task<string> WriteAsync(string? share, string path, string action, Func<WorkingDirectory, string, UncNamedShare, UncChange> change, CancellationToken cancellationToken,
+        UncTouch touch = UncTouch.Write, string? to = null, bool mention = false)
     {
-        var target = Unc.Resolve(share, path, out string relative, out string? error);
+        var target = Unc.Resolve(share, path, out string relative, out string? error, mention);
         if (target is null)
         {
             return error!;
@@ -89,6 +92,16 @@ public abstract class UncTool : AIFunction
 
         var result = await Unc.RunAsync(target, write: true, files =>
         {
+            if (mention)
+            {
+                relative = files.Unmentioned(relative);
+            }
+
+            if (Unc.NestedRefusal(target, files, relative, touch) is { } nested)
+            {
+                return (nested, false);
+            }
+
             try
             {
                 return change(files, relative, target);

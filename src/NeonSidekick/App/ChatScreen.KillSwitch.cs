@@ -205,11 +205,11 @@ internal sealed partial class ChatScreen
         }
     }
 
-    /// <summary>The scope a kill is finished under, null with none. Not a question (2026-12-19): the kill doesn't cancel it, so it would hold the notice until it was answered.</summary>
+    /// <summary>The scope a kill is finished under, null with none. Not a question (2026-12-19): the kill doesn't cancel it, so it would hold the notice until it was answered; nor <c>/claude</c> (2026-12-31, the last-10 review's #19), which a kill leaves running.</summary>
     private KillScope? KilledScope()
     {
         var scope = Volatile.Read(ref _killScopes);
-        while (scope is { Kind: KillScopeKind.Ask })
+        while (scope is { Kind: KillScopeKind.Ask or KillScopeKind.Aside })
         {
             scope = scope.Outer;
         }
@@ -282,7 +282,7 @@ internal sealed partial class ChatScreen
         scope.Kill = kill;
     }
 
-    /// <summary>The killed models' names for the notice    /// <summary>The killed models' names for the notice, and the forgotten unloaded one's when it isn't among them (2026-11-16, the review's #49).</summary>
+    /// <summary>The killed models' names for the notice, and the forgotten unloaded one's when it isn't among them (2026-11-16, the review's #49).</summary>
     private static List<string> KilledNames(IReadOnlyList<string> ids, IEmbeddedLlm embedded, LlmSession.IdleUnload? forgotten)
     {
         var names = ids.Select(id => EmbeddedModelCatalog.Find(id, embedded.Catalog)?.Display ?? id).ToList();

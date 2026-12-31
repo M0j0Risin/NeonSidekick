@@ -9,7 +9,8 @@ namespace NeonSidekick.Llm.Tools;
 /// <summary>
 /// <c>unc_move</c> and <c>unc_copy</c> (2026-09-30): <c>move</c> and <c>copy</c> within one read-write share, under <c>UNC writes</c>.
 /// <c>from</c> picks the share (by <c>share</c>, or a full path); <c>to</c> stays in it — a full path on another share is refused
-/// (<see cref="UncText.CrossShare"/>). What <c>overwrite</c> replaces is gone for good; a folder copied over a folder merges.
+/// (<see cref="UncText.CrossShare"/>). What <c>overwrite</c> replaces is gone for good; a folder copied over a folder merges. A copy, which only reads
+/// <c>from</c>, takes it as the user's mention of it (2026-12-31, the user's ask); a move keeps it as written.
 /// </summary>
 public abstract class UncTransferTool : UncTool
 {
@@ -58,21 +59,45 @@ public abstract class UncTransferTool : UncTool
             return FileText.PathRequired(ToArgument);
         }
 
-        return await WriteAsync(ReadShare(arguments), from, _move ? "moved" : "copied", (files, relative, share) =>
+        // Where it goes is judged as where it comes from is (2026-12-31, the last-10 review's #23): relative to the share named, the most specific one deciding.
+        // Until then only the source was, and a copy went into a read-only share nested in this one.
+        string? named = ReadShare(arguments);
+        string? spelled = null;
+        string elsewhere = UncText.CrossShare(to);
+        if (Unc.Resolve(named, from, out _, out _, mention: !_move) is { } source)
         {
-            if (UncAccess.ForFiles(share, to) is not { } spelled)
+            var there = Unc.Resolve(named ?? source.Name, to, out string within, out string? why);
+            if (there is not null && string.Equals(there.Name, source.Name, StringComparison.OrdinalIgnoreCase))
             {
-                return (UncText.CrossShare(to), false);
+                spelled = within;
+            }
+            else if (there is null && why == UncText.StreamPath(to))
+            {
+                elsewhere = why;
+            }
+        }
+
+        return await WriteAsync(named, from, _move ? "moved" : "copied", (files, relative, share) =>
+        {
+            if (spelled is null)
+            {
+                return (elsewhere, false);
             }
 
-            if (files.MentionRefusal(spelled, ToArgument, source: relative) is { } mentioned)
+            if (Unc.NestedRefusal(share, files, spelled, UncTouch.Over) is { } nested)
+            {
+                return (nested, false);
+            }
+
+            // A copy's source may be a mention (2026-12-31): then @a.txt again is that file, not a new name for it.
+            if (files.MentionRefusal(spelled, ToArgument, source: _move || MentionName.Path(from) is null ? relative : null) is { } mentioned)
             {
                 return (mentioned, false);
             }
 
             var result = _move ? files.Move(relative, spelled, overwrite ?? false) : files.Copy(relative, spelled, overwrite ?? false);
             return new UncChange(UncText.Scoped(() => _move ? FileText.Moved(result) : FileText.Copied(result), share), result.Outcome == FileOutcome.Ok, Partial: result.Outcome == FileOutcome.Failed);
-        }, cancellationToken, to).ConfigureAwait(false);
+        }, cancellationToken, _move ? UncTouch.Remove : UncTouch.Read, to, mention: !_move).ConfigureAwait(false);
     }
 }
 

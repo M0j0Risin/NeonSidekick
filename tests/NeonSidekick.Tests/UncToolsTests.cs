@@ -316,6 +316,46 @@ public sealed class UncToolsTests : IDisposable
         Assert.EndsWith(UncText.PartialAuditNote, UncText.AuditLogLine("data", me, "deleted", "new", null, partial: true), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The audit names the files there are (2026-12-31, the last-10 review's #3: <c>unc_fetch</c>'s line named the mention as typed), and a copy, which only reads its
+    /// source, takes a mention of it (the user's ask that day); a move doesn't.
+    /// </summary>
+    [Fact]
+    public async Task AMentionedSource_IsFetchedAndCopied_TheAuditNamingTheRealFile_AndNeverMoved()
+    {
+        _settings.UncWrites = true;
+        Put(_data, Path.Combine("docs", "d.txt"), "d");
+        var audit = new List<string>();
+        Action<DiagnosticEvent> capture = e => { if (e.Category == UncConfigFile.Category && e.Level == DiagnosticLevel.Info) audit.Add(e.Message); };
+        DiagnosticLog.Emitted += capture;
+        try
+        {
+            await Invoke<UncFetchTool>(("share", "data"), ("path", "@notes.txt"));
+            await Invoke<UncFetchTool>(("share", "data"), ("path", "docs/"));
+            Assert.StartsWith("copied notes.txt to copy.txt", await Invoke<UncCopyTool>(("share", "data"), ("from", "@notes.txt"), ("to", "copy.txt")), StringComparison.Ordinal);
+            Assert.StartsWith("Error", await Invoke<UncMoveTool>(("share", "data"), ("from", "@notes.txt"), ("to", "gone.txt")), StringComparison.Ordinal);
+            Assert.Equal(FileText.MentionedForWrite("@notes.txt", "notes.txt", null, "to"), await Invoke<UncCopyTool>(("share", "data"), ("from", "@notes.txt"), ("to", "@notes.txt")));
+        }
+        finally
+        {
+            DiagnosticLog.Emitted -= capture;
+        }
+
+        Assert.True(File.Exists(Path.Combine(_sandboxRoot, "notes.txt")));
+        Assert.True(File.Exists(Path.Combine(_sandboxRoot, "docs", "d.txt")));
+        Assert.Equal("one\ntwo\n", File.ReadAllText(Path.Combine(_data, "copy.txt")));
+        Assert.True(File.Exists(Path.Combine(_data, "notes.txt")));
+        Assert.False(Path.Exists(Path.Combine(_data, "@notes.txt")));
+        string me = UncAccess.Account(_catalog.Shares[1]);
+        Assert.Equal(
+            [
+                UncText.AuditLogLine("data", me, "fetched", "notes.txt to notes.txt"),
+                UncText.AuditLogLine("data", me, "fetched", "docs to docs"),
+                UncText.AuditLogLine("data", me, "copied", "notes.txt", "copy.txt", partial: false),
+            ],
+            audit);
+    }
+
     [WindowsFact]
     public async Task AMoveOrCopy_StaysWithinOneShare_AndPutCarriesFromTheWorkingDirectory()
     {

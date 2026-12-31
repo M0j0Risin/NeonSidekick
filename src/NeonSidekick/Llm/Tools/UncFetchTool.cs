@@ -61,7 +61,7 @@ public sealed class UncFetchTool : UncTool
         }
 
         string to = ToolArguments.ReadString(arguments, ToArgument).Trim();
-        var target = Unc.Resolve(ReadShare(arguments), path, out string relative, out string? error);
+        var target = Unc.Resolve(ReadShare(arguments), path, out string relative, out string? error, mention: true);
         if (target is null)
         {
             return error!;
@@ -80,11 +80,11 @@ public sealed class UncFetchTool : UncTool
             var side = files.Resolve(relative, forWrite: false, out _);
             if (side != FileOutcome.Ok)
             {
-                return (Text: UncText.Scoped(FileText.Error(side, relative, "fetch"), target), Done: false);
+                return (Text: UncText.Scoped(FileText.Error(side, relative, "fetch"), target), Done: false, From: "", To: "");
             }
 
             var copied = WorkingDirectory.CopyBetween(files, relative, _sandbox, to, overwrite ?? false, cancellationToken);
-            return (Text: UncText.Fetched(copied, target), Done: copied.Outcome == FileOutcome.Ok);
+            return (Text: UncText.Fetched(copied, target), Done: copied.Outcome == FileOutcome.Ok, copied.From, copied.To);
         }, cancellationToken).ConfigureAwait(false);
         if (result.Error is { } failed)
         {
@@ -93,9 +93,12 @@ public sealed class UncFetchTool : UncTool
 
         if (result.Value.Done)
         {
-            UncAccess.Audit(target, "fetched", relative, to.Length > 0 ? to : Path.GetFileName(relative.TrimEnd('/', '\\')));
+            UncAccess.Audit(target, "fetched", Named(result.Value.From, relative), Named(result.Value.To, to));
         }
 
         return result.Value.Text;
     }
+
+    /// <summary>What the copy names, for the audit (2026-12-31, the last-10 review's #3: the line named the mention as typed), without a folder's separator; a share's root has no name there, so it keeps the one given.</summary>
+    private static string Named(string copied, string given) => copied.TrimEnd('/', '\\') is { Length: > 0 } name ? name : given;
 }

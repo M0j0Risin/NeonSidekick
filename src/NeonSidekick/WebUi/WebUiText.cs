@@ -103,6 +103,9 @@ public static class WebUiText
     /// <summary>The Web UI not opened on this PC (the shell refused the open): the system's words, never the link or the token.</summary>
     public static string BrowserOpenFailed(string detail) => "Could not open the Web UI on this PC: " + detail;
 
+    /// <summary>The HTTPS tab's double-click with nothing of this run behind its address (2026-12-31, the last-10 review's #20).</summary>
+    public static string BrowserHttpsNotOurs(string address) => "The Web UI didn't open: this copy doesn't answer at " + address + ". Copy the link to open it yourself.";
+
     /// <summary>The log line for a strip pick from the page that failed on the PC.</summary>
     public static string StripPickFailedLogLine(string detail) => "Web UI: the strip's pick did not reach the PC: " + detail;
 

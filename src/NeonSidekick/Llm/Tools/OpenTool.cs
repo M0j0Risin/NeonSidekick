@@ -176,7 +176,7 @@ public sealed class OpenTool : FileTool, IAcceptsArguments
     /// <summary>Whether a call without a share means one: a full path outside the working directory (and the images folder) while a share is offered.</summary>
     private bool OnAShare(string path)
     {
-        string spelled = UncPath.Spell(path, OperatingSystem.IsWindows());
+        string spelled = UncPath.Spell(MentionName.Path(path) ?? path, OperatingSystem.IsWindows());
         return UncCatalog.IsAbsolute(spelled) && SharesOffered && (UncPath.IsNetwork(spelled, OperatingSystem.IsWindows()) || FilesFor(spelled).Resolve(spelled, forWrite: false, out _) != FileOutcome.Ok);
     }
 
@@ -188,7 +188,7 @@ public sealed class OpenTool : FileTool, IAcceptsArguments
             return UncText.NoSharesOffered;
         }
 
-        var target = _unc!.Resolve(share, path, out string relative, out string? error);
+        var target = _unc!.Resolve(share, path, out string relative, out string? error, mention: true);
         if (target is null)
         {
             return error!;
