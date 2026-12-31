@@ -13,7 +13,7 @@ Tools are provided to edit skills and commands with and without the model's help
 
 For developers, there are tools for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans with or without a `Ralph loop`. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (ranges or branches) and can feed its findings back into `Plan mode` for continuous integration.
 
-There are 68 terminal themes to choose from. Beyond the terminal, themed windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add unique options for accessibility.
+There are 68 terminal themes to choose from. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add unique options for accessibility.
 
 Just for fun, `botchat` lets your profiles (and you) chat with eachother in a continuous, topic-driven group conversation with limited tools; optionally with spoken character voices and image output.
 
@@ -110,24 +110,32 @@ The file tools are restricted to the working directory by design, so they police
   **Jurisdictions:** areas the shell police must monitor for infractions when enabled, all on by default.
 
   - 🚧 **Outside and trusted paths (required for police)**: the model can't name a path outside the working directory or the app's own files in a shell command.
+  
   - 🤐 **Forbidden strings**: the model can't run a command holding a blocklisted string, such as a disk wipe or a force push, in any case or spacing.
+  
   - 📜 **Project file**: the model can't rewrite its own project instructions (`NEON.md`, `AGENTS.md` or `CLAUDE.md`) in the working directory without asking.
+  
   - 🛢️ **Database commands**: the model can't use the shell to get around the native database tools, which keep databases read-only unless you allow writes.
+  
   - 🏛️ **Admin commands**: the model can't use the shell to get around the native admin tools, which ask before making any changes.
 
 **Tier 3** - `shell isolation` runs the shell in a container, as an `unprivileged identity` ([Sandbox on a Mac](docs/MAC.md#shell-isolation)).
 
 - 🦋 **unisolated** (default)
-  * Shell commands run normally, with your own identity and rights.
+  * Shell commands run normally, with your own identity and rights.  
 - 🫧 **isolated**
   * The operating system holds the boundary, so even a command that slips past the police can't reach outside the working directory.
 
   **Network:** under isolation, the container's network can be cut off or opened as needed.
 
   - 🧱 **none** (default): no network at all.
+  
   - 🌍 **internet**: the internet.
+  
   - 🏡 **lan**: your private local network.
+  
   - 🌉 **both**: the internet and your private local network.
+  
   - 🛡️ **hosts**: only the local machines and ports you list, plus the internet if you want it (Windows only).
 
 ## Getting started
@@ -156,14 +164,23 @@ The file tools are restricted to the working directory by design, so they police
 Only for some features:
 
 - **Web pages that need a real browser, and PDFs:** Edge, Chrome or Brave (or Chromium on a Mac).
+
 - **`/claude` and the Claude Code server:** Claude Code installed.
+
 - **Scripts in Python or Node:** Python or Node installed.
+
 - **`bash` on Windows:** Git Bash.
+
 - **PowerShell on a Mac:** PowerShell 7 (`pwsh`).
+
 - **The video and Browser windows on Windows 10:** the free Microsoft Edge WebView2 Runtime (Windows 11 has it).
+
 - **Voice and the embedded model on Windows:** [Microsoft's Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). Most PCs have it, and the app says so if yours doesn't.
+
 - **The integrations:** the thing itself, such as Home Assistant, ComfyUI, Docker Desktop, an Obsidian vault or a YouTube API key.
+
 - **Other web search:** a SearXNG server ([setup with Docker](docs/DOCKER_SEARXNG_WIN_MAC.md)), or an MCP web-search server.
+
 - **On a Mac?** A few features need Windows or macOS 14; [On a Mac](docs/MAC.md) covers setup and every difference.
 
 ### Install
