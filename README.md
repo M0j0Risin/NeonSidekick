@@ -72,7 +72,7 @@ Full support for most OpenAI-compatible LLM servers on your machine or network; 
 
 Your LLM servers in Docker containers can be managed too (Windows only).
 
-## Frontier models
+## Frontier servers
 
 Connect a frontier model as your main model, an advisor or both; an advisor gets read-only tools. Claude Code is a subscription, so you must have logged in as your account first. The other APIs simply use the key you provide (stored encrypted) and bill per message.
 
