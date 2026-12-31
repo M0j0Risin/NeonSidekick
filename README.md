@@ -11,9 +11,11 @@ Native tools help models work efficiently (see [Tools](docs/TOOLS.md)). Search t
 
 Tools are provided to edit skills and commands with and without the model's help. Automatic reflection learns and improves skills as you work. Share skills and commands between profiles or keep them separate. Convert skills into commands and vice-versa. 
 
-Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add unique options for accessibility. Just for fun, `botchat` lets selected profiles (and you) chat with eachother in a continuous, topic-driven group conversation with a limited set of tools.
+Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add unique options for accessibility.
 
 For developers, tools are provided for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans with or without a `Ralph loop`. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (ranges or branches) and can feed its findings back into `Plan mode` for continuous integration.
+
+Just for fun, `botchat` lets your profiles (and you) chat with eachother in a continuous, topic-driven group conversation with limited tools; optionally with character voices and image output.
 
 <p align="center">
   <img src="assets/screenshots/screen_splash.png" alt="Neon Sidekick screenshot" width="50%">
