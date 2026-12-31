@@ -9,9 +9,9 @@ Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), 
 
 Native tools help models work efficiently (see [Tools](docs/TOOLS.md)). Search the web, download files, create documents, write code, design databases, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images and many more. 
 
-Tools are provided to edit skills and commands with and without the model's help. Automatic reflection learns and improves skills as you work. Share skills and commands between profiles or keep them separate. Convert skills into commands and vice-versa. 
+Tools are provided to edit skills and commands with and without the model's help. Automatic reflection learns and improves skills as you work. Share skills and commands between profiles or keep them separate. Convert skills into commands and vice-versa. Quickly reference commands, tools, skills and files in chat with intelligent auto-complete and direct mentions.
 
-For developers, tools are provided for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans with or without a `Ralph loop`. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (ranges or branches) and can feed its findings back into `Plan mode` for continuous integration.
+For developers, there are tools for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans with or without a `Ralph loop`. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (ranges or branches) and can feed its findings back into `Plan mode` for continuous integration.
 
 There are 68 terminal themes to choose from. Beyond the terminal, themed windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add unique options for accessibility.
 
@@ -33,7 +33,7 @@ Just for fun, `botchat` lets your profiles (and you) chat with eachother in a co
 - `/usage` shows **everything** the model is sent: the entire system prompt, every tool and every skill.
 - `/bench` provides benchmark tests to quickly validate model responses and reasoning levels.
 - `/private` allows unlogged sessions with deletes handled discreetly.
-- Modify any profile's `persona` (general behavior) to suit your needs with the included templates or create your own.. 
+- Modify any profile's `persona` (general behavior) with the included templates or create your own.
 
 ## Local first, Frontier flexible
 
