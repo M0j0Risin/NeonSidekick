@@ -54,6 +54,9 @@ internal sealed partial class ChatScreen
     /// <summary>Tests: <paramref name="line"/> joins the queue under its label, as a line typed under a reply does (a page's too).</summary>
     internal void EnqueueForTests(SubmittedLine line) => _queue.Enqueue(new QueuedMessage(line.Label, line));
 
+    /// <summary>The queued message at <paramref name="at"/> moved by <paramref name="delta"/> places, as the <c>/queue</c> pane moves it (tests).</summary>
+    internal void MoveQueuedForTests(int at, int delta) => _queue.Move(_queue.Snapshot()[at].Id, delta);
+
     /// <summary>
     /// The page's queue tag: the PC's queue, the session's lines and the screen's pended ones, each by its version, and what the view's buttons
     /// follow (the saved modes, the mode in force — manual reads as automatic while menus are off, 2026-11-16, the review's #115 — a reply

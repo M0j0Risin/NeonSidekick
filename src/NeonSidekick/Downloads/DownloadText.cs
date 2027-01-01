@@ -262,11 +262,11 @@ public static class DownloadText
 
     /// <summary>
     /// The caption's drive row (2026-12-29, the user's ask: "why not have a bar there that shows the used and free space too"):
-    /// <c>models drive C:  ▰▰▰▱▱  1,793.8 GB used · 253 GB free · 23 GB to come</c>, <paramref name="pending"/> (what the running and queued downloads still
-    /// write) only while there is some, with the bar's lit and pending cells. Used is the total less the free. The bar rounds down, so it is full only
+    /// <c>models drive C:  ▰▰▰▱▱  1,793.8 GB used · 253 GB free</c>, with the bar's lit cells. What the downloads still had to write stood behind it, "to
+    /// come", until 2027-01-01 (the user's ask). Used is the total less the free. The bar rounds down, so it is full only
     /// on a full drive, but shows a cell of anything there is. With no total to read, the free space alone and no bar. Pinned.
     /// </summary>
-    public static (string Text, (int Lit, int Pending)? Meter) DriveLine(ModelStore.DriveSpace? drive, long pending, int cells)
+    public static (string Text, int? Lit) DriveLine(ModelStore.DriveSpace? drive, int cells)
     {
         if (drive is not { } d)
         {
@@ -280,13 +280,8 @@ public static class DownloadText
         }
 
         long used = Math.Clamp(d.Total - d.Free, 0, d.Total);
-        long coming = Math.Clamp(pending, 0, d.Total - used);
-        int lit = used == 0 ? 0 : Math.Max(1, CellsOf(used));
-        int next = coming == 0 ? 0 : Math.Clamp(CellsOf(used + coming) - lit, Math.Min(1, cells - lit), cells - lit);
-        return (name + "  " + UI.LedMeter.Text(lit, next, cells) + "  " + DriveSize(used) + " used · " + DriveSize(d.Free) + " free"
-            + (pending > 0 ? " · " + DriveSize(pending) + " to come" : ""), (lit, next));
-
-        int CellsOf(long bytes) => (int)(bytes / (double)d.Total * cells);
+        int lit = used == 0 ? 0 : Math.Max(1, (int)(used / (double)d.Total * cells));
+        return (name + "  " + UI.LedMeter.Text(lit, cells) + "  " + DriveSize(used) + " used · " + DriveSize(d.Free) + " free", lit);
     }
 
     /// <summary>The partials' own row under it: <c>3 partials hold 18.2 GB</c>. Pinned.</summary>

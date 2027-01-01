@@ -1404,7 +1404,7 @@ internal sealed partial class LlmSession : IDisposable
         if (!EmbeddedEndpoint.IsEmbedded(endpoint.BaseUrl))
         {
             // Another server picked (2026-09-29): the embedded one's memory is free again. With Model › One local model off (2026-11-10)
-            // it stays loaded beside the new one; Ctrl+Alt+Z unloads it. No switch follows here, so whether it stopped matters to no one.
+            // it stays loaded beside the new one; Ctrl+Alt+Z twice frees it. No switch follows here, so whether it stopped matters to no one.
             EmbeddedServer = null;
             StopEmbeddedUnlessKept(effective);
         }

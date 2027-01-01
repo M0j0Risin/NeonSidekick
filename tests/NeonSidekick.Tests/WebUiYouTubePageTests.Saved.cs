@@ -182,6 +182,32 @@ public sealed partial class WebUiYouTubePageTests
         Assert.Single(_backend.SavedChanges, c => c.StartsWith("remove", StringComparison.Ordinal));
     }
 
+    /// <summary>Watched and Rewind under ⋯ (2027-01-01), there with a filter typed too; the row is dim once done, and its button then marks it not watched.</summary>
+    [WindowsFact]
+    public async Task AMarkPosts_TheRowFollows_AndAFilterKeepsTheButtons()
+    {
+        Saved(Bunny, Zoo);
+        if (await SignedInAsync("/video") is not { } page)
+        {
+            return;
+        }
+
+        await page.WaitAsync("document.querySelectorAll('.yt-row').length === 2", "the rows");
+        await page.EvalAsync("(() => { const f = document.getElementById('saved-filter'); f.value = 'zoo'; f.dispatchEvent(new Event('input')); })()");
+        await page.WaitAsync("document.querySelectorAll('.yt-row').length === 1", "the filtered row");
+        await page.EvalAsync("document.querySelector('.yt-more').click()");
+        Assert.Equal(WebUiText.VideoWords.Saved!.Watched + "|" + WebUiText.VideoWords.Saved!.Rewind, await page.TextAsync("[...document.querySelectorAll('.yt-details:not(.hidden) .yt-mark')].map(b => b.textContent).join('|')"));
+
+        await page.EvalAsync("document.querySelector('.yt-mark').click()");
+        await page.WaitAsync("document.querySelector('.yt-row').classList.contains('yt-watched')", "the row dim");
+        Assert.Equal(WebUiText.VideoWords.Saved!.NotWatched, await page.TextAsync("document.querySelector('.yt-mark').textContent"));
+        await page.EvalAsync("document.querySelector('.yt-mark').click()");
+        await page.WaitAsync("!document.querySelector('.yt-row').classList.contains('yt-watched')", "the row lit again");
+        await page.EvalAsync("document.querySelectorAll('.yt-mark')[1].click()");
+        SpinWait.SpinUntil(() => _backend.SavedChanges.Contains("mark jNQXAC9IVRw start"), TimeSpan.FromSeconds(10));
+        Assert.Equal(["mark jNQXAC9IVRw watched", "mark jNQXAC9IVRw unwatched", "mark jNQXAC9IVRw start"], _backend.SavedChanges);
+    }
+
     [WindowsFact]
     public async Task ARowsTap_PostsAPlay_AndTheLoadThatFollowsReachesThePlayer_WithItsStart()
     {

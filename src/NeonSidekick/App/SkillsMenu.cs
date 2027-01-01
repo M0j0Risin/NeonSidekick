@@ -132,8 +132,7 @@ internal sealed partial class SkillsMenu
 
     /// <summary>
     /// The revert list's buttons (2026-10-07, the user's pick): the highlighted version removed, or every one, each after a yes. The remove
-    /// is the saved list's <c>✖  remove</c>, two spaces (later that day, the user's report: Windows Terminal draws ✖ two cells wide over
-    /// one space, so it read "✖remove", as <c>/process</c>' kill did).
+    /// is the saved list's <c>✕ remove</c>.
     /// </summary>
     public static readonly IReadOnlyList<MenuButton> VersionButtons = [new(YouTube.YouTubeText.RemoveButton, 'd'), new(QueueMenu.ClearAllButton, QueueMenu.ClearAllKey) { NamedKey = ConsoleKey.Delete, NamedModifiers = ConsoleModifiers.Shift }];   // Shift+Del clears too (2026-11-29, the user's pick)
 
@@ -167,12 +166,15 @@ internal sealed partial class SkillsMenu
     /// counted), read when the choice page is built. Null: never, the row dim.</param>
     /// <param name="draft">The draft's one-off request (the screen's <c>DraftSkillAsync</c>), run with the pane closed. Null: none, the row dim.</param>
     /// <param name="externalSkills">Whether the external root is read (<c>Use external skills</c>), for a new skill's name check. Null: false.</param>
+    /// <param name="modelWrites">Whether a turn would offer <c>load_skill</c> and <c>skill_editor</c> now (2027-01-01), read when a skill's page is
+    /// built: its <c>improve</c> row. Null: never.</param>
     public SkillsMenu(Func<SkillsFacts> facts, AppSettings settings, SettingsMenu menu, INoticeSink transcript, MenuPane pane, InputLine input, Action<string> openFile, Func<string, string?>? usage = null, SkillRecords? records = null,
         Func<Skill, IReadOnlyList<SkillRevision>>? versions = null, Func<Skill, SkillRevision, SkillRevert>? restore = null, Func<Skill, SkillRevision?, int>? forget = null, Llm.ConversationHistory? session = null,
         SkillCatalog? catalog = null, ProjectSkillTrust? trust = null, Func<string, IReadOnlyList<InfoTab>, CancellationToken, Task>? view = null, Func<IRecycleBin?>? bin = null,
         Func<CustomCommands.CustomCommandRoots>? commandRoots = null, Action? commandsChanged = null, Func<SkillRoots>? editorRoots = null,
-        Func<bool>? draftReady = null, Func<string, string, CancellationToken, Task<SkillDraft>>? draft = null, Func<bool>? externalSkills = null)
+        Func<bool>? draftReady = null, Func<string, string, CancellationToken, Task<SkillDraft>>? draft = null, Func<bool>? externalSkills = null, Func<bool>? modelWrites = null)
     {
+        _modelWrites = modelWrites;
         _editorRoots = editorRoots;
         _draftReady = draftReady;
         _draft = draft;
@@ -215,6 +217,11 @@ internal sealed partial class SkillsMenu
 
         return records.UsageLine(skill, zone) ?? SkillText.NeverLoaded;
     }
+
+    private readonly Func<bool>? _modelWrites;
+
+    // A skill page's improve (2027-01-01): its prompt, which closes the pane; taken by ShowAsync as it returns.
+    private string? _improve;
 
     /// <summary>Where a notice goes: the pane's status line while the list is open there, else the transcript.</summary>
     private INoticeSink Sink => _pane.IsOpen ? _pane : _transcript;
@@ -292,6 +299,9 @@ internal sealed partial class SkillsMenu
     /// its bundled files, read-only in the info pane. The word padded to nine. Pinned.
     /// </summary>
     public static string ViewRow => Markup.Escape(SkillsText.ViewWord.PadRight(9)) + Theme.DimMarkup("read its SKILL.md and its files");
+
+    /// <summary>The improve row (2027-01-01, the user's ask), just above edit, while a turn would offer the two skill tools.</summary>
+    public static string ImproveRow => Markup.Escape(SkillText.ImproveWord.PadRight(9)) + Theme.DimMarkup(SkillText.ImproveNote);
 
     /// <summary>The edit row (2026-09-23): the word padded to nine, what it does dim after it.</summary>
     public static string EditRow => Markup.Escape(EditWord.PadRight(9)) + Theme.DimMarkup("open its SKILL.md in your editor");
@@ -641,12 +651,14 @@ internal sealed partial class SkillsMenu
     // ── Screen ──────────────────────────────────────────────────────────────
 
     /// <param name="midTurn">The pane opened while a reply runs: the list shows, a scope pick is refused; the Options and Reflection rows edit as on <c>/settings</c> (none is refused there; read at the next turn).</param>
-    public Task ShowAsync(CancellationToken cancellationToken, bool midTurn = false) => ShowAsync(cancellationToken, ReplyRun.Of(midTurn));
+    /// <returns>As the other form's.</returns>
+    public Task<string?> ShowAsync(CancellationToken cancellationToken, bool midTurn = false) => ShowAsync(cancellationToken, ReplyRun.Of(midTurn));
 
     /// <summary>The pane under a reply asked live (2026-10-12, <see cref="ReplyRun"/>): its picks open when the reply ends, the pane saying so.</summary>
     /// <param name="start"><c>/skills new &lt;name&gt; [--global]</c> (2026-11-30, Item #27): the pane opens at the new skill's description step; Esc
     /// there closes it with nothing written, a create goes on to the Offered tab on the scope's sub-tab, the cursor on the new skill.</param>
-    public async Task ShowAsync(CancellationToken cancellationToken, ReplyRun reply, SkillsNewStart? start = null)
+    /// <returns>The prompt of a skill's <c>improve</c> for the draft line, the pane closed (2027-01-01); null for every other close.</returns>
+    public async Task<string?> ShowAsync(CancellationToken cancellationToken, ReplyRun reply, SkillsNewStart? start = null)
     {
         var facts = _facts();
         if (!_pane.Enabled)
@@ -656,7 +668,7 @@ internal sealed partial class SkillsMenu
                 _transcript.Notice(line);
             }
 
-            return;
+            return null;
         }
 
         int tab = 0;
@@ -671,7 +683,7 @@ internal sealed partial class SkillsMenu
             {
                 if (await NewSkillAsync(asked.Scope, asked.Name, cancellationToken).ConfigureAwait(false) is not { } made)
                 {
-                    return;   // Esc at the description: the pane closes, nothing written
+                    return null;   // Esc at the description: the pane closes, nothing written
                 }
 
                 facts = _facts();
@@ -728,7 +740,7 @@ internal sealed partial class SkillsMenu
 
                 if (picked is not { } pick)
                 {
-                    return;
+                    return null;
                 }
 
                 tab = pick.Tab;
@@ -885,6 +897,12 @@ internal sealed partial class SkillsMenu
                     // As the other acts do (2026-11-23, review #51): a move into a repo can add the project sub-tab, and the tab on show is kept.
                     facts = Refreshed(facts, ref sub, ref cursor, filter);
                 }
+
+                if (_improve is { } prompt)
+                {
+                    _improve = null;
+                    return prompt;   // improve (2027-01-01): the pane closes, its prompt to the draft line
+                }
             }
         }
         finally
@@ -1016,6 +1034,13 @@ internal sealed partial class SkillsMenu
         var (convertRow, cloneRow) = AddCommandRows(rows, skill);
         int renameRow = rows.Count;
         rows.Add(RenameRow);
+        // Improve (2027-01-01), a skill the model may rewrite alone: not a locked one, nor a disabled one, which load_skill refuses.
+        int improveRow = !skill.Locked && !skill.Disabled && _modelWrites?.Invoke() == true ? rows.Count : -1;
+        if (improveRow >= 0)
+        {
+            rows.Add(ImproveRow);
+        }
+
         int editRow = rows.Count;
         rows.Add(EditRow);
         // The revert row (2026-10-02): always since 2026-10-04 (the user's call), a skill with nothing kept saying so when picked.
@@ -1098,6 +1123,12 @@ internal sealed partial class SkillsMenu
         if (row == renameRow)
         {
             return await RenameAsync(skill, facts, page, row, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (row == improveRow)
+        {
+            _improve = SkillText.ImprovePrompt(skill.Name);
+            return false;
         }
 
         if (row == editRow)

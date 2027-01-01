@@ -2134,7 +2134,7 @@ internal sealed partial class ChatScreen
 
         _menu.PurgeIsolation = (ask, ct) => PurgeIsolationAsync(ask, _flow, spinner: false, ct);
         // The mode buttons (2026-10-13, the user's ask): after the settings menu, whose rows save them; the saved words, read without the turn's warning; set through the rows' own save.
-        _queueMenu = new QueueMenu(_queue, _flow, _menuPane, () => SavedQueueMode(_settings.Current), mode => _menu.SetQueueMode(mode), () => SavedQueueCancel(_settings.Current), mode => _menu.SetQueueCancelMode(mode), () => DropSentQueueLines(), SentQueueLines, PendRefusal);
+        _queueMenu = new QueueMenu(_queue, _flow, _menuPane, () => SavedQueueMode(_settings.Current), mode => _menu.SetQueueMode(mode), () => SavedQueueCancel(_settings.Current), mode => _menu.SetQueueCancelMode(mode), () => DropSentQueueLines(), SentQueueLines, PendRefusal, _input, ReadsAsCommand);
         _queue.GivenUp = GiveBackWebLine;
         // Built once: the roots ride the facts, so a profile switch needs no rebind; the Options rows through the settings menu (2026-09-19).
         // The custom commands (2026-10-30): the roots read at each scan, so a profile switch needs no rebuild; the pane's lines through the flow
@@ -2164,7 +2164,9 @@ internal sealed partial class ChatScreen
             // new skill… (2026-11-30, Item #27): the roots with the trusted project names, the turn's own connected test (an idle-unloaded
             // model counts: the draft reloads it), the draft's one-off request, and the external root's switch.
             editorRoots: () => WithProjectNames(_skillRoots(), _catalog), draftReady: () => _session.Assistant is not null || _session.ShownUnloaded,
-            draft: DraftSkillAsync, externalSkills: () => _effective().ExternalSkills);
+            draft: DraftSkillAsync, externalSkills: () => _effective().ExternalSkills,
+            // A skill page's improve (2027-01-01), while a turn would offer load_skill and skill_editor.
+            modelWrites: SkillEditorOffered);
         // The /tools pane (2026-09-19): the tool list over the live facts, the Ask / Files / Web rows through the settings menu.
         _toolsMenu = new ToolsMenu(ToolsFacts, settings, _menu, _flow, _menuPane) { Opened = () => _toolsWalkPath = true, RunTyped = UsageRunAsTyped };   // RunTyped: Core › Shell's d and e (2026-12-02)
         // The /mcp pane (2026-09-20): the servers and their tools over the session's snapshot, the Options rows through the settings menu.
@@ -3209,7 +3211,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The line 💤 after the model's name runs (2026-12-31, the user's report: it opened <c>/reasoning</c>): <c>/settings</c> on <i>Embedded idle
-    /// unload</i>, no edit started; the app's own form, neither offered nor documented, as <see cref="BarSettingsLine(ScreenPane.ToolbarZone)"/>'s is. Pinned.
+    /// sleep</i>, no edit started; the app's own form, neither offered nor documented, as <see cref="BarSettingsLine(ScreenPane.ToolbarZone)"/>'s is. Pinned.
     /// </summary>
     internal const string IdleUnloadRowLine = SlashCommands.SettingsWord + " " + IdleUnloadRowArgs;
 
@@ -3897,7 +3899,7 @@ internal sealed partial class ChatScreen
         rows.Add(new("Ctrl+Alt+V", "show or hide the camera's live view", "/camera live"));
         rows.Add(new("Ctrl+Alt+W", "open the Web UI pane", SlashCommands.WebUiWord));   // 2026-10-18, the user's pick
         rows.Add(new("Ctrl+Alt+X", "start a new conversation with the splash", "/splash"));   // 2026-12-30, the user's ask (Ctrl+Alt+Z until then)
-        rows.Add(new("Ctrl+Alt+Z", "put the embedded model to sleep (press twice to unload it)"));   // 2026-12-30, the user's ask (Ctrl+Alt+X twice until then)
+        rows.Add(new("Ctrl+Alt+Z", "put the embedded model to sleep (press twice)"));   // 2027-01-01, the user's call (once from 2026-12-30)
         return (rows.ToArray(), [0, editing, transcript, talk, ctrl, ctrlAlt]);
     }
 
@@ -4688,8 +4690,14 @@ internal sealed partial class ChatScreen
     /// <summary><see cref="TakeIntoQueue"/>'s rule alone. Any thread.</summary>
     private bool JoinsQueue(SubmittedLine line, bool fromDraft) =>
         QueueModeNow() == Queueing.Manual && line.Label.Trim().Length > 0
-        // /prompts save with a pasted block (2026-10-13, the user's pick) is the one line holding a paste read as a command, not queued.
-        && (fromDraft || (!(line.CommandText is { } command && ParseLine(command).Command != SlashCommand.None) && !PromptsCommand.SavesPaste(line)));
+        && (fromDraft || !ReadsAsCommand(line));
+
+    /// <summary>
+    /// Whether <paramref name="line"/>'s words read as a command, sent as a message or not: <c>/prompts save</c> with a pasted block (2026-10-13, the
+    /// user's pick) is the one line holding a paste that does. Any thread.
+    /// </summary>
+    private bool ReadsAsCommand(SubmittedLine line) =>
+        (line.CommandText is { } command && ParseLine(command).Command != SlashCommand.None) || PromptsCommand.SavesPaste(line);
 
     /// <summary>The same for a page's line: a button's and a spoken message go at once, as at the PC.</summary>
     private bool WebJoinsQueue(SubmittedLine line) => !line.Chord && !line.Spoken && JoinsQueue(line, fromDraft: line.AsText);
@@ -18783,7 +18791,7 @@ internal sealed partial class ChatScreen
                     return false;
                 }
 
-                await _skillsMenu.ShowAsync(cancellationToken).ConfigureAwait(false);
+                PaneDraft(await _skillsMenu.ShowAsync(cancellationToken).ConfigureAwait(false), onWatcher: false);   // a skill's improve (2027-01-01)
                 ForgetChoices();   // installs, deletes and trust changed there (2026-12-02)
                 return false;
 
@@ -21636,29 +21644,26 @@ internal sealed partial class ChatScreen
         // now. A picture of the PC's stops the take as a page's does (its #22: the bots got the words alone, and it was gone), but one queued before the
         // chat began was never said to the bots: it waits for the model by itself, and what is typed to them goes past it.
         long after = _queue.Held || QueueModeNow() == Queueing.Manual ? _botQueueMark : 0;
+        // By place since 2027-01-01, as /queue moves messages: going on from a passed picture's number left out what stood below it with a lower one.
         bool attached = false;
-        while (true)
+        QueueTake Judge(QueuedMessage m)
         {
-            long passed = 0;
-            bool Stops(QueuedMessage m)
+            if (m.Id <= after)
             {
-                bool pictures = m.Line.WebAttachments is { Count: > 0 } || m.Line.Images.Count > 0;
-                passed = pictures && m.Id <= _botQueueMark ? m.Id : 0;
-                attached = pictures && passed == 0;
-                return pictures;
+                return QueueTake.Skip;
             }
 
-            if (!_queue.TryTakeAfter(after, Stops, out var queued))
+            if (m.Line.WebAttachments is not { Count: > 0 } && m.Line.Images.Count == 0)
             {
-                if (passed == 0)
-                {
-                    break;
-                }
-
-                after = passed;
-                continue;
+                return QueueTake.Take;
             }
 
+            attached = m.Id > _botQueueMark;
+            return attached ? QueueTake.Stop : QueueTake.Skip;
+        }
+
+        while (_queue.TryTake(Judge, out var queued))
+        {
             // One sent as a message is never a command, whatever it reads (its #17), as a page's line below.
             if (!queued.Line.AsText && queued.Line.CommandText is { } command && ParseLine(command).Command != SlashCommand.None)
             {
@@ -21874,7 +21879,7 @@ internal sealed partial class ChatScreen
 
             if (killed || !ReferenceEquals(_session.Assistant, assistant))
             {
-                // Ctrl+Alt+Z too (2026-12-30), once or twice: the model it was for is asleep or gone, and the message went on with its closed client.
+                // Ctrl+Alt+Z too (2026-12-30): the model it was for is asleep, and the message went on with its closed client.
                 // /loop kill (2026-12-19): the pass goes back as a canceled reload's does, and whatever loop sent it reads a canceled turn. Esc here
                 // stops the compaction alone, as ever.
                 PutBackWithdrawn(text, keep);
@@ -22392,7 +22397,7 @@ internal sealed partial class ChatScreen
         // A bot's reply is not the main model's (2026-10-11, the review): its reads mark no file seen, and its write_file without a mode
         // finds none marked, so neither side replaces a file on the other's read.
         using var seenOff = bot is null ? null : WorkingDirectory.SeenOff();
-        // The reply is the model's work: Ctrl+Alt+Z cancels it, and its unload is finished once the turn has wound down.
+        // The reply is the model's work: Ctrl+Alt+Z cancels it, and the sleep is finished once the turn has wound down.
         using var killScope = BeginKillScope(turnCts);
         // The mid-turn line hook (the pane only: without it nothing can be shown or typed under
         // a reply): a pane it opens reads the keys under the app token and the close signal the

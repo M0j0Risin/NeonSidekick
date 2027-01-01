@@ -184,8 +184,8 @@ public static class ConsoleInputRecords
     }
 
     /// <summary>
-    /// How many presses a key record is for the kill switch's chord (2026-12-30: one press puts the embedded model to sleep, a second one unloads it for
-    /// good, and Windows repeats a held key, so holding it half a second did both): <paramref name="repeat"/> for any other key.
+    /// How many presses a key record is for the kill switch's chord (2026-12-30: a second press puts the embedded model to sleep, and Windows
+    /// repeats a held key, so holding it half a second was two): <paramref name="repeat"/> for any other key.
     /// </summary>
     internal static int Presses(ref HeldChord held, ConsoleKeyInfo key, int repeat) => Keys.IsKillSwitch(key) ? held.Press(repeat) : repeat;
 

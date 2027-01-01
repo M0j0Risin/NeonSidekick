@@ -393,6 +393,17 @@ public static class SkillText
         return parts.Count == 0 ? NeverLoaded : string.Join("; ", parts);
     }
 
+    /// <summary>
+    /// A skill page's <c>improve</c> act in <c>/skills</c> (2027-01-01, the user's ask, as a command's page has): its word, what it does, and the prompt it
+    /// puts on the input line, unsent. The prompt has the model suggest first (the user's pick): <c>skill_editor</c> saves without asking in the chat.
+    /// </summary>
+    public const string ImproveWord = "improve";
+
+    public const string ImproveNote = "ask the model to improve it: it suggests changes first";
+
+    public static string ImprovePrompt(string name) =>
+        "Improve my " + name + " skill with skill_editor: load it, tell me what you would change and why, and save it only after I agree. ";
+
     /// <summary>The usage line of a skill nothing loaded, wrote, edited or installed. Pinned.</summary>
     public const string NeverLoaded = "never loaded";
 

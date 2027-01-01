@@ -3270,7 +3270,7 @@ public partial class ChatScreenTests : IDisposable
     }
 
     /// <summary>The queue pane's title row since 2026-09-21: the label, then its clear-all button as a dim tab (a space either side), two spaces between.</summary>
-    private const string QueueStrip = QueueMenu.Title + " │ ⊠ clear all ";
+    private const string QueueStrip = QueueMenu.Title + " │ ✎ edit │ ⊠ clear all ";
 
     /// <summary>
     /// The Queue pane's title row as the screen draws it since 2026-10-13: the send button while it is offered, the two mode buttons with
@@ -13866,7 +13866,7 @@ public partial class ChatScreenTests : IDisposable
             new("Ctrl+Alt+V", "show or hide the camera's live view", "/camera live"),   // 2026-10-02, the user's ask
             new("Ctrl+Alt+W", "open the Web UI pane", "/webui"),   // 2026-10-18, the user's pick
             new("Ctrl+Alt+X", "start a new conversation with the splash", "/splash"),   // 2026-12-30, the user's ask (Ctrl+Alt+Z until then)
-            new("Ctrl+Alt+Z", "put the embedded model to sleep (press twice to unload it)"),   // 2026-12-30, the user's ask (Ctrl+Alt+X twice until then)
+            new("Ctrl+Alt+Z", "put the embedded model to sleep (press twice)"),   // 2027-01-01, the user's call
         ], rows[^18..]);   // Ctrl+Alt+F joined 2026-12-18   // Ctrl+Alt+O (the police) and T (the allowed commands) went 2026-12-01; Ctrl+Alt+L joined 2026-11-30; Ctrl+Alt+Y's row went 2026-11-08 (/sessions on Ctrl+Y); Ctrl+Alt+E and H joined 2026-11-29
 
         // Every chord's command is the one it runs, and a row with none runs none: Ctrl+L (the learning's cancel, 2026-10-04) and
@@ -16994,6 +16994,49 @@ public partial class ChatScreenTests : IDisposable
         Assert.Contains("› first", output);
         Assert.Contains("Second.", output);
         Assert.DoesNotContain("› third", output);
+    }
+
+    /// <summary>A queued message edited and moved in /queue at the idle line (2027-01-01, the user's asks): ➤ send takes whichever is first now, as it reads now.</summary>
+    [Fact]
+    public async Task Manual_AMessageEditedAndMoved_IsSentAsItReads_InTheNewOrder()
+    {
+        ManualQueueFixture();
+        _chat.EnqueueText("First.");
+        _chat.EnqueueText("Second.");
+        var down = new ConsoleKeyInfo('\0', ConsoleKey.DownArrow, shift: true, alt: false, control: false);
+        StepsWhenIdle(Line("first"), Line("second"), Line("/queue"), Key(Keys.Char('e')), i => PushLine(i, " of all"), Key(down), Key(Keys.Char('s')), Line("/queue"), Key(Keys.Char('s')), Line("/exit"));
+
+        await RunAsync();
+
+        Assert.Equal(2, _chat.Requests.Count);
+        Assert.Equal("second", UserText(_chat.Requests[0]));
+        Assert.Equal("first of all", _chat.Requests[1][^1].Text);
+    }
+
+    /// <summary>The same under the running reply (2027-01-01): they go by themselves as it ends, in the new order, the edited text to the model.</summary>
+    [Fact]
+    public async Task MidTurn_AMessageEditedAndMoved_GoesInTheNewOrder_AsItReads()
+    {
+        MidTurnFixture(i =>
+        {
+            if (i == 1)
+            {
+                PushLine("second");
+                PushLine("third");
+                PushLine("/queue");
+                Scripted().Push(Keys.Char('e'));
+                PushLine(" one");
+                Scripted().Push(new ConsoleKeyInfo('\0', ConsoleKey.DownArrow, shift: true, alt: false, control: false), Keys.Escape);
+            }
+        });
+        _chat.EnqueueText("Two.");
+        _chat.EnqueueText("Three.");
+
+        await RunAsync();
+
+        Assert.Equal(3, _chat.Requests.Count);
+        Assert.Equal("third", _chat.Requests[1][^1].Text);
+        Assert.Equal("second one", _chat.Requests[2][^1].Text);
     }
 
     /// <summary>Under manual a command typed at the idle line still runs: /queue clear drops the message queued before it.</summary>
@@ -26307,9 +26350,9 @@ public partial class ChatScreenTests : IDisposable
                         step++;
                         PushLine(input, "/skills");
                         input.Push(Keys.Enter);   // clock-check's page
-                        for (int i = 0; i < 10; i++)
+                        for (int i = 0; i < 11; i++)
                         {
-                            input.Push(Keys.Down);   // profile, global, project (2026-11-23), view (2026-12-08), move (2026-10-13), copy (2026-10-25), convert, clone (2026-11-28), rename, edit, revert
+                            input.Push(Keys.Down);   // profile, global, project (2026-11-23), view (2026-12-08), move (2026-10-13), copy (2026-10-25), improve above edit (2027-01-01), convert, clone (2026-11-28), rename, edit, revert
                         }
 
                         input.Push(Keys.Enter);   // the version list
@@ -26324,9 +26367,9 @@ public partial class ChatScreenTests : IDisposable
                     {
                         step++;
                         input.Push(Keys.Enter);   // the page again
-                        for (int i = 0; i < 10; i++)
+                        for (int i = 0; i < 11; i++)
                         {
-                            input.Push(Keys.Down);   // the revert row again (past copy since 2026-10-25, project since 2026-11-23, convert and clone since 2026-11-28, view since 2026-12-08)
+                            input.Push(Keys.Down);   // the revert row again (past copy since 2026-10-25, project since 2026-11-23, convert and clone since 2026-11-28, view since 2026-12-08, improve since 2027-01-01)
                         }
 
                         input.Push(Keys.Enter);   // the list: the model's text kept as a revert's version

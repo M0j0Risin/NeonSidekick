@@ -156,6 +156,13 @@ public interface IYouTubeSearch
     /// </summary>
     Task<YouTubePlaylistInfo?> LookupPlaylistAsync(string playlistId, string? apiKey, CancellationToken cancellationToken) =>
         Task.FromResult<YouTubePlaylistInfo?>(null);
+
+    /// <summary>
+    /// The lengths of <paramref name="ids"/> in seconds (2027-01-01, the saved videos'), handed to <paramref name="found"/> as they arrive, 0 for a
+    /// video with none (live, private, deleted) or whose lookup failed: the Data API with <paramref name="apiKey"/>, YouTube's watch pages without
+    /// one or when it fails. Throws only on a cancel. A search without it (a test's) finds nothing.
+    /// </summary>
+    Task LengthsAsync(IReadOnlyList<string> ids, string? apiKey, Action<IReadOnlyDictionary<string, double>> found, CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
 /// <summary>
@@ -362,6 +369,40 @@ public sealed partial class YouTubeDataApi : IYouTubeSearch
 
         DiagnosticLog.Info(Category, $"title of {videoId}: oEmbed {why}; videos.list {(keyed is null ? "found no such video" : $"{keyed.Failure} {keyed.Detail}")}.");
         return null;
+    }
+
+    public Task LengthsAsync(IReadOnlyList<string> ids, string? apiKey, Action<IReadOnlyDictionary<string, double>> found, CancellationToken cancellationToken) =>
+        KeyedLengthsAsync(ids, apiKey, found, cancellationToken);
+
+    /// <summary>
+    /// <see cref="IYouTubeSearch.LengthsAsync"/> by <c>videos.list</c> alone (2027-01-01): <see cref="MaxResults"/> ids a call, one unit each; an id
+    /// the answer leaves out is 0. What it could not ask about comes back, for the watch pages: every id without a key, and from the first
+    /// failed call on.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> KeyedLengthsAsync(IReadOnlyList<string> ids, string? apiKey, Action<IReadOnlyDictionary<string, double>> found, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        ArgumentNullException.ThrowIfNull(found);
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            return ids;
+        }
+
+        for (int at = 0; at < ids.Count; at += MaxResults)
+        {
+            var asked = ids.Skip(at).Take(MaxResults).ToList();
+            var (body, failure) = await GetAsync(VideosUrl(asked), apiKey, cancellationToken, LookupTimeout).ConfigureAwait(false);
+            if (failure is not null)
+            {
+                DiagnosticLog.Info(Category, $"lengths of {asked.Count.ToString(CultureInfo.InvariantCulture)} videos: {failure.Failure} {failure.Detail}; reading their pages.");
+                return ids.Skip(at).ToList();
+            }
+
+            var details = ParseVideos(body!);
+            found(asked.ToDictionary(id => id, id => details.TryGetValue(id, out var video) ? video.Duration?.TotalSeconds ?? 0 : 0, StringComparer.Ordinal));
+        }
+
+        return [];
     }
 
     public async Task<YouTubePlaylistInfo?> LookupPlaylistAsync(string playlistId, string? apiKey, CancellationToken cancellationToken)

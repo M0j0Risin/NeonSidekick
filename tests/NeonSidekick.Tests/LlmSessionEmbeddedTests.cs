@@ -343,7 +343,7 @@ public class LlmSessionEmbeddedTests
         Assert.Equal(
             ["installed · 8 GB", "download  · 9.2 GB", "download  · 11.3 GB", "download  · 24.5 GB", "download  · 7.1 GB", "download  · 7.8 GB",
              "download  · 18.7 GB", "download  · 22.9 GB", "download  · 25 GB", "download  · 15.7 GB", "download  · 18.2 GB", "download  · 18.1 GB", "download  · 20.5 GB", "download  · 24 GB",
-             "download  · 20.5 GB", "download  · 23.6 GB", "download  · 18.8 GB", "download  · 20.2 GB",
+             "download  · 13.5 GB", "download  · 17.1 GB", "download  · 20.5 GB", "download  · 23.6 GB", "download  · 18.8 GB", "download  · 20.2 GB",
              "installed · 4.3 GB", "download  · 5.4 GB", "download  · 5.8 GB", "download  · 6.4 GB", "download  · 10.4 GB", "download  · 4.4 GB",
              "download  · 6.2 GB", "download  · 7.7 GB", "download  · 8.5 GB", "download  · 9.8 GB", "download  · 16.1 GB", "partial   · 5.3 GB · 42%", "download  · 6.4 GB",
              "download  · 19.6 GB", "download  · 25.5 GB", "download  · 20.8 GB",

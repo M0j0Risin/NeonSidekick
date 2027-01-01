@@ -54,7 +54,7 @@ From top to bottom:
   * **📥** any download, `+n` for more at once (a double-click opens `/downloads`); **🔌**, **🎙️**, **🔈** the MCP servers, voice input and speech output setting up; **🫖** the embedded model reading its first prompt ahead ([Embedded warm-up](SETTINGS.md#embedded)); **🫧** a shell command setting up [Shell isolation](SETTINGS.md#shell-isolation) for its folder.
   * A spinner left of an item means it's working: 📦 downloading or checking, 📥, 🫧, 🔌, 🎙️, 🔈, 🫖 and 🧠 (still while it waits for your Keep or Discard).
   * **🧠** background learning, **🧟** a botchat's extra embedded servers left running, **📷** the camera on, **⚡ n** the running processes.
-  * **💤** the last minute before the embedded model unloads ([Embedded idle unload](SETTINGS.md#embedded)), counted down (`💤 00:57`) while nothing uses it.
+  * **💤** the last minute before the embedded model goes to sleep ([Embedded idle sleep](SETTINGS.md#embedded)), counted down (`💤 00:57`) while nothing uses it.
   * **📌** a [pinned set of favorites](COMMANDS.md#picture-favorites), or a folder's pictures pinned in the picture pane, and its count (`sent once` on the Claude Code server, `not sent` while the model can't see pictures or the set no longer fits the picture limits); `· unpinning` while an unpin waits for the reply's end.
   * **🌱** the [fixed seed](SETTINGS.md#sampling-per-model) sent with every request (`🌱 313`), hidden on a server or a model that ignores one.
   * **A narrow window** drops 🌱, 📦, 💤, 📌, 🧠, 🔈 and 🫖, 🎙️, 🔌, 📥 and 🫧, the loop, 🧟, ⏳, then ⚡ n and 🖼️; ⏰ stays longest, and 📷 always stays. Each is shown whole, except one left alone, which is cut to fit.
@@ -72,7 +72,7 @@ From top to bottom:
 | 🧠 | cancels the learning, like Ctrl+L |
 | 🧟 | `/botchat --kill` (after a reply, if one is running) |
 | 📷 | `/camera off` |
-| 💤 | keeps the model loaded: the full minutes start again |
+| 💤 | keeps the model awake: the full minutes start again |
 | 📌 | `/favorites unpin` (after a reply, if one is running) |
 | 🌱 | `/sampling`, on the seed's row |
 | ⚡ n | `/process` |
@@ -153,7 +153,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 |---|---|
 | **Conversation** | |
 | `/memory` | ←/→ all, the profile's, this folder's · Enter: edit, disable/enable, folder / everywhere, forget (asks) · Del forgets (asks) · Alt+R remember, then for the profile or this folder · Alt+M *Memory mode* · type to filter |
-| `/queue` | Enter or Del removes (asks) · `x` clear all (on the empty pane too, while a sent message waits for the reply's end) · `s` send (while held, or under *Queue mode* `manual`) · `m` *Queue mode* · `c` *Queue cancel mode* |
+| `/queue` | Enter or Del removes (asks) · `e` edit (Ctrl+Enter for a new line) · Shift+↑/↓, Shift+Home/End move · `x` clear all (on the empty pane too, while a sent message waits for the reply's end) · `s` send (while held, or under *Queue mode* `manual`) · `m` *Queue mode* · `c` *Queue cancel mode* |
 | `/rewind` | Enter rewinds to before the message |
 | `/rewind`'s files question | `f` conversation and files · `c` conversation only · Enter chooses · Esc cancels |
 | Files changed since (`/undo`, `/rewind … files`) | `r` restore over them (yours to the Recycle bin first) · `s` skip them · Esc cancels |
@@ -188,7 +188,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/ad` card | Long columns cut to the pane · a double-click on a row (member, result, group, manager or owner) opens its card, Esc back · Alt+C copy the card · Alt+A ask · type to find |
 | `/ad` card, on a group or a locked user | on a group, Alt+N nested or direct, Alt+U users only or all · on a locked user, **Search 4740** opens the PDC emulator's lockout events on `/eventlog` · a name several accounts share opens as a card of them |
 | `/ad` card, on a user, group or computer, and an account's groups | Alt+G opens every group it is in, at any depth · on that card, Alt+N switches to the direct groups and back (each read kept) · a picked candidate of an ambiguous `/ad memberof` opens its groups |
-| `/youtube`, `/youtube list` | Enter plays (a playlist, marked ▤, at its entry) |
+| `/youtube`, `/youtube list` | Enter plays (a playlist, marked ▤, at its entry) · Alt+A add: a link or id saves it, words search, Enter alone saves the one playing · Alt+W watched or not · Alt+R back to the start |
 | `/youtube <words>` | Enter plays · `s` saves the hit (a video, a playlist, or a channel's uploads) |
 | `/youtube playlist` | Enter plays from that entry · `s` saves the video · `l` saves the playlist |
 | `/hf` | type to search, ←/→ move in it · Alt+O sort (or click `sorted by …`), written as `sort:repo` · Tab completes while a word is offered · Alt+R refresh · Esc or the search row's ✕ clears the search, Esc then closes · Enter opens the repo's page: ↑/↓ a quant, Enter opens its model page · Alt+I install · Alt+A ask · Alt+O open on huggingface.co · Alt+K KV cache, Alt+B VRAM budget to compare (never saved) · type to find |
@@ -233,7 +233,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/docker` | Enter opens · Alt+R refresh · Alt+L LLM servers only · Alt+F running only · type to filter |
 | **Skills** | |
 | `/skills` › + New skill… | Enter: type the name, then the description (Esc goes back a step) · choose save empty draft or draft with the model (Esc stops a draft) |
-| `/skills` › a skill | Enter on a row: view (its SKILL.md rendered and as source, and its files), move (asks), copy (asks), convert or clone as a command (profile or global; asks), rename, edit, revert, lock/unlock, disable/enable, delete (asks) · an external skill: view · clone as command (asks) |
+| `/skills` › a skill | Enter on a row: view (its SKILL.md rendered and as source, and its files), move (asks), copy (asks), convert or clone as a command (profile or global; asks), rename, improve (a prompt for the model to the draft line), edit, revert, lock/unlock, disable/enable, delete (asks) · an external skill: view · clone as command (asks) |
 | `/skills` › a skill › `revert` | Enter puts the version back · `d` or Del removes it (asks) · `c` or Shift+Del clears all (asks) |
 | `/skills` › `project` | Enter on a folder's `trust` row reviews its skills · `untrust` (asks) · on a trusted skill: edit, copy to profile or global (asks), clone as command (asks), disable/enable, delete (asks) |
 | Its trust question | Enter on `trust` trusts what is shown · Enter on a skill views its `SKILL.md`, or the change since its trust · Esc cancels |
@@ -390,7 +390,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 | Ctrl+Alt+V | `/camera live` (the [camera window](#the-camera-window)) | at once |
 | Ctrl+Alt+W | `/webui` (the Web UI pane) | over it |
 | Ctrl+Alt+X | `/splash` | stops it first |
-| Ctrl+Alt+Z | puts the embedded model to sleep; twice, unloads it | at once |
+| Ctrl+Alt+Z, twice | puts the embedded model to sleep | at once |
 | F9 | `/camera snap`, attached to the line | waits |
 | F10 | `/screen`, attached to the line | waits |
 
@@ -398,10 +398,10 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 * **Window chords** (Ctrl+G, Ctrl+B, Ctrl+Alt+U, Ctrl+Alt+V) close their window when pressed again (Ctrl+B a minimized Browser window too); the typed command only opens it. Ctrl+B leaves the Browser window open while a bot check waits in it.
 * **A MIDI button** you bound runs its command as a shortcut does, or its action, here and during a reply, even with the terminal in the background ([The MIDI pane](#the-midi-pane)).
 * **Bars** have no shortcut: `/perfbar`, `/toolbar`, `/homebar` and `/header` show or hide them.
-* **Ctrl+Alt+Z** puts the embedded model to sleep: its memory is freed and your next message loads it again.
+* **Ctrl+Alt+Z** twice within two seconds puts the embedded model to sleep: its memory is freed and your next message loads it again.
   * It stops any reply, load, botchat or loop on the model first, and queued messages wait. An open `/draft` or `/prompts` editor stays open.
-  * Twice within two seconds unloads it: pick a server again to go on (*Model › Server* is kept).
-  * A model kept loaded behind another server ([One local model](SETTINGS.md#model)) is unloaded by one press, and that server's reply goes on.
+  * One press alone only shows the offer, and it works with *Embedded idle sleep* off too.
+  * A model kept loaded behind another server ([One local model](SETTINGS.md#model)) sleeps the same way: that server's reply goes on, and `/server` loads it again.
 * **F9 and F10** need no modifier; the picture viewer and thumbnail browser use them for their own keys.
 * **On a Mac**, Ctrl+] stands in for Ctrl+Alt+. (`/terminal`), Ctrl+D for Ctrl+M and Ctrl+Option+A for Ctrl+Alt+M (the originals work in the app's windows). Ctrl+Option chords need Option as Meta ([What differs](MAC.md#what-differs)).
 * **A chord that does nothing**, a pane's Alt+ key too, may be another program's global hotkey: `/keycheck`, or Alt+K on `/help`'s Keys tab, shows which are held.
@@ -428,7 +428,7 @@ In a pane over a reply, rows that would disturb it (a reconnect, the profile, th
 
 The keys that apply right now, on a row of their own over the status bar (*Hints bar*). It shows one hint at a time, the first of:
 
-1. The offer after Ctrl+Alt+Z: press it again to unload the model.
+1. The offer after Ctrl+Alt+Z: press it again to put the model to sleep.
 2. A waiting second press: Ctrl+C to exit, Esc to rewind, Del for a splash picture.
 3. A custom command's argument hint (`/review <subject>`) while you type its arguments and no list is open.
 4. An open pane's keys.
@@ -445,7 +445,7 @@ The keys that apply right now, on a row of their own over the status bar (*Hints
 The row under the hints bar (*Status bar*); [Bar checklists](#bar-checklists) moves and pins its sections.
 
 * **Left by default:** **Status** (🕶️, 🔊 🎤 👂 ✋, 🏷️, 📝, 👥), **Spinner** (during a reply, with its clock and **Esc to stop**; always on), **Reading** (`/read`, `/echo`).
-* **Right by default:** **Usage** (context and tokens), **KV cache** (an embedded model's KV precision, like `8-bit`; nothing on other servers), **Model** (name and reasoning icon, 💤 while unloaded, [when idle](SETTINGS.md#embedded) or by Ctrl+Alt+Z) and **Working directory** (off by default). The busy row keeps the same sides.
+* **Right by default:** **Usage** (context and tokens), **KV cache** (an embedded model's KV precision, like `8-bit`; nothing on other servers), **Model** (name and reasoning icon, 💤 while asleep, [when idle](SETTINGS.md#embedded) or by Ctrl+Alt+Z) and **Working directory** (off by default). The busy row keeps the same sides.
 * **The spinner's word:** `thinking`, `writing` for the text, `writing present_audit` while the model writes a tool call, then the tool's name while it runs.
 * **A call's size**, `(41.0k chars)`, shows past 1,000 characters where the server sends the call as it's written; elsewhere nothing shows until it's done.
 * **A runaway `present_audit` call** (the model repeating itself) is stopped, and the reply ends on an error.
@@ -458,7 +458,7 @@ The row under the hints bar (*Status bar*); [Bar checklists](#bar-checklists) mo
 |---|---|
 | the model name (an embedded model's alias, as an id) | `/server` |
 | the reasoning icon (the level the model gets) | `/reasoning` |
-| 💤 after it (the embedded model is unloaded) | *Embedded idle unload* in `/settings` |
+| 💤 after it (the embedded model is asleep) | *Embedded idle sleep* in `/settings` |
 | the KV cache's precision, like `8-bit` | `/server kv` |
 | the working directory | `/cwd browse` |
 | the tokens or spinner | `/usage` |
@@ -494,7 +494,7 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | 💖 | always | `/favorites` ([picture favorites](COMMANDS.md#picture-favorites)) |
 | 📺 🤗 📥 ⭐ 🛒 | always | `/youtube list`, `/hf`, `/downloads`, `/browser links`, `/shopping` |
 | the working directory (`~` for your user folder) | pinned right | `/cwd browse` |
-| **Model name** (an embedded model's alias, as an id) and its icon | pinned right, with a server connected | `/server`; the icon `/reasoning`; 💤 *Embedded idle unload* |
+| **Model name** (an embedded model's alias, as an id) and its icon | pinned right, with a server connected | `/server`; the icon `/reasoning`; 💤 *Embedded idle sleep* |
 | **KV cache** | off by default, pinned right before the model; an embedded model's KV precision, like `8-bit`, nothing on other servers | `/server kv` |
 | blank space | — | *Layout › Tool bar*, its checklist |
 
@@ -599,7 +599,7 @@ What every window shares:
 | Drag the picture | Copies the picture where you drop it; on the terminal's line, attaches it |
 | Del twice within 2 s | Deletes the picture: to the Recycle bin (the Trash on a Mac) under *File › Delete to Recycle bin*, else for good. Refused on a favorite |
 | F | Marks or unmarks the picture as a [favorite](COMMANDS.md#picture-favorites) (★ in the title); Ctrl+F still goes to the chat |
-| F9 · ↑ / ↓ · F10 | Slide show on or off (5 s) · a second more or less · folder or random order |
+| F9 · ↑ / ↓ · F10 | Slide show on or off (5 s; the **<** and **>** buttons hide while it plays) · a second more or less · folder or random order |
 | Esc | Stops the slide show, then leaves full screen, then closes |
 
 * The viewer, the thumbnail browser and the picture strip follow each other's selection. A set of favorites (`/favorites view`) shows in its own order.
@@ -925,7 +925,7 @@ With *WebUI › Voice* on, the Chat tab talks both ways. While the tab is on, th
 * **Reach:** only the home bar's and the rooms' devices can be read or acted on. Unlocking, opening a garage, gate or door, and disarming ask on the page first.
 * **Ask the house:** a line for Home Assistant's Assist (as `/ha say`), its answer under it.
 * **Now playing** (while a video is open, in the PC's window or on the Video tab): its title and a remote.
-* **The PC:** CPU, RAM, GPU, VRAM, the network's rates, and the model's name (💤 while unloaded), server, context window and usage.
+* **The PC:** CPU, RAM, GPU, VRAM, the network's rates, and the model's name (💤 while asleep), server, context window and usage.
 * **The log:** each action and camera still viewed is logged with the phone's address; what was asked of the house is not. `/ha` typed in Chat follows *WebUI › Commands*, not this tab's setting.
 
 ### The Video tab
@@ -943,7 +943,7 @@ With *WebUI › Voice* on, the Chat tab talks both ways. While the tab is on, th
 * **Video files** from the PC play here under *Video › Video player* `webui-window`, tagged *file on the PC*. Only that file is served, to a signed-in page, over Tailscale Funnel too.
 * **A file's keys:** Space or K pause and play, ← → go 5 s, M mutes, F full screen; a focused button keeps its own keys.
 * **On an iPhone** a file's volume is the phone's buttons: Home hides quieter and louder for it; mute works.
-* **Saved videos** (`/youtube list`'s) sit under the player: a tap always plays one here; ⋯ moves or removes it. Above the player, ☆ saves the playing video, or the playing playlist (▤, resumed at its entry).
+* **Saved videos** (`/youtube list`'s) sit under the player: a tap always plays one here; ⋯ moves, marks (watched or not), rewinds or removes it. Above the player, ☆ saves the playing video, or the playing playlist (▤, resumed at its entry).
 * **⛶ Fill window** fills the browser's window with the video under a slim bar (YouTube's own button is still full screen). ✕ Exit, Esc or Back leave (after a tap on the video, Esc is YouTube's).
 * **Limits:** on an iPhone *YouTube › While speaking* `duck` does nothing (`pause` works).
 * `/youtube` typed in Chat is refused, except bare `/youtube` and `/youtube list`, which point to this tab's saved videos; ask the model to play instead.

@@ -669,16 +669,47 @@ public static class YouTubeText
 
     /// <summary>
     /// The saved-videos pane's hint row (type to filter since 2026-10-07; <c>c = clear all</c> for <c>d = remove</c> on 2026-10-08, and
-    /// later that day both, the user's ask; the move keys and a filter's Shift on 2026-10-13, the user's ask). Pinned.
+    /// later that day both, the user's ask; the move keys and a filter's Shift on 2026-10-13, the user's ask; add, watched and rewind on
+    /// 2027-01-01, which fills the 119 cells). Pinned.
     /// </summary>
-    public const string SavedKeys = "Enter = play · Shift+↑/↓ = move · Alt + d remove · c clear all · " + UI.MenuFilter.TypeAndCloseKeys;
+    public const string SavedKeys = "Enter = play · Shift+↑/↓ = move · Alt + a add · w watched · r rewind · d remove · c clear · " + UI.MenuFilter.TypeAndCloseKeys;
+
+    /// <summary>The saved pane's add button (2027-01-01, the user's ask): a link, an id or words typed on the input row.</summary>
+    public const string AddButton = "⊕ add";
+
+    /// <summary>The key that is <see cref="AddButton"/>.</summary>
+    public const char AddKey = 'a';
+
+    /// <summary>The saved pane's watched button (2027-01-01, the user's ask): the highlighted row marked watched, or not watched when it was.</summary>
+    public const string WatchedButton = "✓ watched";
+
+    /// <summary>The key that is <see cref="WatchedButton"/>.</summary>
+    public const char WatchedKey = 'w';
+
+    /// <summary>The saved pane's rewind button (2027-01-01, the user's ask): the highlighted row's place back at the start.</summary>
+    public const string RewindButton = "↺ rewind";
+
+    /// <summary>The key that is <see cref="RewindButton"/>.</summary>
+    public const char RewindKey = 'r';
+
+    /// <summary>The empty pane's row (2027-01-01: the pane stays, to add one), worded as the prompts' and the links' are. Pinned.</summary>
+    public const string EmptyRow = "No saved videos yet: Alt+A adds one.";
+
+    /// <summary>The add where there is no input row to type on.</summary>
+    public const string AddNeedsInput = "Typing a link needs the input row: /youtube save <id|link> adds one.";
+
+    /// <summary>The add's hint row.</summary>
+    public const string AddKeys = "Enter = add · Esc = back";
+
+    /// <summary>The caption over the add's line: what each kind of text does, and Enter alone only while <paramref name="playing"/> names a video to save.</summary>
+    public static string AddCaption(string? playing) =>
+        "Paste a YouTube link or id to save it, or type words to search." + (playing is null ? "" : $" Enter alone saves the one playing, {playing}.");
 
     /// <summary>
     /// A list's remove button: the highlighted row taken off after a yes/no (the skills' version list's, the saved-videos pane's, which said
-    /// <c>remove selected</c> from 2026-10-08 to 2026-12-20). Two spaces after the glyph, as <c>ProcessMenu.KillButton</c>'s:
-    /// Windows Terminal draws ✖ two cells wide over the one space after it.
+    /// <c>remove selected</c> from 2026-10-08 to 2026-12-20). ✕ since 2027-01-01, as <c>ProcessMenu.KillButton</c>'s.
     /// </summary>
-    public const string RemoveButton = "✖  remove";
+    public const string RemoveButton = "✕ remove";
 
     /// <summary>The key that is <see cref="RemoveButton"/>.</summary>
     public const char RemoveKey = 'd';
@@ -773,7 +804,28 @@ public static class YouTubeText
     // A name that leads a sentence: "video …" and "playlist …" capitalized.
     private static string Lead(string name) => name.Length > 0 && char.IsAsciiLetterLower(name[0]) ? char.ToUpperInvariant(name[0]) + name[1..] : name;
 
-    /// <summary>Where a saved video stands: <c>at 12:34 of 45:00</c>, <c>watched</c> (and where a rewatch was left), or <c>not played yet</c>.</summary>
+    /// <summary>
+    /// Whether a saved row is seen and done (2027-01-01): watched, and not left partway since. The one rule for the pane's dim row, the Web UI's,
+    /// and the word <see cref="Place"/> uses.
+    /// </summary>
+    public static bool Done(YouTubeSaved video)
+    {
+        ArgumentNullException.ThrowIfNull(video);
+        return video is { Watched: true, Entry: 0, Position: <= 0 };
+    }
+
+    /// <summary>Whether a saved row reads <c>not played</c> (2027-01-01), the count line's third part.</summary>
+    public static bool NotPlayed(YouTubeSaved video)
+    {
+        ArgumentNullException.ThrowIfNull(video);
+        return video is { Watched: false, LastPlayed: null, Entry: 0, Position: <= 0 };
+    }
+
+    /// <summary>
+    /// Where a saved video stands: <c>at 12:34 of 45:00</c>, <c>watched · 45:00</c>, <c>watching again · at …</c> for one watched and left
+    /// partway since (2027-01-01: "watched · at …" contradicted itself), <c>not played · 45:00</c> (the user's wording, "not played yet"
+    /// until then), or <c>from the start · 45:00</c> for one played before. The length once it is known.
+    /// </summary>
     public static string Place(YouTubeSaved video)
     {
         ArgumentNullException.ThrowIfNull(video);
@@ -783,40 +835,40 @@ public static class YouTubeText
         }
 
         string at = video.Position <= 0 ? "" : At(video.Position, video.Duration);
-        if (video.Watched)
+        string length = video.Duration > 0 ? " · " + YouTubeIds.FormatTime(video.Duration) : "";
+        if (Done(video))
         {
-            return at.Length > 0 ? "watched · " + at : "watched";
+            return "watched" + length;
         }
 
-        return at.Length > 0 ? at
-            : video.LastPlayed is null ? "not played yet"
-            : video.Duration > 0 ? "from the start · " + YouTubeIds.FormatTime(video.Duration) : "from the start";
+        return video.Watched ? WatchingAgain + at
+            : at.Length > 0 ? at
+            : NotPlayed(video) ? "not played" + length
+            : "from the start" + length;
     }
+
+    private const string WatchingAgain = "watching again · ";
 
     /// <summary>
     /// Where a saved playlist stands (2026-11-08): <c>entry 4 of 24 · at 3:10 of 12:00</c> (no count before the player gives one),
-    /// <c>watched</c> before it once its last entry ended, or <c>not played yet</c>.
+    /// <c>watched · 24 videos</c> once its last entry ended, <c>watching again</c> before its entry when it was started again (2027-01-01), or
+    /// <c>not played · 24 videos</c>. Watched is asked first: one marked watched before it ever played is not "not played".
     /// </summary>
     private static string PlaylistPlace(YouTubeSaved list)
     {
-        if (list.LastPlayed is null && list.Entry == 0 && list.Position <= 0)
+        if (Done(list) || NotPlayed(list))
         {
-            return list.Count > 0 ? $"not played yet · {list.Count.ToString(CultureInfo.InvariantCulture)} {Noun(YouTubeKind.Video, list.Count)}" : "not played yet";
+            return (list.Watched ? "watched" : "not played") + (list.Count > 0 ? $" · {list.Count.ToString(CultureInfo.InvariantCulture)} {Noun(YouTubeKind.Video, list.Count)}" : "");
         }
 
         var parts = new List<string>();
-        if (list.Watched)
-        {
-            parts.Add("watched");
-        }
-
         parts.Add("entry " + (list.Entry + 1).ToString(CultureInfo.InvariantCulture) + (list.Count > 0 ? " of " + list.Count.ToString(CultureInfo.InvariantCulture) : ""));
         if (list.Position > 0)
         {
             parts.Add(At(list.Position, list.Duration));
         }
 
-        return string.Join(" · ", parts);
+        return (list.Watched ? WatchingAgain : "") + string.Join(" · ", parts);
     }
 
     // "at 3:10 of 12:00", or "at 3:10" with no length known: a video's place and a playlist entry's alike (2026-11-08, one phrase).
@@ -917,31 +969,33 @@ public static class YouTubeText
     }
 
     /// <summary>
-    /// The count over the pane's rows and the printed list: <paramref name="count"/> rows, <paramref name="playlists"/> of them playlists
-    /// (2026-11-08), counted apart when there are any, and alone when there are only playlists (the review: never "0 saved videos").
+    /// The count over the pane's rows (2027-01-01, the user's pick: "12 saved videos and 1 playlist; each resumes where it was left." until then,
+    /// which the title and the rows say already): <c>12 videos · 1 playlist · 6 not played</c>, a part that is zero left out. The last counts the
+    /// rows that say so, playlists too. Pinned.
     /// </summary>
-    public static string SavedCaption(int count, int playlists = 0)
-    {
-        if (playlists <= 0)
-        {
-            return $"{count.ToString(CultureInfo.InvariantCulture)} saved video{(count == 1 ? "" : "s")}; each resumes where it was left.";
-        }
-
-        int videos = Math.Max(0, count - playlists);
-        if (videos == 0)
-        {
-            return $"{playlists.ToString(CultureInfo.InvariantCulture)} saved playlist{(playlists == 1 ? "" : "s")}; each resumes where it was left.";
-        }
-
-        return $"{videos.ToString(CultureInfo.InvariantCulture)} saved video{(videos == 1 ? "" : "s")} and {playlists.ToString(CultureInfo.InvariantCulture)} playlist{(playlists == 1 ? "" : "s")}; each resumes where it was left.";
-    }
-
-    /// <summary>The caption over <paramref name="videos"/> (2026-11-08): <see cref="SavedCaption(int, int)"/> with its playlists counted.</summary>
     public static string SavedCaption(IReadOnlyList<YouTubeSaved> videos)
     {
         ArgumentNullException.ThrowIfNull(videos);
-        return SavedCaption(videos.Count, videos.Count(v => v.Playlist));
+        int playlists = videos.Count(v => v.Playlist), unplayed = videos.Count(NotPlayed);
+        var parts = new List<string>();
+        foreach (var (count, kind) in new[] { (videos.Count - playlists, YouTubeKind.Video), (playlists, YouTubeKind.Playlist) })
+        {
+            if (count > 0)
+            {
+                parts.Add(count.ToString(CultureInfo.InvariantCulture) + " " + Noun(kind, count));
+            }
+        }
+
+        if (unplayed > 0)
+        {
+            parts.Add(unplayed.ToString(CultureInfo.InvariantCulture) + " not played");
+        }
+
+        return string.Join(" · ", parts);
     }
+
+    /// <summary>The list printed without a pane has no title over it, so its first line names it (2027-01-01): <c>📺 Saved videos: 12 videos · …</c>.</summary>
+    public static string SavedCaptionPrinted(IReadOnlyList<YouTubeSaved> videos) => SavedLabel + ": " + SavedCaption(videos);
 
     /// <summary>youtube_saved's answer: a numbered line per video, its id last for youtube_play.</summary>
     /// <remarks>The tool's answer is <paramref name="fenced"/> (2026-11-15): each title and channel fenced in place.</remarks>
@@ -970,6 +1024,31 @@ public static class YouTubeText
         _ when video.Playlist => $"Saved {Name(video, fenced)}; it resumes at the entry and place it is left at.",
         _ => $"Saved {Name(video, fenced)}; it resumes where it is left.",
     };
+
+    /// <summary>A mark done (2027-01-01), with the place <paramref name="before"/> had, since nothing asks first: <c>Rewound "…"; it was at 16:02.</c></summary>
+    public static string Marked(YouTubeSaved before, YouTubeMark mark)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        string at = before.Position > 0 ? YouTubeIds.FormatTime(before.Position) : "";
+        string place = before.Playlist && (before.Entry > 0 || at.Length > 0)
+            ? "entry " + (before.Entry + 1).ToString(CultureInfo.InvariantCulture) + (at.Length > 0 ? ", " + at : "")
+            : at;
+        string was = place.Length > 0 ? $"; it was at {place}." : ".";
+        return mark switch
+        {
+            YouTubeMark.Watched => $"Marked {Name(before)} watched{was}",
+            YouTubeMark.Unwatched => $"Marked {Name(before)} not watched.",
+            _ when place.Length == 0 => $"{Lead(Name(before))} is at its start already.",
+            _ => $"Rewound {Name(before)}{was}",
+        };
+    }
+
+    /// <summary>A mark refused for the row the player saves by itself (2027-01-01, <see cref="YouTubeResume.Keeps"/>).</summary>
+    public static string MarkWhilePlaying(YouTubeSaved video)
+    {
+        ArgumentNullException.ThrowIfNull(video);
+        return $"Error: {Name(video)} is open in the player, which saves its place by itself; close the player first.";
+    }
 
     /// <summary>A saved video taken off the list.</summary>
     public static string Unsaved(YouTubeSaved video, bool fenced = false) => $"Removed {Name(video, fenced)} from the saved videos.";

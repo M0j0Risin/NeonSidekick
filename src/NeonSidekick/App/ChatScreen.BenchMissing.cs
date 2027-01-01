@@ -100,7 +100,7 @@ internal sealed partial class ChatScreen
                     WriteBenchBatchEnd(batch);
                 }
 
-                bool killed = killScope.Kill is not null;   // once (asleep, 2026-12-30) or twice
+                bool killed = killScope.Kill is not null;
                 try
                 {
                     await EndTurnAsync(closePane: batchCts.IsCancellationRequested, cancellationToken, run: true,
@@ -129,7 +129,7 @@ internal sealed partial class ChatScreen
     }
 
     // The profile's own model, owed as a switch under a reply is, so a server changed in a pane meanwhile wins. Nothing before an /exit, but the batch's own
-    // let go (2026-12-30), and nothing after the kill switch when it is an embedded one: loaded again, it would be reported unloaded.
+    // let go (2026-12-30), and nothing after the kill switch when it is an embedded one: loaded again, it would be reported asleep.
     private async Task OweOwnModelAsync(BenchBatch batch, bool killed, CancellationToken cancellationToken)
     {
         var saved = _effective();

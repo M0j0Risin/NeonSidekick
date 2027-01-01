@@ -85,8 +85,8 @@ public static class TerminalHandoff
         new('\0', (ConsoleKey)virtualKey, shift, alt, control);
 
     /// <summary>
-    /// A chord handed to the chat, a held key's repeats too, but for the kill switch's (2026-12-30): one press puts the embedded model to sleep and a
-    /// second unloads it for good, so a held one is one press, as in the terminal (<see cref="UI.HeldChord"/>).
+    /// A chord handed to the chat, a held key's repeats too, but for the kill switch's (2026-12-30): a second press puts the embedded model to
+    /// sleep, so a held one is one press, as in the terminal (<see cref="UI.HeldChord"/>).
     /// </summary>
     internal static void PassKey(Action<ConsoleKeyInfo> passed, ConsoleKeyInfo key, bool autoRepeat)
     {

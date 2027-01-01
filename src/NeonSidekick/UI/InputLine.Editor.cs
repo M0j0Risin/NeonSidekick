@@ -76,6 +76,32 @@ public sealed record SubmittedLine(string Draft, string Text, IReadOnlyList<Imag
     /// a page that is away only while that still holds, never past a profile switch or a private conversation's end. Null for any other line.
     /// </summary>
     public long? WebEpoch { get; init; }
+
+    /// <summary>
+    /// A page's line with <paramref name="typed"/> for its words (2027-01-01, the <c>/queue</c> pane's edit): its attachments' labels, which stand
+    /// before the old words in <see cref="Text"/> and <see cref="Shown"/>, are kept as they are — a PDF's can't be made again without reading its file.
+    /// </summary>
+    public SubmittedLine WithTyped(string typed)
+    {
+        ArgumentNullException.ThrowIfNull(typed);
+        string was = Draft.TrimEnd();
+        string words = typed.TrimEnd();
+        string? shown = Shown is null ? null : JoinLabels(LabelsOf(Shown), words);
+        return this with { Draft = typed, Text = JoinLabels(LabelsOf(Text), words), Shown = shown, Label = OneRow(shown ?? typed) };
+
+        string LabelsOf(string whole) => (whole.EndsWith(was, StringComparison.Ordinal) ? whole[..^was.Length] : whole).TrimEnd();
+    }
+
+    /// <summary>A phone line's attachment labels ahead of what was typed (2026-11-16, #39; shared with <see cref="WithTyped"/> since 2027-01-01).</summary>
+    public static string JoinLabels(string labels, string typed) =>
+        labels.Length == 0 ? typed : typed.Length == 0 ? labels : labels + " " + typed;
+
+    /// <summary>A line's label on one row: its line breaks as spaces (2026-11-16, the review's #56).</summary>
+    public static string OneRow(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Replace("\r\n", " ", StringComparison.Ordinal).Replace('\n', ' ').Replace('\r', ' ');
+    }
 }
 
 /// <summary>What one event did to an <see cref="InputLine.Editor"/> (2026-09-25).</summary>
@@ -138,7 +164,8 @@ public sealed partial class InputLine
         bool PushToTalkOverDraft = false,
         Func<bool>? EmptySpace = null,
         Func<SubmittedLine, bool>? Take = null,
-        Func<ButtonAction, bool>? Button = null);
+        Func<ButtonAction, bool>? Button = null,
+        Action? RefuseAttachment = null);
 
     /// <summary>
     /// The input line's editing state and its keys, pulled out of <see cref="ReadAsync"/> on 2026-09-25 (the user's ask:
@@ -1878,6 +1905,11 @@ public sealed partial class InputLine
         // line. The clipboard's picture and a picture dragged off the screen (2026-09-28) share it.
         private async Task InsertImageAsync(string? path, byte[] bytes, string name)
         {
+            if (RefusesAttachment())
+            {
+                return;
+            }
+
             var pastes = _line._pastes;
             string? error = null;
             ImageAttachment? image;
@@ -1934,11 +1966,30 @@ public sealed partial class InputLine
         // into one; a field takes one paragraph.
         private async Task InsertPasteAsync(string pasted)
         {
+            if (_o.RefuseAttachment is not null && ImageFile.TryPastedPaths(PasteText.Normalize(pasted), out _, _line.DocumentLoader is not null) && RefusesAttachment())
+            {
+                return;
+            }
+
             string inserted = await _line.PasteBlockAsync(pasted, _o.Multiline, command: _text.ToString().TrimStart().StartsWith('/')).ConfigureAwait(false);
             if (inserted.Length > 0)
             {
                 Insert(inserted);
             }
+        }
+
+        // A line that takes no picture or PDF (2027-01-01, a phone message edited in /queue: its attachments have numbers of their own): the
+        // reader says so, and nothing lands on the row.
+        private bool RefusesAttachment()
+        {
+            if (_o.RefuseAttachment is not { } refuse)
+            {
+                return false;
+            }
+
+            refuse();
+            Redraw();
+            return true;
         }
 
         // Typed-in-one-go text at the cursor, in place of the selection.

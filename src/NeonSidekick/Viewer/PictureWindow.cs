@@ -1824,7 +1824,7 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
 
     // The arrow at a client point: a shown one's action (never in the camera's window, never while hidden), else None.
     private ViewerAction NavAt((int X, int Y) point) =>
-        _live is null && _hover ? ViewerNav.At(point.X, point.Y, NavLayout(), _state.CanNewer, _state.CanOlder) : ViewerAction.None;
+        _live is null && _hover ? ViewerNav.At(point.X, point.Y, NavLayout(), _state.ShowsNewer, _state.ShowsOlder) : ViewerAction.None;
 
     private (ViewerNav.Square Newer, ViewerNav.Square Older)? NavLayout()
     {
@@ -1881,11 +1881,14 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
     }
 
     // The slide show's timer (later on 2026-09-27): a slide's time from now while the show runs, else stopped. Starting the
-    // show leaves the shown picture up for a whole slide first.
+    // show leaves the shown picture up for a whole slide first. Every start and stop comes through here, so the arrows are hidden and brought back here too
+    // (2027-01-01). The lit one is forgotten only while the show runs: a step ends here as well, and the button just clicked stays lit.
     private void RestartSlides()
     {
+        InvalidateNav(_hwnd);
         if (_state.SlideShow)
         {
+            _hot = ViewerAction.None;
             SetTimer(_hwnd, SlideTimer, (uint)(_state.SlideSeconds * 1000), IntPtr.Zero);
         }
         else
@@ -2198,8 +2201,8 @@ internal sealed unsafe class PictureWindowThread : ILiveWindow
             Rect client;
             GetClientRect(hwnd, &client);
             var squares = _live is null && _navLevel > 0 ? ViewerNav.Layout(client.Right, client.Bottom, GetDpiForWindow(hwnd)) : null;
-            bool newer = squares is not null && _state.CanNewer;
-            bool older = squares is not null && _state.CanOlder;
+            bool newer = squares is not null && _state.ShowsNewer;
+            bool older = squares is not null && _state.ShowsOlder;
             if (!newer && !older)
             {
                 DrawScene(hdc, client);

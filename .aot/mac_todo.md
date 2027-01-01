@@ -246,7 +246,7 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 
 ## Small settings fixes (2026-12-29)
 
-- [ ] `/downloads` while something downloads: the drive row names no drive ("models drive  ▰▰▱▱ … used · … free · … to come"), and its bar and the `‖ pause` button line up in iTerm2 and in Terminal.
+- [ ] `/downloads` while something downloads: the drive row names no drive ("models drive  ▰▰▱▱ … used · … free"), and its bar and the `‖ pause` button line up in iTerm2 and in Terminal.
 - [ ] A new profile's toolbar shows ⚙️ 🛠️ 📊 │ 📣 🪄 🎓 │ 🪪 🦉 🙋 │ 🌐 📁 🔗 │ 💾 📱 🤗 │ and then the shell switches, with no gap where a Windows-only item is left out.
 - [ ] Type `@`, pick a file with a space in its name: the line reads `@"a file with spaces.txt"`, and the model reads that file.
 
@@ -263,9 +263,9 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] The same: `git commit` and `npm install` still work.
 - [ ] `/eventlog` on install.log, a summary of a window a few weeks back: it has entries, and its counts match a search of the same window.
 - [ ] A share with an accent in its name (`Café`) already mounted in Finder: the app reads it under that mount and mounts nothing of its own.
-- [ ] Terminal.app and iTerm2, Option as Meta: Ctrl+Option+X shows the splash. Ctrl+Option+Z puts the embedded model to sleep (💤, the memory freed), and the next message loads it; twice quickly, the next message asks for a server.
-- [ ] Ctrl+Option+Z held in the picture viewer counts as one press: the model sleeps and isn't unloaded. In the terminal a long hold may count as two, as it reports no key-ups.
-- [ ] *Embedded idle unload* at 1: the lower rule counts `💤 00:59` down after a reply, and a double-click there starts the minute again.
+- [ ] Terminal.app and iTerm2, Option as Meta: Ctrl+Option+X shows the splash. Ctrl+Option+Z twice puts the embedded model to sleep (💤, the memory freed), and the next message loads it; once only shows the offer, for two seconds.
+- [ ] Ctrl+Option+Z held in the picture viewer counts as one press: only the offer shows. In the terminal a long hold may count as two and put it to sleep, as it reports no key-ups.
+- [ ] *Embedded idle sleep* at 1: the lower rule counts `💤 00:59` down after a reply, and a double-click there starts the minute again.
 
 ## The fixes of the last-10 review (2026-12-31, review-fixes-2026-12-31)
 
@@ -275,7 +275,7 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
   root's place under the mount (`UncAccess.PlaceOf`) was never run.
 - [ ] The same through a symlink in the outer share that leads to the inner one's folder.
 - [ ] `unc_copy` with `from` as `@name` on the mount: copied, and the audit line names the file without the sign.
-- [ ] Ctrl+Alt+Z under `/claude` with the embedded model loaded: once says it sleeps between two of the reply's words, twice unloads it, and the reply goes on.
+- [ ] Ctrl+Alt+Z under `/claude` with the embedded model loaded: twice says it sleeps between two of the reply's words, and the reply goes on.
 - [ ] `/webui`'s HTTPS tab, its link double-clicked while another copy of the app holds the address: nothing opens, one line says so.
 
 ## Browser downloads in the profile (2026-12-31)
@@ -294,6 +294,14 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
   `/downloads` row ends at once (canceled, or why), the page's answer comes, and no partial file stays in the profile's `downloads`.
 - [ ] *Shell › Isolation* on: `git init` in an empty working directory fails, `git add` and `git commit` in a repository work; off, `git init` works (`docs/MAC.md` says so).
 - [ ] The working directory set to the app's home through a symlink: `/tree` and `search_files` leave `downloads` out, and a full path there still reads.
+
+## Small panes (2027-01-01, small-panes-2027-01-01)
+
+- [ ] `pwsh ./build.ps1 -TestOnly`.
+- [ ] *Embedded idle sleep* off: Ctrl+Option+Z twice at the idle line frees the model's memory (💤), and the next message loads it again. The same in the middle of a reply.
+- [ ] The picture viewer: an older picture's title has no `(paused)`. F9 with the mouse over the window takes the **<** and **>** buttons away at once; F9, Esc or a picture opened from a pane brings them back.
+- [ ] `/youtube`: missing lengths fill in while it's open. Option+A takes a link, words and Enter alone; ✓, ↺ and ✕ in the title row are one cell wide in Terminal.app and iTerm2.
+- [ ] `/queue` over a running reply: a message edited and moved with Shift+↑/↓ goes out in the new order with the new text.
 
 ## Later, out of this pass (2026-12-18, the user's call)
 

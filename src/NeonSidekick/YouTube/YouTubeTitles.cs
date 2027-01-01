@@ -81,6 +81,35 @@ public static class YouTubeTitles
     }
 
     /// <summary>
+    /// The saved videos in <paramref name="ids"/> given their lengths (2027-01-01, the user's ask: a length showed only once a video had played):
+    /// looked up through <paramref name="search"/> and written as they arrive, one with none stamped (<see cref="YouTubeLibrary.SetLengths"/>).
+    /// Runs in the background beside an open list, so a failure is logged and a cancel ends it quietly, stamping nothing.
+    /// </summary>
+    public static async Task FillLengthsAsync(YouTubeLibrary library, IYouTubeSearch search, IReadOnlyList<string> ids, string? apiKey, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        ArgumentNullException.ThrowIfNull(search);
+        ArgumentNullException.ThrowIfNull(ids);
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await search.LengthsAsync(ids, apiKey, found => library.SetLengths(found), cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The list was closed: the rest is looked up when it is next shown.
+        }
+        catch (Exception e) when (e is OperationCanceledException or HttpRequestException or IOException or InvalidOperationException)
+        {
+            Diagnostics.DiagnosticLog.Info("YouTube", "the saved videos' lengths could not be looked up: " + e.Message);
+        }
+    }
+
+    /// <summary>
     /// <paramref name="list"/> with what <paramref name="info"/> knows and it lacks (2026-11-08): the title and channel (trimmed), the count,
     /// and the list's thumbnail video (the owner's pick, <see cref="YouTubeSaved.Thumbnail"/>; never its entry's video, which it need not be).
     /// </summary>

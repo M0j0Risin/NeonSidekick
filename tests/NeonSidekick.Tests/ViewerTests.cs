@@ -95,7 +95,7 @@ public sealed class ViewerTests : IDisposable
         Assert.False(state.Add(P("d.png"), T0.AddMinutes(4)));
         Assert.Equal(P("b.png"), state.Current);
         Assert.False(state.Live);
-        Assert.Equal("b.png — 3/4 (paused) · NeonSidekick pictures", state.Title());   // d, c, b: the third from the newest
+        Assert.Equal("b.png — 3/4 · NeonSidekick pictures", state.Title());   // d, c, b: the third from the newest
     }
 
     [Fact]
@@ -188,10 +188,10 @@ public sealed class ViewerTests : IDisposable
         Assert.True(state.Browse(ViewerState.ActionFor(ViewerState.VkRight, false)));   // → : older
         Assert.Equal(P("b.png"), state.Current);
         Assert.False(state.Live);
-        Assert.Equal("b.png — 2/3 (paused) · NeonSidekick pictures", state.Title());
+        Assert.Equal("b.png — 2/3 · NeonSidekick pictures", state.Title());
         Assert.True(state.Browse(ViewerState.ActionFor(ViewerState.VkEnd, false)));   // End: the oldest
         Assert.Equal(P("a.png"), state.Current);
-        Assert.Equal("a.png — 3/3 (paused) · NeonSidekick pictures", state.Title());
+        Assert.Equal("a.png — 3/3 · NeonSidekick pictures", state.Title());
         Assert.False(state.Browse(ViewerAction.Older));   // clamped at the oldest
         Assert.True(state.Browse(ViewerAction.Newer));
         Assert.True(state.Browse(ViewerAction.Newer));
@@ -235,6 +235,35 @@ public sealed class ViewerTests : IDisposable
             bool could = action == ViewerAction.Newer ? walk.CanNewer : walk.CanOlder;
             Assert.Equal(could, walk.Browse(action));
         }
+    }
+
+    /// <summary>No arrow while the slide show plays (2027-01-01, the user's ask), though the keys still step; each way of stopping it brings them back.</summary>
+    [Fact]
+    public void TheArrows_HideWhileASlideShowPlays()
+    {
+        var state = ThreePicturesHere();
+        state.Browse(ViewerAction.Older);   // the middle: both would show
+        Assert.True(state.ShowsNewer && state.ShowsOlder);
+
+        foreach (var stop in new[] { ViewerAction.ToggleSlideShow, ViewerAction.StopSlideShow })   // F9, Esc
+        {
+            Assert.True(state.Slides(ViewerAction.ToggleSlideShow));
+            Assert.False(state.ShowsNewer || state.ShowsOlder);
+            Assert.True(state.CanNewer && state.CanOlder);
+            Assert.True(state.Browse(ViewerAction.Older));
+            Assert.True(state.Browse(ViewerAction.Newer));
+            Assert.Equal("b.png — 2/3 · ▶ 5 s", state.Title());   // an older picture's title, the show's tail behind it
+            Assert.True(state.Slides(stop));
+            Assert.True(state.ShowsNewer && state.ShowsOlder);
+        }
+
+        Assert.True(state.Slides(ViewerAction.ToggleSlideShow));
+        state.ResetOrdered("★ pets", [new(P("a.png"), default), new(P("b.png"), default), new(P("c.png"), default)], P("b.png"), s => s, keepShow: true);
+        Assert.True(state.CanNewer && state.CanOlder);
+        Assert.False(state.ShowsNewer || state.ShowsOlder);   // a favorites set listed again keeps its show
+
+        state.Reset(P(""), [new(P("a.png"), T0), new(P("b.png"), T0.AddMinutes(1))]);
+        Assert.True(state.ShowsOlder);   // a new folder ends it
     }
 
     /// <summary>

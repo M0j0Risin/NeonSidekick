@@ -107,7 +107,7 @@ public sealed class WebRateLimit
                 or WebUiHost.AttachForgetPath   // a 📎 chip's ✕ (2026-11-16); the upload itself spends Attach past its own checks
                 or WebUiHost.FavoriteTogglePath or WebUiHost.FavoriteCategoryPath or WebUiHost.FavoritesAttachPath   // the favorites' ☆, 🏷️ and Attach (2026-11-29, G31)
                 or WebUiHost.FavoritesClearPath   // and its Clear (2026-11-29)
-                or WebUiHost.YouTubeSavedPlayPath or WebUiHost.YouTubeSavedRemovePath or WebUiHost.YouTubeSavedClearPath or WebUiHost.YouTubeSavedMovePath
+                or WebUiHost.YouTubeSavedPlayPath or WebUiHost.YouTubeSavedRemovePath or WebUiHost.YouTubeSavedClearPath or WebUiHost.YouTubeSavedMovePath or WebUiHost.YouTubeSavedMarkPath
                 or WebUiHost.YouTubeSavedSavePath or WebUiHost.YouTubeSavedSaveListPath   // the Video tab's saved list (later on 2026-10-16; the list's ☆ 2026-11-08)
                 or WebUiHost.ShopAddPath or WebUiHost.ShopReAddPath or WebUiHost.ShopForgetPath or WebUiHost.ShopQuantityPath or WebUiHost.ShopRenamePath
                 or WebUiHost.ShopRemovePath or WebUiHost.ShopCheckAllPath or WebUiHost.ShopClearPath or WebUiHost.ShopPlacePath => WebRateBucket.Act,   // the Shopping tab's list controls (2026-10-16; ⌖ place 2026-11-06)

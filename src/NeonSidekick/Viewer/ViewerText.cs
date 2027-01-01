@@ -24,8 +24,8 @@ public static class ViewerText
 
     /// <summary>
     /// The window's title: the picture's name, where it stands in the folder (the newest 1, as the picture strip counts, since
-    /// 2026-10-03), and whether the window is following the newest picture (<c>live</c>) or held on an older one (<c>paused</c>) —
-    /// <c>0001.png — 3/12 (paused) · NeonSidekick pictures</c>.
+    /// 2026-10-03), and <c>(live)</c> while the window follows the newest picture — <c>0012.png — 1/12 (live) · NeonSidekick pictures</c>.
+    /// An older one says nothing (2027-01-01, the user's ask: <c>(paused)</c> read as if something had stopped; only live matters).
     /// With no picture, the app's title and the folder. While a Del has armed the picture (<paramref name="deleteArmed"/>),
     /// <see cref="DeleteArmedHint"/> takes the app title's place, so it is not cut off a narrow title bar; while the slide
     /// show runs (<paramref name="slideSeconds"/> not null), <see cref="SlideShowTail"/> does. Pinned.
@@ -41,9 +41,9 @@ public static class ViewerText
         // A favorite's name wears ★ (2026-11-29); a Del refused on one says how to unmark it in the tail's place.
         string tail = deleteRefused ? (refusedUnsure ? Favorites.FavoritesText.DeleteUnsure : Favorites.FavoritesText.DeleteRefused) : deleteArmed ? DeleteArmedHint : slideSeconds is int seconds ? SlideShowTail(seconds, shuffle) : AppTitle;
         string shown = favorite ? Favorites.FavoritesText.Star + " " + name : name;
-        // A favorites set (2026-11-29) names itself where a folder says live or paused: it has no arrivals to follow.
-        string where = set ? "· " + folder : live ? "(live)" : "(paused)";
-        return $"{shown} — {position.ToString(CultureInfo.InvariantCulture)}/{count.ToString(CultureInfo.InvariantCulture)} {where} · {tail}";
+        // A favorites set (2026-11-29) names itself where a folder says live: it has no arrivals to follow.
+        string where = set ? " · " + folder : live ? " (live)" : "";
+        return $"{shown} — {position.ToString(CultureInfo.InvariantCulture)}/{count.ToString(CultureInfo.InvariantCulture)}{where} · {tail}";
     }
 
     /// <summary>The title's tail while the slide show runs (later on 2026-09-27): <c>▶ 3 s</c>, <c>▶ 3 s · random</c>. Pinned.</summary>

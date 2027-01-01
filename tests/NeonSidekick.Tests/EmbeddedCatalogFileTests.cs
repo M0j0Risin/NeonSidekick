@@ -27,7 +27,7 @@ public sealed class EmbeddedCatalogFileTests
 
         Assert.Empty(problems);
         Assert.Equal(EmbeddedModelCatalog.Models.Select(m => m.Id), models.Select(m => m.Id));
-        Assert.Equal(39, models.Count);   // 50 until the uncensored builds left (2026-12-12); Qwen4 35B A3B's three in, Qwen3.6 35B A3B's two out (2026-12-13)
+        Assert.Equal(41, models.Count);   // 39 until Gemma 4 31B's Q2 and Q3 (2027-01-01); 50 until the uncensored builds left (2026-12-12); Qwen4 35B A3B's three in, Qwen3.6 35B A3B's two out (2026-12-13)
         Assert.Equal("gemma-4-12b", models[0].Id);
         Assert.Equal("qwen4-35b-a3b", models[^1].Id);   // the uncensored Qwen3.8 Q5 until 2026-12-12, Qwen3.8's NVFP4 HIGHEST until 2026-12-13
         Assert.Equal(models.Count, models.Select(m => m.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
@@ -40,7 +40,7 @@ public sealed class EmbeddedCatalogFileTests
         }
 
         Assert.Equal(8, models.Count(m => m.Nvfp4));
-        Assert.Equal(31, models.Count(m => !m.Nvfp4));   // a Mac's list (42 until the uncensored builds left, 2026-12-12; 30 until Qwen4, 2026-12-13)
+        Assert.Equal(33, models.Count(m => !m.Nvfp4));   // a Mac's list (31 until 2027-01-01; 42 until the uncensored builds left, 2026-12-12; 30 until Qwen4, 2026-12-13)
     }
 
     [Fact]

@@ -129,6 +129,41 @@ public partial class ChatScreenTests
         Assert.Equal(WebOutcome.NotFound, removeGone.Outcome);
     }
 
+    /// <summary>The page's Watched, Not watched and Rewind (2027-01-01) change the file and flash at the PC; an unknown word and a video gone change nothing.</summary>
+    [Fact]
+    public async Task TheSavedListsMarks_ChangeTheFile_FlashingThePc()
+    {
+        YouTubeRouteFixture(YouTubeOpenLinksIn.WebUiWindow, webUi: true);
+        var library = new YouTubeLibrary(_settings.ProfileDirectory);
+        library.Add(ZooId, "Me at the zoo");
+        library.Update(ZooId, v => v with { Position = 9, Duration = 19 });
+        var replies = new List<WebReply>();
+        var states = new List<(bool Watched, double At)>();
+        var flashed = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var input = WhenIdle(
+            i =>
+            {
+                UntilServing();
+                Web.FlashOnPc = flashed.Enqueue;
+                foreach (string to in (string[])["start", "watched", "unwatched", "sideways"])
+                {
+                    replies.Add(Web.MarkSaved(new WebSavedMark { Id = ZooId, To = to }, null));
+                    var row = new YouTubeLibrary(_settings.ProfileDirectory).Find(ZooId)!;
+                    states.Add((row.Watched, row.Position));
+                }
+
+                replies.Add(Web.MarkSaved(new WebSavedMark { Id = "xxxxxxxxxxx", To = "watched" }, null));
+                PushLine(i, "/exit");
+            });
+
+        await RunAsync(input);
+
+        Assert.Equal([WebOutcome.Ok, WebOutcome.Ok, WebOutcome.Ok, WebOutcome.Refused, WebOutcome.NotFound], replies.Select(r => r.Outcome));
+        Assert.Equal([(false, 0), (true, 0), (false, 0), (false, 0)], states);
+        Assert.Equal(WebUiText.SavedMarkUnknown, replies[3].Message);
+        Assert.Equal(3, flashed.Count(text => text == WebUiText.SavedMarkFlash));
+    }
+
     /// <summary>
     /// The playlist's ☆ (2026-11-08, the review): offered only for a list that can be saved (never a mix), its save logged as a playlist's;
     /// a saved list with no entry video shows its own thumbnail.
@@ -239,13 +274,13 @@ public partial class ChatScreenTests
                 UntilServing();
                 PushLine(input, "/youtube list");
             }
-            else if (!removed && Output.Contains(YouTubeText.SavedCaption(2), StringComparison.Ordinal))   // the locked copy: the pane's watch redraws meanwhile
+            else if (!removed && Output.Contains("2 videos · 2 not played", StringComparison.Ordinal))   // the locked copy: the pane's watch redraws meanwhile
             {
                 removed = true;
                 Web.RemoveSaved(new WebSavedId { Id = ZooId }, null);   // the page's 🗑️, while the PC's pane is open
                 _time.Advance(App.YouTubeSavedMenu.WatchEvery);
             }
-            else if (removed && !redrawn && Output.Contains(YouTubeText.SavedCaption(1), StringComparison.Ordinal))
+            else if (removed && !redrawn && Output.Contains("1 video · 1 not played", StringComparison.Ordinal))
             {
                 redrawn = true;
                 input.Push(Keys.Escape);

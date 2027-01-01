@@ -5,7 +5,7 @@ using Spectre.Console.Testing;
 
 namespace NeonSidekick.Tests;
 
-public class QueueMenuTests : IDisposable
+public partial class QueueMenuTests : IDisposable
 {
     private readonly TestConsole _console = new();
     private readonly MessageQueue _queue = new();
@@ -14,7 +14,7 @@ public class QueueMenuTests : IDisposable
     public QueueMenuTests()
     {
         _console.Interactive();
-        _console.Profile.Width = 100;
+        _console.Profile.Width = 120;
         _console.Profile.Height = 40;
     }
 
@@ -62,26 +62,27 @@ public class QueueMenuTests : IDisposable
     private static string Rule(int width) => new(ScreenPane.RuleGlyph, width);
 
     /// <summary>A title row as the pane prints it: the text, then the × close glyph in column width − 2.</summary>
-    private static string Titled(string row, int width = 100) => row + new string(' ', width - 2 - TextCells.Width(row)) + ScreenPane.CloseGlyph;
+    private static string Titled(string row, int width = 120) => row + new string(' ', width - 2 - TextCells.Width(row)) + ScreenPane.CloseGlyph;
 
     /// <summary>A row as the pane prints it: the position, two spaces, the text.</summary>
     private static string Row(int index, string text) => (index + 1) + "  " + text;
 
     /// <summary>The title row as the pane prints it since 2026-09-21: the label, then the one button as a dim tab (a space either side), two spaces between.</summary>
-    private const string Strip = QueueMenu.Title + " │ ⊠ clear all ";
+    private const string Strip = QueueMenu.Title + " │ ✎ edit │ ⊠ clear all ";
 
     [Fact]
     public void Strings_ArePinned()
     {
         Assert.Equal('c', QueueMenu.ClearAllKey);        // the other panes' (2026-11-23)
         Assert.Equal('x', QueueMenu.QueueClearAllKey);   // the queue's: c is its cancel mode
-        Assert.Equal(new MenuButton("⊠ clear all", 'x'), Assert.Single(QueueMenu.Buttons(send: false, null)));
+        Assert.Equal([new MenuButton("✎ edit", 'e'), new MenuButton("⊠ clear all", 'x')], QueueMenu.Buttons(send: false, null));   // edit 2027-01-01
+        Assert.Equal(new MenuButton("⊠ clear all", 'x'), Assert.Single(QueueMenu.Buttons(send: false, null, edit: false)));
         Assert.Equal('s', QueueMenu.SendKey);
-        Assert.Equal([new MenuButton("➤ send", 's'), new MenuButton("⊠ clear all", 'x')], QueueMenu.Buttons(send: true, null));
+        Assert.Equal([new MenuButton("➤ send", 's'), new MenuButton("✎ edit", 'e'), new MenuButton("⊠ clear all", 'x')], QueueMenu.Buttons(send: true, null));
         // The mode buttons (2026-10-13, the user's ask): between send and clear all, the words in force; alone over the empty queue.
-        Assert.Equal([new MenuButton("➤ send", 's'), new MenuButton("mode: manual", 'm'), new MenuButton("cancel: hold", 'c'), new MenuButton("⊠ clear all", 'x')], QueueMenu.Buttons(send: true, (Queueing.Manual, QueueCancel.Hold)));
+        Assert.Equal([new MenuButton("➤ send", 's'), new MenuButton("✎ edit", 'e'), new MenuButton("mode: manual", 'm'), new MenuButton("cancel: hold", 'c'), new MenuButton("⊠ clear all", 'x')], QueueMenu.Buttons(send: true, (Queueing.Manual, QueueCancel.Hold)));
         Assert.Equal([new MenuButton("mode: automatic", 'm'), new MenuButton("cancel: empty", 'c')], QueueMenu.Buttons(send: false, (Queueing.Automatic, QueueCancel.Empty), empty: true));
-        Assert.Equal("Enter = remove · s = send · m = mode · c = cancel mode · x = clear all · Esc = close", QueueMenu.KeysWithSend);
+        Assert.Equal("Enter = remove · Shift+↑/↓ = move · e = edit · s = send · m = mode · c = cancel mode · x = clear all · Esc = close", QueueMenu.KeysWithSend);
         Assert.Equal("(⏳ nothing queued)", QueueMenu.EmptyNotice);
         Assert.Equal("(⏳ removed: and then?)", QueueMenu.RemovedNotice("and then?"));
         Assert.Equal("[#9A8BB8]1[/]  a [[b]]", QueueMenu.RowMarkup(0, "a [b]"));
@@ -244,7 +245,7 @@ public class QueueMenuTests : IDisposable
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(Rule(100) + "\n" + Titled(Strip) + "\n \n▸ " + Row(0, "one") + "\n  " + Row(1, "two") + "\n" + MenuLayout.Footer(new MenuFooter("one", "1 of 2"), 100) + Rule(100) + "\n" + QueueMenu.Keys + "\n", MenuLayout.Rows(_console.Output));   // the message whole under the list (2026-10-07)
+        Assert.Contains(Rule(120) + "\n" + Titled(Strip) + "\n \n▸ " + Row(0, "one") + "\n  " + Row(1, "two") + "\n" + MenuLayout.Footer(new MenuFooter("one", "1 of 2"), 120) + Rule(120) + "\n" + QueueMenu.Keys + "\n", MenuLayout.Rows(_console.Output));   // the message whole under the list (2026-10-07)
         Assert.False(pane.OverlayOpen);
         Assert.Equal(flow, pane.FlowRow);   // nothing reached the transcript
         Assert.Equal(new[] { "one", "two" }, Labels());
@@ -263,7 +264,7 @@ public class QueueMenuTests : IDisposable
 
         // The re-shown list: the notice on the pane's top rule (2026-12-30), the cursor on the row that slid up, the numbers fresh.
         PaneMessage.AssertOnRule(MenuLayout.Rows(_console.Output), "(⏳ removed: two)", "\n▸ " + Row(1, "three") + "\n");
-        HeldRows.AssertContains("\n" + Titled(Strip) + "\n \n  " + Row(0, "one") + "\n▸ " + Row(1, "three") + "\n" + MenuLayout.Footer(new MenuFooter("three", "2 of 2"), 100), Rule(100) + "\n" + QueueMenu.Keys + "\n", MenuLayout.Rows(_console.Output));
+        HeldRows.AssertContains("\n" + Titled(Strip) + "\n \n  " + Row(0, "one") + "\n▸ " + Row(1, "three") + "\n" + MenuLayout.Footer(new MenuFooter("three", "2 of 2"), 120), Rule(120) + "\n" + QueueMenu.Keys + "\n", MenuLayout.Rows(_console.Output));
         Assert.Equal(flow, pane.FlowRow);   // the notice was a status line, not a transcript line
         Assert.False(pane.OverlayOpen);
         Assert.Equal(new[] { "one", "three" }, Labels());
@@ -328,7 +329,7 @@ public class QueueMenuTests : IDisposable
         Seed("one", "two", "three");
         var (menu, pane, input) = ClickablePaneMenu(cursorTop: 100);
         int flow = pane.FlowRow;
-        input.PushClick(10, 100);                        // the strip row: "Queue" 0–4, the gap, the button from column 7
+        input.PushClick(20, 100);                        // the strip row: the label, the gap, edit, the button from column 19
 
         await menu.ShowAsync(CancellationToken.None);
 
@@ -445,7 +446,7 @@ public class QueueMenuTests : IDisposable
     }
 
     /// <summary>The title row with the send button (2026-10-05): the label, then send and clear all as dim tabs.</summary>
-    private const string SendStrip = QueueMenu.Title + " │ ➤ send │ ⊠ clear all ";
+    private const string SendStrip = QueueMenu.Title + " │ ➤ send │ ✎ edit │ ⊠ clear all ";
 
     /// <summary>
     /// The send button (2026-10-05, the user's ask): over a held queue at the idle line, <c>s</c> takes the front message off the

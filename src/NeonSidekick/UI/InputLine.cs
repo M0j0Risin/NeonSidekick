@@ -886,9 +886,10 @@ public sealed partial class InputLine
     /// the row empties, nothing is committed and the read goes on; false or null sends it as ever. A masked read never asks it.
     /// <paramref name="button"/> (2026-12-26) is asked for a MIDI button's action the line can't do itself, on this task: whether a talk may listen over
     /// the draft (false: it said why not), an <c>esc</c> with neither a voice nor a list to end, and <c>play-pause</c>.
+    /// <paramref name="refuseAttachment"/> (2027-01-01) is called in place of a picture or PDF landing on the line, pasted or dropped: the reader says why.
     /// Throws <see cref="OperationCanceledException"/> when <paramref name="cancellationToken"/> fires.
     /// </summary>
-    public async Task<InputResult> ReadAsync(string initialText = "", bool remember = true, bool allowEmpty = false, ConsoleKey? pushToTalk = null, CancellationToken cancellationToken = default, CancellationToken wake = default, CancellationToken alert = default, bool escapeCancels = false, bool multiline = false, MentionFolderAction? mentions = null, int pastePreview = 0, Func<bool>? softEscape = null, Func<bool>? interrupt = null, Func<string, CancellationToken, Task<string?>>? intercept = null, Action? beforeCommit = null, IReadOnlyList<InputEvent>? replay = null, Func<int, bool>? emptyArrow = null, bool mask = false, Func<bool, bool>? emptyDelete = null, Func<bool>? emptyEnter = null, Editor? editor = null, bool shortcuts = false, bool pushToTalkOverDraft = false, Func<bool>? emptySpace = null, Func<SubmittedLine, bool>? take = null, bool replayOneStep = false, Func<ButtonAction, bool>? button = null)
+    public async Task<InputResult> ReadAsync(string initialText = "", bool remember = true, bool allowEmpty = false, ConsoleKey? pushToTalk = null, CancellationToken cancellationToken = default, CancellationToken wake = default, CancellationToken alert = default, bool escapeCancels = false, bool multiline = false, MentionFolderAction? mentions = null, int pastePreview = 0, Func<bool>? softEscape = null, Func<bool>? interrupt = null, Func<string, CancellationToken, Task<string?>>? intercept = null, Action? beforeCommit = null, IReadOnlyList<InputEvent>? replay = null, Func<int, bool>? emptyArrow = null, bool mask = false, Func<bool, bool>? emptyDelete = null, Func<bool>? emptyEnter = null, Editor? editor = null, bool shortcuts = false, bool pushToTalkOverDraft = false, Func<bool>? emptySpace = null, Func<SubmittedLine, bool>? take = null, bool replayOneStep = false, Func<ButtonAction, bool>? button = null, Action? refuseAttachment = null)
     {
         ArgumentNullException.ThrowIfNull(initialText);
 
@@ -896,7 +897,7 @@ public sealed partial class InputLine
         using var pedal = escapeCancels ? _pane.SuppressPedal() : null;
         // The chat line's own editor carries its draft from read to read (2026-09-25); any other read starts one over initialText.
         var line = editor ?? new Editor(this, initialText);
-        line.Begin(new ReadOptions(false, remember, allowEmpty, pushToTalk, escapeCancels, multiline, mentions, pastePreview, softEscape, interrupt, intercept, beforeCommit, emptyArrow, mask, emptyDelete, emptyEnter, shortcuts, pushToTalkOverDraft, emptySpace, take, button));
+        line.Begin(new ReadOptions(false, remember, allowEmpty, pushToTalk, escapeCancels, multiline, mentions, pastePreview, softEscape, interrupt, intercept, beforeCommit, emptyArrow, mask, emptyDelete, emptyEnter, shortcuts, pushToTalkOverDraft, emptySpace, take, button, refuseAttachment));
 
         using var linked = wake.CanBeCanceled || alert.CanBeCanceled ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, wake, alert) : null;
         var readToken = linked?.Token ?? cancellationToken;
@@ -987,7 +988,7 @@ public sealed partial class InputLine
 
     /// <summary>The line a live Enter hands back (2026-09-25): <paramref name="draftText"/> (trimmed, the token form) with its expansion, pictures and pane label.</summary>
     internal SubmittedLine Line(string draftText) =>
-        new(draftText, _pastes.Expand(draftText).TrimEnd(), _pastes.ImagesIn(draftText), _pastes.Display(draftText).Replace("\r\n", " ", StringComparison.Ordinal).Replace('\n', ' ').Replace('\r', ' '));
+        new(draftText, _pastes.Expand(draftText).TrimEnd(), _pastes.ImagesIn(draftText), SubmittedLine.OneRow(_pastes.Display(draftText)));
 
     /// <summary>
     /// A line taken under a reply, sent at the idle line (2026-09-25; the queued events were replayed through a read

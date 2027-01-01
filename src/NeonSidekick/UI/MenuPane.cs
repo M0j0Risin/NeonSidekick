@@ -287,10 +287,10 @@ public sealed record MenuPage(string Title, IReadOnlyList<string> Rows, string H
     public bool CaptionColumns { get; init; }
 
     /// <summary>
-    /// The lit and pending cells of the <see cref="LedMeter"/> in the caption (2026-12-29, <c>/downloads</c>' drive row): its first run of LEDs is drawn
-    /// in the theme's gradient, the pending ones and the rest dim. Null (every other page): none.
+    /// The lit cells of the <see cref="LedMeter"/> in the caption (2026-12-29, <c>/downloads</c>' drive row): its first run of LEDs is drawn in the
+    /// theme's gradient, the rest dim. Null (every other page): none.
     /// </summary>
-    public (int Lit, int Pending)? CaptionMeter { get; init; }
+    public int? CaptionMeter { get; init; }
 
     /// <summary>
     /// A dim line before the <see cref="Caption"/>, wrapped the same way (2026-11-20, the user's pick: the fit marks' estimate with their
@@ -1118,12 +1118,12 @@ public sealed class MenuPane : INoticeSink
     /// (<see cref="MenuPage.CaptionGoodMark"/>) in <see cref="Theme.GoodText"/>; a row holding a <paramref name="meter"/>'s LEDs
     /// (<see cref="MenuPage.CaptionMeter"/>, 2026-12-29) has them in the theme's colors. Pure.
     /// </summary>
-    public static string CaptionRowMarkup(CaptionRow row, string? link, string? goodMark = null, (int Lit, int Pending)? meter = null)
+    public static string CaptionRowMarkup(CaptionRow row, string? link, string? goodMark = null, int? meter = null)
     {
         ArgumentNullException.ThrowIfNull(row);
-        if (meter is { } leds && LedMeter.Find(row.Text) is { } run)
+        if (meter is { } lit && LedMeter.Find(row.Text) is { } run)
         {
-            return Markup.Escape(row.Text[..run.Start]) + LedMeter.Markup(leds.Lit, leds.Pending, run.Cells) + Markup.Escape(row.Text[(run.Start + run.Cells)..]);
+            return Markup.Escape(row.Text[..run.Start]) + LedMeter.Markup(lit, run.Cells) + Markup.Escape(row.Text[(run.Start + run.Cells)..]);
         }
 
         if (goodMark is { Length: > 0 } && row.LinkStart < 0 && row.Text.StartsWith(goodMark, StringComparison.Ordinal))
@@ -2149,18 +2149,55 @@ public sealed class MenuPane : INoticeSink
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(initial);
+        var result = await InSlotAsync(page, highlighted, initial,
+            () => input.ReadAsync(initial, remember: false, allowEmpty: allowEmpty, cancellationToken: cancellationToken, escapeCancels: true, mask: mask)).ConfigureAwait(false);
+        return result is InputResult.Submitted submitted ? submitted with { Text = submitted.Text.Trim() } : result;
+    }
+
+    /// <summary>
+    /// <see cref="EditAsync"/> for a whole message (2027-01-01, the user's ask: a queued message edited before it is sent): several lines, its pastes
+    /// and pictures as their labels, and the answer as the chat line gives it, its tokens kept; null when it was left. <paramref name="initial"/> is
+    /// in the token form (<see cref="SubmittedLine.Draft"/>). With <paramref name="noAttachments"/> a picture or PDF pasted or dropped there lands
+    /// nowhere, and those words are the status.
+    /// </summary>
+    public async Task<SubmittedLine?> EditMessageAsync(MenuPage page, int highlighted, InputLine input, string initial, string? noAttachments, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(initial);
+        SubmittedLine? line = null;
+        Action? refuse = noAttachments is null ? null : () =>
+        {
+            ClearStatus();
+            Error(noAttachments);
+            Show();
+        };
+        var result = await InSlotAsync(page, highlighted, input.Pastes.Display(initial),
+            () => input.ReadAsync(initial, remember: false, cancellationToken: cancellationToken, escapeCancels: true, multiline: true,
+                take: sent =>
+                {
+                    line = sent;   // noted, not taken: the read ends as ever
+                    return false;
+                },
+                refuseAttachment: refuse)).ConfigureAwait(false);
+        ClearStatus();   // a refusal is the edit's, not the list's
+        return result is InputResult.Submitted ? line : null;
+    }
+
+    /// <summary>The page with the input row under it while <paramref name="read"/> runs there; <paramref name="shown"/> is what stands on the row at first.</summary>
+    private async Task<InputResult> InSlotAsync(MenuPage page, int highlighted, string shown, Func<Task<InputResult>> read)
+    {
         Require();
         _page = page;
         _open = true;
         Opening?.Invoke(page.Title);
         _cursor = page.Rows.Count == 0 ? 0 : Math.Clamp(highlighted, 0, page.Rows.Count - 1);
         // The slot's rows for the pre-filled value, so the list leaves room for them from the start.
-        _inputRows = Math.Clamp(InputLayout.Wrap(initial, initial.Length, InputLine.AvailableCells(Width)).Rows.Count, 1, ScreenPane.MaxInputRows(Height));
+        _inputRows = Math.Clamp(InputLayout.Wrap(shown, shown.Length, InputLine.AvailableCells(Width)).Rows.Count, 1, ScreenPane.MaxInputRows(Height));
         Show();
         try
         {
-            var result = await input.ReadAsync(initial, remember: false, allowEmpty: allowEmpty, cancellationToken: cancellationToken, escapeCancels: true, mask: mask).ConfigureAwait(false);
-            return result is InputResult.Submitted submitted ? submitted with { Text = submitted.Text.Trim() } : result;
+            return await read().ConfigureAwait(false);
         }
         finally
         {

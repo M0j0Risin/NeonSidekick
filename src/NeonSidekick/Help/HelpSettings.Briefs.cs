@@ -75,7 +75,7 @@ public static partial class HelpSettings
         // /settings › Agents › Botchat (a root tab from 2026-12-07 until 2026-12-12)
         SettingsField.BotChatLlmMode => "Whose server, model and reasoning the bots use. single: this profile's, for every bot. multi: each bot's own profile's.",
         SettingsField.BotChatMultiEmbedded => "With Servers on multi, a bot whose profile names another embedded model: parent-server uses the running model; multi-server starts an extra server for it (more memory).",
-        SettingsField.BotChatMultiEmbeddedKill => "Stops the extra embedded servers when the botchat ends. Off keeps them running for later botchats until /botchat --kill, the idle unload, or you quit.",
+        SettingsField.BotChatMultiEmbeddedKill => "Stops the extra embedded servers when the botchat ends. Off keeps them running for later botchats until /botchat --kill, the idle sleep, or you quit.",
         SettingsField.BotChatNonTtsDelaySeconds => "A pause after each reply when no voice plays, so you have time to read it (0–30 s; 0 = no pause). Sending a line ends the pause.",
         SettingsField.BotChatMaxTurns => "Ends a botchat after this many replies when /botchat has no --turns (0 = no limit).",
         SettingsField.BotChatLimitedComfyWorkflows => "The ComfyUI workflows the bots may draw with. With none ticked, the chat is talk only. Needs ComfyUI tools on and a ComfyUI URL.",
@@ -143,7 +143,7 @@ public static partial class HelpSettings
         SettingsField.EmbeddedModels => "The embedded models, each with its size and state. A mark says whether it fits this GPU. Enter opens a model's page: install, use, remove or forget it. The buttons filter and sort the list.",
         SettingsField.EmbeddedHfDownloadType => "Model downloads from Hugging Face: parallel uses 8 connections per file, about twice as fast; single uses one.",
         SettingsField.EmbeddedWarmup => "Reads the prompt ahead after each embedded load, so the first message answers sooner. 🫖 shows meanwhile.",
-        SettingsField.EmbeddedIdleUnloadMinutes => "Frees the GPU: the embedded model, and any extra server, unload after this many idle minutes; the next use loads it again. 0 keeps them.",
+        SettingsField.EmbeddedIdleUnloadMinutes => "Frees the GPU: the embedded model, and any extra server, sleep after this many idle minutes; the next use loads it again. 0 keeps them awake.",
         SettingsField.EmbeddedContextSize => "The server's context window in tokens (512–1,048,576), held to the model's own window. 0 fits the largest context that keeps every layer on the GPU.",
         SettingsField.EmbeddedKvCache => "The KV cache's precision: fit 128k (32k to 256k) picks the most precise one that holds that much; 16-bit, 8-bit (half the memory) or 4-bit (a quarter).",
         SettingsField.EmbeddedBackend => "Which llama.cpp build runs the model: auto picks CUDA, then Vulkan, then the CPU; or choose cuda, vulkan or cpu. The row shows what auto picked.",

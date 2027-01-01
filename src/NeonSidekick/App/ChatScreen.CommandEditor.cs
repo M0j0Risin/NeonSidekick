@@ -39,6 +39,22 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
+    /// Whether a turn would offer <c>load_skill</c> and <c>skill_editor</c> now (2027-01-01, a skill page's improve in <c>/skills</c>):
+    /// <see cref="CommandEditorOffered"/>'s rules, but for a private conversation, where <c>Private learning</c> keeps them (<see cref="LearnsNow"/>).
+    /// </summary>
+    private bool SkillEditorOffered()
+    {
+        var effective = _effective();
+        if (!effective.LlmOfferTools || !effective.AgentSkills || !LearnsNow(effective))
+        {
+            return false;
+        }
+
+        var disabled = TurnDisabled(effective);
+        return !disabled.Contains(LoadSkillTool.ToolName) && !disabled.Contains(SkillEditorTool.ToolName);
+    }
+
+    /// <summary>
     /// The ask before every write (2026-12-13): the PC's pane and the page at once (<see cref="AskBothAsync"/>), the title, the model's summary as
     /// the caption, View the file whole; Esc, a pane closed with no answer, or no pane at all is a discard.
     /// </summary>

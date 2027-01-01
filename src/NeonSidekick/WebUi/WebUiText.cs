@@ -1626,12 +1626,15 @@ public static class WebUiText
             Looking: YouTube.YouTubeText.LookingUpTitles,
             SaveList: "☆ Save the playlist",
             ListSaved: "★ Playlist saved",
-            PlaylistMark: YouTube.YouTubeText.PlaylistMark),
+            PlaylistMark: YouTube.YouTubeText.PlaylistMark,
+            Watched: "✓ Watched",
+            NotWatched: "Not watched",
+            Rewind: "↺ Rewind"),
     };
 
     /// <summary>
     /// The saved list's filter, saying how many it goes over (2026-12-27, the user's ask: a line over the list until then), playlists apart as
-    /// <see cref="YouTube.YouTubeText.SavedCaption(int, int)"/> counts them: <c>Filter 12 videos and 1 playlist</c>.
+    /// <see cref="YouTube.YouTubeText.SavedCaption"/> counts them: <c>Filter 12 videos and 1 playlist</c>.
     /// </summary>
     public static string SavedFilter(int count, int playlists = 0)
     {
@@ -1648,6 +1651,12 @@ public static class WebUiText
 
     /// <summary>A move that is none of up, down, top, bottom (later on 2026-10-16).</summary>
     public const string SavedMoveUnknown = "A move is up, down, top or bottom.";
+
+    /// <summary>A mark that is none of watched, unwatched, start (2027-01-01).</summary>
+    public const string SavedMarkUnknown = "A mark is watched, unwatched or start.";
+
+    /// <summary>The PC's hint row as the Video tab marks a saved video watched or not, or rewinds it (2027-01-01).</summary>
+    public const string SavedMarkFlash = Glyph + "Video tab: changed a saved video's place";
 
     /// <summary>The PC's hint row as the Video tab plays a saved video (later on 2026-10-16).</summary>
     public const string SavedPlayFlash = Glyph + "Video tab: playing a saved video";
@@ -1667,7 +1676,7 @@ public static class WebUiText
     /// <summary>The PC's hint-row flash for the playlist's ☆ (2026-11-08).</summary>
     public const string SavedSaveListFlash = Glyph + "Video tab: saved the playing playlist";
 
-    /// <summary>A saved list's change from the page (audit, no titles): <paramref name="what"/> is <c>played</c>, <c>removed</c>, <c>cleared</c>, <c>moved</c> or <c>saved</c>.</summary>
+    /// <summary>A saved list's change from the page (audit, no titles): <paramref name="what"/> is <c>played</c>, <c>removed</c>, <c>cleared</c>, <c>moved</c>, <c>marked</c> or <c>saved</c>.</summary>
     public static string SavedLogLine(string what, IPAddress? remote, bool playlist = false) =>
         "Web UI: the Video tab " + what + " " + (what == "cleared" ? "the saved videos" : playlist ? "a saved playlist" : "a saved video") + " from " + Where(remote) + ".";
 

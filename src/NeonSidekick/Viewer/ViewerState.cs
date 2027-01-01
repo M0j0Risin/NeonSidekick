@@ -155,6 +155,13 @@ public sealed class ViewerState
     /// <summary>Whether → would move (2026-10-03, the <c>&gt;</c> button): a picture shown that is not the oldest.</summary>
     public bool CanOlder => Index is > 0;
 
+    /// <summary>Whether the <c>&lt;</c> button shows: where ← would move, and never while the slide show runs (2027-01-01, the user's ask: moving the
+    /// mouse over a playing show brought the buttons up over the picture). The keys still step then.</summary>
+    public bool ShowsNewer => CanNewer && !SlideShow;
+
+    /// <summary>Whether the <c>&gt;</c> button shows, by <see cref="ShowsNewer"/>'s rule.</summary>
+    public bool ShowsOlder => CanOlder && !SlideShow;
+
     /// <summary>The shown picture's path; null with no picture.</summary>
     public string? Current => Index is int index ? _pictures[index].Path : null;
 

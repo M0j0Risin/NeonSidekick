@@ -55,7 +55,7 @@ public static class SavedPromptText
     public const string AsCommandUnavailable = "custom commands can't be saved here";
 
     /// <summary>
-    /// The remove button: the lists' <c>✖  remove</c> (two spaces: Windows Terminal draws ✖ two cells wide). Its key is <c>d</c>, the other lists' letter,
+    /// The remove button: the lists' <c>✕ remove</c>. Its key is <c>d</c>, the other lists' letter,
     /// again since 2026-12-20 (<c>r</c> from 2026-10-16, while <c>d</c> was <see cref="ToDraftKey"/>'s, <c>t</c> since 2026-11-29); Delete removes too.
     /// </summary>
     public const string RemoveButton = YouTube.YouTubeText.RemoveButton;

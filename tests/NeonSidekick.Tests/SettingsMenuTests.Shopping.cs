@@ -102,7 +102,7 @@ public partial class SettingsMenuTests
         Assert.Equal("Shopping list", SettingsMenu.FieldName(SettingsField.ShoppingList));
         Assert.Equal(ShoppingText.ManageListLabel, SettingsMenu.FieldValue(SettingsField.ShoppingList, new Settings.AppSettingsData(), _settings.ProfileDirectory));
         Assert.False(SettingsMenu.IsToggle(SettingsField.ShoppingStores));
-        Assert.Equal(["▦ layout", "✎ rename", "✖  remove", "📂 folder", "⟳ reindex"], SettingsMenu.StoreButtons.Select(b => b.Title));
+        Assert.Equal(["▦ layout", "✎ rename", "✕ remove", "📂 folder", "⟳ reindex"], SettingsMenu.StoreButtons.Select(b => b.Title));
         Assert.Equal(['l', 'r', null, 'f', 'i'], SettingsMenu.StoreButtons.Select(b => b.Key));   // 2026-11-29: r renames, Del alone removes
         Assert.Equal("● H-E-B (active)", ShoppingText.StoreRow(new ShopStore(1, "H-E-B", "h-e-b", ""), active: true));
     }

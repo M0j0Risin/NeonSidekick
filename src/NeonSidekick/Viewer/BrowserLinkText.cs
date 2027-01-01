@@ -24,7 +24,7 @@ public static class BrowserLinkText
     public const string AddressButton = "✎ address";
     public const char AddressKey = 'e';
 
-    /// <summary>The remove button: the list's <c>✖  remove</c> (two spaces: Windows Terminal draws ✖ two cells wide).</summary>
+    /// <summary>The remove button: the list's <c>✕ remove</c>.</summary>
     public const string RemoveButton = YouTube.YouTubeText.RemoveButton;
     public const char RemoveKey = 'd';
 

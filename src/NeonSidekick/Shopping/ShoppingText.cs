@@ -571,7 +571,7 @@ public static class ShoppingText
     public const char AddKey = 'i';
     public const string PlaceButton = "⌖ place";
     public const char PlaceKey = 'p';
-    public const string ForgetButton = "✖  forget";
+    public const string ForgetButton = "✕ forget";
     public const char ForgetKey = 'x';
 
     /// <summary>The add page's title. Pinned.</summary>
@@ -656,7 +656,7 @@ public static class ShoppingText
 
     /// <summary>
     /// The pane's buttons' titles and keys, each with a glyph in the other panes' style (2026-10-11, the user's ask: <c>⊠ clear all</c>,
-    /// <c>✖  kill</c>, <c>☑  offered</c>; the wide-or-narrow ✖, ☑ and ☐ two spaces before their word, as there). Pinned.
+    /// <c>✕ kill</c>, <c>☑  offered</c>; the wide-or-narrow ☑ and ☐ two spaces before their word, as there). Pinned.
     /// 2026-11-29, the user's ask: <c>r</c> renames, Del alone removes, <c>n</c> freed, on the list and in the stores' manager alike (the del
     /// button stays, a click with no letter).
     /// </summary>
@@ -666,7 +666,7 @@ public static class ShoppingText
     public const char LessKey = '-';
     public const string RenameButton = "✎ rename";
     public const char RenameKey = 'r';
-    public const string RemoveButton = "✖  remove";
+    public const string RemoveButton = "✕ remove";
     public const string TickAllButton = "☑  all";
     public const string UntickAllButton = "☐  none";
     public const char TickAllKey = 'a';
@@ -737,7 +737,7 @@ public static class ShoppingText
     /// </summary>
     public const string RenameStoreButton = "✎ rename";
     public const char RenameStoreKey = 'r';
-    public const string RemoveStoreButton = "✖  remove";
+    public const string RemoveStoreButton = "✕ remove";
     public const string FolderButton = "📂 folder";
     public const char FolderKey = 'f';
     public const string ReindexButton = "⟳ reindex";

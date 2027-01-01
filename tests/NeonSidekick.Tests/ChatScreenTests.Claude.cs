@@ -153,23 +153,20 @@ public partial class ChatScreenTests
 
     /// <summary>
     /// Ctrl+Alt+Z while Claude Code answers (2026-12-31, the last-10 review's #19: the server stopped at once, but the model was shown as loaded until the reply
-    /// ended): the notice comes between two of its words, and the reply goes on. Once sleeps, twice unloads.
+    /// ended): the notice comes between two of its words, and the reply goes on.
     /// </summary>
-    [WindowsTheory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public async Task Claude_CtrlAltZ_IsSaidWhileItAnswers_AndTheReplyGoesOn(int presses)
+    [WindowsFact]
+    public async Task Claude_CtrlAltZ_IsSaidWhileItAnswers_AndTheReplyGoesOn()
     {
         var embedded = OnTheEmbeddedE2b();
-        string wanted = presses == 1 ? AsleepE2b : KilledE2b;
         bool said = false;
         _claudeCli.Enqueue(new ClaudeEvent.TextDelta("first "), new ClaudeEvent.TextDelta("second"), FakeClaudeCli.Ok("s-1"));
         _claudeCli.BeforeEvent = async (i, ct) =>
         {
             if (i == 1)
             {
-                _scripted!.Push([.. Enumerable.Repeat(Keys.CtrlAlt(ConsoleKey.Z), presses)]);
-                await WaitUntilAsync(() => _console.Output.Contains(wanted, StringComparison.Ordinal));
+                _scripted!.Push(TwicePressed);
+                await WaitUntilAsync(() => _console.Output.Contains(AsleepE2b, StringComparison.Ordinal));
                 said = true;
             }
         };
@@ -180,8 +177,8 @@ public partial class ChatScreenTests
         Assert.True(said);
         Assert.Contains("second", output);
         Assert.Equal(1, embedded.Kills);
-        Assert.Equal(1, Count(output, wanted));
-        Assert.Equal(presses == 1, _session.ShownUnloaded);
+        Assert.Equal(1, Count(output, AsleepE2b));
+        Assert.True(_session.ShownUnloaded);
     }
 
     /// <summary>What a chord or a watcher says under <c>/claude</c> is written by its loop, between two of its events, never beside it (2026-12-31, #19).</summary>

@@ -80,7 +80,7 @@ public class MenuPaneTests : IDisposable
         using var pane = Pane();
         pane.Show();
         var menu = new MenuPane(pane, _keys);
-        var page = Page("one", "two") with { Buttons = [new MenuButton("✖  remove", 'd')] };
+        var page = Page("one", "two") with { Buttons = [new MenuButton("✕ remove", 'd')] };
 
         Push(Keys.Char('d'));
         Assert.Equal(0, (await menu.PickAsync(page, 0, CancellationToken.None))!.Value.Button);

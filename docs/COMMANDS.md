@@ -64,7 +64,7 @@ Elsewhere:
 | `/echo <text>` | Prints a line as a reply, spoken when *TTS output* is on. |
 | `/find [<words>]` | Finds words in the transcript, every match marked. |
 | `/expand`, `/collapse` | Unfold every tool run, code block, diff, thinking block and command output from here on, or fold them again. |
-| `/queue [clear]` | Lists the messages queued during a reply, to remove, clear or send; `clear` drops them all, with one sent under a reply that hasn't gone yet. |
+| `/queue [clear]` | Lists the messages queued during a reply, to edit, reorder, remove, clear or send; `clear` drops them all, with one sent under a reply that hasn't gone yet. |
 | `/queue mode automatic\|manual\|off` | Sets *Queue mode*: queued messages go when the reply ends, wait for **➤ send**, or aren't kept. |
 | `/queue send` | Sends the next queued message now, as **➤ send** does: at the idle line while the queue is held or under *Queue mode* `manual`; under a reply only under `manual`, when it ends. |
 | `/queue cancel hold\|drain\|empty` | Sets *Queue cancel mode*: after a canceled reply, keep the queue, send the next, or drop them all. |
@@ -157,7 +157,7 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/shell doctor --try` | Runs `/cmd echo hi`, then the doctor. |
 | `/shell isolation folders [<folder>]` | Opens *Shell › Isolation folders*, or adds a folder after a yes. Windows only. |
 | `/ask [on\|off]` | Turns the model's questions (`ask_user`) on or off (*Ask user*); off during a reply stops its next question. |
-| `/skills` | Lists the skills, to view, move, copy, convert or clone as a command, rename, edit, revert, lock, disable or delete, and their settings; the **loaded** tab shows this conversation's, the **project** tab a repo's own, to [trust](SETTINGS.md#project-skills-and-trust). |
+| `/skills` | Lists the skills, to view, move, copy, convert or clone as a command, rename, have the model improve, edit, revert, lock, disable or delete, and their settings; the **loaded** tab shows this conversation's, the **project** tab a repo's own, to [trust](SETTINGS.md#project-skills-and-trust). |
 | `/skills new <name> [--global]` | Makes a skill: type its description, then save an empty draft or let the model write the instructions; it opens in your editor. Refused while *Agent skills* is off. |
 | `/skills purge list\|commit <age>` | Lists the skills unused for that long, or deletes them after a yes. See [Skill records](SETTINGS.md#skill-records-and-purging-unused-skills). |
 | `/mcp` | Connects [MCP servers](INTERFACE.md#words-used-here) (outside programs offering the model more tools) and switches their tools on or off. |
@@ -277,7 +277,7 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | `/youtube playlist [<id>\|<link>]` | A playlist's videos in a pane (with a key: 1 unit, plus 1 per 50 videos); alone, the one playing. `l` saves the playlist. |
 | `/youtube play\|resume`, `/youtube pause`, `/youtube seek <time>`, `/youtube volume <level>`, `/youtube mute\|unmute`, `/youtube close` | Resumes, pauses, seeks, sets the volume (0–100), mutes or unmutes, or closes the player. |
 | `/youtube save [<id>\|<link>\|playlist]` | Saves the video playing, or the one named, to this profile's saved videos; a playlist's id or link saves the playlist, `playlist` the one playing. |
-| `/youtube list`, `/youtube list --clear` | The saved videos and playlists in a pane, in step with the Web UI's Video tab; `--clear` removes them all after a yes. |
+| `/youtube list`, `/youtube list --clear` | The saved videos and playlists in a pane, in step with the Web UI's Video tab: add, play, mark watched, rewind, move or remove. `--clear` removes them all after a yes. |
 | `/youtube unsave <n>\|<id>\|<link>` | Removes one saved video or playlist. |
 | `/webui` | Shows the [Web UI](INTERFACE.md#web-ui), over a reply too: on or off, port, reach, buttons, and a tab per address with its sign-in link and, where a phone reaches it, a QR code. Its last tab sets up [HTTPS through Tailscale](INTERFACE.md#https-through-tailscale-serve). |
 | `/webui on\|off` | Turns the Web UI on or off for this profile, at once. |

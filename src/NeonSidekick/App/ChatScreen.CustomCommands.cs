@@ -24,9 +24,9 @@ internal sealed partial class ChatScreen
     // The /commands pane, built once beside /skills'; its lines go through the flow sink.
     private readonly CustomCommandsMenu _commandsMenu;
 
-    // A use picked on /commands' pane run on the watcher (under a reply): the word put on the row after the pane phase
-    // (TakeCommandsDraft, beside TakePromptPick). Watcher-only.
-    private string? _commandsDraft;
+    // A use picked on /commands' pane run on the watcher (under a reply), or a skill's improve on /skills' (2027-01-01): put on the row after the
+    // pane phase (TakePaneDraft, beside TakePromptPick). Watcher-only.
+    private string? _paneDraft;
 
     // The typed line a running custom command titles a new session with (LogTurn), set for its RunMessageAsync alone.
     private string? _customCommandTitle;
@@ -122,18 +122,7 @@ internal sealed partial class ChatScreen
                 // Under a reply (onWatcher) the reply rides along (2026-11-28): the two acts that write a skill wait for its end.
                 var use = await _commandsMenu.ShowAsync(cancellationToken, onWatcher ? Reply : ReplyRun.Idle).ConfigureAwait(false);
                 CommandsChanged();
-                if (use is not null)
-                {
-                    if (onWatcher)
-                    {
-                        _commandsDraft = use;
-                    }
-                    else
-                    {
-                        FillDraft(use, keepOld: true);
-                    }
-                }
-
+                PaneDraft(use, onWatcher);
                 return;
             case CustomCommandsVerb.New:
             {
@@ -206,17 +195,38 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// After a pane phase under a reply: a <c>use</c> picked on <c>/commands</c>' pane goes on the draft, the hook answering "kept" for a typed
+    /// What a pane closed with for the draft (<c>/commands</c>' use and improve, <c>/skills</c>' improve since 2027-01-01): on the line at once at the
+    /// idle line, kept for <see cref="TakePaneDraft"/> on the watcher. Null is nothing.
+    /// </summary>
+    private void PaneDraft(string? text, bool onWatcher)
+    {
+        if (text is null)
+        {
+            return;
+        }
+
+        if (onWatcher)
+        {
+            _paneDraft = text;
+        }
+        else
+        {
+            FillDraft(text, keepOld: true);
+        }
+    }
+
+    /// <summary>
+    /// After a pane phase under a reply: what <c>/commands</c>' or <c>/skills</c>' pane closed with goes on the draft, the hook answering "kept" for a typed
     /// line so the live row does not empty itself over it (<see cref="TakePromptPick"/>'s to draft). True when the line is taken.
     /// </summary>
-    private bool TakeCommandsDraft(bool typed)
+    private bool TakePaneDraft(bool typed)
     {
-        if (_commandsDraft is not { } draft)
+        if (_paneDraft is not { } draft)
         {
             return true;
         }
 
-        _commandsDraft = null;
+        _paneDraft = null;
         FillDraft(draft, keepOld: !typed);
         return !typed;
     }

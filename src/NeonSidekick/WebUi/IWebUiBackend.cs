@@ -289,6 +289,9 @@ public interface IWebUiBackend
     /// <summary>A saved video moved up, down, to the top or the bottom (later on 2026-10-16).</summary>
     WebReply MoveSaved(WebSavedMove request, IPAddress? remote) => new(WebOutcome.NotFound);
 
+    /// <summary>A saved video marked watched or not watched, or sent back to its start (2027-01-01).</summary>
+    WebReply MarkSaved(WebSavedMark request, IPAddress? remote) => new(WebOutcome.NotFound);
+
     /// <summary>The video playing saved (later on 2026-10-16, the ☆).</summary>
     WebReply SaveCurrent(IPAddress? remote) => new(WebOutcome.NotFound);
 

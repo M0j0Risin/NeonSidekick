@@ -109,7 +109,7 @@ internal sealed partial class ChatScreen
             return true;
         }
 
-        _session.RestoreIdleUnload(kept, epoch);   // a kill switch pressed during the reload stays a kill (the review's #2)
+        _session.RestoreIdleUnload(kept, epoch);   // a sleep asked during the reload stays one (the review's #2)
         return false;
     }
 

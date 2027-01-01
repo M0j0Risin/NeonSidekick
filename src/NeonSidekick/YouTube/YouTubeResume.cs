@@ -39,6 +39,16 @@ public sealed class YouTubeResume
         player.Changed += OnChanged;
     }
 
+    /// <summary>
+    /// Whether the player with <paramref name="snapshot"/> open saves <paramref name="row"/>'s place by itself (2027-01-01): the playlist it plays,
+    /// or the video open outside a list. A mark or rewind of that row would be written over within seconds, so both are refused.
+    /// </summary>
+    public static bool Keeps(VideoSnapshot? snapshot, YouTubeSaved row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return snapshot.AsYouTube() is { } open && (row.Playlist ? open.PlaylistId == row.Id : open.PlaylistId is null && open.VideoId == row.Id);
+    }
+
     private void OnChanged(VideoSnapshot? snapshot)
     {
         lock (_gate)

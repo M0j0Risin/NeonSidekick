@@ -85,8 +85,8 @@ public class LlmSessionIdleUnloadTests
         Assert.Equal("gemma-4-e2b", session.IdleUnloaded!.Model.Id);
         Assert.Equal(("gemma-4-e2b", EmbeddedEndpoint.BaseUrl, true), (session.ShownModelId, session.ShownBaseUrl, session.ShownUnloaded));
         Assert.Equal(0, _time.TimerCount);
-        Assert.Equal("🦙 Unloaded Gemma 4 E2B after 20 min idle; the next message loads it again", EmbeddedLlmText.IdleUnloadedNotice(done.Model, done.Idle, null, done.Reloads));
-        Assert.Equal("🦙 Unloaded Gemma 4 E2B after 20 min idle", EmbeddedLlmText.IdleUnloadedNotice(done.Model, done.Idle, null, reloads: false));
+        Assert.Equal("🦙 Gemma 4 E2B is asleep after 20 min idle; the next message loads it again", EmbeddedLlmText.IdleUnloadedNotice(done.Model, done.Idle, null, done.Reloads));
+        Assert.Equal("🦙 Gemma 4 E2B is asleep after 20 min idle", EmbeddedLlmText.IdleUnloadedNotice(done.Model, done.Idle, null, reloads: false));
 
         // The reload's connect clears the mark; a failed one puts it back.
         var kept = session.IdleUnloaded;
@@ -317,7 +317,7 @@ public class LlmSessionIdleUnloadTests
         Assert.Equal(new Uri("http://127.0.0.1:1234/v1"), session.Endpoint!.BaseUrl);
         Assert.Null(session.IdleUnloaded);
         Assert.False(done.Reloads);
-        Assert.Equal("🦙 Unloaded Gemma 4 E2B, parked behind LM Studio, after 20 min idle", EmbeddedLlmText.IdleUnloadedNotice(done.Model, done.Idle, done.ParkedBehind, done.Reloads));
+        Assert.Equal("🦙 Gemma 4 E2B, parked behind LM Studio, is asleep after 20 min idle", EmbeddedLlmText.IdleUnloadedNotice(done.Model, done.Idle, done.ParkedBehind, done.Reloads));
     }
 
     [Fact]
@@ -479,8 +479,8 @@ public class LlmSessionIdleUnloadTests
     [Fact]
     public void TheExtrasTexts_ArePinned()
     {
-        Assert.Equal("🦙 Unloaded Qwen3 8B, an extra server, after 20 min idle; the next call that needs it loads it again", EmbeddedLlmText.IdleUnloadedExtraNotice("Qwen3 8B", Twenty));
-        Assert.Equal("Unloaded the extra qwen3-8b after 20 min idle.", EmbeddedLlmText.IdleUnloadedExtraLogLine("qwen3-8b", Twenty));
+        Assert.Equal("🦙 Qwen3 8B, an extra server, is asleep after 20 min idle; the next call that needs it loads it again", EmbeddedLlmText.IdleUnloadedExtraNotice("Qwen3 8B", Twenty));
+        Assert.Equal("Put the extra qwen3-8b to sleep after 20 min idle.", EmbeddedLlmText.IdleUnloadedExtraLogLine("qwen3-8b", Twenty));
     }
 
     [Fact]

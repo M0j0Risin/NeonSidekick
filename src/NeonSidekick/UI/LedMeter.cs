@@ -5,23 +5,21 @@ namespace NeonSidekick.UI;
 
 /// <summary>
 /// A meter in the performance bar's LEDs (2026-12-29, the user's ask: <c>/downloads</c>' bars in the theme's colors): <see cref="PerfText.LedOn"/> for
-/// a lit cell, each in the theme's gradient by its place, <see cref="PerfText.LedOff"/> dim for the rest, and between them the pending cells, a ▰ in
-/// <see cref="Theme.DimText"/> (what a download still has to write on the drive's bar). Pure.
+/// a lit cell, each in the theme's gradient by its place, <see cref="PerfText.LedOff"/> dim for the rest. Pure.
 /// </summary>
 public static class LedMeter
 {
     /// <summary>The meter's plain text, one cell a glyph.</summary>
-    public static string Text(int lit, int pending, int cells)
+    public static string Text(int lit, int cells)
     {
-        int on = Math.Clamp(lit + pending, 0, cells);
+        int on = Math.Clamp(lit, 0, cells);
         return string.Concat(Enumerable.Repeat(PerfText.LedOn, on)) + string.Concat(Enumerable.Repeat(PerfText.LedOff, cells - on));
     }
 
     /// <summary><see cref="Text"/> in the theme's colors.</summary>
-    public static string Markup(int lit, int pending, int cells)
+    public static string Markup(int lit, int cells)
     {
         lit = Math.Clamp(lit, 0, cells);
-        pending = Math.Clamp(pending, 0, cells - lit);
         var markup = new System.Text.StringBuilder();
         for (int i = 0; i < lit; i++)
         {
@@ -30,7 +28,7 @@ public static class LedMeter
 
         if (cells > lit)
         {
-            markup.Append(Theme.DimMarkup(Text(0, pending, cells - lit)));
+            markup.Append(Theme.DimMarkup(Text(0, cells - lit)));
         }
 
         return markup.ToString();

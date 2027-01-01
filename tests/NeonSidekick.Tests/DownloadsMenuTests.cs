@@ -42,7 +42,7 @@ public sealed class DownloadsMenuTests : IDisposable
     private static readonly ModelStore.DriveSpace Drive = new("C:", 1_000_000_000_000L, 412_000_000_000L);
 
     // The caption's two rows as the page has them: the drive's, and the partials' own.
-    private static readonly string DriveRow = MenuPane.NoPointer + DownloadText.DriveLine(Drive, 0, DownloadText.DriveCells).Text;
+    private static readonly string DriveRow = MenuPane.NoPointer + DownloadText.DriveLine(Drive, DownloadText.DriveCells).Text;
 
     private DownloadsHost Host() => new(
         () => _partials,
@@ -382,51 +382,46 @@ public sealed class DownloadsMenuTests : IDisposable
     /// down but never hiding what there is; no bar with no total to read.
     /// </summary>
     [Fact]
-    public void TheDriveRow_ShowsUsedFreeAndToCome()
+    public void TheDriveRow_ShowsUsedAndFree()
     {
         static ModelStore.DriveSpace Of(long total, long free, string name = "C:") => new(name, total * 1_000_000_000, free * 1_000_000_000);
         const long GB = 1_000_000_000;
         static string Leds(int on, int off) => new string(PerfText.LedOn[0], on) + new string(PerfText.LedOff[0], off);
 
-        Assert.Equal(("models drive C:  " + Leds(18, 2) + "  1,793.8 GB used · 253 GB free · 23 GB to come", ((int, int)?)(17, 1)),
-            DownloadText.DriveLine(new("C:", 2_046_800_000_000, 253 * GB), 23 * GB, 20));
-        Assert.Equal(("models drive C:  " + Leds(17, 3) + "  1,793.8 GB used · 253 GB free", ((int, int)?)(17, 0)), DownloadText.DriveLine(new("C:", 2_046_800_000_000, 253 * GB), 0, 20));
-        Assert.Equal((0, 0), DownloadText.DriveLine(Of(500, 500), 0, 20).Meter);                       // empty
-        Assert.Equal((1, 0), DownloadText.DriveLine(Of(500, 499), 0, 20).Meter);                       // a cell of anything there is
-        Assert.Equal((0, 1), DownloadText.DriveLine(Of(500, 500), 1, 20).Meter);
-        Assert.Equal((19, 1), DownloadText.DriveLine(Of(500, 1), 100 * GB, 20).Meter);                 // more to come than is free
-        Assert.Equal((19, 0), DownloadText.DriveLine(Of(500, 1), 0, 20).Meter);                        // nearly full is not full
-        Assert.Equal((20, 0), DownloadText.DriveLine(Of(500, 0), 5 * GB, 20).Meter);
-        Assert.Equal((5, 2), DownloadText.DriveLine(Of(100, 50), 20 * GB, 10).Meter);
-        Assert.Equal("models drive  " + Leds(5, 5) + "  50 GB used · 50 GB free", DownloadText.DriveLine(Of(100, 50, ""), 0, 10).Text);   // a Mac: no name
-        Assert.Equal(("models drive C: 50 GB free", null), DownloadText.DriveLine(Of(0, 50), 5 * GB, 20));
-        Assert.Equal(("models drive", null), DownloadText.DriveLine(null, 0, 20));
+        Assert.Equal(("models drive C:  " + Leds(17, 3) + "  1,793.8 GB used · 253 GB free", (int?)17), DownloadText.DriveLine(new("C:", 2_046_800_000_000, 253 * GB), 20));
+        Assert.Equal(0, DownloadText.DriveLine(Of(500, 500), 20).Lit);    // empty
+        Assert.Equal(1, DownloadText.DriveLine(Of(500, 499), 20).Lit);    // a cell of anything there is
+        Assert.Equal(19, DownloadText.DriveLine(Of(500, 1), 20).Lit);     // nearly full is not full
+        Assert.Equal(20, DownloadText.DriveLine(Of(500, 0), 20).Lit);
+        Assert.Equal("models drive  " + Leds(5, 5) + "  50 GB used · 50 GB free", DownloadText.DriveLine(Of(100, 50, ""), 10).Text);   // a Mac: no name
+        Assert.Equal(("models drive C: 50 GB free", null), DownloadText.DriveLine(Of(0, 50), 20));
+        Assert.Equal(("models drive", null), DownloadText.DriveLine(null, 20));
 
         // Narrow: ten cells, on one row, cut rather than wrapped; the partials on their own.
         var lines = DownloadsMenu.Lines([new DownloadEntry(1, "Qwen", DownloadKind.Model, DownloadState.Running)], [], []);
-        var narrow = DownloadsMenu.PageOf(lines, [], false, Drive, 0, [Partial("Muse")], 59);
+        var narrow = DownloadsMenu.PageOf(lines, [], false, Drive, [Partial("Muse")], 59);
         var rows = MenuPane.CaptionLines(narrow, 59, MenuPane.CaptionMaxRows).Select(r => r.Text).ToList();
         Assert.Equal(["  models drive C:  " + Leds(5, 5) + "  588 GB used · 412 GB free", "  1 partial holds 400 B"], rows);
-        Assert.Single(MenuPane.CaptionLines(DownloadsMenu.PageOf(lines, [], false, Drive, 0, [], 30), 30, MenuPane.CaptionMaxRows));
-        Assert.Equal((11, 0), DownloadsMenu.PageOf(lines, [], false, Drive, 0, [], 99).CaptionMeter);
-        Assert.Equal((11, 0), DownloadsMenu.PageOf([], [], false, Drive, 0, [], 139).CaptionMeter);   // "No downloads yet." has the row too
-        Assert.Equal(DownloadText.CheckingDisk, DownloadsMenu.PageOf(lines, [], false, null, 0, null, 139).Caption!.Trim());
+        Assert.Single(MenuPane.CaptionLines(DownloadsMenu.PageOf(lines, [], false, Drive, [], 30), 30, MenuPane.CaptionMaxRows));
+        Assert.Equal(11, DownloadsMenu.PageOf(lines, [], false, Drive, [], 99).CaptionMeter);
+        Assert.Equal(11, DownloadsMenu.PageOf([], [], false, Drive, [], 139).CaptionMeter);   // "No downloads yet." has the row too
+        Assert.Equal(DownloadText.CheckingDisk, DownloadsMenu.PageOf(lines, [], false, null, null, 139).Caption!.Trim());
     }
 
-    /// <summary>The meter's colors: a lit cell in the theme's gradient by its place, what's to come and the free ones dim; its text unchanged.</summary>
+    /// <summary>The meter's colors: a lit cell in the theme's gradient by its place, the free ones dim; its text unchanged.</summary>
     [Fact]
-    public void TheMeter_IsTheThemesGradient_ThePendingAndFreeCellsDim()
+    public void TheMeter_IsTheThemesGradient_TheFreeCellsDim()
     {
-        Assert.Equal("▰▰▰▱▱", LedMeter.Text(2, 1, 5));
-        string markup = LedMeter.Markup(2, 1, 5);
-        Assert.Equal(LedMeter.Text(2, 1, 5), Markup.Remove(markup));
+        Assert.Equal("▰▰▱▱▱", LedMeter.Text(2, 5));
+        string markup = LedMeter.Markup(2, 5);
+        Assert.Equal(LedMeter.Text(2, 5), Markup.Remove(markup));
         Assert.StartsWith("[#" + Theme.GradientStops[0].ToHex().ToLowerInvariant(), markup.ToLowerInvariant(), StringComparison.Ordinal);
-        Assert.EndsWith(Theme.DimMarkup("▰▱▱"), markup, StringComparison.Ordinal);
-        Assert.Equal(Theme.DimMarkup("▱▱"), LedMeter.Markup(0, 0, 2));
+        Assert.EndsWith(Theme.DimMarkup("▱▱▱"), markup, StringComparison.Ordinal);
+        Assert.Equal(Theme.DimMarkup("▱▱"), LedMeter.Markup(0, 2));
         Assert.Equal((2, 5), LedMeter.Find("x ▰▰▰▱▱ y"));
         Assert.Null(LedMeter.Find("none"));
         var row = new MenuPane.CaptionRow("  a  ▰▰▱▱  [b]", false);
-        Assert.Equal("  a  " + LedMeter.Markup(1, 1, 4) + "  [[b]]", MenuPane.CaptionRowMarkup(row, null, null, (1, 1)));
+        Assert.Equal("  a  " + LedMeter.Markup(2, 4) + "  [[b]]", MenuPane.CaptionRowMarkup(row, null, null, 2));
         Assert.Equal(Markup.Escape(row.Text), MenuPane.CaptionRowMarkup(row, null));
     }
 
@@ -442,7 +437,7 @@ public sealed class DownloadsMenuTests : IDisposable
         var entry = new DownloadEntry(1, "Qwen [27B]", DownloadKind.Model, DownloadState.Running) { Received = received ?? 500, Total = received is null ? null : 1000 };
         string drawn = DownloadsMenu.RowMarkup(new(null, entry, null), 12);
 
-        Assert.Contains(LedMeter.Markup(lit, 0, DownloadText.BarCells), drawn, StringComparison.Ordinal);
+        Assert.Contains(LedMeter.Markup(lit, DownloadText.BarCells), drawn, StringComparison.Ordinal);
         Assert.Equal(TextCells.Width(DownloadText.Row(entry, 12)), TextCells.Width(Markup.Remove(drawn)));
         Assert.Equal(DownloadText.Row(entry, 12).Replace('█', '▰').Replace('░', '▱'), Markup.Remove(drawn));
 
@@ -458,7 +453,7 @@ public sealed class DownloadsMenuTests : IDisposable
     public void TheBox_HasTheFullestRowsHeight()
     {
         static DownloadEntry Row(int id, DownloadState state) => new(id, "Qwen", DownloadKind.Model, state) { Host = "huggingface.co", Target = @"C:\m\q" };
-        MenuPage Page(params DownloadEntry[] rows) => DownloadsMenu.PageOf(DownloadsMenu.Lines(rows, [], []), [], false, Drive, 0, [], 139);
+        MenuPage Page(params DownloadEntry[] rows) => DownloadsMenu.PageOf(DownloadsMenu.Lines(rows, [], []), [], false, Drive, [], 139);
 
         Assert.Equal(3, Page(Row(1, DownloadState.Queued)).FooterRows);
         Assert.Equal(3, Page(Row(1, DownloadState.Running) with { Detail = "file 1 of 2" }).FooterRows);
@@ -466,61 +461,16 @@ public sealed class DownloadsMenuTests : IDisposable
         Assert.Equal(5, Page(Row(1, DownloadState.Verifying) with { Detail = "file 1 of 2", Waiting = 1, Error = "x" }).FooterRows);
     }
 
-    /// <summary>
-    /// What the waiting picks will write (2026-12-30, the review's #9): a file two of them share once, what is whole on disk not at all, a partial less what
-    /// it holds, the runtime once, and nothing the running pick fetches; the drafter only with its setting.
-    /// </summary>
-    [Fact]
-    public void WaitingBytes_CountsEachFileOnce_LessWhatIsOnDisk()
-    {
-        string dir = Path.Combine(Path.GetTempPath(), "NeonSidekick.Tests", Guid.NewGuid().ToString("N"));
-        string models = Path.Combine(dir, "models"), llama = Path.Combine(dir, "llama");
-        EmbeddedFile Small(EmbeddedFile file, long bytes) => file with { Bytes = bytes };
-        EmbeddedModel Model(int at, long bytes) => EmbeddedModelCatalog.Models[at] is var m
-            ? m with { Model = Small(m.Model, bytes), Mmproj = Small(EmbeddedModelCatalog.Models[0].Mmproj!, 50), Drafter = Small(EmbeddedModelCatalog.Models[0].Drafter!, 20) } : m;
-        void Put(string path, int bytes)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllBytes(path, new byte[bytes]);
-        }
-
-        try
-        {
-            var embedded = new FakeEmbeddedLlm { ModelsDirectory = models, LlamaDirectory = llama, RuntimeBytes = 700 };
-            var (a, b) = (Model(0, 1000), Model(1, 3000));
-            long Waiting(bool drafter, (EmbeddedModel?, LlamaBackend?)? running, params (EmbeddedModel?, LlamaBackend?)[] picks) =>
-                ChatScreen.WaitingBytes(embedded, LlamaBackend.Cuda, drafter, picks, running);
-
-            Assert.Equal(1000 + 3000 + 50 + 20 + 700, Waiting(true, null, (a, null), (b, null)));
-            Assert.Equal(1000 + 3000 + 50 + 700, Waiting(false, null, (a, null), (b, null)));
-            Assert.Equal(3000, Waiting(true, (a, null), (b, null)));                                      // the rest is the running one's row's
-            Assert.Equal(0, Waiting(true, (a, null), (null, LlamaBackend.Cuda)));                         // the runtime it fetches
-            Assert.Equal(700, Waiting(true, (a, null), (null, LlamaBackend.Cpu)));                        // another backend's is another download
-            Assert.Equal(0, Waiting(true, (a, null)));
-
-            Put(ModelStore.PartialPath(EmbeddedModelCatalog.WeightsSpec(models, b).Path), 900);            // part-way
-            Put(EmbeddedModelCatalog.SharedPath(models, b.Mmproj!), 50);                                  // whole
-            Put(Path.Combine(ModelStore.PartsPath(LlamaRelease.Folder(llama, LlamaBackend.Cuda)), "a.zip"), 100);
-            Assert.Equal(1000 + 2100 + 20 + 600, Waiting(true, null, (a, null), (b, null)));
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
-    }
-
     /// <summary>While a download runs the drive is read again by itself, at most once a tick, and the partials aren't (2026-12-29): "used" moves on.</summary>
     [Fact]
     public async Task WhileADownloadRuns_TheDriveIsReadAgain_NotThePartials()
     {
         int scans = 0, drives = 0;
-        long pending = 600;
         _registry.Begin("Qwen", DownloadKind.Model, @"C:\m\llm\q", 1000, resumable: true, owner: () => { });
         var host = Host() with
         {
             ScanPartials = () => { Interlocked.Increment(ref scans); return []; },
             Drive = () => new ModelStore.DriveSpace("C:", 1_000_000_000_000L, 412_000_000_000L - 1_000_000_000L * Interlocked.Increment(ref drives)),
-            PendingBytes = () => pending,
         };
         var pane = new ScreenPane(_console, new ScreenGeometry(() => null, () => 100), _time) { Hint = () => "idle" };
         var input = new ScriptedInput();
@@ -528,9 +478,8 @@ public sealed class DownloadsMenuTests : IDisposable
         pane.Show();
 
         var shown = menu.ShowAsync(CancellationToken.None);
-        await AdvanceUntilAsync("411 GB free · 600 B to come");
-        pending = 200;
-        await AdvanceUntilAsync("409 GB free · 200 B to come");
+        await AdvanceUntilAsync("411 GB free");
+        await AdvanceUntilAsync("409 GB free");
         input.Push(Keys.Escape);
         await shown;
 

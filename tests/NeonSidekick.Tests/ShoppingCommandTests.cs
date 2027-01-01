@@ -437,7 +437,7 @@ public sealed class ShoppingCommandTests : IDisposable
     {
         // The bar drawn (later on 2026-10-11, the user's pick: the title row ran out of room): + and - keys alone, hidden and last.
         var buttons = ShoppingMenu.ButtonsFor(anyOpen: true);
-        Assert.Equal(["⊕ add", "⌖ place", "✎ rename", "✖  remove", "☑  all", "⊠ clear", "⇄ store"], buttons.Where(b => !b.Hidden).Select(b => b.Title));
+        Assert.Equal(["⊕ add", "⌖ place", "✎ rename", "✕ remove", "☑  all", "⊠ clear", "⇄ store"], buttons.Where(b => !b.Hidden).Select(b => b.Title));
         Assert.Equal(['i', 'p', 'r', null, 'a', 'c', 's', '+', '-'], buttons.Select(b => b.Key));   // 2026-11-29: r renames, Del alone removes
         Assert.Equal([false, false, false, false, false, false, false, true, true], buttons.Select(b => b.Hidden));
         Assert.Equal("☐  none", ShoppingMenu.ButtonsFor(anyOpen: false)[4].Title);

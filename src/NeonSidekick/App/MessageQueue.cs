@@ -21,6 +21,14 @@ public sealed record QueuedMessage(string Label, SubmittedLine Line)
     public long Id { get; init; }
 }
 
+/// <summary>What <see cref="MessageQueue.TryTake"/>'s caller says of one entry (2027-01-01): left and the next one asked about, taken, or the look ended with nothing taken.</summary>
+public enum QueueTake
+{
+    Skip,
+    Take,
+    Stop,
+}
+
 /// <summary>
 /// The messages sent while a reply runs, waiting to be sent one by one (2026-09-18, behind
 /// <c>Queue mode</c>, the switch <c>Queue messages</c> until 2026-10-09; under <c>manual</c> every typed message, each sent by the
@@ -143,6 +151,13 @@ public sealed class MessageQueue
     /// <summary><c>Removed queued message: "…"</c> — the pane's Enter. Pinned.</summary>
     public static string RemovedLogLine(string label) => "Removed queued message: " + LogText.Quoted(label);
 
+    /// <summary><c>Edited queued message: "…"</c> — the new label (2027-01-01). Pinned.</summary>
+    public static string EditedLogLine(string label) => "Edited queued message: " + LogText.Quoted(label);
+
+    /// <summary><c>Moved queued message to 2: "…"</c> — its new place (2027-01-01). Pinned.</summary>
+    public static string MovedLogLine(int position, string label) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Moved queued message to {position}: {LogText.Quoted(label)}");
+
     /// <summary><c>Queue dropped (2 messages)</c> — nothing logged for an empty one. Pinned.</summary>
     public static string DroppedLogLine(int dropped) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Queue dropped ({dropped} message{(dropped == 1 ? "" : "s")})");
@@ -174,30 +189,97 @@ public sealed class MessageQueue
     }
 
     /// <summary>
-    /// Takes the first entry queued after <paramref name="after"/> (an <see cref="QueuedMessage.Id"/>, or <see cref="Added"/> as it was then), leaving
-    /// the ones before it; false with none, or when <paramref name="stop"/> says that one is not to be taken (2026-12-26, the last-10 review's #2 and
-    /// #20: a bot chat under <c>Queue mode</c> manual takes only what was typed since it began).
+    /// Takes the first entry <paramref name="judge"/> says to take, asked front to back; the ones it skips stay, and a stop takes nothing (2026-12-26,
+    /// the last-10 review's #2 and #20: a bot chat under <c>Queue mode</c> manual takes only what was typed since it began). By place, never by
+    /// <see cref="QueuedMessage.Id"/> alone since 2027-01-01: a message moved in the <c>/queue</c> pane (<see cref="Move"/>) leaves the numbers out of order.
     /// </summary>
-    public bool TryTakeAfter(long after, Func<QueuedMessage, bool> stop, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out QueuedMessage message)
+    public bool TryTake(Func<QueuedMessage, QueueTake> judge, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out QueuedMessage message)
     {
-        ArgumentNullException.ThrowIfNull(stop);
+        ArgumentNullException.ThrowIfNull(judge);
+        message = null;
         int waiting;
         lock (_gate)
         {
-            int at = _entries.FindIndex(m => m.Id > after);
-            if (at < 0 || stop(_entries[at]))
+            for (int at = 0; at < _entries.Count && message is null; at++)
             {
-                message = null;
+                var verdict = judge(_entries[at]);
+                if (verdict == QueueTake.Stop)
+                {
+                    return false;
+                }
+
+                if (verdict == QueueTake.Take)
+                {
+                    message = _entries[at];
+                    _entries.RemoveAt(at);
+                    _version++;
+                }
+            }
+
+            if (message is null)
+            {
                 return false;
             }
 
-            message = _entries[at];
-            _entries.RemoveAt(at);
-            _version++;
             waiting = _entries.Count;
         }
 
         DiagnosticLog.Debug(Category, DequeuedLogLine(message.Label, waiting));
+        return true;
+    }
+
+    /// <summary>
+    /// Puts <paramref name="message"/> in the place of the entry of <paramref name="id"/>, which keeps its number (2027-01-01, the user's ask: a queued
+    /// message edited before it is sent); false when it is gone, sent meanwhile. Nothing is handed back (<see cref="GivenUp"/>): it still waits.
+    /// </summary>
+    public bool Replace(long id, QueuedMessage message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        lock (_gate)
+        {
+            int at = _entries.FindIndex(m => m.Id == id);
+            if (at < 0)
+            {
+                return false;
+            }
+
+            _entries[at] = message with { Id = id };
+            _version++;
+        }
+
+        DiagnosticLog.Debug(Category, EditedLogLine(message.Label));
+        return true;
+    }
+
+    /// <summary>
+    /// Moves the entry of <paramref name="id"/> by <paramref name="delta"/> places (2027-01-01, the user's ask), <see cref="int.MinValue"/> to the front
+    /// and <see cref="int.MaxValue"/> to the back, held at the ends (<see cref="YouTube.YouTubeLibrary.MovedTo"/>); false when it is gone.
+    /// </summary>
+    public bool Move(long id, int delta)
+    {
+        QueuedMessage moved;
+        int to;
+        lock (_gate)
+        {
+            int at = _entries.FindIndex(m => m.Id == id);
+            if (at < 0)
+            {
+                return false;
+            }
+
+            to = YouTube.YouTubeLibrary.MovedTo(at, delta, _entries.Count);
+            if (to == at)
+            {
+                return true;
+            }
+
+            moved = _entries[at];
+            _entries.RemoveAt(at);
+            _entries.Insert(to, moved);
+            _version++;
+        }
+
+        DiagnosticLog.Debug(Category, MovedLogLine(to + 1, moved.Label));
         return true;
     }
 

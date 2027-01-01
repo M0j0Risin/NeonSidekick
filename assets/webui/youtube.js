@@ -589,7 +589,7 @@ function iconButton(cls, glyph, label) {
 }
 
 function savedRow(v, sw, moving) {
-  const li = Neon.el('li', 'yt-row' + (v.watched ? ' yt-watched' : ''));
+  const li = Neon.el('li', 'yt-row' + (v.done ? ' yt-watched' : ''));
   li.dataset.id = v.id;
   const main = Neon.el('div', 'yt-row-main');
   const play = Neon.el('button', 'yt-play');
@@ -630,6 +630,13 @@ function savedRow(v, sw, moving) {
       b.addEventListener('click', () => change('/api/youtube/saved/move', { id: v.id, to }));
       moves.appendChild(b);
     }
+  }
+  // Watched or not, and back to the start (2027-01-01): in words, which a ✓ alone wouldn't say; there with a filter typed too, unlike the moves.
+  for (const [to, label] of [[v.watched ? 'unwatched' : 'watched', v.watched ? sw.notWatched : sw.watched], ['start', sw.rewind]]) {
+    const b = Neon.el('button', 'yt-mark', label);
+    b.type = 'button';
+    b.addEventListener('click', () => change('/api/youtube/saved/mark', { id: v.id, to }));
+    moves.appendChild(b);
   }
   const del = iconButton('yt-delete', '🗑️', sw.delete);
   Neon.armTwice(del, Neon.paintArmed(del, on => on ? sw.deleteArmed : sw.delete), () => change('/api/youtube/saved/remove', { id: v.id }));

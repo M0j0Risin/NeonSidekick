@@ -35,11 +35,11 @@ internal sealed class ProcessMenu
     public const string Keys = "Enter = open window · k = kill · b = background · f = filter · Esc = close";   // f since later on 2026-10-13 (r / e before); b since 2026-12-05
 
     /// <summary>
-    /// The title row's button: the highlighted process stopped, after a yes/no. Two spaces after the glyph (2026-10-05, the user's
-    /// ask: it read as "✖kill" — Windows Terminal draws ✖ from the colour emoji font two cells wide over the one space after it,
-    /// though it and <see cref="UI.TextCells"/> count one, as the yolo button's ⚠ was until 2026-11-23).
+    /// The title row's button: the highlighted process stopped, after a yes/no. ✕ since 2027-01-01 (the user's
+    /// ask, every list's): Windows Terminal draws the heavy U+2716 from its color emoji font, purple and two cells wide, so it stood out beside ⊕ and ✎
+    /// and needed a second space; ✕ is plain text in the theme's color, and one space is enough.
     /// </summary>
-    public const string KillButton = "✖  kill";
+    public const string KillButton = "✕ kill";
 
     /// <summary>The key that is the button.</summary>
     public const char KillKey = 'k';

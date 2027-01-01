@@ -11,8 +11,8 @@ namespace NeonSidekick.App;
 /// What the <c>/downloads</c> pane asks of the screen (2026-12-07): the partials on disk, the models drive, the embedded queue's order and acts, a
 /// resume, a delete. Funcs, so the tests hand it fakes. Since 2026-12-08 (the review): whether a delete goes to the bin (#72, null: it does), the
 /// acts the screen left for the idle line run after each act at the idle pane (#96, null: none), and 🧹's clear with the Paused rows nothing can
-/// resume (#22, null: the finished alone). <paramref name="Drive"/> is the models drive's size and free space, <paramref name="PendingBytes"/> what the
-/// running and queued downloads still write to it (2026-12-29, the drive row; null: none); both read the drive, so never on the input thread.
+/// resume (#22, null: the finished alone). <paramref name="Drive"/> is the models drive's size and free space (2026-12-29, the drive row); it
+/// reads the drive, so never on the input thread.
 /// </summary>
 internal sealed record DownloadsHost(
     Func<IReadOnlyList<PartialFile>> ScanPartials,
@@ -26,8 +26,7 @@ internal sealed record DownloadsHost(
     Func<PartialFile, string?> Delete,
     Func<bool>? DeletesToBin = null,
     Func<Task>? Settle = null,
-    Func<IReadOnlyList<PartialFile>, int>? Clear = null,
-    Func<long>? PendingBytes = null);
+    Func<IReadOnlyList<PartialFile>, int>? Clear = null);
 
 /// <summary>
 /// The <c>/downloads</c> pane (2026-12-07, the user's ask): every download of this run (<see cref="DownloadRegistry"/>) and the partials on disk,
@@ -204,8 +203,8 @@ internal sealed class DownloadsMenu
         int lit = bar ? DownloadText.BarFilled(entry.Fraction) : 0;
         int cells = bar ? DownloadText.BarCells : 0;
         return entry.Finished || line.Partial is { Orphan: true }
-            ? Theme.DimMarkup(head + LedMeter.Text(lit, 0, cells) + tail)
-            : Markup.Escape(head) + LedMeter.Markup(lit, 0, cells) + Markup.Escape(tail);
+            ? Theme.DimMarkup(head + LedMeter.Text(lit, cells) + tail)
+            : Markup.Escape(head) + LedMeter.Markup(lit, cells) + Markup.Escape(tail);
     }
 
     // ── Screen ─────────────────────────────────────────────────────────────
@@ -244,13 +243,13 @@ internal sealed class DownloadsMenu
                 }
 
                 int landings = disk.Landings;
-                var (partials, drive, pending, scanned) = disk.Latest;
+                var (partials, drive, scanned) = disk.Latest;
                 var lines = Lines(entries, partials, _host.QueuedRows());
                 int cursor = CursorOf(lines, key, last, lastRow);
                 var under = cursor >= 0 && cursor < lines.Count ? lines[cursor] : null;
                 var acts = ActsFor(under, under?.Entry is { } ue && _host.CanResume(ue, under.Partial), AnyToClear(entries, partials), partials.Any(p => p.Orphan));
                 bool moves = under?.Entry is { State: DownloadState.Queued } && lines.Count(l => l.Entry is { State: DownloadState.Queued }) > 1;
-                var page = PageOf(lines, acts, moves, scanned ? drive : null, scanned ? pending : 0, scanned ? partials : null, _pane.ListWidth(side: false));
+                var page = PageOf(lines, acts, moves, scanned ? drive : null, scanned ? partials : null, _pane.ListWidth(side: false));
                 if (!drawn)
                 {
                     drawn = true;
@@ -329,13 +328,13 @@ internal sealed class DownloadsMenu
     /// fullest listed row's details take, from <see cref="MinFooterRows"/> to the pane's most (2026-12-29, the user's pick; always five until then),
     /// over every row, so it keeps its size as the cursor moves.
     /// </summary>
-    internal static MenuPage PageOf(IReadOnlyList<Line> lines, IReadOnlyList<Act> acts, bool moves, Speech.ModelStore.DriveSpace? drive, long pending, IReadOnlyList<PartialFile>? partials, int width)
+    internal static MenuPage PageOf(IReadOnlyList<Line> lines, IReadOnlyList<Act> acts, bool moves, Speech.ModelStore.DriveSpace? drive, IReadOnlyList<PartialFile>? partials, int width)
     {
         string caption = MenuPane.NoPointer + DownloadText.CheckingDisk;
-        (int, int)? meter = null;
+        int? meter = null;
         if (partials is not null)
         {
-            (caption, meter) = DownloadText.DriveLine(drive, pending, width < DownloadText.DriveWideWidth - 1 ? DownloadText.DriveCells / 2 : DownloadText.DriveCells);
+            (caption, meter) = DownloadText.DriveLine(drive, width < DownloadText.DriveWideWidth - 1 ? DownloadText.DriveCells / 2 : DownloadText.DriveCells);
             caption = MenuPane.NoPointer + caption
                 + (partials.Count == 0 ? "" : "\n" + MenuPane.NoPointer + DownloadText.PartialsLine(partials.Count, DownloadPartials.Bytes(partials)));
         }
@@ -540,7 +539,6 @@ internal sealed class DownloadsMenu
         private bool _again;
         private IReadOnlyList<PartialFile> _partials = [];
         private Speech.ModelStore.DriveSpace? _drive;
-        private long _pending;
         private long _driveAsked = time.GetTimestamp();
         private bool _driveReading;
         private bool _scanned;
@@ -549,14 +547,14 @@ internal sealed class DownloadsMenu
         /// <summary>Told on the scanning thread after each scan lands.</summary>
         public event Action? Landed;
 
-        /// <summary>The last scan's partials, the drive and what is still to come on it as last read, and whether any scan has landed yet.</summary>
-        public (IReadOnlyList<PartialFile> Partials, Speech.ModelStore.DriveSpace? Drive, long Pending, bool Scanned) Latest
+        /// <summary>The last scan's partials, the drive as last read, and whether any scan has landed yet.</summary>
+        public (IReadOnlyList<PartialFile> Partials, Speech.ModelStore.DriveSpace? Drive, bool Scanned) Latest
         {
             get
             {
                 lock (_gate)
                 {
-                    return (_partials, _drive, _pending, _scanned);
+                    return (_partials, _drive, _scanned);
                 }
             }
         }
@@ -590,7 +588,7 @@ internal sealed class DownloadsMenu
         }
 
         /// <summary>
-        /// The drive and what is still to come, read again on a pool thread, at most once a <see cref="Tick"/> however often the page is drawn. Its
+        /// The drive read again on a pool thread, at most once a <see cref="Tick"/> however often the page is drawn. Its
         /// landing tells no one: the next draw takes it, or each landing would draw and each draw would read again.
         /// </summary>
         public void RequestDrive()
@@ -610,10 +608,10 @@ internal sealed class DownloadsMenu
             {
                 try
                 {
-                    var (drive, pending) = (host.Drive(), host.PendingBytes?.Invoke() ?? 0);
+                    var drive = host.Drive();
                     lock (_gate)
                     {
-                        (_drive, _pending) = (drive, pending);
+                        _drive = drive;
                     }
                 }
                 finally
@@ -637,14 +635,14 @@ internal sealed class DownloadsMenu
                     var partials = host.ScanPartials();
                     double scanMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                     start = Stopwatch.GetTimestamp();
-                    var (drive, pending) = (host.Drive(), host.PendingBytes?.Invoke() ?? 0);
+                    var drive = host.Drive();
                     double freeMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                     DiagnosticLog.Debug("Downloads", string.Create(CultureInfo.InvariantCulture,
                         $"The partials scan took {scanMs:0} ms ({partials.Count} found), the drive read {freeMs:0} ms."));
                     lock (_gate)
                     {
                         _partials = partials;
-                        (_drive, _pending) = (drive, pending);
+                        _drive = drive;
                         _scanned = true;
                         _landings++;
                         ended = !_again;

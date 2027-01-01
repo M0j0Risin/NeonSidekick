@@ -96,6 +96,28 @@ public sealed partial class WebUiHostTests
         Assert.Contains("\"tabOff\":true", await off.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
+    /// <summary>A mark (2027-01-01): watched, not watched, and back to the start; an unknown word, and a video gone.</summary>
+    [Fact]
+    public async Task ASavedMark_Answers200_422_And404()
+    {
+        YouTubeOn();
+        lock (_backend.ListsGate)
+        {
+            _backend.SavedList.Add(Fakes.FakeWebUiBackend.SavedVideo("jNQXAC9IVRw", "Me at the zoo"));
+        }
+
+        static string Mark(string id, string to) => JsonSerializer.Serialize(new WebSavedMark { Id = id, To = to }, WebUiJsonContext.Default.WebSavedMark);
+        foreach (var (id, to, status) in new[]
+        {
+            ("jNQXAC9IVRw", "watched", HttpStatusCode.OK), ("jNQXAC9IVRw", "unwatched", HttpStatusCode.OK), ("jNQXAC9IVRw", "start", HttpStatusCode.OK),
+            ("jNQXAC9IVRw", "seen", HttpStatusCode.UnprocessableEntity), ("xxxxxxxxxxx", "watched", HttpStatusCode.NotFound),
+        })
+        {
+            using var marked = await _client.SendAsync(Post(WebUiHost.YouTubeSavedMarkPath, Mark(id, to)));
+            Assert.Equal((to, status), (to, marked.StatusCode));
+        }
+    }
+
     [Fact]
     public async Task TheSavedPosts_Answer200_404_409_And422()
     {
@@ -199,7 +221,7 @@ public sealed partial class WebUiHostTests
     {
         YouTubeOn();
         _backend.TabsOn = new WebTabs(true, true, true);
-        foreach (string path in new[] { WebUiHost.YouTubeSavedPlayPath, WebUiHost.YouTubeSavedRemovePath, WebUiHost.YouTubeSavedClearPath, WebUiHost.YouTubeSavedMovePath, WebUiHost.YouTubeSavedSavePath, WebUiHost.YouTubeSavedSaveListPath })
+        foreach (string path in new[] { WebUiHost.YouTubeSavedPlayPath, WebUiHost.YouTubeSavedRemovePath, WebUiHost.YouTubeSavedClearPath, WebUiHost.YouTubeSavedMovePath, WebUiHost.YouTubeSavedMarkPath, WebUiHost.YouTubeSavedSavePath, WebUiHost.YouTubeSavedSaveListPath })
         {
             using var off = await _client.SendAsync(Post(path, "{}"));
             Assert.Equal(HttpStatusCode.NotFound, off.StatusCode);

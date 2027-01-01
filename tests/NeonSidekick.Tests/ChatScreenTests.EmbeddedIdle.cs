@@ -119,7 +119,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Equal("Embedded idle unload: 20 minutes · " + ToolbarItems.DoubleClickNote, ToolbarItems.IdleUnloadNote(20));
+        Assert.Equal("Embedded idle sleep: 20 minutes · " + ToolbarItems.DoubleClickNote, ToolbarItems.IdleUnloadNote(20));
         Assert.Contains(ToolbarItems.IdleUnloadNote(20), output);
     }
 
@@ -165,22 +165,19 @@ public partial class ChatScreenTests
         Assert.Equal(2, embedded.Starts.Count);
     }
 
-    /// <summary>A model unloaded for good is no server: a redraw still says so (2026-12-30).</summary>
+    /// <summary>A model put to sleep by the key is still the server: a redraw says nothing of one missing (2027-01-01; the key unloaded it for good until then).</summary>
     [WindowsFact]
-    public async Task KillSwitch_AfterAnIdleUnload_ThenClear_StillSaysNoServer()
+    public async Task KillSwitch_ThenClear_SaysNoMissingServer()
     {
-        OnTheEmbeddedE2bUnloadingAt20();
-        StepsWhenIdle(
-            _ => _time.Advance(IdleTwenty),
-            input => input.Push(Keys.CtrlAlt(ConsoleKey.Z), Keys.CtrlAlt(ConsoleKey.Z)),
-            Line("/clear"),
-            Line("/exit"));
+        var embedded = OnTheEmbeddedE2b();
+        StepsWhenIdle(input => input.Push(TwicePressed), Line("/clear"), Line("/exit"));
 
         string output = await RunAsync();
 
         Assert.Equal(1, Refreshes(output));
-        Assert.Contains(LlmSession.NoServerLine, output);
-        Assert.False(_session.ShownUnloaded);
+        Assert.DoesNotContain(LlmSession.NoServerLine, output);
+        Assert.True(_session.ShownUnloaded);
+        Assert.Single(embedded.Starts);
     }
 
     [Fact]
@@ -465,9 +462,9 @@ public partial class ChatScreenTests
     }
 
     [WindowsFact]
-    public async Task KillSwitch_DuringTheReload_StaysAKill()
+    public async Task KillSwitch_DuringTheReload_LeavesItAsleep()
     {
-        // 2026-11-16, the review's #2: the reload cancelled by the kill switch never puts the model back.
+        // The reload cancelled: the message comes back to the line, the model stays asleep, by the key now.
         var embedded = OnTheEmbeddedE2bUnloadingAt20();
         LoadOnThePane();
         StepsWhenIdle(
@@ -476,7 +473,7 @@ public partial class ChatScreenTests
             {
                 embedded.StartGate = async ct =>
                 {
-                    input.Push(Keys.CtrlAlt(ConsoleKey.Z), Keys.CtrlAlt(ConsoleKey.Z));
+                    input.Push(TwicePressed);
                     await Task.Delay(TimeSpan.FromSeconds(10), ct);
                 };
                 PushLine(input, "hello");
@@ -491,27 +488,7 @@ public partial class ChatScreenTests
         await RunAsync();
 
         Assert.Empty(_chat.Requests);
-        Assert.Null(_session.IdleUnloaded);
-        Assert.False(_session.ShownUnloaded);
-    }
-
-    [WindowsFact]
-    public async Task KillSwitch_AfterAnIdleUnload_ForgetsTheModel_AndTheNextMessageAsksForAServer()
-    {
-        var embedded = OnTheEmbeddedE2bUnloadingAt20();
-        StepsWhenIdle(
-            _ => _time.Advance(IdleTwenty),
-            input => input.Push(Keys.CtrlAlt(ConsoleKey.Z), Keys.CtrlAlt(ConsoleKey.Z)),
-            Line("hello"),
-            input => { input.Push(Keys.Ctrl(ConsoleKey.A), Keys.Backspace); PushLine(input, "/exit"); });
-
-        string output = await RunAsync();
-
-        Assert.Contains(UnloadedE2b, output);
-        Assert.Contains(KilledE2b, output);
-        Assert.Contains("✗ " + ChatScreen.NoAssistantError, output);
-        Assert.Single(embedded.Starts);
-        Assert.Null(_session.IdleUnloaded);
-        Assert.Empty(_chat.Requests);
+        Assert.True(_session.IdleUnloaded is { ByKey: true, Model.Id: "gemma-4-e2b" });
+        Assert.True(_session.ShownUnloaded);
     }
 }

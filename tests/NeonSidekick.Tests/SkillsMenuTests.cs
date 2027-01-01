@@ -147,6 +147,9 @@ public partial class SkillsMenuTests : IDisposable
     private SettingsMenu Settings(ScreenPane pane, KeySource keys, MenuPane menuPane) =>
         new(new ConsoleWithInput(pane, keys), _settings, _ => null, new InputLine(pane, keys), new TranscriptRenderer(pane), _speech, menuPane, _ => null);
 
+    /// <summary>A turn would offer the two skill tools (2027-01-01, the page's improve); off, as its own tests alone turn it on.</summary>
+    private bool _modelWrites;
+
     /// <summary>The menu over a pane with geometry: the list is a level of the pane, the notices its status line.</summary>
     private (SkillsMenu Menu, ScreenPane Pane) PaneMenu()
     {
@@ -166,7 +169,8 @@ public partial class SkillsMenuTests : IDisposable
             catalog: _projectSource is null ? null : _catalog, trust: _projectTrust, view: !_withView ? null : (label, tabs, _) => { _viewed.Add(label); _viewedContent.Add(tabs[^1].Content()); _viewedTabs.Add(tabs); _onView?.Invoke(label); return Task.CompletedTask; },
             bin: _bin is null ? null : () => _bin, session: _session,
             commandRoots: _commandRoots is null ? null : () => _commandRoots, commandsChanged: () => _commandsChanged++,
-            draftReady: _draftReady, draft: _draft);   // new skill… (2026-11-30, Item #27)
+            draftReady: _draftReady, draft: _draft,   // new skill… (2026-11-30, Item #27)
+            modelWrites: () => _modelWrites);
         pane.Show();
         return (menu, pane, settings);
     }

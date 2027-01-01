@@ -54,21 +54,64 @@ public class MessageQueueTests
     }
 
     [Fact]
-    public void TryTakeAfter_LeavesTheOnesBefore_AndStopsWhenTold()
+    public void TryTake_LeavesTheOnesSkipped_AndStopsWhenTold()
     {
         // The same review (#2, #20): what a bot chat takes under Queue mode manual.
         var queue = new MessageQueue();
         queue.Enqueue(Line("before"));
         long mark = queue.Added;
-        Assert.False(queue.TryTakeAfter(mark, _ => false, out _));
+        QueueTake Judge(QueuedMessage m) => m.Id <= mark ? QueueTake.Skip : m.Label == "stop here" ? QueueTake.Stop : QueueTake.Take;
+        Assert.False(queue.TryTake(Judge, out _));
         queue.Enqueue(Line("since"));
         queue.Enqueue(Line("stop here"));
         queue.Enqueue(Line("behind"));
 
-        Assert.True(queue.TryTakeAfter(mark, m => m.Label == "stop here", out var taken));
+        Assert.True(queue.TryTake(Judge, out var taken));
         Assert.Equal("since", taken.Label);
-        Assert.False(queue.TryTakeAfter(mark, m => m.Label == "stop here", out _));
+        Assert.False(queue.TryTake(Judge, out _));
         Assert.Equal(new[] { "before", "stop here", "behind" }, Labels(queue));
+    }
+
+    [Fact]
+    public void Replace_KeepsThePlaceAndTheNumber_AndHandsNothingBack()
+    {
+        // 2027-01-01, the user's ask: a queued message edited before it is sent.
+        var queue = new MessageQueue { GivenUp = (_, _) => Assert.Fail("handed back") };
+        queue.Enqueue(Line("one"));
+        queue.Enqueue(Line("two"));
+        long id = queue.Snapshot()[0].Id;
+        long version = queue.Version;
+
+        Assert.True(queue.Replace(id, Line("uno")));
+
+        Assert.Equal(["uno", "two"], Labels(queue));
+        Assert.Equal(id, queue.Snapshot()[0].Id);
+        Assert.Equal(2, queue.Added);   // no new message: a loop that counts them runs on
+        Assert.NotEqual(version, queue.Version);
+        Assert.True(queue.TryDequeue(out _));
+        Assert.False(queue.Replace(id, Line("gone")));
+        Assert.Equal(["two"], Labels(queue));
+        Assert.Equal("Edited queued message: \"uno\"", MessageQueue.EditedLogLine("uno"));
+        Assert.Equal("Moved queued message to 2: \"uno\"", MessageQueue.MovedLogLine(2, "uno"));
+    }
+
+    [Theory]
+    [InlineData(0, 1, "two one three")]
+    [InlineData(2, -1, "one three two")]
+    [InlineData(2, int.MinValue, "three one two")]
+    [InlineData(0, int.MaxValue, "two three one")]
+    [InlineData(0, -1, "one two three")]
+    public void Move_PutsTheMessageInItsNewPlace_HeldAtTheEnds(int at, int delta, string order)
+    {
+        var queue = new MessageQueue();
+        queue.Enqueue(Line("one"));
+        queue.Enqueue(Line("two"));
+        queue.Enqueue(Line("three"));
+
+        Assert.True(queue.Move(queue.Snapshot()[at].Id, delta));
+
+        Assert.Equal(order, string.Join(' ', Labels(queue)));
+        Assert.False(queue.Move(99, 1));
     }
 
     [Fact]

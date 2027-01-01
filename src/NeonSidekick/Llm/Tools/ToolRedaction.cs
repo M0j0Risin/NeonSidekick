@@ -707,6 +707,12 @@ public static partial class ToolRedaction
                 continue;
             }
 
+            if (ClosesAText(text, from - quote.Length, quote, from))
+            {
+                at = from;   // a prompt's own end (2027-01-01)
+                continue;
+            }
+
             at = quote[^1] == '"' ? OwnEnd(text, from, TextEnd(text, from, quote.Length - 1), quote.Length - 1) : EscapedSingleEnd(text, from, quote.Length - 1);
             shown ??= new StringBuilder(text.Length);
             shown.Append(text, copied, from - copied).Append(Placeholder).Append(quote);
@@ -714,6 +720,106 @@ public static partial class ToolRedaction
         }
 
         return shown is null ? text : shown.Append(text, copied, text.Length - copied).ToString();
+    }
+
+    // NotAClosingQuote for a quote a string escapes (2027-01-01): input(\"Password: \"). Marks are compared by their backslashes: one with as many is of
+    // this text's depth, one with more stands inside it, and a " with fewer is the string around it, where the look back ends. So does a written line break.
+    private static bool ClosesAText(string text, int at, string quote, int behind)
+    {
+        int run = quote.Length - 1;
+        if (!EndsAText(text, behind, run))
+        {
+            return false;
+        }
+
+        for (int i = at - 1, least = Math.Max(0, at - 300); i >= least && text[i] is not ('\n' or '\r'); i--)
+        {
+            if (text[i] is not ('"' or '\'' or 'n' or 'r'))
+            {
+                continue;
+            }
+
+            int slashes = SlashesBefore(text, i);
+            if (text[i] is 'n' or 'r')
+            {
+                if (slashes > 0 && slashes <= run)
+                {
+                    return false;
+                }
+            }
+            else if (slashes == run && text[i] == quote[^1])
+            {
+                return OpensAText(text, i - run, run);
+            }
+            else if (slashes < run && (text[i] == '"' || text[i] == quote[^1]))
+            {
+                return false;
+            }
+
+            i -= slashes;
+        }
+
+        return false;
+    }
+
+    private static bool EndsAText(string text, int at, int run)
+    {
+        int mark = at;
+        while (mark < text.Length && text[mark] == '\\')
+        {
+            mark++;
+        }
+
+        if (mark == text.Length)
+        {
+            return mark == at;
+        }
+
+        if (mark == at && (char.IsWhiteSpace(text[at]) || text[at] is ',' or ';' or ')' or '}' or ']' or ':' or '+'))
+        {
+            return true;
+        }
+
+        if (text[mark] != '"' || mark - at >= run)
+        {
+            return mark > at && text[mark] is 'n' or 'r' or 't';
+        }
+
+        int next = mark + 1;
+        while (next < text.Length && char.IsWhiteSpace(text[next]))
+        {
+            next++;
+        }
+
+        return next == text.Length || text[next] is ',' or '}' or ']' or ':' or ')';
+    }
+
+    private static bool OpensAText(string text, int at, int run)
+    {
+        for (int prefix = 0; prefix < 2 && at > 0 && text[at - 1] is 'f' or 'F' or 'r' or 'R' or 'b' or 'B' or 'u' or 'U'; prefix++)
+        {
+            if (text[at - 1] is 'r' && SlashesBefore(text, at - 1) > 0)
+            {
+                break;   // a written \r, not a prefix
+            }
+
+            at--;
+        }
+
+        return at == 0 || char.IsWhiteSpace(text[at - 1]) || text[at - 1] is '(' or '[' or '{' or '=' or ',' or ':' or '+' or '>'
+            || (text[at - 1] == '"' && SlashesBefore(text, at - 1) < run)   // as many is an empty text's own
+            || (text[at - 1] is 'n' or 'r' or 't' && SlashesBefore(text, at - 1) > 0);
+    }
+
+    private static int SlashesBefore(string text, int at)
+    {
+        int from = at;
+        while (from > 0 && text[from - 1] == '\\')
+        {
+            from--;
+        }
+
+        return at - from;
     }
 
     // A quote deeper inside is the value's own last backslash and its end, when the one found as the end opens another value, behind an =, a : or a flag
@@ -1848,9 +1954,18 @@ public static partial class ToolRedaction
     private const string KeySep = "(?:" + QuotedMark + @"?[ \t]*(?::[ \t]*(?:str(?:ing)?[ \t]*|(?:&(?:'\w{1,32}[ \t]+)?(?:mut[ \t]+)?)?[A-Za-z_][\w.<>\[\]?|]{0,64}[ \t]+)|\{[^{}\r\n]{0,80}\}[ \t]*)=[ \t]*" + TextNext + "|" + QuotedMark + @"\s*(?::(?!:)|=>)\s*|" + QuotedMark + @"?\][ \t]*=[ \t]*" + TextNext + @"|[ \t]*\[\d{0,5}\][ \t]*=[ \t]*" + TextNext + @"|(?<=(?<![\w:]):\w{1,64})[ \t]*=>[ \t]*" + TextNext
         + @"|`[ \t]*[:=][ \t]*(?:(?=[""'`])|" + NoPlainWord + ")|" + QuotedMark + @"?[ \t]*(?::=|=(?!=[\s=]|~[\s/""']|>)|:(?![:=]))[ \t]*(?:(?<=[ \t]=[ \t]{0,8})(?:\r?\n|(?:\\r)?\\n)[+\-]?[ \t]{1,64}(?=" + Prefix + @"\\*[""'])(?!\\*[""']{2}))?)(?:\[[ \t]*(?=\\*[""']))?";
 
+    // A quote behind a name may be the one that closes a prompt (2027-01-01, found in Python's getpass.py: def f(prompt='Password: ', stream=None) lost
+    // everything up to the next quote, 40 lines of it). It closes a text when the same quote stands earlier on its line, none between, where a text
+    // opens, and what follows a text stands behind it. A command kept in JSON opens one at its string's own quote or a written line break, and ends one
+    // there; a " with text behind it is no such end: 'password: '\"x\" hides x. The look back is the slow part, so the quote itself is asked for first.
+    private const string TextOpens = @"]|\\[nrt])[FRBU]{0,2}";
+    private const string TextCloses = @"(?=[\s,;)}\]:+]|\\[nrt]|""\s*(?:[,}\]:)]|\z)|\z)";
+    private const string NotAClosingQuote = @"(?:(?![""'`])|(?!(?<=(?:\A|[\s(\[{=,:+>""" + TextOpens + @"'[^'\r\n]{0,300})'" + TextCloses + @")(?!(?<=(?:\A|[\s(\[{=,:+>" + TextOpens + @"""[^""\r\n]{0,300})""" + TextCloses
+        + @")(?!(?<=(?:\A|[\s(\[{=,:+>""" + TextOpens + @"`[^`\r\n]{0,300})`" + TextCloses + "))";
+
     // What is hidden already keeps its quotes, and its list's brackets (2026-12-24: Data's fields go first; EscapedQuotes since 2026-12-30). A bracket that
     // ends its line opens an object, and so does one before a name; an empty text hides nothing; bold marks are BoldName's.
-    private const string NotAgain = @"(?!(?:\r?\n|(?:\\r)?\\n)[+\-]?[ \t]*<redacted>)(?![\[\s]*" + AnyQuote + "<redacted>" + AnyQuote + @")(?!\[[\[\s]*<redacted>|(?<==>?[ \t]{0,8})""[,}\]]\s*(?:[""{\[}\],]|\z))(?!(?:[\[{(]|\*{2}[ \t][^\r\n]*)[ \t]*(?:[\r\n]|\z)|[|>][+\-\d]{0,3}[ \t]*\r?\n[+\-]?[ \t]+<redacted>|\{\s*\\*[""']?[\w\-]{1,64}\\*[""']?\s*:|\\*(?:""\\*""|'\\*')(?:[\s;,)\]}]|\z))";
+    private const string NotAgain = NotAClosingQuote + @"(?!(?:\r?\n|(?:\\r)?\\n)[+\-]?[ \t]*<redacted>)(?![\[\s]*" + AnyQuote + "<redacted>" + AnyQuote + @")(?!\[[\[\s]*<redacted>|(?<==>?[ \t]{0,8})""[,}\]]\s*(?:[""{\[}\],]|\z))(?!(?:[\[{(]|\*{2}[ \t][^\r\n]*)[ \t]*(?:[\r\n]|\z)|[|>][+\-\d]{0,3}[ \t]*\r?\n[+\-]?[ \t]+<redacted>|\{\s*\\*[""']?[\w\-]{1,64}\\*[""']?\s*:|\\*(?:""\\*""|'\\*')(?:[\s;,)\]}]|\z))";
 
     // A key, perhaps in quotes (JSON's "password": "x"), then = or :, then its value (C5: the quote after the key missed the rule).
     [GeneratedRegex("(?<head>" + NameStart + SecretKey + KeySep + ")" + NotAgain + NoCode + NamedValue, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

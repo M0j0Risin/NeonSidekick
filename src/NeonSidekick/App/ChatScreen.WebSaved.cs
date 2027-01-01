@@ -15,17 +15,20 @@ namespace NeonSidekick.App;
 
 internal sealed partial class ChatScreen
 {
-    /// <summary>Whether a lookup of the saved videos' missing titles runs now (1) or not (0): one at a time, started by a read.</summary>
+    /// <summary>Whether a lookup of the saved videos' missing titles and lengths runs now (1) or not (0): one at a time, started by a read.</summary>
     private int _webSavedLooking;
 
-    /// <summary>How long a lookup of missing titles may run.</summary>
+    /// <summary>Whether that lookup is on the titles (1), which the page says and reads faster for; the lengths come with its ordinary read (2027-01-01).</summary>
+    private int _webSavedTitles;
+
+    /// <summary>How long a lookup of missing titles and lengths may run; what it leaves, a later read starts again.</summary>
     private static readonly TimeSpan WebSavedLookupCap = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// The saved list as the tab shows it: the videos in the user's order, each with the PC pane's footer as two lines in the PC's time zone; the
     /// video the player has open (and whether it is saved) for the ☆, and its playlist only when that can be saved (2026-11-08, the review:
-    /// <see cref="YouTubeLibrary.CanSavePlaylist"/>, so the page never offers a save that is refused); a missing title's lookup started on the
-    /// pool when none runs. A saved playlist's thumbnail is the video it was left on, else the list's own.
+    /// <see cref="YouTubeLibrary.CanSavePlaylist"/>, so the page never offers a save that is refused); a missing title's or length's (2027-01-01: the
+    /// PC's pane may never be opened) lookup started on the pool when none runs. A saved playlist's thumbnail is the video it was left on, else the list's own.
     /// </summary>
     private WebSavedVideos WebSavedNow()
     {
@@ -35,7 +38,7 @@ internal sealed partial class ChatScreen
         var items = videos.Select(v =>
         {
             var footer = YouTubeText.SavedFooter(v, zone);
-            return new WebSavedVideo(v.Id, v.Title, v.Author, YouTubeText.Place(v), v.Watched, footer.Text, footer.Last ?? "", v.Playlist, v.Playlist ? v.EntryVideo ?? v.Thumbnail : null);
+            return new WebSavedVideo(v.Id, v.Title, v.Author, YouTubeText.Place(v), v.Watched, footer.Text, footer.Last ?? "", v.Playlist, v.Playlist ? v.EntryVideo ?? v.Thumbnail : null, YouTubeText.Done(v));
         }).ToList();
 
         // The ☆s' states from the list read above, not two more reads of the file (2026-11-08, the review).
@@ -44,10 +47,12 @@ internal sealed partial class ChatScreen
                 open.PlaylistId is { } list && YouTubeLibrary.CanSavePlaylist(list) ? list : null,
                 open.PlaylistId is { } saved && videos.Any(v => v.Id == saved))
             : null;
-        bool looking = Volatile.Read(ref _webSavedLooking) == 1;
-        if (!looking && YouTubeTitles.AnyMissing(library) && Interlocked.CompareExchange(ref _webSavedLooking, 1, 0) == 0)
+        bool looking = Volatile.Read(ref _webSavedTitles) == 1;
+        bool untitled = YouTubeTitles.AnyMissing(library);
+        if ((untitled || videos.Any(library.LengthDue)) && Interlocked.CompareExchange(ref _webSavedLooking, 1, 0) == 0)
         {
-            looking = true;
+            looking = untitled;
+            Volatile.Write(ref _webSavedTitles, untitled ? 1 : 0);
             var lookup = YouTubeTitles.Lookup(_youTubeSearch, _effective);
             var playlistLookup = YouTubeTitles.PlaylistLookup(_youTubeSearch, _effective);
             _ = Task.Run(async () =>
@@ -56,6 +61,9 @@ internal sealed partial class ChatScreen
                 try
                 {
                     await YouTubeTitles.FillMissingAsync(library, lookup, playlistLookup, cap.Token).ConfigureAwait(false);
+                    Volatile.Write(ref _webSavedTitles, 0);
+                    var due = library.List().Where(library.LengthDue).Select(v => v.Id).ToList();
+                    await YouTubeTitles.FillLengthsAsync(library, _youTubeSearch, due, YouTubeDataApi.Key(_effective()), cap.Token).ConfigureAwait(false);
                 }
                 catch (Exception e) when (e is OperationCanceledException or HttpRequestException or IOException or InvalidOperationException)
                 {
@@ -63,6 +71,7 @@ internal sealed partial class ChatScreen
                 }
                 finally
                 {
+                    Volatile.Write(ref _webSavedTitles, 0);
                     Volatile.Write(ref _webSavedLooking, 0);
                 }
             });
@@ -169,6 +178,20 @@ internal sealed partial class ChatScreen
         _webUi.FlashPc(WebUiText.SavedMoveFlash);
         DiagnosticLog.Info(WebUiCategory, WebUiText.SavedLogLine("moved", remote));
         return WebReply.Ok;
+    }
+
+    /// <summary>A saved video marked watched or not watched, or sent back to its start (2027-01-01): the pane's <c>w</c> and <c>r</c>, by the same rule and words.</summary>
+    private WebReply WebMarkSaved(WebSavedMark request, IPAddress? remote)
+    {
+        if (request.Id is not { Length: > 0 } id || YouTubeMarks.Parse(request.To) is not { } mark)
+        {
+            return new WebReply(WebOutcome.Refused, WebUiText.SavedMarkUnknown);
+        }
+
+        var library = YouTubeLibraryNow();
+        return library.Find(id) is { } saved
+            ? SavedChange(YouTubeMarks.Apply(library, _videoPlayer?.Snapshot, saved, mark), WebUiText.SavedMarkFlash, "marked", remote, saved.Playlist)
+            : new WebReply(WebOutcome.NotFound, WebUiText.SavedVideoGone);
     }
 
     /// <summary>The video playing saved (the ☆): youtube_save's <c>current</c>.</summary>

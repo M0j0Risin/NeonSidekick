@@ -938,16 +938,20 @@ internal sealed class MacPictureWindow : AppKitWindow
         UpdateTitle();
     }
 
+    // Every start and stop of the show, so the arrows are hidden and brought back here too (2027-01-01, as the Windows window has it).
     private void RestartSlides()
     {
         if (_state.SlideShow)
         {
             _slides.Start(TimeSpan.FromSeconds(_state.SlideSeconds));
+            _hot = ViewerAction.None;
         }
         else
         {
             _slides.Stop();
         }
+
+        UpdateArrows();
     }
 
     // Del: the first arms the shown picture (the title says so, a timer disarms it), a second on the same picture in time deletes
@@ -1295,8 +1299,8 @@ internal sealed class MacPictureWindow : AppKitWindow
         nint transaction = Class("CATransaction");
         SendVoid(transaction, Sel("begin"));
         SendVoidDouble(transaction, Sel("setAnimationDuration:"), 0.1);
-        SendVoidFloat(_newer, Sel("setOpacity:"), fits && _hover && _state.CanNewer ? ViewerNav.Alpha(255, _hot == ViewerAction.Newer) / 255f : 0);
-        SendVoidFloat(_older, Sel("setOpacity:"), fits && _hover && _state.CanOlder ? ViewerNav.Alpha(255, _hot == ViewerAction.Older) / 255f : 0);
+        SendVoidFloat(_newer, Sel("setOpacity:"), fits && _hover && _state.ShowsNewer ? ViewerNav.Alpha(255, _hot == ViewerAction.Newer) / 255f : 0);
+        SendVoidFloat(_older, Sel("setOpacity:"), fits && _hover && _state.ShowsOlder ? ViewerNav.Alpha(255, _hot == ViewerAction.Older) / 255f : 0);
         SendVoid(transaction, Sel("commit"));
     }
 
@@ -1319,7 +1323,7 @@ internal sealed class MacPictureWindow : AppKitWindow
     private ViewerAction NavAt((double X, double Y) point)
     {
         var (width, height) = ClientSize;
-        return ViewerNav.At((int)point.X, (int)point.Y, ViewerNav.Layout((int)width, (int)height, 96), _state.CanNewer, _state.CanOlder);
+        return ViewerNav.At((int)point.X, (int)point.Y, ViewerNav.Layout((int)width, (int)height, 96), _state.ShowsNewer, _state.ShowsOlder);
     }
 
     private void UpdateText()

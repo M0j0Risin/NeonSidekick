@@ -146,6 +146,56 @@ public partial class SkillsMenuTests
         pane.Dispose();
     }
 
+    /// <summary>
+    /// <c>improve</c> (2027-01-01, the user's ask): on a skill the model may rewrite, just above edit; not on a locked, disabled, external or repo's one,
+    /// nor while no turn would offer the tools.
+    /// </summary>
+    [Theory]
+    [InlineData("profile", true)]
+    [InlineData("global", true)]
+    [InlineData("no tools", false)]
+    [InlineData("locked", false)]
+    [InlineData("disabled", false)]
+    [InlineData("external", false)]
+    [InlineData("project", false)]
+    public async Task Improve_ShowsOnASkillTheModelMayRewrite(string which, bool shown)
+    {
+        _modelWrites = which != "no tools";
+        if (which == "project")
+        {
+            string repo = UseRepo();
+            PutProject(repo, "haiku", "Writes haiku.");
+            TrustRepo(repo);
+        }
+        else
+        {
+            var scope = which switch { "global" => SkillScope.Global, "external" => SkillScope.External, _ => SkillScope.Profile };
+            Put(scope, "haiku", "Writes haiku.");
+            if (which == "locked")
+            {
+                SkillLock.Set(SkillFolder(scope, "haiku"), true, DateTimeOffset.UnixEpoch);
+            }
+            else if (which == "disabled")
+            {
+                SkillDisable.Set(SkillFolder(scope, "haiku"), true, DateTimeOffset.UnixEpoch);
+            }
+        }
+
+        var (menu, pane) = PaneMenu();
+        if (which == "project")
+        {
+            Push(Keys.Right, Keys.Right, Keys.Right, Keys.Down);   // its tab, under untrust
+        }
+
+        Push(Keys.Enter, Keys.Escape, Keys.Escape);
+
+        Assert.Null(await menu.ShowAsync(CancellationToken.None));
+
+        Assert.Contains("read its SKILL.md and its files", Output);   // its page opened
+        Assert.Equal(shown, Output.Contains("improve  " + SkillText.ImproveNote + "\n  edit     ", StringComparison.Ordinal));
+        pane.Dispose();
+    }
+
     [Fact]
     public async Task View_ARepoSkillsPage_ViewFirst_AndNoFileReachedThroughALink()
     {

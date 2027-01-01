@@ -28,15 +28,18 @@ namespace NeonSidekick.App;
 /// <para>The two mode buttons (2026-10-13, the user's ask, with the toolbar's ⏳): <see cref="ModeButton"/> steps <c>Queue mode</c> and
 /// <see cref="CancelButton"/> <c>Queue cancel mode</c> to the next word (wrapping), saved with the rows' own notice on the status line,
 /// and the list shows again; on the empty queue too, whose pane is a one-row list carrying them (Memory's empty page).</para>
+/// <para>Since 2027-01-01 (the user's asks) <c>e</c>, or ✎ edit, puts the highlighted message on the input row and saves it in its place
+/// (<see cref="Edited"/>), and Shift+↑/↓ move it (<see cref="MenuPage.Moves"/>): the order of the rows is the order they are sent in. No Alt keys: the
+/// user wants this pane simple. A reply's end waits for the pane, so nothing goes out half edited.</para>
 /// </summary>
 internal sealed class QueueMenu
 {
     // The label and the key hints: the pane shows the label as its title and the keys in its hint row. Pinned.
     public const string Title = ChatScreen.QueueToolGlyph + " Queue";
-    public const string Keys = "Enter = remove · m = mode · c = cancel mode · x = clear all · Esc = close";   // close since 2026-10-07: the pane's top level; m 2026-10-13; c and x 2026-11-23, the user's ask
+    public const string Keys = "Enter = remove · Shift+↑/↓ = move · e = edit · m = mode · c = cancel mode · x = clear all · Esc = close";   // close since 2026-10-07: the pane's top level; m 2026-10-13; c and x 2026-11-23, the move and e 2027-01-01, the user's asks
 
     /// <summary>The key hints with the <see cref="SendButton"/> on the title row (2026-10-05). Pinned.</summary>
-    public const string KeysWithSend = "Enter = remove · s = send · m = mode · c = cancel mode · x = clear all · Esc = close";   // c and x 2026-11-23, the user's ask
+    public const string KeysWithSend = "Enter = remove · Shift+↑/↓ = move · e = edit · s = send · m = mode · c = cancel mode · x = clear all · Esc = close";   // c and x 2026-11-23, the move and e 2027-01-01, the user's asks
 
     /// <summary>The key hints over the empty queue (2026-10-13): the mode buttons alone. Pinned.</summary>
     public const string EmptyKeys = "m = mode · c = cancel mode · Esc = close";   // c 2026-11-23, the user's ask
@@ -75,6 +78,21 @@ internal sealed class QueueMenu
     /// <summary>The key that is the send button.</summary>
     public const char SendKey = 's';
 
+    /// <summary>The key of the edit button (2027-01-01, the user's ask; <see cref="Prompts.SavedPromptText.EditButton"/>, as <c>/prompts</c> has it).</summary>
+    public const char EditKey = 'e';
+
+    /// <summary>The hint while a message is edited (2027-01-01): Ctrl+Enter alone, which a Mac's terminal sends too. Pinned.</summary>
+    public const string EditKeys = "Enter = save · Ctrl+Enter = new line · Esc = back";
+
+    /// <summary>A picture or PDF pasted or dropped while a phone message is edited (2027-01-01). Pinned.</summary>
+    public const string NoAttachments = "Nothing can be attached to a message from the phone here: what it came with stays.";
+
+    /// <summary>The edit where there is no input row to type on (2027-01-01). Pinned.</summary>
+    public const string NeedsInput = "Editing a message needs the input row.";
+
+    /// <summary>An edit saved after its message left the queue (2027-01-01): the page's <i>Send now</i>, or a <c>/botchat</c>, took it meanwhile. Pinned.</summary>
+    public const string AlreadySent = "That message had already left the queue. Your edit is in the input history (↑).";
+
     /// <summary>The key of the Queue mode button (2026-10-13).</summary>
     public const char ModeKey = 'm';
 
@@ -104,12 +122,13 @@ internal sealed class QueueMenu
     }
 
     /// <summary>
-    /// The title row's buttons: send while it is offered, the two mode buttons while <paramref name="modes"/> names them (2026-10-13),
-    /// then clear all unless the queue is <paramref name="empty"/>.
+    /// The title row's buttons: send while it is offered, edit (2027-01-01), the two mode buttons while <paramref name="modes"/> names them (2026-10-13),
+    /// then clear all; over the <paramref name="empty"/> queue neither edit nor clear all. Without <paramref name="edit"/>, clear all alone (a sent line waiting over the empty queue).
     /// </summary>
-    public static IReadOnlyList<MenuButton> Buttons(bool send, (Queueing Mode, QueueCancel Cancel)? modes, bool empty = false) =>
+    public static IReadOnlyList<MenuButton> Buttons(bool send, (Queueing Mode, QueueCancel Cancel)? modes, bool empty = false, bool edit = true) =>
     [
         .. send ? new[] { new MenuButton(SendButton, SendKey) } : [],
+        .. empty || !edit ? [] : new[] { new MenuButton(Prompts.SavedPromptText.EditButton, EditKey) },
         .. modes is { } m ? new[] { new MenuButton(ModeButton(m.Mode), ModeKey), new MenuButton(CancelButton(m.Cancel), CancelKey) } : [],
         .. empty ? [] : new[] { new MenuButton(ClearAllButton, QueueClearAllKey) },
     ];
@@ -124,6 +143,8 @@ internal sealed class QueueMenu
     private readonly Func<int>? _dropSent;
     private readonly Func<int>? _sentWaiting;
     private readonly Func<SubmittedLine, string?>? _refusal;
+    private readonly InputLine? _input;
+    private readonly Func<SubmittedLine, bool>? _isCommand;
 
     /// <param name="transcript">Where the lines outside the pane go: the screen's deferring sink, since the list may open while a reply runs.</param>
     /// <param name="pane">The menu host in the bottom pane.</param>
@@ -144,7 +165,9 @@ internal sealed class QueueMenu
     /// <see cref="SendButton"/> takes it off the queue, so a refused message stays queued and the reason closes the pane as an error; until then
     /// it left the queue and the send dropped it. Null, never refused.
     /// </param>
-    public QueueMenu(MessageQueue queue, INoticeSink transcript, MenuPane pane, Func<Queueing>? queueMode = null, Func<Queueing, bool>? setQueueMode = null, Func<QueueCancel>? cancelMode = null, Func<QueueCancel, bool>? setCancelMode = null, Func<int>? dropSent = null, Func<int>? sentWaiting = null, Func<SubmittedLine, string?>? refusal = null)
+    /// <param name="input">The input row a message is edited on (2027-01-01); null, the edit says it needs one.</param>
+    /// <param name="isCommand">Whether a line's words read as a command (2027-01-01), for <see cref="Edited"/>; null, none do.</param>
+    public QueueMenu(MessageQueue queue, INoticeSink transcript, MenuPane pane, Func<Queueing>? queueMode = null, Func<Queueing, bool>? setQueueMode = null, Func<QueueCancel>? cancelMode = null, Func<QueueCancel, bool>? setCancelMode = null, Func<int>? dropSent = null, Func<int>? sentWaiting = null, Func<SubmittedLine, string?>? refusal = null, InputLine? input = null, Func<SubmittedLine, bool>? isCommand = null)
     {
         _queue = queue ?? throw new ArgumentNullException(nameof(queue));
         _transcript = transcript ?? throw new ArgumentNullException(nameof(transcript));
@@ -156,6 +179,8 @@ internal sealed class QueueMenu
         _dropSent = dropSent;
         _sentWaiting = sentWaiting;
         _refusal = refusal;
+        _input = input;
+        _isCommand = isCommand;
     }
 
     /// <summary>The two modes in force while the buttons are wired, else null (2026-10-13).</summary>
@@ -200,6 +225,20 @@ internal sealed class QueueMenu
         string place = (index + 1).ToString(CultureInfo.InvariantCulture) + " of " + count.ToString(CultureInfo.InvariantCulture);
         int pictures = entry.Line.Images.Count;
         return new MenuFooter(entry.Label, pictures == 0 ? place : place + " · " + pictures.ToString(CultureInfo.InvariantCulture) + (pictures == 1 ? " picture" : " pictures"));
+    }
+
+    /// <summary>
+    /// <paramref name="was"/> with what was typed over it (2027-01-01, the user's ask). A phone message keeps its page and its attachments
+    /// (<see cref="SubmittedLine.WithTyped"/>), its words as text, since its draft never went through the PC's pastes. A message stays one: edited to
+    /// read as a command it is sent as text. A command that waits stays a command, and runs as edited.
+    /// </summary>
+    public static SubmittedLine Edited(SubmittedLine was, SubmittedLine typed, Func<SubmittedLine, bool>? isCommand)
+    {
+        ArgumentNullException.ThrowIfNull(was);
+        ArgumentNullException.ThrowIfNull(typed);
+        var line = was.FromWeb ? was.WithTyped(typed.Text) : was with { Draft = typed.Draft, Text = typed.Text, Images = typed.Images, Label = typed.Label };
+        bool message = was.AsText || isCommand?.Invoke(was) != true;
+        return message && isCommand?.Invoke(line) == true ? line with { AsText = true } : line;
     }
 
     /// <summary>One menu row as markup: the position (1-based) dimmed, two spaces, the text escaped; the pane cuts it at the edge.</summary>
@@ -250,7 +289,7 @@ internal sealed class QueueMenu
                 {
                     Buttons = buttons,
                     Footer = (_, row) => row < shownEntries.Count ? Footer(shownEntries[row], row, shownEntries.Count) : null,   // the whole message (2026-10-07)
-                    Removes = true,   // Delete: Enter's removal below (2026-10-16, the user's ask), its pick carrying no button
+                    Moves = true,   // the order they are sent in (2027-01-01, the user's ask); Delete is Enter's removal below (2026-10-16), its pick carrying no button
                 };
                 var picked = await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false);
                 if (picked is not { Row: var row })
@@ -268,6 +307,32 @@ internal sealed class QueueMenu
                     }
 
                     cursor = Math.Min(row, entries.Count - 1);
+                    continue;
+                }
+
+                long id = entries[row].Id;   // never its place and words: photos sent without a word all read alike (2026-12-26, the last-10 review's #89)
+                if (picked.Value.Move != 0 || (picked.Value.Button >= 0 && buttons[picked.Value.Button].Key == EditKey))
+                {
+                    // Moved silently, or edited in place (2027-01-01); the list again with the cursor on that message. One sent meanwhile is only gone.
+                    bool lost = false;
+                    if (picked.Value.Move != 0)
+                    {
+                        _queue.Move(id, picked.Value.Move);
+                    }
+                    else
+                    {
+                        lost = await EditAsync(page, row, entries[row], cancellationToken).ConfigureAwait(false);
+                    }
+
+                    entries = _queue.Snapshot();
+                    if (entries.Count == 0)
+                    {
+                        closingNotice = lost ? AlreadySent : EmptyNotice;
+                        return null;
+                    }
+
+                    int at = entries.ToList().FindIndex(m => m.Id == id);
+                    cursor = at >= 0 ? at : Math.Min(row, entries.Count - 1);
                     continue;
                 }
 
@@ -300,7 +365,6 @@ internal sealed class QueueMenu
                 }
 
                 string label = entries[row].Label;
-                long id = entries[row].Id;   // never its place and words: photos sent without a word all read alike (2026-12-26, the last-10 review's #89)
                 var now = _queue.Snapshot();
                 if (!now.Any(m => m.Id == id))
                 {
@@ -353,6 +417,38 @@ internal sealed class QueueMenu
     }
 
     /// <summary>
+    /// The message edited on the input row under the list (2027-01-01, the user's ask), saved in its place. True when it had left the queue by then: said,
+    /// and what was typed kept in the input history, in memory alone as a cleared draft is.
+    /// </summary>
+    private async Task<bool> EditAsync(MenuPage page, int row, QueuedMessage entry, CancellationToken cancellationToken)
+    {
+        if (_input is null)
+        {
+            _pane.Error(NeedsInput);
+            return false;
+        }
+
+        // A phone message's words never went through the PC's pastes, so a private-use character in them is a character here, no token.
+        string initial = entry.Line.FromWeb ? _input.Pastes.Literals(entry.Line.Draft) : entry.Line.Draft;
+        string? noAttachments = entry.Line.FromWeb ? NoAttachments : null;
+        if (await _pane.EditMessageAsync(page with { Hint = EditKeys }, row, _input, initial, noAttachments, cancellationToken).ConfigureAwait(false) is not { } typed
+            || typed.Draft == initial)
+        {
+            return false;
+        }
+
+        var line = Edited(entry.Line, typed, _isCommand);
+        if (_queue.Replace(entry.Id, new QueuedMessage(line.Label.Trim(), line)))
+        {
+            return false;
+        }
+
+        _input.RememberDraft(typed.Draft);
+        _pane.Notice(AlreadySent);
+        return true;
+    }
+
+    /// <summary>
     /// The empty queue's pane with the mode buttons (2026-10-13): one dim <see cref="EmptyRow"/> row, Enter on it nothing, a mode
     /// button saved and the page again, until ESC. A message queued meanwhile (a reply's) turns it into the list.
     /// <para>Since 2026-12-14 (review #1 of the series over 906496a9^..ce6dae73): while a line ➤ send took off the queue waits for the reply's end
@@ -366,7 +462,7 @@ internal sealed class QueueMenu
             while (_queue.Count == 0 && Modes is { } modes)
             {
                 int waiting = _dropSent is null ? 0 : _sentWaiting?.Invoke() ?? 0;
-                var buttons = Buttons(send: false, modes, empty: waiting == 0);
+                var buttons = Buttons(send: false, modes, empty: waiting == 0, edit: false);
                 var page = new MenuPage(Title, [Theme.DimMarkup(waiting > 0 ? SentWaitingNotice(waiting) : EmptyRow)], waiting > 0 ? EmptyKeysWithClear : EmptyKeys)
                 {
                     Buttons = buttons,

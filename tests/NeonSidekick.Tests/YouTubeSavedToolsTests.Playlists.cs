@@ -28,7 +28,7 @@ public sealed partial class YouTubeSavedToolsTests
 
         Assert.Equal("Saved the playlist \"⟪The list⟫\"; it resumes at the entry and place it is left at." + "\n" + NeonSidekick.Llm.Tools.UntrustedText.QuoteNote, await Call(save, ("action", "add"), ("playlist", "https://www.youtube.com/playlist?list=" + List)));
         Assert.Equal((true, "The list", "Its channel", (string?)null, (string?)Zoo), (Library().Find(List)!.Playlist, Library().Find(List)!.Title, Library().Find(List)!.Author, Library().Find(List)!.EntryVideo, Library().Find(List)!.Thumbnail));
-        Assert.Equal("The playlist \"⟪The list⟫\" is saved already (not played yet)." + "\n" + NeonSidekick.Llm.Tools.UntrustedText.QuoteNote, await Call(save, ("action", "add"), ("playlist", List)));
+        Assert.Equal("The playlist \"⟪The list⟫\" is saved already (not played)." + "\n" + NeonSidekick.Llm.Tools.UntrustedText.QuoteNote, await Call(save, ("action", "add"), ("playlist", List)));
         Assert.Equal([List], _lists.Asked);   // saved already: not asked again
 
         Assert.Equal("Saved playlist UUSMOQeBJ2RAnuFungnQOxLg; it resumes at the entry and place it is left at.", await Call(save, ("action", "add"), ("playlist", Channel)));   // its uploads, not found: untitled
@@ -69,7 +69,7 @@ public sealed partial class YouTubeSavedToolsTests
         var saved = ChatScreen.YouTubeTools(search, _player, () => _settings, _time, Library).Single(t => t.Name == YouTubeSavedTool.ToolName);
         string listed = await Call(saved);
 
-        Assert.Contains("1. ▤ ⟪The list⟫ — ⟪Its channel⟫ · not played yet · playlist id " + List, listed);
+        Assert.Contains("1. ▤ ⟪The list⟫ — ⟪Its channel⟫ · not played · playlist id " + List, listed);
         Assert.Equal(((string?)null, (string?)Zoo), (Library().Find(List)!.EntryVideo, Library().Find(List)!.Thumbnail));   // the list's thumbnail, shown only
     }
 
@@ -216,14 +216,6 @@ public sealed partial class YouTubeSavedToolsTests
 
         library.Update(List, v => v with { Entry = 0 });
         Assert.Equal("Opened it in the browser.", await Call(play, ("playlist", List)));   // from the list's start: nothing to claim
-    }
-
-    [Fact]
-    public void TheCaption_WithOnlyPlaylists_CountsThemAlone()
-    {
-        Assert.Equal("2 saved playlists; each resumes where it was left.", YouTubeText.SavedCaption(2, 2));
-        Assert.Equal("1 saved playlist; each resumes where it was left.", YouTubeText.SavedCaption(1, 1));
-        Assert.Equal("1 saved video and 1 playlist; each resumes where it was left.", YouTubeText.SavedCaption(2, 1));
     }
 
     private static (string?, int, string?, double) Request(VideoRequest request) => (request.PlaylistId, request.Entry, request.VideoId, request.Start);

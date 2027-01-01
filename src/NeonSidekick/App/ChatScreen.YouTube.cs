@@ -179,7 +179,7 @@ internal sealed partial class ChatScreen
                     _ = spinner ? await _transcript.WithSpinnerAsync(YouTubeText.LookingUpTitles, fill).ConfigureAwait(false) : await fill().ConfigureAwait(false);
                 }
 
-                await ShowSavedVideosAsync(sink, cancellationToken).ConfigureAwait(false);
+                await ShowSavedVideosAsync(sink, spinner, cancellationToken).ConfigureAwait(false);
                 return;
             }
         }
@@ -233,7 +233,9 @@ internal sealed partial class ChatScreen
     // without one (2026-12-07: the key's refusal went), the router's note said first. Its switches
     // (2026-10-08) are checked over the saved choices first; a playlist plays from its first entry and a channel its uploads, unless it is
     // saved: then it resumes where it was left, as a saved video does (youtube_play's resume, 2026-11-08).
-    private async Task SearchYouTubeAsync(string query, YouTubeSearchChoices choices, INoticeSink sink, bool spinner, CancellationToken cancellationToken)
+    // The saved pane's add searches too (2027-01-01, forSaving): its picker opens without a video window, since it can still save, and every answer
+    // goes to the pane (the sink), which the spinner closes for and the saved list opens again.
+    private async Task SearchYouTubeAsync(string query, YouTubeSearchChoices choices, INoticeSink sink, bool spinner, CancellationToken cancellationToken, bool forSaving = false)
     {
         var effective = _effective();
         string key = YouTubeDataApi.Key(effective) ?? "";
@@ -246,6 +248,11 @@ internal sealed partial class ChatScreen
 
         int count = YouTubeDataApi.DefaultCount(effective);
         var search = () => _youTubeSearch.SearchAsync(query, count, filters, key, cancellationToken);
+        if (spinner && forSaving)
+        {
+            _menuPane.Close();
+        }
+
         var outcome = spinner ? await _transcript.WithSpinnerAsync(YouTubeText.Searching, search).ConfigureAwait(false) : await search().ConfigureAwait(false);
         if (outcome.Note.Length > 0)
         {
@@ -259,7 +266,8 @@ internal sealed partial class ChatScreen
         }
 
         var hits = outcome.Hits.Take(count).ToList();
-        if (hits.Count == 0 || !_pane.Enabled || _videoPlayer is not { } player)
+        var player = _videoPlayer;
+        if (hits.Count == 0 || !_pane.Enabled || (player is null && !forSaving))
         {
             foreach (string row in YouTubeText.Results(query, hits, filters.Kind).Split('\n'))
             {
@@ -282,14 +290,21 @@ internal sealed partial class ChatScreen
             while (await _menu.PickVideoAsync(YouTubeText.PickTitle(query), rows, cursor, cancellationToken, footers).ConfigureAwait(false) is { } picked)
             {
                 var hit = hits[picked.Row];
+                if (picked.Button < 0 && player is null)
+                {
+                    cursor = picked.Row;
+                    _menuPane.Error(YouTubeText.NoWindowHere);
+                    continue;
+                }
+
                 if (picked.Button < 0)
                 {
                     _menuPane.Close();
                     ShowWatched(await WatchPlayerAsync(token => hit.Kind switch
                     {
-                        YouTubeKind.Playlist => PlayPlaylistAsync(player, hit.Id, null, null, null, token),
-                        YouTubeKind.Channel => PlayPlaylistAsync(player, YouTubeIds.Uploads(hit.Id) ?? hit.Id, null, null, null, token),
-                        _ => PlayVideoAsync(player, hit.Id, null, token),
+                        YouTubeKind.Playlist => PlayPlaylistAsync(player!, hit.Id, null, null, null, token),
+                        YouTubeKind.Channel => PlayPlaylistAsync(player!, YouTubeIds.Uploads(hit.Id) ?? hit.Id, null, null, null, token),
+                        _ => PlayVideoAsync(player!, hit.Id, null, token),
                     }, spinner, cancellationToken, play: true).ConfigureAwait(false), sink, cancellationToken);
                     return;
                 }
@@ -415,7 +430,7 @@ internal sealed partial class ChatScreen
     /// <c>/youtube list</c> (2026-10-07): the saved videos on <see cref="YouTubeSavedMenu"/>'s pane, Enter playing one where it was
     /// left; without the pane, the rows as notices through <paramref name="sink"/>.
     /// </summary>
-    private Task ShowSavedVideosAsync(INoticeSink sink, CancellationToken cancellationToken)
+    private Task ShowSavedVideosAsync(INoticeSink sink, bool spinner, CancellationToken cancellationToken)
     {
         if (_pane.Enabled)
         {
@@ -423,7 +438,10 @@ internal sealed partial class ChatScreen
             Func<YouTubeSaved, CancellationToken, Task<string>>? play = _videoPlayer is { } player
                 ? (video, ct) => video.Playlist ? PlayPlaylistAsync(player, video.Id, null, null, null, ct) : PlayVideoAsync(player, video.Id, null, ct)
                 : null;
-            return new YouTubeSavedMenu(YouTubeLibraryNow, sink, _menuPane, play, _time.LocalTimeZone, _time).ShowAsync(cancellationToken);
+            return new YouTubeSavedMenu(YouTubeLibraryNow, sink, _menuPane, play, _time.LocalTimeZone, _time,
+                new YouTubeSavedMenu.Adding(_input, PlayingToSave, (text, ct) => AddSavedAsync(text, spinner, ct)),
+                () => _videoPlayer?.Snapshot,
+                (ids, ct) => YouTubeTitles.FillLengthsAsync(YouTubeLibraryNow(), _youTubeSearch, ids, YouTubeDataApi.Key(_effective()), ct)).ShowAsync(cancellationToken);
         }
 
         var videos = YouTubeLibraryNow().List();
@@ -433,13 +451,80 @@ internal sealed partial class ChatScreen
             return Task.CompletedTask;
         }
 
-        sink.Notice(YouTubeText.SavedCaption(videos));
+        sink.Notice(YouTubeText.SavedCaptionPrinted(videos));
         for (int i = 0; i < videos.Count; i++)
         {
             sink.Notice($"{(i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)}. {YouTubeText.SavedRow(videos[i])} · {videos[i].Id}");
         }
 
         return Task.CompletedTask;
+    }
+
+    // The video Enter alone would save on the pane's add: the one playing, not saved yet, as a sentence names it; null for none.
+    private string? PlayingToSave() =>
+        _videoPlayer.YouTubeSnapshot() is { VideoId: { } id, Held: null } open && YouTubeLibraryNow().Find(id) is null
+            ? YouTubeText.Name(new YouTubeSaved { Id = id, Title = YouTubeLibrary.Blank(open.Title) })
+            : null;
+
+    /// <summary>
+    /// The saved pane's add (2027-01-01, the user's ask), answering on the pane's status line: nothing typed saves the one playing; a link or id is
+    /// saved as <c>/youtube save</c> does, its title looked up first; anything else is searched for, the search's own picker opening over the pane.
+    /// An ordinary eleven-letter word reads as an id ("documentary"), so a bare one YouTube doesn't know is searched for. A link never is.
+    /// </summary>
+    private async Task AddSavedAsync(string text, bool spinner, CancellationToken cancellationToken)
+    {
+        var library = YouTubeLibraryNow();
+        if (text.Length == 0)
+        {
+            Show(_videoPlayer.FileSnapshot() is { } file ? VideoText.NoSaveForFiles(file.FileName, forUser: true) : YouTubeSaveTool.Add(library, _videoPlayer, ""), _menuPane);
+            return;
+        }
+
+        if (YouTubeSaveTool.NamesPlaylist(text))
+        {
+            Show(await LookUp(YouTubeText.LookingUpPlaylist, () => YouTubeSaveTool.AddPlaylistAsync(library, _videoPlayer, text, YouTubeTitles.PlaylistLookup(_youTubeSearch, _effective), cancellationToken)).ConfigureAwait(false), _menuPane);
+            return;
+        }
+
+        if (VideoRequest.IsVideoId(text))
+        {
+            var lookup = YouTubeTitles.Lookup(_youTubeSearch, _effective);
+            if (library.Find(text) is not null)
+            {
+                Show(YouTubeSaveTool.Add(library, _videoPlayer, text), _menuPane);
+                return;
+            }
+
+            if (await LookUp(YouTubeText.LookingUp, () => lookup(text, cancellationToken)).ConfigureAwait(false) is { } info)
+            {
+                Show(await YouTubeSaveTool.AddAsync(library, _videoPlayer, text, (_, _) => Task.FromResult<YouTubeVideoInfo?>(info), cancellationToken).ConfigureAwait(false), _menuPane);
+                return;
+            }
+        }
+        else if (YouTubeIds.TryParse(text, out _, out _))
+        {
+            Show(await LookUp(YouTubeText.LookingUp, () => YouTubeSaveTool.AddAsync(library, _videoPlayer, text, YouTubeTitles.Lookup(_youTubeSearch, _effective), cancellationToken)).ConfigureAwait(false), _menuPane);
+            return;
+        }
+        else if (YouTubeIds.ReadsAsLink(text))
+        {
+            Show(YouTubeText.NotAVideo(text), _menuPane);
+            return;
+        }
+
+        await SearchYouTubeAsync(text, YouTubeSearchChoices.None, _menuPane, spinner, cancellationToken, forSaving: true).ConfigureAwait(false);
+
+        // The spinner is on the transcript's row: the pane closes for it, and the list opens again with the answer.
+        async Task<T> LookUp<T>(string label, Func<Task<T>> work)
+        {
+            if (!spinner)
+            {
+                return await work().ConfigureAwait(false);
+            }
+
+            _menuPane.Close();
+            return await _transcript.WithSpinnerAsync(label, work).ConfigureAwait(false);
+        }
     }
 
     /// <summary>

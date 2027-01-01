@@ -61,7 +61,7 @@ public sealed class ProcessMenuTests : IDisposable
     {
         Assert.Equal("⚡ Process", ProcessMenu.Title);
         Assert.Equal("Enter = open window · k = kill · b = background · f = filter · Esc = close", ProcessMenu.Keys);   // f since later on 2026-10-13, b since 2026-12-05
-        Assert.Equal("✖  kill", ProcessMenu.KillButton);
+        Assert.Equal("✕ kill", ProcessMenu.KillButton);
         Assert.Equal('k', ProcessMenu.KillKey);
         Assert.Equal("⇣ background", ProcessMenu.BackgroundButton);
         Assert.Equal('b', ProcessMenu.BackgroundKey);

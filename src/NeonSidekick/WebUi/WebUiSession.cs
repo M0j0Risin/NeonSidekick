@@ -496,6 +496,9 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     /// <summary>The screen's move of a saved video.</summary>
     public Func<WebSavedMove, IPAddress?, WebReply>? SavedMove { get; set; }
 
+    /// <summary>The screen's mark of a saved video (2027-01-01).</summary>
+    public Func<WebSavedMark, IPAddress?, WebReply>? SavedMark { get; set; }
+
     /// <summary>The screen's save of the playing video.</summary>
     public Func<IPAddress?, WebReply>? SavedSave { get; set; }
 
@@ -522,6 +525,8 @@ public sealed partial class WebUiSession : IWebUiBackend, IDisposable
     public WebReply ClearSaved(IPAddress? remote) => Saved(() => SavedClear?.Invoke(remote));
 
     public WebReply MoveSaved(WebSavedMove request, IPAddress? remote) => Saved(() => SavedMove?.Invoke(request, remote));
+
+    public WebReply MarkSaved(WebSavedMark request, IPAddress? remote) => Saved(() => SavedMark?.Invoke(request, remote));
 
     public WebReply SaveCurrent(IPAddress? remote) => Saved(() => SavedSave?.Invoke(remote));
 

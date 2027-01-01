@@ -164,18 +164,18 @@ public partial class ChatScreenTests
 
         Assert.Contains("  · Saved \"Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film\"; it resumes where it is left.", output);
         Assert.Contains("  · Saved \"Me at the zoo\"; it resumes where it is left.", output);   // looked up by its link (oEmbed)
-        Assert.Contains(YouTubeText.SavedCaption(2), output);
+        Assert.Contains("2 videos · 2 not played", output);
         Assert.Contains("Big Buck Bunny 60fps 4K - Official Blender Foundation S…  Blender  ", output);   // uniform columns (2026-10-08)
-        Assert.Contains("Me at the zoo" + new string(' ', 43) + "  jawed    not played yet", output);
+        Assert.Contains("Me at the zoo" + new string(' ', 43) + "  jawed    not played", output);
         Assert.Contains(YouTubeText.ClearPrompt(2), output);
         Assert.Contains(ChatScreen.KeptNotice, output);
         Assert.Contains("📺 Remove \"Me at the zoo\" from the saved videos?", output);
         Assert.Contains("Removed \"Me at the zoo\" from the saved videos.", output);
         Assert.Contains("  · Removed \"Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film\" from the saved videos.", output);
-        Assert.Contains(YouTubeText.SavedCaption(1), output);
+        Assert.Contains("1 video · 1 not played", output);
         Assert.Contains(YouTubeText.ClearPrompt(1), output);
         Assert.Contains("  · " + YouTubeText.Cleared(1), output);
-        Assert.Contains("▸ " + YouTubeText.NoneSaved + "\n", output);
+        Assert.Contains("▸ " + YouTubeText.EmptyRow + "\n", output);
         Assert.Empty(new YouTubeLibrary(_settings.ProfileDirectory).List());
     }
 
@@ -194,7 +194,7 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains(YouTubeText.SavedCaption(1), output);
+        Assert.Contains("1 video · 1 not played", output);
         Assert.Contains("Me at the zoo", output);
         Assert.Empty(_videoPlayer!.Plays);
         Assert.DoesNotContain(YouTubeText.NoVideo, output);   // not the status line
@@ -244,8 +244,8 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains(YouTubeText.SavedCaption(1), output);
-        Assert.Contains("Me at the zoo  jawed  not played yet", output);   // one video: the columns its own widths
+        Assert.Contains("1 video · 1 not played", output);
+        Assert.Contains("Me at the zoo  jawed  not played", output);   // one video: the columns its own widths
         Assert.Empty(_videoPlayer!.Plays);
         Assert.Empty(_chat.Requests);
     }

@@ -601,12 +601,12 @@ public IWebHome? Home { get; set; }
     /// <summary>A reply every change returns instead of changing the list, when set.</summary>
     public WebReply? SavedReply { get; set; }
 
-    /// <summary>Every change asked for, in order: <c>play page id</c>, <c>remove id</c>, <c>clear</c>, <c>move id to</c>, <c>save</c>.</summary>
+    /// <summary>Every change asked for, in order: <c>play page id</c>, <c>remove id</c>, <c>clear</c>, <c>move id to</c>, <c>mark id to</c>, <c>save</c>.</summary>
     public ConcurrentQueue<string> SavedChanges { get; } = new();
 
     /// <summary>A saved video for the list, its footer lines made up.</summary>
     public static WebSavedVideo SavedVideo(string id, string title, string? channel = "Channel", bool watched = false) =>
-        new(id, title, channel, watched ? "watched" : "at 1:00 of 10:00", watched, title, "saved today · id " + id);
+        new(id, title, channel, watched ? "watched · 10:00" : "at 1:00 of 10:00", watched, title, "saved today · id " + id, Done: watched);
 
     public WebSavedVideos? SavedVideos()
     {
@@ -708,6 +708,35 @@ public IWebHome? Home { get; set; }
         }
 
         return WebReply.Ok;
+    }
+
+    public WebReply MarkSaved(WebSavedMark request, IPAddress? remote)
+    {
+        SavedChanges.Enqueue("mark " + request.Id + " " + request.To);
+        if (SavedReply is { } reply)
+        {
+            return reply;
+        }
+
+        if (NeonSidekick.YouTube.YouTubeMarks.Parse(request.To) is not { } mark)
+        {
+            return new WebReply(WebOutcome.Refused, WebUiText.SavedMarkUnknown);
+        }
+
+        lock (ListsGate)
+        {
+            int at = SavedList.FindIndex(v => v.Id == request.Id);
+            if (at < 0)
+            {
+                return new WebReply(WebOutcome.NotFound, WebUiText.SavedVideoGone);
+            }
+
+            var video = SavedList[at];
+            bool watched = mark switch { NeonSidekick.YouTube.YouTubeMark.Start => video.Watched, var to => to == NeonSidekick.YouTube.YouTubeMark.Watched };
+            SavedList[at] = video with { Watched = watched, Done = watched, Place = watched ? "watched" : "from the start" };
+        }
+
+        return new WebReply(WebOutcome.Ok, "Marked it.");
     }
 
     public WebReply SaveCurrent(IPAddress? remote)

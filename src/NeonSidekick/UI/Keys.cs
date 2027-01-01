@@ -290,8 +290,8 @@ public static class Keys
     /// the idle line — a kill switch cannot wait for any of that. <see cref="KeySource.KillSwitch"/> spends it wherever the
     /// key is read instead. <see cref="ShortcutLine"/>'s shape: Control and Alt held, Shift not, and no character but the
     /// console's own SUB (<c>'\x1a'</c>; a test builds <c>'\0'</c>), so an AltGr+Z that types ż stays that character.
-    /// Every press is spent on the hook: the screen's puts the model to sleep on one and unloads it for good on two in a row (2026-12-30, the user's
-    /// ask; one only armed it from later on 2026-10-01 until then). A held key is one press (<see cref="HeldChord"/>).
+    /// Every press is spent on the hook: the screen's puts the model to sleep on two in a row (2027-01-01, the user's call; the first only shows the
+    /// offer). A held key is one press (<see cref="HeldChord"/>).
     /// </summary>
     public static bool IsKillSwitch(ConsoleKeyInfo key) =>
         key.Key == ConsoleKey.Z

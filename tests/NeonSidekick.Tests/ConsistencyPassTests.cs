@@ -307,9 +307,9 @@ public class ConsistencyPassTests
     [Fact]
     public void AFiltersHint_DropsTheLetterKeys_ItTakes()
     {
-        Assert.Equal("Enter = play · Shift+↑/↓ = move · Alt + d remove · c clear all · " + MenuFilter.TypeAndCloseKeys, MenuFilter.Hint(YouTubeText.SavedKeys, ""));
+        Assert.Equal("Enter = play · Shift+↑/↓ = move · Alt + a add · w watched · r rewind · d remove · c clear · " + MenuFilter.TypeAndCloseKeys, MenuFilter.Hint(YouTubeText.SavedKeys, ""));
         // The Alt keys stay while a filter is typed (2026-12-09, Item #11): they still work; the move keys go (2026-10-13).
-        Assert.Equal("Enter = play · Alt + d remove · c clear all · " + MenuFilter.FilteringKeys, MenuFilter.Hint(YouTubeText.SavedKeys, "c"));
+        Assert.Equal("Enter = play · Alt + a add · w watched · r rewind · d remove · c clear · " + MenuFilter.FilteringKeys, MenuFilter.Hint(YouTubeText.SavedKeys, "c"));
         Assert.Equal("Enter = open · Alt + a add · n name · e address · d remove · c clear · " + MenuFilter.FilteringKeys, MenuFilter.Hint(Viewer.BrowserLinkText.PaneKeys, "n"));
         Assert.Equal("Enter = add or remove · Alt + c clear all · type = filter · Esc = back", MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, ""));
         Assert.Equal("Enter = add or remove · Alt + c clear all · " + MenuFilter.FilteringKeys, MenuFilter.HintBeforeEsc(SettingsMenu.AllowedCommandsPaneKeys, "git"));
@@ -344,5 +344,19 @@ public class ConsistencyPassTests
         }
 
         Assert.Equal("Test reads the domain under its account without saving. Enter on a row to change it.", SettingsMenu.DirectoryWizardSummaryCaption);
+    }
+
+    /// <summary>No ✖ (U+2716) anywhere (2027-01-01, the user's report): Windows Terminal draws it from its color emoji font, purple and two cells wide. ✕ is the plain one.</summary>
+    [Fact]
+    public void NoString_HoldsTheHeavyX()
+    {
+        string root = SearXNGBoundaryTests.RepoRoot();
+        foreach (string file in new[] { Path.Combine(root, "src", "NeonSidekick"), Path.Combine(root, "assets", "webui"), Path.Combine(root, "docs") }
+            .SelectMany(folder => Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories))
+            .Where(f => Path.GetExtension(f) is ".cs" or ".js" or ".html" or ".css" or ".md"
+                && !Path.GetRelativePath(root, f).Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj")))
+        {
+            Assert.DoesNotMatch(new Regex(@"\u2716|\\u\{?2716|&#(?:x2716|10006);", RegexOptions.IgnoreCase), File.ReadAllText(file));
+        }
     }
 }

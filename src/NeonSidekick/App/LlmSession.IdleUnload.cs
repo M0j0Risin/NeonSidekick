@@ -8,7 +8,7 @@ namespace NeonSidekick.App;
 /// <summary>
 /// The embedded model's idle unload (2026-11-16, plan lucid-roaming-lantern #44, the user's ask). The main client, and each link to the main
 /// host's own server, count their requests on the connection's one <see cref="UseCount"/>; when the last ends (or a load ends, or a hold
-/// ends) a <see cref="TimeProvider"/> timer is armed for <c>Embedded idle unload (min)</c>. Its fire, with nothing in flight, no load, no
+/// ends) a <see cref="TimeProvider"/> timer is armed for <c>Embedded idle sleep</c> (<i>Embedded idle unload</i> until 2027-01-01, and in the code still). Its fire, with nothing in flight, no load, no
 /// reflection or title and the screen not busy, sets a due flag and wakes the screen (<see cref="UseIdleUnload"/>'s <c>due</c>), whose
 /// drain asks <see cref="UnloadIfIdle"/>: the checks again, the setting and the idle time, then the stop. Never a stop from the timer's
 /// thread: <c>Stop</c> waits behind a load. A busy fire re-arms the full minutes from then. A model parked behind another server
@@ -59,7 +59,7 @@ internal sealed partial class LlmSession
     /// </summary>
     public long IdleEpoch => Interlocked.Read(ref _idleEpoch);
 
-    /// <summary>The model unloaded by an idle unload or a crash, until a connect (any) or the kill switch; null otherwise. Read from any thread.</summary>
+    /// <summary>The model unloaded by an idle unload a crash or the key, until a connect (any); null otherwise. Read from any thread.</summary>
     public IdleUnload? IdleUnloaded => Volatile.Read(ref _idleUnloaded);
 
     /// <summary>The model the bars and the page show: the endpoint's, else the unloaded one's (each read once, so a read mid-unload gives one or the other).</summary>
@@ -279,7 +279,7 @@ internal sealed partial class LlmSession
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
-                DiagnosticLog.Warn(Category, "The idle unload's stop failed: " + e.Message);
+                DiagnosticLog.Warn(Category, "The idle sleep's stop failed: " + e.Message);
             }
         }));
     }
@@ -315,7 +315,7 @@ internal sealed partial class LlmSession
     }
 
     /// <summary>
-    /// The unloaded model forgotten (the kill switch, the model removed, embedded servers turned off): the next message asks for a server; a
+    /// The unloaded model forgotten (the kill switch over a parked model, the model removed, embedded servers turned off): the next message asks for a server; a
     /// parked model's timer and any due dropped, and the epoch bumped so a reload under way doesn't put it back.
     /// </summary>
     public void ForgetIdleUnload()
@@ -330,7 +330,7 @@ internal sealed partial class LlmSession
     }
 
     /// <summary>
-    /// The model Ctrl+Alt+Z's one press keeps for the next message (2026-12-30): the one <paramref name="effective"/> names, not the endpoint's. A stopped
+    /// The model Ctrl+Alt+Z keeps for the next message (2026-12-30): the one <paramref name="effective"/> names, not the endpoint's. A stopped
     /// load has no endpoint, <c>/bench missing</c> may be testing another model, and a pick is saved before its load starts. Null when the settings name
     /// another server, or no installed model.
     /// </summary>
@@ -445,7 +445,7 @@ internal sealed partial class LlmSession
     }
 
     /// <summary>
-    /// The main embedded model let go and kept for the reload (an idle unload after its stop, a crash, the key's one press since 2026-12-30): the client
+    /// The main embedded model let go and kept for the reload (an idle unload after its stop, a crash, the key since 2026-12-30): the client
     /// dropped, the endpoint cleared, the configured URL and the model remembered (2026-11-16, the review's #30: one block for all).
     /// </summary>
     private void LetGoMain(IdleUnload kept)

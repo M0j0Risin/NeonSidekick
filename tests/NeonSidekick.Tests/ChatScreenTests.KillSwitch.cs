@@ -9,14 +9,17 @@ namespace NeonSidekick.Tests;
 /// The embedded model's kill switch, Ctrl+Alt+Z (2026-10-01, the user's ask: "immediately unload an embedded model if one is
 /// loaded; if using an external LLM server, the command will simply do nothing"): at the idle line, under a reply, in a pane
 /// and under a load. Two presses in a row since later that day (the user's ask: a safeguard against a stray one): the first
-/// armed it and showed the alert, the second inside the window killed. Since 2026-12-30 (the user's ask) the first puts the model to sleep, as the idle
-/// unload does but at once, and the second unloads it for good; Ctrl+Alt+X until then, which is <c>/splash</c> now.
+/// arms it and shows the alert, the second inside the window puts the model to sleep, as the idle sleep does but at once (2027-01-01, the user's call; from
+/// 2026-12-30 until then the first slept it and the second unloaded it for good). Ctrl+Alt+X until 2026-12-30, which is <c>/splash</c> now.
 /// </summary>
 public partial class ChatScreenTests
 {
     private static readonly string KilledE2b = EmbeddedLlmText.KilledNotice(["Gemma 4 E2B"]);
 
     private static readonly string AsleepE2b = EmbeddedLlmText.AsleepNotice(EmbeddedModelCatalog.Find("gemma-4-e2b")!);
+
+    /// <summary>The two presses that put the model to sleep.</summary>
+    private static ConsoleKeyInfo[] TwicePressed => [Keys.CtrlAlt(ConsoleKey.Z), Keys.CtrlAlt(ConsoleKey.Z)];
 
     /// <summary>
     /// A script whose <paramref name="steps"/> run one per idle read (a pane's or the line's, <see cref="ScriptedInput.OnWait"/>):
@@ -46,38 +49,16 @@ public partial class ChatScreenTests
     [Fact]
     public void KilledNotice_IsPinned()
     {
-        Assert.Equal("Embedded model unloaded: Gemma 4 E2B. /server loads it again.", KilledE2b);
-        Assert.Equal("Embedded model unloaded: A, B. /server loads it again.", EmbeddedLlmText.KilledNotice(["A", "B"]));
+        Assert.Equal("🦙 Gemma 4 E2B put to sleep; /server loads it again", KilledE2b);
+        Assert.Equal("🦙 A, B put to sleep; /server loads them again", EmbeddedLlmText.KilledNotice(["A", "B"]));
+        Assert.Equal("🦙 Gemma 4 E2B put to sleep; the server in use stays connected", EmbeddedLlmText.KilledParkedNotice(["Gemma 4 E2B"]));
         Assert.Equal("Kill switch (Ctrl+Alt+Z): stopped llama-server for gemma-4-e2b.", EmbeddedLlmText.KilledLog(["gemma-4-e2b"]));
-        Assert.Equal("Gemma 4 E2B was unloaded (Ctrl+Alt+Z) before it finished loading", EmbeddedLlmText.KilledStart(EmbeddedModelCatalog.Find("gemma-4-e2b")!));
-        Assert.Equal("Press Ctrl+Alt+Z again to unload the embedded model", EmbeddedLlmText.KillArmedHint);
-        Assert.Equal("Kill switch (Ctrl+Alt+Z): armed; a second press within two seconds unloads the embedded model.", EmbeddedLlmText.KillArmedLog);
+        Assert.Equal("Gemma 4 E2B was put to sleep (Ctrl+Alt+Z) before it finished loading", EmbeddedLlmText.KilledStart(EmbeddedModelCatalog.Find("gemma-4-e2b")!));
+        Assert.Equal("Press Ctrl+Alt+Z again to put the embedded model to sleep", EmbeddedLlmText.KillArmedHint);
+        Assert.Equal("Kill switch (Ctrl+Alt+Z): armed; a second press within two seconds puts the embedded model to sleep.", EmbeddedLlmText.KillArmedLog);
         Assert.Equal(TimeSpan.FromSeconds(2), ChatScreen.KillSwitchConfirmWindow);
         Assert.Equal("🦙 Gemma 4 E2B is asleep; the next message loads it again", AsleepE2b);
         Assert.Equal("Put gemma-4-e2b to sleep (Ctrl+Alt+Z).", EmbeddedLlmText.AsleepLogLine("gemma-4-e2b"));
-    }
-
-    [WindowsFact]
-    public async Task KillSwitch_AtTheIdleLine_UnloadsTheModel_AndTheNextMessageAsksForAServer()
-    {
-        var embedded = OnTheEmbeddedE2b();
-        var input = WhenIdle(i =>
-        {
-            i.Push(Keys.CtrlAlt(ConsoleKey.Z), Keys.CtrlAlt(ConsoleKey.Z));
-            PushLine(i, "hello");
-            PushLine(i, "/exit");
-        });
-
-        string output = await RunAsync(input);
-
-        Assert.Equal(1, embedded.Kills);
-        Assert.Null(embedded.Running);
-        Assert.Contains(KilledE2b, output);
-        Assert.Null(_session.Assistant);
-        Assert.Null(_session.Endpoint);   // the hint row's model name goes with it
-        Assert.Contains("✗ " + ChatScreen.NoAssistantError, output);
-        Assert.Empty(_chat.Requests);
-        Assert.Equal("embedded", _settings.Current.LlmUrl);   // the saved URL stays: /server or the next start loads it again
     }
 
     [Fact]
@@ -87,21 +68,21 @@ public partial class ChatScreenTests
         var embedded = UseEmbedded(new FakeEmbeddedLlm().Installed("gemma-4-e2b"));
         var input = WhenIdle(i =>
         {
-            i.Push(Keys.CtrlAlt(ConsoleKey.Z), Keys.CtrlAlt(ConsoleKey.Z));
+            i.Push(TwicePressed);
             PushLine(i, "/exit");
         });
 
         string output = await RunAsync(input);
 
         Assert.Equal(0, embedded.Kills);
-        Assert.DoesNotContain("Embedded model unloaded", output);
-        Assert.DoesNotContain(EmbeddedLlmText.KillArmedHint, output);   // nothing to unload: not even armed
+        Assert.DoesNotContain("put to sleep", output);
+        Assert.DoesNotContain(EmbeddedLlmText.KillArmedHint, output);   // nothing to put to sleep: not even armed
         Assert.NotNull(_session.Assistant);
         Assert.Equal("http://127.0.0.1:1234/v1", _session.Endpoint?.BaseUrl.AbsoluteUri);
     }
 
     [WindowsFact]
-    public async Task KillSwitch_UnderAReply_CancelsIt_ThenUnloads()
+    public async Task KillSwitch_UnderAReply_CancelsIt_ThenSleeps()
     {
         var embedded = OnTheEmbeddedE2b();
         _chat.EnqueueText("One. ", "Two.");
@@ -124,9 +105,11 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains("● One.\n  · " + ChatScreen.CancelledNotice, output);
-        Assert.Contains(KilledE2b, output);
-        Assert.True(output.IndexOf(KilledE2b, StringComparison.Ordinal) > output.IndexOf(ChatScreen.CancelledNotice, StringComparison.Ordinal));   // after the reply wound down
+        Assert.Equal(1, Count(output, AsleepE2b));
+        Assert.True(output.IndexOf(AsleepE2b, StringComparison.Ordinal) > output.IndexOf(ChatScreen.CancelledNotice, StringComparison.Ordinal));   // after the reply wound down
         Assert.Equal(1, embedded.Kills);
+        Assert.Single(embedded.Starts);
+        Assert.True(_session.ShownUnloaded);
         Assert.Null(_session.Assistant);
     }
 
@@ -134,7 +117,7 @@ public partial class ChatScreenTests
     public async Task KillSwitch_WithAModelParkedBehindAnotherServer_LeavesItsReplyGoing_AndSaysTheServerStays()
     {
         // 2026-11-11 (the review of the one-local-model change): Model › One local model off kept Gemma loaded behind the external server; the
-        // kill unloads it alone, and the reply from the server in use runs to its end.
+        // key frees it alone, on two presses as everywhere (2027-01-01), and the reply from the server in use runs to its end.
         _settings.Update(d => { d.TtsOutput = false; d.LlmOneLocalModel = false; d.EmbeddedLlmServer = true; });
         var embedded = UseEmbedded(new FakeEmbeddedLlm().Installed("gemma-4-e2b"));
         await embedded.StartAsync(EmbeddedModelCatalog.Find("gemma-4-e2b")!, new Settings.AppSettingsData(), null, CancellationToken.None);
@@ -143,7 +126,10 @@ public partial class ChatScreenTests
         {
             if (i == 1)
             {
-                _console.Input.PushKey(Keys.CtrlAlt(ConsoleKey.Z));   // one press is all it takes since 2026-12-30: nothing is left to forget
+                _console.Input.PushKey(Keys.CtrlAlt(ConsoleKey.Z));
+                await WaitUntilAsync(() => Output.Contains(EmbeddedLlmText.KillArmedHint, StringComparison.Ordinal));
+                Assert.Equal(0, embedded.Kills);
+                _console.Input.PushKey(Keys.CtrlAlt(ConsoleKey.Z));
                 for (int waited = 0; embedded.Kills == 0 && waited < 500; waited++)
                 {
                     await Task.Delay(10, CancellationToken.None);
@@ -162,7 +148,6 @@ public partial class ChatScreenTests
         Assert.DoesNotContain(ChatScreen.CancelledNotice, output);
         Assert.Contains(EmbeddedLlmText.KilledParkedNotice(["Gemma 4 E2B"]), output);
         Assert.DoesNotContain(KilledE2b, output);
-        Assert.DoesNotContain(EmbeddedLlmText.KillArmedHint, output);
         Assert.NotNull(_session.Assistant);
         Assert.Equal("http://127.0.0.1:1234/v1", _session.Endpoint?.BaseUrl.AbsoluteUri);
     }
@@ -181,7 +166,7 @@ public partial class ChatScreenTests
     }
 
     [WindowsFact]
-    public async Task KillSwitch_InAPane_UnloadsAndLeavesThePaneOpen()
+    public async Task KillSwitch_InAPane_SleepsAndLeavesThePaneOpen()
     {
         var embedded = OnTheEmbeddedE2b();
         UsePane();
@@ -193,12 +178,12 @@ public partial class ChatScreenTests
         string output = await RunAsync(input);
 
         Assert.Equal(1, embedded.Kills);
-        Assert.Contains(KilledE2b, output);
+        Assert.Contains(AsleepE2b, output);
         Assert.Null(_session.Assistant);
     }
 
     [WindowsFact]
-    public async Task KillSwitch_UnderALoad_CancelsTheConnect_AndUnloads()
+    public async Task KillSwitch_UnderALoad_CancelsTheConnect_AndSleeps()
     {
         var embedded = OnTheEmbeddedE2b();
         embedded.StartGate = async ct =>
@@ -211,26 +196,27 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.InRange(embedded.Kills, 1, 2);   // the second press may still find the stopped load winding down
+        Assert.Equal(1, embedded.Kills);
         Assert.Null(embedded.Running);
-        Assert.Contains(KilledE2b, output);
+        Assert.Contains(AsleepE2b, output);
         Assert.Null(_session.Assistant);
     }
 
     /// <summary>
-    /// One press at the idle line (2026-12-30, the user's ask: the idle unload, at once and whatever its setting says): 💤, the hint for a second press,
-    /// and the next message loads it again.
+    /// Twice at the idle line (2027-01-01, the user's call), with the idle setting off and on: 💤, and the next message loads the same model again.
     /// </summary>
-    [WindowsFact]
-    public async Task KillSwitch_OnePress_PutsTheModelToSleep_AndTheNextMessageReloadsIt()
+    [WindowsTheory]
+    [InlineData(0)]
+    [InlineData(20)]
+    public async Task KillSwitch_Twice_PutsTheModelToSleep_AndTheNextMessageReloadsIt(int idleMinutes)
     {
         var embedded = OnTheEmbeddedE2b();
-        _settings.Update(d => d.EmbeddedIdleUnloadMinutes = 0);
+        _settings.Update(d => d.EmbeddedIdleUnloadMinutes = idleMinutes);
         LoadOnThePane();
         _chat.EnqueueText("Back.");
         bool asleep = false;
         StepsWhenIdle(
-            Key(Keys.CtrlAlt(ConsoleKey.Z)),
+            input => input.Push(TwicePressed),
             input => { asleep = _session.ShownUnloaded && embedded.Running is null; PushLine(input, "hello"); },
             Line("/exit"));
 
@@ -239,7 +225,6 @@ public partial class ChatScreenTests
         Assert.True(asleep);
         Assert.Equal(1, embedded.Kills);
         Assert.Equal(1, Count(output, AsleepE2b));
-        Assert.Contains(EmbeddedLlmText.KillArmedHint, output);
         Assert.DoesNotContain(KilledE2b, output);
         Assert.Contains(ScreenPane.TrailerText("gemma-4-e2b", ChatScreen.ModelMark("gemma-4-e2b", _settings.Current.LlmReasoning, unloaded: true)), output);
         Assert.Equal(["gemma-4-e2b", "gemma-4-e2b"], embedded.Starts);
@@ -247,10 +232,12 @@ public partial class ChatScreenTests
         Assert.NotNull(_session.Assistant);
     }
 
+    /// <summary>One press changes nothing but the hint, and one after the window only offers it again.</summary>
     [WindowsFact]
-    public async Task KillSwitch_ASecondPressAfterTheWindow_LeavesItAsleep()
+    public async Task KillSwitch_ASecondPressAfterTheWindow_OnlyOffersItAgain()
     {
         var embedded = OnTheEmbeddedE2b();
+        UsePane();
         StepsWhenIdle(
             Key(Keys.CtrlAlt(ConsoleKey.Z)),
             input =>
@@ -262,25 +249,32 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Equal(1, embedded.Kills);
-        Assert.Equal(1, Count(output, AsleepE2b));
-        Assert.DoesNotContain(KilledE2b, output);
-        Assert.True(_session.ShownUnloaded);
+        Assert.Contains(EmbeddedLlmText.KillArmedHint, output);
+        Assert.Equal(0, embedded.Kills);
+        Assert.DoesNotContain(AsleepE2b, output);
+        Assert.False(_session.ShownUnloaded);
     }
 
-    /// <summary>A model the idle unload put to sleep: one press only offers the second.</summary>
-    [WindowsFact]
-    public async Task KillSwitch_OnePress_OverAnUnloadedModel_LeavesItAsleep()
+    /// <summary>A model already asleep, by the idle minutes or by the key: two more presses do nothing, and offer nothing.</summary>
+    [WindowsTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task KillSwitch_Twice_OverASleepingModel_DoesNothing(bool byKey)
     {
         var embedded = OnTheEmbeddedE2bUnloadingAt20();
         UsePane();
-        StepsWhenIdle(_ => _time.Advance(IdleTwenty), Key(Keys.CtrlAlt(ConsoleKey.Z)), Line("/exit"));
+        int before = 0;
+        StepsWhenIdle(
+            input => { if (byKey) { input.Push(TwicePressed); } else { _time.Advance(IdleTwenty); } },
+            input => { Assert.True(_session.ShownUnloaded); before = Output.Length; input.Push(TwicePressed); },
+            Line("/exit"));
 
         string output = await RunAsync();
 
-        Assert.Equal(0, embedded.Kills);
-        Assert.Contains(EmbeddedLlmText.KillArmedHint, output);
-        Assert.DoesNotContain(KilledE2b, output);
+        Assert.Equal(byKey ? 1 : 0, embedded.Kills);
+        Assert.DoesNotContain(EmbeddedLlmText.KillArmedHint, output[before..]);
+        Assert.DoesNotContain("put to sleep", output);
+        Assert.Equal(byKey ? 1 : 0, Count(output, AsleepE2b));
         Assert.True(_session.ShownUnloaded);
     }
 
@@ -307,32 +301,59 @@ public partial class ChatScreenTests
         };
     }
 
+    /// <summary>One press under a reply: it goes on to its end, and the model stays.</summary>
     [WindowsFact]
-    public async Task KillSwitch_OnePress_UnderAReply_StopsIt_ThenSleeps()
+    public async Task KillSwitch_OnePress_UnderAReply_LeavesItGoing()
     {
         var embedded = OnTheEmbeddedE2b();
-        PressUnderTheReply(1);
+        UsePane();
+        _chat.EnqueueText("One. ", "Two.");
+        _chat.BeforeUpdateOf = async (_, update, _) =>
+        {
+            if (update == 1)
+            {
+                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Z));
+                await WaitUntilAsync(() => Output.Contains(EmbeddedLlmText.KillArmedHint, StringComparison.Ordinal));
+            }
+        };
         StepsWhenIdle(Line("hi"), Line("/exit"));
 
         string output = await RunAsync();
 
-        Assert.True(output.IndexOf(AsleepE2b, StringComparison.Ordinal) > output.IndexOf(ChatScreen.CancelledNotice, StringComparison.Ordinal));   // after the reply wound down
-        Assert.DoesNotContain("Two.", output);
-        Assert.DoesNotContain(KilledE2b, output);
-        Assert.Equal(1, embedded.Kills);
-        Assert.Single(embedded.Starts);
-        Assert.True(_session.ShownUnloaded);
+        Assert.Contains("Two.", output);
+        Assert.DoesNotContain(ChatScreen.CancelledNotice, output);
+        Assert.Equal(0, embedded.Kills);
+        Assert.False(_session.ShownUnloaded);
     }
 
-    /// <summary>The second press while the stopped reply still winds down: unloaded for good, never asleep.</summary>
+    /// <summary>One press under a load: it goes on, and the model answers.</summary>
     [WindowsFact]
-    public async Task KillSwitch_ASecondPress_WhileTheReplyWindsDown_UnloadsForGood()
+    public async Task KillSwitch_OnePress_UnderALoad_LeavesItGoing()
     {
         var embedded = OnTheEmbeddedE2b();
-        PressUnderTheReply(1, async () =>
+        embedded.StartGate = async _ =>
+        {
+            _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Z));
+            await WaitUntilAsync(() => _scripted.Queued == 0);
+            await Task.Delay(30);   // the watcher acts on it
+        };
+        StepsWhenIdle(Line("/exit"));
+
+        await RunAsync();
+
+        Assert.Equal(0, embedded.Kills);
+        Assert.NotNull(_session.Assistant);
+    }
+
+    /// <summary>Two more presses while the stopped reply still winds down: one sleep, said once.</summary>
+    [WindowsFact]
+    public async Task KillSwitch_PressedAgain_WhileTheReplyWindsDown_StaysOneSleep()
+    {
+        var embedded = OnTheEmbeddedE2b();
+        PressUnderTheReply(2, async () =>
         {
             await WaitUntilAsync(() => embedded.Running is null);
-            _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Z));
+            _scripted!.Push(TwicePressed);
             await WaitUntilAsync(() => _scripted.Queued == 0);
             await Task.Delay(60);   // the watcher acts on it
         });
@@ -340,15 +361,15 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Equal(1, Count(output, KilledE2b));
-        Assert.DoesNotContain(AsleepE2b, output);
-        Assert.Null(_session.IdleUnloaded);
-        Assert.Null(_session.Endpoint);
+        Assert.Equal(1, Count(output, AsleepE2b));
+        Assert.Equal(1, embedded.Kills);
+        Assert.DoesNotContain("Two.", output);
+        Assert.True(_session.ShownUnloaded);
     }
 
     /// <summary>A reasoning level changed under the reply is owed as a reconnect, which would load the model again: the next message's reload has it.</summary>
     [WindowsFact]
-    public async Task KillSwitch_OnePress_WithAReconnectOwed_StaysAsleep_AndTheReloadHasTheSetting()
+    public async Task KillSwitch_WithAReconnectOwed_StaysAsleep_AndTheReloadHasTheSetting()
     {
         var embedded = OnTheEmbeddedE2b();
         _console.Profile.Height = 40;
@@ -361,7 +382,7 @@ public partial class ChatScreenTests
             {
                 PushLine(Scripted(), "/reasoning high");
                 await WaitUntilAsync(() => _settings.Current.LlmReasoning == "high");
-                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Z));
+                _scripted!.Push(TwicePressed);
                 await Task.Delay(Timeout.Infinite, ct);
             }
         };
@@ -377,7 +398,7 @@ public partial class ChatScreenTests
 
     /// <summary>A queued message under <c>Queue cancel mode</c> <c>drain</c>: held, or sending it would wake the model at once.</summary>
     [WindowsFact]
-    public async Task KillSwitch_OnePress_HoldsTheQueue_UnderDrain()
+    public async Task KillSwitch_HoldsTheQueue_UnderDrain()
     {
         var embedded = OnTheEmbeddedE2b();
         _settings.Update(d => d.QueueCancelMode = "drain");
@@ -391,7 +412,7 @@ public partial class ChatScreenTests
             {
                 PushLine(Scripted(), "and then?");
                 await WaitUntilAsync(() => Output.Contains(ChatScreen.QueuedRulePart(1), StringComparison.Ordinal));
-                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Z));
+                _scripted!.Push(TwicePressed);
                 await Task.Delay(Timeout.Infinite, ct);
             }
         };
@@ -408,7 +429,7 @@ public partial class ChatScreenTests
     [WindowsTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task KillSwitch_OnePress_UnderALoad_Sleeps_AndTheNextMessageLoadsIt(bool reload)
+    public async Task KillSwitch_UnderALoad_Sleeps_AndTheNextMessageLoadsIt(bool reload)
     {
         var embedded = OnTheEmbeddedE2bUnloadingAt20();
         LoadOnThePane();
@@ -419,7 +440,7 @@ public partial class ChatScreenTests
             if (!pressed)
             {
                 pressed = true;
-                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Z));
+                _scripted!.Push(TwicePressed);
                 await Task.Delay(Timeout.Infinite, ct);
             }
         }
@@ -459,7 +480,7 @@ public partial class ChatScreenTests
 
     /// <summary>A load from the Connect a model page: the page doesn't open again over the sleeping model.</summary>
     [WindowsFact]
-    public async Task KillSwitch_OnePress_UnderTheConnectPagesLoad_EndsThePage()
+    public async Task KillSwitch_UnderTheConnectPagesLoad_EndsThePage()
     {
         _settings.Update(d => { d.TtsOutput = false; d.LlmServers = []; d.LlmUrl = ""; d.EmbeddedLlmServer = false; });
         UsePane();
@@ -467,7 +488,7 @@ public partial class ChatScreenTests
         var input = new ScriptedInput();
         embedded.StartGate = async ct =>
         {
-            input.Push(Keys.CtrlAlt(ConsoleKey.Z));
+            input.Push(TwicePressed);
             await Task.Delay(Timeout.Infinite, ct);
         };
         input.Push(Keys.Down, Keys.Enter);   // Download an embedded model: the catalog
@@ -492,7 +513,7 @@ public partial class ChatScreenTests
 
     /// <summary>Between two passes of a loop: no further pass, which would wake the model.</summary>
     [WindowsFact]
-    public async Task KillSwitch_OnePress_BetweenTwoPasses_EndsTheLoop()
+    public async Task KillSwitch_BetweenTwoPasses_EndsTheLoop()
     {
         var embedded = OnTheEmbeddedE2b();
         _console.Profile.Height = 40;
@@ -504,7 +525,7 @@ public partial class ChatScreenTests
         var press = Task.Run(async () =>
         {
             await WaitUntilAsync(() => done.IsCancellationRequested || Output.Contains(ChatScreen.LoopWaitNotice(TimeSpan.FromMinutes(1)), StringComparison.Ordinal));
-            Scripted().Push(Keys.CtrlAlt(ConsoleKey.Z));
+            Scripted().Push(TwicePressed);
         });
 
         string output = await RunAsync();
@@ -518,26 +539,15 @@ public partial class ChatScreenTests
         Assert.True(_session.ShownUnloaded);
     }
 
-    /// <summary>The user's own editor isn't the model's work: one press leaves <c>/draft</c> open and what was written still arrives; two stop it, as before.</summary>
-    [WindowsTheory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public async Task KillSwitch_WithTheDraftsEditorOpen_LeavesItOpen_OrStopsItOnTwo(int presses)
+    /// <summary>The user's own editor isn't the model's work: <c>/draft</c> stays open on two presses, and what was written still arrives.</summary>
+    [WindowsFact]
+    public async Task KillSwitch_WithTheDraftsEditorOpen_LeavesItOpen()
     {
         var embedded = OnTheEmbeddedE2b();
         _chat.EnqueueText("Drafted, noted.");
         _editDraft = async (path, _, ct) =>
         {
-            for (int i = 0; i < presses; i++)
-            {
-                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Z));
-            }
-
-            if (presses == 2)
-            {
-                await Task.Delay(Timeout.Infinite, ct);
-            }
-
+            _scripted!.Push(TwicePressed);
             await WaitUntilAsync(() => embedded.Running is null);
             Assert.False(ct.IsCancellationRequested);
             File.WriteAllText(path, "Hello from the draft\r\n");
@@ -547,24 +557,14 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Equal(1, embedded.Kills);
-        Assert.Equal(presses == 1, output.Contains(AsleepE2b, StringComparison.Ordinal));
-        Assert.Equal(presses == 2, output.Contains(KilledE2b, StringComparison.Ordinal));
-        if (presses == 1)
-        {
-            Assert.Equal("Hello from the draft", UserText(Assert.Single(_chat.Requests)));   // sent, so the model is loaded again
-            Assert.Equal(2, embedded.Starts.Count);
-        }
-        else
-        {
-            Assert.Empty(_chat.Requests);
-        }
+        Assert.Contains(AsleepE2b, output);
+        Assert.Equal("Hello from the draft", UserText(Assert.Single(_chat.Requests)));   // sent, so the model is loaded again
+        Assert.Equal(2, embedded.Starts.Count);
     }
 
     /// <summary>In the compaction ahead of a message: the message goes back to the line. It went on with its closed client until 2026-12-30.</summary>
-    [WindowsTheory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public async Task KillSwitch_UnderAnAutoCompaction_PutsTheMessageBack(int presses)
+    [WindowsFact]
+    public async Task KillSwitch_UnderAnAutoCompaction_PutsTheMessageBack()
     {
         var embedded = OnTheEmbeddedE2b();
         _settings.Update(d => { d.LlmContextLength = 100; d.LlmCompactKeepRecent = 1; d.LlmAutoCompactPercent = 50; });
@@ -578,11 +578,7 @@ public partial class ChatScreenTests
         {
             if (request == 2 && update == 0)
             {
-                for (int i = 0; i < presses; i++)
-                {
-                    _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Z));
-                }
-
+                _scripted!.Push(TwicePressed);
                 await Task.Delay(Timeout.Infinite, ct);
             }
         };
@@ -595,16 +591,8 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains(CompactionText.Cancelled, output);
-        Assert.Equal((presses == 1, 3), (asleep, before));
-        if (presses == 1)
-        {
-            Assert.Equal("the third", LastUserText(_chat.Requests[^1]));   // sent as it stood, the model loaded again
-            Assert.Equal(2, embedded.Starts.Count);
-        }
-        else
-        {
-            Assert.Contains("✗ " + ChatScreen.NoAssistantError, output);
-            Assert.Single(embedded.Starts);
-        }
+        Assert.Equal((true, 3), (asleep, before));
+        Assert.Equal("the third", LastUserText(_chat.Requests[^1]));   // sent as it stood, the model loaded again
+        Assert.Equal(2, embedded.Starts.Count);
     }
 }

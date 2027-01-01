@@ -692,6 +692,7 @@ public sealed class WebUiHost : IWebUiHost
                     YouTubeSavedRemovePath => await ReadAsync(context, WebUiJsonContext.Default.WebSavedId).ConfigureAwait(false) is { } unsave ? _backend.RemoveSaved(unsave, remote) : null,
                     YouTubeSavedClearPath => _backend.ClearSaved(remote),   // the body is not read, as Stop's
                     YouTubeSavedMovePath => await ReadAsync(context, WebUiJsonContext.Default.WebSavedMove).ConfigureAwait(false) is { } move ? _backend.MoveSaved(move, remote) : null,
+                    YouTubeSavedMarkPath => await ReadAsync(context, WebUiJsonContext.Default.WebSavedMark).ConfigureAwait(false) is { } mark ? _backend.MarkSaved(mark, remote) : null,
                     YouTubeSavedSavePath => _backend.SaveCurrent(remote),
                     YouTubeSavedSaveListPath => _backend.SaveCurrentList(remote),   // 2026-11-08; no body either
                     BotCheckInputPath => await ReadAsync(context, WebUiJsonContext.Default.WebBotCheckInput).ConfigureAwait(false) is { } input ? await _backend.BotCheckInputAsync(input, remote, context.RequestAborted).ConfigureAwait(false) : null,
@@ -1261,6 +1262,9 @@ public sealed class WebUiHost : IWebUiHost
 
     /// <summary>A saved video moved up, down, to the top or the bottom (later on 2026-10-16).</summary>
     public const string YouTubeSavedMovePath = "/api/youtube/saved/move";
+
+    /// <summary>A saved video marked watched or not watched, or sent back to its start (2027-01-01).</summary>
+    public const string YouTubeSavedMarkPath = "/api/youtube/saved/mark";
 
     /// <summary>The playing video saved (later on 2026-10-16).</summary>
     public const string YouTubeSavedSavePath = "/api/youtube/saved/save";

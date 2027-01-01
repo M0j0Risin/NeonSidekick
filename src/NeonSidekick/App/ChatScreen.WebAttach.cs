@@ -83,9 +83,9 @@ internal sealed partial class ChatScreen
             return null;
         }
 
-        string text = Joined(sent, typed);
-        string shown = Joined(bare, typed);
-        return line with { Text = text, Images = images, Label = OneRow(shown), Shown = shown, WebAttachments = kept };
+        string text = SubmittedLine.JoinLabels(string.Join(' ', sent), typed);
+        string shown = SubmittedLine.JoinLabels(string.Join(' ', bare), typed);
+        return line with { Text = text, Images = images, Label = SubmittedLine.OneRow(shown), Shown = shown, WebAttachments = kept };
 
         // A PDF left off: the PC's warning with the reason, the page's own words.
         void LeftOff(string why, string pageWords)
@@ -94,9 +94,6 @@ internal sealed partial class ChatScreen
             _transcript.WarningAtPc(why);
             SayToPage(page, pageWords);
         }
-
-        static string Joined(List<string> labels, string typed) =>
-            labels.Count == 0 ? typed : typed.Length == 0 ? string.Join(' ', labels) : string.Join(' ', labels) + " " + typed;
     }
 
     /// <summary>

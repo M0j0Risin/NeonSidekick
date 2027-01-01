@@ -448,6 +448,33 @@ public partial class ChatScreenTests
         Assert.DoesNotContain("what is this", told, StringComparison.Ordinal);
     }
 
+    /// <summary>A message moved below such a picture in /queue (2027-01-01) still reaches the bots: the take goes by place, not by the queue's numbers.</summary>
+    [Fact]
+    public async Task ABotChat_TakesAMessageMovedBelowAPicture()
+    {
+        _settings.Update(d => d.TtsOutput = false);
+        _chat.EnqueueText("One. ", "Two.");
+        _chat.BeforeUpdate = (i, _) =>
+        {
+            if (i == 1)
+            {
+                EnqueueTyped("typed first");
+                _running!.EnqueueForTests(new SubmittedLine("what is this", "what is this", [new Files.ImageAttachment("a.png", [1, 2, 3], Files.ImageFile.Png, 1, 1)], "what is this"));
+                _running!.MoveQueuedForTests(0, 1);
+                _running!.PendForTests(new SubmittedLine("/botchat --turns 2 the best pizza", "/botchat --turns 2 the best pizza", [], "/botchat --turns 2 the best pizza"));
+            }
+
+            return Task.CompletedTask;
+        };
+        UnderTheFirstBot(before: 1, () => { });
+        StepsWhenIdle(Line("hi"), Line("/exit"));
+
+        await RunAsync();
+
+        int model = _chat.Requests.ToList().FindIndex(r => r[^1].Text.Contains("what is this", StringComparison.Ordinal));
+        Assert.Contains("typed first", string.Join("\n", _chat.Requests.Skip(1).Take(model - 1).SelectMany(r => r).Select(m => m.Text)), StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// #28: under manual a page's message that waited behind the reply before a chat of bots joins the PC's queue, as at the idle line; one sent during
     /// the chat reaches the bots, and a command waits where it was.

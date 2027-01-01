@@ -101,7 +101,7 @@ public partial class ChatScreenTests
             if (kill && !killed && embedded.Running is not null)
             {
                 killed = true;
-                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Z), Keys.CtrlAlt(ConsoleKey.Z));
+                _scripted!.Push(TwicePressed);
                 while (!token.IsCancellationRequested)
                 {
                     await Task.Delay(5, CancellationToken.None);
@@ -356,7 +356,7 @@ public partial class ChatScreenTests
         {
             if (++asked == 3)
             {
-                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Z), Keys.CtrlAlt(ConsoleKey.Z));
+                _scripted!.Push(TwicePressed);
                 while (!token.IsCancellationRequested)
                 {
                     await Task.Delay(5, CancellationToken.None);
@@ -367,13 +367,13 @@ public partial class ChatScreenTests
 
         string output = await RunAsync();
 
-        Assert.Contains("Embedded model unloaded", output);
+        Assert.Contains(AsleepE2b, output);
         Assert.Null(_session.Assistant);
         Assert.Null(_session.Endpoint);
     }
 
     /// <summary>
-    /// One press during a batch on the embedded models (2026-12-30): the batch stops, no model is loaded again, and the one asleep is the profile's own,
+    /// The key during a batch on the embedded models (2026-12-30): the batch stops, no model is loaded again, and the one asleep is the profile's own,
     /// whichever was under test.
     /// </summary>
     [WindowsFact]
@@ -389,7 +389,7 @@ public partial class ChatScreenTests
             {
                 pressed = true;
                 starts = embedded.Starts.Count;
-                _scripted!.Push(Keys.CtrlAlt(ConsoleKey.Z));
+                _scripted!.Push(TwicePressed);
                 while (!token.IsCancellationRequested)
                 {
                     await Task.Delay(5, CancellationToken.None);

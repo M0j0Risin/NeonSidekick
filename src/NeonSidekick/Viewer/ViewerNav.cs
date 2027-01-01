@@ -5,7 +5,7 @@ namespace NeonSidekick.Viewer;
 /// of the image viewer, like &lt; and &gt;", each "exactly the same as pressing left or right"): a round button at the middle of
 /// each side, <c>&lt;</c> at the left for <see cref="ViewerAction.Newer"/> (←) and <c>&gt;</c> at the right for
 /// <see cref="ViewerAction.Older"/> (→), the newest at the left as the keys and the picture strip run. Each is left out where
-/// its key would do nothing (<see cref="ViewerState.CanNewer"/>, <see cref="ViewerState.CanOlder"/>): no <c>&lt;</c> on the newest
+/// its key would do nothing (<see cref="ViewerState.ShowsNewer"/>, <see cref="ViewerState.ShowsOlder"/>): no <c>&lt;</c> on the newest
 /// picture, no <c>&gt;</c> on the oldest. They show only while the mouse is in the window (the user's pick), fading in and out,
 /// brighter under the mouse, never in the camera's window. Everything here is pure — the squares, which one a point is on,
 /// the fade and the button's pixels — so <see cref="PictureWindow"/> only blends and hit-tests what this decides.

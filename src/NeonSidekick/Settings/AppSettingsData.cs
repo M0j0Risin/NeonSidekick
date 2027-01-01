@@ -1201,7 +1201,7 @@ public sealed class AppSettingsData
     /// Whether a local model's load stops the others on this computer's GPU first (2026-11-10, the user's ask: someone with the VRAM keeps
     /// several up): an embedded model's load or a server on this computer stops the running chosen Docker containers, and any other pick
     /// unloads the embedded model. On by default (the old behavior). Off, they run side by side (embedded models still swap: the main
-    /// server runs one, 2026-11-11, the review); Ctrl+Alt+Z still unloads the embedded model. Container to container is <see cref="DockerServerOneAtATime"/>'s. Read at each connect or load, so no reconnect. No variable.
+    /// server runs one, 2026-11-11, the review); Ctrl+Alt+Z twice still puts the embedded model to sleep. Container to container is <see cref="DockerServerOneAtATime"/>'s. Read at each connect or load, so no reconnect. No variable.
     /// </summary>
     public bool LlmOneLocalModel { get; set; } = true;
 
@@ -3797,7 +3797,7 @@ public sealed class AppSettingsData
     public bool EmbeddedDrafter { get; set; } = true;
 
     /// <summary>
-    /// The minutes the embedded model may sit idle before it is unloaded (2026-11-16, plan lucid-roaming-lantern #44, the user's ask):
+    /// The minutes the embedded model may sit idle before it is put to sleep (<c>Embedded idle sleep</c>, <i>idle unload</i> until 2027-01-01; 2026-11-16, plan lucid-roaming-lantern #44, the user's ask):
     /// no request in flight, no load, reflection, title, turn, botchat, Ralph loop, code audit or gap review running. The next message or
     /// command loads it again under 🦙 (Esc cancels). A model parked behind another server (<c>Model › One local model</c> off) is stopped by the
     /// same rule; a botchat's or an advisor's extra servers too, each on its own clock (2026-12-05; they stayed until then). 0, the default, is off. <see cref="MinEmbeddedIdleUnloadMinutes"/> to

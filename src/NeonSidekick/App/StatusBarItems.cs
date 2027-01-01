@@ -81,7 +81,7 @@ public static class StatusBarItems
         Reading => "reading info while reading is active (/read or /echo)",
         Usage => "context and usage info",
         Kv => "the embedded model's KV cache precision, like 8-bit",
-        Model => "the model's name and its reasoning mark, or 💤 while unloaded",
+        Model => "the model's name and its reasoning mark, or 💤 while asleep",
         WorkingDirectory => "the working directory, as the tool bar shows it (/cwd browse)",
         _ => "",
     };

@@ -1063,7 +1063,7 @@ public sealed record WebFileWords(string Tag, string Failed, string NoPicture, s
 /// list, counted, since 2026-12-27), the row's details toggle, the moves, the two-tap delete and clear all (each with its armed words, clear all's a
 /// sentence for a screen reader and the two words shown), the save button's two faces, the line
 /// while titles are looked up, the playlist's save button's two faces (2026-11-08), and the mark before a saved playlist's title (the PC's
-/// <c>YouTubeText.PlaylistMark</c>, one home for it; 2026-11-08, the review).
+/// <c>YouTubeText.PlaylistMark</c>, one home for it; 2026-11-08, the review), and a row's watched, not watched and rewind buttons (2027-01-01).
 /// </summary>
 public sealed record WebSavedWords(
     string NoMatch,
@@ -1082,7 +1082,10 @@ public sealed record WebSavedWords(
     string Looking,
     string SaveList,
     string ListSaved,
-    string PlaylistMark);
+    string PlaylistMark,
+    string Watched,
+    string NotWatched,
+    string Rewind);
 
 /// <summary>
 /// The Video tab's saved list (later on 2026-10-16, the user's ask: <c>/youtube list</c> under the player): the videos in the user's order, the
@@ -1094,9 +1097,10 @@ public sealed record WebSavedVideos(IReadOnlyList<WebSavedVideo> Items, string F
 /// One saved video: its id (every post names it; the page builds its thumbnail from it), title and channel (null until known), where it was
 /// left, whether it was watched to its end, and the PC pane's footer as two lines (in the PC's time zone). A saved playlist (2026-11-08)
 /// says so (<see cref="Playlist"/>), its thumbnail the video of the entry it was left on, else the list's own thumbnail video (<see cref="Thumb"/>;
-/// null for neither known, the page then draws a ▤ tile). A video's thumbnail is still built from its id.
+/// null for neither known, the page then draws a ▤ tile). A video's thumbnail is still built from its id. <see cref="Done"/> (2027-01-01) is the
+/// dim row's, <c>YouTubeText.Done</c>: watched and not being watched again; <see cref="Watched"/> only names the button.
 /// </summary>
-public sealed record WebSavedVideo(string Id, string? Title, string? Channel, string Place, bool Watched, string Heading, string Details, bool Playlist = false, string? Thumb = null);
+public sealed record WebSavedVideo(string Id, string? Title, string? Channel, string Place, bool Watched, string Heading, string Details, bool Playlist = false, string? Thumb = null, bool Done = false);
 
 /// <summary>
 /// The video the player has open, and whether it is saved (the ☆/★); the playlist it plays in, and whether that is saved (2026-11-08, the
@@ -1140,6 +1144,14 @@ public sealed record WebBotCheckFrame(byte[] Jpeg, string Tag);
 public sealed class WebSavedId
 {
     public string? Id { get; set; }
+}
+
+/// <summary>A saved video marked (2027-01-01): <c>watched</c>, <c>unwatched</c>, or <c>start</c> for its place back at the start.</summary>
+public sealed class WebSavedMark
+{
+    public string? Id { get; set; }
+
+    public string? To { get; set; }
 }
 
 /// <summary>A saved video moved (later on 2026-10-16): <c>up</c>, <c>down</c>, <c>top</c> or <c>bottom</c>, so no extreme numbers go over JSON.</summary>
@@ -1280,6 +1292,7 @@ public sealed class WebVideoReport
 [JsonSerializable(typeof(WebSavedId))]
 [JsonSerializable(typeof(WebBotCheckInput))]
 [JsonSerializable(typeof(WebSavedMove))]
+[JsonSerializable(typeof(WebSavedMark))]
 [JsonSerializable(typeof(WebVideoResume))]
 [JsonSerializable(typeof(WebVideoOwner))]
 [JsonSerializable(typeof(WebVideoChapters))]

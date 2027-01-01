@@ -185,6 +185,22 @@ public static partial class YouTubeIds
     public static bool NamesPlaylistOnly(string? text) =>
         !string.IsNullOrWhiteSpace(text) && !TryParse(text, out _, out _) && (TryParsePlaylist(text, out _, out _, out _, out _) || NamesMix(text));
 
+    /// <summary>
+    /// Whether <paramref name="text"/> is an address rather than words to search for (2027-01-01, the saved pane's add): one word with a scheme, or
+    /// one that opens with a host (<c>www.…</c>, <c>youtube.com</c>, <c>example.com/…</c>).
+    /// </summary>
+    public static bool ReadsAsLink(string? text)
+    {
+        text = text?.Trim();
+        if (string.IsNullOrEmpty(text) || text.Any(char.IsWhiteSpace))
+        {
+            return false;
+        }
+
+        return text.Contains("://", StringComparison.Ordinal) || text.StartsWith("www.", StringComparison.OrdinalIgnoreCase)
+            || IsYouTubeHost(text.Split('/', '?')[0]) || (text.IndexOf('/') is var slash and > 0 && text[..slash].Contains('.'));
+    }
+
     /// <summary>Whether <paramref name="text"/> names a mix: its id, or a link whose <c>list=</c> is one.</summary>
     public static bool NamesMix(string? text)
     {

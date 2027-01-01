@@ -936,6 +936,11 @@ public class ToolRedactionTests
     [InlineData("PASSWORD=$((a")]
     [InlineData("mongo -a docker ")]
     [InlineData("?Signature=&amp;")]
+    // 2027-01-01: a prompt's closing quote, each looking back for the one that opened it.
+    [InlineData("'Password: ', ")]
+    [InlineData("\"token=\" + x ")]
+    [InlineData("' password: ")]
+    [InlineData("\\\"Password: \\\", ")]
     public void ALongBodyOfTheNewRulesNearMisses_IsQuick(string piece) => TimeNearMisses(piece, 400_000, TimeSpan.FromSeconds(15));
 
     /// <summary>Text cut through an emoji (2026-12-31, the last-10 review's plan): half of one is in no JSON, so the string is left to the other rules and nothing is thrown.</summary>
@@ -1071,6 +1076,90 @@ public class ToolRedactionTests
     {
         Assert.Equal(expected, ToolRedaction.Text(text));
         Assert.Equal(expected, ToolRedaction.Prose(text));
+    }
+
+    /// <summary>
+    /// A prompt's closing quote is no password's opening one (2027-01-01, found in Python's own <c>getpass.py</c>): everything up to the next such quote
+    /// went, over lines too, and what reads redacted text (advisors, Ralph's diffs, an audit's evidence) got broken code.
+    /// </summary>
+    [Theory]
+    [InlineData("x = input(\"Password: \")\ny = 1\nz = \"hello\"")]
+    [InlineData("u = \"token=\" + t\nv = \"hello\"")]
+    [InlineData("echo 'Enter password: '; read x\necho 'hello'")]
+    [InlineData("f(`Password: `); g(`x`)")]
+    [InlineData("f(`Password: `)\ng(`x`)")]
+    [InlineData("input(f'{user} password: ')\nprint('x')")]
+    [InlineData("Write-Host \"Password: \" -NoNewline\n$x = \"y\"")]
+    [InlineData("def unix_getpass(prompt='Password: ', stream=None):\n    a = 'x'\ndef win_getpass(prompt='Password: ', stream=None):\n    b = 'y'\ndef fallback_getpass(prompt='Password: ', stream=None):\n    c = 'z'")]
+    // A command kept in a JSON string, in either kind of quote, with a written line break or the string's own end behind.
+    [InlineData("{\"c\":\"echo 'Password: '\\nread 'x'\"}")]
+    [InlineData("{\"c\":\"echo 'Password: '\",\"d\":\"say 'hi'\"}")]
+    [InlineData("{\"c\":\"x = input(\\\"Password: \\\")\\n y = \\\"hello\\\"\"}")]
+    [InlineData("{\"c\":\"echo \\\"Password: \\\"\\nread \\\"x\\\"\"}")]
+    [InlineData("{\"c\":\"echo \\\"Password: \\\"\",\"d\":\"say \\\"hi\\\"\"}")]
+    [InlineData("{\"c\":\"{\\\"a\\\":\\\"input(\\\\\\\"Password: \\\\\\\")\\\\ny=\\\\\\\"b\\\\\\\"\\\"}\"}")]
+    [InlineData("{\"c\":\"'token=' + t; 'x'\"}")]
+    [InlineData("{\"c\":\"y\\n'token=' + t; 'x'\"}")]
+    [InlineData("{\"c\":\"\\\"token=\\\" + t; \\\"x\\\"\"}")]
+    [InlineData("{\"c\":\"y\\n\\\"token=\\\" + t; \\\"x\\\"\"}")]
+    public void APromptsClosingQuote_OpensNoValue(string text)
+    {
+        foreach (string shown in new[] { ToolRedaction.Text(text), ToolRedaction.Prose(text), ToolRedaction.Data(text) })
+        {
+            Assert.Equal(text, shown);
+        }
+    }
+
+    /// <summary>The same with its quotes written as .NET's JSON and HTML write them: a page's data writes the marks plain, as it always has, and hides nothing.</summary>
+    [Theory]
+    [InlineData("f(\\u0027Password: \\u0027, s=None)\ng(\\u0027x\\u0027)", true)]
+    [InlineData("{\"c\":\"input(\\u0022Password: \\u0022)\\ny = \\u0022hello\\u0022\"}", true)]
+    [InlineData("{\"c\":\"input(\\u0027Password: \\u0027)\\ny = \\u0027hello\\u0027\"}", true)]
+    [InlineData("f(&#39;Password: &#39;, s=None)\ng(&#39;x&#39;)", false)]
+    [InlineData("x = input(&quot;Password: &quot;)\ny = &quot;hello&quot;", false)]
+    public void APromptsClosingQuote_WrittenAsACode_OpensNoValue(string text, bool everywhere)
+    {
+        Assert.DoesNotContain("<redacted>", ToolRedaction.Data(text), StringComparison.Ordinal);
+        if (everywhere)
+        {
+            Assert.Equal(text, ToolRedaction.Text(text));
+            Assert.Equal(text, ToolRedaction.Prose(text));
+        }
+    }
+
+    /// <summary>What does hold a password stays hidden beside that rule, and a second run changes nothing (2027-01-01).</summary>
+    [Theory]
+    [InlineData("password: 'SECRET2'", true)]
+    [InlineData("password: ' SECRET2'", true)]
+    [InlineData("\"password\": \"SECRET\"", true)]
+    [InlineData("{'password': ', SECRET'}", true)]
+    [InlineData("password: 'one\nSECRET'", true)]
+    [InlineData("psql -c \"password: 'SECRET'\"", true)]
+    [InlineData("psql -c 'password: \"SECRET\"'", true)]
+    [InlineData("It's password: 'SECRET'", true)]
+    [InlineData("x='a' password: ' SECRET'", true)]
+    [InlineData("x=\"\" password: \" SECRET\"", true)]
+    [InlineData("{\"c\":\"x=\\\"\\\" password: \\\" SECRET\\\"\"}", true)]
+    [InlineData("{\"c\":\"password: \\\"SECRET2\\\"\"}", true)]
+    [InlineData("{\"c\":\"password: \\\" SECRET2\\\"\"}", true)]
+    [InlineData("{\"c\":\"{\\\"password\\\": \\\"SECRET\\\"}\"}", true)]
+    [InlineData("{\"c\":\"{\\\"password\\\": \\\", SECRET\\\"}\"}", true)]
+    [InlineData("{\"c\":\"x=\\\"a\\\" password: \\\" SECRET\\\"\"}", true)]
+    [InlineData("{\"c\":\"psql -c \\\"password: 'SECRET'\\\"\"}", true)]
+    [InlineData("{\"c\":\"It's password: \\\"SECRET\\\"\"}", true)]
+    [InlineData("{\"c\":\"f(\\\"a\\npassword: \\\" SECRET\\\"\"}", true)]        // a written line break ends the look back
+    [InlineData("{\"c\":\"curl -d 'password: '\\\"SECRET2\\\" x 'y'\"}", false)]   // a second run takes one letter more, and did before
+    public void AQuotedPassword_StaysHidden_BesideAPromptsRule(string text, bool stable)
+    {
+        foreach (Func<string, string> mode in new Func<string, string>[] { ToolRedaction.Text, ToolRedaction.Prose, ToolRedaction.Data })
+        {
+            string shown = mode(text);
+            Assert.DoesNotContain("SECRET", shown, StringComparison.Ordinal);
+            if (stable)
+            {
+                Assert.Equal(shown, mode(shown));
+            }
+        }
     }
 
     private static void TimeNearMisses(string piece, int length, TimeSpan most)

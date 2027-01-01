@@ -59,6 +59,13 @@ public sealed record YouTubeSaved
     /// not at every showing. Null once a title is known, and for a row copied from another profile.
     /// </summary>
     public DateTimeOffset? TitleTried { get; init; }
+
+    /// <summary>
+    /// When a video's length lookup last found none (2027-01-01: a live, private or deleted video, or no connection), asked again only after
+    /// <see cref="YouTubeTitles.RetryAfter"/>. Null once a length is known, and for a row copied from another profile; left out of the file then.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public DateTimeOffset? LengthTried { get; init; }
 }
 
 /// <summary><c>youtube.json</c>'s shape: the saved videos and playlists in the order they were saved, the newest last.</summary>
@@ -171,9 +178,61 @@ public sealed class YouTubeLibrary
     public bool LookupDue(YouTubeSaved row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        var now = _time.GetUtcNow();
-        return row.TitleTried is not { } tried || now < tried || now - tried >= YouTubeTitles.RetryAfter;
+        return Due(row.TitleTried);
     }
+
+    /// <summary>
+    /// Whether <paramref name="row"/>'s length is worth a lookup now (2027-01-01, the user's ask): a video with none known, by
+    /// <see cref="LookupDue"/>'s rule. Never a playlist, whose length is its entry's video's.
+    /// </summary>
+    public bool LengthDue(YouTubeSaved row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return !row.Playlist && row.Duration <= 0 && Due(row.LengthTried);
+    }
+
+    private bool Due(DateTimeOffset? last)
+    {
+        var now = _time.GetUtcNow();
+        return last is not { } tried || now < tried || now - tried >= YouTubeTitles.RetryAfter;
+    }
+
+    /// <summary>
+    /// The lengths a lookup found, by video id, in one write (2027-01-01): a length over 0 fills in a saved video that has none, anything else
+    /// stamps it as looked up in vain now. A video no longer saved, or whose length the player told meanwhile, is left as it is.
+    /// </summary>
+    public bool SetLengths(IReadOnlyDictionary<string, double> lengths)
+    {
+        ArgumentNullException.ThrowIfNull(lengths);
+        lock (s_gate)
+        {
+            var videos = Load();
+            bool changed = false;
+            for (int i = 0; i < videos.Count; i++)
+            {
+                if (videos[i] is { Playlist: false, Duration: <= 0 } video && lengths.TryGetValue(video.Id, out double length))
+                {
+                    videos[i] = length > 0 && double.IsFinite(length) ? video with { Duration = length, LengthTried = null } : video with { LengthTried = _time.GetUtcNow() };
+                    changed = true;
+                }
+            }
+
+            return !changed || Save(videos);
+        }
+    }
+
+    /// <summary>
+    /// The saved row <paramref name="id"/> marked watched, its place back at the start as a video seen to the end goes, or marked not watched,
+    /// its place kept (2027-01-01, the user's ask); false when it is not saved or the write failed.
+    /// </summary>
+    public bool MarkWatched(string id, bool watched) => Update(id, v => watched ? AtStart(v) with { Watched = true } : v with { Watched = false });
+
+    /// <summary>The saved row <paramref name="id"/>'s place back at the start, watched or not as it was (2027-01-01); false as <see cref="MarkWatched"/>.</summary>
+    public bool Rewind(string id) => Update(id, AtStart);
+
+    // A playlist's entry goes back to the first with its video and length cleared, or the player starts on the old one.
+    private static YouTubeSaved AtStart(YouTubeSaved row) =>
+        row.Playlist ? row with { Entry = 0, EntryVideo = null, Position = 0, Duration = 0 } : row with { Position = 0 };
 
     /// <summary>The saved row <paramref name="id"/> stamped as looked up in vain now (2026-11-08); false when it is not saved or the write failed.</summary>
     public bool MarkTried(string id)
@@ -444,7 +503,7 @@ public sealed class YouTubeLibrary
     /// <summary>
     /// <c>/profile push|pull youtube [overwrite]</c> (2026-10-25 as <c>videos</c>, renamed 2026-11-08, the user's ask): <paramref name="videos"/>
     /// (another profile's list, its playlists with it) appended in their order, each record whole (where it was left, watched, added, last
-    /// played; never <see cref="YouTubeSaved.TitleTried"/>, the other profile's attempt); a video or playlist this list holds is skipped,
+    /// played; never <see cref="YouTubeSaved.TitleTried"/> or <see cref="YouTubeSaved.LengthTried"/>, the other profile's attempts); a video or playlist this list holds is skipped,
     /// taking only a title, channel, a video's length, or a list's count or thumbnail it lacked, as <see cref="Add"/> does. With <paramref name="overwrite"/>, in place of this list. An entry <see cref="Load"/> would drop is dropped. Unlike <see cref="Load"/>, a file that is there but cannot be read is refused, never written over: a whole
     /// list the user built is at stake.
     /// </summary>
@@ -472,7 +531,7 @@ public sealed class YouTubeLibrary
                 if (at < 0)
                 {
                     // TitleTried was the other profile's attempt: asked about again here (2026-11-08).
-                    kept.Add(Cleaned(video) with { TitleTried = null });
+                    kept.Add(Cleaned(video) with { TitleTried = null, LengthTried = null });
                     added++;
                     changed = true;
                     continue;

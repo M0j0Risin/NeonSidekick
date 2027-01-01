@@ -235,6 +235,7 @@ internal sealed partial class ChatScreen
             SavedRemove = WebRemoveSaved,
             SavedClear = WebClearSaved,
             SavedMove = WebMoveSaved,
+            SavedMark = WebMarkSaved,
             SavedSave = WebSaveCurrent,
             SavedSaveList = WebSaveCurrentList,
             // A bot check card's picture of the Browser window and its input (2026-10-17): ChatScreen.BotCheckWeb.cs.
@@ -1322,16 +1323,13 @@ internal sealed partial class ChatScreen
         return WebJoinsQueue(attached && built.Label.Trim().Length == 0 ? built with { Label = "📎" } : built);
     }
 
-    /// <summary>A line's label on one row: its line breaks as spaces (2026-11-16, the review's #56: a page's line and a phone line's shared it).</summary>
-    private static string OneRow(string text) => text.Replace("\r\n", " ", StringComparison.Ordinal).Replace('\n', ' ').Replace('\r', ' ');
-
     /// <summary>
     /// A page's line from its text alone (2026-10-16, out of <see cref="TakeWebLine"/> for a saved prompt the page's <c>/prompts &lt;n&gt;</c>
     /// sends): never through the PC's paste store, its label one row, routed back to the page when withdrawn.
     /// </summary>
     private static SubmittedLine WebLine(string text, bool asText, System.Net.IPAddress? remote, WebPageRef? page, bool chord = false)
     {
-        return new SubmittedLine(text, text.TrimEnd(), [], OneRow(text)) { FromWeb = true, AsText = asText, Remote = remote, WebPage = page?.Page, Speak = page?.Speak == true, Chord = chord };
+        return new SubmittedLine(text, text.TrimEnd(), [], SubmittedLine.OneRow(text)) { FromWeb = true, AsText = asText, Remote = remote, WebPage = page?.Page, Speak = page?.Speak == true, Chord = chord };
     }
 
     /// <summary>

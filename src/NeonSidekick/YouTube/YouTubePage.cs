@@ -175,6 +175,36 @@ public sealed partial class YouTubePage
     }
 
     /// <summary>
+    /// The lengths of <paramref name="ids"/> from their watch pages (2027-01-01, no key needed), <see cref="YouTubeTitles.Parallel"/> at a time,
+    /// each handed to <paramref name="found"/> as it is read; 0 for a page that gives none or didn't load. Throws only on a cancel.
+    /// </summary>
+    public Task LengthsAsync(IReadOnlyList<string> ids, Action<IReadOnlyDictionary<string, double>> found, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        ArgumentNullException.ThrowIfNull(found);
+        return Parallel.ForEachAsync(ids, new ParallelOptions { MaxDegreeOfParallelism = YouTubeTitles.Parallel, CancellationToken = cancellationToken }, async (id, token) =>
+        {
+            var (body, failure) = await GetAsync(YouTubeChapters.WatchUrl(id), token, YouTubeDataApi.LookupTimeout).ConfigureAwait(false);
+            double length = failure is null ? ParseVideoLength(body!) : 0;
+            if (length <= 0)
+            {
+                DiagnosticLog.Info(Category, $"length of {id}: {(failure is null ? "none on its page" : $"{failure.Failure} {failure.Detail}")}.");
+            }
+
+            found(new Dictionary<string, double>(StringComparer.Ordinal) { [id] = length });
+        });
+    }
+
+    /// <summary>A watch page's video length in seconds (<c>videoDetails.lengthSeconds</c>, a string); 0 for a live one and a page without it. Pure; pinned.</summary>
+    public static double ParseVideoLength(string html)
+    {
+        using var player = InitialJson(html, "ytInitialPlayerResponse");
+        return player is not null && long.TryParse(Path(player.RootElement, "videoDetails", "lengthSeconds"), NumberStyles.None, CultureInfo.InvariantCulture, out long seconds)
+            ? seconds
+            : 0;
+    }
+
+    /// <summary>
     /// The JSON value a page's script assigns to <paramref name="name"/> (<c>ytInitialData</c>, <c>ytInitialPlayerResponse</c>): cut out
     /// whole by <see cref="Utf8JsonReader"/> from the first <c>{</c> after the name, so the end is never guessed; null when the name or a
     /// readable value isn't there. Pure; pinned.

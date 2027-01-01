@@ -1261,7 +1261,7 @@ public enum SettingsField
     WebUiVoice,
 
     /// <summary>
-    /// Typed: the minutes the embedded model may sit idle before it is unloaded, 0 (off) to 1440 (<see cref="Settings.AppSettingsData.EmbeddedIdleUnloadMinutes"/>,
+    /// Typed: the minutes the embedded model may sit idle before it is put to sleep, 0 (off) to 1440 (<see cref="Settings.AppSettingsData.EmbeddedIdleUnloadMinutes"/>,
     /// <c>EmbeddedLlm.EmbeddedIdleUnload</c>, 2026-11-16, plan lucid-roaming-lantern #44). The Embedded tab's row after <see cref="EmbeddedHfDownloadType"/>,
     /// which sits under the catalog by the user's ask; no reconnect (read at each arming), allowed mid-turn. Last in the enum, as every newcomer.
     /// </summary>
@@ -3301,7 +3301,7 @@ internal sealed partial class SettingsMenu
         SettingsField.EmbeddedVramBudget => "Embedded VRAM budget",
         SettingsField.EmbeddedVramOnly => "Embedded VRAM only",
         SettingsField.EmbeddedHfDownloadType => "Embedded download mode",
-        SettingsField.EmbeddedIdleUnloadMinutes => "Embedded idle unload",
+        SettingsField.EmbeddedIdleUnloadMinutes => "Embedded idle sleep",   // "idle unload" until 2027-01-01 (the user's ask); the saved key stays
         SettingsField.EmbeddedVision => "Embedded vision",
         SettingsField.EmbeddedLlmServer => "Embedded servers enabled",
         SettingsField.EmbeddedDrafter => "Embedded drafter",

@@ -197,41 +197,41 @@ public static class EmbeddedLlmText
     private static string Two(string glyph) => glyph + new string(' ', Math.Max(0, 2 - UI.TextCells.Width(glyph)));
 
     /// <summary>
-    /// The idle unload's dim line, at the PC and on the page (2026-11-16, plan lucid-roaming-lantern #44): <c>🦙 Unloaded Gemma 4 26B after
-    /// 20 min idle; the next message loads it again</c> when the main model is kept for a reload (<paramref name="reloads"/>); for a model
-    /// parked behind another server <c>🦙 Unloaded Gemma 4 26B, parked behind LM Studio, after 20 min idle</c>, which waits for <c>/server</c>;
-    /// and with neither, the bare <c>🦙 Unloaded Gemma 4 26B after 20 min idle</c> (2026-11-16, the review's #59 and #133: a parked model
-    /// with no server in front of it promised a reload nothing kept, and "or command" overpromised). Pinned.
+    /// The idle sleep's dim line, at the PC and on the page (2026-11-16, plan lucid-roaming-lantern #44; "asleep" since 2027-01-01, the user's ask:
+    /// <c>Unloaded …</c> until then, beside a key that sleeps it): <c>🦙 Gemma 4 26B is asleep after 20 min idle; the next message loads it again</c> when the
+    /// main model is kept for a reload (<paramref name="reloads"/>); for a model parked behind another server <c>🦙 Gemma 4 26B, parked behind LM Studio, is
+    /// asleep after 20 min idle</c>, which waits for <c>/server</c>; and with neither, the bare <c>🦙 Gemma 4 26B is asleep after 20 min idle</c> (2026-11-16,
+    /// the review's #59 and #133: a parked model with no server in front of it promised a reload nothing kept, and "or command" overpromised). Pinned.
     /// </summary>
     public static string IdleUnloadedNotice(EmbeddedModel model, TimeSpan idle, string? parkedBehind, bool reloads)
     {
         ArgumentNullException.ThrowIfNull(model);
         string minutes = string.Create(CultureInfo.InvariantCulture, $"{idle.TotalMinutes:0} min idle");
         return parkedBehind is not null
-            ? $"🦙 Unloaded {model.Display}, parked behind {parkedBehind}, after {minutes}"
+            ? $"🦙 {model.Display}, parked behind {parkedBehind}, is asleep after {minutes}"
             : reloads
-                ? $"🦙 Unloaded {model.Display} after {minutes}; the next message loads it again"
-                : $"🦙 Unloaded {model.Display} after {minutes}";
+                ? $"🦙 {model.Display} is asleep after {minutes}; the next message loads it again"
+                : $"🦙 {model.Display} is asleep after {minutes}";
     }
 
     /// <summary>
-    /// An extra server's idle unload (2026-12-05, feature idea #27): <c>🦙 Unloaded Qwen3 8B, an extra server, after 20 min idle; the next call
+    /// An extra server's idle sleep (2026-12-05, feature idea #27): <c>🦙 Qwen3 8B, an extra server, is asleep after 20 min idle; the next call
     /// that needs it loads it again</c>, a bot's or an advisor's. <paramref name="display"/> is the catalog's name, else the id. Pinned.
     /// </summary>
     public static string IdleUnloadedExtraNotice(string display, TimeSpan idle) =>
-        string.Create(CultureInfo.InvariantCulture, $"🦙 Unloaded {display}, an extra server, after {idle.TotalMinutes:0} min idle; the next call that needs it loads it again");
+        string.Create(CultureInfo.InvariantCulture, $"🦙 {display}, an extra server, is asleep after {idle.TotalMinutes:0} min idle; the next call that needs it loads it again");
 
-    /// <summary>An extra server's idle unload in the log (2026-12-05). Pinned.</summary>
+    /// <summary>An extra server's idle sleep in the log (2026-12-05). Pinned.</summary>
     public static string IdleUnloadedExtraLogLine(string modelId, TimeSpan idle) =>
-        string.Create(CultureInfo.InvariantCulture, $"Unloaded the extra {modelId} after {idle.TotalMinutes:0} min idle.");
+        string.Create(CultureInfo.InvariantCulture, $"Put the extra {modelId} to sleep after {idle.TotalMinutes:0} min idle.");
 
-    /// <summary>The idle unload's log line for the main model (2026-11-16, review #16: formatted invariant).</summary>
+    /// <summary>The idle sleep's log line for the main model (2026-11-16, review #16: formatted invariant).</summary>
     public static string IdleUnloadedLogLine(string modelId, TimeSpan idle) =>
-        string.Create(CultureInfo.InvariantCulture, $"Unloaded {modelId} after {idle.TotalMinutes:0} min idle.");
+        string.Create(CultureInfo.InvariantCulture, $"Put {modelId} to sleep after {idle.TotalMinutes:0} min idle.");
 
-    /// <summary>The idle unload's log line for a model parked behind <paramref name="behind"/> (null: no server in front of it).</summary>
+    /// <summary>The idle sleep's log line for a model parked behind <paramref name="behind"/> (null: no server in front of it).</summary>
     public static string IdleUnloadedParkedLogLine(string modelId, string? behind, TimeSpan idle) =>
-        string.Create(CultureInfo.InvariantCulture, $"Unloaded {modelId}, parked behind {behind ?? "no server"}, after {idle.TotalMinutes:0} min idle.");
+        string.Create(CultureInfo.InvariantCulture, $"Put {modelId}, parked behind {behind ?? "no server"}, to sleep after {idle.TotalMinutes:0} min idle.");
 
     /// <summary>
     /// The fit marks (2026-11-16, #43): ✅ fits, ⚠️ small context only, 🚫 won't fit (✗ until 2026-11-20, the user's ask: the one
@@ -824,18 +824,18 @@ public static class EmbeddedLlmText
         $"llama.cpp {LlamaRelease.Tag} can't load {(string.IsNullOrWhiteSpace(model) ? "the model" : model)}'s drafter: {reason} (turn Embedded drafter off, or a newer llama.cpp may be needed)";
 
     /// <summary>A start the kill switch (Ctrl+Alt+Z, 2026-10-01) stopped mid-load: what the connect logs, at Info. Pinned.</summary>
-    public static string KilledStart(EmbeddedModel model) => $"{model.Display} was unloaded (Ctrl+Alt+Z) before it finished loading";
+    public static string KilledStart(EmbeddedModel model) => $"{model.Display} was put to sleep (Ctrl+Alt+Z) before it finished loading";
 
     /// <summary>
-    /// The hint row after a first Ctrl+Alt+Z (later on 2026-10-01, the user's ask), which has put the embedded model to sleep since 2026-12-30 (the user's
-    /// ask; it only armed until then); the next within the confirm window unloads it for good. <c>ExitHint</c>'s shape. Pinned.
+    /// The hint row after a first Ctrl+Alt+Z (later on 2026-10-01, the user's ask); the next within the confirm window puts the embedded model to sleep
+    /// (2027-01-01, the user's call; the first slept it from 2026-12-30 and the second unloaded it for good). <c>ExitHint</c>'s shape. Pinned.
     /// </summary>
-    public const string KillArmedHint = "Press Ctrl+Alt+Z again to unload the embedded model";
+    public const string KillArmedHint = "Press Ctrl+Alt+Z again to put the embedded model to sleep";
 
     /// <summary>The log line when a first Ctrl+Alt+Z arms the kill switch. Pinned.</summary>
-    public const string KillArmedLog = "Kill switch (Ctrl+Alt+Z): armed; a second press within two seconds unloads the embedded model.";
+    public const string KillArmedLog = "Kill switch (Ctrl+Alt+Z): armed; a second press within two seconds puts the embedded model to sleep.";
 
-    /// <summary>The notice after Ctrl+Alt+Z's one press (2026-12-30, the user's ask): the model asleep, and what wakes it. Pinned.</summary>
+    /// <summary>The notice after Ctrl+Alt+Z twice (2026-12-30, the user's ask): the model asleep, and what wakes it. Pinned.</summary>
     public static string AsleepNotice(EmbeddedModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
@@ -846,23 +846,23 @@ public static class EmbeddedLlmText
     public static string AsleepLogLine(string modelId) => $"Put {modelId} to sleep (Ctrl+Alt+Z).";
 
     /// <summary>
-    /// The screen's notice after the kill switch (Ctrl+Alt+Z twice, 2026-10-01, the user's ask): the models it unloaded, by their
-    /// display names (a botchat's extras too), and the way back. Pinned.
+    /// The notice after Ctrl+Alt+Z twice where no message wakes them (2026-10-01; the settings name no installed embedded model and no server is connected):
+    /// the models put to sleep, by their display names (a botchat's extras too), and the way back. Pinned.
     /// </summary>
     public static string KilledNotice(IReadOnlyList<string> names)
     {
         ArgumentNullException.ThrowIfNull(names);
-        return $"Embedded model unloaded: {string.Join(", ", names)}. /server loads it again.";
+        return $"🦙 {string.Join(", ", names)} put to sleep; /server loads {(names.Count == 1 ? "it" : "them")} again";
     }
 
     /// <summary>
-    /// The notice after the kill switch unloaded a model left loaded behind another server (2026-11-11, the review: <c>LLM one local
-    /// model</c> off): the chat stays on the server in use, so there is nothing to load again.
+    /// The same with another server in use, which stays connected: a model left loaded behind it (2026-11-11, the review: <c>LLM one local
+    /// model</c> off), or a botchat's extras. Pinned.
     /// </summary>
     public static string KilledParkedNotice(IReadOnlyList<string> names)
     {
         ArgumentNullException.ThrowIfNull(names);
-        return $"Embedded model unloaded: {string.Join(", ", names)}. The server in use stays connected.";
+        return $"🦙 {string.Join(", ", names)} put to sleep; the server in use stays connected";
     }
 
     /// <summary>The log line of a kill (Ctrl+Alt+Z, 2026-10-01): the model ids whose llama-server it stopped.</summary>

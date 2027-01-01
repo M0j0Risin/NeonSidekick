@@ -215,7 +215,7 @@ The catalog, one row per model; the pane lists each build with its size.
 | Gemma 4 E4B | `gemma-4-e4b`, `-q5`, `-q6`, `-q8`, `-bf16`, `-qat` | 5.3–16.1 GB | MTP (file) |
 | Gemma 4 12B | `gemma-4-12b`, `-q5`, `-q6`, `-bf16`, `-qat` | 7.1–24.5 GB | MTP (file) |
 | Gemma 4 26B A4B | `gemma-4-26b-a4b`, `-q5`, `-q6`, `-qat` | 15.7–25 GB | MTP (file) |
-| Gemma 4 31B | `gemma-4-31b`, `-q5`, `-qat` | 18.8–23.6 GB | MTP (file) |
+| Gemma 4 31B | `gemma-4-31b`, `-q2`, `-q3`, `-q5`, `-qat` | 13.5–23.6 GB | MTP (file) |
 | Muse Glimmer 30B | `muse-glimmer-30b`, `-q5` | 19.6–25.5 GB | DFlash (file) |
 | Qwen3.8 27B | `qwen3.8-27b`, `-q5`, `-q6` | 18.5–26.2 GB | MTP (built in) |
 | Qwen3.8 27B NVFP4 (esatapedico) | `qwen3.8-27b-nvfp4-` and `very-low`, `compact-low`, `low`, `medium`, `mid-high`, `high`, `very-high` or `highest` | 15.8–24.1 GB | MTP (built in) |
@@ -229,7 +229,7 @@ The catalog, one row per model; the pane lists each build with its size.
 | Embedded catalog | The embedded models; `/catalog` opens them directly. Enter opens a model's page: *Use now* and *Remove* when installed, *Install and use* or *Install only* when not; `/hf` opens the same page. | — |
 | Embedded download mode | `parallel` fetches each file over 8 connections (about twice as fast); `single` uses one. | `parallel` |
 | Embedded warm-up | After each load, reads the next message's system prompt and tools ahead (🫖 on the lower rule; a double-click cancels it), so the first reply starts sooner. A message sent meanwhile waits for it; [not in headless runs](HEADLESS.md#flags-in-headless-runs). | on |
-| Embedded idle unload | Unloads the embedded model, and any extra server a bot or an advisor started, after this many idle minutes (0–1440; 0 is off); the next use reloads it. One parked behind another server waits for `/server`; [not in headless runs](HEADLESS.md#flags-in-headless-runs). | `off` |
+| Embedded idle sleep | Puts the embedded model to sleep, and any extra server a bot or an advisor started, after this many idle minutes (0–1440; 0 is off): its memory is freed, and the next use loads it again. [Ctrl+Alt+Z](INTERFACE.md#keyboard-shortcuts) works with it off too. One parked behind another server waits for `/server`; [not in headless runs](HEADLESS.md#flags-in-headless-runs). | `off` |
 | Embedded context length | The context window in tokens: 0 (**fit**) is the largest that fits on the GPU within *Embedded VRAM budget*, else 512–1,048,576, held to the model's own window. | 0 (fit) |
 | Embedded KV cache | How precisely the context is held: `fit 32k` to `fit 256k` pick the most precise cache that holds that much on this GPU (with *Embedded context length* set, that length); `16-bit` (llama.cpp's default), `8-bit` (half the memory, as fast) or `4-bit` (a quarter; can cost quality on long contexts). The row shows what `fit` picked and why. A change restarts the server; `/hf` can compare other values without saving. | `fit 128k` |
 | Embedded backend | The llama.cpp build: `auto` (CUDA with NVIDIA driver 580+, else Vulkan, else CPU), `cuda`, `vulkan` or `cpu`. On a Mac, `auto` and `metal` both pick Metal. | `auto` |
@@ -454,7 +454,7 @@ What `/botchat` bots get. See [Bot conversations](COMMANDS.md#bot-conversations)
 |---|---|---|
 | Botchat servers | `single`: every bot uses this profile's server, model and reasoning. `multi`: each uses its own profile's (a blank URL borrows this one's server). | `single` |
 | Botchat embedded mode | Under `multi`, bots on another embedded model: `parent-server` shares the running model; `multi-server` runs one more `llama-server` per model (more memory). | `parent-server` |
-| Botchat stop extra servers | Stops the bots' `multi-server` extras when the chat ends (never an advisor's). Off, they run until `/botchat --kill`, *Embedded idle unload*, or you quit. | on |
+| Botchat stop extra servers | Stops the bots' `multi-server` extras when the chat ends (never an advisor's). Off, they run until `/botchat --kill`, *Embedded idle sleep*, or you quit. | on |
 | Botchat reading pause | A pause to read each reply while no voice plays (*TTS output* off, or a page-started chat's 🔊 off; 0–30); a line you send ends it. | 5 seconds |
 | Botchat max turns | Ends a chat after this many replies when `/botchat` has no `--turns` (0–1000; 0 is no limit). A resume goes on for as many again. | 0 |
 | Botchat limited workflows | The installed workflows the bots draw with (a checklist); needs *ComfyUI tools* and a *ComfyUI › URL*. None ticked: no pictures. | none |
@@ -487,6 +487,7 @@ The loaded skills with scope (`profile`, `global`, `external` or `project`), ver
 
 * move it between the profile and global folders (while *Global skills* is on) or to another profile, copy it to another profile (with no history), or rename it;
 * move it into the working folder's `.agents/skills`, where it becomes the repo's skill ([Project skills and trust](#project-skills-and-trust)); refused when the repo's `.agents` is a link leading outside it;
+* ask the model to improve it: it suggests changes first, and saves them once you agree;
 * edit its `SKILL.md` in your editor, or revert it to a kept version ([Skill history](#skill-history));
 * lock it (`🔒 v4`; [Locking a skill](#locking-a-skill)) or disable it (`⛔ v4` on a dim row; [Disabling a skill](#disabling-a-skill));
 * delete it, after a yes.

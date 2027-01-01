@@ -543,8 +543,8 @@ internal sealed partial class ChatScreen
         taken = TakeHfDraft(typed) && taken;
         // An admin pane's ask (2026-10-15, the admin-tools plan): the same.
         taken = TakeAdminDraft(typed) && taken;
-        // A use on /commands' pane (2026-10-30): the word on the draft, the same.
-        taken = TakeCommandsDraft(typed) && taken;
+        // A use on /commands' pane (2026-10-30), a skill's improve (2027-01-01): on the draft, the same.
+        taken = TakePaneDraft(typed) && taken;
         return (chord, taken);
     }
 
@@ -691,7 +691,8 @@ internal sealed partial class ChatScreen
                 break;
             case SlashCommand.Skills:
                 // A bare /skills: the list shows; a scope pick is refused under the reply (a move could race load_skill).
-                await _skillsMenu.ShowAsync(cancellationToken, Reply).ConfigureAwait(false);
+                // One opened after the reply ended under the pane can close on improve (2027-01-01).
+                PaneDraft(await _skillsMenu.ShowAsync(cancellationToken, Reply).ConfigureAwait(false), onWatcher: true);
                 break;
             case SlashCommand.Comfy when IsComfyOffered(args):
                 // /comfy offered (2026-12-12, the user's ask): the workflow manager over the reply; before the bare word's case, which never reads
@@ -896,7 +897,7 @@ internal sealed partial class ChatScreen
                 await HandleBrowserAsync(args, _flow, cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.Commands:
-                // The bare /commands (2026-10-30): the pane over the reply; a use is kept (_commandsDraft) for the hook after this phase.
+                // The bare /commands (2026-10-30): the pane over the reply; a use is kept (_paneDraft) for the hook after this phase.
                 await HandleCommandsAsync(args, _flow, cancellationToken, onWatcher: true).ConfigureAwait(false);
                 break;
             case SlashCommand.Favorites:

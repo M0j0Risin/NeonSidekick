@@ -311,7 +311,7 @@ public static class ToolbarItems
     /// <summary>One click on the KV cache item (2026-12-04; its precision ahead of the model's name until 2026-12-05): <c>Embedded KV cache: 8-bit · double-click to open</c>. Pinned.</summary>
     public static string KvNote(string precision) => SettingsMenu.QualifiedName(SettingsField.EmbeddedKvCache) + ": " + precision + " · " + DoubleClickNote;
 
-    /// <summary>One click on 💤 after the model's name (2026-12-31): <c>Embedded idle unload: 20 minutes · double-click to open</c>. Pinned.</summary>
+    /// <summary>One click on 💤 after the model's name (2026-12-31): <c>Embedded idle sleep: 20 minutes · double-click to open</c>. Pinned.</summary>
     public static string IdleUnloadNote(int minutes) => SettingsMenu.QualifiedName(SettingsField.EmbeddedIdleUnloadMinutes) + ": " + SettingsMenu.Minutes(minutes) + " · " + DoubleClickNote;
 
     /// <summary>The checklist's name column: "Working directory path" (22) plus two.</summary>

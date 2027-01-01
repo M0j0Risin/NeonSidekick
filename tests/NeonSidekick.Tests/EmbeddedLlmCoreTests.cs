@@ -61,17 +61,18 @@ public class EmbeddedLlmCoreTests
     // ── The catalog ─────────────────────────────────────────────────────────
 
     [Fact]
-    public void TheCatalog_IsTheUsersThirtyEight_InOrder_PinnedToACommit()
+    public void TheCatalog_IsTheUsersFortyOne_InOrder_PinnedToACommit()
     {
         // Alphabetical by name, so each model's builds sit together (2026-09-29, the user's call); one name's builds by size.
         // The eleven of the morning, then the 26B A4B and 31B builds and the Qwens of later that day (the user's picks), then
         // esatapedico's NVFP4 tiers, in their size order (which is their tiers' order); Unsloth's Muse Glimmer 30B pair on 2026-09-30;
         // the E2B's and E4B's Q5/Q6/Q8/BF16 builds on 2026-10-05. The uncensored builds (HauhauCS's, TrevorJS's Muse Glimmer) left on 2026-12-12
         // (the user's ask: /hf installs them); the fifty until then. Qwen4 35B A3B's three replaced Qwen3.6 35B A3B's two on 2026-12-13 (the user's call).
+        // Gemma 4 31B's Q2 and Q3 on 2027-01-01 (the user's ask): its smallest build was 18.8 GB until then.
         Assert.Equal(
             ["gemma-4-12b", "gemma-4-12b-q5", "gemma-4-12b-q6", "gemma-4-12b-bf16", "gemma-4-12b-qat",
              "gemma-4-26b-a4b", "gemma-4-26b-a4b-q5", "gemma-4-26b-a4b-q6", "gemma-4-26b-a4b-qat",
-             "gemma-4-31b", "gemma-4-31b-q5", "gemma-4-31b-qat",
+             "gemma-4-31b-q2", "gemma-4-31b-q3", "gemma-4-31b", "gemma-4-31b-q5", "gemma-4-31b-qat",
              "gemma-4-e2b", "gemma-4-e2b-q5", "gemma-4-e2b-q6", "gemma-4-e2b-q8", "gemma-4-e2b-bf16",
              "gemma-4-e4b", "gemma-4-e4b-q5", "gemma-4-e4b-q6", "gemma-4-e4b-q8", "gemma-4-e4b-bf16", "gemma-4-e4b-qat",
              "muse-glimmer-30b", "muse-glimmer-30b-q5",
@@ -221,13 +222,13 @@ public class EmbeddedLlmCoreTests
     {
         string dir = Path.Combine("C:", "home", "models", "llm");
         var weightsPaths = EmbeddedModelCatalog.Models.Select(m => EmbeddedModelCatalog.WeightsSpec(dir, m).Path).ToList();
-        Assert.Equal(39, weightsPaths.Distinct(StringComparer.OrdinalIgnoreCase).Count());   // 50 until the uncensored builds left (2026-12-12); 38 until Qwen4 (2026-12-13)
+        Assert.Equal(41, weightsPaths.Distinct(StringComparer.OrdinalIgnoreCase).Count());   // 50 until the uncensored builds left (2026-12-12); 38 until Qwen4 (2026-12-13); 39 until the 31B's Q2 and Q3 (2027-01-01)
         var shared = EmbeddedModelCatalog.Models
             .SelectMany(m => new[] { (m.Mmproj!, EmbeddedModelCatalog.MmprojSpec(dir, m)!.Path), (m.Drafter, EmbeddedModelCatalog.DrafterSpec(dir, m)?.Path) })
             .Where(f => f.Item1 is not null)
             .Select(f => (Sha: f.Item1!.Sha256, Path: f.Item2!))
             .ToList();
-        Assert.Equal(39 + 28, shared.Count);   // the projectors and the 28 drafters (50 + 28 until the uncensored builds left, 2026-12-12; Qwen4's three in, 2026-12-13) (Muse Glimmer's two DFlash ones since 2026-09-30, the E2B's and E4B's eight more builds' since 2026-10-05)
+        Assert.Equal(41 + 30, shared.Count);   // the projectors and the 30 drafters (39 + 28 until the 31B's Q2 and Q3, 2027-01-01; 50 + 28 until the uncensored builds left, 2026-12-12; Qwen4's three in, 2026-12-13) (Muse Glimmer's two DFlash ones since 2026-09-30, the E2B's and E4B's eight more builds' since 2026-10-05)
         Assert.All(shared, f => Assert.StartsWith(EmbeddedModelCatalog.SharedFolder(dir) + Path.DirectorySeparatorChar, f.Path, StringComparison.Ordinal));
         int files = shared.Select(f => f.Sha).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         Assert.Equal(files, shared.Select(f => f.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count());   // a path per file, and a file per path

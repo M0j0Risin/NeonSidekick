@@ -102,7 +102,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        await _skillsMenu.ShowAsync(cancellationToken, ReplyRun.Of(false), new SkillsNewStart(name, scope)).ConfigureAwait(false);
+        PaneDraft(await _skillsMenu.ShowAsync(cancellationToken, ReplyRun.Of(false), new SkillsNewStart(name, scope)).ConfigureAwait(false), onWatcher: false);
     }
 
     /// <summary>

@@ -112,64 +112,6 @@ public partial class ChatScreenTests
     }
 
     /// <summary>
-    /// What is to come counts each file once (2026-12-30, the review's #9): two builds sharing a projector and a drafter, and the one llama.cpp runtime both
-    /// need, were each counted twice while the second waited; the drafter only with its setting.
-    /// </summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Downloads_ToCome_CountsWhatTwoPicksShareOnce(bool drafter)
-    {
-        _settings.Update(d => { d.TtsOutput = false; d.EmbeddedDrafter = drafter; });
-        UsePane();
-        var input = Scripted();
-        var embedded = UseEmbedded(new FakeEmbeddedLlm { RuntimeBytes = 700 });
-        var (first, second) = (EmbeddedModelCatalog.Models[0], EmbeddedModelCatalog.Models[1]);
-        Assert.Equal((first.Mmproj!.Sha256, first.Drafter!.Sha256), (second.Mmproj!.Sha256, second.Drafter!.Sha256));
-        var release = new TaskCompletionSource();
-        bool idle = false;
-        HoldTheFirstInstall(embedded, release, () => Volatile.Read(ref idle));
-        int step = 0;
-        long? toCome = null;
-        input.OnWait = () =>
-        {
-            switch (step)
-            {
-                case 0:
-                    step++;
-                    InstallFromTheCatalog(input, 0);
-                    break;
-                case 1:
-                    step++;
-                    Volatile.Write(ref idle, true);
-                    InstallFromTheCatalog(input, 1);
-                    break;
-                case 2:
-                    if (Output.Contains(DownloadText.Queued(Named(second), Named(first)), StringComparison.Ordinal))
-                    {
-                        step++;
-                        toCome = _running!.DownloadBytesToCome();
-                        release.SetResult();
-                    }
-
-                    break;
-                case 3:
-                    if (embedded.Starts.Count > 0)
-                    {
-                        step++;
-                        PushLine(input, "/exit");
-                    }
-
-                    break;
-            }
-        };
-
-        await RunAsync();
-
-        Assert.Equal(first.Model.Bytes + second.Model.Bytes + first.Mmproj.Bytes + (drafter ? first.Drafter.Bytes : 0) + 700, toCome);
-    }
-
-    /// <summary>
     /// ⏵ start now on the queued row: the running download pauses, the queued one starts at once, installs and switches; the paused one goes
     /// back in the line behind it (2026-12-08, review #45: it was dropped, its switch lost), then installs without switching back to itself.
     /// </summary>

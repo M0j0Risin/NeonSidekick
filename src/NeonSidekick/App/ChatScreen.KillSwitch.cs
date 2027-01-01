@@ -25,8 +25,8 @@ internal enum KillScopeKind
 
 internal sealed partial class ChatScreen
 {
-    /// <summary>The log line when Ctrl+Alt+Z finds no embedded model to unload: another server with none left loaded behind it (Model › One local model off keeps one, 2026-11-10), or none loaded. Pinned.</summary>
-    public const string KillSwitchIdleLog = "Ctrl+Alt+Z: no embedded model is loaded; nothing to unload.";
+    /// <summary>The log line when Ctrl+Alt+Z finds no embedded model to put to sleep: another server with none left loaded behind it (Model › One local model off keeps one, 2026-11-10), none loaded, or one asleep already. Pinned.</summary>
+    public const string KillSwitchIdleLog = "Ctrl+Alt+Z: no embedded model is loaded; nothing to put to sleep.";
 
     /// <summary>
     /// The work the model is doing now, innermost first (<see cref="KillScope"/>): a reply, a compact, a <c>/bench</c> run, a
@@ -37,12 +37,12 @@ internal sealed partial class ChatScreen
     /// <summary>The running <c>/botchat</c>'s ESC ladder: the kill switch ends the chat through it. Null with no chat.</summary>
     private BotEscLadder? _botLadder;
 
-    /// <summary>How long after a first Ctrl+Alt+Z the second one unloads the model (the alert shows meanwhile), as <see cref="ExitConfirmWindow"/>.</summary>
+    /// <summary>How long after a first Ctrl+Alt+Z the second one puts the model to sleep (the alert shows meanwhile), as <see cref="ExitConfirmWindow"/>.</summary>
     public static readonly TimeSpan KillSwitchConfirmWindow = TimeSpan.FromSeconds(2);
 
     /// <summary>
     /// The kill switch's arm (later on 2026-10-01, the user's ask: two presses in a row, a safeguard against a stray one): the
-    /// UTC tick until which a second Ctrl+Alt+Z unloads the model, 0 = none. Written and read on whatever task reads the key.
+    /// UTC tick until which a second Ctrl+Alt+Z puts the model to sleep, 0 = none. Written and read on whatever task reads the key.
     /// Other keys do not disarm it, as with the double Ctrl+C: the hook sees its own chord alone.
     /// </summary>
     private long _killArmedUntil;
@@ -51,31 +51,39 @@ internal sealed partial class ChatScreen
     /// Ctrl+Alt+Z (2026-10-01, the user's ask: "immediately unload an embedded model if one is loaded; if using an external LLM
     /// server, the command will simply do nothing"; Ctrl+Alt+X until 2026-12-30), <see cref="UI.KeySource.KillSwitch"/>'s hook: on whatever task read the
     /// key — the idle line, a pane, the watch under a reply or a spinner — so it never waits for a reply, a load or a pane.
-    /// With no embedded model running, loading, asleep or serving a botchat's bots it does nothing at all (a Debug line).
-    /// <para>One press puts the model to sleep (2026-12-30, the user's ask: the idle unload, at once; from later on 2026-10-01 until then it only armed): every
-    /// embedded server is killed (<see cref="LlmSession.KillEmbedded"/>), the work using the model is cancelled as ESC would (every
-    /// <see cref="KillScope"/>, a botchat, and the loop under way, whose next pass would wake it), and the session lets the model go but keeps its name
-    /// (<see cref="LlmSession.EmbeddedAsleep"/>), so 💤 shows and the next message loads it — at once on the idle line, else when the cancelled work has
-    /// wound down on its own task (<see cref="KillScope.Dispose"/>), so its client is never disposed under a request still unwinding. The user's own editor
-    /// (<see cref="KillScopeKind.Edit"/>) stays open: stopping that wait throws away what was written, and the sleep is finished when it closes.
-    /// A model already asleep, or going to sleep, is only armed.</para>
-    /// <para>A second press inside <see cref="KillSwitchConfirmWindow"/>, which <see cref="EmbeddedLlmText.KillArmedHint"/> offers on the hint row meanwhile —
-    /// as an alert (<see cref="UI.ScreenPane.SetAlertHint"/>), since the standing hint is not drawn under a pane or a spinner, where the key works too —
-    /// unloads it for good (<see cref="LlmSession.EmbeddedUnloaded"/>), a sleep still pending too, and stops the editor: the next message asks for a server.
-    /// The saved URL stays, so <c>/server</c> loads a model again.</para>
+    /// With no embedded model running, loading or serving a botchat's bots, or one asleep already, it does nothing at all (a Debug line).
+    /// <para>The first press only arms it: <see cref="EmbeddedLlmText.KillArmedHint"/> on the hint row for <see cref="KillSwitchConfirmWindow"/>, as an alert
+    /// (<see cref="UI.ScreenPane.SetAlertHint"/>), since the standing hint is not drawn under a pane or a spinner, where the key works too.</para>
+    /// <para>The second inside it puts the model to sleep (2027-01-01, the user's call: one press slept it and two unloaded it for good from 2026-12-30, which
+    /// were hard to tell apart, and only the sleep was wanted; no key unloads it for good now): every embedded server is killed
+    /// (<see cref="LlmSession.KillEmbedded"/>), the work using the model is cancelled as ESC would (every <see cref="KillScope"/>, a botchat, and the loop
+    /// under way, whose next pass would wake it), and the session lets the model go but keeps its name (<see cref="LlmSession.EmbeddedAsleep"/>), so 💤 shows
+    /// and the next message loads it, whatever <c>Embedded idle sleep</c> says — at once on the idle line, else when the cancelled work has wound down on its
+    /// own task (<see cref="KillScope.Dispose"/>), so its client is never disposed under a request still unwinding. The user's own editor
+    /// (<see cref="KillScopeKind.Edit"/>) stays open: stopping that wait throws away what was written, and the sleep is finished when it closes.</para>
     /// <para>A model left loaded behind another server (2026-11-11, the review: <c>Model › One local model</c> off, <see cref="LlmSession.EmbeddedParked"/>),
-    /// with no extras, no start and no botchat (a parent-server bot may be on it), is killed alone by one press (2026-12-30; two until then), as nothing is
-    /// left to keep: the reply from the server in use goes on, and the notice is <see cref="EmbeddedLlmText.KilledParkedNotice"/>.</para>
+    /// with no extras, no start and no botchat (a parent-server bot may be on it), is stopped alone: the reply from the server in use goes on, and the notice
+    /// is <see cref="EmbeddedLlmText.KilledParkedNotice"/>.</para>
     /// </summary>
     private void KillSwitch()
     {
-        var pending = Volatile.Read(ref _pendingKill) is { Sleeps: true } going ? going : null;
-        if (_session.Embedded is not { } embedded || (!Live(embedded) && _session.IdleUnloaded is null && pending is null))
+        if (_session.Embedded is not { } embedded || !Live(embedded))
         {
             DiagnosticLog.Debug(AppCategory, KillSwitchIdleLog);
             return;
         }
 
+        long now = _time.GetUtcNow().UtcTicks;
+        if (now >= Volatile.Read(ref _killArmedUntil))
+        {
+            Volatile.Write(ref _killArmedUntil, now + KillSwitchConfirmWindow.Ticks);
+            _pane.SetAlertHint(EmbeddedLlmText.KillArmedHint, KillSwitchConfirmWindow);
+            DiagnosticLog.Debug(AppCategory, EmbeddedLlmText.KillArmedLog);
+            return;
+        }
+
+        Volatile.Write(ref _killArmedUntil, 0);
+        _pane.SetAlertHint(null, TimeSpan.Zero);
         if (_session.EmbeddedParked && embedded.Extras.Count == 0 && !embedded.Starting && Volatile.Read(ref _botLadder) is null)
         {
             // Nothing running uses it (2026-11-11, the review): the chat is on another server, so its work is left alone.
@@ -86,7 +94,7 @@ internal sealed partial class ChatScreen
                 return;
             }
 
-            string parkedNotice = EmbeddedLlmText.KilledParkedNotice(KilledNames(parked, embedded, null));
+            string parkedNotice = EmbeddedLlmText.KilledParkedNotice(KilledNames(parked, embedded));
             RunOrPost(() =>
             {
                 _session.EmbeddedUnloaded();
@@ -95,36 +103,15 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        long now = _time.GetUtcNow().UtcTicks;
-        if (now >= Volatile.Read(ref _killArmedUntil))
-        {
-            Sleep(embedded, pending, now);
-        }
-        else
-        {
-            Unload(embedded, pending);
-        }
+        Sleep(embedded);
     }
 
     /// <summary>Whether any embedded server runs or loads.</summary>
     private static bool Live(IEmbeddedLlm embedded) => embedded.Running is not null || embedded.Extras.Count > 0 || embedded.Starting;
 
-    /// <summary>The first press (2026-12-30): the hint for a second one, and with a server up, the model put to sleep.</summary>
-    private void Sleep(IEmbeddedLlm embedded, PendingKill? pending, long now)
+    /// <summary>The second press: the work on the model stopped, its servers too, and the model put to sleep once that work has wound down.</summary>
+    private void Sleep(IEmbeddedLlm embedded)
     {
-        // Armed only with a model to forget: with the settings on another server (a botchat's extras) this press leaves nothing.
-        if (_session.IdleUnloaded is not null || _session.KeptAsleep(_effective()) is not null)
-        {
-            Volatile.Write(ref _killArmedUntil, now + KillSwitchConfirmWindow.Ticks);
-            _pane.SetAlertHint(EmbeddedLlmText.KillArmedHint, KillSwitchConfirmWindow);
-            DiagnosticLog.Debug(AppCategory, EmbeddedLlmText.KillArmedLog);
-        }
-
-        if (!Live(embedded))
-        {
-            return;   // asleep already, or its work still winding down
-        }
-
         // The loop first: its kill is noted before any scope reads its cancel, so a press between two passes ends it too.
         var scope = KilledScope();
         if (LoopToEnd())
@@ -132,7 +119,7 @@ internal sealed partial class ChatScreen
             LoopWordNow(LoopWord.Kill);
         }
 
-        CancelScopes(all: true, edits: false);
+        CancelScopes();
         var ids = _session.KillEmbedded();
         if (ids.Count == 0)
         {
@@ -140,69 +127,14 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        var names = KilledNames(ids, embedded, null);
-        if (pending is not null)
+        var names = KilledNames(ids, embedded);
+        if (Volatile.Read(ref _pendingKill) is { } pending)
         {
-            pending.Add(names);
+            pending.Add(names);   // one still winding down: a load begun since goes with it
             return;
         }
 
-        FinishWhenDone(new PendingKill(names, sleeps: true), scope);
-    }
-
-    /// <summary>The second press: the model unloaded for good, a sleep not finished yet made into that.</summary>
-    private void Unload(IEmbeddedLlm embedded, PendingKill? pending)
-    {
-        Volatile.Write(ref _killArmedUntil, 0);
-        _pane.SetAlertHint(null, TimeSpan.Zero);
-        // An idle-unloaded model is forgotten too (2026-11-16, #44), even with nothing loaded: the next message asks for a server, as after any
-        // kill, and a parked model's countdown goes with it. Its name joins the notice beside whatever else is killed (the review's #49).
-        var forgotten = _session.IdleUnloaded;
-        _session.ForgetIdleUnload();
-        if (!Live(embedded) && pending is null)
-        {
-            // Only the unloaded model (the review's #67): no server to stop, so no work is cancelled — a botchat or a reply on a hosted server
-            // goes on. A reload under way is Starting, and is cancelled below as any load.
-            SayForgotten(forgotten);
-            return;
-        }
-
-        // The work first, then the servers: a load in progress ends on its token, as Ctrl+C under its spinner ends it, rather
-        // than reading the kill as a crash. The scope's kill is read only once its owner has joined the watcher this runs on.
-        var scope = KilledScope();
-        bool turned = pending?.Forget() ?? false;   // before the cancel: the owner may finish at once
-        CancelScopes(all: true);
-        IReadOnlyList<string> ids = Live(embedded) ? _session.KillEmbedded() : [];   // the first press has stopped them, as a rule
-        if (pending is not null)
-        {
-            pending.Add(KilledNames(ids, embedded, null));
-            if (!turned && _session.IdleUnloaded is { } finished)
-            {
-                // It fell asleep as this press came: forgotten all the same.
-                _session.ForgetIdleUnload();
-                SayForgotten(finished);
-            }
-
-            return;
-        }
-
-        if (ids.Count == 0)
-        {
-            SayForgotten(forgotten);
-            return;
-        }
-
-        FinishWhenDone(new PendingKill(KilledNames(ids, embedded, forgotten), sleeps: false), scope);
-    }
-
-    /// <summary>No server was stopped: the notice names the unloaded model alone, if there was one.</summary>
-    private void SayForgotten(LlmSession.IdleUnload? forgotten)
-    {
-        DiagnosticLog.Debug(AppCategory, KillSwitchIdleLog);
-        if (forgotten is not null)
-        {
-            RunOrPost(() => _transcript.Notice(EmbeddedLlmText.KilledNotice([forgotten.Model.Display])));
-        }
+        FinishWhenDone(new PendingKill(names), scope);
     }
 
     /// <summary>The scope a kill is finished under, null with none. Not a question (2026-12-19): the kill doesn't cancel it, so it would hold the notice until it was answered; nor <c>/claude</c> (2026-12-31, the last-10 review's #19), which a kill leaves running.</summary>
@@ -218,35 +150,23 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
-    /// A kill whose servers are stopped, waiting for the work to wind down (2026-12-30, a notice alone until then): which of the two it ends as. The second
-    /// press may turn a sleep into an unload until it is finished; the finish takes the answer once.
+    /// A kill whose servers are stopped, waiting for the work to wind down (2026-12-30, a notice alone until then): the names it stopped.
     /// </summary>
-    private sealed class PendingKill(IReadOnlyList<string> names, bool sleeps)
+    private sealed class PendingKill(IReadOnlyList<string> names)
     {
-        private const int Sleeping = 0, Unloading = 1, Finished = 2;
-
-        private int _state = sleeps ? Sleeping : Unloading;
         private IReadOnlyList<string> _names = names;
 
         public IReadOnlyList<string> Names => Volatile.Read(ref _names);
 
-        public bool Sleeps => Volatile.Read(ref _state) == Sleeping;
-
         /// <summary>More servers stopped before it was finished.</summary>
         public void Add(IReadOnlyList<string> more) => Volatile.Write(ref _names, [.. Names.Union(more, StringComparer.Ordinal)]);
-
-        /// <summary>The second press: an unload for good. False when it is finished already.</summary>
-        public bool Forget() => Interlocked.CompareExchange(ref _state, Unloading, Sleeping) == Sleeping;
-
-        /// <summary>Finished: true when it was a sleep to the end.</summary>
-        public bool Finish() => Interlocked.Exchange(ref _state, Finished) == Sleeping;
     }
 
     /// <summary>The kill waiting to be finished, null with none. Written by the key's task and the screen's, read on any.</summary>
     private PendingKill? _pendingKill;
 
     /// <summary>Whether the embedded model is asleep by the key, or about to be (2026-12-30). Never after an idle unload: that one any message may wake.</summary>
-    private bool AsleepByKey() => _session is { ShownUnloaded: true, IdleUnloaded.ByKey: true } || Volatile.Read(ref _pendingKill) is { Sleeps: true };
+    private bool AsleepByKey() => _session is { ShownUnloaded: true, IdleUnloaded.ByKey: true } || Volatile.Read(ref _pendingKill) is not null;
 
     /// <summary>
     /// A reconnect owed from a setting changed meanwhile, with the model asleep: true to drop it, the model it wakes as now the one the settings name.
@@ -282,74 +202,43 @@ internal sealed partial class ChatScreen
         scope.Kill = kill;
     }
 
-    /// <summary>The killed models' names for the notice, and the forgotten unloaded one's when it isn't among them (2026-11-16, the review's #49).</summary>
-    private static List<string> KilledNames(IReadOnlyList<string> ids, IEmbeddedLlm embedded, LlmSession.IdleUnload? forgotten)
-    {
-        var names = ids.Select(id => EmbeddedModelCatalog.Find(id, embedded.Catalog)?.Display ?? id).ToList();
-        if (forgotten is not null && !ids.Contains(forgotten.Model.Id, StringComparer.OrdinalIgnoreCase))
-        {
-            names.Add(forgotten.Model.Display);
-        }
-
-        return names;
-    }
+    /// <summary>The killed models' names for the notice.</summary>
+    private static List<string> KilledNames(IReadOnlyList<string> ids, IEmbeddedLlm embedded) =>
+        [.. ids.Select(id => EmbeddedModelCatalog.Find(id, embedded.Catalog)?.Display ?? id)];
 
     /// <summary>
-    /// The kill's last act, on the screen's task: the session lets the embedded model go, kept asleep or not, and the notice. Asleep before the answer is
-    /// taken, so a second press finds the one or the other. With nothing to keep (the settings name another server) it is an unload.
+    /// The kill's last act, on the screen's task: the session lets the embedded model go, kept asleep, and the notice. Asleep before the pending kill is
+    /// cleared, so <see cref="AsleepByKey"/> never misses it between the two. With nothing a message could wake (the settings name another server, or no
+    /// installed model) the notice says what does.
     /// </summary>
     private void FinishKill(PendingKill kill)
     {
-        if (kill.Sleeps)
+        var kept = _session.EmbeddedAsleep(_effective());
+        Interlocked.CompareExchange(ref _pendingKill, null, kill);
+        if (kept is not null)
         {
-            var kept = _session.EmbeddedAsleep(_effective());
-            if (kill.Finish())
-            {
-                Interlocked.CompareExchange(ref _pendingKill, null, kill);
-                if (kept is not null)
-                {
-                    DiagnosticLog.Info(AppCategory, EmbeddedLlmText.AsleepLogLine(kept.Id));
-                }
-
-                _transcript.Notice(kept is not null ? EmbeddedLlmText.AsleepNotice(kept)
-                    : _session.Endpoint is not null ? EmbeddedLlmText.KilledParkedNotice(kill.Names) : EmbeddedLlmText.KilledNotice(kill.Names));
-                return;
-            }
-
-            _session.ForgetIdleUnload();
+            DiagnosticLog.Info(AppCategory, EmbeddedLlmText.AsleepLogLine(kept.Id));
         }
 
-        kill.Finish();
-        Interlocked.CompareExchange(ref _pendingKill, null, kill);
-        _session.EmbeddedUnloaded();
-        _transcript.Notice(EmbeddedLlmText.KilledNotice(kill.Names));
+        _transcript.Notice(kept is not null ? EmbeddedLlmText.AsleepNotice(kept)
+            : _session.Endpoint is not null ? EmbeddedLlmText.KilledParkedNotice(kill.Names) : EmbeddedLlmText.KilledNotice(kill.Names));
     }
 
     /// <summary>
-    /// Ends a running botchat and cancels the running work (2026-10-14, out of <see cref="KillSwitch"/>): every scope but an
-    /// <see cref="KillScopeKind.Aside"/> one (the kill switch unloads the model; a <c>/claude</c> run doesn't use it). True when anything was
-    /// cancelled. The Web UI's Stop takes its own targets first (<see cref="StopTargetsNow"/>) and cancels those alone (2026-10-19).
-    /// <paramref name="edits"/> false (2026-12-30, the kill switch's first press) leaves the user's own editor open.
+    /// The kill switch's cancel (2026-10-14, out of <see cref="KillSwitch"/>): a running botchat ended and every scope cancelled but an
+    /// <see cref="KillScopeKind.Aside"/> one (a <c>/claude</c> run doesn't use the model), a loop's question, and the user's own editor (2026-12-30). The Web
+    /// UI's Stop takes its own targets (<see cref="StopTargetsNow"/>) and cancels those alone (2026-10-19).
     /// </summary>
-    private bool CancelScopes(bool all, bool edits = true)
+    private void CancelScopes()
     {
-        bool any = false;
-        if (Volatile.Read(ref _botLadder) is { } ladder)
-        {
-            ladder.End();
-            any = true;
-        }
-
+        Volatile.Read(ref _botLadder)?.End();
         for (var outer = Volatile.Read(ref _killScopes); outer is not null; outer = outer.Outer)
         {
-            if (all ? outer.Kind is not (KillScopeKind.Aside or KillScopeKind.Ask) && (edits || outer.Kind != KillScopeKind.Edit) : outer.Kind is KillScopeKind.Work or KillScopeKind.Aside)
+            if (outer.Kind is KillScopeKind.Work or KillScopeKind.Load)
             {
                 VoiceSession.SafeCancel(outer.Cts);
-                any = true;
             }
         }
-
-        return any;
     }
 
     /// <summary>

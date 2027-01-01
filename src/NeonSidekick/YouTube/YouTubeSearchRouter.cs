@@ -117,4 +117,11 @@ public sealed class YouTubeSearchRouter : IYouTubeSearch
 
     public Task<YouTubePlaylistInfo?> LookupPlaylistAsync(string playlistId, string? apiKey, CancellationToken cancellationToken) =>
         _api.LookupPlaylistAsync(playlistId, apiKey, cancellationToken);
+
+    /// <summary>The API's lengths with a key, and the watch pages' for what it could not ask about (2027-01-01).</summary>
+    public async Task LengthsAsync(IReadOnlyList<string> ids, string? apiKey, Action<IReadOnlyDictionary<string, double>> found, CancellationToken cancellationToken)
+    {
+        var left = await _api.KeyedLengthsAsync(ids, apiKey, found, cancellationToken).ConfigureAwait(false);
+        await _page.LengthsAsync(left, found, cancellationToken).ConfigureAwait(false);
+    }
 }
