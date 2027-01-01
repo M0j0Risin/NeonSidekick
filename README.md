@@ -59,7 +59,7 @@ On Windows or an Apple Silicon Mac, the app can run a model itself, privately, o
 - Simple aliasing for local models with extremely long or complex names.
 - Intelligent `VRAM-only` mode keeps every model layer in VRAM or a Mac's unified memory.
   * Only the prompt cache can grow in system RAM, up to 8 GB by default.
-  * Optional `idle unload` automatically frees resources when not in use.
+  * Optional `idle sleep` automatically frees GPU resources when not in use.
 - Support for optimized NVFP4 quants on NVIDIA Blackwell GPUs, RTX 50 series or newer (Windows only).
 
 ## Local servers
@@ -77,7 +77,7 @@ Your LLM servers in Docker containers can be managed too (Windows only).
 
 ## Frontier servers
 
-Connect a frontier model as your main model, an advisor or both; an advisor gets read-only tools. Claude Code is a subscription, so you must have logged in as your account first. The other APIs simply use the key you provide (stored encrypted) and bill per message.
+Connect a frontier model as your main model, an advisor or both; an advisor gets read-only tools. Claude Code is a subscription, so you must have logged in as your account in the terminal first. The other APIs simply use the key you provide (stored encrypted) and bill per message.
 
 - Claude Code: your subscription, via MCP through the CLI; the selected model works with Neon's skills and tools only.
 - Anthropic API
@@ -87,21 +87,21 @@ Connect a frontier model as your main model, an advisor or both; an advisor gets
 
 ## Shell safety
 
-The file tools are restricted to the working directory by design, so they police themselves. Every other tool has file and network safety built-in relative to the  job it does, but the shell can do almost **anything**. So, the shell tools must be held by three **tiers** which you can set to fit your needs from completely **locked down** to the **wild west!**
+The file tools are restricted to the working directory by design, so they police themselves. Every other tool has file and network safety built-in relative to the job it does, but the shell can do almost **anything**. So, the shell tools must be held by three **tiers** which you can set to fit your needs from completely **locked down** to the **wild west!**
 
 **Tier 1** - The `shell policy` decides whether the model gets a shell at all, and whether a command not on your `allowed list` asks first.
 
 - 🚫 **off** (default)
-  * No shell or script tool is offered. The model is restricted to native tools only.
+  * No shell or script tool is offered. The model is restricted to offered native `/tools` only.
 - 🔒 **ask**
   * You approve or deny each command not on the `allowed list`.  
 - 🚀 **yolo**
   * Commands run unasked; the `shell police` still check for infractions when enabled.
 
-**Tier 2** - The `shell police` monitor for infractions with varying attention.
+**Tier 2** - The `shell police` monitor their jurisdictions for infractions with varying attention.
 
 - 🥷 **off**
-  * All commands run unchecked by the police.  
+  * All commands run unchecked by the police. Good luck!
 - 👮 **patrol** (default)
   * Checks each command's text before it runs. Infractions cancel the command with no advice to work around it.
 - 🕵️ **detective**
@@ -124,19 +124,19 @@ The file tools are restricted to the working directory by design, so they police
 - 🦋 **unisolated** (default)
   * Shell commands run normally, with your own identity and rights.  
 - 🫧 **isolated**
-  * The operating system holds the boundary, so even a command that slips past the police can't write outside the working directory. On a Mac it can still [read your other files](docs/MAC.md#shell-isolation).
+  * The operating system holds the permissions boundary, so even a command that slips past the police can't write outside the working directory, read your personal files, or reach local servers and Docker. On a Mac, credentials are blocked but [your other files stay readable](docs/MAC.md#shell-isolation).
 
   **Network:** under isolation, the container's network can be cut off or opened as needed.
 
   - 🧱 **none** (default): no network at all.
   
-  - 🌍 **internet**: the internet.
+  - 🌍 **internet**: the whole internet.
   
   - 🏡 **lan**: your private local network.
   
   - 🌉 **both**: the internet and your private local network.
   
-  - 🛡️ **hosts**: only the local machines and ports you list, plus the internet if you want it (Windows only).
+  - 🛡️ **hosts**: Windows firewall enforces only the local machines and ports you list, plus the internet if you want it (Windows only).
 
 ## Getting started
 
@@ -153,34 +153,25 @@ The file tools are restricted to the working directory by design, so they police
 - **A language model:** an [embedded](#embedded-server) one the app runs itself, one on [your own server](#local-servers), or a [frontier model](#frontier-servers).
   * For local models, a graphics card with **16 GB of VRAM or more** (NVIDIA with driver 580 or newer, or any Vulkan card) **or an Apple Silicon Mac.**
   
-  * A larger graphics card with **32 GB of VRAM or more** can run the biggest (20-35B) quants in the default embedded catalog and many more on Hugging Face. Most local testing for this app was done on Windows 11 with a 32 GB GeForce RTX 5090 on 64 GB of system RAM. In particular, the dense Qwen3.8 27B NVFP4 quants are excellent on this setup.
+  * A larger graphics card with **32 GB of VRAM or more** can run the biggest (20-35B) quants in the default embedded catalog and many more on Hugging Face. Most local testing for this app was done on Windows 11 and a GeForce RTX 5090 with 32 GB VRAM and 64 GB system RAM.
   
-  * Support for highly-intelligent models on smaller cards is limited. But, the smaller Gemma models (E2B, E4B & 12B) can load effectively on cards below 16 GB, including 16 GB MacBooks which share that 16 GB with the system. Gemma 4 12B, in particular, calls tools well enough and can be a good driver for some workflows. The smaller ones (E2B & E4B) can handle chat and simple tool calls, but will break down with more complex tasks.
+  * Support for highly-intelligent models on smaller cards is limited. But, the smaller Gemma models (E2B, E4B & 12B) can load effectively on cards below 16 GB, including 16 GB MacBooks which share that 16 GB with the system. Gemma 4 12B, in particular, calls tools well enough and can be a good driver for some workflows. The smaller ones (E2B & E4B) can handle chat and simple tool calls, but will break down with more complex tasks. The built-in catalog and Hugging Face browsers help you choose the best quants for your specific hardware.
   
-  * When running a local model isn't an option, or you want some Frontier power, use the frontier servers. Frontier models are priced independently per-model. But, even the lower-end models like Anthropic's Haiku, OpenAI's GPT 6 Luna or Gemini's 3.8 Flash can keep up with most 20-35B local models for pennies. Then, use the more expensive, higher-tier models only when you need them, as a main model or advisor. 
+  * When running a local model isn't an option, or you want some frontier power, use the frontier servers. Frontier services are priced per-model. But, generally speaking, the less-expensive, lower-tier models like Anthropic's Haiku, OpenAI's GPT 6 Luna or Gemini's 3.8 Flash can keep up with most 20-35B local models for pennies. Then, use the more expensive, higher-tier models only when you need them, as a main model or advisor. 
   
-  * With the Claude Code server, billing works the same as using Claude Code in the terminal where each message counts against your hourly/weekly usage. It works completely in the background and you can still use Claude Code in another terminal along side it. It's easily the most cost-effective way to run this app with a frontier model as a daily driver, and quite possibly the fastest performance of any option.
+  * With the Claude Code server, billing works the same as using Claude Code in the terminal where each message counts against your hourly/weekly usage. It works completely in the background and you can still use Claude Code in another terminal alongside it. It's easily the most cost-effective way to run this app with a frontier model as a daily driver. Use Haiku for the easy stuff and Sonnet, Opus and Fable for the bigger challenges. As the others, profiles using Claude Code server can function as a main model or advisor. The app also offers the `/claude` command which calls Claude Code directly in any session.
 
 Only for some features:
 
 - **Web pages that need a real browser, and PDFs:** Edge, Chrome or Brave (or Chromium on a Mac).
-
 - **`/claude` and the Claude Code server:** Claude Code installed.
-
 - **Scripts in Python or Node:** Python or Node installed.
-
 - **`bash` on Windows:** Git Bash.
-
 - **PowerShell on a Mac:** PowerShell 7 (`pwsh`).
-
 - **The video and Browser windows on Windows 10:** the free Microsoft Edge WebView2 Runtime (Windows 11 has it).
-
 - **Voice and the embedded model on Windows:** [Microsoft's Visual C++ runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). Most PCs have it, and the app says so if yours doesn't.
-
 - **The integrations:** the thing itself, such as Home Assistant, ComfyUI, Docker Desktop, an Obsidian vault or a YouTube API key.
-
 - **Other web search:** a SearXNG server ([setup with Docker](docs/DOCKER_SEARXNG_WIN_MAC.md)), or an MCP web-search server.
-
 - **On a Mac?** A few features need Windows or macOS 14; [On a Mac](docs/MAC.md) covers setup and every difference.
 
 ### Install
