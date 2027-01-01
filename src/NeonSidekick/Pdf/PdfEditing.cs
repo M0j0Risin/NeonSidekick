@@ -106,7 +106,7 @@ public sealed class PdfEditing
         var outcome = _files.Resolve(path, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return (null, path, FileText.Error(outcome, path, "read"));
+            return (null, path, FileText.Error(outcome, _files.Named(outcome, path), "read"));
         }
 
         string display = _files.Relative(full);
@@ -140,7 +140,7 @@ public sealed class PdfEditing
         var outcome = _files.Resolve(target, forWrite: true, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return FileText.Error(outcome, target, "write");
+            return FileText.Error(outcome, _files.Named(outcome, target), "write");
         }
 
         return !overwrite && File.Exists(full) ? FileText.Error(FileOutcome.Exists, _files.Relative(full), "write") : null;

@@ -170,7 +170,7 @@ public sealed class MacLogAccess
             var outcome = Files.Resolve(relative, forWrite: false, out string full);
             if (outcome != FileOutcome.Ok)
             {
-                return (null, FileText.Error(outcome, relative, "read"));
+                return (null, FileText.Error(outcome, Files.Named(outcome, relative), "read"));
             }
 
             if (!Directory.Exists(full))

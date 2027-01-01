@@ -25,6 +25,9 @@ public static class PdfText
     /// <summary>A web address that is a PDF already (2026-10-14, the PDF plan's gaps 15 and 23). Pinned.</summary>
     public static string UrlIsPdf(string url) => $"Error: {url} is a PDF already; download_file saves it, and web_fetch reads it";
 
+    /// <summary>A web address that gives a file to download, no page (2027-01-01, the last-10 review's second series, its #8: its print never ended). Pinned.</summary>
+    public static string UrlIsFile(string url) => $"Error: {url} is a file to download, not a page to print; download_file saves it";
+
     /// <summary>A PDF given to make a PDF of; it names what reads and edits one instead (2026-10-14, the PDF plan's gap 75). Pinned.</summary>
     public static string AlreadyPdf(string file) => $"Error: {file} is a PDF already; read_pdf reads it, and pdf_edit merges, cuts, turns or fills one";
 

@@ -154,35 +154,50 @@ public sealed class SearchFilesTool : FileTool
         int? limit = request.Limit is { } asked ? Math.Clamp(asked, 1, maxLimit) : null;
         int? depth = request.Depth;
         int walkDepth = depth is { } d ? Math.Max(1, d) : int.MaxValue;
+        bool untrusted = sandbox.IsUntrusted;
         if (needle.Trim().Length > 0)
         {
             bool countFiles = string.Equals((request.Output ?? "").Trim(), FilesOutput, StringComparison.OrdinalIgnoreCase);
-            var result = Fenced(sandbox, sandbox.Search(needle, path, files, request.Regex, cancellationToken, request.Context, limit ?? Math.Min(WorkingDirectory.DefaultSearchLimit, maxLimit), walkDepth, countFiles ? SearchOutput.Files : SearchOutput.Content));
-            return (countFiles ? FileText.SearchFiles(result, needle) : UntrustedText.WithNote(FileText.SearchHits(result, needle)), result.Budgeted);
+            var result = Fenced(untrusted, sandbox.Search(needle, path, files, request.Regex, cancellationToken, request.Context, limit ?? Math.Min(WorkingDirectory.DefaultSearchLimit, maxLimit), walkDepth, countFiles ? SearchOutput.Files : SearchOutput.Content));
+            return (Noted(countFiles ? FileText.SearchFiles(result, needle) : FileText.SearchHits(result, needle)), result.Budgeted);
         }
 
         if (string.Equals((request.Order ?? "").Trim(), ModifiedOrder, StringComparison.OrdinalIgnoreCase))
         {
             var recent = sandbox.Recent(path, limit ?? Math.Min(WorkingDirectory.DefaultRecent, maxLimit), cancellationToken, walkDepth, files);
-            return (FileText.Recent(recent), recent.Budgeted);
+            return (Noted(FileText.Recent(untrusted ? recent with { Entries = [.. recent.Entries.Select(e => e with { RelativePath = UntrustedText.Fenced(e.RelativePath) })] } : recent)), recent.Budgeted);
         }
 
         if (!string.IsNullOrWhiteSpace(files))
         {
-            return (FileText.Found(sandbox.Find(files, path, cancellationToken, limit ?? Math.Min(WorkingDirectory.DefaultFindLimit, maxLimit), walkDepth), files.Trim()), false);
+            var found = sandbox.Find(files, path, cancellationToken, limit ?? Math.Min(WorkingDirectory.DefaultFindLimit, maxLimit), walkDepth);
+            return (Noted(FileText.Found(untrusted ? found with { Paths = [.. found.Paths.Select(UntrustedText.Fenced)] } : found, files.Trim())), false);
         }
 
         int levels = Math.Clamp(depth ?? 1, 1, WorkingDirectory.MaxTreeDepth);
-        return levels == 1
-            ? (FileText.Listing(sandbox.List(path, cancellationToken, limit ?? Math.Min(WorkingDirectory.MaxEntries, maxLimit))), false)
-            : (FileText.Listing(sandbox.FileTree(path, limit ?? Math.Min(WorkingDirectory.MaxEntries, maxLimit), levels), levels), false);
+        if (levels == 1)
+        {
+            var listed = sandbox.List(path, cancellationToken, limit ?? Math.Min(WorkingDirectory.MaxEntries, maxLimit));
+            return (Noted(FileText.Listing(untrusted ? listed with { Entries = [.. listed.Entries.Select(e => e with { Name = UntrustedText.Fenced(e.Name) })] } : listed)), false);
+        }
+
+        var tree = sandbox.FileTree(path, limit ?? Math.Min(WorkingDirectory.MaxEntries, maxLimit), levels);
+        return (Noted(FileText.Listing(untrusted ? tree with { Entries = [.. tree.Entries.Select(e => e with { Name = UntrustedText.Fenced(e.Name) })] } : tree, levels)), false);
+
+        // The note follows what was fenced, never a ⟪ in the user's own files (2027-01-01, the last-10 review's second series, its #9).
+        string Noted(string answer) => untrusted ? UntrustedText.WithNote(answer) : answer;
     }
 
-    /// <summary>The lines a search of the downloads folder found, each fenced (2026-12-31): strangers' files, whatever their marks say. Any other folder's as they are.</summary>
-    private static SearchResult Fenced(WorkingDirectory sandbox, SearchResult result) => !sandbox.Options.Untrusted ? result : result with
+    /// <summary>
+    /// The lines a search of the downloads folder found, each fenced (2026-12-31): strangers' files, whatever their marks say. Any other folder's as they are.
+    /// The names too, here and in every listing (2027-01-01, its #32): a page chose them.
+    /// </summary>
+    private static SearchResult Fenced(bool untrusted, SearchResult result) => !untrusted ? result : result with
     {
+        Files = [.. result.Files.Select(f => f with { RelativePath = UntrustedText.Fenced(f.RelativePath) })],
         Hits = result.Hits.Select(h => h with
         {
+            RelativePath = UntrustedText.Fenced(h.RelativePath),
             Text = UntrustedText.Fenced(h.Text),
             Before = h.Before.Select(UntrustedText.Fenced).ToList(),
             After = h.After.Select(UntrustedText.Fenced).ToList(),

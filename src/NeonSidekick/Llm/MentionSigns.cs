@@ -49,12 +49,13 @@ public static class MentionName
 
     /// <summary>
     /// A path as a <c>@</c> mention spells it, bare: without its sign, its quotes or both (2026-12-30, the review's #23: the model drops the sign, as the rule
-    /// asks, and may keep the pair); null when it has neither. Pure.
+    /// asks, and may keep the pair); null when it has neither. The fence a tool's answer put round a path goes first (2027-01-01, the last-10 review's second
+    /// series, its #32: a page names its download in one). Pure.
     /// </summary>
     public static string? Path(string? path)
     {
         string text = (path ?? "").Trim();
-        string bare = Unquoted(Without(text, '@') ?? text);
+        string inside = Tools.UntrustedText.Unquoted(text), bare = Unquoted(Without(inside, '@') ?? inside);
         return bare.Length > 0 && bare != text ? bare : null;
     }
 }

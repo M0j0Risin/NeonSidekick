@@ -10,6 +10,8 @@ namespace NeonSidekick.Tests.Fakes;
 /// A loopback site whose pages start downloads (2026-12-31, the browser downloads): <c>/page/&lt;kind&gt;/&lt;name&gt;</c> is a page that clicks a link to
 /// <c>/&lt;kind&gt;/&lt;name&gt;</c> as it loads, <c>/link/&lt;kind&gt;/&lt;name&gt;</c> one that waits to be clicked. The kinds: <c>file</c> whole at once, <c>slow</c> a piece
 /// every 300 ms for <see cref="SlowFor"/>, <c>big</c> declaring 90 MB, <c>stall</c> a piece and then nothing, <c>path</c> suggesting a name with a path in it.
+/// <c>/many/&lt;count&gt;/&lt;name&gt;</c> is a page that starts that many at once (2027-01-01): a <c>slow</c> one, which holds the read open, small whole ones up to the
+/// hundredth, and from there a <c>drip</c> each, which never ends until the browser lets go of it.
 /// </summary>
 public sealed class DownloadSite : IAsyncDisposable
 {
@@ -29,6 +31,11 @@ public sealed class DownloadSite : IAsyncDisposable
     public TimeSpan SlowFor { get; init; } = TimeSpan.FromSeconds(5);
 
     public ConcurrentQueue<string> Asked { get; } = new();
+
+    private int _cutOff;
+
+    /// <summary>How many <c>drip</c>s the browser had let go of when the <c>slow</c> one was whole.</summary>
+    public int CutOffBySlowEnd { get; private set; }
 
     public Uri Url(string path) => new("http://127.0.0.1:" + Port.ToString(CultureInfo.InvariantCulture) + path);
 
@@ -72,6 +79,14 @@ public sealed class DownloadSite : IAsyncDisposable
                 string path = head.ToString().Split(' ')[1];
                 Asked.Enqueue(path);
                 string[] parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length == 3 && parts[0] == "many")
+                {
+                    int count = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                    string script = "<script>for(let i=0;i<" + count.ToString(CultureInfo.InvariantCulture) + ";i++){const f=document.createElement('iframe');f.src=(i==0?'/slow/':i<100?'/file/':'/drip/')+i+'-" + parts[2] + "';document.body.append(f);}</script>";
+                    await SendAsync(stream, "text/html", null, Encoding.UTF8.GetBytes("<html><body><p>" + string.Concat(Enumerable.Repeat("readable words ", 60)) + "</p>" + script + "</body></html>"));
+                    return;
+                }
+
                 if (parts.Length == 3)
                 {
                     string words = string.Concat(Enumerable.Repeat("readable words ", 60));
@@ -96,6 +111,23 @@ public sealed class DownloadSite : IAsyncDisposable
                         {
                             await stream.WriteAsync(new byte[1000], _stop.Token);
                             await Task.Delay(300, _stop.Token);
+                        }
+
+                        CutOffBySlowEnd = Volatile.Read(ref _cutOff);
+                        break;
+                    case "drip":
+                        await HeadAsync(stream, "application/octet-stream", name, 90_000_000);
+                        try
+                        {
+                            while (true)
+                            {
+                                await stream.WriteAsync(new byte[1000], _stop.Token);
+                                await Task.Delay(50, _stop.Token);
+                            }
+                        }
+                        catch (IOException)
+                        {
+                            Interlocked.Increment(ref _cutOff);
                         }
 
                         break;

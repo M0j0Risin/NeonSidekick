@@ -204,7 +204,7 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | Command | What it does |
 |---|---|
 | `/view` | The working directory's own pictures in the [picture pane](INTERFACE.md#pane-keys): a list with a preview. Attach, copy, pin, collage and album take the pictures listed; typing narrows them. |
-| `/view <image>\|<folder>` | The same for a folder, or an image's folder with the cursor on it: a path in the working directory, or a full path in the profile's images folder. A PDF opens in the [Browser window](INTERFACE.md#the-browser-window), or in Preview with no Browser window ([MAC.md](MAC.md#what-works)). |
+| `/view <image>\|<folder>` | The same for a folder, or an image's folder with the cursor on it: a path in the working directory, or a full path in the profile's images or downloads folder. A PDF opens in the [Browser window](INTERFACE.md#the-browser-window), or in Preview with no Browser window ([MAC.md](MAC.md#what-works)). |
 | `/view <image>\|<folder> --window` | Opens an image, or a folder's newest picture, in the [picture viewer](INTERFACE.md#the-picture-viewer). |
 | `/view <image> --chat` | Draws it in the transcript instead. |
 | `/view <image>\|<folder> --thumbs` | Opens the folder in the [thumbnail browser](INTERFACE.md#the-thumbnail-browser), in step with the viewer. |
@@ -715,7 +715,7 @@ A favorite points at a picture's file, never copies it. Favorites and categories
 
 * **Marking:** F in the [picture viewer](INTERFACE.md#the-picture-viewer) or [thumbnail browser](INTERFACE.md#the-thumbnail-browser), the [picture menu](INTERFACE.md#the-picture-menu)'s rows, `/favorites add`, or ☆ on the [Web UI](INTERFACE.md#pictures). A temporary copy can't be marked: save it first.
 * **Kept safe:** Del, the purges, the model's `delete` and a private conversation's end skip a favorite (unmark it first). While the favorites can't be read, nothing is deleted. Clearing only unmarks.
-* **Missing:** a file moved or renamed outside the app shows as missing; *find missing* (**⋯ more** on the pane) looks in the working and images folders by name and contents.
+* **Missing:** a file moved or renamed outside the app shows as missing; *find missing* (**⋯ more** on the pane) looks in the working, images and downloads folders by name and contents.
 * **Attaching** takes up to *File view image max (per call)* and says how the set fits *Model › Max images* and *Model › Max images size*. A camera photo or screenshot follows *Camera › Keep in sessions* or *Screen › Keep in sessions*.
 * **A pin** sends the set as it was pinned; after changing the category, pin it again. It is saved with the session; `/new`, `/clear` and a profile switch drop it. The Claude Code server gets it once.
 * **Copying a set** from the pane asks first, naming the working folder; `/favorites copy` doesn't ask.

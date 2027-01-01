@@ -80,7 +80,7 @@ public sealed class UncFetchTool : UncTool
             var side = files.Resolve(relative, forWrite: false, out _);
             if (side != FileOutcome.Ok)
             {
-                return (Text: UncText.Scoped(FileText.Error(side, relative, "fetch"), target), Done: false, From: "", To: "");
+                return (Text: UncText.Scoped(FileText.Error(side, files.Named(side, relative), "fetch"), target), Done: false, From: "", To: "");
             }
 
             var copied = WorkingDirectory.CopyBetween(files, relative, _sandbox, to, overwrite ?? false, cancellationToken);

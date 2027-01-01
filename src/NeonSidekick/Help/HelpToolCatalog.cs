@@ -115,7 +115,7 @@ internal static class HelpToolCatalog
         T(RenderChartTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Draws a bar, line or pie chart of a table, given as text or a CSV, TSV or JSON file, to a PNG in the profile's images folder.", setup: BrowserSetup),
         T(RenderCollageTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Lays pictures out in a grid with captions and a title, saved as one JPEG or PNG in the profile's images folder.", setup: BrowserSetup),
         // The picture favorites (2026-11-29): the user's marked pictures, by number, never by a path the model picks.
-        T(FavoritePicturesTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Lists the user's favorite pictures by category and shows the model those in the working directory or the images folder."),
+        T(FavoritePicturesTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Lists the user's favorite pictures by category and shows the model those in the working directory, the images folder or the downloads folder."),
         T(FavoriteEditTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Marks a picture a favorite, or tags favorites with one of the user's categories; it never makes a category."),
         T(FavoriteCopyTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Copies favorites into the working directory after asking every time; never overwrites. Headless only with `--allow favorites`."),
         // Video (2026-11-12): no setup line; a file with no player opens in its default app.
@@ -267,7 +267,7 @@ internal static class HelpToolCatalog
         T(HaAssistTool.ToolName, ToolsText.HomeAssistantGroupTitle, SettingsField.HomeAssistantTools, "Hands one plain sentence to Home Assistant's own Assist agent.", setup: HaSetup),
         // Print
         T(ListPrintersTool.ToolName, ToolsText.PrintTabTitle, SettingsField.PrintTools, "Lists the printers installed on the user's computer, marking the default."),
-        T(PrintFileTool.ToolName, ToolsText.PrintTabTitle, SettingsField.PrintTools, "Prints a file from the working directory, or a saved picture by its full path, on the user's printer.", setup: PrintSetup),
+        T(PrintFileTool.ToolName, ToolsText.PrintTabTitle, SettingsField.PrintTools, "Prints a file from the working directory, or one in the profile's images or downloads folder by its full path, on the user's printer.", setup: PrintSetup),
         // Camera
         T(CameraCaptureTool.ToolName, ToolsText.CameraTabTitle, SettingsField.CameraTools, "Asks the user for a photo from their camera and shows it to the model.", headless: false, pane: true, setup: PictureSetup("a camera")),
         // Screen

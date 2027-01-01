@@ -188,7 +188,7 @@ public static class OfficeReader
         var outcome = files.Resolve(path, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            refused = FileText.Error(outcome, path, "read");
+            refused = FileText.Error(outcome, files.Named(outcome, path), "read");
             return null;
         }
 

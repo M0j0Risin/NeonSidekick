@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Llm.Tools;
 
 namespace NeonSidekick.Web;
 
@@ -41,6 +42,9 @@ public sealed record FetchResult(FetchOutcome Outcome, string Url, string FinalU
 
     /// <summary>The address was a file, not a page: <see cref="Downloads"/> is the whole answer.</summary>
     public bool WasFile { get; init; }
+
+    /// <summary>The server sent it as an attachment, which a browser saves rather than shows (2027-01-01; over HTTP alone).</summary>
+    public bool Attachment { get; init; }
 
     public static FetchResult Fail(FetchOutcome outcome, string url, string detail, int status = 0, string engine = WebText.HttpEngine) =>
         new(outcome, url, url, status, "", null, "", engine, detail, false);
@@ -476,7 +480,7 @@ public sealed class WebFetcher
 
         if (first.RetryAfter is not null)
         {
-            DiagnosticLog.Info(Category, $"{url}: a rate limit, not a bot check; the headless browser would only add to it.");
+            DiagnosticLog.Info(Category, $"{ToolRedaction.LogAddress(url)}: a rate limit, not a bot check; the headless browser would only add to it.");
             return first;
         }
 
@@ -484,11 +488,11 @@ public sealed class WebFetcher
         var executable = _browser.Locate(options.BrowserPath);
         if (executable is null)
         {
-            DiagnosticLog.Info(Category, $"{url}: {why}; no headless browser to try instead.");
+            DiagnosticLog.Info(Category, $"{ToolRedaction.LogAddress(url)}: {why}; no headless browser to try instead.");
             return shell ? first : first with { Detail = first.Detail + WebText.NoBrowserToTry };
         }
 
-        DiagnosticLog.Info(Category, $"{url}: {why}; trying the headless browser.");
+        DiagnosticLog.Info(Category, $"{ToolRedaction.LogAddress(url)}: {why}; trying the headless browser.");
         var second = await BrowserAsync(url, options, cancellationToken, executable).ConfigureAwait(false);
         if (second.Ok)
         {
@@ -497,7 +501,7 @@ public sealed class WebFetcher
 
         if (shell)
         {
-            DiagnosticLog.Info(Category, $"{url}: the headless browser failed too ({second.Detail}); keeping the shell.");
+            DiagnosticLog.Info(Category, $"{ToolRedaction.LogAddress(url)}: the headless browser failed too ({second.Detail}); keeping the shell.");
             return first with { Downloads = second.Downloads };
         }
 
@@ -636,7 +640,7 @@ public sealed class WebFetcher
                         return (null, FetchResult.Fail(refused, url.AbsoluteUri, next.Host, status));
                     }
 
-                    DiagnosticLog.Debug(Category, $"GET {current} → {status.ToString(CultureInfo.InvariantCulture)} to {next}");
+                    DiagnosticLog.Debug(Category, $"GET {ToolRedaction.LogAddress(current)} → {status.ToString(CultureInfo.InvariantCulture)} to {ToolRedaction.LogAddress(next)}");
                     current = next;
                     chain.Add(next);
                     continue;
@@ -667,7 +671,7 @@ public sealed class WebFetcher
 
     /// <summary>The socket's own refusal (a name that resolved to the other side once connecting): <c>GET http://…: refused at the socket, 10.0.0.5 is a LAN address</c>. Pinned.</summary>
     public static string SocketRefusedLogLine(Uri current, string host, FetchOutcome outcome) =>
-        $"GET {current}: refused at the socket, {host} is {(outcome == FetchOutcome.LanRefused ? "a LAN address" : "a public address")}";
+        $"GET {ToolRedaction.LogAddress(current)}: refused at the socket, {host} is {(outcome == FetchOutcome.LanRefused ? "a LAN address" : "a public address")}";
 
     /// <summary>The outcome for an exception <see cref="IsFetchFailure"/> admitted, logged; <paramref name="ceiling"/> the budget a timeout ran out of.</summary>
     private static FetchResult Failure(Exception ex, Uri url, Uri current, TimeSpan ceiling)
@@ -682,10 +686,10 @@ public sealed class WebFetcher
                 DiagnosticLog.Info(Category, SocketRefusedLogLine(current, refused.Host, refused.Outcome));
                 return FetchResult.Fail(refused.Outcome, url.AbsoluteUri, refused.Host);
             case OperationCanceledException:
-                DiagnosticLog.Info(Category, $"GET {current}: no answer within {Llm.LlmTimeouts.Format(ceiling)}.");
+                DiagnosticLog.Info(Category, $"GET {ToolRedaction.LogAddress(current)}: no answer within {Llm.LlmTimeouts.Format(ceiling)}.");
                 return FetchResult.Fail(FetchOutcome.Timeout, url.AbsoluteUri, ceiling == FetchTimeout ? "" : WebText.Timeout(url.AbsoluteUri, ceiling));
             default:
-                DiagnosticLog.Info(Category, $"GET {current} failed: {ex.Message}");
+                DiagnosticLog.Info(Category, $"GET {ToolRedaction.LogAddress(current)} failed: {ex.Message}");
                 return FetchResult.Fail(FetchOutcome.Failed, url.AbsoluteUri, ex.Message);
         }
     }
@@ -707,11 +711,11 @@ public sealed class WebFetcher
         string status = first.Status.ToString(CultureInfo.InvariantCulture);
         if (wait > MaxRetryWait)
         {
-            DiagnosticLog.Info(Category, $"GET {url} → {status}, asked to wait {Llm.LlmTimeouts.Format(wait)}: longer than {Llm.LlmTimeouts.Format(MaxRetryWait)}, so not waited.");
+            DiagnosticLog.Info(Category, $"GET {ToolRedaction.LogAddress(url)} → {status}, asked to wait {Llm.LlmTimeouts.Format(wait)}: longer than {Llm.LlmTimeouts.Format(MaxRetryWait)}, so not waited.");
             return first with { Detail = first.Detail + WebText.AskedToWait(wait) };
         }
 
-        DiagnosticLog.Info(Category, $"GET {url} → {status}, asked to wait {Llm.LlmTimeouts.Format(wait)}; waiting, then asking once more.");
+        DiagnosticLog.Info(Category, $"GET {ToolRedaction.LogAddress(url)} → {status}, asked to wait {Llm.LlmTimeouts.Format(wait)}; waiting, then asking once more.");
         if (wait > TimeSpan.Zero)
         {
             await Task.Delay(wait, _time, cancellationToken).ConfigureAwait(false);
@@ -818,14 +822,14 @@ public sealed class WebFetcher
             if (!IsText(mediaType))
             {
                 long size = response.Content.Headers.ContentLength ?? 0;
-                DiagnosticLog.Info(Category, $"GET {current} → {status.ToString(CultureInfo.InvariantCulture)} {mediaType} ({size.ToString(CultureInfo.InvariantCulture)} B), not text.");
+                DiagnosticLog.Info(Category, $"GET {ToolRedaction.LogAddress(current)} → {status.ToString(CultureInfo.InvariantCulture)} {mediaType} ({size.ToString(CultureInfo.InvariantCulture)} B), not text.");
                 // The media type rides the refusal (2026-10-14): convert_to_pdf's probe asks whether an address is a PDF (ReadPdf false).
-                return FetchResult.Fail(FetchOutcome.Binary, url.AbsoluteUri, WebText.Binary(url.AbsoluteUri, mediaType, size), status) with { MediaType = mediaType };
+                return FetchResult.Fail(FetchOutcome.Binary, url.AbsoluteUri, WebText.Binary(url.AbsoluteUri, mediaType, size), status) with { MediaType = mediaType, Attachment = IsAttachment(response) };
             }
 
             var (bytes, truncated) = await ReadAsync(response, MaxDownloadBytes, arrival.Budget.Token).ConfigureAwait(false);
             string text = PageCharset.Decode(bytes, contentType?.CharSet);
-            DiagnosticLog.Info(Category, $"GET {current} → {status.ToString(CultureInfo.InvariantCulture)} {(mediaType.Length == 0 ? "(no type)" : mediaType)}, {bytes.Length.ToString(CultureInfo.InvariantCulture)} B{(truncated ? " (cut)" : "")} in {watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture)} ms.");
+            DiagnosticLog.Info(Category, $"GET {ToolRedaction.LogAddress(current)} → {status.ToString(CultureInfo.InvariantCulture)} {(mediaType.Length == 0 ? "(no type)" : mediaType)}, {bytes.Length.ToString(CultureInfo.InvariantCulture)} B{(truncated ? " (cut)" : "")} in {watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture)} ms.");
             PageText? page = IsHtml(mediaType) ? HtmlToMarkdown.Convert(text, current) : null;
             if (status >= 400)
             {
@@ -843,7 +847,7 @@ public sealed class WebFetcher
                 return new FetchResult(FetchOutcome.Blocked, url.AbsoluteUri, current.AbsoluteUri, status, mediaType, page, text, WebText.HttpEngine, "a bot challenge page", truncated);
             }
 
-            return new FetchResult(FetchOutcome.Ok, url.AbsoluteUri, current.AbsoluteUri, status, mediaType, page, text, WebText.HttpEngine, "", truncated);
+            return new FetchResult(FetchOutcome.Ok, url.AbsoluteUri, current.AbsoluteUri, status, mediaType, page, text, WebText.HttpEngine, "", truncated) { Attachment = IsAttachment(response) };
         }
         catch (Exception ex) when (IsFetchFailure(ex, cancellationToken))
         {
@@ -876,13 +880,36 @@ public sealed class WebFetcher
             var again = await PoliteHttpAsync(url, options, cancellationToken).ConfigureAwait(false);
             if (IsPdfType(again.MediaType))
             {
-                DiagnosticLog.Info(Category, $"{url}: the headless browser made nothing of it; a PDF over HTTP.");
-                return again;
+                DiagnosticLog.Info(Category, $"{ToolRedaction.LogAddress(url)}: the headless browser made nothing of it; a PDF over HTTP.");
+                return again with { Downloads = rendered.Downloads };   // what the browser saved of it is still told (2027-01-01)
             }
         }
 
         return rendered;
     }
+
+    private static bool IsAttachment(HttpResponseMessage response) =>
+        string.Equals(response.Content.Headers.ContentDisposition?.DispositionType, "attachment", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether a browser would save what came back rather than show it as a page (2027-01-01, the last-10 review's second series, its #8): a file the
+    /// headless browser downloaded, one sent as an attachment, bytes that are no picture, sound or video, and the text types Chromium saves. An answer
+    /// with no type is a page.
+    /// </summary>
+    public static bool IsDownload(FetchResult answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        return answer.WasFile || (answer.Outcome is FetchOutcome.Ok or FetchOutcome.Binary
+            && (answer.Attachment || SavedTextTypes.Contains(answer.MediaType)
+                || (answer.Outcome == FetchOutcome.Binary && !answer.MediaType.StartsWith("image/", StringComparison.Ordinal)
+                    && !answer.MediaType.StartsWith("audio/", StringComparison.Ordinal) && !answer.MediaType.StartsWith("video/", StringComparison.Ordinal))));
+    }
+
+    // Chromium's kUnsupportedTextTypes (net's and blink's mime_util.cc, read 2027-01-01): text it never shows.
+    private static readonly System.Collections.Frozen.FrozenSet<string> SavedTextTypes = System.Collections.Frozen.FrozenSet.Create(StringComparer.Ordinal,
+        "text/calendar", "text/x-calendar", "text/x-vcalendar", "text/vcalendar", "text/vcard", "text/x-vcard", "text/directory", "text/ldif", "text/qif", "text/x-qif",
+        "text/x-csv", "text/x-vcf", "text/rtf", "text/comma-separated-values", "text/csv", "text/tab-separated-values", "text/tsv", "text/ofx",
+        "text/vnd.sun.j2me.app-descriptor", "text/x-ms-iqy", "text/x-ms-odc", "text/x-ms-rqy", "text/x-ms-contact");
 
     /// <summary>The media types a PDF is served as.</summary>
     public static bool IsPdfType(string mediaType) => mediaType is "application/pdf" or "application/x-pdf";
@@ -920,7 +947,7 @@ public sealed class WebFetcher
         if (status >= 400)
         {
             string detail = WebText.HttpDetail(status, response.ReasonPhrase);
-            DiagnosticLog.Info(Category, $"GET {current} → {detail} ({mediaType}).");
+            DiagnosticLog.Info(Category, $"GET {ToolRedaction.LogAddress(current)} → {detail} ({mediaType}).");
             var retryAfter = RateLimitWait(response.Headers, status, _time.GetUtcNow());
             return new FetchResult(IsBlockedStatus(status) ? FetchOutcome.Blocked : FetchOutcome.Failed, url.AbsoluteUri, current.AbsoluteUri, status, mediaType, null, "", WebText.HttpEngine, detail, false, retryAfter);
         }
@@ -928,7 +955,7 @@ public sealed class WebFetcher
         long declared = response.Content.Headers.ContentLength ?? 0;
         if (declared > BrowserPdfReader.MaxBytes)
         {
-            DiagnosticLog.Info(Category, $"GET {current} → {status.ToString(CultureInfo.InvariantCulture)} {mediaType}, {declared.ToString(CultureInfo.InvariantCulture)} B declared: over a PDF read's cap.");
+            DiagnosticLog.Info(Category, $"GET {ToolRedaction.LogAddress(current)} → {status.ToString(CultureInfo.InvariantCulture)} {mediaType}, {declared.ToString(CultureInfo.InvariantCulture)} B declared: over a PDF read's cap.");
             return FetchResult.Fail(FetchOutcome.TooBig, url.AbsoluteUri, WebText.PdfTooBig(url.AbsoluteUri, declared), status) with { MediaType = "application/pdf" };
         }
 
@@ -952,7 +979,7 @@ public sealed class WebFetcher
 
         if (!Files.PdfFile.HasPdfHeader(bytes))
         {
-            DiagnosticLog.Info(Category, $"GET {current} → {status.ToString(CultureInfo.InvariantCulture)} {mediaType}, {bytes.Length.ToString(CultureInfo.InvariantCulture)} B with no PDF header.");
+            DiagnosticLog.Info(Category, $"GET {ToolRedaction.LogAddress(current)} → {status.ToString(CultureInfo.InvariantCulture)} {mediaType}, {bytes.Length.ToString(CultureInfo.InvariantCulture)} B with no PDF header.");
             return FetchResult.Fail(FetchOutcome.Binary, url.AbsoluteUri, WebText.Binary(url.AbsoluteUri, mediaType, bytes.Length), status) with { MediaType = mediaType };
         }
 
@@ -962,7 +989,7 @@ public sealed class WebFetcher
         }
 
         var read = await _browser.ReadPdfAsync(executable, bytes, new PdfReadOptions(MaxPages: MaxPdfPages, Pictures: false, Outline: true, Labels: true), cancellationToken).ConfigureAwait(false);
-        DiagnosticLog.Info(Category, $"GET {current} → {status.ToString(CultureInfo.InvariantCulture)} a PDF of {bytes.Length.ToString(CultureInfo.InvariantCulture)} B, {read.Pages.Count.ToString(CultureInfo.InvariantCulture)} of {read.PageCount.ToString(CultureInfo.InvariantCulture)} pages read in {watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture)} ms" + (read.Ok ? "." : $": {read.Detail}"));
+        DiagnosticLog.Info(Category, $"GET {ToolRedaction.LogAddress(current)} → {status.ToString(CultureInfo.InvariantCulture)} a PDF of {bytes.Length.ToString(CultureInfo.InvariantCulture)} B, {read.Pages.Count.ToString(CultureInfo.InvariantCulture)} of {read.PageCount.ToString(CultureInfo.InvariantCulture)} pages read in {watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture)} ms" + (read.Ok ? "." : $": {read.Detail}"));
         if (read.Locked)
         {
             return FetchResult.Fail(FetchOutcome.Failed, url.AbsoluteUri, WebText.PdfLocked, status) with { MediaType = "application/pdf" };
@@ -1081,7 +1108,7 @@ public sealed class WebFetcher
                 if (status >= 400)
                 {
                     string detail = WebText.HttpDetail(status, response.ReasonPhrase);
-                    DiagnosticLog.Info(Category, $"GET {current} → {detail}.");
+                    DiagnosticLog.Info(Category, $"GET {ToolRedaction.LogAddress(current)} → {detail}.");
                     var outcome = IsBlockedStatus(status) ? FetchOutcome.Blocked : FetchOutcome.Failed;
                     var retryAfter = RateLimitWait(response.Headers, status, _time.GetUtcNow());
                     return new OpenedDownload(outcome, url.AbsoluteUri, current.AbsoluteUri, status, mediaType, fileName, 0, detail) { RetryAfter = retryAfter };
@@ -1090,7 +1117,7 @@ public sealed class WebFetcher
                 long declared = response.Content.Headers.ContentLength ?? 0;
                 if (declared > maxBytes)
                 {
-                    DiagnosticLog.Info(Category, $"GET {current} → {status.ToString(CultureInfo.InvariantCulture)} {mediaType}, {declared.ToString(CultureInfo.InvariantCulture)} B declared: over the cap.");
+                    DiagnosticLog.Info(Category, $"GET {ToolRedaction.LogAddress(current)} → {status.ToString(CultureInfo.InvariantCulture)} {mediaType}, {declared.ToString(CultureInfo.InvariantCulture)} B declared: over the cap.");
                     return OpenedDownload.Fail(FetchOutcome.TooBig, url.AbsoluteUri, WebText.TooBig(url.AbsoluteUri, declared, maxBytes), status);
                 }
 
@@ -1157,7 +1184,7 @@ public sealed class WebFetcher
                 total += read;
                 if (total > maxBytes)
                 {
-                    DiagnosticLog.Info(Category, $"GET {current} → {opened.Status.ToString(CultureInfo.InvariantCulture)} {opened.MediaType}: the body outgrew the cap.");
+                    DiagnosticLog.Info(Category, $"GET {ToolRedaction.LogAddress(current)} → {opened.Status.ToString(CultureInfo.InvariantCulture)} {opened.MediaType}: the body outgrew the cap.");
                     return new SavedBody(FetchOutcome.TooBig, opened.Url, 0, WebText.TooBig(opened.Url, 0, maxBytes));
                 }
 
@@ -1172,12 +1199,12 @@ public sealed class WebFetcher
 
             progress?.Report((total, declared));   // the last count, whatever the gate said
             await target.FlushAsync(cancellationToken).ConfigureAwait(false);
-            DiagnosticLog.Info(Category, $"GET {current} → {opened.Status.ToString(CultureInfo.InvariantCulture)} {(opened.MediaType.Length == 0 ? "(no type)" : opened.MediaType)}, {total.ToString(CultureInfo.InvariantCulture)} B saved in {watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture)} ms.");
+            DiagnosticLog.Info(Category, $"GET {ToolRedaction.LogAddress(current)} → {opened.Status.ToString(CultureInfo.InvariantCulture)} {(opened.MediaType.Length == 0 ? "(no type)" : opened.MediaType)}, {total.ToString(CultureInfo.InvariantCulture)} B saved in {watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture)} ms.");
             return new SavedBody(FetchOutcome.Ok, opened.Url, total, "") { Digest = digest is null ? null : Convert.ToHexStringLower(digest.GetHashAndReset()) };
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            DiagnosticLog.Info(Category, $"GET {current}: nothing for {Llm.LlmTimeouts.Format(DownloadStallTimeout)} after {total.ToString(CultureInfo.InvariantCulture)} B; dropped.");
+            DiagnosticLog.Info(Category, $"GET {ToolRedaction.LogAddress(current)}: nothing for {Llm.LlmTimeouts.Format(DownloadStallTimeout)} after {total.ToString(CultureInfo.InvariantCulture)} B; dropped.");
             return new SavedBody(FetchOutcome.Timeout, opened.Url, 0, WebText.Stalled(opened.Url, DownloadStallTimeout));
         }
         catch (Exception ex) when (IsFetchFailure(ex, cancellationToken))
@@ -1298,7 +1325,7 @@ public sealed class WebFetcher
             _earned[scope.Key] = new Earned(scope.First(), identity, until, fromWindow);
         }
 
-        DiagnosticLog.Info(Category, $"{url}: {taken.Count.ToString(CultureInfo.InvariantCulture)} of the browser's cookies handed to the HTTP client, which claims {identity.BrandName} {identity.Major.ToString(CultureInfo.InvariantCulture)} on {string.Join(", ", scopes.Select(s => s.Key))} while they last.");
+        DiagnosticLog.Info(Category, $"{ToolRedaction.LogAddress(url)}: {taken.Count.ToString(CultureInfo.InvariantCulture)} of the browser's cookies handed to the HTTP client, which claims {identity.BrandName} {identity.Major.ToString(CultureInfo.InvariantCulture)} on {string.Join(", ", scopes.Select(s => s.Key))} while they last.");
         return taken.Count;
     }
 
@@ -1357,7 +1384,7 @@ public sealed class WebFetcher
         var final = Uri.TryCreate(solved.FinalUrl, UriKind.Absolute, out var ended) && IsHttp(ended) ? ended : url;
         Adopt(solved.Cookies, solved.Identity, final);
         var page = HtmlToMarkdown.Convert(html, final);
-        DiagnosticLog.Info(Category, $"{url}: {html.Length.ToString(CultureInfo.InvariantCulture)} chars of DOM from the Browser window, past its bot check.");
+        DiagnosticLog.Info(Category, $"{ToolRedaction.LogAddress(url)}: {html.Length.ToString(CultureInfo.InvariantCulture)} chars of DOM from the Browser window, past its bot check.");
         return new FetchResult(FetchOutcome.Ok, url.AbsoluteUri, final.AbsoluteUri, solved.Status > 0 ? solved.Status : 200, "text/html", page, html, WebText.WindowEngine, "", solved.Truncated);
     }
 
@@ -1400,7 +1427,7 @@ public sealed class WebFetcher
             var again = await PoliteHttpAsync(url, options, cancellationToken).ConfigureAwait(false);
             if (again.Ok)
             {
-                return again;
+                return again with { Downloads = refused.Downloads };   // what the page saved before its check is still told (2027-01-01)
             }
 
             if (solved.WasFile)
@@ -1409,7 +1436,7 @@ public sealed class WebFetcher
             }
         }
 
-        return FromWindow(url, solved);
+        return FromWindow(url, solved) with { Downloads = refused.Downloads };
     }
 
     /// <summary>
@@ -1429,7 +1456,7 @@ public sealed class WebFetcher
 
         if (BotCheck.LeftTheSite(url, solved.FinalUrl))
         {
-            DiagnosticLog.Info(Category, $"{url}: the Browser window ended on {solved.FinalUrl}, another site; its page and cookies are not taken.");
+            DiagnosticLog.Info(Category, $"{ToolRedaction.LogAddress(url)}: the Browser window ended on {ToolRedaction.LogAddress(solved.FinalUrl)}, another site; its page and cookies are not taken.");
             return BotCheckText.LeftTheSite(solved.FinalUrl);
         }
 
@@ -1473,18 +1500,18 @@ public sealed class WebFetcher
         if (dump.Html is null && downloads.Count > 0)
         {
             // The address is a file (2026-12-31): the browser showed no page, and its download is the answer.
-            DiagnosticLog.Info(Category, $"{Path.GetFileName(executable)} {url}: a file, not a page ({downloads[0].State}).");
+            DiagnosticLog.Info(Category, $"{Path.GetFileName(executable)} {ToolRedaction.LogAddress(url)}: a file, not a page ({downloads[0].State}).");
             return new FetchResult(FetchOutcome.Ok, url.AbsoluteUri, url.AbsoluteUri, 200, "", null, "", WebText.BrowserEngine, "", false) { Downloads = downloads, WasFile = true };
         }
 
         if (dump.Html is null)
         {
-            DiagnosticLog.Info(Category, $"{Path.GetFileName(executable)} {url}: {dump.Detail}");
+            DiagnosticLog.Info(Category, $"{Path.GetFileName(executable)} {ToolRedaction.LogAddress(url)}: {dump.Detail}");
             return FetchResult.Fail(FetchOutcome.BrowserFailed, url.AbsoluteUri, dump.Detail, engine: WebText.BrowserEngine);
         }
 
         var page = HtmlToMarkdown.Convert(dump.Html, url);
-        DiagnosticLog.Info(Category, $"{Path.GetFileName(executable)} {url}: {dump.Html.Length.ToString(CultureInfo.InvariantCulture)} chars of DOM in {watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture)} ms.");
+        DiagnosticLog.Info(Category, $"{Path.GetFileName(executable)} {ToolRedaction.LogAddress(url)}: {dump.Html.Length.ToString(CultureInfo.InvariantCulture)} chars of DOM in {watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture)} ms.");
         if (LooksLikeChallenge(dump.Html, page.Markdown))
         {
             return new FetchResult(FetchOutcome.Blocked, url.AbsoluteUri, url.AbsoluteUri, 200, "text/html", page, dump.Html, WebText.BrowserEngine, "the headless browser got a bot challenge page", false) { Downloads = downloads };

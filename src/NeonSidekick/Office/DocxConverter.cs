@@ -170,7 +170,7 @@ public sealed class DocxConverter
         full = resolved;
         if (outcome != FileOutcome.Ok)
         {
-            error = FileText.Error(outcome, given, "read");
+            error = FileText.Error(outcome, _files.Named(outcome, given), "read");
             return null;
         }
 

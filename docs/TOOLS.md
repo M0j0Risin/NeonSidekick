@@ -104,8 +104,11 @@ A page `web_fetch` reads in the headless browser, or one the model drives in the
 
 * **What the model gets:** the file's name, size and full path in the answer. A slow one is waited for while bytes arrive, up to *Web › Download max*; an address that is itself a file answers with the saved file.
 * **Its address is judged first**, as a page's is: by *Web › Network mode*, or *Web › Browser network mode* for a driven page.
-* **Reading them:** `read_file`, `search_files`, `file_info`, `read_pdf`, `read_office`, `compare_documents`, `view_image` and `image_info` take a full path there. Text from it is fenced as untrusted (`⟪ ⟫`).
-* **`copy`** brings a file into the working directory, its internet mark kept. No tool changes, opens or deletes anything there, and the shell can't reach it.
+* **Reading them:** `read_file`, `search_files`, `file_info`, `read_pdf`, `read_office`, `compare_documents`, `view_image`, `image_info`, `print_file` and `generate_image` take a full path there. Text and file names from it are fenced as untrusted (`⟪ ⟫`).
+* **Printing** an Office file, or a PDF on Windows, opens it in its own program.
+* **`copy`** brings a file into the working directory, with its internet mark. No other tool changes, opens or deletes anything there.
+* **A place of its own**, even when the working directory holds it: a file there goes by its full path, and a search, a `copy` or a `zip` of a folder above it leaves it out.
+* **The shell:** the police refuses a command that names the folder by its full path; only [isolation](SETTINGS.md#shell-isolation) keeps the shell out.
 * **Nothing is saved** in plan mode, a gap review or a code audit, with *File tools* off, or headless; the answer says why.
 * **Advisors** don't read this folder, and their `web_fetch` saves nothing.
 
@@ -250,9 +253,9 @@ Under *File tools*. Paths are relative to the working directory; nothing outside
 | `patch_file` | `path, old_text?, new_text?, replace_all?, edits?` | Replaces `old_text` once (or everywhere, with `replace_all`), tolerating spacing, indentation and quotes; a one-line `old_text` must match closely. `edits` makes several changes in order, all or none, and skips one already made. |
 | `create_directory` | `path` | Creates a folder and any missing parents. |
 | `move` | `from, to, overwrite?` | Renames or moves a file or folder; replaces nothing unless `overwrite`, and says what it replaced. A moved favorite keeps its mark; a favorite is never replaced. |
-| `copy` | `from, to, overwrite?` | Copies under the same rule; a folder over a folder merges. Hidden files come along; every `.git` and guarded file is left out and named. Refused if it would leave under 1 GB free. |
+| `copy` | `from, to, overwrite?` | Copies under the same rule; a folder over a folder merges. Hidden files come along; every `.git`, guarded file and the downloads folder is left out and named. Refused if it would leave under 1 GB free. |
 | `delete` | `path` | To the Recycle bin (the Trash on a Mac) under *File › Delete to Recycle bin*, else for good, as on a drive with no bin (a share, a removable drive), which it says. An item the bin can't take isn't deleted. `.git`, its contents and a folder holding one are refused, and so are a favorite and a folder holding one. A [private conversation](INTERFACE.md#private-conversations) follows *Private deletes*. |
-| `zip` | `path, to?, overwrite?` | Packs a file or folder into a `.zip`, beside it under a free name or at `to` (`overwrite` for that). Hidden files and empty folders come along; up to 5,000 entries and 500 MB. |
+| `zip` | `path, to?, overwrite?` | Packs a file or folder into a `.zip`, beside it under a free name or at `to` (`overwrite` for that). Hidden files and empty folders come along; the downloads folder is left out and named. Up to 5,000 entries and 500 MB. |
 | `unzip` | `path, to?, overwrite?` | Extracts a `.zip` into a folder, all or nothing: up to 5,000 entries and 500 MB, no zip bomb. Every `.git` and guarded entry is left out and named. A downloaded archive's internet mark goes on every file, so the system still warns. |
 | `open` | `path?, share?` | Opens a document, PDF, audio, video or text file in its own program, a picture where *Image viewer* says, or a folder in Explorer (Finder on a Mac); `share` opens one on a UNC share. Programs, scripts, shortcuts, installers and unlisted types are refused (`/open` opens them). |
 | `convert_to_docx` | `path?, markdown?, title?, to?, overwrite?, paper?, landscape?` | A Word document from a Markdown or `.txt` file, or Markdown text ([Writing Office files](#writing-office-files)). |
@@ -612,7 +615,7 @@ A workflow can take up to three pictures.
 |---|---|---|
 | `generate_image` | `prompt?, workflow?, negative?, negative_extra?, verbatim?, width?, height?, seed?, steps?, cfg?, denoise?, image?, image2?, image3?, count?` | Runs a workflow, saving 1 to *ComfyUI › Max images per call* pictures in the profile's `images\comfy` folder; they follow in the next message. |
 
-* `image` is a working-directory path, a saved picture's full path, or a pasted `[Image #N]`. A refused run names the node and input at fault (a missing checkpoint, a bad value).
+* `image` is a working-directory path, a full path in the images or downloads folder, or a pasted `[Image #N]`. A refused run names the node and input at fault (a missing checkpoint, a bad value).
 
 ### YouTube
 

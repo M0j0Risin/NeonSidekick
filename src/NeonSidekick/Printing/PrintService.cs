@@ -148,7 +148,7 @@ public sealed class PrintService
             var outcome = root.Resolve(path, forWrite: false, out string resolved);
             if (outcome != FileOutcome.Ok)
             {
-                return (null, FileText.Error(outcome, path, "print"));
+                return (null, FileText.Error(outcome, root.Named(outcome, path), "print"));
             }
 
             if (Directory.Exists(resolved))

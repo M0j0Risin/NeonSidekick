@@ -85,4 +85,9 @@ public sealed class MarkOfTheWebTests : IDisposable
             : null;
         Assert.Equal(expected, mark);
     }
+
+    /// <summary>A data: address is the file itself (2027-01-01, the last-10 review's second series, its #11): only what stands before its comma goes into the mark.</summary>
+    [WindowsFact]
+    public void ForDownload_ADataAddress_KeepsNoContents() =>
+        Assert.Equal("[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=data:text/plain;base64\r\n", System.Text.Encoding.UTF8.GetString(MarkOfTheWeb.ForDownload("data:text/plain;base64,aGVsbG8=", DateTimeOffset.UnixEpoch)!));
 }

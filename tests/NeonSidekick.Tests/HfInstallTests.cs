@@ -50,7 +50,14 @@ public sealed class HfInstallTests
     {
         var gated = Acme(gated: true);
         var quant = Quant(gated, "Q4_K_M");
-        HttpResponseMessage answer = new(HttpStatusCode.Forbidden);
+        static HttpResponseMessage NoAccess()
+        {
+            var refused = new HttpResponseMessage(HttpStatusCode.Forbidden);
+            refused.Headers.TryAddWithoutValidation("X-Error-Code", "GatedRepo");
+            return refused;
+        }
+
+        var answer = NoAccess();
         var stub = new StubHttpMessageHandler().Map("https://huggingface.co/" + gated.Id + "/resolve/" + Commit + "/", (_, _) => Task.FromResult(answer));
         string? key = null;
         using var hub = new HfHub(new HttpClient(stub), () => key);
@@ -60,7 +67,7 @@ public sealed class HfInstallTests
         Assert.Empty(stub.Requests);
         Assert.Equal(HfText.GatedNoToken, await Ask(gated));
         key = "hf_x";
-        answer = new(HttpStatusCode.Forbidden);
+        answer = NoAccess();
         Assert.Equal(HfText.GatedNoAccess, await Ask(gated));
         answer = new(HttpStatusCode.Unauthorized);
         answer.Headers.TryAddWithoutValidation("X-Error-Message", HfHub.InvalidCredentials);

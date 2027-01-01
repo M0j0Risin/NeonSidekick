@@ -652,6 +652,28 @@ public partial class SidekickAppTests : IDisposable
         Assert.Contains("gitlib_discard", _chat.Options[0]!.Tools!.Cast<AIFunction>().Select(t => t.Name));   // the fixture opts every tool on; a fresh profile keeps the two opt-ins off
     }
 
+    /// <summary>Headless, an image tool's input picture may be in the profile's downloads too (2027-01-01, the last-10 review's second series, its #26), as in the interactive app.</summary>
+    [Fact]
+    public async Task Headless_GenerateImage_TakesAPictureFromDownloads()
+    {
+        ServerOn1234("llama");
+        string downloads = Path.Combine(_settings.ProfileDirectory, AppSettings.DownloadsFolderName), workflows = Path.Combine(_dir, "configs", "comfy");
+        Directory.CreateDirectory(downloads);
+        Directory.CreateDirectory(workflows);
+        File.WriteAllText(Path.Combine(workflows, "edit.json"), """{"1":{"class_type":"LoadImage","inputs":{"image":"{{image}}"}},"2":{"class_type":"CLIPTextEncode","inputs":{"text":"{{prompt}}"}},"3":{"class_type":"SaveImage","inputs":{"images":["1",0]}}}""");
+        string picture = Path.Combine(downloads, "cat.png");
+        File.WriteAllText(picture, "no picture");
+        _settings.Update(d => { d.ComfyTools = true; d.ComfyUrl = "http://127.0.0.1:1"; d.ComfyWorkflowsOffered = ["edit"]; });
+        _chat.Enqueue(FakeChatClient.Call("c1", "generate_image", new Dictionary<string, object?> { ["prompt"] = "a cat", ["image"] = picture }));
+        _chat.EnqueueText("Done.");
+
+        string output = await Headless("go\n");
+
+        Assert.Contains("[tool] generate_image -> ", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("is in the user's downloads folder", output, StringComparison.Ordinal);
+        Assert.Contains("[tool] generate_image -> Error: ComfyUI at http://127.0.0.1:1", output, StringComparison.Ordinal);   // read, and no server to send it to
+    }
+
     /// <summary>
     /// Headless has no pane to ask on (2026-09-21): under <c>ask</c> a command whose prefix is not allowed is refused with the
     /// no-screen sentence; the tool and its rule are offered like the screen's. Since 2026-09-26 the run ends with the

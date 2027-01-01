@@ -78,7 +78,7 @@ public sealed class FavoriteCopyTool : FileTool
         folder = folder is "." ? "" : folder;
         if (folder.Length > 0 && Files.Resolve(folder, forWrite: true, out _) is var where && where != FileOutcome.Ok)
         {
-            return FileText.Error(where, folder, "copy into");
+            return FileText.Error(where, Files.Named(where, folder), "copy into");
         }
 
         var (present, outOfReach) = await Task.Run(() =>

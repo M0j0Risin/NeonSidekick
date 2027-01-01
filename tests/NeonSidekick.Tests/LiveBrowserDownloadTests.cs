@@ -9,7 +9,8 @@ namespace NeonSidekick.Tests;
 
 /// <summary>
 /// The real Browser window's downloads (2026-12-31): the user's own and a driven page's into the profile's folder, never the user's Downloads. The proof of
-/// WebView2's download calls, whose places in its tables no other test can check.
+/// WebView2's download calls, whose places in its tables no other test can check. It starts with a folder that can't be used as the window opens and can
+/// a moment later (2027-01-01, the last-10 review's second series, its #19): the download that meets it is canceled, the next one saved.
 /// </summary>
 public sealed class LiveBrowserDownloadTests
 {
@@ -21,6 +22,10 @@ public sealed class LiveBrowserDownloadTests
         string folder = Path.Combine(profile, AppSettings.DownloadsFolderName);
         string id = Guid.NewGuid().ToString("N")[..8];
         Directory.CreateDirectory(profile);
+        File.WriteAllText(folder, "in the way");
+        System.Collections.Concurrent.ConcurrentQueue<string> lines = [];
+        void Seen(NeonSidekick.Diagnostics.DiagnosticEvent entry) => lines.Enqueue(entry.Message);
+        NeonSidekick.Diagnostics.DiagnosticLog.Emitted += Seen;
         var window = LiveBrowserWindow.Window;
         var driver = window.Driver!;
         bool planning = false;
@@ -32,9 +37,15 @@ public sealed class LiveBrowserDownloadTests
             {
                 try
                 {
-                    // The user's own: nothing asked, the page goes on, the file in the profile.
+                    _ = window.BrowseAsync(site.Url("/file/none" + id + ".bin"), activate: false);
+                    await Until(() => lines.Contains(BrowserText.DownloadNoFolder), "the refusal with no folder");
+                    File.Delete(folder);
+
+                    // The user's own: the folder tried again, into it under its own name; the one after goes there by itself. Nothing asked, the page goes on, the file in the profile.
                     _ = window.BrowseAsync(site.Url("/page/file/user" + id + ".bin"), activate: false);
                     await Until(() => File.Exists(Path.Combine(folder, "user" + id + ".bin")), "the user's download");
+                    _ = window.BrowseAsync(site.Url("/file/next" + id + ".bin"), activate: false);
+                    await Until(() => File.Exists(Path.Combine(folder, "next" + id + ".bin")), "the user's next download");
 
                     async Task<PageDownload> ClickAsync(string kind, string name, bool wait = true)
                     {
@@ -76,7 +87,7 @@ public sealed class LiveBrowserDownloadTests
                     driver.End();
                     await Until(() => new FileInfo(Path.Combine(folder, "slow" + id + ".bin")) is { Exists: true, Length: 13_000 }, "the slow download after the drive");
 
-                    Assert.Equal(["model" + id + "-2.bin", "model" + id + ".bin", "slow" + id + ".bin", "user" + id + ".bin"],
+                    Assert.Equal(["model" + id + "-2.bin", "model" + id + ".bin", "next" + id + ".bin", "slow" + id + ".bin", "user" + id + ".bin"],
                         Directory.GetFiles(folder).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal));
                     Assert.DoesNotContain(Directory.GetFiles(DownloadsFolder.Resolve()), f => f.Contains(id, StringComparison.Ordinal));
                 }
@@ -88,6 +99,7 @@ public sealed class LiveBrowserDownloadTests
         }
         finally
         {
+            NeonSidekick.Diagnostics.DiagnosticLog.Emitted -= Seen;
             for (int attempt = 0; attempt < 20; attempt++)
             {
                 try

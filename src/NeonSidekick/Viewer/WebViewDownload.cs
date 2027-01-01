@@ -70,7 +70,8 @@ internal sealed class WebViewDownload : IWindowDownload
         _own = own;
         if (_operation == 0)
         {
-            return;   // refused already
+            entry.Ended(ok: false);   // refused already; its place may have been refused before anyone listened (2027-01-01)
+            return;
         }
 
         int hr = FollowOperation(_operation, OnState, OnBytes);
@@ -162,7 +163,11 @@ internal sealed class WebViewDownload : IWindowDownload
                 _stopped = true;
                 int reason = OperationInterruptReason(_operation);
                 entry.Ended(ok: false, canceled: reason == InterruptedByUser, BrowserText.DownloadReason(reason));
-                CancelOperation(_operation);   // no part left for a later try
+                if (_operation != 0)   // gone when the end was of one still held, which was refused just now (2027-01-01)
+                {
+                    CancelOperation(_operation);   // no part left for a later try
+                }
+
                 Drop();
                 break;
             default:

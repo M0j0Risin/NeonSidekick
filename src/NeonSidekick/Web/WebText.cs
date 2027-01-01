@@ -352,7 +352,8 @@ public static class WebText
 
     /// <summary>
     /// The lines an answer names a page's downloads with, one each: a saved one's full path, which the reading tools take; a running one; why another
-    /// wasn't kept. The names are the site's, so one line each. Pinned.
+    /// wasn't kept. The names are the site's, so one line each, in their fence, and so is the path that ends in one (2027-01-01, the last-10 review's second series, its
+    /// #32: a name that was an instruction read as the app's own words). Pinned.
     /// </summary>
     public static string PageDownloads(IReadOnlyList<PageDownload> downloads)
     {
@@ -363,12 +364,12 @@ public static class WebText
     public static string PageDownloadLine(PageDownload download)
     {
         ArgumentNullException.ThrowIfNull(download);
-        string name = Llm.Tools.UntrustedText.OneLine(download.Name);
+        string name = Llm.Tools.UntrustedText.Quote(Llm.Tools.UntrustedText.OneLine(download.Name));
         return download.State switch
         {
-            PageDownloadState.Saved => $"The page downloaded '{name}' ({Size(download.Bytes)}), saved to {download.Path}" + ReadNote(download.Path),
-            PageDownloadState.Running => $"The page is downloading '{name}' ({Size(download.Bytes)} so far); a later answer says when it is saved",
-            _ => $"The page started a download, '{name}', which was not saved: {download.Why}",
+            PageDownloadState.Saved => $"The page downloaded {name} ({Size(download.Bytes)}), saved to {Llm.Tools.UntrustedText.Fenced(download.Path)}" + ReadNote(download.Path),
+            PageDownloadState.Running => $"The page is downloading {name} ({Size(download.Bytes)} so far); a later answer says when it is saved",
+            _ => $"The page started a download, {name}, which was not saved: {download.Why}",
         };
     }
 

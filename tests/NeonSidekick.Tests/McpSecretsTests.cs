@@ -124,6 +124,8 @@ public class McpSecretsTests : IDisposable
     [InlineData("SSH_KEY")]
     [InlineData("DB_PASS")]
     [InlineData("MYSQL_PWD")]
+    [InlineData("SMTP_PW")]
+    [InlineData("pw")]
     [InlineData("GPG_PASSPHRASE")]
     [InlineData("GITHUB_PAT")]
     [InlineData("SENTRY_DSN")]
@@ -143,6 +145,7 @@ public class McpSecretsTests : IDisposable
     [InlineData("KEY_ID")]
     [InlineData("KEYBOARD_LAYOUT")]
     [InlineData("MONKEY")]
+    [InlineData("PWSH_PATH")]
     public void TheirNeighbors_StayPlain(string name) => Assert.False(McpSecrets.IsSecret(name, "x"), name);
 
     [Fact]

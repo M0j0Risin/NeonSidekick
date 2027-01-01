@@ -71,6 +71,23 @@ public partial class ChatScreenTests
         Assert.Contains("@\"my notes.txt\"", UserText(_chat.Requests[0]));
     }
 
+    /// <summary>A working directory that holds the profile's downloads folder (2027-01-01, the last-10 review's second series, its #12): the tree leaves it out, and it by name is refused.</summary>
+    [Fact]
+    public async Task Tree_LeavesTheDownloadsFolderOut()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.WorkingDirectory = _settings.ProfileDirectory; });
+        TreeScreen();
+        Directory.CreateDirectory(_settings.ProfileDownloadsDirectory);
+        Directory.CreateDirectory(Path.Combine(_settings.ProfileDirectory, "kept-folder"));
+        StepsWhenIdle(Line("/tree"), input => input.Push(Keys.Escape), Line("/tree downloads"), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains("kept-folder", output);
+        Assert.Contains(FileText.InDownloadsFolder(_settings.ProfileDownloadsDirectory)[..40], output);
+        Assert.DoesNotContain("📁 downloads", output);
+    }
+
     /// <summary>Del on a row in 🌳 asks; Yes sends it to the bin and takes the row out, the pane staying; No keeps it.</summary>
     [Fact]
     public async Task Tree_Del_AsksFirst_YesDeletes_NoKeeps()

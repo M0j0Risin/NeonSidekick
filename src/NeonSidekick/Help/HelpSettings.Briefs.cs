@@ -313,7 +313,7 @@ public static partial class HelpSettings
         SettingsField.DraftEditor => "The program /draft opens your draft in (such as code --wait); it must wait until the file is closed. Empty uses your default editor for .txt files. Works with File tools off.",
 
         // /tools › Files › Image
-        SettingsField.ImageTools => "Gives the model the picture tools: view, inspect, edit and draw pictures, and add them to the splash. They reach the working directory and the profile's images folder.",
+        SettingsField.ImageTools => "Gives the model the picture tools: view, inspect, edit and draw pictures, and add them to the splash. They reach the working directory, the images folder and, to look at only, downloads.",
         SettingsField.ImageEditQuality => "The JPEG quality image_edit writes at when the model names none (1–100).",
         SettingsField.ImageEditMetadata => "The metadata image_edit keeps: none, basic (author, date, camera…) or all, which also keeps the GPS position.",
         SettingsField.ImageEditMode => "Where an edited picture goes: beside-original writes a new file; overwrite-original replaces the source. No confirmation either way.",

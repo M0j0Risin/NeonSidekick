@@ -54,18 +54,15 @@ internal sealed partial class MacBrowserWindow
         public void Refuse()
         {
             window._held.Remove(done);
-            entry.State = MacDownloadState.Cancelled;
+            if (entry.State == MacDownloadState.Running)   // an end that came while it was held keeps its own word (2027-01-01)
+            {
+                entry.State = MacDownloadState.Cancelled;
+            }
+
             done.Fallback();
         }
 
-        public void Cancel()
-        {
-            entry.State = MacDownloadState.Cancelled;
-            if (entry.Download != 0)
-            {
-                MacBrowserKit.CancelDownload(entry.Download);
-            }
-        }
+        public void Cancel() => window.CancelRunning(entry);
     }
 
     private readonly List<DownloadEntry> _downloads = [];
@@ -464,30 +461,52 @@ internal sealed partial class MacBrowserWindow
                 MacPictureMenu.ShowInFinder(entry.Path);
                 break;
             case 2 when entry.State == MacDownloadState.Running && entry.Download != 0:
-                entry.State = MacDownloadState.Cancelled;
-                MacBrowserKit.CancelDownload(entry.Download);
+                CancelRunning(entry);
                 break;
         }
     }
 
-    // The window closing: running downloads cancelled and their partial files removed (their delegate is gone with the view).
+    // One stopped by the app, from the bar, /downloads or a limit: all its end would have done, since WebKit tells the delegate nothing after the app's own
+    // cancel (2027-01-01, the last-10 review's second series, its #22: it counted as running until the window closed, and its part could stay under its
+    // final name). A reason WindowDownloads gave first stands.
+    private void CancelRunning(DownloadEntry entry)
+    {
+        if (!LetGo(entry))
+        {
+            return;
+        }
+
+        entry.Tracked?.Ended(ok: false, canceled: true);
+        DiagnosticLog.Info("Browser", $"A download was canceled: {entry.Path}.");
+        _downloadsEnded++;
+        EndActivity();
+    }
+
+    // A download stopped, once: its delegate taken off and the kit's record of it gone before the window's hold on it goes (2026-10-20, the code review's
+    // C4: the release could be the last, and MacBrowserKit.Release then sent setDelegate: to a freed download), and its part removed.
+    private static bool LetGo(DownloadEntry entry)
+    {
+        if (entry.Download == 0)
+        {
+            return false;
+        }
+
+        entry.State = MacDownloadState.Cancelled;
+        MacBrowserKit.ForgetDownload(entry.Download);
+        MacBrowserKit.CancelDownload(entry.Download);
+        SendVoid(entry.Download, Sel("release"));
+        entry.Download = 0;
+        RemovePartial(entry);
+        return true;
+    }
+
+    // The window closing: running downloads cancelled and their partial files removed. Their reason is _tracked's, disposed after: cut off, not canceled.
     private void CancelDownloads()
     {
         _downloadTimer.Stop();
         foreach (var entry in _downloads.Where(d => d.State == MacDownloadState.Running))
         {
-            entry.State = MacDownloadState.Cancelled;
-            if (entry.Download != 0)
-            {
-                // Its delegate taken off and the kit's record of it gone before the window's hold on it goes (2026-10-20, the code review's
-                // C4: the release could be the last, and MacBrowserKit.Release then sent setDelegate: to a freed download).
-                MacBrowserKit.ForgetDownload(entry.Download);
-                MacBrowserKit.CancelDownload(entry.Download);
-                SendVoid(entry.Download, Sel("release"));
-                entry.Download = 0;
-            }
-
-            RemovePartial(entry);
+            LetGo(entry);
         }
     }
 

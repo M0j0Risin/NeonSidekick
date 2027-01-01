@@ -161,7 +161,7 @@ public static class TableSource
         var outcome = files.Resolve(path, forWrite: false, out full);
         if (outcome != FileOutcome.Ok)
         {
-            return FileText.Error(outcome, path, "read");
+            return FileText.Error(outcome, files.Named(outcome, path), "read");
         }
 
         if (Directory.Exists(full))

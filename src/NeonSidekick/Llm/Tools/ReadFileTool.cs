@@ -56,12 +56,21 @@ public sealed class ReadFileTool : FileTool
 
     public override JsonElement JsonSchema => Schema;
 
-    public string Describe(string path, int? startLine, int? maxLines) =>
-        UntrustedText.WithNote(FileText.Read(Fenced(path, ReadOne(path, startLine, maxLines, WorkingDirectory.MaxReadChars))));
+    public string Describe(string path, int? startLine, int? maxLines)
+    {
+        string answer = FileText.Read(Fenced(path, ReadOne(path, startLine, maxLines, WorkingDirectory.MaxReadChars), out bool fenced));
+        return fenced ? UntrustedText.WithNote(answer) : answer;
+    }
 
-    /// <summary>A read of the downloads folder with its text fenced (2026-12-31): a stranger's file, whatever its mark says. Any other as it is.</summary>
-    private ReadResult Fenced(string path, ReadResult read) =>
-        read.Text.Length > 0 && FilesFor(path).Options.Untrusted ? read with { Text = UntrustedText.Fenced(read.Text) } : read;
+    /// <summary>
+    /// A read of the downloads folder with its text fenced (2026-12-31): a stranger's file, whatever its mark says. Any other as it is, and
+    /// <paramref name="fenced"/> says which, so a file of the user's own that holds a ⟪ gets no note (2027-01-01, the last-10 review's second series, its #9).
+    /// </summary>
+    private ReadResult Fenced(string path, ReadResult read, out bool fenced)
+    {
+        fenced = read.Text.Length > 0 && FilesFor(path).IsUntrusted;
+        return fenced ? read with { Text = UntrustedText.Fenced(read.Text) } : read;
+    }
 
     /// <summary>What a file in a batch leaves marked, applied once the batch is answered (2026-11-15, the tool-arguments review's #51).</summary>
     internal sealed record BatchMark(string Path, SeenStamp? Seen, bool Whole);
@@ -96,7 +105,7 @@ public sealed class ReadFileTool : FileTool
         var pastLimit = new List<string>();
         int budget = WorkingDirectory.MaxReadChars;
         int refused = 0;
-        bool cut = false;
+        bool cut = false, quoted = false;
         foreach (string path in paths.Take(MaxPaths))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -108,7 +117,8 @@ public sealed class ReadFileTool : FileTool
             }
 
             cut |= !fits;
-            var read = Fenced(path, FilesFor(path).ReadText(path, null, null, Math.Max(budget, 1)));
+            var read = Fenced(path, FilesFor(path).ReadText(path, null, null, Math.Max(budget, 1)), out bool fenced);
+            quoted |= fenced;
             if (read.Outcome == FileOutcome.Ok)
             {
                 names.Add(read.Relative);
@@ -128,7 +138,8 @@ public sealed class ReadFileTool : FileTool
         bool left = pastLimit.Count + pastCap.Count > 0;
         string first = names.Count == 0 && !left ? FileText.NoneRead(paths.Count) : FileText.ReadMany(names.Count, paths.Count, refused, names);
         string tail = left ? "\n\n" + FileText.NotRead(pastLimit, pastCap, WorkingDirectory.MaxReadChars, MaxPaths) : "";
-        return new BatchRead(UntrustedText.WithNote(first + "\n" + string.Join("\n\n", blocks) + tail), marks);
+        string answer = first + "\n" + string.Join("\n\n", blocks) + tail;
+        return new BatchRead(quoted ? UntrustedText.WithNote(answer) : answer, marks);
     }
 
     /// <summary>A file's size on disk before it is read (#14), or null for anything the read itself will refuse without decoding.</summary>

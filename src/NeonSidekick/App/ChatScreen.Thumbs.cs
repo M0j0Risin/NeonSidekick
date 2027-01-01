@@ -59,7 +59,7 @@ internal sealed partial class ChatScreen
         var outcome = files.Resolve(path, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            _flow.Error(FileText.Error(outcome, path, "view"));
+            _flow.Error(FileText.Error(outcome, files.Named(outcome, path), "view"));
             return;
         }
 

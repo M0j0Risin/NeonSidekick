@@ -928,6 +928,14 @@ public class ToolRedactionTests
     [InlineData("<Password Value=a ")]
     [InlineData("{\"a\":\"pass \\\\n\"},")]
     [InlineData("ldapsearch -x -a ")]
+    // 2027-01-01, the second series' #1, #2, #13-#18.
+    [InlineData("user: a\nPass: b c ")]
+    [InlineData("token: a1")]
+    [InlineData("a.a.a.pw")]
+    [InlineData("password=a&b")]
+    [InlineData("PASSWORD=$((a")]
+    [InlineData("mongo -a docker ")]
+    [InlineData("?Signature=&amp;")]
     public void ALongBodyOfTheNewRulesNearMisses_IsQuick(string piece) => TimeNearMisses(piece, 400_000, TimeSpan.FromSeconds(15));
 
     /// <summary>Text cut through an emoji (2026-12-31, the last-10 review's plan): half of one is in no JSON, so the string is left to the other rules and nothing is thrown.</summary>
@@ -953,6 +961,117 @@ public class ToolRedactionTests
     [InlineData("https://discord.com/channels/123456789012345678/987654321098765432", "https://discord.com/channels/123456789012345678/987654321098765432")]
     [InlineData("https://example.com/services/T000AAAA/B000AAAA/abcdefghijklmnop", "https://example.com/services/T000AAAA/B000AAAA/abcdefghijklmnop")]
     public void AnAddressWhosePathIsItsKey_IsHidden_InTheBrowsersRecordToo(string address, string shown) => Assert.Equal(shown, ToolRedaction.Address(address));
+
+    /// <summary>The last-10 review's second series (2027-01-01, its #1, #2, #11 and #13 to #18), in all three modes: each was readable on the built app.</summary>
+    [Theory]
+    // #1: a password behind Pass: or PASS:, which a test runner's line writes too.
+    [InlineData("Pass: SECRET1")]
+    [InlineData("PASS: TrSECRET4dor")]
+    [InlineData("User: bob\nPass: SECRET")]
+    [InlineData("User: bob\nPass: SECRET horse")]
+    [InlineData("SMTP_USER: bob\nPASS: TrSECRET4dor")]
+    [InlineData("DB_USER=bob\nDB_PASS: 4711 SECRET")]
+    // #13: a bare token: with one word of letters and digits.
+    [InlineData("token: abc123SECRET9")]
+    [InlineData("token: abc123SECRET9 # prod")]
+    [InlineData("a: 1\n  token: abc123SECRET9\nb: 2")]
+    // #14: the short name pw.
+    [InlineData("PW=SECRET1")]
+    [InlineData("DB_PW=SECRET1")]
+    [InlineData("SMTP_PW: SECRET1")]
+    [InlineData("db.pw=SECRET1")]
+    [InlineData("pw: SECRET1")]
+    [InlineData("{\"db_pw\": \"SECRET1\"}")]
+    [InlineData("{\"log\":\"DB_PW=SECRET1\\nx\"}")]
+    [InlineData("$pw = \"SECRET1\"")]
+    [InlineData("$dbPw = 'SECRET1'")]
+    [InlineData("$env:DB_PW = \"SECRET1\"")]
+    [InlineData("dbPw: SECRET1")]
+    [InlineData("adminPw = \"SECRET1\"")]
+    [InlineData("setPw(\"SECRET1\")")]
+    // #15: an unquoted password with an & behind a dotted or commented name, or further on in the line.
+    [InlineData("spring.datasource.password=a&SECRET")]
+    [InlineData("db.password: a&SECRET")]
+    [InlineData("#password=a&SECRET")]
+    [InlineData("; password = a&SECRET b")]
+    [InlineData("Login: bob / Password: Tr0&SECRET")]
+    // #16: a builder's call named for the secret alone.
+    [InlineData(".withUsername(\"u\").password(\"SECRET1\");")]
+    [InlineData("b.secret('SECRET1')")]
+    [InlineData("b.apiKey(\"SECRET1\")")]
+    // #17 and #18: what stays hidden beside a path and a command.
+    [InlineData("DB_PWD=SECRET1")]
+    [InlineData("password: `SECRET1`")]
+    // #11: a signed address, as it is, in HTML and in .NET's JSON.
+    [InlineData("https://b/k?X-Amz-Date=1&X-Amz-Signature=SECRET1&x=1")]
+    [InlineData("https://b/k?a=1&amp;Signature=SECRET1")]
+    [InlineData("https://b/k?a=1\\u0026Signature=SECRET1")]
+    [InlineData("https://b/k?X-Goog-Signature=SECRET1")]
+    // #2: the real switches still hide theirs.
+    [InlineData("mongodump -u mysql -p SECRET1 x")]
+    [InlineData("unzip -P SECRET1 a.zip")]
+    [InlineData("docker exec mongo mongodump -u bob -p SECRET1")]
+    public void TheSecondSeries_Secrets_AreHidden_Everywhere(string text)
+    {
+        foreach (string shown in new[] { ToolRedaction.Text(text), ToolRedaction.Prose(text), ToolRedaction.Data(text) })
+        {
+            Assert.DoesNotContain("SECRET", shown, StringComparison.Ordinal);
+            Assert.Contains(ToolRedaction.Placeholder, shown, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>And their harmless neighbors: a runner's line, a count, the shell's folder, a command, another program's port (2027-01-01).</summary>
+    [Theory]
+    [InlineData("  Pass: 1")]
+    [InlineData("\"Pass: 1\\n\"")]
+    [InlineData("mark = passMessage ? Llm.TurnMark.Pass : mark;")]
+    [InlineData("Pass: 12, Fail: 3")]
+    [InlineData("--- PASS: TestLogin (0.00s)")]
+    [InlineData("PASS: all 12 checks ran")]
+    [InlineData("[\"en-PW\"] = \"en-pw\",")]                  // Palau's language tags
+    [InlineData("\"zh-Hans-PW\": \"zh-cn\",")]
+    [InlineData("PWSH_PATH=/usr/bin/pwsh")]
+    [InlineData("$pwsh = \"x\"")]
+    [InlineData("$pwidth = '12'")]
+    [InlineData("colPw: 12")]
+    [InlineData("PWD=/home/bob/app make -C x")]
+    [InlineData("pwd: ~/src")]
+    [InlineData("pwd: C:\\src\\app")]
+    [InlineData("String pwd = System.getProperty(\"user.dir\");")]
+    [InlineData("PASSWORD=$(cat /run/secrets/x) ./run --flag")]
+    [InlineData("docker run -e PASSWORD=$(cat /run/secrets/x) app")]
+    [InlineData("DB_PASSWORD=$(op read \"op://v/db/$(whoami)\")")]
+    [InlineData("PASSWORD=$(DB_PASSWORD)")]
+    [InlineData("PASSWORD=`cat /run/x` ./run")]
+    [InlineData("signature: void Run()")]
+    [InlineData("token: string")]
+    [InlineData("token: cancellationToken")]
+    [InlineData("Elevated Token: Yes")]
+    [InlineData("docker exec mongo mkdir -p /data/x")]
+    [InlineData("kubectl exec mongo -- mkdir -p /data/x")]
+    [InlineData("docker compose -f mongo.yml up -d -p shop")]
+    [InlineData("scp app.zip -P 2222 bob@host:/srv")]
+    [InlineData("[\"docker\",\"exec\",\"mongo\",\"mkdir\",\"-p\",\"/data/x\"]")]
+    public void TheSecondSeries_HarmlessNeighbors_Stay(string text)
+    {
+        Assert.Equal(text, ToolRedaction.Prose(text));
+        Assert.Equal(text, ToolRedaction.Data(text));
+        if (!text.Contains(" -p ", StringComparison.OrdinalIgnoreCase))   // Text takes any -p for a password's
+        {
+            Assert.Equal(text, ToolRedaction.Text(text));
+        }
+    }
+
+    /// <summary>A value is hidden whole, and what follows it stays (2027-01-01, #15 and #11).</summary>
+    [Theory]
+    [InlineData("x=1&password=ab&y=2", "x=1&password=<redacted>&y=2")]
+    [InlineData("spring.datasource.password=a&b", "spring.datasource.password=<redacted>")]
+    [InlineData("https://b/k?Signature=ab%2F&x=1", "https://b/k?Signature=<redacted>&x=1")]
+    public void TheSecondSeries_TakesTheValueAndNoMore(string text, string expected)
+    {
+        Assert.Equal(expected, ToolRedaction.Text(text));
+        Assert.Equal(expected, ToolRedaction.Prose(text));
+    }
 
     private static void TimeNearMisses(string piece, int length, TimeSpan most)
     {

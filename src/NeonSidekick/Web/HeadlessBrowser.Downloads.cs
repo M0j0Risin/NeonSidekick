@@ -17,6 +17,9 @@ public sealed partial class HeadlessBrowser
     /// <summary>The most files one page read saves; a page that starts more has the rest canceled.</summary>
     public const int MaxDownloadsPerRead = 10;
 
+    /// <summary>The most one read keeps word of, for its answer.</summary>
+    internal const int MaxDownloadsListed = 100;
+
     /// <summary>How long past a download's stall limit the browser may go without answering before the run is given up.</summary>
     private static readonly TimeSpan HangGrace = TimeSpan.FromSeconds(15);
 
@@ -99,6 +102,7 @@ public sealed partial class HeadlessBrowser
         private readonly BrowserDownloads.Stage? _stage;
         private readonly Dictionary<string, Item> _byGuid = new(StringComparer.Ordinal);
         private readonly List<Item> _all = [];
+        private readonly Queue<string> _unlisted = new();
         private readonly Stopwatch _clock = Stopwatch.StartNew();
         private bool _over;
 
@@ -168,8 +172,14 @@ public sealed partial class HeadlessBrowser
             switch (method)
             {
                 case "Browser.downloadWillBegin":
-                    if (Text(parameters, "guid") is { Length: > 0 } began && !_byGuid.ContainsKey(began) && _all.Count < 100)
+                    if (Text(parameters, "guid") is { Length: > 0 } began && !_byGuid.ContainsKey(began))
                     {
+                        if (_all.Count >= MaxDownloadsListed)
+                        {
+                            _unlisted.Enqueue(began);   // canceled at the next look (2027-01-01, the last-10 review's second series, its #7: it was left to write, unjudged and unlimited)
+                            break;
+                        }
+
                         var item = new Item(began, Text(parameters, "url"), Text(parameters, "suggestedFilename")) { LastByte = _clock.Elapsed };
                         _byGuid.Add(began, item);
                         _all.Add(item);
@@ -219,6 +229,11 @@ public sealed partial class HeadlessBrowser
             if (_save is null)
             {
                 return;
+            }
+
+            while (_unlisted.TryDequeue(out string? extra))
+            {
+                await CancelAsync(client, extra, "a download past the list", cancellationToken).ConfigureAwait(false);
             }
 
             for (int i = 0; i < _all.Count; i++)
@@ -282,7 +297,7 @@ public sealed partial class HeadlessBrowser
             {
                 item.Path = path;
                 End(item, PageDownloadState.Saved, "");
-                DiagnosticLog.Info(Category, $"{item.Url}: saved {path}, {item.Received.ToString(CultureInfo.InvariantCulture)} bytes.");
+                DiagnosticLog.Info(Category, $"{ToolRedaction.LogAddress(item.Url)}: saved {path}, {item.Received.ToString(CultureInfo.InvariantCulture)} bytes.");
             }
             else
             {
@@ -293,13 +308,18 @@ public sealed partial class HeadlessBrowser
         private static async Task StopAsync(DevToolsClient client, Item item, PageDownloadState state, string why, CancellationToken cancellationToken)
         {
             End(item, state, why);
+            await CancelAsync(client, item.Guid, ToolRedaction.LogAddress(item.Url), cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async Task CancelAsync(DevToolsClient client, string guid, string what, CancellationToken cancellationToken)
+        {
             try
             {
-                await client.SendAsync("Browser.cancelDownload", w => w.WriteString("guid", item.Guid), null, cancellationToken).ConfigureAwait(false);
+                await client.SendAsync("Browser.cancelDownload", w => w.WriteString("guid", guid), null, cancellationToken).ConfigureAwait(false);
             }
             catch (DevToolsException ex)
             {
-                DiagnosticLog.Debug(Category, $"{item.Url}: {ex.Message}");   // over already: its file goes with the staging folder
+                DiagnosticLog.Debug(Category, $"{what}: {ex.Message}");   // over already: its file goes with the staging folder
             }
         }
 
@@ -316,7 +336,7 @@ public sealed partial class HeadlessBrowser
             }, why);
             if (state is not (PageDownloadState.Saved or PageDownloadState.Refused))
             {
-                DiagnosticLog.Info(Category, $"{item.Url}: the page's download was not saved: {why}.");
+                DiagnosticLog.Info(Category, $"{ToolRedaction.LogAddress(item.Url)}: the page's download was not saved: {why}.");
             }
         }
 

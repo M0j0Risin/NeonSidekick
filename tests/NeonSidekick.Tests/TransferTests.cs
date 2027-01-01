@@ -112,6 +112,31 @@ public sealed class TransferTests : IDisposable
     public void ACopyThatWouldFillTheDrive_IsRefused() =>
         Assert.NotNull(WorkingDirectory.FreeSpaceRefusal(_root, long.MaxValue / 2));
 
+    /// <summary>A copy within this computer between two roots leaves the drive its gigabyte too (2027-01-01, the last-10 review's second series, its #27); a transfer keeps its caps.</summary>
+    [Fact]
+    public void ACopyBetween_WithNoCaps_ThatWouldFillTheDrive_IsRefused()
+    {
+        string there = Path.Combine(_dir, "there");
+        Directory.CreateDirectory(Path.Combine(there, "big"));
+        File.WriteAllText(Path.Combine(there, "a.txt"), "12345");
+        File.WriteAllText(Path.Combine(there, "big", "b.txt"), "12345");
+        var outer = new WorkingDirectory(() => there, new ManualTimeProvider());
+        using (WorkingDirectory.FreeSpace(_ => WorkingDirectory.FreeSpaceReserve + 4))
+        {
+            foreach (string name in (string[])["a.txt", "big"])
+            {
+                var refused = WorkingDirectory.CopyBetween(outer, name, _files, name, overwrite: false, CancellationToken.None, capped: false);
+                Assert.Equal(FileOutcome.Failed, refused.Outcome);
+                Assert.Equal(FileText.NoRoomToCopy(5, WorkingDirectory.FreeSpaceReserve + 4), refused.Detail);
+            }
+
+            Assert.Empty(Directory.GetFileSystemEntries(_root));
+            Assert.Equal(FileOutcome.Ok, WorkingDirectory.CopyBetween(outer, "a.txt", _files, "a.txt", overwrite: false).Outcome);
+        }
+
+        Assert.Equal(FileOutcome.Ok, WorkingDirectory.CopyBetween(outer, "big", _files, "big", overwrite: false, CancellationToken.None, capped: false).Outcome);
+    }
+
     /// <summary>A share copy into a folder inside its own source is into itself (review I3).</summary>
     [Fact]
     public void ACopyBetween_IntoItsOwnSource_IsRefused()

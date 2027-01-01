@@ -525,7 +525,10 @@ internal static unsafe partial class MacBrowserKit
         done.Answer(b => MacBlocks.CallLongObject(b, UseCredential, credential));
     }
 
-    /// <summary>The download asked to stop (its delegate hears a failure, cancelled).</summary>
+    /// <summary>
+    /// The download asked to stop. Its delegate hears nothing of it (2027-01-01, the last-10 review's second series, its #22: WebKit leaves
+    /// <c>didFailWithError:</c> out after the app's own cancel), so whoever asks does what its end would have.
+    /// </summary>
     public static void CancelDownload(nint download) => SendVoid(download, Sel("cancel:"), 0);
 
     /// <summary>A download's progress, 0 to 1.</summary>

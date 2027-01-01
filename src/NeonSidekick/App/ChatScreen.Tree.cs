@@ -40,7 +40,7 @@ internal sealed partial class ChatScreen
 
         if (outcome != FileOutcome.Ok)
         {
-            sink.Error(FileText.Error(outcome, folder, "list"));
+            sink.Error(FileText.Error(outcome, _files.Named(outcome, folder), "list"));
             return;
         }
 
@@ -55,7 +55,7 @@ internal sealed partial class ChatScreen
         }
 
         var effective = _effective();
-        var tree = new FolderTree(new SandboxEntries(root, FileBrowserMode.Resolve(effective)), withFiles: true);
+        var tree = new FolderTree(new SandboxEntries(root, FileBrowserMode.Resolve(effective), _files.DownloadsUnder(root)), withFiles: true);
         int cursor = tree.ExpandTo(folder.Length == 0 ? root : full, selectFile: file);
         if (cursor < 0 || cursor >= tree.Visible.Count || !tree.Visible[cursor].IsFile)
         {

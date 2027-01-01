@@ -1277,4 +1277,31 @@ public class WebFetcherTests
         Assert.Equal("GET http://twofaced.example/: refused at the socket, twofaced.example is a LAN address", WebFetcher.SocketRefusedLogLine(new Uri("http://twofaced.example/"), "twofaced.example", FetchOutcome.LanRefused));
         Assert.Equal("Web", WebFetcher.Category);
     }
+
+    /// <summary>A signed address (2027-01-01, the last-10 review's second series, its #11): no line of a fetch's or a download's log holds its signature.</summary>
+    [Fact]
+    public async Task ASignedAddress_IsNotInTheLog()
+    {
+        const string url = "https://example.com/f.bin?X-Amz-Signature=5ECRET";
+        List<string> lines = [];
+        void Seen(NeonSidekick.Diagnostics.DiagnosticEvent entry) => lines.Add(entry.Message);
+        NeonSidekick.Diagnostics.DiagnosticLog.Emitted += Seen;
+        try
+        {
+            _http.Map(url, (_, _) => Task.FromResult(Bytes([1, 2], "application/octet-stream", "attachment")));
+            await Fetcher().FetchAsync(new Uri(url), Options(FetchEngine.HttpClient), CancellationToken.None);
+            _browser.Html = Article;
+            await Fetcher().FetchAsync(new Uri(url), Options(FetchEngine.Chromium), CancellationToken.None);
+            _http.Map(url, HttpStatusCode.Forbidden, "no", "text/plain");
+            await Fetcher().FetchAsync(new Uri(url), Options(FetchEngine.Default), CancellationToken.None);
+            (await Fetcher().OpenDownloadAsync(new Uri(url), Options(FetchEngine.Default), 1000, CancellationToken.None)).Dispose();
+        }
+        finally
+        {
+            NeonSidekick.Diagnostics.DiagnosticLog.Emitted -= Seen;
+        }
+
+        Assert.Contains(lines, l => l.Contains("X-Amz-Signature=<redacted>", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, l => l.Contains("5ECRET", StringComparison.Ordinal));
+    }
 }

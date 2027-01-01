@@ -513,14 +513,15 @@ public sealed class ComfyStudio : IDisposable
             path = labelPath;
         }
 
-        var outcome = Llm.Tools.FileTool.For(_files, _images, path, _downloads).Resolve(path, forWrite: false, out string full);
+        var files = Llm.Tools.FileTool.For(_files, _images, path, _downloads);
+        var outcome = files.Resolve(path, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok && userInput && FavoriteOutside(path) is { } favorite)
         {
             full = favorite;   // the user's own /comfy imagine naming a favorite by its full path: read with the same checks below
         }
         else if (outcome != FileOutcome.Ok)
         {
-            return (null, null, null, FileText.Error(outcome, path, "read"));
+            return (null, null, null, FileText.Error(outcome, files.Named(outcome, path), "read"));
         }
 
         try

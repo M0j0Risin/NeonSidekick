@@ -1335,7 +1335,8 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
     }
 
     // A file instead of a page: a check's is cancelled, the clearance's cookies being what the download wants; a /browser one goes ahead, into the
-    // profile's folder (2026-12-31), and is known there while it runs. With no such folder it is canceled, never left to the user's own Downloads.
+    // profile's folder (2026-12-31), and is known there while it runs. With no such folder it is canceled, never left to the user's own Downloads; a driven
+    // page's is told why (2027-01-01, the last-10 review's second series, its #19).
     private void OnDownloadStarting(WebViewDownload download)
     {
         if (_job is { } job)
@@ -1343,15 +1344,37 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
             download.Refuse();
             BrowserCheckWatch.EndAsFile(this, job);
         }
-        else if (BrowserWindow.Downloads is not { } folder || !_folderSet)
+        else if (!DriveDownload(download))
+        {
+            OwnDownload(download);
+        }
+    }
+
+    // The user's own. A folder that couldn't be used as the window opened is tried again (2027-01-01, its #19: every later download was canceled until the
+    // window was reopened). The browser has picked this one's place by then, in the user's own Downloads, so it is given one; the next go there by themselves.
+    private void OwnDownload(WebViewDownload download)
+    {
+        bool placed = _folderSet;
+        if (!placed && _setFolder is { } set)
+        {
+            OnDownloadFolder(set);
+        }
+
+        if (BrowserWindow.Downloads is not { } folder || !_folderSet)
         {
             DiagnosticLog.Warn("Browser", BrowserText.DownloadNoFolder);
             download.Refuse();
+            return;
         }
-        else if (!DriveDownload(download))
+
+        string path = placed ? download.Path : folder.FreePath(BrowserDownloads.NameFor(download.Suggested, download.Url));
+        var entry = _downloads.Own(download, folder, path);
+        if (!placed)
         {
-            download.Follow(_downloads.Own(download, folder, download.Path), folder);
+            download.SaveTo(path);
         }
+
+        download.Follow(entry, folder);
     }
 
     private readonly WindowDownloads _downloads;
@@ -1359,9 +1382,15 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
     // Whether the browser was told where its downloads go.
     private bool _folderSet;
 
+    // How the browser is told, kept for another try.
+    private Func<string, bool>? _setFolder;
+
     // Before the first page: the profile's folder made and handed to the browser, so nothing lands in the user's own Downloads.
-    private void OnDownloadFolder(Func<string, bool> set) =>
+    private void OnDownloadFolder(Func<string, bool> set)
+    {
+        _setFolder = set;
         _folderSet = BrowserWindow.Downloads?.TryMakeFolder(out _) is { } folder && set(folder);
+    }
 
     // The window failed to start its browser: whatever waits learns why, and the window, which could only ever be blank, closes.
     private void OnFailed(WebViewStep step, int hr)

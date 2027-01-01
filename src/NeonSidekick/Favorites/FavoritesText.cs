@@ -738,7 +738,7 @@ public static class FavoritesText
 
     public const string PicturesToolDescription =
         "The user's favorite pictures, which they mark and sort into categories. action list: the favorites (or one category's), numbered, with their categories, notes and whether each is there; " +
-        "action view: look at favorites by those numbers (or the set's first ones) — only those in the working directory or the images folder; for any other, ask the user to /favorites attach it. Nothing opens on the user's screen.";
+        "action view: look at favorites by those numbers (or the set's first ones) — only those in the working directory, the images folder or the downloads folder; for any other, ask the user to /favorites attach it. Nothing opens on the user's screen.";
 
     public const string EditToolDescription =
         "Marks a picture the user's favorite (action add, with path; with category it is also tagged), or puts favorites into or takes them out of one of the user's existing categories " +

@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using NeonSidekick.Diagnostics;
 using NeonSidekick.EmbeddedLlm;
+using NeonSidekick.Llm.Tools;
 
 namespace NeonSidekick.Web;
 
@@ -1518,7 +1519,7 @@ public sealed partial class HeadlessBrowser : IHeadlessBrowser
         }
         catch (DevToolsException ex)
         {
-            DiagnosticLog.Debug(Category, $"{url}: no cookies from the browser ({ex.Message})");
+            DiagnosticLog.Debug(Category, $"{ToolRedaction.LogAddress(url)}: no cookies from the browser ({ex.Message})");
         }
     }
 

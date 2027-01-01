@@ -1141,8 +1141,162 @@ public sealed class WorkingDirectory
     /// </summary>
     public Func<string?>? ImagesFolder { get; set; }
 
-    /// <summary>The profile's downloads folder the same way (2026-12-31): a refused path inside it is <see cref="FileOutcome.InDownloadsFolder"/>, whose sentence names <c>copy</c>.</summary>
+    /// <summary>
+    /// The profile's downloads folder the same way (2026-12-31): a refused path inside it is <see cref="FileOutcome.InDownloadsFolder"/>, whose sentence names
+    /// <c>copy</c>. Since 2027-01-01 (the last-10 review's second series, its #12, the user's call: one rule for everyone) it is a place of its own in a root
+    /// that holds it too: no path here reaches into it and no walk goes in (<see cref="DownloadsUnder"/>). A root that is in it is the user's choice:
+    /// nothing is refused, what it holds is a stranger's (<see cref="IsUntrusted"/>).
+    /// </summary>
     public Func<string?>? DownloadsFolder { get; set; }
+
+    /// <summary>Whether what is here is a stranger's whatever its own mark says (2027-01-01): the downloads folder (<see cref="WorkingDirectoryOptions.Untrusted"/>), or a root that is in it.</summary>
+    public bool IsUntrusted => _options.Untrusted || PlaceOfDownloads() is { Within: true };
+
+    /// <summary>Where the downloads folder stands to a root: <paramref name="Inside"/> its path in the root's own spelling while the root holds it, <paramref name="Within"/> that the root is in it.</summary>
+    private sealed record DownloadsPlace(string Root, string Folder, string? Inside, bool Within);
+
+    private DownloadsPlace? _downloadsPlace;
+
+    /// <summary>
+    /// <see cref="DownloadsPlace"/>, asked once per root and folder and kept once the root exists: every entry a walk names asks it. Null with no folder;
+    /// a bad hook answer is no folder.
+    /// </summary>
+    private DownloadsPlace? PlaceOfDownloads()
+    {
+        string folder;
+        try
+        {
+            if (DownloadsFolder?.Invoke() is not { Length: > 0 } answer)
+            {
+                return null;
+            }
+
+            folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(answer));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+
+        string root = Root;
+        if (_downloadsPlace is { } kept && string.Equals(kept.Root, root, StringComparison.Ordinal) && string.Equals(kept.Folder, folder, StringComparison.Ordinal))
+        {
+            return kept;
+        }
+
+        var found = Placed(root, folder);
+        if (Directory.Exists(root))
+        {
+            _downloadsPlace = found;
+        }
+
+        return found;
+    }
+
+    /// <summary>By spelling first, then by where the links lead, then by what the folders are (a <c>subst</c> drive, a share's name for this disk), as <see cref="WriteGuard"/> finds the home.</summary>
+    private static DownloadsPlace Placed(string root, string folder)
+    {
+        if (IsInside(folder, root))
+        {
+            return new DownloadsPlace(root, folder, null, Within: true);
+        }
+
+        if (IsInside(root, folder))
+        {
+            return new DownloadsPlace(root, folder, folder, Within: false);
+        }
+
+        string realRoot = RealPlace(root), realFolder = RealPlace(folder);
+        if (IsInside(realFolder, realRoot)
+            || (FileIdentity.Of(folder) is { } there && (FileIdentity.AncestorWith(root, there) ?? FileIdentity.AncestorWith(realRoot, there)) is not null))
+        {
+            return new DownloadsPlace(root, folder, null, Within: true);
+        }
+
+        if (IsInside(realRoot, realFolder))
+        {
+            return new DownloadsPlace(root, folder, Path.Join(root, Under(realRoot, realFolder)), Within: false);
+        }
+
+        if (FileIdentity.Of(root) is { } here)
+        {
+            foreach (string spelled in (string[])[folder, realFolder])
+            {
+                if (FileIdentity.AncestorWith(spelled, here) is { } ancestor)
+                {
+                    return new DownloadsPlace(root, folder, Path.Join(root, Under(ancestor, spelled)), Within: false);
+                }
+            }
+        }
+
+        return new DownloadsPlace(root, folder, null, Within: false);
+    }
+
+    /// <summary>The downloads folder as a walk of <paramref name="directory"/> (in this root) comes upon it, to be left out; null when it isn't under there. Asked once per walk.</summary>
+    internal string? DownloadsUnder(string directory)
+    {
+        if (PlaceOfDownloads()?.Inside is not { } inside)
+        {
+            return null;
+        }
+
+        if (IsInside(directory, inside))
+        {
+            return inside;
+        }
+
+        string real = RealPlace(directory), folder = RealPlace(inside);
+        return IsInside(real, folder) ? Path.Join(directory, Under(real, folder)) : null;
+    }
+
+    /// <summary>
+    /// The full path of something in the downloads folder by the folder's own name, which the tools that read there take; null for a path that isn't in it,
+    /// or while this root doesn't hold it. <paramref name="followed"/> asks where the path's links lead too: one that leads there is no escape from a root that
+    /// holds both (<see cref="LinkEscape"/>).
+    /// </summary>
+    private string? InDownloadsHeld(string full, string? followed = null)
+    {
+        if (PlaceOfDownloads() is not { Inside: { } inside, Folder: var folder })
+        {
+            return null;
+        }
+
+        if (IsInside(inside, full))
+        {
+            return Path.TrimEndingDirectorySeparator(Path.Join(folder, Under(inside, full)));
+        }
+
+        if (followed is null)
+        {
+            return null;
+        }
+
+        string real = RealPlace(followed), realFolder = RealPlace(inside);
+        return IsInside(realFolder, real) ? Path.TrimEndingDirectorySeparator(Path.Join(folder, Under(realFolder, real))) : null;
+    }
+
+    /// <summary>
+    /// <paramref name="path"/>, which <see cref="Resolve(string, bool, out string)"/> answered <paramref name="outcome"/> for, as its sentence names it
+    /// (2027-01-01): a path in the downloads folder in full, since that is what the tools that read there and <c>copy</c> take; any other as it was given.
+    /// </summary>
+    public string Named(FileOutcome outcome, string path)
+    {
+        if (outcome != FileOutcome.InDownloadsFolder)
+        {
+            return path;
+        }
+
+        try
+        {
+            string root = Root;
+            string full = InRootSpelling(root, Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(root, Llm.MentionName.Path(path) ?? (path ?? "").Trim()))), RealPath.Of);
+            return InDownloadsHeld(full, full) ?? full;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return path ?? "";
+        }
+    }
 
     /// <summary>
     /// The skill roots whose skills the model reads with <c>load_skill</c> (2026-10-17, the toki-pona session: <c>read_file</c> and
@@ -1270,6 +1424,7 @@ public sealed class WorkingDirectory
     public static WorkingDirectory For(WorkingDirectory files, WorkingDirectory? images, string path, WorkingDirectory? downloads = null)
     {
         ArgumentNullException.ThrowIfNull(files);
+        path = Llm.MentionName.Path(path) ?? path;   // @"C:\…\a b.pdf" is in the folder the bare path is in (2027-01-01, the last-10 review's second series, its #21)
         return files.Contains(path) ? files
             : images is not null && images.Contains(path) ? images
             : downloads is not null && downloads.Contains(path) ? downloads
@@ -1279,7 +1434,8 @@ public sealed class WorkingDirectory
     /// <summary>
     /// Whether <paramref name="path"/> is a full path naming the root or something under it, by spelling (2026-10-09: which of the
     /// working directory and the profile's images folder a picture tool's path belongs to, <see cref="Llm.Tools.FileTool"/>). A
-    /// relative path is never contained; <see cref="Resolve(string, bool, out string)"/> still judges the links.
+    /// relative path is never contained; <see cref="Resolve(string, bool, out string)"/> still judges the links. Nor is one in the
+    /// downloads folder, wherever that stands (<see cref="DownloadsFolder"/>, 2027-01-01).
     /// </summary>
     public bool Contains(string path)
     {
@@ -1291,7 +1447,8 @@ public sealed class WorkingDirectory
 
         try
         {
-            return IsInside(Root, Path.TrimEndingDirectorySeparator(Path.GetFullPath(text)));
+            string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(text));
+            return IsInside(Root, full) && InDownloadsHeld(full) is null;
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -1472,6 +1629,12 @@ public sealed class WorkingDirectory
         if (LinkEscape(root, walked, RealLinkTarget) is not null)
         {
             return FileOutcome.OutsideRoot;
+        }
+
+        // The downloads folder is a place of its own in a root that holds it too (2027-01-01, the last-10 review's second series, its #12).
+        if (InDownloadsHeld(candidate, walked) is not null)
+        {
+            return FileOutcome.InDownloadsFolder;
         }
 
         // The model's writes judged by the file they reach (2026-10-22, WriteGuard): .git, .neon, .claude and a root .mcp.json (2026-11-02), the app's home, the skill roots, the project
@@ -1665,7 +1828,8 @@ public sealed class WorkingDirectory
 
     /// <summary>
     /// The display form: relative to the root, <c>\</c> separated, a trailing <c>\</c> for a folder, empty for the root itself — or,
-    /// under <see cref="WorkingDirectoryOptions.FullPaths"/>, the full path (a trailing separator for a folder, the root's own path).
+    /// under <see cref="WorkingDirectoryOptions.FullPaths"/>, the full path (a trailing separator for a folder, the root's own path). So is
+    /// one in the downloads folder (<see cref="DownloadsFolder"/>, 2027-01-01), which goes by its full path alone.
     /// </summary>
     public string Relative(string full, bool isDirectory = false)
     {
@@ -1681,7 +1845,7 @@ public sealed class WorkingDirectory
             return "";
         }
 
-        string rel = IsInside(root, trimmed) ? Under(root, trimmed) : trimmed;
+        string rel = !IsInside(root, trimmed) ? trimmed : InDownloadsHeld(trimmed) ?? Under(root, trimmed);
         return isDirectory ? rel + Path.DirectorySeparatorChar : rel;
     }
 
@@ -1697,7 +1861,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return new ListResult(outcome, relative, [], false);
+            return new ListResult(outcome, Named(outcome, relative), [], false);
         }
 
         string display = Relative(full, isDirectory: true);
@@ -1718,6 +1882,7 @@ public sealed class WorkingDirectory
             // search and recent never reach, desktop.ini among them): those left out, the hidden counted, temp siblings never shown.
             var kept = new PriorityQueue<DirectoryEntry, DirectoryEntry>(limit + 2, Comparer<DirectoryEntry>.Create((a, b) => CompareEntries(b, a)));
             int hidden = 0, seen = 0;
+            string? apart = DownloadsUnder(full);
             foreach (var info in new DirectoryInfo(full).EnumerateFileSystemInfos("*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 }))
             {
                 if ((++seen & 1023) == 0)
@@ -1735,7 +1900,7 @@ public sealed class WorkingDirectory
                     continue;
                 }
 
-                if (IsLink(info) || IsTempSibling(info.Name))
+                if (IsLink(info) || IsTempSibling(info.Name) || IsApart(apart, full, info.Name))
                 {
                     continue;
                 }
@@ -1788,7 +1953,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return new FileTreeResult(outcome, relative, "", [], false);
+            return new FileTreeResult(outcome, Named(outcome, relative), "", [], false);
         }
 
         string display = Relative(full, isDirectory: true);
@@ -1808,7 +1973,7 @@ public sealed class WorkingDirectory
 
             int cap = Math.Clamp(maxEntries, MinTreeLength, MaxTreeLength);
             var entries = new List<FileTreeEntry>();
-            bool truncated = !DescendAll(full, 1, cap, Math.Max(1, maxDepth), hideDotEntries, showHidden, hideGitFolders, entries);
+            bool truncated = !DescendAll(full, 1, cap, Math.Max(1, maxDepth), hideDotEntries, showHidden, hideGitFolders, DownloadsUnder(full), entries);
             return new FileTreeResult(FileOutcome.Ok, display, header, entries, truncated);
         }
         catch (Exception ex) when (IsFileFailure(ex))
@@ -1818,7 +1983,7 @@ public sealed class WorkingDirectory
     }
 
     /// <summary>Depth-first, folders first then names per level; false once <paramref name="cap"/> entries are listed and more remain.</summary>
-    private bool DescendAll(string directory, int depth, int cap, int maxDepth, bool hideDotEntries, bool showHidden, bool hideGitFolders, List<FileTreeEntry> entries)
+    private bool DescendAll(string directory, int depth, int cap, int maxDepth, bool hideDotEntries, bool showHidden, bool hideGitFolders, string? apart, List<FileTreeEntry> entries)
     {
         var children = new List<DirectoryEntry>();
         try
@@ -1832,7 +1997,7 @@ public sealed class WorkingDirectory
             foreach (var info in new DirectoryInfo(directory).EnumerateFileSystemInfos("*", options))
             {
                 bool isDirectory = (info.Attributes & FileAttributes.Directory) != 0;
-                if (IsLink(info) || IsTempSibling(info.Name)
+                if (IsLink(info) || IsTempSibling(info.Name) || IsApart(apart, directory, info.Name)
                     || (hideDotEntries && info.Name.StartsWith('.'))
                     || (!showHidden && IsHiddenOffWindows(info.Attributes, info.Name))
                     || (hideGitFolders && isDirectory && string.Equals(info.Name, GitFolderName, StringComparison.OrdinalIgnoreCase)))
@@ -1859,7 +2024,7 @@ public sealed class WorkingDirectory
 
             var child = children[i];
             entries.Add(new FileTreeEntry(child.Name, depth, child.IsDirectory, child.Length, i == children.Count - 1));
-            if (child.IsDirectory && depth < maxDepth && !DescendAll(Path.Combine(directory, child.Name), depth + 1, cap, maxDepth, hideDotEntries, showHidden, hideGitFolders, entries))
+            if (child.IsDirectory && depth < maxDepth && !DescendAll(Path.Combine(directory, child.Name), depth + 1, cap, maxDepth, hideDotEntries, showHidden, hideGitFolders, apart, entries))
             {
                 return false;
             }
@@ -1879,7 +2044,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return new FindResult(outcome, relative, [], false);
+            return new FindResult(outcome, Named(outcome, relative), [], false);
         }
 
         string display = Relative(full, isDirectory: true);
@@ -2235,7 +2400,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return Empty(outcome, relative);
+            return Empty(outcome, Named(outcome, relative));
         }
 
         string display = Relative(full, isDirectory: true);
@@ -2548,7 +2713,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return new RecentResult(outcome, relative, []);
+            return new RecentResult(outcome, Named(outcome, relative), []);
         }
 
         string display = Relative(full, isDirectory: true);
@@ -2604,7 +2769,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return Missing(outcome, relative);
+            return Missing(outcome, Named(outcome, relative));
         }
 
         try
@@ -2848,7 +3013,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return new FileListResult(outcome, relative, [], false);
+            return new FileListResult(outcome, Named(outcome, relative), [], false);
         }
 
         try
@@ -2870,15 +3035,16 @@ public sealed class WorkingDirectory
             var stamps = withStamps ? new List<(long Length, DateTime Written)>() : null;
             int entries = 0;
             bool cut = false;
+            string? apart = DownloadsUnder(full);
             var walk = new FileSystemEnumerable<WalkEntry>(
                 full,
                 (ref FileSystemEntry entry) => new WalkEntry(entry.ToFullPath(), entry.IsDirectory ? 0 : entry.Length, entry.LastWriteTimeUtc.UtcDateTime, entry.IsDirectory, entry.Attributes),
                 WalkOptions(recurse: true))
             {
-                ShouldIncludePredicate = (ref FileSystemEntry entry) => !IsHiddenOffWindows(entry.Attributes, entry.FileName) && !IsLink(ref entry) && !IsTempSibling(entry.FileName),
+                ShouldIncludePredicate = (ref FileSystemEntry entry) => !IsHiddenOffWindows(entry.Attributes, entry.FileName) && !IsLink(ref entry) && !IsTempSibling(entry.FileName) && !IsApart(apart, entry.Directory, entry.FileName),
                 ShouldRecursePredicate = (ref FileSystemEntry entry) =>
                     !IsHiddenOffWindows(entry.Attributes, entry.FileName) && !IsLink(ref entry) && !(skip?.Invoke(entry.FileName.ToString()) ?? false)
-                    && !(skipFolder?.Invoke(entry.ToFullPath()) ?? false),
+                    && !(skipFolder?.Invoke(entry.ToFullPath()) ?? false) && !IsApart(apart, entry.Directory, entry.FileName),
             };
             foreach (var entry in walk)
             {
@@ -2986,7 +3152,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return Fail(outcome, relative);
+            return Fail(outcome, Named(outcome, relative));
         }
 
         string display = Relative(full);
@@ -3094,7 +3260,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return new ImageResult(outcome, relative, null);
+            return new ImageResult(outcome, Named(outcome, relative), null);
         }
 
         string display = Relative(full);
@@ -3142,7 +3308,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return new BytesResult(outcome, relative, null);
+            return new BytesResult(outcome, Named(outcome, relative), null);
         }
 
         string display = Relative(full);
@@ -3180,7 +3346,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: true, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return new WriteResult(outcome, relative, 0, false);
+            return new WriteResult(outcome, Named(outcome, relative), 0, false);
         }
 
         string display = Relative(full);
@@ -3245,7 +3411,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: true, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return new WriteResult(outcome, relative, 0, false);
+            return new WriteResult(outcome, Named(outcome, relative), 0, false);
         }
 
         string display = Relative(full);
@@ -3291,7 +3457,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: true, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return new WriteResult(outcome, relative, 0, false);
+            return new WriteResult(outcome, Named(outcome, relative), 0, false);
         }
 
         string display = Relative(full);
@@ -3365,7 +3531,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: true, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return new WriteResult(outcome, relative, 0, false);
+            return new WriteResult(outcome, Named(outcome, relative), 0, false);
         }
 
         string display = Relative(full);
@@ -3499,7 +3665,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: true, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return new EditResult(outcome, relative, 0, 0);
+            return new EditResult(outcome, Named(outcome, relative), 0, 0);
         }
 
         // One pipeline (2026-11-15, the tool-arguments review's #88): the list's, with one step, its answer shaped as the single form's.
@@ -3556,7 +3722,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: true, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return new EditResult(outcome, relative, 0, 0);
+            return new EditResult(outcome, Named(outcome, relative), 0, 0);
         }
 
         string display = Relative(full);
@@ -4075,7 +4241,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: true, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return new CreateResult(outcome, relative);
+            return new CreateResult(outcome, Named(outcome, relative));
         }
 
         string display = Relative(full, isDirectory: true);
@@ -4136,7 +4302,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(from, forWrite: move, linkItself: move, out string source);
         if (outcome != FileOutcome.Ok)
         {
-            return new MoveResult(outcome, from, to, false, false);
+            return new MoveResult(outcome, Named(outcome, from), to, false, false);
         }
 
         // A folder moved takes its databases with it (2026-10-05): refused like moving one of them. Its .git may go along (a project moved).
@@ -4149,7 +4315,7 @@ public sealed class WorkingDirectory
         outcome = Resolve(to, forWrite: true, out string destination);
         if (outcome != FileOutcome.Ok)
         {
-            return new MoveResult(outcome, Relative(source), to, false, false) { AtDestination = true };
+            return new MoveResult(outcome, Relative(source), Named(outcome, to), false, false) { AtDestination = true };
         }
 
         try
@@ -4209,7 +4375,7 @@ public sealed class WorkingDirectory
             CopyPlan? plan = null;
             if (isDirectory && !move)
             {
-                plan = PlanCopy(source, destination, this, CancellationToken.None);
+                plan = PlanCopy(source, destination, this, DownloadsUnder(source), CancellationToken.None);
                 if (plan.Refusal is { } refused)
                 {
                     return new MoveResult(refused.Outcome, fromDisplay, toDisplay, isDirectory, false, refused.Detail);
@@ -4301,14 +4467,14 @@ public sealed class WorkingDirectory
         var outcome = from.Resolve(fromRelative, forWrite: false, out string source);
         if (outcome != FileOutcome.Ok)
         {
-            return new MoveResult(outcome, fromRelative, toRelative ?? "", false, false);
+            return new MoveResult(outcome, from.Named(outcome, fromRelative), toRelative ?? "", false, false);
         }
 
         string target = string.IsNullOrWhiteSpace(toRelative) ? Path.GetFileName(source) : toRelative.Trim();
         outcome = to.Resolve(target, forWrite: true, out string destination);
         if (outcome != FileOutcome.Ok)
         {
-            return new MoveResult(outcome, from.Relative(source), target, false, false) { AtDestination = true };
+            return new MoveResult(outcome, from.Relative(source), to.Named(outcome, target), false, false) { AtDestination = true };
         }
 
         try
@@ -4336,7 +4502,7 @@ public sealed class WorkingDirectory
             }
 
             // Planned whole first (2026-10-22): folders counted with the files (review I5), every .git and guarded file left out (D17).
-            CopyPlan? plan = isDirectory ? PlanCopy(source, destination, to, cancellationToken) : null;
+            CopyPlan? plan = isDirectory ? PlanCopy(source, destination, to, from.DownloadsUnder(source), cancellationToken) : null;
             if (plan?.Refusal is { } refused)
             {
                 return new MoveResult(refused.Outcome, fromDisplay, toDisplay, isDirectory, false, refused.Detail);
@@ -4361,6 +4527,12 @@ public sealed class WorkingDirectory
                 return new MoveResult(FileOutcome.FolderInTheWay, fromDisplay, to.Relative(destination, isDirectory: true), isDirectory, false);
             }
 
+            // A copy on this computer's own disk leaves it its gigabyte, as a copy within one root does (2027-01-01, the last-10 review's second series, its #27).
+            if (!capped && FreeSpaceRefusal(Path.GetDirectoryName(destination)!, bytes) is { } noRoom)
+            {
+                return new MoveResult(FileOutcome.Failed, fromDisplay, toDisplay, isDirectory, false, noRoom);
+            }
+
             // The destination side only (2026-10-28, the checkpoints plan): unc_fetch into the working folder is journaled, unc_put onto a share isn't.
             to.PrepareWrite(() => JournalCopy(to, destination, plan, inTheWay && !folderInTheWay), destination);
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
@@ -4375,6 +4547,19 @@ public sealed class WorkingDirectory
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 CopyFile(source, destination, inTheWay, to._options.PreserveOnReplace);
+            }
+
+            // What comes out of the downloads folder is a stranger's there too (2027-01-01, its #28: a folder's files went without): each file this copy wrote
+            // that has no internet mark gets one, never the files of the folder it merged into.
+            if (from.IsUntrusted)
+            {
+                foreach (var (copiedFrom, written) in plan is null ? [(source, destination)] : plan.Files.Select(f => (f.Source, f.Target)))
+                {
+                    if (!MarkOfTheWeb.IsFromInternet(written))
+                    {
+                        MarkOfTheWeb.Carry(MarkOfTheWeb.Read(copiedFrom) ?? MarkOfTheWeb.ForDownload("", to._time.GetUtcNow()), [written]);
+                    }
+                }
             }
 
             return new MoveResult(FileOutcome.Ok, fromDisplay, toDisplay, isDirectory, false) { Replaced = inTheWay, LeftOut = plan?.LeftOut ?? [] };
@@ -4412,7 +4597,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: true, linkItself: true, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return new DeleteResult(outcome, relative, false);
+            return new DeleteResult(outcome, Named(outcome, relative), false);
         }
 
         try
@@ -4890,7 +5075,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: false, out string source);
         if (outcome != FileOutcome.Ok)
         {
-            return new ZipResult(outcome, relative, to ?? "", 0, 0);
+            return new ZipResult(outcome, Named(outcome, relative), to ?? "", 0, 0);
         }
 
         try
@@ -4924,7 +5109,7 @@ public sealed class WorkingDirectory
                 outcome = Resolve(to!, forWrite: true, out archive);
                 if (outcome != FileOutcome.Ok)
                 {
-                    return new ZipResult(outcome, display, to!, 0, 0) { AtDestination = true };
+                    return new ZipResult(outcome, display, Named(outcome, to!), 0, 0) { AtDestination = true };
                 }
             }
 
@@ -4949,8 +5134,9 @@ public sealed class WorkingDirectory
             // temp siblings never, a Mac name with a backslash left out (review N6: it became a path in the archive), and the caps counted
             // before anything is written, folders with the files (review G7).
             var leftOut = new List<string>();
-            var plan = isDirectory ? ZipEntries(source, leftOut) : [(source, Path.GetFileName(source), false)];
-            int counted = isDirectory ? plan.Count + CountFolders(source) : 1;
+            int folders = 0;
+            var plan = isDirectory ? ZipEntries(source, leftOut, DownloadsUnder(source), out folders) : [(source, Path.GetFileName(source), false)];
+            int counted = plan.Count + folders;
             long bytes = plan.Where(e => !e.Folder).Sum(e => new FileInfo(e.Full).Length);
             if (counted > MaxTransferFiles || bytes > MaxTransferBytes)
             {
@@ -5003,8 +5189,11 @@ public sealed class WorkingDirectory
     /// A folder's zip entries, sorted by name, ordinal (2026-10-06, the macOS build: the same folder makes the same zip on both systems): its
     /// files and its empty folders (a trailing '/'), walked without recursion, never through a link or onto a temp sibling, hidden ones kept.
     /// </summary>
-    private static List<(string Full, string Name, bool Folder)> ZipEntries(string source, List<string> leftOut)
+    /// <param name="apart">The downloads folder (<see cref="DownloadsUnder"/>), left out and named, as a copy leaves it.</param>
+    /// <param name="folders">The folders walked under <paramref name="source"/>, for the cap.</param>
+    private static List<(string Full, string Name, bool Folder)> ZipEntries(string source, List<string> leftOut, string? apart, out int folders)
     {
+        folders = 0;
         string baseName = Path.GetFileName(source);
         var entries = new List<(string Full, string Name, bool Folder)>();
         var pending = new Stack<string>();
@@ -5028,9 +5217,16 @@ public sealed class WorkingDirectory
                     continue;
                 }
 
+                if (IsApart(apart, folder, info.Name))
+                {
+                    leftOut.Add(under + Path.DirectorySeparatorChar);
+                    continue;
+                }
+
                 if ((info.Attributes & FileAttributes.Directory) != 0)
                 {
                     pending.Push(info.FullName);
+                    folders++;
                 }
                 else
                 {
@@ -5047,9 +5243,6 @@ public sealed class WorkingDirectory
         entries.Sort((a, b) => StringComparer.Ordinal.Compare(a.Name, b.Name));
         return entries;
     }
-
-    private static int CountFolders(string source) =>
-        new DirectoryInfo(source).EnumerateDirectories("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }).Take(MaxTransferFiles + 1).Count();
 
     /// <summary>A zip or unzip past the caps (2026-10-22, review G7): the entries and bytes, against one transfer's caps.</summary>
     public static string ZipCapDetail(int entries, long bytes) =>
@@ -5092,7 +5285,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: false, out string source);
         if (outcome != FileOutcome.Ok)
         {
-            return new ZipResult(outcome, relative, to ?? "", 0, 0);
+            return new ZipResult(outcome, Named(outcome, relative), to ?? "", 0, 0);
         }
 
         string display = Relative(source);
@@ -5131,7 +5324,7 @@ public sealed class WorkingDirectory
                 outcome = Resolve(to, forWrite: true, out folder);
                 if (outcome != FileOutcome.Ok)
                 {
-                    return new ZipResult(outcome, display, to, 0, 0) { AtDestination = true };
+                    return new ZipResult(outcome, display, Named(outcome, to), 0, 0) { AtDestination = true };
                 }
             }
 
@@ -5334,7 +5527,7 @@ public sealed class WorkingDirectory
         var outcome = Resolve(relative, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return new OpenResult(outcome, relative, false);
+            return new OpenResult(outcome, Named(outcome, relative), false);
         }
 
         try
@@ -5472,6 +5665,7 @@ public sealed class WorkingDirectory
     private FileSystemEnumerable<WalkEntry> Walk(string directory, string? namePattern, bool recurse, HiddenCount? hidden, bool includeDirectories = false, int maxDepth = int.MaxValue)
     {
         string root = Root;
+        string? apart = DownloadsUnder(directory);
         GlobAlternative[]? alternatives = namePattern is null
             ? null
             : [.. PathGlob.ExpandBraces(namePattern).Select(p => new GlobAlternative(p, PathGlob.IsPathPattern(p)))];
@@ -5498,10 +5692,22 @@ public sealed class WorkingDirectory
                 return (includeDirectories || !entry.IsDirectory)
                     && !IsTempSibling(entry.FileName)
                     && (alternatives is null || entry.IsDirectory || MatchesAny(alternatives, ref entry, directory, root))
-                    && !IsLink(ref entry);
+                    && !IsLink(ref entry) && !IsApart(apart, entry.Directory, entry.FileName);
             },
-            ShouldRecursePredicate = (ref FileSystemEntry entry) => DepthUnder(entry.Directory, directory) < maxDepth && !IsHiddenEntry(ref entry) && !IsLink(ref entry),
+            ShouldRecursePredicate = (ref FileSystemEntry entry) =>
+                DepthUnder(entry.Directory, directory) < maxDepth && !IsHiddenEntry(ref entry) && !IsLink(ref entry) && !IsApart(apart, entry.Directory, entry.FileName),
         };
+    }
+
+    /// <summary>Whether the entry <paramref name="name"/> of <paramref name="folder"/> is the folder a walk leaves out (<see cref="DownloadsUnder"/>). The name first: nearly every entry ends there.</summary>
+    private static bool IsApart(string? apart, ReadOnlySpan<char> folder, ReadOnlySpan<char> name)
+    {
+        if (apart is null || !Path.GetFileName(apart.AsSpan()).Equals(name, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return string.Equals(Path.Join(folder, name), apart, CaseRule.Comparison(folder.ToString()));
     }
 
     /// <summary>How deep an entry in <paramref name="parent"/> sits under the walked <paramref name="directory"/>: 1 for its own entries, one more per folder between.</summary>
@@ -5660,7 +5866,8 @@ public sealed class WorkingDirectory
     /// </summary>
     private sealed record CopyPlan(List<(string Source, string Target, long Length, bool Exists)> Files, List<string> Folders, List<string> LeftOut, long Bytes, (FileOutcome Outcome, string Detail)? Refusal);
 
-    private static CopyPlan PlanCopy(string source, string destination, WorkingDirectory to, CancellationToken cancellationToken)
+    /// <param name="apart">The source's downloads folder (<see cref="DownloadsUnder"/>), left out and named: with it its files would come in unfenced.</param>
+    private static CopyPlan PlanCopy(string source, string destination, WorkingDirectory to, string? apart, CancellationToken cancellationToken)
     {
         var files = new List<(string, string, long, bool)>();
         var folders = new List<string> { destination };
@@ -5681,7 +5888,7 @@ public sealed class WorkingDirectory
 
                 string target = Path.Join(into, info.Name);
                 bool isFolder = (info.Attributes & FileAttributes.Directory) != 0;
-                if (string.Equals(info.Name, GitFolderName, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(info.Name, GitFolderName, StringComparison.OrdinalIgnoreCase) || IsApart(apart, from, info.Name))
                 {
                     leftOut.Add(to.Relative(target, isFolder));
                     continue;
@@ -5861,7 +6068,7 @@ public sealed class WorkingDirectory
                 return null;
             }
 
-            long free = new DriveInfo(volume).AvailableFreeSpace;
+            long free = s_freeSpace?.Invoke(volume) ?? new DriveInfo(volume).AvailableFreeSpace;
             return bytes > free - FreeSpaceReserve ? FileText.NoRoomToCopy(bytes, free) : null;
         }
         catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
@@ -5872,6 +6079,20 @@ public sealed class WorkingDirectory
 
     /// <summary>What a local copy always leaves free on its volume (D16).</summary>
     public const long FreeSpaceReserve = 1_000_000_000;
+
+    private static Func<string, long>? s_freeSpace;
+
+    /// <summary>The tests' seam: <paramref name="free"/> answers for a volume's free space until the scope ends (2027-01-01).</summary>
+    internal static IDisposable FreeSpace(Func<string, long> free)
+    {
+        s_freeSpace = free;
+        return new FreeSpaceScope();
+    }
+
+    private sealed class FreeSpaceScope : IDisposable
+    {
+        public void Dispose() => s_freeSpace = null;
+    }
 
     /// <summary>A file set aside under a temp name while a folder takes its place, put back unless <see cref="Commit"/> (review J7).</summary>
     private sealed class Aside : IDisposable

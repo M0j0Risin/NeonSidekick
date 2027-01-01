@@ -343,7 +343,7 @@ Windows only. `/monitors` or a right-click on the home bar's 🖥️.
 
 ### Tree pane
 
-* **`/tree [<folder>|<file>]`** (🌳 Tree) opens a tree of the working directory, folders first; **`/vault`** (💎 Vault) the same over the Obsidian vault. *File › Hidden files* decides what `/tree` lists; `.git` folders and links are left out.
+* **`/tree [<folder>|<file>]`** (🌳 Tree) opens a tree of the working directory, folders first; **`/vault`** (💎 Vault) the same over the Obsidian vault. *File › Hidden files* decides what `/tree` lists; `.git` folders, links and the profile's downloads folder are left out.
 * **Keys:** Space, → and ← open and close folders, `-` collapses all and `+` expands all. Enter or a double-click opens a file: a picture in the picture viewer, a PDF or video as `/view` does, anything else in its default app (always on 💎).
 * **Alt+M** (or `@ mention`, 🌳 only) closes the pane with the row as an `@` mention on the input line. **Del** deletes the row after a yes; on 💎 one note or attachment, where the vault sends deleted files.
 
@@ -703,7 +703,7 @@ A browser window of the app's own (Windows; macOS 14+ on a Mac, where it is WebK
 * An address holding a user name or password is never saved. The model reaches the links with `web_links` and `web_save_link` ([TOOLS.md](TOOLS.md#web)).
 * **Per profile:** sign-ins and solved checks are kept per profile (a Mac's: [MAC.md](MAC.md#the-browser-window-on-a-mac)); switching profiles closes the window. Two copies of the app can each open it on different profiles; a second copy on the same profile can't open it.
 * **Clearing:** `/browser clear history` clears the pages it visited. `/browser clear all` asks, then clears the history, all cookies, all site data and the [downloads](#browser-downloads); your links stay.
-* **A PDF:** `/view report.pdf` shows a PDF (in the working directory, or by its full path in the profile's images folder) in the window's viewer, from a copy deleted when the window closes; the open button opens the file in its own program.
+* **A PDF:** `/view report.pdf` shows a PDF (in the working directory, or by its full path in the profile's images or downloads folder) in the window's viewer, from a copy deleted when the window closes; the open button opens the file in its own program.
   * Not kept in the history, can't be saved as a link, hands no cookies over. A policy that makes Edge download PDFs makes the window download it.
   * Where the window can't take it (a bot check waiting, no WebView2 runtime, a Mac before macOS 14 or over SSH), it opens in its own program (Preview on a Mac).
 

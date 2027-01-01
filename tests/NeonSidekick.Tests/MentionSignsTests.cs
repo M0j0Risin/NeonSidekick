@@ -129,6 +129,19 @@ public sealed class MentionSignsTests : IDisposable
         Assert.Null(MentionName.Without(null, '%'));
     }
 
+    [Theory]
+    [InlineData("@docs/a.txt", "docs/a.txt")]
+    [InlineData("\"docs/a.txt\"", "docs/a.txt")]
+    [InlineData(" @\"my docs/a.txt\" ", "my docs/a.txt")]
+    [InlineData("⟪docs/a.txt⟫", "docs/a.txt")]   // as a tool's answer fenced it (2027-01-01)
+    [InlineData("⟪@docs/a.txt⟫", "docs/a.txt")]
+    [InlineData("⟪⟫", null)]
+    [InlineData("⟪docs/a.txt", null)]
+    [InlineData("docs/a.txt", null)]
+    [InlineData("@", null)]
+    [InlineData(null, null)]
+    public void APath_WithoutItsSignItsQuotesOrItsFence(string? given, string? bare) => Assert.Equal(bare, MentionName.Path(given));
+
     [Fact]
     public void AConnection_IsFoundWithItsPercent_InEveryFamily_AndANameThatStartsWithOneWins()
     {

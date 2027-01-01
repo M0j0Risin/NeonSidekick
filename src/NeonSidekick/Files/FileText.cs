@@ -213,10 +213,11 @@ public static class FileText
 
     /// <summary>
     /// A path in the profile's downloads folder given to a tool that doesn't read it, or to a write (<see cref="FileOutcome.InDownloadsFolder"/>, 2026-12-31):
-    /// <c>copy</c> is the way in for everything else. Pinned.
+    /// <c>copy</c> is the way in for everything else. <paramref name="path"/> is the full one (<see cref="WorkingDirectory.Named"/>), and nothing says the folder is
+    /// outside the working directory, which may hold it (2027-01-01, the last-10 review's second series, its #12). Pinned.
     /// </summary>
     public static string InDownloadsFolder(string path) =>
-        $"Error: '{path}' is in the user's downloads folder, outside the working directory and read-only; copy (from: its full path) brings a file into the working directory";
+        $"Error: '{path}' is in the user's downloads folder, a read-only place of its own: the tools that read there take its full path, and copy (from: that path) brings a file into the working directory";
 
     /// <summary>
     /// A path refused as outside that lies in a skill folder (<see cref="FileOutcome.InSkillFolder"/>, 2026-10-17, the toki-pona session: the
@@ -1530,7 +1531,7 @@ public static class FileText
 
     /// <summary>
     /// What a copy, fetch, put or unzip left out (2026-10-22, the fix plan's D17): every <c>.git</c> (no hooks or config planted in a new copy) and
-    /// the files the write guard keeps, at most five named.
+    /// the files the write guard keeps, at most five named; of a folder or an archive that would hold the user's downloads, those (2027-01-01).
     /// </summary>
     public static string LeftOut(IReadOnlyList<string> leftOut)
     {
@@ -1541,7 +1542,7 @@ public static class FileText
         }
 
         string named = string.Join(", ", leftOut.Take(5)) + (leftOut.Count > 5 ? ", … " + (leftOut.Count - 5).ToString(CultureInfo.InvariantCulture) + " more" : "");
-        return "; left out " + named + " (repository data and files the file tools never write)";
+        return "; left out " + named + " (repository data, the downloads folder and files the file tools never write)";
     }
 
     /// <summary>A local folder copy that would leave less than 1 GB free (2026-10-22, D16).</summary>

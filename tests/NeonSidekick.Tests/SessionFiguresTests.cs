@@ -285,6 +285,45 @@ public sealed class SessionFiguresTests : IDisposable
         Assert.DoesNotContain(Marker, FileText(), StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// A private delete's cleanup still owed when a reclaim is held up too keeps its own words (2027-01-01, the last-10 review's second series, its #30):
+    /// the next try says the deleted text may still be there, never that only space is.
+    /// </summary>
+    [Fact]
+    public void AReclaimHeldUp_KeepsAPrivateDeletesWords()
+    {
+        long id = _store.Begin("Secret", "Qwen", _dir)!.Value;
+        _store.AppendTurn(id, Marker, Marker, 0, [], [], 0, 1, 2, false);
+        var warned = new List<string>();
+        void Keep(Diagnostics.DiagnosticEvent entry) => warned.Add(entry.Message);
+        using (var other = Another())
+        {
+            Run(other, "BEGIN");
+            using (var read = other.CreateCommand())
+            {
+                read.CommandText = "SELECT count(*) FROM sessions";
+                read.ExecuteScalar();
+            }
+
+            Assert.Equal(PrivateDeleteOutcome.Deleted, _store.DeleteForPrivate(id, []));
+            Assert.True(_store.PrivateTidyOwed);
+            Assert.Equal(TidyOutcome.Held, _store.Reclaim().Outcome);
+            Diagnostics.DiagnosticLog.Emitted += Keep;
+            try
+            {
+                _store.RetryPrivateTidy();
+            }
+            finally
+            {
+                Diagnostics.DiagnosticLog.Emitted -= Keep;
+            }
+
+            Run(other, "ROLLBACK");
+        }
+
+        Assert.Contains(SessionStore.TidyFailedWarning("another window holds the file"), warned);
+    }
+
     [Fact]
     public void TheWords_NameTheSizes_TheCountAndTheReason()
     {

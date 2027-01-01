@@ -287,6 +287,14 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] `/downloads purge`, `/browser clear downloads` and `/browser clear all` with *Delete to Trash* on: the files are in the Trash, a favorite and one still coming stay.
 - [ ] `/browser downloads` opens the folder in Finder.
 
+## The fixes of the last-10 review's second series (2027-01-01, review-fixes-2026-12-31b)
+
+- [ ] `pwsh ./build.ps1 -TestOnly`.
+- [ ] A driven page's (`browser-control`) download ended three ways: canceled on the Browser window's bar, canceled on `/downloads`, and over *Web › Download max*. Each time its
+  `/downloads` row ends at once (canceled, or why), the page's answer comes, and no partial file stays in the profile's `downloads`.
+- [ ] *Shell › Isolation* on: `git init` in an empty working directory fails, `git add` and `git commit` in a repository work; off, `git init` works (`docs/MAC.md` says so).
+- [ ] The working directory set to the app's home through a symlink: `/tree` and `search_files` leave `downloads` out, and a full path there still reads.
+
 ## Later, out of this pass (2026-12-18, the user's call)
 
 Design work, not checks: plain bullets, counted by no tally.

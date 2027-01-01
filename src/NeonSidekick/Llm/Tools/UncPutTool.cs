@@ -64,7 +64,7 @@ public sealed class UncPutTool : UncTool
         var side = _sandbox.Resolve(from, forWrite: false, out string source);
         if (side != FileOutcome.Ok)
         {
-            return FileText.Error(side, from, "put");
+            return FileText.Error(side, _sandbox.Named(side, from), "put");
         }
 
         string to = ToolArguments.ReadString(arguments, ToArgument).Trim();

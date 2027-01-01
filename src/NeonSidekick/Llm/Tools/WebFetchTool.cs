@@ -201,17 +201,20 @@ public sealed class WebFetchTool : AIFunction, IRedactedTwin
         string saved = page.Downloads.Count > 0 ? WebText.PageDownloads(page.Downloads) : "";
         if (page.WasFile)
         {
-            return saved;
+            return UntrustedText.WithNote(saved);
         }
 
         string after = saved.Length > 0 ? "\n" + saved : "";
         if (!page.Ok)
         {
-            return page.Error + after;
+            return Noted(page.Error + after);
         }
 
         string text = page.Page?.Markdown ?? page.Text;
-        return text.Length == 0 ? WebText.EmptyPage(page.Page?.Title ?? "", WebFetcher.PageKey(page.FinalUrl), page.Engine) + after : null;
+        return text.Length == 0 ? Noted(WebText.EmptyPage(page.Page?.Title ?? "", WebFetcher.PageKey(page.FinalUrl), page.Engine) + after) : null;
+
+        // The names and the paths are the site's words, in their fence (2027-01-01, the last-10 review's second series, its #32).
+        string Noted(string answer) => saved.Length > 0 ? UntrustedText.WithNote(UntrustedText.WithoutNote(answer)) : answer;
     }
 
     /// <summary>
@@ -371,7 +374,8 @@ public sealed class WebFetchTool : AIFunction, IRedactedTwin
 
         // The page without its fragment (2026-10-17): another fragment of a page fetched a moment ago is the same download.
         string key = WebFetcher.PageKey(parsed);
-        var page = _web.Pages.TryGet(key);
+        string? fragment = offset is null ? WebFetcher.FragmentOf(parsed) : null;   // an offset given wins over the fragment
+        var page = _web.Pages.TryGet(key, further: from > 0 || outline || words.Count > 0 || fragment is { Length: > 0 });
         if (page is null)
         {
             // No Referer since the DuckDuckGo scrape went (2026-11-07): it was the one engine whose hits went as a click from its results page
@@ -396,8 +400,7 @@ public sealed class WebFetchTool : AIFunction, IRedactedTwin
             return (FormatFind(page, words, from, FoldedFor(page)), page);
         }
 
-        // An offset given wins over the fragment.
-        return (Format(page, from, offset is null ? WebFetcher.FragmentOf(parsed) : null), page);
+        return (Format(page, from, fragment), page);
     }
 
     // The page folded for find, from the slot when it holds this very fetch.

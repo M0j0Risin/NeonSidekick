@@ -1113,7 +1113,7 @@ public sealed class GitAccess
             if (resolved != FileOutcome.Ok)
             {
                 return WriteGuard.IsRefusal(resolved)
-                    ? GitRevertResult.Refused(GitOutcome.Guarded, FileText.Error(resolved, shown, "revert"))
+                    ? GitRevertResult.Refused(GitOutcome.Guarded, FileText.Error(resolved, _files.Named(resolved, shown), "revert"))
                     : GitRevertResult.Refused(GitOutcome.OutsideRoot, shown);
             }
         }
@@ -1783,7 +1783,7 @@ public sealed class GitAccess
                     if (resolved != FileOutcome.Ok)
                     {
                         return WriteGuard.IsRefusal(resolved)
-                            ? GitDiscardResult.Refused(GitOutcome.Guarded, FileText.Error(resolved, text, "restore"))
+                            ? GitDiscardResult.Refused(GitOutcome.Guarded, FileText.Error(resolved, _files.Named(resolved, text), "restore"))
                             : GitDiscardResult.Refused(GitOutcome.OutsideRoot, text);
                     }
 

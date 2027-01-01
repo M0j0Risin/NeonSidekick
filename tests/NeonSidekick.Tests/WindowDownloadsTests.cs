@@ -20,12 +20,13 @@ public sealed class WindowDownloadsTests : IDisposable
     private NavigationVerdict _verdict = NavigationVerdict.Go;
     private TaskCompletionSource<bool> _admit = new();
     private PageSaves? _saves;
+    private int _posts;
 
     public WindowDownloadsTests()
     {
         _folder = LiveBrowserWindow.DownloadsOf(_profile);
         _saves = new PageSaves(_folder, 1000);
-        _downloads = new WindowDownloads(work => { lock (_time) { work(); } return true; }, _time) { Stall = TimeSpan.FromSeconds(30) };
+        _downloads = new WindowDownloads(work => { lock (_time) { work(); _posts++; } return true; }, _time) { Stall = TimeSpan.FromSeconds(30) };
         _use = DownloadRegistry.Use(_registry);
     }
 
@@ -144,6 +145,51 @@ public sealed class WindowDownloadsTests : IDisposable
         _admit.SetResult(true);
         await CameraSessionTests.Until(() => download.Refusals > 0);
         Assert.Null(download.SavedTo);
+    }
+
+    /// <summary>
+    /// Ended by its engine while its address was still judged (2027-01-01, the last-10 review's second series, its #3): never started after a yes, which
+    /// left a row running for good; its question to the engine answered, and the model told.
+    /// </summary>
+    [Fact]
+    public async Task EndedWhileHeld_IsNotStarted_AndTheEngineIsAnswered()
+    {
+        _verdict = NavigationVerdict.AskLocal;
+        var (download, entry) = Start();
+        entry.Ended(ok: false);
+        Assert.Equal(1, download.Refusals);
+        Assert.False(_downloads.Under(_run));
+
+        _admit.SetResult(true);
+        await CameraSessionTests.Until(() => { lock (_time) { return _posts > 0; } });
+
+        Assert.Null(download.SavedTo);
+        Assert.Equal(1, download.Refusals);
+        Assert.Empty(_registry.Snapshot());
+        Assert.Equal((PageDownloadState.Failed, WebText.SaveCutOff), Told() is var t ? (t.State, t.Why) : default);
+    }
+
+    /// <summary>A file's address as the log has it (2027-01-01, its #11): its signature hidden, and of a data: address, which is the file itself, its start alone.</summary>
+    [Theory]
+    [InlineData("https://bucket.example/a.pdf?X-Amz-Signature=5ECRET", "bucket.example/a.pdf?X-Amz-Signature=<redacted>")]
+    [InlineData("data:text/plain;base64,5ECRET", "data:text/plain;base64")]
+    public void TheLog_HasNoSignature_AndNoContents(string url, string shown)
+    {
+        List<string> lines = [];
+        void Seen(NeonSidekick.Diagnostics.DiagnosticEvent entry) => lines.Add(entry.Message);
+        NeonSidekick.Diagnostics.DiagnosticLog.Emitted += Seen;
+        try
+        {
+            Start(url: url).Entry.Ended(ok: false);
+            Start(url: url, total: 2000);   // refused: over the limit
+        }
+        finally
+        {
+            NeonSidekick.Diagnostics.DiagnosticLog.Emitted -= Seen;
+        }
+
+        Assert.Equal(3, lines.Count(l => l.Contains(shown, StringComparison.Ordinal)));   // begun, not saved, refused
+        Assert.DoesNotContain(lines, l => l.Contains("5ECRET", StringComparison.Ordinal));
     }
 
     [Fact]

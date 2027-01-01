@@ -25,10 +25,14 @@ public class HfTokenHandlerTests : IDisposable
         try { Directory.Delete(_dir, recursive: true); } catch { /* best effort */ }
     }
 
-    private static HttpResponseMessage Refuse(HttpStatusCode status, string code = "GatedRepo", string? message = null)
+    private static HttpResponseMessage Refuse(HttpStatusCode status, string? code = "GatedRepo", string? message = null)
     {
         var response = new HttpResponseMessage(status) { Content = new ByteArrayContent([]) };
-        response.Headers.TryAddWithoutValidation("X-Error-Code", code);
+        if (code is not null)
+        {
+            response.Headers.TryAddWithoutValidation("X-Error-Code", code);
+        }
+
         if (message is not null)
         {
             response.Headers.TryAddWithoutValidation("X-Error-Message", message);
@@ -122,6 +126,30 @@ public class HfTokenHandlerTests : IDisposable
         Assert.Equal((false, expected), (parts.Ok, parts.Detail));
         Assert.Equal(token is null ? 1 : 2, asked);
         Assert.InRange(_http.Requests.Count - asked, 1, token is null ? 2 : 4);   // once a part, never the three tries
+    }
+
+    /// <summary>
+    /// A refusal that isn't about the model's terms keeps its own status (2027-01-01, the last-10 review's second series, its #31: a proxy's 403 sent the user to
+    /// accept terms that weren't there). The Hub's 401 with no code is a gated file's.
+    /// </summary>
+    [Theory]
+    [InlineData(403, null, false)]
+    [InlineData(403, "DisabledRepo", false)]
+    [InlineData(401, "SomethingNew", false)]
+    [InlineData(401, null, true)]
+    public async Task ARefusal_ThatIsNotTheTerms_ShowsItsStatus(int status, string? code, bool gated)
+    {
+        _http.Map(Url, (_, _) => Task.FromResult(Refuse((HttpStatusCode)status, code)));
+        var result = await Store(() => Token).EnsureAsync(Spec(FakeModelFiles.GgufBytes(4000)), null, null, CancellationToken.None);
+        Assert.False(result.Ok);
+        if (gated)
+        {
+            Assert.Equal(HfText.GatedNoAccess, result.Detail);
+        }
+        else
+        {
+            Assert.Contains(status.ToString(System.Globalization.CultureInfo.InvariantCulture), result.Detail, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>Another host's 401, or a plain http address, never gets the token; nor does a file that needs none.</summary>

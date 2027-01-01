@@ -130,7 +130,7 @@ public static class DuckDbFilePaths
             {
                 DuckDbFileNeed.IfFile => null,
                 DuckDbFileNeed.FileLike => DuckDbText.TableLooksLikeFile(file.Path, sandbox: true),
-                _ when outcome != FileOutcome.Ok => DuckDbText.FileRefused(path, FileText.Error(outcome, path, "read")),
+                _ when outcome != FileOutcome.Ok => DuckDbText.FileRefused(path, FileText.Error(outcome, sandbox.Named(outcome, path), "read")),
                 _ when Directory.Exists(full) => DuckDbText.FileRefused(path, FileText.Error(FileOutcome.IsDirectory, path, "read")),
                 _ => DuckDbText.NoSuchFile(path),
             };

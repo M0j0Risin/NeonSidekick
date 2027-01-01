@@ -15,21 +15,25 @@ public sealed class SandboxEntries : IFolderSource
 {
     private readonly string _root;
     private readonly bool _showHidden;
+    private readonly string? _leaveOut;
     private readonly Dictionary<string, long> _sizes = new(StringComparer.Ordinal);
 
     /// <param name="root">The sandbox's root, a full path (<see cref="WorkingDirectory.Root"/>).</param>
     /// <param name="visibility">What <c>File › Hidden files</c> lists.</param>
-    public SandboxEntries(string root, FileBrowserVisibility visibility)
+    /// <param name="leaveOut">A folder under the root that is never listed, its full path in the root's spelling: the profile's downloads folder (<see cref="WorkingDirectory.DownloadsUnder"/>, 2027-01-01).</param>
+    public SandboxEntries(string root, FileBrowserVisibility visibility, string? leaveOut = null)
     {
         ArgumentNullException.ThrowIfNull(root);
         _root = root;
+        _leaveOut = leaveOut;
         _showHidden = visibility == FileBrowserVisibility.ShowHidden;
     }
 
     public IReadOnlyList<string> Roots() => [_root];
 
     public IReadOnlyList<string> Children(string path) =>
-        List(new DirectoryInfo(path).EnumerateDirectories(), info => !string.Equals(info.Name, ".git", StringComparison.OrdinalIgnoreCase));
+        List(new DirectoryInfo(path).EnumerateDirectories(), info => !string.Equals(info.Name, ".git", StringComparison.OrdinalIgnoreCase)
+            && !(_leaveOut is { } left && string.Equals(info.FullName, left, CaseRule.Comparison(path))));
 
     public IReadOnlyList<string> Files(string path) => List(new DirectoryInfo(path).EnumerateFiles(), info =>
     {

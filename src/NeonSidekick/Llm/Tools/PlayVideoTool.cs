@@ -138,7 +138,7 @@ public sealed class PlayVideoTool : FileTool
         var outcome = Files.Resolve(path, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return FileText.Error(outcome, FileText.Shown(path), "play");
+            return FileText.Error(outcome, Files.Named(outcome, FileText.Shown(path)), "play");
         }
 
         if (!VideoFile.IsVideoPath(full))

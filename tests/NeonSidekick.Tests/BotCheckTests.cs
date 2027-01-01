@@ -538,6 +538,14 @@ public sealed class BotCheckTests : IDisposable
         Assert.Equal(WebText.PdfEngine, read.Engine);
         Assert.Contains("cf_clearance=solved", cookie, StringComparison.Ordinal);
 
+        // A file the page saved before its check (2027-01-01, the last-10 review's second series, its #10): still named, whichever answer it is.
+        IReadOnlyList<PageDownload> saved = [new PageDownload("a.zip", "https://example.com/a.zip", PageDownloadState.Saved, 1, "x")];
+        Assert.Equal(saved, (await _web.Fetcher.PastBotCheckAsync(url, refused with { Downloads = saved }, options, Solve, BotCheckUse.Fetch, CancellationToken.None)).Downloads);
+        var asFile = _answer;
+        _answer = r => FakeBrowserWindow.Cleared(r, Article);
+        Assert.Equal(saved, (await _web.Fetcher.PastBotCheckAsync(url, refused with { Downloads = saved }, options, Solve, BotCheckUse.Fetch, CancellationToken.None)).Downloads);
+        _answer = asFile;
+
         refusing = true;
         var still = await _web.Fetcher.PastBotCheckAsync(url, refused, options, Solve, BotCheckUse.Fetch, CancellationToken.None);
         Assert.False(still.Ok);
@@ -719,6 +727,52 @@ public sealed class BotCheckTests : IDisposable
 
         Assert.Empty(_browser.Runs);
         Assert.Single(_browser.PdfRuns);
+        Assert.Empty(_asked);
+    }
+
+    /// <summary>
+    /// An address the browser would download (2027-01-01, the last-10 review's second series, its #8): said at once, since its print never ended. A picture, a
+    /// page and an answer with no type are printed as before.
+    /// </summary>
+    [Theory]
+    [InlineData("application/zip", false, true)]
+    [InlineData("application/octet-stream", false, true)]
+    [InlineData("text/csv", false, true)]
+    [InlineData("text/plain", true, true)]
+    [InlineData("image/png", true, true)]
+    [InlineData("text/plain", false, false)]
+    [InlineData("image/png", false, false)]
+    [InlineData("video/mp4", false, false)]
+    [InlineData(null, false, false)]
+    public async Task Pdf_AnAddressThatIsAFile_IsSaidAtOnce(string? type, bool attachment, bool file)
+    {
+        _http.Map("https://example.com/get", (_, _) =>
+        {
+            var response = StubHttpMessageHandler.Bytes(HttpStatusCode.OK, Encoding.ASCII.GetBytes("a,b"), type ?? "text/plain");
+            response.Content.Headers.ContentType = type is null ? null : new System.Net.Http.Headers.MediaTypeHeaderValue(type);
+            response.Content.Headers.ContentDisposition = attachment ? new System.Net.Http.Headers.ContentDispositionHeaderValue("attachment") : null;
+            return Task.FromResult(response);
+        });
+
+        string result = await Pdf(null).ConvertAsync(new PdfRequest(Url: new Uri("https://example.com/get")), CancellationToken.None);
+
+        Assert.Equal(file ? PdfText.UrlIsFile("https://example.com/get") : "Made", file ? result : result[..4]);
+        Assert.Equal(file ? 0 : 1, _browser.PdfRuns.Count);
+    }
+
+    /// <summary>The same when only the browser got past the check (2027-01-01, its #8), and under the browser's own mode.</summary>
+    [Theory]
+    [InlineData("default")]
+    [InlineData("chromium")]
+    public async Task Pdf_AFileBehindABotCheck_IsSaidAtOnce(string mode)
+    {
+        _settings.WebBrowserMode = mode;
+        GatedSite();
+        _browser.Html = null;
+        _browser.Downloads.Add(new PageDownload("a.zip", "https://example.com/", PageDownloadState.Refused));
+
+        Assert.Equal(PdfText.UrlIsFile("https://example.com/"), await Pdf(Solve).ConvertAsync(new PdfRequest(Url: new Uri("https://example.com/")), CancellationToken.None));
+        Assert.Empty(_browser.PdfRuns);
         Assert.Empty(_asked);
     }
 

@@ -1,6 +1,7 @@
 using System.Text;
 using NeonSidekick.Diagnostics;
 using NeonSidekick.Files;
+using NeonSidekick.Llm.Tools;
 using NeonSidekick.Printing;
 using NeonSidekick.Settings;
 using NeonSidekick.Web;
@@ -341,11 +342,23 @@ public sealed class PdfConverter
                 return (null, PdfText.UrlIsPdf(url.AbsoluteUri));
             }
 
+            // A file to download (2027-01-01, the last-10 review's second series, its #8): the browser never ends the print of one.
+            if (WebFetcher.IsDownload(probe))
+            {
+                return (null, PdfText.UrlIsFile(url.AbsoluteUri));
+            }
+
             bool offered = canAsk && BotCheck.Offers(probe);
             if (offered && fallback)
             {
                 // The headless browser got the page: no person is needed, and its print will get it too.
-                offered = !(await _fetcher.FetchAsync(url, options with { ReadPdf = false, Engine = FetchEngine.Chromium }, cancellationToken).ConfigureAwait(false)).Ok;
+                var rendered = await _fetcher.FetchAsync(url, options with { ReadPdf = false, Engine = FetchEngine.Chromium }, cancellationToken).ConfigureAwait(false);
+                if (WebFetcher.IsDownload(rendered))
+                {
+                    return (null, PdfText.UrlIsFile(url.AbsoluteUri));
+                }
+
+                offered = !rendered.Ok;
             }
 
             if (offered)
@@ -368,14 +381,14 @@ public sealed class PdfConverter
         var solved = await _botCheck!(gate, cancellationToken).ConfigureAwait(false);
         if (solved is not { Cleared: true, PdfWritten: true })
         {
-            DiagnosticLog.Info(PdfText.Category, $"The Browser window made no PDF of {url}{(solved is null ? "" : BotCheckText.For(solved))}; the headless browser prints it instead.");
+            DiagnosticLog.Info(PdfText.Category, $"The Browser window made no PDF of {ToolRedaction.LogAddress(url)}{(solved is null ? "" : BotCheckText.For(solved))}; the headless browser prints it instead.");
             WorkingDirectory.DeleteQuietly(gate.PdfPath!);
             return false;
         }
 
         if (await _fetcher.SolvedElsewhereAsync(url, solved, WebAccess.Options(effective), cancellationToken).ConfigureAwait(false) is { } elsewhere)
         {
-            DiagnosticLog.Info(PdfText.Category, $"The Browser window's page for {url} is not used{elsewhere}.");
+            DiagnosticLog.Info(PdfText.Category, $"The Browser window's page for {ToolRedaction.LogAddress(url)} is not used{elsewhere}.");
             WorkingDirectory.DeleteQuietly(gate.PdfPath!);
             return false;
         }
@@ -390,7 +403,7 @@ public sealed class PdfConverter
         var outcome = _files.Resolve(given, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return (null, FileText.Error(outcome, given, "read"));
+            return (null, FileText.Error(outcome, _files.Named(outcome, given), "read"));
         }
 
         if (Directory.Exists(full))

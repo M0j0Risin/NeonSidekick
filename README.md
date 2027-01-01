@@ -124,7 +124,7 @@ The file tools are restricted to the working directory by design, so they police
 - 🦋 **unisolated** (default)
   * Shell commands run normally, with your own identity and rights.  
 - 🫧 **isolated**
-  * The operating system holds the boundary, so even a command that slips past the police can't reach outside the working directory.
+  * The operating system holds the boundary, so even a command that slips past the police can't write outside the working directory. On a Mac it can still [read your other files](docs/MAC.md#shell-isolation).
 
   **Network:** under isolation, the container's network can be cut off or opened as needed.
 
@@ -150,7 +150,7 @@ The file tools are restricted to the working directory by design, so they police
 - **Windows Terminal:** the app is built for it. It comes with Windows 11; on Windows 10, install it from the Microsoft Store.
   * On a Mac, [iTerm2](https://iterm2.com) works best ([why](docs/MAC.md#install-and-first-run)); Terminal.app works, with less.
   
-- **A language model:** an [embedded](#embedded-models) one the app runs itself, one on [your own server](#local-servers), or a [frontier model](#frontier-models).
+- **A language model:** an [embedded](#embedded-server) one the app runs itself, one on [your own server](#local-servers), or a [frontier model](#frontier-servers).
   * For local models, a graphics card with **16 GB of VRAM or more** (NVIDIA with driver 580 or newer, or any Vulkan card) **or an Apple Silicon Mac.**
   
   * A larger graphics card with **32 GB of VRAM or more** can run the biggest (20-35B) quants in the default embedded catalog and many more on Hugging Face. Most local testing for this app was done on Windows 11 with a 32 GB GeForce RTX 5090 on 64 GB of system RAM. In particular, the dense Qwen3.8 27B NVFP4 quants are excellent on this setup.

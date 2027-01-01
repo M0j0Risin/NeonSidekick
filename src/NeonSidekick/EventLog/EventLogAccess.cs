@@ -189,7 +189,7 @@ public sealed class EventLogAccess
             var outcome = Files.Resolve(log.Trim(), forWrite: false, out string full);
             if (outcome != FileOutcome.Ok)
             {
-                return (null, FileText.Error(outcome, log.Trim(), "read"));
+                return (null, FileText.Error(outcome, Files.Named(outcome, log.Trim()), "read"));
             }
 
             if (!File.Exists(full))

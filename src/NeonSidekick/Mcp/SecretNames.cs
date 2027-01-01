@@ -8,7 +8,7 @@ namespace NeonSidekick.Mcp;
 /// <item>A long word anywhere in the name, its separators taken out: <c>PASSWORD</c>, <c>SECRET</c>, <c>APIKEY</c> (<c>X-API-Key</c>),
 /// <c>AUTHORIZATION</c>, <c>COOKIE</c> and their kin.</item>
 /// <item>A short word only whole, the name split at each separator and where a lowercase letter meets an uppercase one: <c>TOKEN</c>,
-/// <c>AUTH</c>, <c>PASS</c>, <c>PWD</c>, <c>PAT</c>, <c>DSN</c>; <c>KEY</c> only as the last word (<c>SSH_KEY</c>, never <c>KEY_ID</c>).</item>
+/// <c>AUTH</c>, <c>PASS</c>, <c>PWD</c>, <c>PW</c> (2027-01-01), <c>PAT</c>, <c>DSN</c>; <c>KEY</c> only as the last word (<c>SSH_KEY</c>, never <c>KEY_ID</c>).</item>
 /// </list>
 /// Without regard to case. Pure, and no array is built per call.
 /// </summary>
@@ -20,7 +20,7 @@ public static class SecretNames
         "CONNECTIONSTRING", "AUTHORIZATION", "COOKIE",
     ];
 
-    private static readonly string[] ShortWords = ["TOKEN", "AUTH", "PASS", "PWD", "PAT", "DSN"];
+    private static readonly string[] ShortWords = ["TOKEN", "AUTH", "PASS", "PWD", "PW", "PAT", "DSN"];
 
     private const string LastWord = "KEY";
 

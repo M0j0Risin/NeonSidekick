@@ -106,8 +106,15 @@ public partial class ChatScreenTests
     {
         _settings.Update(d => d.HuggingFaceApiKey = "hf_test");
         bool open = false;
+        static HttpResponseMessage NoAccess()
+        {
+            var refused = new HttpResponseMessage(HttpStatusCode.Forbidden);
+            refused.Headers.TryAddWithoutValidation("X-Error-Code", "GatedRepo");
+            return refused;
+        }
+
         _http.Map("https://huggingface.co/" + HfRepoId + "/resolve/" + HfCommit + "/", (_, _) => Task.FromResult(
-            open ? StubHttpMessageHandler.Bytes(HttpStatusCode.PartialContent, [1]) : new HttpResponseMessage(HttpStatusCode.Forbidden)));
+            open ? StubHttpMessageHandler.Bytes(HttpStatusCode.PartialContent, [1]) : NoAccess()));
         HfFixture(repoJson: HfInstallableJson(gated: true, sha: new string('a', 64)));
         UseEmbedded(new FakeEmbeddedLlm());
         bool Shown(string text) => _console.Output.Contains(text, StringComparison.Ordinal);

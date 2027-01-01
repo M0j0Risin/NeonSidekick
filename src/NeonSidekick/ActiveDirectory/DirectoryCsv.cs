@@ -128,7 +128,7 @@ public static class DirectoryCsv
             var outcome = root.Resolve(path, forWrite: true, out string full);
             if (outcome != FileOutcome.Ok)
             {
-                return (null, FileText.Error(outcome, path, "write"));
+                return (null, FileText.Error(outcome, root.Named(outcome, path), "write"));
             }
 
             return File.Exists(full) ? (null, FileText.Error(FileOutcome.Exists, root.Relative(full), "write") + DirectoryText.NameAnother) : (new DirectorySaveTarget(root, path, true), null);

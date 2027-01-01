@@ -161,7 +161,7 @@ public abstract class RenderTool : FileTool, IArgumentCeiling
         var where = root.Resolve(under + extension, forWrite: true, out _);
         if (where != FileOutcome.Ok)
         {
-            return FileText.Error(where, under + extension, "write", "");
+            return FileText.Error(where, root.Named(where, under + extension), "write", "");
         }
 
         var drawn = await Rendering.RenderAsync(job, cancellationToken).ConfigureAwait(false);

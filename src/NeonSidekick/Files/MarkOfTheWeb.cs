@@ -1,4 +1,5 @@
 using NeonSidekick.Diagnostics;
+using NeonSidekick.Llm.Tools;
 
 namespace NeonSidekick.Files;
 
@@ -60,13 +61,13 @@ public static class MarkOfTheWeb
 
     /// <summary>
     /// Whether the file <paramref name="path"/> names in <paramref name="files"/> came from the internet (2026-11-16, the web-tools review's #58:
-    /// moved here from <c>ReadPdfTool.Marked</c>): false when it doesn't resolve. Always in the downloads folder (<see cref="WorkingDirectoryOptions.Untrusted"/>,
+    /// moved here from <c>ReadPdfTool.Marked</c>): false when it doesn't resolve. Always in the downloads folder (<see cref="WorkingDirectory.IsUntrusted"/>,
     /// 2026-12-31), whose volume may keep no mark.
     /// </summary>
     public static bool IsFromInternet(WorkingDirectory files, string path)
     {
         ArgumentNullException.ThrowIfNull(files);
-        return files.Options.Untrusted || (files.Resolve(path, forWrite: false, out string full) == FileOutcome.Ok && IsFromInternet(full));
+        return files.IsUntrusted || (files.Resolve(path, forWrite: false, out string full) == FileOutcome.Ok && IsFromInternet(full));
     }
 
     /// <summary>The most of a mark <see cref="IsFromInternet"/> reads (2026-11-16, the web-tools review's #50): a zone or a quarantine value is a few lines.</summary>
@@ -171,7 +172,7 @@ public static class MarkOfTheWeb
     /// <summary>
     /// The mark for a file the app downloaded from <paramref name="url"/> at <paramref name="now"/> (2026-10-23, the Mac pass, the user's
     /// call: <c>download_file</c> wrote none, so what the model fetched and unzipped opened as the user's own): Windows' <c>Zone.Identifier</c>
-    /// for the Internet zone with the address (any user name and password taken out), as Edge writes it; a Mac's quarantine as a browser
+    /// for the Internet zone with the address (any user name and password taken out, and of a <c>data:</c> one only its start, 2027-01-01), as Edge writes it; a Mac's quarantine as a browser
     /// writes it (<c>0081</c>, a web download, the time in hex seconds, the agent). Null elsewhere.
     /// </summary>
     public static byte[]? ForDownload(string url, DateTimeOffset now)
@@ -179,7 +180,7 @@ public static class MarkOfTheWeb
         ArgumentNullException.ThrowIfNull(url);
         if (OperatingSystem.IsWindows())
         {
-            string host = SafeText.WithoutUserInfo(url).Replace("\r", "", StringComparison.Ordinal).Replace("\n", "", StringComparison.Ordinal);
+            string host = SafeText.WithoutUserInfo(ToolRedaction.WithoutContents(url)).Replace("\r", "", StringComparison.Ordinal).Replace("\n", "", StringComparison.Ordinal);
             return System.Text.Encoding.UTF8.GetBytes("[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=" + host + "\r\n");
         }
 
@@ -246,7 +247,7 @@ public static class MarkOfTheWeb
 
         if (failed > 0)
         {
-            DiagnosticLog.Warn("Files", $"{failed.ToString(System.Globalization.CultureInfo.InvariantCulture)} unzipped files took no internet mark (the volume keeps none)");
+            DiagnosticLog.Warn("Files", $"{failed.ToString(System.Globalization.CultureInfo.InvariantCulture)} files took no internet mark (the volume keeps none)");
         }
     }
 }

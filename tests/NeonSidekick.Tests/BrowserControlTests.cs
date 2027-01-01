@@ -1027,7 +1027,8 @@ public sealed class BrowserControlTests
         var answer = Assert.IsType<ToolSourcedResult>(await Call(new BrowserClickTool(control), ("element", 1)));
         string first = answer.Text;
         Assert.Contains("192.168.1.1/admin", first, StringComparison.Ordinal);
-        Assert.Contains(WebText.PageDownloadLine(saved), first, StringComparison.Ordinal);
+        Assert.Contains("The page downloaded ⟪a.zip⟫ (1.5 MB), saved to ⟪" + saved.Path + "⟫", first, StringComparison.Ordinal);   // the site's words in their fence (2027-01-01)
+        Assert.EndsWith("\n" + UntrustedText.QuoteNote, first, StringComparison.Ordinal);
         Assert.DoesNotContain("s3cret", first, StringComparison.Ordinal);
         Assert.Equal(new WebSource(WebSourceKind.Download, "https://example.com/", "a.zip"), answer.Source);   // the page's address, the file's name
         Assert.DoesNotContain("192.168.1.1", (string)(await Call(new BrowserReadTool(control)))!, StringComparison.Ordinal);

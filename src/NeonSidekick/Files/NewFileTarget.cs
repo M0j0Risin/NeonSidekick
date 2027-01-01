@@ -69,7 +69,7 @@ internal sealed class NewFileTarget
             var outcome = files.Resolve(Target(n), forWrite: true, out string full);
             if (outcome != FileOutcome.Ok)
             {
-                return (null, FileText.Error(outcome, Target(n), "write"));
+                return (null, FileText.Error(outcome, files.Named(outcome, Target(n)), "write"));
             }
 
             if (n >= tries || !Path.Exists(full))
@@ -114,7 +114,7 @@ internal sealed class NewFileTarget
             var outcome = _files.Resolve(target, forWrite: true, out string full);
             if (outcome != FileOutcome.Ok)
             {
-                return (null, FileText.Error(outcome, target, "write"));
+                return (null, FileText.Error(outcome, _files.Named(outcome, target), "write"));
             }
 
             Full = full;

@@ -395,7 +395,7 @@ public sealed class PdfReading(IHeadlessBrowser? browser, Func<string?> executab
         var outcome = files.Resolve(path, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            return FileText.Error(outcome, path, "read");
+            return FileText.Error(outcome, files.Named(outcome, path), "read");
         }
 
         display = files.Relative(full);

@@ -220,10 +220,13 @@ public sealed partial class SessionStore
     /// The owed <c>VACUUM</c> then <c>wal_checkpoint(TRUNCATE)</c>, each bounded by its own command timeout of <see cref="TidyBusyMs"/> (2026-11-26, the
     /// review's #22: the driver retries a busy statement until the command's timeout, so nothing on the shared connection changes). Caller holds the lock.
     /// </summary>
-    /// <remarks>Since 2026-12-31 it says how it ended, and <paramref name="warning"/> is the log line's wording: a private delete's when null, or a reclaim's.</remarks>
+    /// <remarks>Since 2026-12-31 it says how it ended, and <paramref name="warning"/> is the log line's wording: a private delete's when null, or a reclaim's.
+    /// What was owed before keeps its own words for the next try (2027-01-01, the last-10 review's second series, its #30: a reclaim held up over an owed
+    /// private delete said only space was left, where deleted text may be).</remarks>
     private (TidyOutcome Outcome, string? Error) Tidy(SqliteConnection connection, Func<string, string>? warning = null)
     {
         warning ??= _tidyWarning ?? TidyFailedWarning;
+        var next = _tidyOwed ? _tidyWarning : warning;
         int seconds = TidySeconds;
         try
         {
@@ -241,7 +244,7 @@ public sealed partial class SessionStore
             // The first column is 1 when the checkpoint couldn't finish (another reader or writer held it).
             bool busy = reader.Read() && reader.GetInt64(0) != 0;
             _tidyOwed = busy;
-            _tidyWarning = busy ? warning : null;
+            _tidyWarning = busy ? next : null;
             if (busy)
             {
                 DiagnosticLog.Warn(Category, warning("another window holds the file"));

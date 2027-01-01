@@ -77,6 +77,8 @@ public sealed class HfHub : IDisposable
     /// A 401 to a request that carried the key, with the Hub's invalid-credentials message, or with a gated file's <see cref="NotSignedIn"/>, is the
     /// key refused (review #17). The Hub answers 401 for private, gated and missing repos alike, keyed or not (2026-12-07, review #8:
     /// huggingface_hub's own <c>hf_raise_for_status</c> reads it so), so else its error code names the case.
+    /// A file's refusal is the terms' only when the Hub says so, or answers its bare 401 (2027-01-01, the last-10 review's second series, its #31): a 403 with
+    /// no such code, a proxy's or a disabled repo's, is null, and the caller shows the status.
     /// </summary>
     internal static HfFailure? RefusalOf(HttpResponseMessage response, bool keyed, bool api)
     {
@@ -97,7 +99,9 @@ public sealed class HfHub : IDisposable
         {
             "GatedRepo" => HfFailure.Gated,
             "RepoNotFound" => HfFailure.NotFound,
-            _ => api ? HfFailure.NotFound : HfFailure.Gated,
+            _ when api => HfFailure.NotFound,
+            null when response.StatusCode == HttpStatusCode.Unauthorized => HfFailure.Gated,
+            _ => null,
         };
     }
 

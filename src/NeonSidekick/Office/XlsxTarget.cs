@@ -105,7 +105,7 @@ public sealed class XlsxTarget : ITableFileTarget
         var outcome = files.Resolve(target, forWrite: true, out string full);
         if (outcome != FileOutcome.Ok)
         {
-            refusal = FileText.Error(outcome, target, "write");
+            refusal = FileText.Error(outcome, files.Named(outcome, target), "write");
             return null;
         }
 

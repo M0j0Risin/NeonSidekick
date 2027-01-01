@@ -212,12 +212,12 @@ internal sealed class WindowDownloads : IDisposable
         }
         catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException or System.Net.Sockets.SocketException or System.Net.Http.HttpRequestException)
         {
-            DiagnosticLog.Debug(BrowserControlText.Category, $"{url}: the download's address was not judged: {ex.Message}");
+            DiagnosticLog.Debug(BrowserControlText.Category, $"{ToolRedaction.LogAddress(url)}: the download's address was not judged: {ex.Message}");
         }
 
         _post(() =>
         {
-            if (!entry.Held || _closed)
+            if (!entry.Held || entry.State != PageDownloadState.Running || _closed)   // it may have ended meanwhile (2027-01-01)
             {
                 return;
             }
@@ -250,7 +250,7 @@ internal sealed class WindowDownloads : IDisposable
         entry.Row = DownloadRegistry.Current.Begin(entry.Name, DownloadKind.File, entry.Path, total, resumable: false, host, owner: () => _post(() => Stop(entry, PageDownloadState.Canceled, WebText.SaveCanceled)));
         entry.Bar = entry.Row.Wrap((IProgress<(long, long?)>?)null);
         _timer ??= _time.CreateTimer(_ => _post(Tend), null, Tick, Tick);
-        DiagnosticLog.Info(BrowserControlText.Category, $"A download the page started: {entry.Download.Url} to {entry.Path}.");
+        DiagnosticLog.Info(BrowserControlText.Category, $"A download the page started: {ToolRedaction.LogAddress(entry.Download.Url)} to {entry.Path}.");
         entry.Download.SaveTo(entry.Path);
     }
 
@@ -259,7 +259,7 @@ internal sealed class WindowDownloads : IDisposable
         entry.Held = false;
         entry.State = PageDownloadState.Refused;
         entry.Why = why;
-        DiagnosticLog.Info(BrowserControlText.Category, $"A download the page started was refused: {entry.Download.Url}: {why}.");
+        DiagnosticLog.Info(BrowserControlText.Category, $"A download the page started was refused: {ToolRedaction.LogAddress(entry.Download.Url)}: {why}.");
         entry.Download.Refuse();
     }
 
@@ -303,7 +303,7 @@ internal sealed class WindowDownloads : IDisposable
             return;
         }
 
-        if (!ok)
+        if (!ok || entry.Held)   // a held one has no place, so nothing was saved
         {
             Finish(entry, canceled ? PageDownloadState.Canceled : PageDownloadState.Failed,
                 canceled ? WebText.SaveCanceled : why is { Length: > 0 } ? WebText.SaveFailed(UntrustedText.OneLine(why)) : WebText.SaveCutOff);
@@ -337,8 +337,12 @@ internal sealed class WindowDownloads : IDisposable
         entry.Download.Cancel();
     }
 
+    // One that ends while its address is still judged is never started (2027-01-01, the last-10 review's second series, its #3: a yes that came after
+    // started it again, a row and a file nothing ended), and the engine's question about it is answered.
     private static void Finish(Entry entry, PageDownloadState state, string why)
     {
+        bool held = entry.Held;
+        entry.Held = false;
         entry.State = state;
         entry.Why = why;
         entry.Running?.Dispose();
@@ -351,7 +355,11 @@ internal sealed class WindowDownloads : IDisposable
         }, why);
         DiagnosticLog.Info(BrowserControlText.Category, state == PageDownloadState.Saved
             ? $"Saved {entry.Path}, {entry.Received.ToString(CultureInfo.InvariantCulture)} bytes."
-            : $"{entry.Download.Url}: the page's download was not saved: {why}.");
+            : $"{ToolRedaction.LogAddress(entry.Download.Url)}: the page's download was not saved: {why}.");
+        if (held)
+        {
+            entry.Download.Refuse();
+        }
     }
 
     private void Tend()

@@ -86,7 +86,7 @@ public sealed class FavoriteEditTool : FileTool
         var found = files.Resolve(path, forWrite: false, out string full);
         if (found != FileOutcome.Ok)
         {
-            return (FileText.Error(found, path, "mark"), 0, false);
+            return (FileText.Error(found, files.Named(found, path), "mark"), 0, false);
         }
 
         if (!File.Exists(full) || !ImageFile.IsImagePath(full))

@@ -35,6 +35,22 @@ public class PageCacheTests
         Assert.Equal(0, cache.Count);
     }
 
+    /// <summary>A page that saved a file (2027-01-01, the last-10 review's second series, its #4): kept without it, for reading on alone; one that saved nothing, and an address that was a file, never.</summary>
+    [Fact]
+    public void APageThatSavedAFile_IsKeptForReadingOn()
+    {
+        var cache = new PageCache(new ManualTimeProvider());
+        var saved = new PageDownload("a.zip", "https://a/a.zip", PageDownloadState.Saved, 1, "x");
+        cache.Put("https://a/", Page("https://a/") with { Downloads = [saved] });
+        Assert.Null(cache.TryGet("https://a/"));
+        Assert.Empty(cache.TryGet("https://a/", further: true)!.Downloads);
+
+        cache.Put("https://a/", Page("https://a/") with { Downloads = [saved with { State = PageDownloadState.Refused }] });
+        cache.Put("https://b/", Page("https://b/") with { Downloads = [saved], WasFile = true });
+        Assert.Equal(0, cache.Count);
+        Assert.Null(cache.TryGet("https://a/", further: true));
+    }
+
     [Fact]
     public void OverCapacity_TheOldestGoes()
     {

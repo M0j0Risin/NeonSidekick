@@ -141,9 +141,9 @@ public sealed class BrowserDownloadsTests : IDisposable
         return (new WebFetchTool(web, () => settings, null, saves), browser, web);
     }
 
-    /// <summary>A saved file is named after the page's text with its full path, listed for the 📥, and the page isn't kept, so the next read asks again.</summary>
+    /// <summary>A saved file is named after the page's text with its full path, both the site's words in their fence (2027-01-01), and listed for the 📥.</summary>
     [Fact]
-    public async Task Fetch_NamesEachSavedFile_ListsIt_AndKeepsNoPage()
+    public async Task Fetch_NamesEachSavedFile_AndListsIt()
     {
         var (tool, browser, web) = Fetch(() => new PageSaves(_downloads, 5_000_000));
         string path = Path.Combine(Folder, "report.pdf");
@@ -153,12 +153,67 @@ public sealed class BrowserDownloadsTests : IDisposable
         var result = Assert.IsType<ToolSourcedResult>(await tool.InvokeAsync(new Microsoft.Extensions.AI.AIFunctionArguments { ["url"] = "https://a.example/page" }));
 
         Assert.Contains("page words", result.Text, StringComparison.Ordinal);
-        Assert.Contains($"The page downloaded 'report.pdf' (1.2 MB), saved to {path}; read_pdf reads it", result.Text, StringComparison.Ordinal);
-        Assert.Contains("'b.zip', which was not saved: it sent nothing for", result.Text, StringComparison.Ordinal);
+        Assert.Contains($"The page downloaded ⟪report.pdf⟫ (1.2 MB), saved to ⟪{path}⟫; read_pdf reads it", result.Text, StringComparison.Ordinal);
+        Assert.Contains("⟪b.zip⟫, which was not saved: it sent nothing for", result.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("s3cret", result.Text, StringComparison.Ordinal);
         Assert.Equal(new WebSource(WebSourceKind.Download, "https://a.example/page", "report.pdf"), Assert.Single(result.Source.Also!));
         Assert.Equal(5_000_000, Assert.Single(browser.Saves)!.MaxBytes);
-        Assert.Equal(0, web.Pages.Count);
+        Assert.EndsWith("\n" + UntrustedText.QuoteNote, result.Text, StringComparison.Ordinal);
+        Assert.Equal(1, web.Pages.Count);
+    }
+
+    /// <summary>
+    /// Reading on in a page that downloads a file by itself (2027-01-01, the last-10 review's second series, its #4): an offset, a find, an outline or a
+    /// #fragment is answered from the page kept, or each saved the file once more. From the top it is fetched again, and so is one that saved nothing.
+    /// </summary>
+    [Fact]
+    public async Task Fetch_ReadingOn_SavesNothingAgain()
+    {
+        var (tool, browser, _) = Fetch(() => new PageSaves(_downloads, 5_000_000));
+        browser.Downloads.Add(new PageDownload("a.zip", "https://a.example/a.zip", PageDownloadState.Saved, 10, Path.Combine(Folder, "a.zip")));
+        async Task<string> Read(string url, params (string Name, object Value)[] more)
+        {
+            var arguments = new Microsoft.Extensions.AI.AIFunctionArguments { ["url"] = url };
+            foreach (var (name, value) in more)
+            {
+                arguments[name] = value;
+            }
+
+            return ((ToolSourcedResult)(await tool.InvokeAsync(arguments))!).Text;
+        }
+
+        Assert.Contains("a.zip", await Read("https://a.example/page"), StringComparison.Ordinal);
+        foreach (string text in new[] { await Read("https://a.example/page", ("offset", 100)), await Read("https://a.example/page", ("find", "words")), await Read("https://a.example/page", ("outline", true)), await Read("https://a.example/page#part") })
+        {
+            Assert.DoesNotContain("a.zip", text, StringComparison.Ordinal);   // told already
+        }
+
+        Assert.Single(browser.Runs);
+        await Read("https://a.example/page", ("offset", 0));
+        Assert.Equal(2, browser.Runs.Count);
+
+        browser.Downloads[0] = browser.Downloads[0] with { State = PageDownloadState.Failed, Path = "", Why = WebText.SaveCutOff };
+        await Read("https://a.example/page");   // nothing saved this time: not kept, and the older page goes
+        await Read("https://a.example/page", ("offset", 100));
+        Assert.Equal(4, browser.Runs.Count);
+    }
+
+    /// <summary>A PDF the browser saved and HTTP read (2027-01-01, its #6): the answer names the file too.</summary>
+    [Fact]
+    public async Task Fetch_APdfReadOverHttp_StillNamesTheSavedFile()
+    {
+        var http = new StubHttpMessageHandler();
+        http.Map("https://a.example/download?id=7", (_, _) => Task.FromResult(StubHttpMessageHandler.Bytes(System.Net.HttpStatusCode.OK, Encoding.ASCII.GetBytes("%PDF-1.7\n%%EOF\n"), "application/pdf")));
+        var browser = new FakeHeadlessBrowser { Html = "<html><body></body></html>" };
+        browser.PdfReadPages.Add(new PdfPageRead(1, "Abstract", null, 0, 0));
+        browser.Downloads.Add(new PageDownload("paper.pdf", "https://a.example/download?id=7", PageDownloadState.Saved, 10, Path.Combine(Folder, "paper.pdf")));
+        var web = new WebAccess(new HttpClient(http), browser, _time, (_, _) => Task.FromResult(new[] { System.Net.IPAddress.Parse("93.184.216.34") }));
+        var tool = new WebFetchTool(web, () => new AppSettingsData { WebBrowserMode = "chromium" }, null, () => new PageSaves(_downloads, 5_000_000));
+
+        string text = await tool.FetchAsync("https://a.example/download?id=7", null, CancellationToken.None);
+
+        Assert.Contains("Abstract", text, StringComparison.Ordinal);
+        Assert.Contains("paper.pdf", text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -170,7 +225,7 @@ public sealed class BrowserDownloadsTests : IDisposable
 
         var result = Assert.IsType<ToolSourcedResult>(await tool.InvokeAsync(new Microsoft.Extensions.AI.AIFunctionArguments { ["url"] = "https://a.example/a.csv" }));
 
-        Assert.Equal(WebText.PageDownloadLine(browser.Downloads[0]), result.Text);
+        Assert.Equal(WebText.PageDownloadLine(browser.Downloads[0]) + "\n" + UntrustedText.QuoteNote, result.Text);
         Assert.Equal((WebSourceKind.Download, "a.csv"), (result.Source.Kind, result.Source.Title));
     }
 
@@ -356,6 +411,22 @@ public sealed class BrowserDownloadsTests : IDisposable
 
         Assert.Equal((PageDownloadState.Refused, "off reach"), (Assert.Single(dump.Downloads).State, dump.Downloads[0].Why));
         Assert.Empty(Saved());
+    }
+
+    /// <summary>More downloads than are even listed (2027-01-01, its #7): those past the cap are canceled too, or they went on writing unjudged and unlimited.</summary>
+    [Fact]
+    public async Task Edge_PastTheCap_EachIsCanceled()
+    {
+        await using var site = new DownloadSite { SlowFor = TimeSpan.FromSeconds(8) };
+        if (await ReadAsync(site, "/many/140/" + _id + ".bin", Save()) is not { } dump)
+        {
+            return;
+        }
+
+        Assert.Equal(HeadlessBrowser.MaxDownloadsListed, dump.Downloads.Count);
+        Assert.Equal(HeadlessBrowser.MaxDownloadsPerRead, Saved().Length);
+        Assert.Equal(dump.Downloads.Count - HeadlessBrowser.MaxDownloadsPerRead, dump.Downloads.Count(d => d.Why == WebText.SaveTooMany(HeadlessBrowser.MaxDownloadsPerRead)));
+        Assert.True(site.CutOffBySlowEnd >= 15, site.CutOffBySlowEnd + " of the 40 endless ones let go of");   // a few come early enough to be listed; the rest held every connection
     }
 
     /// <summary>Esc, and the row's ✕: the one ends the read, the other the file alone; neither leaves a piece behind.</summary>

@@ -118,6 +118,33 @@ public partial class ChatScreenTests
         Assert.Equal(pdf, staged);
     }
 
+    /// <summary>
+    /// A working directory that holds the folder (2027-01-01, the last-10 review's second series, its #12): the picture window's Print still prints one
+    /// there, and the pane's copy into the working folder is offered and made.
+    /// </summary>
+    [WindowsFact]
+    public async Task AWorkingDirectoryHoldingIt_PrintsAndCopiesAPictureThere()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.WorkingDirectory = _settings.ProfileDirectory; });
+        _console.Profile.Height = 40;
+        _geometry = new ScreenGeometry(() => null);
+        Directory.CreateDirectory(SavedDir);
+        string picture = Path.Combine(SavedDir, "square.bmp");
+        File.WriteAllBytes(picture, SmokeChecks.SolidBmp(4, 4));
+        StepsWhenIdle(
+            _ => _running!.PrintPicture(picture),
+            Line("/downloads browse"),
+            input => input.Push(Keys.Alt('y'), Keys.Down, Keys.Enter),
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Single(_printSpooler.Jobs);
+        string copy = Assert.Single(Directory.GetFiles(_settings.ProfileDirectory, "square.bmp", SearchOption.AllDirectories), p => p != picture);
+        Assert.Equal(File.ReadAllBytes(picture), File.ReadAllBytes(copy));
+        Assert.DoesNotContain("Error", output);
+    }
+
     /// <summary><c>/downloads purge</c>: the plain picture alone goes; the favorite, the PDF and the folder stay, each told in the question.</summary>
     [Fact]
     public async Task DownloadsPurge_TakesThePicturesAlone()

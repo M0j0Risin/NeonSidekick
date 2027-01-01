@@ -86,23 +86,10 @@ public sealed class CopyTool : FileTool
         {
             // Streamed on the disk with its internet mark, off the turn's thread as it may be large (2026-12-31); allowed in a private
             // conversation, whose end deletes no downloads.
-            return await Task.Run(() => FileText.Copied(OutOfDownloads(downloads, from, to, overwrite.Value, cancellationToken)), cancellationToken).ConfigureAwait(false);
+            return await Task.Run(() => FileText.Copied(WorkingDirectory.CopyBetween(downloads, from, Files, to, overwrite.Value, cancellationToken, capped: false)), cancellationToken).ConfigureAwait(false);
         }
 
         return !ReferenceEquals(source, Files) ? CopyOutOfImages(from, to, overwrite.Value) : Describe(from, to, overwrite.Value);
-    }
-
-    /// <summary>A file or folder of the downloads folder copied to <paramref name="to"/>, a file with the mark it has, or one put on it when its volume kept none.</summary>
-    private MoveResult OutOfDownloads(WorkingDirectory downloads, string from, string to, bool overwrite, CancellationToken cancellationToken)
-    {
-        var copied = WorkingDirectory.CopyBetween(downloads, from, Files, to, overwrite, cancellationToken, capped: false);
-        if (copied.Outcome == FileOutcome.Ok && !copied.IsDirectory && downloads.Resolve(from, forWrite: false, out string source) == FileOutcome.Ok
-            && Files.ResolveAsWritten(to, out string made) == FileOutcome.Ok && File.Exists(made) && !MarkOfTheWeb.IsFromInternet(made))
-        {
-            MarkOfTheWeb.Carry(MarkOfTheWeb.Read(source) ?? MarkOfTheWeb.ForDownload("", DateTimeOffset.UtcNow), [made]);
-        }
-
-        return copied;
     }
 
     /// <summary>
