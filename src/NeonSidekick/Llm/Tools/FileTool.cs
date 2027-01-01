@@ -8,7 +8,7 @@ namespace NeonSidekick.Llm.Tools;
 /// names every one of them reads. Each tool is still a hand-written <see cref="AIFunction"/>
 /// with its own schema literal and a pinned <c>Describe</c>; never <c>AIFunctionFactory</c>.
 /// </summary>
-public abstract class FileTool : AIFunction
+public abstract class FileTool : AIFunction, IRedactedTwin
 {
     public const string PathArgument = "path";
     public const string OverwriteArgument = "overwrite";
@@ -29,14 +29,41 @@ public abstract class FileTool : AIFunction
     protected WorkingDirectory? Images { get; }
 
     /// <summary>
+    /// The profile's downloads folder (2026-12-31, the user's call: the model reads what a browser session saved), read-only
+    /// (<see cref="WorkingDirectoryOptions.Downloads"/>): given to the reading tools and <c>copy</c> alone; null for every other tool.
+    /// </summary>
+    internal WorkingDirectory? Downloads { get => _downloads; init => _downloads = value; }
+
+    private WorkingDirectory? _downloads;
+
+    /// <summary>
+    /// An advisor's twin (2026-12-31): the same tool without the downloads folder, as what it reads goes to the advisor's own provider. Itself when it has none.
+    /// </summary>
+    AIFunction IRedactedTwin.AsRedacted()
+    {
+        if (_downloads is null)
+        {
+            return this;
+        }
+
+        var twin = (FileTool)MemberwiseClone();
+        twin._downloads = null;
+        return twin;
+    }
+
+    /// <summary><paramref name="description"/> with the downloads folder's sentence after it while the tool reaches that folder: <paramref name="named"/> names it.</summary>
+    protected string WithDownloads(string description, bool named = false) =>
+        Downloads is not { } folder ? description : description + " " + (named ? FileText.DownloadsFolderSentence(folder.Root) : FileText.DownloadedFileSentence);
+
+    /// <summary>
     /// Where <paramref name="path"/> lives (2026-10-09, the user's call: the model reaches the camera's, the screen's, ComfyUI's and
     /// the pasted pictures by the full paths their results give): the profile's images folder for a full path inside it — unless it
     /// is inside the working directory too, which comes first — else the working directory, which judges every other path as before.
     /// </summary>
-    protected WorkingDirectory FilesFor(string path) => For(Files, Images, path);
+    protected WorkingDirectory FilesFor(string path) => For(Files, Images, path, Downloads);
 
-    /// <summary><see cref="FilesFor"/> for a caller without a tool: <paramref name="images"/> when <paramref name="path"/> is a full path in it and not in <paramref name="files"/>. Pure over the two roots.</summary>
-    public static WorkingDirectory For(WorkingDirectory files, WorkingDirectory? images, string path) => WorkingDirectory.For(files, images, path);
+    /// <summary><see cref="FilesFor"/> for a caller without a tool: <paramref name="images"/> or <paramref name="downloads"/> when <paramref name="path"/> is a full path in it and not in <paramref name="files"/>. Pure over the roots.</summary>
+    public static WorkingDirectory For(WorkingDirectory files, WorkingDirectory? images, string path, WorkingDirectory? downloads = null) => WorkingDirectory.For(files, images, path, downloads);
 
     protected static string ReadPath(AIFunctionArguments arguments) => ToolArguments.ReadString(arguments, PathArgument);
 

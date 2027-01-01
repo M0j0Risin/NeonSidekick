@@ -22,7 +22,8 @@ internal sealed partial class ChatScreen
     /// sign in to a site, get past its check — and when they close it, its cookies for every host it went to go to the web tools' HTTP
     /// client (<see cref="WebFetcher.Adopt(IReadOnlyList{BrowserCookie}?, BrowserIdentity, Uri)"/>), the notice saying for which. The
     /// window is its own thread, so an open returns at once; the close's notice comes through the flow sink. <c>/browser clear
-    /// history|all</c> (later on 2026-10-13) clears what the window keeps for the loaded profile, <c>all</c> after a yes. The saved links
+    /// history|downloads|all</c> (later on 2026-10-13; the downloads 2026-12-31) clears what the window keeps for the loaded profile, <c>downloads</c> and
+    /// <c>all</c> after a yes; <c>/browser downloads</c> opens that folder. The saved links
     /// (later still, the user's ask, <c>/youtube</c>'s verbs): <c>save [url [name]]</c> (no address: the page the window shows),
     /// <c>list [--clear]</c>, <c>unsave &lt;n|url&gt;</c> and <c>/browser &lt;n&gt;</c>; the list needs no window, so those work on a Mac
     /// too. Under a reply the pane, the questions and a bare <c>save</c> run on the watcher (<see cref="BrowserCommand.IsPane"/>), the rest on
@@ -87,6 +88,17 @@ internal sealed partial class ChatScreen
             }
         }
 
+        // The folder needs no window (2026-12-31): page reads save there too.
+        switch (line.Verb)
+        {
+            case BrowserVerb.Downloads:
+                OpenDownloadsFolder(sink);
+                return;
+            case BrowserVerb.ClearDownloads:
+                await ClearDownloadsFolderAsync(cancellationToken).ConfigureAwait(false);
+                return;
+        }
+
         if (_browserWindow is not { } window)
         {
             sink.Error(BotCheckText.BrowserNotHere);
@@ -117,17 +129,10 @@ internal sealed partial class ChatScreen
                 await SaveCurrentPageAsync(window, sink).ConfigureAwait(false);
                 return;
             case BrowserVerb.Clear when line.Clear == BrowserClear.All:
-                // All asks first (sign-ins go), on the pane where there is one, at the idle line or on the watcher under a reply.
-                if (!await ConfirmAsync(BotCheckText.ClearAllQuestion, cancellationToken).ConfigureAwait(false))
-                {
-                    sink.Notice(KeptNotice);
-                    return;
-                }
-
-                _ = ClearBrowserAsync(window, BrowserClear.All);
+                await ClearBrowserAllAsync(window, cancellationToken).ConfigureAwait(false);   // the downloads folder's files too (2026-12-31)
                 return;
             case BrowserVerb.Clear:
-                _ = ClearBrowserAsync(window, BrowserClear.History);
+                _ = ClearBrowserHistoryAsync(window);
                 return;
         }
     }
@@ -367,14 +372,25 @@ internal sealed partial class ChatScreen
     }
 
     // The clear on its own task, its answer through the flow sink (it may land while a reply runs).
-    private async Task ClearBrowserAsync(IBrowserWindow window, BrowserClear kind)
+    private async Task ClearBrowserHistoryAsync(IBrowserWindow window)
+    {
+        if (await ClearWindowAsync(window, BrowserClear.History).ConfigureAwait(false) is { } failure)
+        {
+            _flow.Error(failure);
+            return;
+        }
+
+        _flow.Notice(BotCheckText.ClearedHistory);
+    }
+
+    // The window's data cleared, and with all of it the cookies the web tools took from it; the sentence to show when it couldn't be, else null.
+    private async Task<string?> ClearWindowAsync(IBrowserWindow window, BrowserClear kind)
     {
         try
         {
             if (await window.ClearAsync(kind).ConfigureAwait(false) is { } failure)
             {
-                _flow.Error(BotCheckText.ClearFailed(failure));
-                return;
+                return BotCheckText.ClearFailed(failure);
             }
 
             if (kind == BrowserClear.All)
@@ -382,12 +398,12 @@ internal sealed partial class ChatScreen
                 _web.Fetcher.ForgetAdopted();
             }
 
-            _flow.Notice(kind == BrowserClear.All ? BotCheckText.ClearedAll : BotCheckText.ClearedHistory);
+            return null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             DiagnosticLog.Error(WebFetcher.Category, "The Browser window's clear failed.", ex);
-            _flow.Error(ex.Message);
+            return BotCheckText.ClearFailed(ex.Message.TrimEnd('.'));
         }
     }
 

@@ -126,7 +126,7 @@ public sealed class HfRepoTool(HfHub hub, Func<HfFit> fit) : AIFunction
 
         var repo = outcome.Value!;
         var (shape, context, failure, inputs) = await ReadShapeAsync(_hub, repo, cancellationToken).ConfigureAwait(false);
-        return UntrustedText.WithNote(HfReport.RepoAnswer(repo, _fit().WithInputs(inputs), shape, context, failure));
+        return UntrustedText.WithNote(HfReport.RepoAnswer(repo, _fit().WithInputs(inputs), shape, context, failure, _hub.KeySet));
     }
 
     /// <summary>

@@ -19,7 +19,11 @@ namespace NeonSidekick.Web;
 /// The body as the server sent it (2026-11-16, the web-tools review's #55): asked with <c>Accept-Encoding: identity</c> through a pool that
 /// unpacks nothing (<see cref="WebHttp.RawBodyKey"/>), so a download's digest is of the server's bytes. <c>download_file</c> with a digest.
 /// </param>
-public sealed record FetchOptions(FetchEngine Engine, string BrowserPath, NetworkReach Reach, Uri? Referer = null, bool ReadPdf = true, bool RawBody = false);
+public sealed record FetchOptions(FetchEngine Engine, string BrowserPath, NetworkReach Reach, Uri? Referer = null, bool ReadPdf = true, bool RawBody = false)
+{
+    /// <summary>What the headless browser may save of what the page downloads (2026-12-31): <c>web_fetch</c> alone gives one; null saves nothing.</summary>
+    public PageSaves? Saves { get; init; }
+}
 
 /// <summary>
 /// A fetched page or the reason there is none. <see cref="Page"/> is the converted HTML;
@@ -31,6 +35,12 @@ public sealed record FetchOptions(FetchEngine Engine, string BrowserPath, Networ
 public sealed record FetchResult(FetchOutcome Outcome, string Url, string FinalUrl, int Status, string MediaType, PageText? Page, string Text, string Engine, string Detail, bool Truncated, TimeSpan? RetryAfter = null)
 {
     public bool Ok => Outcome == FetchOutcome.Ok;
+
+    /// <summary>The downloads the page started in the headless browser, saved or not (2026-12-31).</summary>
+    public IReadOnlyList<PageDownload> Downloads { get; init; } = [];
+
+    /// <summary>The address was a file, not a page: <see cref="Downloads"/> is the whole answer.</summary>
+    public bool WasFile { get; init; }
 
     public static FetchResult Fail(FetchOutcome outcome, string url, string detail, int status = 0, string engine = WebText.HttpEngine) =>
         new(outcome, url, url, status, "", null, "", engine, detail, false);
@@ -488,10 +498,10 @@ public sealed class WebFetcher
         if (shell)
         {
             DiagnosticLog.Info(Category, $"{url}: the headless browser failed too ({second.Detail}); keeping the shell.");
-            return first;
+            return first with { Downloads = second.Downloads };
         }
 
-        return first with { Detail = first.Detail + "; the headless browser failed too: " + second.Detail };
+        return first with { Detail = first.Detail + "; the headless browser failed too: " + second.Detail, Downloads = second.Downloads };
     }
 
     /// <summary>
@@ -1455,7 +1465,18 @@ public sealed class WebFetcher
 
         await PaceAsync(url.Host, cancellationToken, wait: !fallback).ConfigureAwait(false);
         var watch = Stopwatch.StartNew();
-        var dump = await _browser.DumpDomAsync(executable, url, cancellationToken).ConfigureAwait(false);
+        var save = options.Saves is { Downloads: { } folder } saves
+            ? new PageSave(folder, saves.MaxBytes, DownloadStallTimeout, (address, token) => RefuseDownloadAsync(address, options, token))
+            : null;
+        var dump = await _browser.DumpDomAsync(executable, url, save, cancellationToken).ConfigureAwait(false);
+        var downloads = Explained(dump.Downloads, options);
+        if (dump.Html is null && downloads.Count > 0)
+        {
+            // The address is a file (2026-12-31): the browser showed no page, and its download is the answer.
+            DiagnosticLog.Info(Category, $"{Path.GetFileName(executable)} {url}: a file, not a page ({downloads[0].State}).");
+            return new FetchResult(FetchOutcome.Ok, url.AbsoluteUri, url.AbsoluteUri, 200, "", null, "", WebText.BrowserEngine, "", false) { Downloads = downloads, WasFile = true };
+        }
+
         if (dump.Html is null)
         {
             DiagnosticLog.Info(Category, $"{Path.GetFileName(executable)} {url}: {dump.Detail}");
@@ -1466,11 +1487,37 @@ public sealed class WebFetcher
         DiagnosticLog.Info(Category, $"{Path.GetFileName(executable)} {url}: {dump.Html.Length.ToString(CultureInfo.InvariantCulture)} chars of DOM in {watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture)} ms.");
         if (LooksLikeChallenge(dump.Html, page.Markdown))
         {
-            return new FetchResult(FetchOutcome.Blocked, url.AbsoluteUri, url.AbsoluteUri, 200, "text/html", page, dump.Html, WebText.BrowserEngine, "the headless browser got a bot challenge page", false);
+            return new FetchResult(FetchOutcome.Blocked, url.AbsoluteUri, url.AbsoluteUri, 200, "text/html", page, dump.Html, WebText.BrowserEngine, "the headless browser got a bot challenge page", false) { Downloads = downloads };
         }
 
         Adopt(dump, url, options);
-        return new FetchResult(FetchOutcome.Ok, url.AbsoluteUri, url.AbsoluteUri, 200, "text/html", page, dump.Html, WebText.BrowserEngine, "", false);
+        return new FetchResult(FetchOutcome.Ok, url.AbsoluteUri, url.AbsoluteUri, 200, "text/html", page, dump.Html, WebText.BrowserEngine, "", false) { Downloads = downloads };
+    }
+
+    // The refusal's reason put on each download a run that saves nothing refused.
+    private static IReadOnlyList<PageDownload> Explained(IReadOnlyList<PageDownload> downloads, FetchOptions options)
+    {
+        string why = options.Saves is { Refusal.Length: > 0 } saves ? saves.Refusal : WebText.SavesNever;
+        return downloads.Count == 0 ? downloads : [.. downloads.Select(d => d is { State: PageDownloadState.Refused, Why.Length: 0 } ? d with { Why = why } : d)];
+    }
+
+    /// <summary>
+    /// Why a download may not come from <paramref name="address"/>, null when it may (2026-12-31): the network mode's rule, as for a page, since only
+    /// the page's own address was judged before. A file the page made itself goes by its own site (<c>blob:https://…</c>); any other kind of address
+    /// is refused. Public for the driven page's gate.
+    /// </summary>
+    public async Task<string?> RefuseDownloadAsync(string address, FetchOptions options, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        if (address.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;   // the page's own words
+        }
+
+        string from = address.StartsWith("blob:", StringComparison.OrdinalIgnoreCase) ? address[5..] : address;
+        return !Uri.TryCreate(from, UriKind.Absolute, out var url) || !IsHttp(url) ? WebText.SaveNotHttp
+            : await PreflightAsync(url.Host, options, cancellationToken).ConfigureAwait(false) is { } refused ? WebText.SaveOffReach(url.Host, refused)
+            : null;
     }
 
     /// <summary>The body up to <paramref name="cap"/> bytes (<see cref="MaxDownloadBytes"/> for a page), and whether it was cut there.</summary>

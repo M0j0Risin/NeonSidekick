@@ -89,9 +89,9 @@ public class HeadlessBrowserTests
                 "--no-default-browser-check", "--disable-extensions", "--disable-background-networking", "--mute-audio",
                 "--edge-skip-compat-layer-relaunch", "--disable-features=msImplicitSignin", "--blink-settings=imagesEnabled=false", "--window-size=1920,1080", "--screen-info={1920x1080}",
                 "--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36 Edg/155.0.0.0",
-                @"--user-data-dir=C:\Temp\NeonSidekick\browser", "https://example.com/a?b=c",
+                @"--user-data-dir=C:\Temp\NeonSidekick\browser", "about:blank",   // the page opens once a download has its place (2026-12-31)
             },
-            HeadlessBrowser.Arguments(new Uri("https://example.com/a?b=c"), @"C:\Temp\NeonSidekick\browser", new BrowserIdentity(BrowserBrand.Edge, 155, BrowserPlatform.Windows)));
+            HeadlessBrowser.Arguments(@"C:\Temp\NeonSidekick\browser", new BrowserIdentity(BrowserBrand.Edge, 155, BrowserPlatform.Windows)));
         Assert.Equal(TimeSpan.FromSeconds(30), HeadlessBrowser.Timeout);
         Assert.Equal(TimeSpan.FromSeconds(3), HeadlessBrowser.CloseGrace);
     }

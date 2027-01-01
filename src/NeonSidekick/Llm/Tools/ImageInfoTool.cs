@@ -38,7 +38,7 @@ public sealed class ImageInfoTool : FileTool
 
     public override string Name => ToolName;
 
-    public override string Description => DescriptionText;
+    public override string Description => WithDownloads(DescriptionText);
 
     /// <summary>The description. Pinned.</summary>
     public const string DescriptionText =
@@ -70,11 +70,11 @@ public sealed class ImageInfoTool : FileTool
 
         var effective = _effective();
         // Off the turn and Esc returning it (2026-10-22, review G19: each of any number of paths was read whole, up to 200 MB, with no way out).
-        return await Task.Run(() => Describe(Files, paths, effective, Images, cancellationToken), cancellationToken).WaitAsync(cancellationToken).ConfigureAwait(false);
+        return await Task.Run(() => Describe(Files, paths, effective, Images, cancellationToken, Downloads), cancellationToken).WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The answer for <paramref name="paths"/>: one line each, success or error, then the formats line. A full path in <paramref name="images"/> is read there.</summary>
-    public static string Describe(WorkingDirectory files, IReadOnlyList<string> paths, AppSettingsData effective, WorkingDirectory? images = null, CancellationToken cancellationToken = default)
+    /// <summary>The answer for <paramref name="paths"/>: one line each, success or error, then the formats line. A full path in <paramref name="images"/> or <paramref name="downloads"/> is read there.</summary>
+    public static string Describe(WorkingDirectory files, IReadOnlyList<string> paths, AppSettingsData effective, WorkingDirectory? images = null, CancellationToken cancellationToken = default, WorkingDirectory? downloads = null)
     {
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(paths);
@@ -83,7 +83,7 @@ public sealed class ImageInfoTool : FileTool
         // The shared loop and cap (2026-11-15, the tool-arguments review's #47).
         string? rest = EachUpTo(paths.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), MaxPaths, path =>
         {
-            var read = For(files, images, path).ReadBytes(path, ImageEditor.MaxSourceBytes);
+            var read = For(files, images, path, downloads).ReadBytes(path, ImageEditor.MaxSourceBytes);
             if (read.Outcome != FileOutcome.Ok || read.Bytes is null)
             {
                 lines.Add(read.Outcome == FileOutcome.TooBig ? read.Relative + ": " + ImageText.SourceTooBig : FileText.Error(read.Outcome, read.Relative, "read", read.Detail));

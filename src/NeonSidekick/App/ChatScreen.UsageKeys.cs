@@ -234,6 +234,7 @@ internal sealed partial class ChatScreen
         _usageReturnIndex = -1;
         _usageBenchRun = false;
         _usageBenchExport = false;
+        _usageDatabaseAct = UsageDatabaseAct.None;
         _usagePromptEdit = null;
         _benchOpen.Clear();
         _usageStartOff = ToolsText.DisabledSet(_effective().ToolsDisabled);
@@ -274,6 +275,17 @@ internal sealed partial class ChatScreen
                     _usageBenchExport = false;
                     await UsageBenchExportAsync(reply, cancellationToken).ConfigureAwait(false);
                     tab = UsageText.BenchTabIndex;
+                    continue;
+                }
+
+                // The Database tab's export and reclaim (2026-12-31): done, and back on Database with the figures read again.
+                if (_usageDatabaseAct != UsageDatabaseAct.None)
+                {
+                    var act = _usageDatabaseAct;
+                    _usageDatabaseAct = UsageDatabaseAct.None;
+                    await (act == UsageDatabaseAct.Export ? UsageDatabaseExportAsync(reply, cancellationToken) : UsageDatabaseReclaimAsync(reply)).ConfigureAwait(false);
+                    _usageDatabaseStats = null;
+                    tab = UsageText.DatabaseTabIndex;
                     continue;
                 }
 
@@ -346,6 +358,7 @@ internal sealed partial class ChatScreen
             _usageReturnIndex = -1;
             _usageBenchRun = false;
             _usageBenchExport = false;
+            _usageDatabaseAct = UsageDatabaseAct.None;
             _usagePromptEdit = null;
             _benchOpen.Clear();
             _usageSwitchedOff.Clear();

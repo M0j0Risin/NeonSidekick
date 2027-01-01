@@ -110,7 +110,7 @@ public sealed class ReadPdfTool : FileTool, IAcceptsArguments
 
     public override string Name => ToolName;
 
-    public override string Description => SharesOffered ? BaseDescription + ShareDescription : BaseDescription;
+    public override string Description => WithDownloads(SharesOffered ? BaseDescription + ShareDescription : BaseDescription);
 
     public override JsonElement JsonSchema => SharesOffered ? ShareSchema : Schema;
 

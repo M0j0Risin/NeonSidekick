@@ -52,10 +52,16 @@ public sealed class FakeHeadlessBrowser : IHeadlessBrowser
 
     public BrowserIdentity Identify(string configuredPath) => Identity;
 
-    public Task<BrowserDump> DumpDomAsync(string executable, Uri url, CancellationToken cancellationToken)
+    /// <summary>The downloads the next runs report, and what each run was told it may save (2026-12-31).</summary>
+    public List<PageDownload> Downloads { get; } = new();
+
+    public List<PageSave?> Saves { get; } = new();
+
+    public Task<BrowserDump> DumpDomAsync(string executable, Uri url, PageSave? save, CancellationToken cancellationToken)
     {
         Runs.Add(url);
-        return Task.FromResult(Html is null ? new BrowserDump(null, Failure) : new BrowserDump(Html, "", FinalUrl, Cookies.ToList()));
+        Saves.Add(save);
+        return Task.FromResult((Html is null ? new BrowserDump(null, Failure) : new BrowserDump(Html, "", FinalUrl, Cookies.ToList())) with { Downloads = Downloads.ToList() });
     }
 
     /// <summary>Each print's reach (2026-10-22, review R1), in run order.</summary>

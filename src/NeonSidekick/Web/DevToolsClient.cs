@@ -18,7 +18,7 @@ public sealed class DevToolsException(string message, bool tooLarge = false) : E
 /// <c>--virtual-time-budget</c> of fast-forwarded timers that such a check sees through; the only way to watch the page as it
 /// really runs is to ask it. The browser is started with <c>--remote-debugging-port=0</c> and writes the port it chose to
 /// <see cref="ActivePortFile"/> in its profile folder; one WebSocket to that loopback endpoint carries commands one at a time,
-/// each answer matched by its id and every event in between skipped. JSON written with <see cref="Utf8JsonWriter"/> and read
+/// each answer matched by its id and every event in between handed to <see cref="Event"/>, or skipped. JSON written with <see cref="Utf8JsonWriter"/> and read
 /// with <see cref="JsonDocument"/>: no serializer context. The port is open only while the run lasts (at most
 /// <see cref="HeadlessBrowser.Timeout"/>), on loopback, to a throwaway profile; <c>--remote-debugging-pipe</c> would close even
 /// that, but on Windows it needs handles inherited into the child, which <see cref="System.Diagnostics.Process"/> cannot pass.
@@ -35,6 +35,12 @@ public sealed class DevToolsClient : IAsyncDisposable
     private readonly WebSocket _socket;
     private readonly int _maxMessageBytes;
     private int _nextId;
+
+    /// <summary>
+    /// Told of each event as a command's answer is waited for (2026-12-31, the browser downloads: its method and params, good only for the call), on
+    /// the sender's own task; events only arrive then, so one who waits for them keeps asking something. Null drops them.
+    /// </summary>
+    public Action<string, JsonElement>? Event { get; set; }
 
     public DevToolsClient()
         : this(new ClientWebSocket(), MaxMessageBytes)
@@ -126,6 +132,18 @@ public sealed class DevToolsClient : IAsyncDisposable
             var root = message.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("id", out var answered) || answered.ValueKind != JsonValueKind.Number || answered.GetInt32() != id)
             {
+                if (root.ValueKind == JsonValueKind.Object && !root.TryGetProperty("id", out _)
+                    && root.TryGetProperty("method", out var name) && name.ValueKind == JsonValueKind.String)
+                {
+                    var parameters = root.TryGetProperty("params", out var given) ? given : default;
+                    Event?.Invoke(name.GetString() ?? "", parameters);
+                    if (sessionId is not null && name.ValueEquals("Target.detachedFromTarget") && parameters.ValueKind == JsonValueKind.Object
+                        && parameters.TryGetProperty("sessionId", out var gone) && gone.ValueKind == JsonValueKind.String && gone.ValueEquals(sessionId))
+                    {
+                        throw new DevToolsException(method + ": the page is gone");   // it would never answer (2026-12-31: the tab of an address that is a file)
+                    }
+                }
+
                 continue;
             }
 

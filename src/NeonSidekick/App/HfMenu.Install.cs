@@ -30,7 +30,29 @@ internal sealed partial class HfMenu
     // A quant's ⬇ install (Item #18): the pane closes, the loop opens the review page (or Install only) over the menu pane.
     private int? _installPick;
 
-    /// <summary>The Files tab's ⬇ install: hidden with no quant under the cursor or the quant installed; Alt+I under Item #11's rule.</summary>
+    /// <summary>
+    /// What an install came to (2026-12-31): the line for the page the user comes back to, never written on the pane that closes, which took it
+    /// along (the user's report: <i>Install…</i> on a gated model did nothing). <see cref="Refused"/>: nothing was installed;
+    /// <see cref="Gated"/>: the repository's terms or the token are what is missing.
+    /// </summary>
+    private readonly record struct InstallWord(MenuPane.NoticeKind Kind, string Text, bool Refused = false, bool Gated = false)
+    {
+        public static InstallWord Refusal(string text, bool gated = false) => new(MenuPane.NoticeKind.Error, text, Refused: true, Gated: gated);
+    }
+
+    /// <summary>An install's line on the Files tab, which shows next; nothing for an Esc.</summary>
+    private void SayOnFiles(InstallWord? word)
+    {
+        if (word is { } said)
+        {
+            _info.Status(said.Kind, said.Text);
+        }
+    }
+
+    /// <summary>
+    /// The Files tab's ⬇ install: hidden with no quant under the cursor or the quant installed; Alt+I under Item #11's rule. A quant that can't be
+    /// installed says why at once, the tab kept (2026-12-31).
+    /// </summary>
     private InfoButton InstallButton(RepoPage state) =>
         new(HfText.InstallButton, new InfoKey(HfText.InstallKey), () => Models is not null && Embedded is not null && state.FileStops.Count > 0, stop =>
         {
@@ -45,13 +67,19 @@ internal sealed partial class HfMenu
                 return InfoStopResult.Stay;
             }
 
+            if (CatalogModel(state, stop) is null && HfInstall.Problem(state.Repo, state.FileQuants[stop], _fit().Local) is { } problem)
+            {
+                _info.Status(MenuPane.NoticeKind.Error, problem);
+                return InfoStopResult.Stay;
+            }
+
             _installPick = stop;
             return InfoStopResult.Close;
         });
 
     /// <summary>
-    /// The install of the quant at <paramref name="stop"/>: Install only for a catalogued quant (no review page), else the review page. True when the
-    /// install started (the page's notice says where the model will show).
+    /// The install of the quant at <paramref name="stop"/>: Install only for a catalogued quant (no review page), else the review page. What came of
+    /// it is said on the Files tab, which shows next (2026-12-31).
     /// </summary>
     private async Task InstallAsync(RepoPage state, int stop, CancellationToken cancellationToken)
     {
@@ -60,25 +88,11 @@ internal sealed partial class HfMenu
             return;
         }
 
-        if (CatalogModel(state, stop) is { } catalogued)
-        {
-            // In a catalog already (Item #19): Install only, the 🚫 question first; the runtime's download counted too (2026-12-11, review #35).
-            // The input layer left in system memory subtracted, as the quant's row does (2026-12-12 review #18).
-            var fit = Fit().WithInputs(state.Inputs);
-            var effective = fit.Effective;
-            if (await AnywayAsync(models, embedded, fit.Mark(state.Repo, catalogued.Model.Bytes, fit.InputBytes(state.Repo, state.FileQuants[stop])), EmbeddedModelCatalog.TotalBytes(catalogued),
-                embedded.BytesToDownload(catalogued, effective.EmbeddedDrafter) + embedded.RuntimeBytesToDownload(effective), cancellationToken).ConfigureAwait(false) && models.InstallOnly is { } only)
-            {
-                // Under a reply it waits for the idle line, said here in the pane (2026-12-11, review #25).
-                await InstallOnlyAsync(only, catalogued, cancellationToken).ConfigureAwait(false);
-            }
-
-            return;
-        }
-
         try
         {
-            await ReviewAsync(models, embedded, state, state.FileQuants[stop], cancellationToken).ConfigureAwait(false);
+            SayOnFiles(CatalogModel(state, stop) is { } catalogued
+                ? await InstallCataloguedAsync(models, embedded, state, stop, catalogued, cancellationToken).ConfigureAwait(false)
+                : await ReviewAsync(models, embedded, state, state.FileQuants[stop], cancellationToken).ConfigureAwait(false));
         }
         finally
         {
@@ -86,18 +100,38 @@ internal sealed partial class HfMenu
         }
     }
 
+    /// <summary>A catalogued quant's install (Item #19): Install only, the 🚫 question first; null when that was answered No.</summary>
+    private async Task<InstallWord?> InstallCataloguedAsync(SettingsMenu models, IEmbeddedLlm embedded, RepoPage state, int stop, EmbeddedModel catalogued, CancellationToken cancellationToken)
+    {
+        // The runtime's download counted too (2026-12-11, review #35). The input layer left in system memory subtracted, as the quant's row does
+        // (2026-12-12 review #18).
+        var fit = Fit().WithInputs(state.Inputs);
+        var effective = fit.Effective;
+        return await AnywayAsync(models, embedded, fit.Mark(state.Repo, catalogued.Model.Bytes, fit.InputBytes(state.Repo, state.FileQuants[stop])), EmbeddedModelCatalog.TotalBytes(catalogued),
+            embedded.BytesToDownload(catalogued, effective.EmbeddedDrafter) + embedded.RuntimeBytesToDownload(effective), cancellationToken).ConfigureAwait(false) && models.InstallOnly is { } only
+            ? await InstallOnlyAsync(only, catalogued, cancellationToken).ConfigureAwait(false)   // under a reply it waits for the idle line (2026-12-11, review #25)
+            : null;
+    }
+
     private async Task<bool> AnywayAsync(SettingsMenu models, IEmbeddedLlm embedded, FitMark? mark, long needs, long download, CancellationToken cancellationToken) =>
         mark != FitMark.WontFit || embedded.GpuBytes() is not { } gpu
         || await models.AskWontFitAsync(EmbeddedLlmText.WontFitQuestion(gpu, Fit().Effective, needs), download, cancellationToken).ConfigureAwait(false);
 
-    /// <summary>The review page's loop: the rows, each change, Install or Esc.</summary>
-    private async Task ReviewAsync(SettingsMenu models, IEmbeddedLlm embedded, RepoPage state, HfQuant quant, CancellationToken cancellationToken)
+    /// <summary>
+    /// The review page's loop: the rows, each change, Install or Esc. The install's line, a refusal before the page opens, or null for Esc. A gated
+    /// repository is asked for afresh first (2026-12-31, <see cref="HfInstall.AccessProblemAsync"/>).
+    /// </summary>
+    private async Task<InstallWord?> ReviewAsync(SettingsMenu models, IEmbeddedLlm embedded, RepoPage state, HfQuant quant, CancellationToken cancellationToken)
     {
         var repo = state.Repo;
         if (HfInstall.Problem(repo, quant, _fit().Local) is { } problem)
         {
-            _pane.Error(problem);
-            return;
+            return InstallWord.Refusal(problem);
+        }
+
+        if (await HfInstall.AccessProblemAsync(_hub, repo, quant, cancellationToken).ConfigureAwait(false) is { } refused)
+        {
+            return InstallWord.Refusal(refused, gated: true);
         }
 
         var sampling = await HfInstall.FindSamplingAsync(_hub, repo, quant, cancellationToken).ConfigureAwait(false);
@@ -139,7 +173,7 @@ internal sealed partial class HfMenu
             int at = acts.FindIndex(a => a.Row == (InstallRow)cursor);
             if (await _pane.PickAsync(page, acts[Math.Max(0, at)].Index, cancellationToken).ConfigureAwait(false) is not { } pick)
             {
-                return;   // Esc: nothing written
+                return null;   // Esc: nothing written
             }
 
             var act = pick.Button == 0 ? InstallRow.Install : acts.FirstOrDefault(a => a.Index == pick.Row).Row;
@@ -152,7 +186,7 @@ internal sealed partial class HfMenu
             switch (act)
             {
                 case InstallRow.Cancel:
-                    return;
+                    return null;
                 case InstallRow.Name:
                     if (Input is { } input && await _pane.EditAsync(new MenuPage(title + " › " + HfText.NameRow, [Markup.Escape(plan.Name)], SettingsMenu.EditKeys), 0, input, plan.Name,
                         allowEmpty: false, cancellationToken).ConfigureAwait(false) is InputResult.Submitted { Text: var typed } && typed.Trim().Length > 0)
@@ -200,9 +234,9 @@ internal sealed partial class HfMenu
 
                     break;
                 case InstallRow.Install:
-                    if (await InstallPlanAsync(models, embedded, plan, download, mark, needs, cancellationToken).ConfigureAwait(false))
+                    if (await InstallPlanAsync(models, embedded, plan, download, mark, needs, cancellationToken).ConfigureAwait(false) is { } done)
                     {
-                        return;
+                        return done;
                     }
 
                     break;
@@ -304,15 +338,16 @@ internal sealed partial class HfMenu
 
     /// <summary>
     /// Install (Item #18): refused with too little room (nothing written), the 🚫 question for a model that won't fit, then the entry written into
-    /// your catalog, the catalog read again and the download started through the screen's Install only. True when it started.
+    /// your catalog, the catalog read again and the download started through the screen's Install only. Its line, or null while the review page
+    /// stays, the reason on it.
     /// </summary>
-    private async Task<bool> InstallPlanAsync(SettingsMenu models, IEmbeddedLlm embedded, HfInstallPlan plan, long download, FitMark? mark, long needs, CancellationToken cancellationToken)
+    private async Task<InstallWord?> InstallPlanAsync(SettingsMenu models, IEmbeddedLlm embedded, HfInstallPlan plan, long download, FitMark? mark, long needs, CancellationToken cancellationToken)
     {
         // The plan as it stands now (2026-12-10, review #10: the page's first check saw the first quant only; a re-picked one went unchecked).
         if (HfInstall.PlanProblem(plan, _fit().Local) is { } problem)
         {
             _pane.Error(problem);
-            return false;
+            return null;
         }
 
         // Weights a built-in has would be left out of your catalog at load (review #31): refused before anything is written.
@@ -320,18 +355,18 @@ internal sealed partial class HfMenu
         if (EmbeddedModelCatalog.Models.Any(b => b.WeightFiles.Any(w => weights.Any(f => string.Equals(f.Sha256, w.Sha256, StringComparison.OrdinalIgnoreCase)))))
         {
             _pane.Error(HfText.InstallBuiltInWeights);
-            return false;
+            return null;
         }
 
         if (!HasRoom(embedded, download, Fit().Effective))
         {
             _pane.Error(HfText.InstallNoRoom(download, FreeBytes(embedded.ModelsDirectory) ?? 0));
-            return false;
+            return null;
         }
 
         if (!await AnywayAsync(models, embedded, mark, needs, download, cancellationToken).ConfigureAwait(false))
         {
-            return false;
+            return null;
         }
 
         var entry = HfInstall.Entry(plan);
@@ -345,7 +380,7 @@ internal sealed partial class HfMenu
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _pane.Error(ex.Message);   // the file left as it was, or the write refused (review #30, #31)
-            return false;
+            return null;
         }
 
         if (EmbeddedModelCatalog.Find(plan.Id, embedded.Catalog) is not { } model)
@@ -362,27 +397,20 @@ internal sealed partial class HfMenu
             }
 
             _pane.Error(HfText.InstallNotRead);
-            return false;
+            return null;
         }
 
-        if (models.InstallOnly is { } only)
-        {
-            await InstallOnlyAsync(only, model, cancellationToken).ConfigureAwait(false);
-        }
-        else
-        {
-            _pane.Notice(HfText.InstallStarted(model.Display + " " + model.Quant));
-        }
-
-        return true;
+        return models.InstallOnly is { } only
+            ? await InstallOnlyAsync(only, model, cancellationToken).ConfigureAwait(false)
+            : new InstallWord(MenuPane.NoticeKind.Notice, HfText.InstallStarted(model.Display + " " + model.Quant));
     }
 
     /// <summary>
-    /// Install only through the screen's seam, said in the pane: started, or waiting for the idle line under a reply (2026-12-11, review #25); a
+    /// Install only through the screen's seam, and what to say of it: started, or waiting for the idle line under a reply (2026-12-11, review #25); a
     /// fault at its start an error, never "started" (2026-12-13, review #19), any fault since the screen's seam stopped swallowing them (review
     /// #5/#9); a cancel still ends the pane.
     /// </summary>
-    private async Task InstallOnlyAsync(Func<EmbeddedModel, CancellationToken, Task<bool>> only, EmbeddedModel model, CancellationToken cancellationToken)
+    private async Task<InstallWord> InstallOnlyAsync(Func<EmbeddedModel, CancellationToken, Task<bool>> only, EmbeddedModel model, CancellationToken cancellationToken)
     {
         bool now;
         try
@@ -392,11 +420,10 @@ internal sealed partial class HfMenu
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
             DiagnosticLog.Warn(KvFitPicker.Category, "install only of " + model.Id + " didn't start: " + ex.Message);
-            _pane.Error(EmbeddedLlmText.InstallOnlyFailed(ex.Message));
-            return;
+            return new InstallWord(MenuPane.NoticeKind.Error, EmbeddedLlmText.InstallOnlyFailed(ex.Message));
         }
 
-        _pane.Notice(now ? HfText.InstallStarted(model.Display + " " + model.Quant)
+        return new InstallWord(MenuPane.NoticeKind.Notice, now ? HfText.InstallStarted(model.Display + " " + model.Quant)
             : Downloads.DownloadText.AfterTheReply(Downloads.DownloadText.ModelName(model.Display, model.Quant)));
     }
 

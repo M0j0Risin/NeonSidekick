@@ -32,7 +32,9 @@ namespace NeonSidekick.Viewer;
 /// 3 get_IsSuccess, and their second interface's 6 get_HttpStatusCode; the download-starting arguments 5 put_Cancel, 9 put_Handled.
 /// Its navigation bar's (later the same day, the same header): ICoreWebView2 13 add_HistoryChanged, 38 get_CanGoBack,
 /// 39 get_CanGoForward, 41 GoForward, 43 Stop; ICoreWebView2Controller 12 MoveFocus. Its privacy (later still): ICoreWebView2_13
-/// 105 get_Profile; ICoreWebView2Profile2 10 ClearBrowsingData, 12 ClearBrowsingDataAll.</para>
+/// 105 get_Profile; ICoreWebView2Profile2 10 ClearBrowsingData, 12 ClearBrowsingDataAll. Its downloads' (2026-12-31): ICoreWebView2Profile
+/// 7 put_DefaultDownloadFolderPath; the download-starting arguments 3 get_DownloadOperation, 6 get_ResultFilePath, 7 put_ResultFilePath, 10 GetDeferral;
+/// the operation's in the slot list below.</para>
 ///
 /// <para>The <c>add_*</c> calls' registration tokens are not kept: <see cref="ControllerClose"/> drops every handler with the
 /// view, and nothing is ever unsubscribed earlier. Every string WebView2 hands out is <c>CoTaskMemAlloc</c>'d and freed here
@@ -160,6 +162,30 @@ internal static unsafe partial class WebViewNative
     private const int PrintToPdfSlot = 80;
     private const int NavigationCompletedGetIsSuccessSlot = 3;
     private const int NavigationCompletedGetHttpStatusCodeSlot = 6;
+    private const int PutDefaultDownloadFolderPathSlot = 7;   // ICoreWebView2Profile (2026-12-31, SDK 1.0.4258.31's header, as the rest of the downloads')
+    private const int DownloadGetOperationSlot = 3;
+    private const int DownloadGetResultFilePathSlot = 6;
+    private const int DownloadPutResultFilePathSlot = 7;
+    private const int DownloadGetDeferralSlot = 10;
+    private const int DeferralCompleteSlot = 3;
+    private const int OperationAddBytesReceivedChangedSlot = 3;   // ICoreWebView2DownloadOperation
+    private const int OperationAddStateChangedSlot = 7;
+    private const int OperationGetUriSlot = 9;
+    private const int OperationGetTotalBytesSlot = 12;
+    private const int OperationGetBytesReceivedSlot = 13;
+    private const int OperationGetStateSlot = 16;
+    private const int OperationGetInterruptReasonSlot = 17;
+    private const int OperationCancelSlot = 18;
+    private static readonly Guid IidDownloadStateChanged = new("81336594-7EDE-4BA9-BF71-ACF0A95B58DD");
+    private static readonly Guid IidDownloadBytesReceivedChanged = new("828E8AB6-D94C-4264-9CEF-5217170D6251");
+
+    /// <summary><c>COREWEBVIEW2_DOWNLOAD_STATE</c>: 0 in progress.</summary>
+    internal const int DownloadInterrupted = 1;
+    internal const int DownloadCompleted = 2;
+
+    /// <summary><c>COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_CANCELED</c>.</summary>
+    internal const int InterruptedByUser = 26;
+
     private const int DownloadPutCancelSlot = 5;
     private const int DownloadPutHandledSlot = 9;
 
@@ -418,6 +444,84 @@ internal static unsafe partial class WebViewNative
 
     /// <summary><c>ICoreWebView2_4.add_DownloadStarting</c>: a file the page would download, which the window may cancel.</summary>
     internal static int AddDownloadStarting(nint webView4, nint handler) => Subscribe(webView4, AddDownloadStartingSlot, handler);
+
+    /// <summary>The folder the profile's downloads go to (<c>ICoreWebView2Profile.put_DefaultDownloadFolderPath</c>).</summary>
+    internal static int PutDefaultDownloadFolder(nint profile, string folder)
+    {
+        fixed (char* text = folder)
+        {
+            return ((delegate* unmanaged<nint, char*, int>)Slot(profile, PutDefaultDownloadFolderPathSlot))(profile, text);
+        }
+    }
+
+    /// <summary>A starting download's operation, the caller's to release.</summary>
+    internal static int DownloadOperation(nint args, out nint operation) => GetObject(args, DownloadGetOperationSlot, out operation);
+
+    internal static int DownloadDeferral(nint args, out nint deferral) => GetObject(args, DownloadGetDeferralSlot, out deferral);
+
+    internal static int CompleteDeferral(nint deferral) => ((delegate* unmanaged<nint, int>)Slot(deferral, DeferralCompleteSlot))(deferral);
+
+    /// <summary>Where a starting download would be saved.</summary>
+    internal static string? DownloadPath(nint args) => GetString(args, DownloadGetResultFilePathSlot);
+
+    /// <summary>A starting download sent to <paramref name="path"/> with the browser's own list kept shut (<c>put_ResultFilePath</c>, <c>put_Handled</c>).</summary>
+    internal static int PutDownloadPath(nint args, string path)
+    {
+        fixed (char* text = path)
+        {
+            int hr = ((delegate* unmanaged<nint, char*, int>)Slot(args, DownloadPutResultFilePathSlot))(args, text);
+            return hr < 0 ? hr : ((delegate* unmanaged<nint, int, int>)Slot(args, DownloadPutHandledSlot))(args, 1);
+        }
+    }
+
+    internal static string? OperationUri(nint operation) => GetString(operation, OperationGetUriSlot);
+
+    /// <summary>What has come and the whole's size, null when the server gave none.</summary>
+    internal static (long Received, long? Total) OperationBytes(nint operation)
+    {
+        long received = 0, total = -1;
+        _ = ((delegate* unmanaged<nint, long*, int>)Slot(operation, OperationGetBytesReceivedSlot))(operation, &received);
+        _ = ((delegate* unmanaged<nint, long*, int>)Slot(operation, OperationGetTotalBytesSlot))(operation, &total);
+        return (received, total > 0 ? total : null);
+    }
+
+    internal static int OperationState(nint operation) => GetInt(operation, OperationGetStateSlot);
+
+    internal static int OperationInterruptReason(nint operation) => GetInt(operation, OperationGetInterruptReasonSlot);
+
+    internal static int CancelOperation(nint operation) => ((delegate* unmanaged<nint, int>)Slot(operation, OperationCancelSlot))(operation);
+
+    /// <summary>A download's changes of state and its bytes, for the operation's life.</summary>
+    internal static int FollowOperation(nint operation, Action state, Action bytes)
+    {
+        nint onState = WebViewHandler.Event(IidDownloadStateChanged, (_, _) => state());
+        nint onBytes = WebViewHandler.Event(IidDownloadBytesReceivedChanged, (_, _) => bytes());
+        try
+        {
+            int hr = Subscribe(operation, OperationAddStateChangedSlot, onState);
+            return hr < 0 ? hr : Subscribe(operation, OperationAddBytesReceivedChangedSlot, onBytes);
+        }
+        finally
+        {
+            WebViewHandler.Release(onState);
+            WebViewHandler.Release(onBytes);
+        }
+    }
+
+    private static int GetObject(nint from, int slot, out nint made)
+    {
+        nint result = 0;
+        int hr = ((delegate* unmanaged<nint, nint*, int>)Slot(from, slot))(from, &result);
+        made = hr < 0 ? 0 : result;
+        return hr;
+    }
+
+    private static int GetInt(nint from, int slot)
+    {
+        int value = 0;
+        _ = ((delegate* unmanaged<nint, int*, int>)Slot(from, slot))(from, &value);
+        return value;
+    }
 
     /// <summary>A download cancelled and its UI kept away (<c>put_Cancel</c>, <c>put_Handled</c>).</summary>
     internal static int CancelDownload(nint args)

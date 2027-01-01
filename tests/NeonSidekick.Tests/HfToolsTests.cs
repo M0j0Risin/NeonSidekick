@@ -170,7 +170,7 @@ public sealed class HfToolsTests
     {
         var stub = new StubHttpMessageHandler().Map("https://huggingface.co/a/b/raw/main/README.md", HttpStatusCode.Unauthorized, "");
         using var hub = new HfHub(new HttpClient(stub), () => null);
-        Assert.Equal(HfText.GatedCard, await RunAsync(new HfCardTool(hub), (HfCardTool.IdArgument, "a/b")));
+        Assert.Equal(HfText.GatedCard(keySet: false), await RunAsync(new HfCardTool(hub), (HfCardTool.IdArgument, "a/b")));
     }
 
     [Fact]
@@ -533,5 +533,7 @@ public sealed class HfToolsTests
         string answer = HfReport.RepoAnswer(repo, fit, null, null, HfFailure.Gated);
         Assert.Contains(HfText.DownloadsPart(1500) + " · " + HfText.LikesPart(7), answer);
         Assert.Contains(HfText.GatedPart(contextGated: true), answer);
+        Assert.Equal("🔒 gated: accept its terms on huggingface.co", HfText.GatedPart(contextGated: true, keySet: true));   // 2026-12-31: a token is set
+        Assert.Contains(HfText.GatedPart(contextGated: true, keySet: true), HfReport.RepoAnswer(repo, fit, null, null, HfFailure.Gated, keySet: true));
     }
 }

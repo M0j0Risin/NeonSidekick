@@ -51,6 +51,31 @@ public static partial class UsageText
 
     private const string Sparks = "▁▂▃▄▅▆▇█";
 
+    /// <summary>
+    /// The Database tab's export button (2026-12-31, the user's ask: what the Bench tab has): on the strip while any session is saved;
+    /// <see cref="DatabaseExportKey"/> or a click asks, then writes the figures to a spreadsheet (<see cref="SessionFiguresExport"/>). Bench's own words and key.
+    /// </summary>
+    public const string DatabaseExportButton = BenchExportButton;
+
+    public const char DatabaseExportKey = BenchExportKey;
+
+    /// <summary>The reclaim button (2026-12-31, the user's ask), right of the export's, while at least <see cref="ReclaimMinBytes"/> is reclaimable. Pinned.</summary>
+    public const string DatabaseReclaimButton = "🧹 reclaim";
+
+    public const char DatabaseReclaimKey = 'r';
+
+    /// <summary>The least reclaimable space the button is drawn for: a turn always leaves a little.</summary>
+    public const long ReclaimMinBytes = 1_000_000;
+
+    /// <summary>What the tab adds to its hint for the buttons drawn; null for none.</summary>
+    public static string? DatabaseHint(bool export, bool reclaim) => (export, reclaim) switch
+    {
+        (true, true) => "Alt + e export · r reclaim",
+        (true, false) => "Alt + e export",
+        (false, true) => "Alt + r reclaim",
+        _ => null,
+    };
+
     /// <summary>The File line's value: <c>48.2 MB + WAL 1.1 MB · 6.3 MB reclaimable</c>, the WAL and the free pages left out at 0.</summary>
     public static string DbFileValue(SessionDbStats stats)
     {

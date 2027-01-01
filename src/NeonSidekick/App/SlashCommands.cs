@@ -776,6 +776,9 @@ public static class SlashCommands
     /// <summary><c>/export</c>, left out of the command list while there is nothing to export (2026-12-23). Pinned.</summary>
     public const string ExportWord = "/export";
 
+    /// <summary><c>/gituser</c>, left out of the command list while <c>GitLib tools</c> is off (2026-12-31). Pinned.</summary>
+    public const string GitUserWord = "/gituser";
+
     /// <summary>The <c>/usage</c> word: what a double-click on the busy row's spinner and label sends through the mid-turn line hook (2026-09-21), the Usage pane under the reply as the typed command's. Pinned.</summary>
     public const string UsageWord = "/usage";
 
@@ -901,7 +904,7 @@ public static class SlashCommands
             "/expand" => SlashCommand.Expand,
             "/collapse" => SlashCommand.Collapse,
             "/find" => SlashCommand.Find,
-            "/gituser" => SlashCommand.GitUser,
+            GitUserWord => SlashCommand.GitUser,
             "/window" => SlashCommand.Window,
             "/log" => SlashCommand.Log,
             "/process" => SlashCommand.Process,

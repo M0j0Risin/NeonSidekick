@@ -61,7 +61,7 @@ public sealed class CompareDocumentsTool : FileTool
 
     public override string Name => ToolName;
 
-    public override string Description => BaseDescription;
+    public override string Description => WithDownloads(BaseDescription);
 
     public override JsonElement JsonSchema => Schema;
 

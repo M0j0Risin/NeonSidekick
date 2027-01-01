@@ -21,16 +21,16 @@ namespace NeonSidekick.Viewer;
 /// </summary>
 internal sealed partial class MacBrowserWindow
 {
-    private string? _downloadsFolder;
+    private Web.BrowserDownloads? _probeDownloads;
     private bool _probe;
     private int _downloadsEnded;
 
     /// <summary>Where downloads go: the user's Downloads (the one resolver, 2026-11-13, the settings-transfer review's #15), or the probe's own folder.</summary>
-    private string DownloadsFolder => _downloadsFolder ?? Files.DownloadsFolder.Resolve();
+    private Web.BrowserDownloads? Downloads => _probeDownloads ?? MacBrowserWindows.Downloads;
 
     private static MacBrowserWindow MakeProbe(string folder)
     {
-        var window = new MacBrowserWindow(folder, MacBrowserWindows.Identity, storeId: null) { _downloadsFolder = folder, _handOver = false, _probe = true };
+        var window = new MacBrowserWindow(folder, MacBrowserWindows.Identity, storeId: null) { _probeDownloads = new Web.BrowserDownloads(() => folder, TimeProvider.System), _handOver = false, _probe = true };
         window.Build();
         SendVoidDouble(window.Window, Sel("setAlphaValue:"), 0);
         SendVoidBool(window.Window, Sel("setIgnoresMouseEvents:"), 1);

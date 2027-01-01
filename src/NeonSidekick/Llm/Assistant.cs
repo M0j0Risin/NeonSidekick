@@ -4324,7 +4324,7 @@ public sealed class Assistant
 
         foreach (var current in ExceptionChain(ex))
         {
-            if (current is EmptySummaryException)
+            if (current is EmptySummaryException or HuggingFace.HfAccessException)
             {
                 // Our own sentence, whole: the type's name adds nothing to it (2026-09-28).
                 parts.Add(current.Message);

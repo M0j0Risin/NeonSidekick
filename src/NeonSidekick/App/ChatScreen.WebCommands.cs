@@ -568,6 +568,7 @@ internal sealed partial class ChatScreen
         var wd = _files;
         var empty = new Files.MentionResult(Files.FileOutcome.Ok, [], false);
         IReadOnlyList<CompletionItem> commands = settings.Commands ? CommandChoices() : [];
+        IReadOnlyList<CompletionItem> helpCommands = settings.Commands ? CommandChoices(help: true) : [];
         var skills = HashChoices();
         var tools = DollarChoices();
         var connections = PercentChoices();
@@ -636,6 +637,7 @@ internal sealed partial class ChatScreen
             BrowserLinks: argText => BrowserCommand.Complete(argText, () => linkList, unsaveOnly: true),
             Favorites: argText => Favorites.FavoritesCommand.Complete(argText, () => FavoritesSnapshotNow().Categories.Select(c => c.Name).ToList(), Favorites.FavoritesCommand.PageWords),   // review #81
             Reasoning: _menu.MainReasoningChoices(),   // 2026-12-25: the model's own levels
+            HelpCommands: () => helpCommands,
             Commands: () => commands);   // /timer … -- /<command> (2026-11-29): only the page's own words
         var sources = new CompletionSources(
             () => commands,

@@ -263,7 +263,7 @@ public static partial class HelpSettings
         SettingsField.WebMetasearchSafeSearch => "The safe search filter metasearch asks for: off, moderate or strict. Bing, Brave and Startpage use it.",
         SettingsField.WebMetasearchBraveApiKey => "Your Brave Search API key, saved encrypted. While set, metasearch asks Brave through its API instead of its results page; searches count against your Brave plan.",
         SettingsField.WebSearxngUrl => "A SearXNG instance's base URL, used while Search method is searxng. Without a usable address, searches use metasearch.",
-        SettingsField.WebDownloadMaxMegabytes => "The largest file download_file saves (1–102,400 MB).",
+        SettingsField.WebDownloadMaxMegabytes => "The largest file the model may download (1–102,400 MB).",
 
         // /tools › Core › Shell
         SettingsField.ShellCommandPolicy => "Shell commands for the model: off offers no shell tools; ask needs your approval for commands not on the allowed list; yolo runs commands unasked, though the shell police still checks.",

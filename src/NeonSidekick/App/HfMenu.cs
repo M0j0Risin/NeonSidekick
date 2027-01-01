@@ -27,7 +27,11 @@ internal sealed record HfListView(
     HfOffer? Offer,
     string? Ghost,
     int Width,
-    int? Caret = null);
+    int? Caret = null)
+{
+    /// <summary>Whether an access token is in force: without one 🔒 gated leaves the legend (2026-12-31, the user's pick).</summary>
+    public bool KeySet { get; init; } = true;
+}
 
 /// <summary>
 /// The list's measured columns (2026-12-06, the user's asks: every column straight down): the sizes in three parts (parameters, active,
@@ -248,7 +252,7 @@ internal sealed partial class HfMenu
         string hint = HfText.ListHint(view.Text.Length > 0, view.Ghost is { Length: > 0 });
         // One tab, no sub-tabs (2026-12-06): the sort is the hidden button's, so ←/→ are the caret's.
         var tab = Leaf(new MenuTab(HfText.ListTab, rows), caption, hint, view.Text, placeholder);
-        var (note, legend) = Legend(fit, HfSearch.Lit(query), width);
+        var (note, legend) = Legend(fit, HfSearch.Lit(query), width, view.KeySet);
         var page = MenuPage.Tabbed(HfText.Title, [tab], 0, hint) with
         {
             Buttons =
@@ -276,9 +280,9 @@ internal sealed partial class HfMenu
     /// <summary>
     /// The legend's words in button order (2026-12-06): with the embedded service the "this PC" row's (<c>catalog</c> and <c>installed</c>; the fit
     /// cycle's first until 2026-12-07, the user's call), then the capability row's, one row or two. A press at <see cref="LegendIndex"/> + i is
-    /// word i. Pure.
+    /// word i. 🔒 gated, the last, only with an access token in force (2026-12-31), as the row draws it. Pure.
     /// </summary>
-    public static IReadOnlyList<string> LegendWords(HfFit fit)
+    public static IReadOnlyList<string> LegendWords(HfFit fit, bool keySet = true)
     {
         ArgumentNullException.ThrowIfNull(fit);
         var words = new List<string>();
@@ -287,7 +291,7 @@ internal sealed partial class HfMenu
             words.AddRange(HfText.HereLegendItems.Select(i => i.Word));
         }
 
-        words.AddRange(HfText.CapabilityLegendItems(HfSearch.Lit(HfQuery.Empty)).Select(i => i.Word));
+        words.AddRange(HfText.CapabilityLegendItems(HfSearch.Lit(HfQuery.Empty), keySet).Select(i => i.Word));
         return words;
     }
 
@@ -298,14 +302,14 @@ internal sealed partial class HfMenu
     /// same either way. Without the embedded service the capability row alone (no catalog). The three-step button (2026-12-30: 🌗 all, ⛓️‍💥 uncensored, ⛓️ aligned)
     /// wears the title in force; one row or two goes by its widest, so a press never makes the row jump.
     /// </summary>
-    private static (string Note, IReadOnlyList<IReadOnlyList<MenuButton>?> Buttons) Legend(HfFit fit, IReadOnlySet<string> lit, int width)
+    private static (string Note, IReadOnlyList<IReadOnlyList<MenuButton>?> Buttons) Legend(HfFit fit, IReadOnlySet<string> lit, int width, bool keySet)
     {
         IReadOnlyList<MenuButton> Row(IEnumerable<(string Title, string Word)> items) =>
             [.. items.Select(i => new MenuButton(i.Title, null, lit.Contains(i.Word) || (i.Word == HfText.UncensoredWord && lit.Contains(HfText.AlignedWord))))];
 
-        var items = HfText.CapabilityLegendItems(lit);
+        var items = HfText.CapabilityLegendItems(lit, keySet);
         var capability = Row(items);
-        string tail = HfText.ListLegendTail(lit);
+        string tail = HfText.ListLegendTail(lit, keySet);
         if (!fit.Service)
         {
             return (tail, [capability]);
@@ -516,7 +520,7 @@ internal sealed partial class HfMenu
             }
 
             // A legend item's click (2026-12-06): its word toggled in the search, which stays the one source of truth (typing it does the same).
-            var words = LegendWords(fit);
+            var words = LegendWords(fit, _hub.KeySet);
 
             if (pick.Button >= LegendIndex && pick.Button - LegendIndex < words.Count)
             {
@@ -576,7 +580,7 @@ internal sealed partial class HfMenu
             bool atEnd = _caret >= _text.Length;
             HfOffer? offer = !atEnd ? null : _cycle is { } c ? c.Offer : HfComplete.For(_text, _loaded ?? []);
             string? ghost = !atEnd ? null : _cycle is { } cycling ? HfText.CycleGhost(cycling.Offer.Matches[(cycling.Index + 1) % cycling.Offer.Matches.Count].Word) : offer?.Ghost;
-            return new HfListView(_text, _loaded, _failure, _pendingKey is not null, fit, offer, ghost, _width() - 4, _caret);
+            return new HfListView(_text, _loaded, _failure, _pendingKey is not null, fit, offer, ghost, _width() - 4, _caret) { KeySet = _hub.KeySet };
         }
     }
 
@@ -753,6 +757,9 @@ internal sealed partial class HfMenu
         public HfInputs? Inputs;
         public long? HeaderContext;
         public bool ContextGated;
+
+        // Whether the header read carried an access token (2026-12-31): the gated part names what is missing.
+        public bool KeySet;
 
         public volatile bool CardDone;
         public string? Card;
@@ -1112,32 +1119,61 @@ internal sealed partial class HfMenu
         }
     }
 
-    /// <summary>An uncatalogued quant's page (Item #19): <i>Install…</i> opens the review page; <i>Copy file name</i>; Back.</summary>
+    /// <summary>
+    /// An uncatalogued quant's page (Item #19): <i>Install…</i> opens the review page; <i>Copy file name</i>; Back. A refused install stays here
+    /// with its reason on the page (2026-12-31, the user's report: the pane closed at once and took the reason with it), and a gated one adds
+    /// <i>Open on huggingface.co</i>, where the terms are.
+    /// </summary>
     private async Task UncataloguedPageAsync(RepoPage state, int stop, CancellationToken cancellationToken)
     {
+        if (Models is not { } models || Embedded is not { } embedded)
+        {
+            return;
+        }
+
         string crumb = HfText.Title + " › " + state.Repo.Id + " › " + state.FileQuants[stop].Label;
+        bool terms = false;
+        int cursor = 2;
         try
         {
             while (true)
             {
                 var quant = state.FileQuants[stop];
                 string status = HfText.NotInAnyCatalog + " · " + Speech.ModelStore.SizeLabel(quant.Bytes ?? 0);
-                var page = new MenuPage(crumb, [Theme.DimMarkup(status), "", Markup.Escape(HfText.InstallReviewRow), Markup.Escape(EmbeddedLlmText.CopyFileNameRow), Markup.Escape(SettingsMenu.BackRow)], SettingsMenu.PickKeys)
+                string[] picks = [HfText.InstallReviewRow, .. terms ? new[] { HfText.OpenTermsRow } : [], EmbeddedLlmText.CopyFileNameRow, SettingsMenu.BackRow];
+                var page = new MenuPage(crumb, [Theme.DimMarkup(status), "", .. picks.Select(p => Markup.Escape(p))], SettingsMenu.PickKeys)
                 {
                     Notes = new HashSet<int> { 0, 1 },
                 };
-                if (await _pane.PickAsync(page, 2, cancellationToken).ConfigureAwait(false) is not { Button: < 0, Row: var row } || row == 4)
+                if (await _pane.PickAsync(page, cursor, cancellationToken).ConfigureAwait(false) is not { Button: < 0, Row: >= 2 and var row } || picks[row - 2] == SettingsMenu.BackRow)
                 {
                     return;
                 }
 
-                if (row == 2)
+                cursor = row;
+                string picked = picks[row - 2];
+                if (picked == HfText.InstallReviewRow)
                 {
-                    await InstallAsync(state, stop, cancellationToken).ConfigureAwait(false);
+                    var said = await ReviewAsync(models, embedded, state, quant, cancellationToken).ConfigureAwait(false);
+                    if (said is { Refused: true } refused)
+                    {
+                        terms = refused.Gated;
+                        _pane.Error(refused.Text);
+                        continue;
+                    }
+
+                    SayOnFiles(said);
                     return;
                 }
 
-                if (row == 3)
+                if (picked == HfText.OpenTermsRow)
+                {
+                    _pane.Notice(_open(HfHub.PageUrl(state.Repo.Id)));
+                    cursor = 2;   // then Install… again
+                    continue;
+                }
+
+                if (picked == EmbeddedLlmText.CopyFileNameRow)
                 {
                     var (ok, line) = CopyQuantLine(state, stop);
                     if (ok)
@@ -1214,6 +1250,7 @@ internal sealed partial class HfMenu
             state.Shape = shape;
             state.HeaderContext = context;
             state.ContextGated = failure == HfFailure.Gated;
+            state.KeySet = _hub.KeySet;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -1236,7 +1273,7 @@ internal sealed partial class HfMenu
             {
                 state.CardFailure = card.Failure switch
                 {
-                    HfFailure.Gated => HfText.GatedCard,
+                    HfFailure.Gated => HfText.GatedCard(_hub.KeySet),
                     HfFailure.NotFound => HfText.NoCard,
                     _ => _hub.Sentence(card, state.Repo.Id),
                 };
@@ -1437,7 +1474,7 @@ internal sealed partial class HfMenu
 
         if (repo.Gated)
         {
-            here.Add(HfText.GatedPart(state.ContextGated));
+            here.Add(HfText.GatedPart(state.ContextGated, state.KeySet));
         }
 
         return (string.Join(" · ", what), string.Join(" · ", here));

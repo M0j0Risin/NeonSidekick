@@ -60,12 +60,13 @@ public static class MarkOfTheWeb
 
     /// <summary>
     /// Whether the file <paramref name="path"/> names in <paramref name="files"/> came from the internet (2026-11-16, the web-tools review's #58:
-    /// moved here from <c>ReadPdfTool.Marked</c>): false when it doesn't resolve.
+    /// moved here from <c>ReadPdfTool.Marked</c>): false when it doesn't resolve. Always in the downloads folder (<see cref="WorkingDirectoryOptions.Untrusted"/>,
+    /// 2026-12-31), whose volume may keep no mark.
     /// </summary>
     public static bool IsFromInternet(WorkingDirectory files, string path)
     {
         ArgumentNullException.ThrowIfNull(files);
-        return files.Resolve(path, forWrite: false, out string full) == FileOutcome.Ok && IsFromInternet(full);
+        return files.Options.Untrusted || (files.Resolve(path, forWrite: false, out string full) == FileOutcome.Ok && IsFromInternet(full));
     }
 
     /// <summary>The most of a mark <see cref="IsFromInternet"/> reads (2026-11-16, the web-tools review's #50): a zone or a quarantine value is a few lines.</summary>

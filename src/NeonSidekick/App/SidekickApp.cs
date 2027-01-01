@@ -100,7 +100,7 @@ public sealed partial class SidekickApp
     private readonly Func<string, ISpeechRecognizer> _recognizerFactory;
     private readonly Func<string, VadOptions, IVoiceActivityDetector> _vadFactory;
     private readonly HttpClient _modelHttpClient;
-    private readonly Func<EmbeddedLlm.IEmbeddedLlm>? _embeddedLlm;
+    private readonly Func<Func<string?>, EmbeddedLlm.IEmbeddedLlm>? _embeddedLlm;
     private readonly Func<Claude.IClaudeServerHost> _claudeServerFactory;
 
     // The Claude Code server's process for this run (2026-09-30): made at the run's start, disposed at its end; the chat
@@ -157,6 +157,9 @@ public sealed partial class SidekickApp
 
     /// <summary>The Browser window for bot checks and <c>/browser</c> (2026-10-13): <see cref="Viewer.BrowserWindow.Window"/> on Windows, null elsewhere and in headless.</summary>
     private readonly Viewer.IBrowserWindow? _browserWindow;
+
+    /// <summary>Where every browser session's downloads go (2026-12-31): the one the Browser window was given, or the screen makes its own. Headless saves none.</summary>
+    private readonly Web.BrowserDownloads? _browserDownloads;
 
     /// <summary>The Web UI's server over the screen's session (2026-10-14): <see cref="WebUi.WebUiHost"/> in the app; null in tests and headless, no Web UI.</summary>
     private readonly Func<WebUi.IWebUiBackend, WebUi.IWebUiHost>? _webUiHost;
@@ -254,7 +257,7 @@ public sealed partial class SidekickApp
     /// <param name="setTitle">What the interactive screen sets the terminal window's title with (the loaded profile's name, <see cref="ChatScreen.WindowTitle"/>); <c>Program.cs</c> passes <see cref="ConsoleTitle.TrySet"/>, tests a recorder; null = never. Headless and the checks never set one.</param>
     /// <param name="mcpTransport">What an MCP server's config becomes on the wire (<see cref="McpSession.DefaultTransport"/> in the app; tests a pipe into an in-process server); null = the app's.</param>
     /// <param name="frames">Where the screen's frames are held and let go as one write (2026-09-29, the rows' flicker at a turn's end): <c>Program.cs</c> passes the <see cref="UI.FrameWriter"/> it made stdout; null (tests) holds nothing.</param>
-    /// <param name="embeddedLlm">Makes the embedded model's service for one run (2026-09-29): <c>Program.cs</c> passes <see cref="EmbeddedLlm.EmbeddedLlmService.Create"/> on Windows x64, tests a fake; null offers no embedded model.</param>
+    /// <param name="embeddedLlm">Makes the embedded model's service for one run (2026-09-29): <c>Program.cs</c> passes <see cref="EmbeddedLlm.EmbeddedLlmService.Create"/> on Windows x64, tests a fake; null offers no embedded model. Its argument reads the Hugging Face access token in force, for a gated model's download (2026-12-31).</param>
     /// <param name="claudeServer">Makes the Claude Code server's process host for one run (2026-09-30), and one more for each linked profile's client, an advisor's or a bot's (2026-10-13, <see cref="ClaudeHostFor"/>): null makes the app's own (<see cref="Claude.ClaudeServerHost"/>, which starts nothing until a turn asks), tests a fake.</param>
     /// <param name="headlessError">Headless's stderr (2026-11-21, feature idea #43): <c>Program.cs</c> passes a UTF-8 writer over it, tests a <see cref="StringWriter"/>; under <c>--quiet</c> and <c>--prompt</c> everything but the replies goes there. Null = <see cref="Console.Error"/>.</param>
     /// <param name="headlessInputRedirected">Whether stdin is a pipe or a file (2026-11-21, feature idea #42): a one-shot prompt then reads it whole as context.</param>
@@ -295,7 +298,7 @@ public sealed partial class SidekickApp
         Func<Uri, CancellationToken, Task<HomeAssistant.IHaWire>>? haWire = null,
         Action<string>? followViewer = null,
         Printing.IPrintSpooler? printSpooler = null,
-        Func<EmbeddedLlm.IEmbeddedLlm>? embeddedLlm = null,
+        Func<Func<string?>, EmbeddedLlm.IEmbeddedLlm>? embeddedLlm = null,
         Func<Perf.IPerfSource>? perfSource = null,
         UI.IFrameHold? frames = null,
         Func<Claude.IClaudeServerHost>? claudeServer = null,
@@ -323,6 +326,7 @@ public sealed partial class SidekickApp
         Func<bool>? closeDockerLogWindow = null,
         Viewer.IVideoPlayer? videoPlayer = null,
         Viewer.IBrowserWindow? browserWindow = null,
+        Web.BrowserDownloads? browserDownloads = null,
         Func<WebUi.IWebUiBackend, WebUi.IWebUiHost>? webUiHost = null,
         EventLog.IEventLogSystem? eventLogSystem = null,
         EventLog.IUnifiedLog? unifiedLog = null,
@@ -376,6 +380,7 @@ public sealed partial class SidekickApp
         _openDockerLogWindow = openDockerLogWindow;
         _closeDockerLogWindow = closeDockerLogWindow;
         _browserWindow = browserWindow;
+        _browserDownloads = browserDownloads;
         _webUiHost = webUiHost;
         // Tailscale Serve's rules for the Web UI's port (2026-10-31): the detector in the app on Windows, a fake in tests, none elsewhere.
         _tailscaleServe = tailscaleServe;
@@ -1176,7 +1181,7 @@ public sealed partial class SidekickApp
         LogStartup();
         _headlessAllowances = new HeadlessAllowances(_options.AllowList);
         EncryptStoredSecrets();
-        await using var embedded = _embeddedLlm?.Invoke();
+        await using var embedded = _embeddedLlm?.Invoke(() => HuggingFace.HfHub.Key(EffectiveSettings));
         await using var claudeServer = _claudeServerFactory();
         _claudeServer = claudeServer;
         using var dockerServers = BuildDockerServers();
@@ -1217,7 +1222,10 @@ public sealed partial class SidekickApp
         // printing door and the converters since 2026-11-28 (#29/#74), which read a picture there by its full path too.
         var images = BuildImagesDirectory();
         files.ImagesFolder = () => images.Root;
-        var print = new Printing.PrintService(_printSpooler, files, () => EffectiveSettings, _time, images: images);
+        // The profile's downloads folder, for reading (2026-12-31): headless saves nothing there, but what the app's browser sessions saved is read as there.
+        var downloads = new WorkingDirectory(() => _settings.ProfileDownloadsDirectory, _time, WorkingDirectoryOptions.Downloads);
+        files.DownloadsFolder = () => downloads.Root;
+        var print = new Printing.PrintService(_printSpooler, files, () => EffectiveSettings, _time, images: images, downloads: downloads);
         var pdf = new Pdf.PdfConverter(_web.Browser, _web.Fetcher, print, files, () => EffectiveSettings, _time, images: images);
         var docx = new Office.DocxConverter(files, _time, images);
         if (privateRun is not null)
@@ -1236,11 +1244,11 @@ public sealed partial class SidekickApp
         // A private run's Private deletes (2026-12-03): fixed at the scope's Enter; no one to ask, so ask uses the bin (the user's pick).
         var headlessDeletes = Llm.Tools.PrivateDeleteHooks.NeverAsking(() => privateRun?.Conversation.Deletes);
         var fileTools = ChatScreen.FileTools(files, () => WorkingDirectory.IsDefault(EffectiveSettings.WorkingDirectory), PersonaFile.OpenInEditor, () => EffectiveSettings, unc, pdf, images, reading: pdfReading, editing: pdfEditing, time: _time, docx: docx, isPrivate: () => privateRun is not null,
-            favorites: new Favorites.FavoriteFileHooks(() => HeadlessFavorites().Snapshot(), HeadlessFavorites), privateDeletes: headlessDeletes);   // favorites kept from delete and move (review #38)
+            favorites: new Favorites.FavoriteFileHooks(() => HeadlessFavorites().Snapshot(), HeadlessFavorites), privateDeletes: headlessDeletes, downloads: downloads);   // favorites kept from delete and move (review #38)
         // The picture tools (2026-10-10): their own group, Image tools the switch.
         var rendering = new Render.PictureRendering(_web.Browser, () => EffectiveSettings.WebBrowserPath);
         var imageTools = ChatScreen.ImageTools(files, () => EffectiveSettings, images, () => _settings.ProfileSplashDirectory, rendering, _time, HeadlessFavorites,
-            new ChatScreen.FavoriteToolHooks(_headlessAllowances.Confirm(AllowKind.Favorites), IsPrivate: () => privateRun is not null, NotAskedTail: AllowText.NotAskedTail(AllowKind.Favorites)));   // review #52: a private run's tool marks say so   // the render tools headless too (2026-11-16, #9); the favorites (2026-11-29)
+            new ChatScreen.FavoriteToolHooks(_headlessAllowances.Confirm(AllowKind.Favorites), IsPrivate: () => privateRun is not null, NotAskedTail: AllowText.NotAskedTail(AllowKind.Favorites)), downloads: downloads);   // review #52: a private run's tool marks say so   // the render tools headless too (2026-11-16, #9); the favorites (2026-11-29)
         // The skills need no console either (2026-09-16); the two settings decide per turn. The skill records (2026-09-30) are the home's.
         using var skillStore = new SkillRecordStore(_settings.StorageDirectory);
         _headlessSkillRecords = new SkillRecords(skillStore, () => SkillRoots.For(_settings, _externalSkills), _time);
@@ -4598,7 +4606,7 @@ public sealed partial class SidekickApp
     /// </summary>
     private async Task<int> RunInteractiveAsync(CancellationToken cancellationToken)
     {
-        await using var embedded = _embeddedLlm?.Invoke();
+        await using var embedded = _embeddedLlm?.Invoke(() => HuggingFace.HfHub.Key(EffectiveSettings));
         await using var claudeServer = _claudeServerFactory();
         _claudeServer = claudeServer;
         using var dockerServers = BuildDockerServers();
@@ -4613,7 +4621,7 @@ public sealed partial class SidekickApp
         // on the row and hands it back to the terminal otherwise, so the terminal's own selection
         // and right-click copy work whenever there is nothing to click into.
         var mouse = _input as IMouseInput;
-        var screen = new ChatScreen(_console, _settings, () => EffectiveSettings, OverriddenBy, session, speech, new KeySource(_input ?? _console.Input, time: _time), voice, PersonaFile.OpenInEditor, RenderScreen, _time, _geometry, _clipboard, mouse is null ? null : mouse.Capture, _copyToClipboard, clipboardImage: _clipboardImage, web: _web, setTitle: _setTitle, externalSkills: _externalSkills, holdWheel: mouse is null ? null : mouse.HoldWheel, splash: SplashImages.Source, editDraft: PersonaFile.EditAndWaitAsync, mcp: mcp, environment: _environment.System, logFile: _options.LogPath is { } logPath ? Path.GetFullPath(logPath) : null, comfyClient: _comfyClient, openImage: PersonaFile.OpenImage, claude: _claude, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, haClient: _haClient, haWire: _haWire, printSpooler: _printSpooler, perfSource: _perfSource, frames: _frames, dockerClient: _dockerClient, camera: _camera, liveView: _liveView, showShot: _showShot, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? PersonaFile.OpenTerminal : null, openCode: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? PersonaFile.OpenCode : null, screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, moveViewer: _moveViewer, closeThumbs: _closeThumbs, closeWindows: _closeWindows, waitLiveClosed: _waitLiveClosed, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, recycleBin: _recycleBin, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: _joinedDomain, tonePlayback: _playbackFactory, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, checkpoints: _checkpoints, tailscaleServe: _tailscaleServe, tailscaleSetup: _tailscaleSetup, updater: _updater?.Invoke(), midiSystem: _midiSystem, shellContainer: _shellContainer, locateClaude: LocateClaude);
+        var screen = new ChatScreen(_console, _settings, () => EffectiveSettings, OverriddenBy, session, speech, new KeySource(_input ?? _console.Input, time: _time), voice, PersonaFile.OpenInEditor, RenderScreen, _time, _geometry, _clipboard, mouse is null ? null : mouse.Capture, _copyToClipboard, clipboardImage: _clipboardImage, web: _web, setTitle: _setTitle, externalSkills: _externalSkills, holdWheel: mouse is null ? null : mouse.HoldWheel, splash: SplashImages.Source, editDraft: PersonaFile.EditAndWaitAsync, mcp: mcp, environment: _environment.System, logFile: _options.LogPath is { } logPath ? Path.GetFullPath(logPath) : null, comfyClient: _comfyClient, openImage: PersonaFile.OpenImage, claude: _claude, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, haClient: _haClient, haWire: _haWire, printSpooler: _printSpooler, perfSource: _perfSource, frames: _frames, dockerClient: _dockerClient, camera: _camera, liveView: _liveView, showShot: _showShot, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? PersonaFile.OpenTerminal : null, openCode: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? PersonaFile.OpenCode : null, screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, moveViewer: _moveViewer, closeThumbs: _closeThumbs, closeWindows: _closeWindows, waitLiveClosed: _waitLiveClosed, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, browserDownloads: _browserDownloads, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, recycleBin: _recycleBin, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: _joinedDomain, tonePlayback: _playbackFactory, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, checkpoints: _checkpoints, tailscaleServe: _tailscaleServe, tailscaleSetup: _tailscaleSetup, updater: _updater?.Invoke(), midiSystem: _midiSystem, shellContainer: _shellContainer, locateClaude: LocateClaude);
         if (mouse is not null)
         {
             mouse.ModeChanged = screen.FlushConsole;

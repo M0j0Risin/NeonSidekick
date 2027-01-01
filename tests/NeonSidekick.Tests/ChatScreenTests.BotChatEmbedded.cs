@@ -78,7 +78,26 @@ public partial class ChatScreenTests
         Assert.Empty(embedded.ExtraStarts);
         Assert.Contains(BotChat.SharedEmbeddedWarning("bob", "Gemma 4 E4B QAT", "Gemma 4 E2B"), output);
         Assert.DoesNotContain("bob sits this one out", output);
-        Assert.Contains(BotChat.LinkNotice("bob", EmbeddedEndpoint.BaseUrl, "gemma-4-e2b", "none"), output);
+        // The heading names the running one for both (2026-12-31), the warning under it.
+        AssertInOrder(output, "ada   gemma-4-e2b", "bob   gemma-4-e2b", BotChat.HowToLine, BotChat.SharedEmbeddedWarning("bob", "Gemma 4 E4B QAT", "Gemma 4 E2B"));
+    }
+
+    /// <summary><c>single</c> (the user's question, 2026-12-31): every line names this chat's own model, whatever the bots' profiles name, and none of theirs starts.</summary>
+    [Fact]
+    public async Task BotChat_Single_WithEmbeddedBots_TheHeadingNamesThisChatsModelForAll()
+    {
+        var embedded = EmbeddedBotsFixture("multi-server");
+        _settings.Update(d => d.BotChatLlmMode = "single");
+        PushLine("/botchat");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        string shown = ModelNames.Shown(_endpoints[0].ModelId, null);
+        AssertInOrder(output, "neon   " + shown, "ada   " + shown, "bob   " + shown, BotChat.HowToLine);
+        Assert.DoesNotContain("gemma-4", output);
+        Assert.Empty(embedded.Starts);
+        Assert.Empty(embedded.ExtraStarts);
     }
 
     [EmbeddedHereFact]
@@ -119,6 +138,7 @@ public partial class ChatScreenTests
         Assert.Equal(["gemma-4-e2b", "gemma-4-e4b-qat"], embedded.ExtraStarts);   // nothing ran: both on extras, in cast order
         Assert.Empty(embedded.Starts);
         Assert.DoesNotContain("wanted", output);
+        AssertInOrder(output, "ada   gemma-4-e2b", "bob   gemma-4-e4b-qat", BotChat.HowToLine);   // each its own on the heading's lines (2026-12-31)
         Assert.Contains(BotChat.ExtrasStoppedNotice(["Gemma 4 E2B", "Gemma 4 E4B QAT"]), output);
         Assert.Empty(embedded.Extras);
     }

@@ -3219,10 +3219,10 @@ public partial class SettingsMenuTests : IDisposable
         Push(Keys.Up, Keys.Enter);              // opened on LM Studio (Self-hosted, 2026-12-06): up to E2B, Embedded's one row left (the uncensored one hidden)
         Assert.Same(servers[2], await menu.PickServerAsync(servers, null, SettingsMenu.StartupServerTitle, CancellationToken.None));
         // Uncensored last (later on 2026-09-30); the glyphs since 2026-10-03; 32GB gone since 2026-10-05; 📏 and ⛓️‍💥, no drafter, since 2026-12-06.
-        Assert.Contains(" 📏 size: 8GB · ⇅ sort (name) · ⛓️‍💥 uncensored ", Output);
+        Assert.Contains(" 📏 size: 8GB · ⇅ sort (name) · ⛓️ aligned ", Output);
         Assert.Contains("Esc = the first server found", Output);   // the first listed until 2026-12-06
 
-        Push(Keys.Alt('x'), Keys.Enter);       // uncensored (X since later on 2026-09-30): no embedded row passes, LM Studio is still there to pick
+        Push(Keys.Alt('s'), Keys.Alt('x'), Keys.Alt('x'), Keys.Enter);   // 8GB and uncensored (the third step since 2026-12-31): no embedded row passes, LM Studio is still there to pick
         Assert.Same(servers[0], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
         Assert.False(pane.OverlayOpen);          // the pick closes the pane
         pane.Dispose();
@@ -3242,7 +3242,17 @@ public partial class SettingsMenuTests : IDisposable
         Push(Keys.Up, Keys.Enter);              // the uncensored row hidden: up from LM Studio (2026-12-06) is the normal E2B
         Assert.Same(servers[2], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
 
-        Push(Keys.Alt('x'), Keys.Up, Keys.Enter);     // X: the uncensored E2B alone among the embedded rows, above LM Studio
+        Push(Keys.Alt('x'), Keys.Alt('x'), Keys.Up, Keys.Enter);     // X: both, then the uncensored E2B alone among the embedded rows, above LM Studio
+        Assert.Same(servers[1], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
+        Assert.Contains("⇅ sort (name) · 🌗 all", Output);
+        Assert.Contains("⇅ sort (name) · ⛓️‍💥 uncensored", Output);
+
+        // The first filter comes from the row in use (2026-12-31): none in use with both kinds listed is aligned, though the cursor can only be on an embedded row.
+        LlmServer[] embeddedOnly = [servers[1], servers[2]];
+        Push(Keys.Enter);
+        Assert.Same(servers[2], await menu.PickServerAsync(embeddedOnly, null, SettingsMenu.ServerTitle, CancellationToken.None));
+
+        Push(Keys.Alt('x'), Keys.Alt('x'), Keys.Up, Keys.Enter);
         Assert.Same(servers[1], await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
 
         Push(Keys.Enter);                       // opened on the uncensored model in use: lit, the cursor on its row

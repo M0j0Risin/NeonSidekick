@@ -51,6 +51,9 @@ public static class BrowserWindow
     /// </summary>
     public static Func<string>? ProfileDirectory { get; set; }
 
+    /// <summary>Where the window's downloads go (2026-12-31): the profile's downloads folder. Null cancels them.</summary>
+    public static Web.BrowserDownloads? Downloads { get; set; }
+
     /// <summary>The setting <c>Web › Browser privacy</c> as it is now (<c>Program</c>), read when it acts; <c>clear-history</c> until it is set.</summary>
     public static Func<BrowserPrivacyKind>? Privacy { get; set; }
 
@@ -461,6 +464,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
         _forClear = forClear;
         _profile = linksDirectory;
         _privacy = BrowserWindow.PrivacyNow();
+        _downloads = new WindowDownloads(Post);
         _links = linksDirectory is null ? null : new BrowserLinks(linksDirectory);
     }
 
@@ -762,6 +766,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
                 TitleChanged = OnTitleChanged,
                 SourceChanged = OnSourceChanged,
                 DownloadStarting = OnDownloadStarting,
+                DownloadFolder = OnDownloadFolder,
                 HistoryChanged = ReadHistory,
                 NavigationBegan = OnNavigationBegan,
                 DriveGate = OnDriveNavigation,
@@ -809,6 +814,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
         {
             _alive = false;
             _menu?.Close();
+            _downloads.Dispose();
             _host?.Close();
             FreeGlow();
             if (!_started && _hwnd != IntPtr.Zero)
@@ -990,6 +996,7 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
                 TerminalHandoff.ReturnFocus(hwnd);
                 RememberPlace();
                 KeepHistoryAtClose();
+                _downloads.Dispose();
                 _host?.Close();
                 FreeGlow();
                 DestroyWindow(hwnd);
@@ -1327,17 +1334,34 @@ internal sealed unsafe partial class BrowserWindowThread : IBrowserCheckPage
         }
     }
 
-    // A file instead of a page: a check's is cancelled, the clearance's cookies being what the download wants; a /browser one goes ahead.
-    private bool OnDownloadStarting(string? source)
+    // A file instead of a page: a check's is cancelled, the clearance's cookies being what the download wants; a /browser one goes ahead, into the
+    // profile's folder (2026-12-31), and is known there while it runs. With no such folder it is canceled, never left to the user's own Downloads.
+    private void OnDownloadStarting(WebViewDownload download)
     {
-        if (_job is not { } job)
+        if (_job is { } job)
         {
-            return DriveDownload();   // a driven page's is cancelled (2026-12-09); a /browser one goes ahead
+            download.Refuse();
+            BrowserCheckWatch.EndAsFile(this, job);
         }
-
-        BrowserCheckWatch.EndAsFile(this, job);
-        return true;
+        else if (BrowserWindow.Downloads is not { } folder || !_folderSet)
+        {
+            DiagnosticLog.Warn("Browser", BrowserText.DownloadNoFolder);
+            download.Refuse();
+        }
+        else if (!DriveDownload(download))
+        {
+            download.Follow(_downloads.Own(download, folder, download.Path), folder);
+        }
     }
+
+    private readonly WindowDownloads _downloads;
+
+    // Whether the browser was told where its downloads go.
+    private bool _folderSet;
+
+    // Before the first page: the profile's folder made and handed to the browser, so nothing lands in the user's own Downloads.
+    private void OnDownloadFolder(Func<string, bool> set) =>
+        _folderSet = BrowserWindow.Downloads?.TryMakeFolder(out _) is { } folder && set(folder);
 
     // The window failed to start its browser: whatever waits learns why, and the window, which could only ever be blank, closes.
     private void OnFailed(WebViewStep step, int hr)

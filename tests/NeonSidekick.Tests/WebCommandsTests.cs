@@ -220,6 +220,9 @@ public sealed class WebCommandsTests
     [InlineData("/splash purge", WebCommandKind.Refused)]
     [InlineData("/pasted view", WebCommandKind.Refused)]
     [InlineData("/pasted purge", WebCommandKind.Refused)]
+    [InlineData("/downloads purge", WebCommandKind.Refused)]   // 2026-12-31
+    [InlineData("/browser downloads", WebCommandKind.Refused)]
+    [InlineData("/browser clear downloads", WebCommandKind.Refused)]
     [InlineData("/render view", WebCommandKind.Refused)]   // 2026-11-27: as /pasted's, a window or a question on the PC
     [InlineData("/render purge", WebCommandKind.Refused)]
     [InlineData("/ha stills purge", WebCommandKind.Refused)]   // 2026-10-27: the PC's yes before a delete

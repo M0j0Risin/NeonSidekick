@@ -367,6 +367,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     private string _hintStrip = "";
     private int _trailerColumn = -1;
     private int _markColumn = -1;
+    private int _unloadedColumn = -1;   // 💤 at the mark's end (2026-12-31), −1 without one
     private int _hintKvColumn = -1;   // the KV cache item's first column on the hint row (2026-12-05; its cells leading the name from 2026-12-04), −1 without one
     private int _hintKvCells;
     // Where the strip starts and where the model's name and its mark end (2026-10-12, Hint bar's order): 0 and open ends while the
@@ -563,6 +564,12 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         /// the Status bar's, until then). With <i>Hints bar</i> off the hints are on the Status bar's row, and so is the click. Last, for the same reason.
         /// </summary>
         HintsBar,
+
+        /// <summary>
+        /// 💤 after the reasoning icon while the embedded model is unloaded (2026-12-31, the user's report: it was <see cref="Mark"/>'s, so a
+        /// double-click opened <c>/reasoning</c>): <c>/settings</c> on <i>Embedded idle unload</i>. The blank before it is the icon's. Last, for the same reason.
+        /// </summary>
+        Unloaded,
     }
 
     /// <summary>Where on the hint row a click landed: the zone, the strip glyph under it (<c>""</c> elsewhere) and the zone's first column (−1 for the row).</summary>
@@ -691,6 +698,9 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
         /// <summary>The home bar's blanks: no chip, page arrow or status glyph (2026-12-18, as <see cref="Perf"/>; <see cref="Row"/> from 2026-10-12 until then).</summary>
         Home,
+
+        /// <summary>💤 after the reasoning icon while the embedded model is unloaded (2026-12-31), as <see cref="HintZone.Unloaded"/>.</summary>
+        Unloaded,
     }
 
     /// <summary>Where on the toolbar a click landed: the zone, the strip glyph under it (<c>""</c> elsewhere) and the zone's first column (−1 for the row).</summary>
@@ -1001,7 +1011,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
             if (_busyLabel is null && y == top + HintRowBelowCursor)
             {
-                return new OffPaneHit(HintHitAt(_hintStrip, _hintStripColumn, _trailerColumn, _trailerEnd, _markColumn, _markEnd, _hintPathColumn, _hintPathCells, -1, 0, -1, 0, -1, 0, x, _hintKvColumn, _hintKvCells), null);
+                return new OffPaneHit(HintHitAt(_hintStrip, _hintStripColumn, _trailerColumn, _trailerEnd, _markColumn, _markEnd, _hintPathColumn, _hintPathCells, -1, 0, -1, 0, -1, 0, x, _hintKvColumn, _hintKvCells, _unloadedColumn), null);
             }
 
             return null;
@@ -1031,6 +1041,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             ToolbarZone.Kv => ToolbarKvKey,
             ToolbarZone.Perf => PerfBarKey,
             ToolbarZone.Home => HomeBarKey,
+            ToolbarZone.Unloaded => ToolbarUnloadedKey,
             _ => -5 - tool.Column,
         },
         { LowerRule: { } item } => InputLine.LowerRulePairKey(item),   // by kind, not column: a spinner or a percent moves the item between two clicks
@@ -1059,6 +1070,19 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
 
     /// <summary>The home bar's blanks in the off-pane and pairing keys (2026-12-18). Pinned.</summary>
     public const int HomeBarKey = -500_010;
+
+    /// <summary>The hint row's 💤 in the pairing keys (2026-12-31), for <see cref="HintKvKey"/>'s reason. Pinned.</summary>
+    public const int HintUnloadedKey = -500_011;
+
+    /// <summary>The toolbar's 💤 in the off-pane and pairing keys (2026-12-31): one click on it and one on the reasoning icon are two firsts. Pinned.</summary>
+    public const int ToolbarUnloadedKey = -500_012;
+
+    /// <summary>The unloaded model's mark (2026-11-16, #44), last in the model's mark on both bars. Here since 2026-12-31, for its own click zone.</summary>
+    public const string UnloadedGlyph = "💤";
+
+    /// <summary>The column of <see cref="UnloadedGlyph"/> at the end of a mark whose cells end before <paramref name="end"/>; −1 for a mark without it. Pure.</summary>
+    private static int UnloadedColumnOf(string mark, int end) =>
+        mark.EndsWith(UnloadedGlyph, StringComparison.Ordinal) ? end - TextCells.Width(UnloadedGlyph) : -1;
 
     /// <summary>The clock the tick and the busy row run on; the overlays share it (a menu's double-click).</summary>
     public TimeProvider Time => _time;
@@ -6302,7 +6326,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
                 return false;
             }
 
-            hit = HintHitAt(_hintStrip, _hintStripColumn, _trailerColumn, _trailerEnd, _markColumn, _markEnd, _hintPathColumn, _hintPathCells, -1, 0, _usageColumn, _usageCells, _labelColumn, _labelCells, x, _hintKvColumn, _hintKvCells);
+            hit = HintHitAt(_hintStrip, _hintStripColumn, _trailerColumn, _trailerEnd, _markColumn, _markEnd, _hintPathColumn, _hintPathCells, -1, 0, _usageColumn, _usageCells, _labelColumn, _labelCells, x, _hintKvColumn, _hintKvCells, _unloadedColumn);
             if (hit.Zone == HintZone.Row && _tallyColumn >= 0 && x >= _tallyColumn && x < _tallyColumn + _tallyCells)
             {
                 hit = new HintHit(HintZone.Usage, "", _tallyColumn);   // the busy row's tally apart from the spinner (2026-10-13)
@@ -6367,11 +6391,17 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
     /// directory's <paramref name="pathCells"/> from <paramref name="pathColumn"/> (−1 for none; later on 2026-10-12): <see cref="HintZone.Path"/>;
     /// and the KV cache item's <paramref name="kvCells"/> from <paramref name="kvColumn"/> (−1 for none, 2026-12-05; its precision's cells
     /// leading the name from 2026-12-04 until then): <see cref="HintZone.Kv"/>. The path's shell mark, a zone of its own from
-    /// 2026-12-03, went on 2026-12-04 (the user's call: the toolbar's own items say it). Pinned.
+    /// 2026-12-03, went on 2026-12-04 (the user's call: the toolbar's own items say it). <paramref name="unloadedColumn"/> (−1 for none,
+    /// 2026-12-31) is 💤 at the mark's end: <see cref="HintZone.Unloaded"/>, ahead of the mark, which keeps the cells before it. Pinned.
     /// </summary>
-    public static HintHit HintHitAt(string strip, int stripColumn, int trailerColumn, int trailerEnd, int markColumn, int markEnd, int pathColumn, int pathCells, int queuedColumn, int queuedCells, int usageColumn, int usageCells, int labelColumn, int labelCells, int x, int kvColumn = -1, int kvCells = 0)
+    public static HintHit HintHitAt(string strip, int stripColumn, int trailerColumn, int trailerEnd, int markColumn, int markEnd, int pathColumn, int pathCells, int queuedColumn, int queuedCells, int usageColumn, int usageCells, int labelColumn, int labelCells, int x, int kvColumn = -1, int kvCells = 0, int unloadedColumn = -1)
     {
         ArgumentNullException.ThrowIfNull(strip);
+        if (unloadedColumn >= 0 && x >= unloadedColumn && x < markEnd)
+        {
+            return new HintHit(HintZone.Unloaded, "", unloadedColumn);
+        }
+
         if (markColumn >= 0 && x >= markColumn && x < markEnd)
         {
             return new HintHit(HintZone.Mark, "", markColumn);
@@ -6525,6 +6555,12 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             switch (run.Kind)
             {
                 case ToolbarItemKind.Model:
+                    int unloaded = run.Text.EndsWith(run.Mark, StringComparison.Ordinal) ? UnloadedColumnOf(run.Mark, run.Column + run.Cells) : -1;
+                    if (unloaded >= 0 && x >= unloaded)
+                    {
+                        return new ToolbarHit(ToolbarZone.Unloaded, "", unloaded);   // 💤 apart from the icon (2026-12-31)
+                    }
+
                     int mark = run.Mark.Length > 0 && run.Text.EndsWith(run.Mark, StringComparison.Ordinal) ? run.Column + run.Cells - TextCells.Width(run.Mark) : -1;
                     return mark >= 0 && x >= mark ? new ToolbarHit(ToolbarZone.Mark, "", mark) : new ToolbarHit(ToolbarZone.Model, "", run.Column);
                 case ToolbarItemKind.Path:
@@ -9059,6 +9095,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             _hintStripColumn = 0;
             _trailerColumn = -1;
             _markColumn = -1;
+            _unloadedColumn = -1;
             _hintKvColumn = -1;
             _hintKvCells = 0;
             _trailerEnd = int.MaxValue;
@@ -9168,6 +9205,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         {
             _trailerColumn = -1;
             _markColumn = -1;
+            _unloadedColumn = -1;
             _hintKvColumn = -1;
             _hintKvCells = 0;
         }
@@ -9615,6 +9653,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
         _trailerColumn = -1;
         _trailerEnd = int.MaxValue;
         _markColumn = -1;
+        _unloadedColumn = -1;
         _hintKvColumn = -1;
         _hintKvCells = 0;
         _markEnd = int.MaxValue;
@@ -9626,6 +9665,7 @@ public sealed partial class ScreenPane : IAnsiConsole, IDisposable
             if (model.Mark.Length > 0 && model.Text.EndsWith(model.Mark, StringComparison.Ordinal))
             {
                 _markColumn = model.Column + model.Cells - TextCells.Width(model.Mark);
+                _unloadedColumn = UnloadedColumnOf(model.Mark, model.Column + model.Cells);
                 _markEnd = _trailerEnd;
             }
         }

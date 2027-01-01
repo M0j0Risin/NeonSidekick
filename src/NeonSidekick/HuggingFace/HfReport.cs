@@ -234,7 +234,7 @@ public static class HfReport
     /// is why the header read failed (2026-12-07, review #33): gated says so beside the gated mark; a refused key is its own line after the head,
     /// so the model can say why the context is missing.
     /// </summary>
-    public static string RepoAnswer(HfRepo repo, HfFit fit, HfKvShape? shape, long? headerContext, HfFailure? contextFailure)
+    public static string RepoAnswer(HfRepo repo, HfFit fit, HfKvShape? shape, long? headerContext, HfFailure? contextFailure, bool keySet = false)
     {
         ArgumentNullException.ThrowIfNull(repo);
         ArgumentNullException.ThrowIfNull(fit);
@@ -271,7 +271,7 @@ public static class HfReport
         head.Add(HfText.LikesPart(repo.Likes));
         if (repo.Gated)
         {
-            head.Add(HfText.GatedPart(contextFailure == HfFailure.Gated));
+            head.Add(HfText.GatedPart(contextFailure == HfFailure.Gated, keySet));
         }
 
         var catalog = fit.Local.CatalogFor(repo);

@@ -1,3 +1,4 @@
+using NeonSidekick.Web;
 using System.Globalization;
 using NeonSidekick.Audits;
 using NeonSidekick.Diagnostics;
@@ -455,6 +456,16 @@ internal sealed partial class ChatScreen
         return !planning ? strip : strip.Length == 0 ? PlanText.Glyph : PlanText.Glyph + GlyphSeparator + strip;
     }
 
+    /// <summary>A turn that changes nothing: plan mode, a code audit's pass, a <c>/code init</c> pass.</summary>
+    private bool ReadingOnly => _plan.Active || _audit.InPass || _projectInit.InPass;
+
+    /// <summary>What a page the model reads or drives may download (2026-12-31), judged at each call.</summary>
+    private PageSaves PageSavesNow()
+    {
+        var effective = _effective();
+        return PageSaves.For(_browserDownloads, effective.FileTools, ReadingOnly, effective);
+    }
+
     /// <summary>
     /// The <c>/tools</c> list as the next turn applies it: widened by every tool plan mode drops while planning (<see cref="PlanTools.Widen"/>), so <c>/usage</c> shows what is sent;
     /// since 2026-10-18 also by the tools that wait on the user while a gap pass may not (<see cref="GapAsksBarred"/>). Since 2026-12-15 (review #3 of the series
@@ -463,7 +474,7 @@ internal sealed partial class ChatScreen
     private IReadOnlySet<string> TurnDisabled(AppSettingsData effective)
     {
         var disabled = ToolsText.DisabledSet(effective.ToolsDisabled);
-        var turn = _plan.Active || _audit.InPass || _projectInit.InPass
+        var turn = ReadingOnly
             ? PlanTools.Widen(disabled, _clockTools, _timerTools, _fileTools, _imageTools, _videoTools, _webTools, _gitTools, _shellTools, _vaultTools, _sqlTools, _oracleTools, _uncTools, _mysqlTools, _sqliteTools, _duckDbTools, _postgresTools, _dockerTools, _eventLogTools, _comfyTools, _haTools, _youTubeTools, _huggingFaceTools, _shoppingTools, _memoryTools, _skillTools, CommandTools(), _sessionTools, _askTools, _mcp.TurnTools())
             : disabled;
         // A code audit's pass (2026-10-18) keeps its own tools alone, as the turn's OnlyTools does.

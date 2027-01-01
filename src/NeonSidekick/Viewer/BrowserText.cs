@@ -180,6 +180,21 @@ public static class BrowserText
     public const string DownloadFailedWord = "failed";
     public const string DownloadCancelledWord = "canceled";
 
+    /// <summary>A download canceled because the profile's folder for them couldn't be used (2026-12-31): never the user's own Downloads instead. Pinned.</summary>
+    public const string DownloadNoFolder = "A download was canceled: the profile's downloads folder could not be used.";
+
+    /// <summary>WebView2's reason for a download that stopped (<c>COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON</c>) in words; null for the rest, said as cut off.</summary>
+    public static string? DownloadReason(int reason) => reason switch
+    {
+        2 => "access to the folder was denied",
+        3 => "the disk is full",
+        6 => "the browser found it harmful",
+        8 or 9 => "a policy or security check blocked it",
+        >= 12 and <= 15 => "the network failed",
+        >= 17 and <= 25 => "the server refused it",
+        _ => null,
+    };
+
     /// <summary>The find bar's placeholder and its answer for no match. Pinned.</summary>
     public const string FindPlaceholder = "Find on page";
     public const string FindNone = "No matches";

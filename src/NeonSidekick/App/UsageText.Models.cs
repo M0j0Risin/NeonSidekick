@@ -106,8 +106,7 @@ public static partial class UsageText
         var rows = new List<(string, bool, bool)>();
         void Wrapped(string text, int indent = 0) =>
             rows.AddRange(TextCells.WrapWords(text, Math.Max(1, width - indent)).Select(line => (new string(' ', indent) + line, true, false)));
-        var models = stats.Where(s => !SessionText.IsSideTurnModel(s.Model))
-            .OrderByDescending(s => s.Turns).ThenByDescending(s => s.LastUsed).ThenBy(s => s.Model, StringComparer.Ordinal).ToList();
+        var models = ModelsShown(stats);
         if (models.Count == 0)
         {
             Wrapped(stats.Count == 0 ? ModelsEmpty : ModelsNoModelTurns);
@@ -181,6 +180,10 @@ public static partial class UsageText
 
         return rows;
     }
+
+    /// <summary>The models the table shows, in its order (2026-12-31, shared with the export): the turns a command answered left out, most turns first, then last use.</summary>
+    internal static List<ModelStat> ModelsShown(IReadOnlyList<ModelStat> stats) =>
+        [.. stats.Where(s => !SessionText.IsSideTurnModel(s.Model)).OrderByDescending(s => s.Turns).ThenByDescending(s => s.LastUsed).ThenBy(s => s.Model, StringComparer.Ordinal)];
 
     /// <summary>A model's seven figures in <see cref="ModelsHeadings"/>' order.</summary>
     internal static IEnumerable<string> Figures(ModelStat stat) =>

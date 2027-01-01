@@ -311,6 +311,10 @@ public sealed class BrowserLinksTests : IDisposable
     [InlineData("links extra", BrowserVerb.Unknown)]
     [InlineData("clear", BrowserVerb.Unknown)]
     [InlineData("clear cookies", BrowserVerb.Unknown)]
+    [InlineData("clear Downloads", BrowserVerb.ClearDownloads)]   // 2026-12-31
+    [InlineData("clear downloads now", BrowserVerb.Unknown)]
+    [InlineData("downloads", BrowserVerb.Downloads)]
+    [InlineData("downloads purge", BrowserVerb.Unknown)]
     [InlineData("not a url", BrowserVerb.Unknown)]
     public void Parse_TheForms(string args, BrowserVerb verb)
     {
@@ -332,17 +336,19 @@ public sealed class BrowserLinksTests : IDisposable
         Assert.StartsWith("'notaurl' is not an http or https address. Usage: /browser save", BrowserCommand.Parse("save notaurl").Error);
         Assert.StartsWith("'not a url' is not an http or https address. Usage: /browser [url]", BrowserCommand.Parse("not a url").Error);
 
-        Assert.Equal([true, true, true, true, false, false, false, false, false],
+        Assert.Equal([true, true, false, true, false, false, false, false, false],
             new[] { "links", "links --clear", "clear all", "save", "save a.example", "unsave 1", "1", "clear history", "example.com" }.Select(BrowserCommand.IsPane));
+        // 2026-12-31: what deletes files waits for the reply.
+        Assert.Equal([true, true, false, false], new[] { "clear all", "clear downloads", "clear history", "downloads" }.Select(BrowserCommand.Waits));
     }
 
     [Fact]
     public void Complete_TheVerbs_ThenListsSwitch_AndClearsWords()
     {
-        Assert.Equal(["save", "links", "unsave", "clear"], BrowserCommand.Complete("").Select(c => c.Text));
+        Assert.Equal(["save", "links", "unsave", "downloads", "clear"], BrowserCommand.Complete("").Select(c => c.Text));
         Assert.Equal(["links --clear"], BrowserCommand.Complete("links ").Select(c => c.Text));
         Assert.Empty(BrowserCommand.Complete("list "));   // the old verb is never offered (2026-12-05)
-        Assert.Equal(["clear history", "clear all"], BrowserCommand.Complete("clear ").Select(c => c.Text));
+        Assert.Equal(["clear history", "clear downloads", "clear all"], BrowserCommand.Complete("clear ").Select(c => c.Text));
         Assert.Empty(BrowserCommand.Complete("save example.com "));
     }
 
@@ -364,7 +370,7 @@ public sealed class BrowserLinksTests : IDisposable
         }
 
         Assert.Equal("the pages the Browser window visited", BrowserCommand.Complete("clear ")[0].Note);
-        Assert.StartsWith("the history, all cookies and all site data", BrowserCommand.Complete("clear ")[1].Note, StringComparison.Ordinal);
+        Assert.StartsWith("the history, all cookies, all site data and the downloads", BrowserCommand.Complete("clear ")[2].Note, StringComparison.Ordinal);
     }
 
     /// <summary>The saved links by number (2026-10-27, the completion survey): after the verbs and after <c>unsave </c>, noted by the name, else the address; the page's list only <c>unsave</c>.</summary>
@@ -374,10 +380,10 @@ public sealed class BrowserLinksTests : IDisposable
         var now = DateTimeOffset.UnixEpoch;
         IReadOnlyList<BrowserLink> Links() => [new("https://a.example/", "Alpha", now), new("https://b.example/", null, now)];
 
-        Assert.Equal(["save", "links", "unsave", "clear", "1", "2"], BrowserCommand.Complete("", Links, unsaveOnly: false).Select(c => c.Text));
+        Assert.Equal(["save", "links", "unsave", "downloads", "clear", "1", "2"], BrowserCommand.Complete("", Links, unsaveOnly: false).Select(c => c.Text));
         Assert.Equal([new UI.CompletionItem("unsave 1", "Alpha"), new UI.CompletionItem("unsave 2", "https://b.example/")], BrowserCommand.Complete("unsave ", Links, unsaveOnly: false));
         Assert.Empty(BrowserCommand.Complete("1", Links, unsaveOnly: false));   // typed in full
-        Assert.Equal(["save", "links", "unsave", "clear"], BrowserCommand.Complete("", Links, unsaveOnly: true).Select(c => c.Text));   // the page: a number would open a window on the PC
+        Assert.Equal(["save", "links", "unsave", "downloads", "clear"], BrowserCommand.Complete("", Links, unsaveOnly: true).Select(c => c.Text));   // the page: a number would open a window on the PC
         Assert.Equal(["unsave 1", "unsave 2"], BrowserCommand.Complete("unsave ", Links, unsaveOnly: true).Select(c => c.Text));
     }
 
@@ -409,6 +415,8 @@ public sealed class BrowserLinksTests : IDisposable
         Assert.Equal(["Removed 1 link."], BrowserCommand.Headless(links, "links --clear"));   // headless: at once
         Assert.Equal(["Error: " + Web.BotCheckText.BrowserNeedsScreen], BrowserCommand.Headless(links, "example.com"));
         Assert.Equal(["Error: " + Web.BotCheckText.BrowserNeedsScreen], BrowserCommand.Headless(links, "save"));
+        Assert.Equal(["Error: " + Web.BotCheckText.BrowserNeedsScreen], BrowserCommand.Headless(links, "downloads"));
+        Assert.Equal(["Error: " + Web.BotCheckText.BrowserNeedsScreen], BrowserCommand.Headless(links, "clear downloads"));
         Assert.Equal(["Error: " + Web.BotCheckText.ClearUsage], BrowserCommand.Headless(links, "clear"));
     }
     // ── Import (2026-10-25, /profile push|pull links) ───────────────────────

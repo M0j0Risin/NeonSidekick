@@ -94,7 +94,7 @@ internal sealed partial class ChatScreen
     /// <c>/screen thumbs</c> since 2026-10-09), made when it is not there yet. Any thread. True when the browser opened (2026-10-20, the code
     /// review: <c>/splash thumbs</c>' note on the built-in pictures followed a refusal too).
     /// </summary>
-    private bool OpenThumbsOn(string? folderSetting)
+    private bool OpenThumbsOn(string? folderSetting, WorkingDirectory? owner = null)
     {
         if (_openThumbs is null)
         {
@@ -102,8 +102,7 @@ internal sealed partial class ChatScreen
             return false;
         }
 
-        string folder = ComfyStudio.OutputFolder(folderSetting);
-        var outcome = _images.Resolve(folder, forWrite: true, out string full);
+        var outcome = ResolvePictureFolder(owner ?? _images, folderSetting, out string folder, out string full);
         if (outcome != FileOutcome.Ok)
         {
             _flow.Error(FileText.Error(outcome, folder, "watch"));

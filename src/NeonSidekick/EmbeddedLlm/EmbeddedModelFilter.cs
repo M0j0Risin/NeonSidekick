@@ -1,3 +1,4 @@
+using NeonSidekick.HuggingFace;
 using NeonSidekick.UI;
 
 namespace NeonSidekick.EmbeddedLlm;
@@ -31,27 +32,44 @@ namespace NeonSidekick.EmbeddedLlm;
 /// <c>show: all|installed|uninstalled</c> on I (<see cref="NextInstalled"/>), each lit while it thins the list; sort moved to O.</para>
 /// <para><see cref="Fits"/> (2026-11-16, plan lucid-roaming-lantern #43): the size button's first stop after any, offered where a fit mark
 /// can be given (<see cref="EmbeddedFit.WhyNone"/> is null), keeps the ✅ and ⚠️ rows. Never saved, as the rest.</para>
+/// <para>Uncensored steps through three since 2026-12-31 (the user's ask: <c>/hf</c>'s button, on both panes): 🌗 all (<see cref="AllBuilds"/>),
+/// ⛓️‍💥 uncensored, ⛓️ aligned, its title the half in force; with neither <see cref="AllBuilds"/> nor <see cref="Uncensored"/> it is aligned, so
+/// <see cref="None"/> keeps what it always kept.</para>
 /// Pure: the tests drive it.
 /// </summary>
 public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Installed = null, bool SortSize = false, bool Drafter = false, bool Fits = false)
 {
-    /// <summary>No button lit: every normal model, the uncensored builds left out (later on 2026-09-30).</summary>
+    /// <summary>Both halves (2026-12-31): the uncensored test is skipped. Off by default, so <see cref="Uncensored"/> alone says which half.</summary>
+    public bool AllBuilds { get; init; }
+
+    /// <summary>Every normal model, the uncensored builds left out (later on 2026-09-30): ⛓️ aligned.</summary>
     public static readonly EmbeddedModelFilter None = new(null, false);
 
     /// <summary>
-    /// A visit's first filter (later on 2026-09-30, the user's pick): <see cref="None"/>, with uncensored lit when
-    /// <paramref name="inUse"/> — the model the pane opens on — is an uncensored build, so its row is shown.
+    /// A visit's first filter (later on 2026-09-30, the user's pick): <see cref="None"/>, with uncensored on when
+    /// <paramref name="inUse"/> — the model in use, never the row under the cursor (2026-12-31) — is an uncensored build, so its row is shown;
+    /// all when only uncensored builds are listed, so the list isn't empty (2026-12-31).
     /// </summary>
-    public static EmbeddedModelFilter For(EmbeddedModel? inUse) => inUse is { Uncensored: true } ? None with { Uncensored = true } : None;
+    public static EmbeddedModelFilter For(EmbeddedModel? inUse, bool uncensoredListed, bool alignedListed) =>
+        (inUse is { Uncensored: true } ? None with { Uncensored = true } : None).Judged(uncensoredListed, alignedListed);
+
+    /// <summary>
+    /// This filter over a list that changed under it (2026-12-31: a model removed or installed in the catalog): with no uncensored build listed the
+    /// button is gone, so both halves' marks go with it; aligned with only uncensored builds listed becomes all. Pure.
+    /// </summary>
+    public EmbeddedModelFilter Judged(bool uncensoredListed, bool alignedListed) =>
+        !uncensoredListed ? this with { Uncensored = false, AllBuilds = false }
+        : !alignedListed && !Uncensored ? this with { AllBuilds = true }
+        : this;
 
     /// <summary>
     /// The catalog's first filter (2026-12-02, the user's ask: Settings › Local › Catalog opens on <c>size: fits</c>): <see cref="For"/>
     /// with <see cref="Fits"/> lit where a mark can be given (<paramref name="fit"/> not null), unless <paramref name="inUse"/> isn't marked ✅ or
     /// ⚠️, whose row then wouldn't show (the user's call: <c>any</c> then). <c>/server</c>'s list and the startup picker keep <see cref="For"/>. Pure.
     /// </summary>
-    public static EmbeddedModelFilter ForCatalog(EmbeddedModel? inUse, Func<EmbeddedModel, FitMark?>? fit)
+    public static EmbeddedModelFilter ForCatalog(EmbeddedModel? inUse, Func<EmbeddedModel, FitMark?>? fit, bool uncensoredListed, bool alignedListed)
     {
-        var first = For(inUse);
+        var first = For(inUse, uncensoredListed, alignedListed);
         if (fit is null)
         {
             return first;
@@ -119,8 +137,11 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
         return (at < 0 || at + 1 >= Sizes.Length ? null : Sizes[at + 1], false);
     }
 
-    /// <summary>The catalog's uncensored button's title (<c>/server</c>'s is <see cref="ServerUncensoredButton"/> since 2026-12-06). Pinned.</summary>
-    public const string UncensoredButton = "◌ uncensored";
+    /// <summary>
+    /// The uncensored button's title on both panes (2026-12-31, the user's ask; <c>◌ uncensored</c> in the catalog and <c>⛓️‍💥 uncensored</c> on
+    /// <c>/server</c>, on or off, until then): the step in force, one of <c>/hf</c>'s <see cref="HfText.UncensoredSteps"/>. Pure.
+    /// </summary>
+    public string UncensoredTitle => AllBuilds ? HfText.AllTitle : Uncensored ? HfText.UncensoredTitle : HfText.AlignedTitle;
 
     /// <summary>The uncensored button's key: X (U until later on 2026-09-30).</summary>
     public const char UncensoredKey = 'x';
@@ -143,8 +164,11 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
     /// <summary>The sort button's key: O (S until later on 2026-10-13, when the size button took it).</summary>
     public const char SortSizeKey = 'o';
 
-    /// <summary>The catalog's drafter button's title (later on 2026-09-30; <c>/server</c> has none since 2026-12-06). Pinned.</summary>
-    public const string DrafterButton = "⇉ drafter";
+    /// <summary>
+    /// The catalog's drafter button's title (later on 2026-09-30; <c>/server</c> has none since 2026-12-06): the rows' own ⚡ since 2026-12-31 (the
+    /// user's ask; ⇉ until then), as <c>/hf</c>'s button. Pinned.
+    /// </summary>
+    public const string DrafterButton = EmbeddedLlmText.DrafterGlyph + " drafter";
 
     /// <summary>
     /// The size button's glyph (2026-12-06, the user's ask: the app's glyphs on its buttons): 📏, one code point, two cells; on the catalog's
@@ -153,16 +177,15 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
     public const string SizeGlyph = "📏";
 
     /// <summary>
-    /// The catalog's show button's glyph (2026-12-10, the user's pick): <c>/hf</c>'s installed check (<see cref="HuggingFace.HfText.InstalledGlyph"/>),
-    /// so <c>✓ installed</c> and <c>✓ show</c> share it; one cell. Pinned.
+    /// The catalog's show button's glyph, its step's own since 2026-12-31 (the user's pick; ✓ on all three from 2026-12-10), as <c>/hf</c> uses
+    /// them: 📦 the whole catalog, ✓ installed, ⬇ to install. Pinned.
     /// </summary>
-    public const string ShowGlyph = "✓";
-
-    /// <summary>
-    /// <c>/server</c>'s uncensored button (2026-12-06, the user's ask): the rows' own ⛓️‍💥 (<see cref="EmbeddedLlmText.UncensoredGlyph"/>), so the
-    /// button and the mark can't drift. The catalog keeps <see cref="UncensoredButton"/>. Pinned.
-    /// </summary>
-    public static string ServerUncensoredButton => EmbeddedLlmText.UncensoredGlyph + " uncensored";
+    public static string ShowGlyph(bool? installed) => installed switch
+    {
+        true => HfText.InstalledGlyph,
+        false => HfText.InstallGlyph,
+        _ => HfText.CatalogGlyph,
+    };
 
     /// <summary>The drafter button's key.</summary>
     public const char DrafterKey = 'd';
@@ -218,20 +241,26 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
     /// The catalog's Alt keys, with the show and drafter buttons (later on 2026-09-29 as <c>i / u = inst / uninst</c>; <c>i = show</c> since later on
     /// 2026-10-13), the settings row's first since 2026-12-09 (Item #15). Pinned.
     /// </summary>
-    public const string CatalogKeys = "Alt + " + SettingsAltWords + " · s size · i show · o sort · d drafter · x uncensored";
+    public const string CatalogKeys = CatalogKeysNoUncensored + " · x uncensored";
+
+    /// <summary><see cref="CatalogKeys"/> while the catalog holds no uncensored build, so the button is hidden (2026-12-31), as <c>/server</c>'s. Pinned.</summary>
+    public const string CatalogKeysNoUncensored = "Alt + " + SettingsAltWords + " · s size · i show · o sort · d drafter";
 
     /// <summary>A size button's title: <c>8GB</c>. Pinned.</summary>
     public static string SizeButton(int gb) => gb.ToString(System.Globalization.CultureInfo.InvariantCulture) + "GB";
 
-    /// <summary>Whether any filter button is lit (sort size thins nothing, so it is not one; dark uncensored thins, but is no button lit).</summary>
+    /// <summary>
+    /// Whether the user's own filters thin the list (sort size thins nothing, so it is not one). ⛓️ aligned is left out though its button is lit:
+    /// it is where most visits start, and a row of no known catalog model shows only while this is false.
+    /// </summary>
     public bool Active => MaxGb is not null || Fits || Uncensored || Installed is not null || Drafter;
 
     /// <summary>
     /// The buttons, the lit ones <see cref="MenuButton.On"/>. The catalog's (<paramref name="withInstalled"/>): the size on S, the show button on
     /// I, each lit while it thins the list (later on 2026-10-13), sort on O, drafter on D (sort first since 2026-12-06, the user's ask) and
     /// uncensored on X last (later on 2026-09-30). <c>/server</c>'s (2026-12-06, the user's asks): <c>📏 size</c>, sort and
-    /// <c>⛓️‍💥 uncensored</c>, no drafter, and the uncensored button only while <paramref name="uncensored"/> (an uncensored build is listed);
-    /// the catalog's ignores it. <see cref="Press"/> reads the same layout.
+    /// uncensored, no drafter. On both the uncensored button only while <paramref name="uncensored"/> (an uncensored build is listed; the
+    /// catalog's too since 2026-12-31), its title the step in force, lit on uncensored and aligned as <c>/hf</c>'s is. <see cref="Press"/> reads the same layout.
     /// </summary>
     public IReadOnlyList<MenuButton> Buttons(bool withInstalled = false, bool uncensored = true)
     {
@@ -244,21 +273,29 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
             };
             if (uncensored)
             {
-                server.Add(new MenuButton(ServerUncensoredButton, UncensoredKey, Uncensored));
+                server.Add(new MenuButton(UncensoredTitle, UncensoredKey, !AllBuilds));
             }
 
             return server;
         }
 
-        return
+        List<MenuButton> catalog =
         [
             new(SizeGlyph + " " + SizeTitle(MaxGb, Fits), SizeKey, MaxGb is not null || Fits),   // 📏 as /server's since 2026-12-10
-            new MenuButton(ShowGlyph + " " + ShowButton(Installed), ShowKey, Installed is not null),
+            new MenuButton(ShowTitle(Installed), ShowKey, Installed is not null),
             new MenuButton(SortSize ? SortSizeButton : SortNameButton, SortSizeKey),   // the order shown, never lit
             new MenuButton(DrafterButton, DrafterKey, Drafter),
-            new MenuButton(UncensoredButton, UncensoredKey, Uncensored),
         ];
+        if (uncensored)
+        {
+            catalog.Add(new MenuButton(UncensoredTitle, UncensoredKey, !AllBuilds));
+        }
+
+        return catalog;
     }
+
+    /// <summary>The show button's whole title: <c>📦 show: all</c>.</summary>
+    private static string ShowTitle(bool? installed) => ShowGlyph(installed) + " " + ShowButton(installed);
 
     /// <summary>
     /// <see cref="Buttons"/>' layout with each button at its widest title (2026-12-10, Items #7 and #10, the user's pick: whether the settings and
@@ -269,24 +306,25 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
         static string Widest(IEnumerable<string> titles) => titles.MaxBy(UI.TextCells.Width)!;
         string size = SizeGlyph + " " + Widest([SizeTitle(null), SizeTitle(null, fits: true), .. Sizes.Select(gb => SizeTitle(gb))]);
         string sort = Widest([SortSizeButton, SortNameButton]);
+        MenuButton[] last = uncensored ? [new MenuButton(Widest(HfText.UncensoredSteps), UncensoredKey)] : [];
         if (!withInstalled)
         {
-            return [new(size, SizeKey), new(sort, SortSizeKey), .. uncensored ? [new MenuButton(ServerUncensoredButton, UncensoredKey)] : Array.Empty<MenuButton>()];
+            return [new(size, SizeKey), new(sort, SortSizeKey), .. last];
         }
 
         return
         [
             new(size, SizeKey),
-            new(ShowGlyph + " " + Widest([ShowButton(null), ShowButton(true), ShowButton(false)]), ShowKey),
+            new(Widest([ShowTitle(null), ShowTitle(true), ShowTitle(false)]), ShowKey),
             new(sort, SortSizeKey),
             new(DrafterButton, DrafterKey),
-            new(UncensoredButton, UncensoredKey),
+            .. last,
         ];
     }
 
     /// <summary>
     /// The filter after the button at <paramref name="index"/> of <see cref="Buttons"/> is pressed: the size steps to the next
-    /// (<see cref="NextSize"/>), the show button likewise (<see cref="NextInstalled"/>); sort size, drafter and uncensored flip. Each
+    /// (<see cref="NextSize"/>), the show button likewise (<see cref="NextInstalled"/>); sort size and drafter flip, uncensored steps all, uncensored, aligned (2026-12-31). Each
     /// leaves the others be; any other index changes nothing. <paramref name="canFit"/> (2026-11-16, #43) has no default, so each
     /// picker says whether its size button may stop at fits.
     /// </summary>
@@ -313,14 +351,17 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
             return this with { SortSize = !SortSize };
         }
 
-        return index == UncensoredIndex(withInstalled) ? this with { Uncensored = !Uncensored } : this;
+        return index != UncensoredIndex(withInstalled) ? this
+            : AllBuilds ? this with { AllBuilds = false, Uncensored = true }
+            : Uncensored ? this with { Uncensored = false }
+            : this with { AllBuilds = true };
     }
 
     /// <summary>
     /// Whether <paramref name="model"/> passes. The size is compared as a row shows it — gigabytes of 10⁹ to one decimal, as
     /// <c>ModelStore.SizeLabel</c> writes them — so a row that reads "8 GB" passes 8GB. <paramref name="installed"/> is the
     /// model's state on disk (a paused download is not installed); <c>/server</c>'s rows are all installed. Uncensored picks a
-    /// half (later on 2026-09-30): lit, the uncensored builds alone; dark, the others alone. Under <see cref="Fits"/> (2026-11-16, #43)
+    /// half (later on 2026-09-30): on, the uncensored builds alone; off, the others alone; under <see cref="AllBuilds"/> both (2026-12-31). Under <see cref="Fits"/> (2026-11-16, #43)
     /// only a ✅ or ⚠️ mark from <paramref name="fit"/> passes.
     /// </summary>
     public bool Matches(EmbeddedModel model, bool installed = true, Func<EmbeddedModel, FitMark?>? fit = null)
@@ -331,7 +372,7 @@ public sealed record EmbeddedModelFilter(int? MaxGb, bool Uncensored, bool? Inst
             return false;
         }
 
-        if (Uncensored != model.Uncensored)
+        if (!AllBuilds && Uncensored != model.Uncensored)
         {
             return false;
         }

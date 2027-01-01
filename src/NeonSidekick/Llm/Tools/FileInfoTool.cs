@@ -30,7 +30,7 @@ public sealed class FileInfoTool : FileTool
 
     public override string Name => ToolName;
 
-    public override string Description => DescriptionFor(Images?.Root);
+    public override string Description => WithDownloads(DescriptionFor(Images?.Root), named: true);
 
     /// <summary>The description, with <see cref="FileText.ImagesFolderInfoSentence"/> after it while <paramref name="imagesRoot"/> is given. Pinned.</summary>
     public static string DescriptionFor(string? imagesRoot) => imagesRoot is null ? DescriptionText : DescriptionText + " " + FileText.ImagesFolderInfoSentence(imagesRoot);

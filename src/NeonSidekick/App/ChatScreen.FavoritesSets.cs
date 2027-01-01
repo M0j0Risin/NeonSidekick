@@ -198,6 +198,11 @@ internal sealed partial class ChatScreen
                     return new CopyResult(copied, already, renamed, unread, FileText.Error(written.Outcome, tried, "write", written.Detail), noName);
                 }
 
+                if (MarkOfTheWeb.Read(item.FullPath) is { } mark && files.ResolveAsWritten(written.Relative, out string made) == FileOutcome.Ok)
+                {
+                    MarkOfTheWeb.Carry(mark, [made]);   // 2026-12-31: a downloaded favorite's copy is still the internet's
+                }
+
                 copied++;
                 renamed += n > 1 ? 1 : 0;
                 goto next;
@@ -932,8 +937,8 @@ internal sealed partial class ChatScreen
     // ── Find missing ──
 
     /// <summary>
-    /// The pane's Find missing (the relink improvement, gap review #6 Y2, #8 W2): each missing favorite looked for by name in the working folder
-    /// and the images folder (<see cref="WorkingDirectory.Find(string, string, CancellationToken, int, int)"/>), the same size and fingerprint
+    /// The pane's Find missing (the relink improvement, gap review #6 Y2, #8 W2): each missing favorite looked for by name in the working folder,
+    /// the images folder and the downloads folder (<see cref="WorkingDirectory.Find(string, string, CancellationToken, int, int)"/>), the same size and fingerprint
     /// relinked; under the watch. The notice counts found and still missing.
     /// </summary>
     private async Task<string> FindMissingFavoritesAsync(CancellationToken cancellationToken)
@@ -950,6 +955,8 @@ internal sealed partial class ChatScreen
         {
             roots.Add(images);
         }
+
+        roots.Add(_downloads);   // 2026-12-31: a downloaded picture can be a favorite too
 
         var result = await FavoritesWorkAsync(FavoritesText.Searching, token => Task.Run(() =>
         {

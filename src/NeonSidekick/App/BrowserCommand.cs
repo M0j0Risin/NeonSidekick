@@ -28,8 +28,17 @@ public enum BrowserVerb
     /// <summary>The saved link <see cref="BrowserCommandLine.Text"/> names (a number or an address) taken off.</summary>
     Unsave,
 
-    /// <summary>The window's data cleared (<see cref="BrowserCommandLine.Clear"/>).</summary>
+    /// <summary>The window's data cleared (<see cref="BrowserCommandLine.Clear"/>); <see cref="BrowserClear.All"/> takes the downloads folder's files too (2026-12-31).</summary>
     Clear,
+
+    /// <summary><c>downloads</c> (2026-12-31): the profile's downloads folder in the system's file browser.</summary>
+    Downloads,
+
+    /// <summary>
+    /// <c>clear downloads</c> (2026-12-31, the user's ask): everything in that folder, after a yes. A verb of its own: the window has nothing to do
+    /// with it, and its clear reads every <see cref="BrowserClear"/> but all as the history.
+    /// </summary>
+    ClearDownloads,
 }
 
 /// <summary>A parsed <c>/browser</c> line: the verb and what it takes, or the error to show.</summary>
@@ -37,7 +46,7 @@ public sealed record BrowserCommandLine(BrowserVerb Verb, Uri? Url = null, strin
 
 /// <summary>
 /// <c>/browser</c>'s words (later on 2026-10-13, the user's ask: switches for the saved links modelled on <c>/youtube</c>'s), pure:
-/// <c>/browser [url]</c> and <c>/browser clear history|all</c> as before, and <c>save [url [name]]</c>, <c>list [--clear]</c>,
+/// <c>/browser [url]</c> and <c>/browser clear history|downloads|all</c>, <c>/browser downloads</c>, and <c>save [url [name]]</c>, <c>list [--clear]</c>,
 /// <c>unsave &lt;n|url&gt;</c> and <c>/browser &lt;n&gt;</c> for the saved links. A verb word can never be an address: a bare word is
 /// one only with a dot in it (<see cref="WebFetcher.ParseUrl"/>), so <c>/browser save news</c> is <c>save</c>'s error, not a page.
 /// </summary>
@@ -69,7 +78,8 @@ public static class BrowserCommand
         (SaveWord, WindowHere() ? "save the page the Browser window shows, or /browser save <url> [name]" : "save a link: /browser save <url> [name]"),
         (LinksWord, WindowHere() ? "your links: Enter opens one in the Browser window; /browser links --clear empties it" : "your links: Enter opens one in your browser; /browser links --clear empties it"),
         (UnsaveWord, "take a link off the list: /browser unsave <n|url>"),
-        (BotCheckText.ClearWord, "clear the pages it visited, or those plus all cookies and all site data: /browser clear history|all"),
+        (BotCheckText.DownloadsWord, "open the folder browser downloads are saved in"),
+        (BotCheckText.ClearWord, "clear the pages it visited, the downloaded files, or everything: /browser clear history|downloads|all"),
     ];
 
     public static BrowserCommandLine Parse(string? args)
@@ -88,6 +98,11 @@ public static class BrowserCommand
             case BotCheckText.ClearWord:
             {
                 var words = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (words.Length == 1 && string.Equals(words[0], BotCheckText.DownloadsWord, StringComparison.OrdinalIgnoreCase))
+                {
+                    return new BrowserCommandLine(BrowserVerb.ClearDownloads);
+                }
+
                 BrowserClear? clear = words.Length != 1 ? null
                     : string.Equals(words[0], BotCheckText.ClearHistoryWord, StringComparison.OrdinalIgnoreCase) ? BrowserClear.History
                     : string.Equals(words[0], BotCheckText.ClearAllWord, StringComparison.OrdinalIgnoreCase) ? BrowserClear.All
@@ -110,6 +125,8 @@ public static class BrowserCommand
                     : Error($"'{address}' is not an http or https address. " + BrowserLinkText.Usage);
             }
 
+            case BotCheckText.DownloadsWord:
+                return rest.Length == 0 ? new BrowserCommandLine(BrowserVerb.Downloads) : Error(BotCheckText.DownloadsUsage);
             case LinksWord when rest.Length == 0:
                 return new BrowserCommandLine(BrowserVerb.List);
             case LinksWord when rest.Equals(ClearSwitch, StringComparison.OrdinalIgnoreCase):
@@ -135,15 +152,20 @@ public static class BrowserCommand
 
     /// <summary>
     /// Whether the line waits on the watcher under a reply rather than running on the turn task (later on 2026-10-13): the pane
-    /// (<c>links</c>), the questions (<c>links --clear</c>, <c>clear all</c>) and a bare <c>save</c>, which waits for the window's answer.
+    /// (<c>links</c>), <c>links --clear</c>'s question and a bare <c>save</c>, which waits for the window's answer.
     /// </summary>
     public static bool IsPane(string? args) => Parse(args) switch
     {
         { Verb: BrowserVerb.List or BrowserVerb.ClearList } => true,
-        { Verb: BrowserVerb.Clear, Clear: BrowserClear.All } => true,
         { Verb: BrowserVerb.Save, Url: null } => true,
         _ => false,
     };
+
+    /// <summary>
+    /// Whether the line waits for the reply to end (2026-12-31): <c>clear downloads</c> and <c>clear all</c>, which had its question over the reply until it
+    /// took the downloads too, delete files the turn may be reading or still saving.
+    /// </summary>
+    public static bool Waits(string? args) => Parse(args) is { Verb: BrowserVerb.ClearDownloads } or { Verb: BrowserVerb.Clear, Clear: BrowserClear.All };
 
     /// <summary>
     /// <see cref="Complete(string)"/> with the saved links by number (2026-10-27, the completion survey): <c>&lt;n&gt;</c> after the verbs while
@@ -171,7 +193,7 @@ public static class BrowserCommand
         static string LinkNote(BrowserLink link) => string.IsNullOrWhiteSpace(link.Name) ? link.Url : link.Name;
     }
 
-    /// <summary>The input line's argument list after <c>/browser </c>: the verbs while the first word is typed; then <c>--clear</c> after <c>links</c>, <c>history</c> and <c>all</c> after <c>clear</c>.</summary>
+    /// <summary>The input line's argument list after <c>/browser </c>: the verbs while the first word is typed; then <c>--clear</c> after <c>links</c>, <c>history</c>, <c>downloads</c> and <c>all</c> after <c>clear</c>.</summary>
     public static IReadOnlyList<UI.CompletionItem> Complete(string argText)
     {
         ArgumentNullException.ThrowIfNull(argText);
@@ -185,7 +207,8 @@ public static class BrowserCommand
             return UI.MentionCompleter.Matches(
             [
                 new(BotCheckText.ClearWord + " " + BotCheckText.ClearHistoryWord, "the pages the Browser window visited"),
-                new(BotCheckText.ClearWord + " " + BotCheckText.ClearAllWord, "the history, all cookies and all site data, after a yes; your links stay"),
+                new(BotCheckText.ClearWord + " " + BotCheckText.DownloadsWord, "every file in the downloads folder, after a yes; favorites stay"),
+                new(BotCheckText.ClearWord + " " + BotCheckText.ClearAllWord, "the history, all cookies, all site data and the downloads, after a yes; your links stay"),
             ], argText);
         }
 

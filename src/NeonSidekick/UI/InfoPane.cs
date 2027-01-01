@@ -68,7 +68,10 @@ public sealed record InfoTab(string Title, Func<IRenderable> Content)
     /// What the tab adds to the plain hint before <c>Esc = close</c> (2026-11-28, the Memory tab's <c>/memory to manage</c>); null for none, the
     /// hint as every other tab's (<see cref="InfoPane.PlainHint"/>).
     /// </summary>
-    public string? HintPart { get; init; }
+    public string? HintPart { get => field ?? HintNow?.Invoke(); init; }
+
+    /// <summary><see cref="HintPart"/> read at each draw (2026-12-31, the Database tab's, whose buttons go by figures read when the tab is first shown).</summary>
+    public Func<string?>? HintNow { get; init; }
 
     /// <summary>
     /// The content line the tab's <see cref="InfoButton.InContent"/> buttons sit on, read after each build (2026-12-09, Item #10); null for none. A left

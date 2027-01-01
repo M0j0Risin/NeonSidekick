@@ -385,7 +385,7 @@ public sealed class BrowserControl
         Acted();
         if (!text)
         {
-            return await ListAnswerAsync(BrowserControlText.Read(UntrustedText.Fenced(state!.Url)), all, offset, cancellationToken).ConfigureAwait(false);
+            return await ListAnswerAsync(BrowserControlText.Read(UntrustedText.Fenced(state!.Url)), all, offset, cancellationToken, reading: true).ConfigureAwait(false);
         }
 
         var html = BrowserElements.ParseHtml(await _hooks.Driver.EvaluateAsync(BrowserScripts.Html(), cancellationToken).ConfigureAwait(false));
@@ -408,7 +408,9 @@ public sealed class BrowserControl
 
         var converted = HtmlToMarkdown.Convert(html.Html, page);
         var result = new FetchResult(FetchOutcome.Ok, html.Url, html.Url, 200, "text/html", converted, html.Html, WebText.WindowEngine, "", Truncated: false);
-        return UntrustedText.WithNote(BrowserControlText.Read(UntrustedText.Fenced(html.Url)) + "\n" + WebFetchTool.Format(result, offset));
+        var sb = new StringBuilder(BrowserControlText.Read(UntrustedText.Fenced(html.Url))).Append('\n').Append(WebFetchTool.Format(result, offset));
+        await AppendEventsAsync(sb, reading: true, cancellationToken).ConfigureAwait(false);
+        return UntrustedText.WithNote(sb.ToString());
     }
 
     /// <summary><c>browser_screenshot</c>: a picture of what the window shows, saved as a screenshot is; its size, since x and y are its pixels.</summary>
@@ -1435,22 +1437,63 @@ public sealed class BrowserControl
         };
     }
 
-    private async Task<string> ListAnswerAsync(string first, bool all, int offset, CancellationToken cancellationToken)
+    private async Task<string> ListAnswerAsync(string first, bool all, int offset, CancellationToken cancellationToken, bool reading = false)
     {
         var sb = new StringBuilder(first).Append('\n').Append(await ListTextAsync(all, offset, cancellationToken).ConfigureAwait(false));
-        // The refused loads and cancelled downloads, taken once here (review #40: the settle's looks emptied them before an answer could show them).
+        await AppendEventsAsync(sb, reading, cancellationToken).ConfigureAwait(false);
+        return UntrustedText.WithNote(sb.ToString());
+    }
+
+    /// <summary>How long an answer waits for a download the page started (2026-12-31): most are over by then, and a longer one is reported by a later answer.</summary>
+    internal static readonly TimeSpan DownloadWait = TimeSpan.FromSeconds(5);
+
+    private static readonly TimeSpan s_downloadLook = TimeSpan.FromMilliseconds(250);
+
+    // The model knows of a download still coming: its next acts don't wait for it, only its reads.
+    private bool _downloadTold;
+
+    private readonly List<WebSource> _saved = [];
+
+    /// <summary>The files the last answers named as saved, for the 📥 beside the reply; taken once, by the tool that answers.</summary>
+    public WebSource? TakeSaved()
+    {
+        lock (_gate)
+        {
+            var saved = WebSource.With(null, [.. _saved]);
+            _saved.Clear();
+            return saved;
+        }
+    }
+
+    // The refused loads and the page's downloads, taken once here (review #40: the settle's looks emptied them before an answer could show them).
+    private async Task AppendEventsAsync(StringBuilder sb, bool reading, CancellationToken cancellationToken)
+    {
+        var state = await _hooks.Driver.StateAsync(cancellationToken).ConfigureAwait(false);
+        long began = _hooks.Time.GetTimestamp();
+        while (state is { Downloading: true } && (reading || !_downloadTold) && _hooks.Time.GetElapsedTime(began) < DownloadWait)
+        {
+            await Task.Delay(s_downloadLook, _hooks.Time, cancellationToken).ConfigureAwait(false);
+            state = await _hooks.Driver.StateAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        _downloadTold = state is { Downloading: true };
         var events = await _hooks.Driver.TakeEventsAsync(cancellationToken).ConfigureAwait(false);
         foreach (string refused in events.Refused)
         {
             sb.Append('\n').Append(BrowserControlText.Refused(UntrustedText.Fenced(refused), "Web › Browser network mode"));
         }
 
-        if (events.DownloadsCancelled > 0)
+        if (events.Downloads.Count > 0)
         {
-            sb.Append('\n').Append(BrowserControlText.DownloadsCancelled(events.DownloadsCancelled));
+            sb.Append('\n').Append(WebText.PageDownloads(events.Downloads));
+            if (state is { Closed: false } && Uri.TryCreate(state.Url, UriKind.Absolute, out var page))
+            {
+                lock (_gate)
+                {
+                    _saved.AddRange(WebSource.Saved(events.Downloads, WebFetcher.PageKey(page.AbsoluteUri)));
+                }
+            }
         }
-
-        return UntrustedText.WithNote(sb.ToString());
     }
 
     private async Task<string> ListTextAsync(bool all, int offset, CancellationToken cancellationToken)

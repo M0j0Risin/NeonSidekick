@@ -295,7 +295,7 @@ public partial class ChatScreenTests
         Assert.Equal(2, output.Split(BotCheckText.ClearUsage).Length - 1);
         Assert.Contains(BotCheckText.ClearFailed(BrowserText.ClearDuringCheck), output);
         Assert.Equal([BrowserClear.History], _browserWindow.Clears);
-        Assert.Equal("Usage: /browser clear history|all — history clears the pages the Browser window visited; all clears the history, all cookies and all site data", BotCheckText.ClearUsage);
+        Assert.Equal("Usage: /browser clear history|downloads|all — history clears the pages the Browser window visited; downloads deletes the files browser sessions saved; all clears the history, all cookies, all site data and the downloads", BotCheckText.ClearUsage);
         Assert.Equal("The Browser window was not cleared: x.", BotCheckText.ClearFailed("x"));
     }
 

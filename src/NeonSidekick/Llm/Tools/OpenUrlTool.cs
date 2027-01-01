@@ -341,7 +341,8 @@ public sealed class OpenUrlTool : AIFunction, IAcceptsArguments
         urls.AddRange(several);
 
         // A YouTube line holds a fenced title (YouTubeOpenUrl): the note once, at the end of the whole answer, never inside a nested one.
-        return UntrustedText.WithNote(await OpenAsync(urls, cancellationToken).ConfigureAwait(false));
+        // A page opened driven may save a file as it loads: named in the answer, and a source of the reply (2026-12-31).
+        return ToolSourcedResult.Of(UntrustedText.WithNote(await OpenAsync(urls, cancellationToken).ConfigureAwait(false)), _control?.TakeSaved());
     }
 }
 

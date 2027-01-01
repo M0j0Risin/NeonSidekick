@@ -284,6 +284,7 @@ internal sealed partial class ChatScreen
         SlashCommand.Splash when args.Trim().Length > 0 => UI.SplashCommand.Parse(args) == UI.PictureFolderVerb.Purge ? MidTurnClass.Deferred : MidTurnClass.Quick,
         SlashCommand.Pasted => Images.PastedCommand.Parse(args) == UI.PictureFolderVerb.Purge ? MidTurnClass.Deferred : MidTurnClass.Quick,
         SlashCommand.Render => global::NeonSidekick.Render.RenderCommand.Parse(args) == UI.PictureFolderVerb.Purge ? MidTurnClass.Deferred : MidTurnClass.Quick,   // 2026-11-27, /pasted's
+        SlashCommand.Downloads when UI.PictureFolderCommand.Parse(args) == UI.PictureFolderVerb.Purge => MidTurnClass.Deferred,   // 2026-12-31, /pasted's
         SlashCommand.HomeAssistant when HomeAssistant.HaStillsCommand.TryParse(args, out var stills) => stills == UI.PictureFolderVerb.Purge ? MidTurnClass.Deferred : MidTurnClass.Quick,
         SlashCommand.Camera when Camera.CameraCommand.Parse(args).Verb == Camera.CameraVerb.List => MidTurnClass.Pane,
         SlashCommand.Camera when Camera.CameraCommand.Parse(args).Verb is not (Camera.CameraVerb.Shutter or Camera.CameraVerb.Snap) => MidTurnClass.Quick,
@@ -302,6 +303,7 @@ internal sealed partial class ChatScreen
         SlashCommand.HomeBar => HomeBarToggles(args) ? MidTurnClass.Quick : MidTurnClass.Pane,   // 2026-10-12: a toggle at once; the picker, a chip's pane or confirm on the watcher
         SlashCommand.Toolbar when ToolbarItems.IsEdit(args) => MidTurnClass.Pane,   // /toolbar edit (2026-10-12): the checklist on the watcher; a toggle stays quick
         SlashCommand.Perf when PerfBarMode.IsEdit(args) => MidTurnClass.Pane,       // /perfbar edit, the same
+        SlashCommand.Browser when BrowserCommand.Waits(args) => MidTurnClass.Deferred,   // 2026-12-31: clear downloads and clear all delete files a turn may be reading
         SlashCommand.Browser when BrowserCommand.IsPane(args) => MidTurnClass.Pane,   // later on 2026-10-13: the saved links' pane, a question, a bare save
         SlashCommand.Prompts when PromptsCommand.IsPane(args) => MidTurnClass.Pane,   // 2026-10-13: the saved prompts' pane, list --clear's question
         // /favorites (2026-11-29, gap review G27): the pane, the list and the Categories page over the reply; a set's window at once; every
@@ -773,7 +775,8 @@ internal sealed partial class ChatScreen
                 {
                     var reply = Reply;
                     var bar = SettingsBarOf(args);   // a bar's open space (2026-12-18), as at the idle line
-                    var changes = await _menu.ShowAsync(cancellationToken, reply, open: bar, words: bar is null ? args : null).ConfigureAwait(false);
+                    var row = SettingsRowOf(args);   // 💤's double-click (2026-12-31)
+                    var changes = await _menu.ShowAsync(cancellationToken, reply, open: bar, words: bar is null && row is null ? args : null, at: row).ConfigureAwait(false);
                     HandOver(reply, changes, reply.Running ? null : _menu.TakePendingEmbeddedModel());
                 }
 
@@ -888,7 +891,7 @@ internal sealed partial class ChatScreen
                 await HandleShoppingAsync(args, _flow, spinner: false, cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.Browser:
-                // /browser links, links --clear, clear all and a bare save (later on 2026-10-13): the saved links' pane, a question, or the
+                // /browser links, links --clear and a bare save (later on 2026-10-13): the saved links' pane, a question, or the
                 // window's answer waited on, on the watcher with the reply streaming on (BrowserCommand.IsPane).
                 await HandleBrowserAsync(args, _flow, cancellationToken).ConfigureAwait(false);
                 break;
@@ -1109,7 +1112,7 @@ internal sealed partial class ChatScreen
                 OpenProcessWindow(args);
                 break;
             case SlashCommand.Downloads:
-                // /downloads clear (2026-12-07): a line through the flow sink; any other word the usage.
+                // /downloads clear (2026-12-07): a line through the flow sink; view and thumbs (2026-12-31) a window; any other word the usage.
                 await ShowDownloadsAsync(args, _flow, cancellationToken).ConfigureAwait(false);
                 break;
             case SlashCommand.Timer:

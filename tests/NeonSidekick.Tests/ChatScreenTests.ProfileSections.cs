@@ -636,6 +636,10 @@ public sealed partial class ChatScreenTests
     [InlineData("", "bar:perf", true)]
     [InlineData("bar:perf", "", false)]
     [InlineData("bar:home", "bar:perf", false)]
+    [InlineData("", "row:idle-unload", true)]   // 💤's double-click (2026-12-31)
+    [InlineData("row:idle-unload", "row:idle-unload", true)]
+    [InlineData("row:idle-unload", "", false)]
+    [InlineData("", "row", false)]   // a search
     [InlineData("", "", true)]
     public void SameLine_ABareSettingsIsTheBarsPage(string next, string current, bool same) =>
         Assert.Equal(same, ChatScreen.SameLine(SlashCommand.Settings, next, SlashCommand.Settings, current));

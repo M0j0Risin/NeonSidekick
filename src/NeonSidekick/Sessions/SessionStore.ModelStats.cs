@@ -158,30 +158,7 @@ public sealed partial class SessionStore
 
             try
             {
-                using var command = connection.CreateCommand();
-                command.CommandText = _extraColumns
-                    ? $$"""
-                      SELECT COALESCE(NULLIF(t.model, ''), s.model) AS m, count(*), count(DISTINCT t.session_id), sum(t.tool_calls), sum(min(t.errors, t.tool_calls)),
-                             sum(t.cancelled), sum(t.output_tokens),
-                             sum(CASE WHEN t.output_ms > 0 AND t.timed_output > 0 THEN t.timed_output ELSE 0 END),
-                             sum(CASE WHEN t.output_ms > 0 AND t.timed_output > 0 THEN t.output_ms ELSE 0 END),
-                             max(t.at), sum(CASE WHEN t.model IS NULL OR t.model = '' THEN 1 ELSE 0 END)
-                      FROM turns t JOIN sessions s ON s.id = t.session_id{{NotCopied("WHERE", "t")}} GROUP BY m COLLATE NOCASE ORDER BY max(t.at) DESC, m
-                      """
-                    : $$"""
-                      SELECT s.model AS m, count(*), count(DISTINCT t.session_id), sum(t.tool_calls), sum(min(t.errors, t.tool_calls)),
-                             sum(t.cancelled), sum(t.output_tokens), 0, 0, max(t.at), count(*)
-                      FROM turns t JOIN sessions s ON s.id = t.session_id{{NotCopied("WHERE", "t")}} GROUP BY m COLLATE NOCASE ORDER BY max(t.at) DESC, m
-                      """;   // a copy's turns once (2026-12-20, /tangent)
-                using var reader = command.ExecuteReader();
-                var stats = new List<ModelStat>();
-                while (reader.Read())
-                {
-                    stats.Add(new ModelStat(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetInt64(3), reader.GetInt64(4), reader.GetInt32(5),
-                        reader.GetInt64(6), reader.GetInt64(7), reader.GetInt64(8), Parse(reader.GetString(9)), reader.GetInt32(10)));
-                }
-
-                return stats;
+                return ReadModelStats(connection);
             }
             catch (SqliteException ex)
             {
@@ -189,5 +166,34 @@ public sealed partial class SessionStore
                 return [];
             }
         }
+    }
+
+    /// <summary><see cref="ModelStats"/>' query, a failure thrown (2026-12-31: the export reads it beside its own). Caller holds the lock.</summary>
+    private List<ModelStat> ReadModelStats(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = _extraColumns
+            ? $$"""
+              SELECT COALESCE(NULLIF(t.model, ''), s.model) AS m, count(*), count(DISTINCT t.session_id), sum(t.tool_calls), sum(min(t.errors, t.tool_calls)),
+                     sum(t.cancelled), sum(t.output_tokens),
+                     sum(CASE WHEN t.output_ms > 0 AND t.timed_output > 0 THEN t.timed_output ELSE 0 END),
+                     sum(CASE WHEN t.output_ms > 0 AND t.timed_output > 0 THEN t.output_ms ELSE 0 END),
+                     max(t.at), sum(CASE WHEN t.model IS NULL OR t.model = '' THEN 1 ELSE 0 END)
+              FROM turns t JOIN sessions s ON s.id = t.session_id{{NotCopied("WHERE", "t")}} GROUP BY m COLLATE NOCASE ORDER BY max(t.at) DESC, m
+              """
+            : $$"""
+              SELECT s.model AS m, count(*), count(DISTINCT t.session_id), sum(t.tool_calls), sum(min(t.errors, t.tool_calls)),
+                     sum(t.cancelled), sum(t.output_tokens), 0, 0, max(t.at), count(*)
+              FROM turns t JOIN sessions s ON s.id = t.session_id{{NotCopied("WHERE", "t")}} GROUP BY m COLLATE NOCASE ORDER BY max(t.at) DESC, m
+              """;   // a copy's turns once (2026-12-20, /tangent)
+        using var reader = command.ExecuteReader();
+        var stats = new List<ModelStat>();
+        while (reader.Read())
+        {
+            stats.Add(new ModelStat(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetInt64(3), reader.GetInt64(4), reader.GetInt32(5),
+                reader.GetInt64(6), reader.GetInt64(7), reader.GetInt64(8), Parse(reader.GetString(9)), reader.GetInt32(10)));
+        }
+
+        return stats;
     }
 }

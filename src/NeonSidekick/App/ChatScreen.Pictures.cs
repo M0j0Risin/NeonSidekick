@@ -7,7 +7,7 @@ using NeonSidekick.Viewer;
 namespace NeonSidekick.App;
 
 /// <summary>
-/// The picture folders' pane at the screen (2026-12-19, the user's ask): <c>browse</c> on the seven picture commands (<see cref="BrowseFolderOf"/>)
+/// The picture folders' pane at the screen (2026-12-19, the user's ask): <c>browse</c> on the picture commands (<see cref="BrowseFolderOf"/>)
 /// and <c>/view</c> without a flag (<see cref="ViewInPaneAsync"/>). The pane is <see cref="PicturesMenu"/>; its picks run as <c>/favorites</c>' do.
 /// </summary>
 internal sealed partial class ChatScreen
@@ -20,7 +20,8 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// The folder under the profile's <c>images</c> that <paramref name="command"/>'s <c>browse</c> opens the pane on, or null for any other line. One
-    /// test for the dispatch, the mid-turn class and its pane phase, each ahead of the command's own arms. Pure.
+    /// test for the dispatch, the mid-turn class and its pane phase, each ahead of the command's own arms. <c>/downloads</c>' is the profile's
+    /// <c>downloads</c> itself (2026-12-31, <see cref="FolderOwner"/>). Pure.
     /// </summary>
     internal static string? BrowseFolderOf(SlashCommand command, string args) => command switch
     {
@@ -31,6 +32,7 @@ internal sealed partial class ChatScreen
         SlashCommand.Pasted when Images.PastedCommand.Parse(args) == PictureFolderVerb.Browse => Settings.AppSettingsData.PastedFolderName,
         SlashCommand.Render when global::NeonSidekick.Render.RenderCommand.Parse(args) == PictureFolderVerb.Browse => Settings.AppSettingsData.RenderFolderName,
         SlashCommand.HomeAssistant when HomeAssistant.HaStillsCommand.TryParse(args, out var stills) && stills == PictureFolderVerb.Browse => HomeAssistant.HaCamera.FolderName,
+        SlashCommand.Downloads when PictureFolderCommand.Parse(args) == PictureFolderVerb.Browse => DownloadsRootFolder,
         _ => null,
     };
 
@@ -42,6 +44,7 @@ internal sealed partial class ChatScreen
         SlashCommand.Splash => "/splash",
         SlashCommand.Pasted => Images.PastedCommand.Word,
         SlashCommand.Render => global::NeonSidekick.Render.RenderCommand.Word,
+        SlashCommand.Downloads => Downloads.DownloadText.Word,
         _ => "/ha " + HomeAssistant.HaStillsCommand.Word,
     };
 
@@ -57,8 +60,7 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        string folder = ComfyStudio.OutputFolder(folderName);
-        var outcome = _images.Resolve(folder, forWrite: true, out string full);
+        var outcome = ResolvePictureFolder(FolderOwner(command), folderName, out string folder, out string full);
         if (outcome != FileOutcome.Ok)
         {
             sink.Error(FileText.Error(outcome, folder, "watch"));

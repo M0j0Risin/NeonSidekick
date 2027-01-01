@@ -117,10 +117,11 @@ The [Browser window](INTERFACE.md#the-browser-window) does what it does on Windo
 * **WebKit, as Safari:** it sends Safari's user agent, so the web tools replay a check's cookies with Safari's headers.
 * **Safari's keys:** listed in [The Browser window](INTERFACE.md#the-browser-window).
 * **No Dock icon.** Bring back a window lost behind the terminal by clicking it, with Mission Control, or with any `/browser` command. Over a full-screen terminal it opens on that Space.
-* **Its data** is a WebKit store per profile (kept on a rename, removed by `/profile delete`); `/browser clear all` empties it, except while a bot check runs.
+* **Its data** is a WebKit store per profile (kept on a rename, removed by `/profile delete`); `/browser clear all` empties it with the downloads, except while a bot check runs.
 * **`/profile delete` keeps the profile** when its store can't be removed (no desktop, as over SSH, or WebKit busy or not answering), and says why. Delete it again from a desktop session, restarting the app first if WebKit still holds the store.
 * **Its own extras:** an error page for a page that keeps crashing (Reload retries), a status line with a hovered link's address, and page dialogs, HTTP sign-in and upload pickers as sheets.
-* **Downloads** go to ~/Downloads under a free name (a bar button shows them), quarantined as Safari's are. The first download or upload may make macOS ask whether your terminal may use Downloads, Documents or Desktop.
+* **Downloads** go to the profile's [downloads folder](INTERFACE.md#browser-downloads) (a bar button shows them), quarantined as Safari's are.
+* **Uploads:** the first may make macOS ask whether your terminal may use Downloads, Documents or Desktop.
 * **What it lacks:** saved passwords, form autofill, passkeys and security keys (password or code sign-ins work), location, web notifications and developer tools.
 * **Tracking prevention:** as in Safari, third-party cookies are blocked, so a sign-in that needs them fails.
 * **Driven by the model:** `browser_log` shows only uncaught errors and each request's address, status and size, and there is no `browser_response`.

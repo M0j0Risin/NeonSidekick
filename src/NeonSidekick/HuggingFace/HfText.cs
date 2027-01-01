@@ -105,7 +105,7 @@ public static class HfText
     /// The caption's last line, <see cref="CapabilityLegendItems"/>' titles while <paramref name="lit"/> words are on, so the note's text and the button row stay one
     /// layout (⚖️ license terms went 2026-12-06, the user's ask). Pinned.
     /// </summary>
-    public static string ListLegendTail(IReadOnlySet<string> lit) => string.Join(" · ", CapabilityLegendItems(lit).Select(i => i.Title));
+    public static string ListLegendTail(IReadOnlySet<string> lit, bool keySet = true) => string.Join(" · ", CapabilityLegendItems(lit, keySet).Select(i => i.Title));
 
     /// <summary>The search box's caret, which ends its caption row so the completion's ghost can follow it.</summary>
     public const string Caret = "▏";
@@ -225,9 +225,15 @@ public static class HfText
     /// <summary>A weight file's path with a <c>.</c> or <c>..</c> part (2026-12-08, review fix #106: it read <see cref="BadId"/>). Pinned.</summary>
     public const string BadPath = "Not a file in the repo: a path may not have a '.' or '..' part.";
 
-    public const string GatedCard = "Gated: accept its terms on huggingface.co and set the Hugging Face API key to read its card.";
+    /// <summary>A card that can't be read because its repository is gated: with a key set, only the terms are missing (2026-12-31: it always asked for the key).</summary>
+    public static string GatedCard(bool keySet) => keySet
+        ? "Gated: accept its terms on huggingface.co to read its card."
+        : "Gated: accept its terms on huggingface.co and set HuggingFace › Access token to read its card.";
 
     public const string GatedContext = "gated: context needs the key";
+
+    /// <summary>The same with a key set (2026-12-31, the user's screenshot: a token was saved, and the page said it needs the key).</summary>
+    public const string GatedTerms = "gated: accept its terms on huggingface.co";
 
     public const string NoCard = "This repo has no model card.";
 
@@ -397,15 +403,16 @@ public static class HfText
 
     /// <summary>
     /// The capability row's items and words, in <see cref="ListLegendTail"/>'s order (⚖️ out since 2026-12-06), the three-step button's title the one for the
-    /// <paramref name="lit"/> words (<see cref="HfSearch.Lit"/>). Pinned.
+    /// <paramref name="lit"/> words (<see cref="HfSearch.Lit"/>). 🔒 gated last, left out while no access token is in force
+    /// (<paramref name="keySet"/>, 2026-12-31, the user's pick): without one none of them can be installed. Typed, the word filters all the same. Pinned.
     /// </summary>
-    public static IReadOnlyList<(string Title, string Word)> CapabilityLegendItems(IReadOnlySet<string> lit) =>
+    public static IReadOnlyList<(string Title, string Word)> CapabilityLegendItems(IReadOnlySet<string> lit, bool keySet = true) =>
     [
         (EmbeddedLlm.EmbeddedLlmText.DrafterGlyph + " drafter", "drafter"),
         (EmbeddedLlm.EmbeddedLlmText.VisionGlyph + " vision", "vision"),
         (EmbeddedLlm.EmbeddedLlmText.ToolsGlyph + " tools", "tools"),
         (lit.Contains(UncensoredWord) ? UncensoredTitle : lit.Contains(AlignedWord) ? AlignedTitle : AllTitle, UncensoredWord),
-        (GatedGlyph + " gated", "gated"),
+        .. keySet ? new[] { (GatedGlyph + " gated", "gated") } : [],
     ];
 
     /// <summary>A legend press that would take the search past its length (2026-12-06). Pinned.</summary>
@@ -618,8 +625,25 @@ public static class HfText
 
     // ── The install from /hf (2026-12-09, Item #18) ──
 
-    /// <summary>A gated repository: its files need an accepted license and a key, so it isn't installable. Pinned.</summary>
-    public const string InstallGated = "a gated repository can't be installed from here";
+    /// <summary>A gated repository's files, with no access token in force (2026-12-31; "can't be installed from here" until then). Pinned.</summary>
+    public const string GatedNoToken = "this model is gated: accept its terms on huggingface.co, then set HuggingFace › Access token in /tools";
+
+    /// <summary>The same with a token Hugging Face knows but won't let in. Pinned.</summary>
+    public const string GatedNoAccess = "this model is gated: accept its terms on huggingface.co, with a token that may read gated repositories";
+
+    /// <summary>The same with a token Hugging Face doesn't know. Pinned.</summary>
+    public const string GatedTokenRefused = "this model is gated, and Hugging Face refused your token: set a new HuggingFace › Access token in /tools";
+
+    /// <summary>The sentence for a gated file's refusal, on the install and in its download; null for a failure that isn't one.</summary>
+    public static string? GatedRefusal(HfFailure failure, bool keySet) => failure switch
+    {
+        HfFailure.Gated => keySet ? GatedNoAccess : GatedNoToken,
+        HfFailure.KeyRefused => GatedTokenRefused,
+        _ => null,
+    };
+
+    /// <summary>The uncatalogued quant's row after a gated refusal (2026-12-31): the repository's page, where its terms are. Pinned.</summary>
+    public const string OpenTermsRow = "Open on huggingface.co (its terms are there)";
 
     /// <summary>The answer named no commit to pin. Pinned.</summary>
     public const string InstallNoRevision = "Hugging Face gave no commit to pin; open the repo again";
@@ -643,7 +667,10 @@ public static class HfText
     public const string InstallBuiltInWeights = "these weights are a built-in model's: open it from the embedded catalog";
 
     /// <summary>The Files tab's install button (Alt+I) and the review page's own. Pinned.</summary>
-    public const string InstallButton = "⬇ install";
+    public const string InstallButton = InstallGlyph + " install";
+
+    /// <summary>The install's arrow, the embedded catalog's <c>show: uninstalled</c> too (2026-12-31). Pinned.</summary>
+    public const string InstallGlyph = "⬇";
 
     public const char InstallKey = 'i';
 
@@ -771,10 +798,11 @@ public static class HfText
     private static string TrendingFigure(double score) => Math.Round(score, MidpointRounding.AwayFromZero).ToString("N0", CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// The gated part, with the header read's note when the context needs the key: <c>🔒 gated</c>, <c>🔒 gated: context needs the key</c> (the
+    /// The gated part, with the header read's note when the context couldn't be read: <c>🔒 gated</c>, <c>🔒 gated: context needs the key</c>, or
+    /// with one set <see cref="GatedTerms"/> (2026-12-31) (the
     /// page, <c>hf_repo</c>, <c>hf_search</c> and the footer since 2026-12-08, review fix #136; "gated" said twice until then).
     /// </summary>
-    public static string GatedPart(bool contextGated) => GatedGlyph + (contextGated ? " " + GatedContext : " gated");
+    public static string GatedPart(bool contextGated, bool keySet = false) => GatedGlyph + (contextGated ? " " + (keySet ? GatedTerms : GatedContext) : " gated");
 
     /// <summary>
     /// A license as the page names it: <c>license apache-2.0 (open)</c>, <c>license qwen-community-1.0</c>, <c>no license given</c> (no ⚖️ since

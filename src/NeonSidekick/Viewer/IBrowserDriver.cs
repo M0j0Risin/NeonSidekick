@@ -1,3 +1,5 @@
+using NeonSidekick.Web;
+
 namespace NeonSidekick.Viewer;
 
 /// <summary>What the driven window's gate says of a page the page itself started to load (2026-12-09, the twinkling-stream plan's Item #1).</summary>
@@ -20,10 +22,11 @@ public enum NavigationVerdict
 /// The driven window's gate (2026-12-09, Items #1 and #2): <see cref="Judge"/> on the window's thread for every page the page starts to load
 /// (cheap, never waits), and <see cref="Admit"/> off it for a <see cref="NavigationVerdict.Check"/> or <see cref="NavigationVerdict.AskLocal"/>
 /// (a lookup, a question): true loads the page after all. <see cref="Warm"/> (2026-12-10, review #5) looks a frame's host up without asking
-/// anyone, so the next load from it is judged by the cache: a frame can't wait on a lookup.
+/// anyone, so the next load from it is judged by the cache: a frame can't wait on a lookup. <see cref="Saves"/> (2026-12-31, the browser downloads) says
+/// what a download the page starts may do, asked as each starts; null saves none.
 /// </summary>
 public sealed record BrowserDriveGate(Func<Uri, NavigationVerdict> Judge, Func<Uri, NavigationVerdict, CancellationToken, Task<bool>> Admit,
-    Func<Uri, CancellationToken, Task>? Warm = null);
+    Func<Uri, CancellationToken, Task>? Warm = null, Func<PageSaves>? Saves = null);
 
 /// <summary>A picture of the driven page: the JPEG and its size in pixels.</summary>
 public sealed record BrowserShot(byte[] Jpeg, int Width, int Height);
@@ -32,19 +35,22 @@ public sealed record BrowserShot(byte[] Jpeg, int Width, int Height);
 /// The driven window as a tool sees it after an act (2026-12-09, Item #1): the page's address and title, whether it still loads, the page loads
 /// begun since the drive began (<see cref="Navigations"/>, a hop of a redirect not counted), whether the model reached this page
 /// (<see cref="OpenedByModel"/>, Item #3: the user's own page asks before it is read), whether a load the gate holds waits on a lookup or a
-/// question (<see cref="Pending"/>, 2026-12-10, review #41: the settle waits for it), and whether the window closed. Read as often as needed: the
-/// refused loads and cancelled downloads are <see cref="IBrowserDriver.TakeEventsAsync"/>'s (review #40).
+/// question (<see cref="Pending"/>, 2026-12-10, review #41: the settle waits for it), whether the window closed, and
+/// whether a download the page started still comes (<see cref="Downloading"/>, 2026-12-31). Read as often as needed: the refused loads and the downloads are <see cref="IBrowserDriver.TakeEventsAsync"/>'s (review #40).
 /// </summary>
-public sealed record BrowserDriveState(string Url, string Title, bool Loading, bool CanGoBack, int Navigations, bool OpenedByModel, bool Pending, bool Closed)
+public sealed record BrowserDriveState(string Url, string Title, bool Loading, bool CanGoBack, int Navigations, bool OpenedByModel, bool Pending, bool Closed, bool Downloading = false)
 {
     /// <summary>The window gone (the user's close, a profile switch): every tool answers so at once.</summary>
     public static BrowserDriveState Gone { get; } = new("", "", false, false, 0, false, false, true);
 }
 
-/// <summary>What the drive did on its own since they were last taken (2026-12-10, review #40): the page loads the gate refused, the downloads cancelled.</summary>
-public sealed record BrowserDriveEvents(IReadOnlyList<string> Refused, int DownloadsCancelled)
+/// <summary>
+/// What the drive did on its own since they were last taken (2026-12-10, review #40): the page loads the gate refused, and the downloads the page started
+/// (2026-12-31; canceled and only counted until then): one still coming is told once, and once more when it has ended.
+/// </summary>
+public sealed record BrowserDriveEvents(IReadOnlyList<string> Refused, IReadOnlyList<PageDownload> Downloads)
 {
-    public static BrowserDriveEvents None { get; } = new([], 0);
+    public static BrowserDriveEvents None { get; } = new([], []);
 }
 
 /// <summary>What the live test asks a driven window (2026-12-23): whether the glow and the ring show, and <i>Take over</i> as a click runs it.</summary>
@@ -68,7 +74,7 @@ public enum BrowserDriveStop
 /// <summary>
 /// The Browser window driven by the model's <c>browser_*</c> tools (2026-12-09, the twinkling-stream plan's Item #1): reads and screenshots of the
 /// page it shows, and trusted input into it. <see cref="Begin"/> marks the window driven — its title says so, the page's own loads go through the
-/// gate, a download is cancelled, the hosts it reaches hand no cookies over — and <see cref="End"/> gives it back to the user as an ordinary
+/// gate, a download goes to the profile's folder (<see cref="WindowDownloads"/>), the hosts it reaches hand no cookies over — and <see cref="End"/> gives it back to the user as an ordinary
 /// visit. Every call answers <see cref="BrowserDriveState.Gone"/>, null or a reason when the window has closed, never waits out its timeout. Never
 /// throws.
 /// </summary>

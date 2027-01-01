@@ -198,7 +198,7 @@ public partial class SettingsMenuTests
         Push(Keys.Char('d'), Keys.Char('x'), Keys.Escape, Keys.Escape);
         Assert.Null(await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None));
         Assert.Contains("Filter: dx · ", Output);   // the two keys may fold into one rebuild: the caption holds both, no filter lit
-        Assert.DoesNotContain("⇉ drafter", Output);
+        Assert.DoesNotContain(EmbeddedModelFilter.DrafterButton, Output);
         Assert.DoesNotContain("uncensored", Output);
         pane.Dispose();
     }
@@ -220,8 +220,9 @@ public partial class SettingsMenuTests
         Assert.Same(servers[0], await menu.PickServerAsync(servers, servers[0].BaseUrl, SettingsMenu.ServerTitle, CancellationToken.None));
         string last = Output[Output.LastIndexOf("── Embedded", StringComparison.Ordinal)..];
         Assert.Contains("📏 size: ", last);
-        Assert.Contains(EmbeddedLlmText.NoFilterMatch, last);
-        Assert.DoesNotContain("⚡ drafter", last);   // no row shown: no legend (2026-12-09, Item #6)
+        Assert.Contains("🌗 all", last);   // all since 2026-12-31: aligned left the section empty
+        Assert.DoesNotContain(EmbeddedLlmText.NoFilterMatch, last);
+        Assert.Contains("Gemma 4 12B", last);
         Assert.Contains("── Endpoints", last);
         pane.Dispose();
     }

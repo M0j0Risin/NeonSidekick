@@ -5,6 +5,81 @@ using NeonSidekick.UI;
 
 namespace NeonSidekick.Tests;
 
+/// <summary>The block a <c>/botchat</c> opens with (2026-12-31): the heading, the topic, a line per bot, how to join in.</summary>
+public class BotChatHeadingTests
+{
+    private static string Plain(string markup) => Spectre.Console.Markup.Remove(markup);
+
+    [Fact]
+    public void TheHeading_CastLeft_LimitsAtTheEdge_ThenDropped_ThenTheCastCut()
+    {
+        Assert.Equal("  B O T C H A T", BotChat.HeadingTitle);
+        Assert.Equal("", BotChat.HeadingRight(0, 0));
+        Assert.Equal("1 reply", BotChat.HeadingRight(1, 0));
+        Assert.Equal("10 replies · 5 minutes", BotChat.HeadingRight(10, 5));
+        Assert.Equal("resumed · 3 replies so far · 1 minute", BotChat.HeadingRight(0, 1, 3));
+        Assert.Equal("resumed · 0 replies so far", BotChat.HeadingRight(0, 0, 0));
+
+        var at = BotChat.HeadingAt(["neon", "ada", "max"], "10 replies · 5 minutes");
+        string wide = Plain(at(100));
+        Assert.StartsWith(BotChat.HeadingTitle + "   neon, ada and max ", wide);
+        Assert.EndsWith(" 10 replies · 5 minutes", wide);
+        Assert.Equal(100, TextCells.Width(wide));
+        Assert.Equal(BotChat.HeadingTitle + "   neon, ada and max", Plain(at(45)));
+        string narrow = Plain(at(28));
+        Assert.Contains("…", narrow);
+        Assert.True(TextCells.Width(narrow) <= 28);
+        Assert.Equal("👥 Botchat · neon and ada", BotChat.HeadingPlain(["neon", "ada"], ""));
+        Assert.Equal("👥 Botchat · neon and ada · 10 replies", BotChat.HeadingPlain(["neon", "ada"], "10 replies"));
+    }
+
+    [Fact]
+    public void TheTopic_IsQuoted_WrappedAtWords_AtMostThreeRows()
+    {
+        Assert.Empty(BotChat.TopicLines("  ", 80));
+        Assert.Equal(["\"the best pizza\""], BotChat.TopicLines("the best pizza", 80));
+        Assert.Equal(["\"one two three\""], BotChat.TopicLines("one\r\ntwo\t \n three", 80));   // line breaks as spaces
+        Assert.Equal(["\"aaaa bbbb", "cccc dddd", "eeee\""], BotChat.TopicLines("aaaa bbbb cccc dddd eeee", 14));   // three rows exactly: whole
+        var cut = BotChat.TopicLines("aaaa bbbb cccc dddd eeee ffff gggg", 15);
+        Assert.Equal(["\"aaaa bbbb", "cccc dddd"], cut.Take(2));
+        Assert.Equal("eeee ffff…\"", cut[2]);
+        foreach (int width in (int[])[10, 14, 20, 33])
+        {
+            foreach (string topic in (string[])[new string('x', 400), string.Join(' ', Enumerable.Repeat("寿司 の話", 60))])
+            {
+                var rows = BotChat.TopicLines(topic, width);
+                Assert.Equal(BotChat.TopicRows, rows.Count);
+                Assert.EndsWith("…\"", rows[^1]);
+                Assert.All(rows, row => Assert.True(TextCells.Width(row) <= width - 4, row));
+            }
+        }
+
+        Assert.Equal("  \"[red] pizza\"", Plain(BotChat.TopicAt("[red] pizza")(80)));   // escaped
+        Assert.Equal(2, BotChat.TopicAt("aaaa bbbb cccc dddd")(14).Split('\n').Length);
+    }
+
+    [Fact]
+    public void TheBotLines_KeepTheModelsInAColumn_WhateverTheNamesAndAvatars()
+    {
+        BotChat.BotLine Bot(string name, string avatar, string other = "") => new(name, Spectre.Console.Color.Red, avatar, "qwen3", "high", new Uri("http://h:1/v1"), other);
+        string[] Lines(params BotChat.BotLine[] bots) => [.. bots.Select((_, i) => Plain(BotChat.BotLineAt(bots, i)(80)))];
+
+        Assert.Equal(["  ◆ neon   qwen3 · high", "  ◆ ada    qwen3 · high"], Lines(Bot("neon", ""), Bot("ada", "")));
+        Assert.Equal(["  🤖 neon   qwen3 · high", "   ◆ ada    qwen3 · high"], Lines(Bot("neon", "🤖", "🤖"), Bot("ada", "", "🤖")));
+        Assert.Equal(["  🤖 neon   qwen3 · high", "  🦊 ada    qwen3 · high"], Lines(Bot("neon", "🤖", "🤖"), Bot("ada", "🦊", "🤖")));
+        var wide = Lines(Bot("寿司", ""), Bot("ada", ""));
+        Assert.Single(wide.Select(line => TextCells.Width(line[..line.IndexOf("qwen3", StringComparison.Ordinal)])).Distinct());
+
+        var bot = Bot("neon", "🤖");
+        Assert.Equal("🤖 neon · qwen3 · high", BotChat.BotLinePlain(bot));
+        Assert.Equal("Botchat: neon on http://h:1/v1 model=qwen3 reasoning=high", BotChat.BotLogLine(bot));
+        Assert.Equal("  ◆ neon   qwen3", Plain(BotChat.BotLineAt([Bot("neon", "") with { Reasoning = "" }], 0)(80)));
+        Assert.True(TextCells.Width(Plain(BotChat.BotLineAt([Bot("neon", "")], 0)(18))) <= 18);
+        Assert.Equal("  " + BotChat.HowToLine, Plain(BotChat.HowToAt()(119)));
+        Assert.All(Plain(BotChat.HowToAt()(40)).Split('\n'), row => Assert.True(TextCells.Width(row) <= 40));
+    }
+}
+
 /// <summary><c>/botchat</c>'s limits (2026-12-05, feature idea #38's first part): the leading switches and their words.</summary>
 public class BotChatLimitsTests
 {

@@ -174,6 +174,8 @@ public class ConsistencyPassTests
         MenuFilter.HintBeforeEsc(SettingsMenu.KeepKeys.Replace(" · Esc", " · " + EmbeddedModelFilter.ServerAltKeys(uncensored: true, settings: true) + " · Esc", StringComparison.Ordinal), "gem"),   // and filtering
         MenuFilter.HintBeforeEsc(SettingsMenu.EmbeddedModelsKeys, ""),   // the catalog, idle (Item #4)
         MenuFilter.HintBeforeEsc(SettingsMenu.EmbeddedModelsKeys, "e4b"),   // and filtering
+        MenuFilter.HintBeforeEsc(SettingsMenu.EmbeddedModelsKeysNoUncensored, "e4b"),   // a catalog with no uncensored model (2026-12-31)
+        InfoPane.PlainHint(true, UsageText.DatabaseHint(true, true)),   // /usage › Database with both buttons (2026-12-31)
         InfoPane.StopsHint(UsageText.BenchStopKeys, cells: 119),   // /usage › Bench's row cursor, Del and Shift+Del (2026-11-28, Item #8 of the /usage cleanup); no scroll keys since the export's (2026-12-29)
         InfoPane.StopsHint(UsageText.BenchAboutStopKeys, cells: 119), InfoPane.StopsHint(UsageText.BenchAboutExportStopKeys, cells: 119),   // a test's row, and with runs saved
         InfoPane.PlainHint(tabs: true, UsageText.BenchRunExportKeys),   // no row in view

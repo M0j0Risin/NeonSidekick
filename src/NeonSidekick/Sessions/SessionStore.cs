@@ -1708,7 +1708,7 @@ public sealed partial class SessionStore : IDisposable
             {
                 if (_tidyOwed && Open() is { } owed)
                 {
-                    Tidy(owed);
+                    _ = Tidy(owed);
                 }
             }
             catch (Exception ex) when (ex is SqliteException or InvalidOperationException or IOException)

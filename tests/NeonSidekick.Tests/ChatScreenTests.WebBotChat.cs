@@ -135,7 +135,7 @@ public partial class ChatScreenTests
             await WaitForOutputAsync("One.");
             await Task.Delay(300);
             SkipWhenTaken();   // the first chat ends in its pause
-            int resumed = await WaitForOutputAsync(BotChat.ResumeNotice(["neon", "ada"], "pizza", 1));
+            int resumed = await WaitForOutputAsync(BotChat.HeadingRight(0, 0, 1));
             await WaitForOutputAsync("Two.", Math.Max(resumed, 0));
             offeredRunning = Web.Snapshot().State.BotResume;
             titled = Web.Snapshot().State.Title;
@@ -187,12 +187,21 @@ public partial class ChatScreenTests
         // The resumed chat went on with ada, once: the second tap queued nothing.
         Assert.Equal(2, _chat.Requests.Count);
         Assert.Contains(AdaMarker, SystemText(_chat.Requests[1]));
-        Assert.Single(Regex.Matches(output, Regex.Escape(BotChat.ResumeNotice(["neon", "ada"], "pizza", 1))));
+        Assert.Single(Regex.Matches(output, Regex.Escape(BotChat.HeadingRight(0, 0, 1))));
 
         // As the chord runs it: no row of its own on either screen, nothing in the history; the PC's hint row says what the page did.
         Assert.DoesNotContain(BotChat.ResumeLine, output);
         Assert.DoesNotContain(Web.Feed.Snapshot(m => m), e => e.Kind == "user" && e.Text.Contains(BotChat.ResumeLine, StringComparison.Ordinal));
         Assert.Contains(Web.Feed.Snapshot(m => m), e => e.Kind == "user" && e.Text.Contains("/botchat pizza", StringComparison.Ordinal));
+        // The page's heading (2026-12-31): the plain lines in the block's order, for the start and the resume.
+        var notices = Web.Feed.Snapshot(m => m).Where(e => e.Kind == "notice").Select(e => e.Text).ToList();
+        int heading = notices.IndexOf(BotChat.HeadingPlain(["neon", "ada"], ""));
+        Assert.True(heading >= 0, string.Join('\n', notices));
+        Assert.Equal("\"pizza\"", notices[heading + 1]);
+        Assert.Contains("neon · ", notices[heading + 2]);
+        Assert.Contains("ada · ", notices[heading + 3]);
+        Assert.Equal(BotChat.HowToLine, notices[heading + 4]);
+        Assert.Contains(BotChat.HeadingPlain(["neon", "ada"], BotChat.HeadingRight(0, 0, 1)), notices);
         Assert.DoesNotContain(BotChat.ResumeLine, Web.History().Lines);
         Assert.Contains("/botchat pizza", Web.History().Lines);
         Assert.Equal(1, flashed.Count(f => f == WebUiText.BotResumedFlash));

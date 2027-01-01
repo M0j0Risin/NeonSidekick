@@ -86,6 +86,16 @@ public sealed class PictureFolderCommandTests
     [InlineData(SlashCommand.Pasted, "thumbs", MidTurnClass.Quick)]
     [InlineData(SlashCommand.Pasted, "purge", MidTurnClass.Deferred)]
     [InlineData(SlashCommand.Pasted, "", MidTurnClass.Quick)]
+    [InlineData(SlashCommand.Downloads, "", MidTurnClass.Pane)]   // 2026-12-31: the pictures browser sessions saved, beside the downloads' pane
+    [InlineData(SlashCommand.Downloads, "clear", MidTurnClass.Quick)]
+    [InlineData(SlashCommand.Downloads, "view", MidTurnClass.Quick)]
+    [InlineData(SlashCommand.Downloads, "thumbs", MidTurnClass.Quick)]
+    [InlineData(SlashCommand.Downloads, "purge", MidTurnClass.Deferred)]
+    [InlineData(SlashCommand.Downloads, "bogus", MidTurnClass.Quick)]
+    [InlineData(SlashCommand.Browser, "downloads", MidTurnClass.Quick)]
+    [InlineData(SlashCommand.Browser, "clear history", MidTurnClass.Quick)]
+    [InlineData(SlashCommand.Browser, "clear downloads", MidTurnClass.Deferred)]
+    [InlineData(SlashCommand.Browser, "clear all", MidTurnClass.Deferred)]   // its question over the reply until it took the downloads too
     [InlineData(SlashCommand.Comfy, "", MidTurnClass.Pane)]   // 2026-10-18: the bare word is /tools comfy's page
     [InlineData(SlashCommand.Comfy, "status", MidTurnClass.Deferred)]
     [InlineData(SlashCommand.HomeAssistant, "stills purge", MidTurnClass.Deferred)]   // 2026-10-27: /ha stills is classed as /pasted is
@@ -106,6 +116,8 @@ public sealed class PictureFolderCommandTests
     [InlineData(SlashCommand.Pasted, "browse", "pasted")]
     [InlineData(SlashCommand.Splash, "browse", "splash")]
     [InlineData(SlashCommand.HomeAssistant, "stills browse", "home-cameras")]
+    [InlineData(SlashCommand.Downloads, "Browse", ".")]   // the profile's downloads folder itself
+    [InlineData(SlashCommand.Downloads, "clear", null)]
     [InlineData(SlashCommand.Comfy, "browse x", null)]
     [InlineData(SlashCommand.Camera, "browse x", null)]
     [InlineData(SlashCommand.Screen, "window:browse", null)]

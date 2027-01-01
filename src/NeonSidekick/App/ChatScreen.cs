@@ -869,6 +869,13 @@ internal sealed partial class ChatScreen
     /// </summary>
     private readonly WorkingDirectory _images;
 
+    /// <summary>Where every browser session's downloads go (2026-12-31): the profile's downloads folder, and what still runs.</summary>
+    private readonly BrowserDownloads _browserDownloads;
+
+    /// <summary>The same folder for reading (2026-12-31, <see cref="WorkingDirectoryOptions.Downloads"/>): the model's reading tools, <c>/view</c>, ComfyUI's input and printing.</summary>
+    private readonly WorkingDirectory _downloads;
+    private readonly WorkingDirectory _downloadsOfUser;   // the same folder for the user's own commands (2026-12-31), which may empty it
+
     /// <summary>The conversation's made files (2026-11-16, plan lucid-roaming-lantern #41): ChatScreen.WebFiles.cs.</summary>
     private readonly MadeFiles _madeFiles;
     private readonly IReadOnlyList<AIFunction> _fileTools;
@@ -1514,6 +1521,7 @@ internal sealed partial class ChatScreen
         Func<bool>? closeDockerLogWindow = null,
         Viewer.IVideoPlayer? videoPlayer = null,
         Viewer.IBrowserWindow? browserWindow = null,
+        BrowserDownloads? browserDownloads = null,
         Func<WebUi.IWebUiBackend, WebUi.IWebUiHost>? webUiHost = null,
         EventLog.IEventLogSystem? eventLogSystem = null,
         EventLog.IUnifiedLog? unifiedLog = null,
@@ -1645,6 +1653,11 @@ internal sealed partial class ChatScreen
         _images = new WorkingDirectory(() => _settings.ProfileImagesDirectory, time, WorkingDirectoryOptions.Images);
         // Every picture the app writes into the images folder (2026-11-25), for a private conversation's end: the splash folder never.
         _images.Created = TrackCreatedPicture;
+        // Where every browser session's downloads go (2026-12-31): the window's and the headless page reads' alike, one object as it knows what runs.
+        _browserDownloads = browserDownloads ?? new BrowserDownloads(() => _settings.ProfileDownloadsDirectory, time);
+        _downloads = new WorkingDirectory(() => _settings.ProfileDownloadsDirectory, time, WorkingDirectoryOptions.Downloads);
+        _files.DownloadsFolder = () => _downloads.Root;
+        _downloadsOfUser = new WorkingDirectory(() => _settings.ProfileDownloadsDirectory, time, WorkingDirectoryOptions.DownloadsOfTheUser);
         // A refused path in the images folder names the tools that reach it (2026-10-09).
         _files.ImagesFolder = () => _images.Root;
         // The files the model made, for the Web UI's Files tab (2026-11-16, #41): under today's working and images folders.
@@ -1657,7 +1670,7 @@ internal sealed partial class ChatScreen
         _web = web ?? WebAccess.Create(() => Web.NetworkMode.Resolve(_effective()), time);
         _mcp.OpenBrowser = _web.OpenUrl;   // a requested MCP sign-in opens the user's browser (2026-11-21, feature idea #32)
         // The print tools and /print (2026-09-28): the spooler the composition root hands in (none in tests); a model's print waits on the pane under ask.
-        _print = new PrintService(printSpooler ?? NullPrintSpooler.Instance, _files, _effective, _time, images: _images);
+        _print = new PrintService(printSpooler ?? NullPrintSpooler.Instance, _files, _effective, _time, images: _images, downloads: _downloads);
         _pdf = new PdfConverter(_web.Browser, _web.Fetcher, _print, _files, _effective, _time, botCheck: SolveBotCheckAsync, images: _images);
         _docx = new Office.DocxConverter(_files, _time, _images);
         // The PDF reader (2026-10-14, the PDF plan): read_pdf's texts cached for the run, the web tools' browser reading them.
@@ -1667,12 +1680,12 @@ internal sealed partial class ChatScreen
         // The favorites' guard, one for the file tools, /delete and the tree's Del (2026-12-06, review #12).
         _favoriteHooks = new FavoriteFileHooks(FavoritesSnapshotNow, FavoritesNow);
         _fileTools = FileTools(_files, () => WorkingDirectory.IsDefault(_effective().WorkingDirectory), _openFile, _effective, _unc, _pdf, _images, OpenPictureForModel, _pdfReading, _pdfEditing, _time, _docx, () => _private.IsPrivate,
-            _favoriteHooks, PrivateDeletesHooks());   // one converter for the tool and /docx (review P1-18); favorites kept from delete and move (review #38)
+            _favoriteHooks, PrivateDeletesHooks(), _downloads);   // one converter for the tool and /docx (review P1-18); favorites kept from delete and move (review #38)
         _rendering = new Render.PictureRendering(_web.Browser, () => _effective().WebBrowserPath);
         // The favorites tools' hooks (2026-11-29, G25): the copy asks on the pane and the page, is refused while private; a mark is a notice.
         _imageTools = ImageTools(_files, _effective, _images, () => _settings.ProfileSplashDirectory, _rendering, _time, FavoritesNow,
             new FavoriteToolHooks((question, token) => ConfirmBothAsync(question, "The favorites copy pane failed: ", token), () => _private.IsPrivate,
-                (line, turnedOn) => PictureReported(turnedOn && _private.IsPrivate ? line + " " + FavoritesText.PrivateMarkNote : line, error: false)));   // review #67
+                (line, turnedOn) => PictureReported(turnedOn && _private.IsPrivate ? line + " " + FavoritesText.PrivateMarkNote : line, error: false)), _downloads);   // review #67
         _timers = new TimerBoard(time, SignalAlert, LoopWordOfTimer);
         // The timer tone (2026-10-18, the user's ask): a device of its own from the app's playback factory; none in tests by default.
         _tones = new TimerTonePlayer(tonePlayback, time);
@@ -1680,7 +1693,7 @@ internal sealed partial class ChatScreen
         _timerTools = TimerTools(_timers);
         _browserControl = MakeBrowserControl();   // the drive under Web › Browser open browser-control (2026-12-09, the twinkling-stream plan's Item #1)
         _webTools = WebTools(_web, _files, _effective, SolveBotCheckAsync, WebLinkHooksFor(), _browserWindow is null ? null : url => BrowserHeldByUser() ?? OpenForTool(url), OpenYouTubeForToolAsync, _browserControl,
-            () => BrowserControlOffered(_effective()));   // a lambda: the pane is made after the tools (review #60)
+            () => BrowserControlOffered(_effective()), PageSavesNow);   // a lambda: the pane is made after the tools (review #60)
         // The git tools (2026-09-20) sit on the same sandbox: the repository is looked for from a sandbox path, never above the root.
         _git = new GitAccess(_files, time);
         _auditCommits = new AuditCommitList(() => _git.ResolveCommit("", GitAccess.Head).Sha, count => _git.Log("", GitAccess.Head, count));
@@ -1712,7 +1725,7 @@ internal sealed partial class ChatScreen
         // A pasted picture as generate_image's input (later still on 2026-09-24): the line's store at full size, read at
         // call time — the input line is built below, so the lambda reads the field then, not now. Saved first when it was not
         // sent yet (2026-10-09, PastedForComfy). The pictures go to the profile's images folder (2026-10-09).
-        _comfy = new ComfyStudio(ComfyCatalog(settings), _files, _effective, comfyClient, _random, pasted: PastedForComfy, time: _time, images: _images,
+        _comfy = new ComfyStudio(ComfyCatalog(settings), _files, _effective, comfyClient, _random, pasted: PastedForComfy, time: _time, images: _images, downloads: _downloads,
             pastedSource: n => _input?.Pastes.Original(n))
         {
             IsFavorite = path => FavoritesSnapshotNow().IsFavorite(path),   // review #73: the user's /comfy imagine only
@@ -2001,7 +2014,7 @@ internal sealed partial class ChatScreen
         // The @-mention list asks the sandbox as it stands at the keystroke (the root is a live read too);
         // the command and #-mention lists the catalog and the two Skills-tab switches (2026-09-17);
         // Ctrl+C over a selection writes the clipboard with /copy's writer.
-        _input = new InputLine(_pane, keys, clipboard, _transcript, clipboardImage, AtChoices, CommandChoices, ArgumentChoices, HashChoices, DollarChoices, _copy, PercentChoices, workflows: StarChoices, shares: CaretChoices)
+        _input = new InputLine(_pane, keys, clipboard, _transcript, clipboardImage, AtChoices, () => CommandChoices(), ArgumentChoices, HashChoices, DollarChoices, _copy, PercentChoices, workflows: StarChoices, shares: CaretChoices)
         {
         };
         _input.PathArgument = TakesPathArgument;   // a mention in any other command's text completes (2026-09-30)
@@ -2021,6 +2034,12 @@ internal sealed partial class ChatScreen
             if (tool.Zone is ScreenPane.ToolbarZone.Kv && EmbeddedKvWord() is { } kvWord)
             {
                 _pane.Flash(ToolbarItems.KvNote(kvWord));   // the KV cache item (2026-12-04; its own item since 2026-12-05)
+                return;
+            }
+
+            if (tool.Zone is ScreenPane.ToolbarZone.Unloaded)
+            {
+                _pane.Flash(ToolbarItems.IdleUnloadNote(_effective().EmbeddedIdleUnloadMinutes));   // 💤 (2026-12-31)
                 return;
             }
 
@@ -3189,6 +3208,17 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
+    /// The line 💤 after the model's name runs (2026-12-31, the user's report: it opened <c>/reasoning</c>): <c>/settings</c> on <i>Embedded idle
+    /// unload</i>, no edit started; the app's own form, neither offered nor documented, as <see cref="BarSettingsLine(ScreenPane.ToolbarZone)"/>'s is. Pinned.
+    /// </summary>
+    internal const string IdleUnloadRowLine = SlashCommands.SettingsWord + " " + IdleUnloadRowArgs;
+
+    private const string IdleUnloadRowArgs = "row:idle-unload";
+
+    /// <summary>The row <c>/settings</c>' argument lands on (<see cref="IdleUnloadRowLine"/>'s form); null for any other argument. Pure.</summary>
+    internal static SettingsField? SettingsRowOf(string args) => args.Trim() == IdleUnloadRowArgs ? SettingsField.EmbeddedIdleUnloadMinutes : null;
+
+    /// <summary>
     /// The pane a lower rule item opens, by its command: 📦 <c>/update</c>, ⚡ <c>/process</c>, ⏳ <c>/queue</c>, 📥 <c>/downloads</c> and 🌱 <see cref="SeedRowLine"/>; null for an item
     /// that acts instead (the loop, the setups, 🖼️, 🧠, 🧟, 📷, 💤, 📌). Read by the item's double-click and, since 2026-12-18 (the user's ask), by one over
     /// an open pane (<see cref="OffPaneLine"/>). Pure; pinned.
@@ -3226,7 +3256,7 @@ internal sealed partial class ChatScreen
     /// The command a double-click off an open pane names (later on 2026-09-21, the user's ask): a
     /// toolbar glyph's word, the path's <see cref="CwdBrowseLine"/>, a bar's blanks that bar's page
     /// (<see cref="BarSettingsLine(ScreenPane.ToolbarZone)"/>); on the hint row the model name <c>/server</c> (2026-09-22), its reasoning mark
-    /// <c>/reasoning</c>; on the lower rule an item that opens a pane (<see cref="LowerRulePane"/>, 2026-12-18), where one that acts names nothing,
+    /// <c>/reasoning</c>, 💤 after that <see cref="IdleUnloadRowLine"/> (2026-12-31, the toolbar's too); on the lower rule an item that opens a pane (<see cref="LowerRulePane"/>, 2026-12-18), where one that acts names nothing,
     /// so a click meant to close a pane never cancels a job. A strip glyph names
     /// nothing (the switches are the idle line's), nor does the tally (never
     /// drawn under a pane). The screen closes the pane the word owns, or switches to the one it
@@ -3240,6 +3270,7 @@ internal sealed partial class ChatScreen
             ScreenPane.ToolbarZone.Model => SlashCommands.ServerWord,   // 2026-10-12: as the hint row's model name
             ScreenPane.ToolbarZone.Mark => SlashCommands.ReasoningWord,   // later on 2026-10-12: as the hint row's mark
             ScreenPane.ToolbarZone.Kv => ServerKvLine,   // 2026-12-04: the KV cache's precision after it
+            ScreenPane.ToolbarZone.Unloaded => IdleUnloadRowLine,   // 2026-12-31
             _ => BarSettingsLine(tool.Zone) ?? ToolbarWord(tool.Glyph),
         },
         { LowerRule: { } item } => LowerRulePane(item),
@@ -3248,6 +3279,7 @@ internal sealed partial class ChatScreen
             ScreenPane.HintZone.Trailer => SlashCommands.ServerWord,
             ScreenPane.HintZone.Mark => SlashCommands.ReasoningWord,
             ScreenPane.HintZone.Kv => ServerKvLine,   // 2026-12-04
+            ScreenPane.HintZone.Unloaded => IdleUnloadRowLine,   // 2026-12-31
             ScreenPane.HintZone.Path => CwdBrowseLine,
             ScreenPane.HintZone.Scrolled => SlashCommands.SettingsWord,
             _ => BarSettingsLine(row.Zone),
@@ -3446,7 +3478,8 @@ internal sealed partial class ChatScreen
     /// the empty circle for <c>none</c> since 2026-09-21) — <c>Qwen3-30B ◕</c> in place of
     /// <c>(high)</c>, the user's call 2026-09-15; the level in force on the model since 2026-12-25, not the one saved; empty while no server is connected, like the label.
     /// A double-click on it opens <c>/reasoning</c>, one on the name <c>/model</c>. Pinned. <paramref name="unloaded"/> (2026-11-16, plan
-    /// lucid-roaming-lantern #44): the embedded model unloaded while idle, <see cref="UnloadedGlyph"/> after the glyph, in the mark's cells.
+    /// lucid-roaming-lantern #44): the embedded model unloaded while idle, <see cref="UnloadedGlyph"/> after the glyph, in the mark's cells
+    /// but a click zone of its own since 2026-12-31 (<see cref="IdleUnloadRowLine"/>).
     /// </summary>
     public static string ModelMark(string? modelId, string reasoning, bool unloaded = false)
     {
@@ -3467,7 +3500,7 @@ internal sealed partial class ChatScreen
     public const string ServerKvNote = "the embedded KV cache's row in /settings";
 
     /// <summary>The unloaded model's mark (2026-11-16, #44): after the reasoning glyph at the PC, before the name on the page. Pinned.</summary>
-    public const string UnloadedGlyph = "💤";
+    public const string UnloadedGlyph = ScreenPane.UnloadedGlyph;
 
     /// <summary>The model's name as the page shows it: <see cref="UnloadedGlyph"/> leading while unloaded, so a clipped header still shows it.</summary>
     private string PageModelLabel() => (_session.ShownUnloaded ? UnloadedGlyph + " " : "") + ShownModelName();
@@ -4032,8 +4065,13 @@ internal sealed partial class ChatScreen
             },
             // The stored conversations (2026-12-04, the user's ask: the /sessions picker as a tab, after Context): ChatScreen.UsageSessions.cs.
             UsageSessionsInfoTab(reply),
-            // The session database and each model across the saved sessions (2026-12-06, the user's ask): read-only, ChatScreen.UsageDatabase.cs.
-            new(UsageText.DatabaseTabTitle, UsageDatabaseTab),
+            // The session database and each model across the saved sessions (2026-12-06, the user's ask), with 📗 export and 🧹 reclaim since 2026-12-31:
+            // ChatScreen.UsageDatabase.cs.
+            new(UsageText.DatabaseTabTitle, UsageDatabaseTab)
+            {
+                Buttons = [UsageDatabaseExportButton(), UsageDatabaseReclaimButton(reply)],
+                HintNow = () => UsageText.DatabaseHint(UsageDatabaseHasSessions(), UsageDatabaseReclaimable()),
+            },
             // The model scorecard (2026-11-21, feature idea #7): one grouped query when the tab is built, at the width of that build; the Bench tab
             // since 2026-11-27, with /bench's saved runs beside it; second since 2026-11-28 (Item #6 of the /usage cleanup, the user's ask).
             // Since 2026-11-28 (Item #8 of the /usage cleanup) a row cursor on its grid rows and runs: Del deletes, asking; 🗑️ delete all.
@@ -6169,43 +6207,46 @@ internal sealed partial class ChatScreen
     /// The input line's command list (2026-09-17): the base commands — less <c>/exit</c> under
     /// <c>Hide /exit autocomplete</c> (2026-09-18) and less <c>/queue</c> while <c>Queue mode</c>
     /// is <c>disabled</c> (later that day, as <c>Queue messages</c> off; a pane there would list nothing), and less <c>/export</c> while the
-    /// conversation isn't saved, so there is nothing to export (2026-12-23, the user's ask). Every switch is read at each call
+    /// conversation isn't saved, so there is nothing to export (2026-12-23, the user's ask), and less <c>/gituser</c> while <c>GitLib tools</c>
+    /// is off, as it would only say so (2026-12-31, the user's ask; <paramref name="help"/>'s list keeps it, being help). Every switch is read at each call
     /// (every keystroke). The loaded skills sat in it as <c>/name</c> under <c>Skill slash commands</c>
     /// until later on 2026-09-18, when the switch went (the user's call: the <c>#</c>-mention covers it).
     /// </summary>
-    private IReadOnlyList<CompletionItem> CommandChoices()
+    private IReadOnlyList<CompletionItem> CommandChoices(bool help = false)
     {
         var effective = _effective();
-        return CommandItems(effective.HideExitAutocomplete, hideQueue: QueueModeNow() == Queueing.Disabled, hideExport: _sessionId is null, custom: _customCommands.Recent().Commands);
+        return CommandItems(effective.HideExitAutocomplete, hideQueue: QueueModeNow() == Queueing.Disabled, hideExport: _sessionId is null, custom: _customCommands.Recent().Commands,
+            hideGitUser: !help && !effective.GitLibTools);
     }
 
     /// <summary>
     /// <see cref="SlashCommands.Completions"/> (or <see cref="SlashCommands.CompletionsWithoutExit"/>
     /// under <paramref name="hideExit"/>; less <see cref="SlashCommands.QueueWord"/> under
-    /// <paramref name="hideQueue"/>; less <see cref="SlashCommands.ExportWord"/> under <paramref name="hideExport"/>). With no flag the base list itself comes back. Since 2026-10-30 (the custom commands plan) the
+    /// <paramref name="hideQueue"/>; less <see cref="SlashCommands.ExportWord"/> under <paramref name="hideExport"/>; less
+    /// <see cref="SlashCommands.GitUserWord"/> under <paramref name="hideGitUser"/>). With no flag the base list itself comes back. Since 2026-10-30 (the custom commands plan) the
     /// <paramref name="custom"/> commands join it, one list sorted as <see cref="SlashCommands.Completions"/> is (ordinal by word), so
     /// <c>/review</c> sits between <c>/rename</c> and <c>/rewind</c>; the note's <c>· profile</c> or <c>· global</c> tells one apart
     /// (<see cref="CustomCommandText.CompletionNote"/>). Pure; pinned.
     /// </summary>
-    public static IReadOnlyList<CompletionItem> CommandItems(bool hideExit = false, bool hideQueue = false, IReadOnlyList<CustomCommand>? custom = null, bool hideExport = false)
+    public static IReadOnlyList<CompletionItem> CommandItems(bool hideExit = false, bool hideQueue = false, IReadOnlyList<CustomCommand>? custom = null, bool hideExport = false, bool hideGitUser = false)
     {
         // One scan's list is one instance (Recent's), so the merged, sorted list is kept against it (2026-10-31, review P1-10: built on every
         // keystroke); one entry swapped whole, read once, so a Web UI thread never sees it torn.
-        if (Volatile.Read(ref s_commandItems) is { } cached && ReferenceEquals(cached.Custom, custom) && cached.HideExit == hideExit && cached.HideQueue == hideQueue && cached.HideExport == hideExport)
+        if (Volatile.Read(ref s_commandItems) is { } cached && ReferenceEquals(cached.Custom, custom) && cached.HideExit == hideExit && cached.HideQueue == hideQueue && cached.HideExport == hideExport && cached.HideGitUser == hideGitUser)
         {
             return cached.Items;
         }
 
-        var items = BuildCommandItems(hideExit, hideQueue, hideExport, custom);
-        Volatile.Write(ref s_commandItems, new CommandItemsEntry(custom, hideExit, hideQueue, hideExport, items));
+        var items = BuildCommandItems(hideExit, hideQueue, hideExport, hideGitUser, custom);
+        Volatile.Write(ref s_commandItems, new CommandItemsEntry(custom, hideExit, hideQueue, hideExport, hideGitUser, items));
         return items;
     }
 
-    private sealed record CommandItemsEntry(IReadOnlyList<CustomCommand>? Custom, bool HideExit, bool HideQueue, bool HideExport, IReadOnlyList<CompletionItem> Items);
+    private sealed record CommandItemsEntry(IReadOnlyList<CustomCommand>? Custom, bool HideExit, bool HideQueue, bool HideExport, bool HideGitUser, IReadOnlyList<CompletionItem> Items);
 
     private static CommandItemsEntry? s_commandItems;
 
-    private static IReadOnlyList<CompletionItem> BuildCommandItems(bool hideExit, bool hideQueue, bool hideExport, IReadOnlyList<CustomCommand>? custom)
+    private static IReadOnlyList<CompletionItem> BuildCommandItems(bool hideExit, bool hideQueue, bool hideExport, bool hideGitUser, IReadOnlyList<CustomCommand>? custom)
     {
         var baseList = hideExit ? SlashCommands.CompletionsWithoutExit : SlashCommands.Completions;
         if (hideQueue)
@@ -6216,6 +6257,11 @@ internal sealed partial class ChatScreen
         if (hideExport)
         {
             baseList = baseList.Where(item => item.Text != SlashCommands.ExportWord).ToArray();
+        }
+
+        if (hideGitUser)
+        {
+            baseList = baseList.Where(item => item.Text != SlashCommands.GitUserWord).ToArray();
         }
 
         if (custom is { Count: > 0 })
@@ -6403,7 +6449,8 @@ internal sealed partial class ChatScreen
          string? PushToTalkKey = null,   // 2026-12-19: /stt pttkey's key in use; null reads as the default
          Func<IReadOnlyList<CompletionItem>>? AuditBranches = null,   // 2026-12-23 (#29): /code audit branch's local branches
          Func<string, string?>? AuditExisting = null,   // 2026-12-23 (#14): a /code audit word's path, so the brief's start is the parse's
-         ReasoningChoices? Reasoning = null);   // 2026-12-25: the model's own levels for /reasoning; null offers all five
+         ReasoningChoices? Reasoning = null,   // 2026-12-25: the model's own levels for /reasoning; null offers all five
+         Func<IReadOnlyList<CompletionItem>>? HelpCommands = null);   // 2026-12-31: /help's words, /gituser among them whatever GitLib tools says; null reads Commands
 
     /// <summary>The note beside <c>on</c> / <c>off</c> on a switch's list: what the switch is. Pinned.</summary>
     public static string SwitchSubject(SlashCommand command) => command switch
@@ -7187,7 +7234,7 @@ internal sealed partial class ChatScreen
                 // The custom commands too (2026-12-23, the completion review's #22): the bare / list's own, which holds them.
                 return argText.Length == 0 || argText.Contains(' ', StringComparison.Ordinal)
                     ? []
-                    : MentionCompleter.Matches((sources.Commands?.Invoke() ?? SlashCommands.Completions).Select(item => item with { Text = item.Text.TrimStart('/') }).ToList(), argText);
+                    : MentionCompleter.Matches(((sources.HelpCommands ?? sources.Commands)?.Invoke() ?? SlashCommands.Completions).Select(item => item with { Text = item.Text.TrimStart('/') }).ToList(), argText);
 
             case SlashCommand.Skills:
                 // purge (2026-09-30): its second word, list or commit, then the age as free text. (add, 2026-09-26, retired 2026-12-06.)
@@ -7413,8 +7460,8 @@ internal sealed partial class ChatScreen
                 return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches([new(Updates.UpdateText.NotesWord, Updates.UpdateText.NotesNote), new(Updates.UpdateText.RollbackWord, Updates.UpdateText.RollbackNote), new(Updates.UpdateText.CancelWord, Updates.UpdateText.CancelNote)], argText);
 
             case SlashCommand.Downloads:
-                // clear (2026-12-07); one word, so a space closes the list.
-                return argText.Contains(' ', StringComparison.Ordinal) ? [] : MentionCompleter.Matches([new(Downloads.DownloadText.ClearWord, Downloads.DownloadText.ClearNote)], argText);
+                // clear (2026-12-07) and the downloaded pictures' four (2026-12-31); one word, so a space closes the list.
+                return PictureFolderCommand.Complete(argText, Downloads.DownloadText.Words);
 
             case SlashCommand.Process:
                 // The background processes' ids, newest first, with their state and command (2026-10-05); one id, so a space closes the list.
@@ -8028,7 +8075,8 @@ internal sealed partial class ChatScreen
             GlobalSkillsOff: !_skillRoots().GlobalOn,   // /skills new without --global while Global skills is off (2026-11-30, Item #27)
             BenchRuns: BenchCompletionRuns,   // /bench forget's models and levels (2026-11-28), read once a change (2026-11-29, #65)
             PushToTalkKey: _effective().SttPushToTalkKey,   // /stt pttkey's key in use (2026-12-19)
-            Commands: CommandChoices);   // /timer … -- /<command> (2026-11-29): the bare / list's commands
+            HelpCommands: () => CommandChoices(help: true),
+            Commands: () => CommandChoices());   // /timer … -- /<command> (2026-11-29): the bare / list's commands
         return ArgumentPaths(command, argText, sources) is { } paths
             ? new ArgumentList([], paths.Paths, paths.Truncated)
             : new ArgumentList(ArgumentItems(command, argText, sources));
@@ -8765,31 +8813,32 @@ internal sealed partial class ChatScreen
     /// <param name="reading">The PDF reader (2026-10-14, the PDF plan's phase 1): adds <c>read_pdf</c> right after <c>read_file</c>; null = without it (the tests that count the rest, as <paramref name="pdf"/>).</param>
     /// <param name="editing">The PDF editor (2026-10-14, the PDF plan's phase 4b): adds <c>pdf_edit</c> last, after <c>convert_to_pdf</c>; null = without it.</param>
     /// <param name="time">The Office converters' clock (2026-10-29): their default names and the files' times; the system's when null.</param>
+    /// <param name="downloads">The profile's downloads folder (2026-12-31), read-only: the reading tools and <c>copy</c> reach a full path there; null = without it.</param>
     public static IReadOnlyList<AIFunction> FileTools(WorkingDirectory files, Func<bool> isDefault, Action<string> openFile, Func<AppSettingsData> effective, UncAccess? unc = null, PdfConverter? pdf = null, WorkingDirectory? images = null, Func<string, string>? openPicture = null, PdfReading? reading = null, PdfEditing? editing = null, TimeProvider? time = null, Office.DocxConverter? docx = null,
-        Func<bool>? isPrivate = null, Favorites.FavoriteFileHooks? favorites = null, PrivateDeleteHooks? privateDeletes = null)
+        Func<bool>? isPrivate = null, Favorites.FavoriteFileHooks? favorites = null, PrivateDeleteHooks? privateDeletes = null, WorkingDirectory? downloads = null)
     {
         var tools = new List<AIFunction>(19)
         {
             new GetWorkingDirectoryTool(files, isDefault),
-            new SearchFilesTool(files, effective, images),
-            new FileInfoTool(files, images),
-            new ReadFileTool(files),
+            new SearchFilesTool(files, effective, images) { Downloads = downloads },
+            new FileInfoTool(files, images) { Downloads = downloads },
+            new ReadFileTool(files) { Downloads = downloads },
         };
 
         if (reading is not null)
         {
-            tools.Add(new ReadPdfTool(files, reading, effective, unc, images));
+            tools.Add(new ReadPdfTool(files, reading, effective, unc, images) { Downloads = downloads });
         }
 
         tools.AddRange(
         [
-            new ReadOfficeTool(files, effective, unc, images),
-            new CompareDocumentsTool(files, reading, effective, unc, images),
+            new ReadOfficeTool(files, effective, unc, images) { Downloads = downloads },
+            new CompareDocumentsTool(files, reading, effective, unc, images) { Downloads = downloads },
             new WriteFileTool(files),
             new PatchFileTool(files),
             new CreateDirectoryTool(files),
             new MoveTool(files, favorites),
-            new CopyTool(files, images, isPrivate),
+            new CopyTool(files, images, isPrivate) { Downloads = downloads },
             new DeleteTool(files, () => files.RecycleDeletes?.Invoke() is not null, favorites, privateDeletes),
             new ZipTool(files),
             new UnzipTool(files),
@@ -8825,19 +8874,20 @@ internal sealed partial class ChatScreen
     /// <param name="splashDirectory">The loaded profile's splash folder, read at each call (2026-10-12); null leaves <c>set_splash_image</c> out.</param>
     /// <param name="rendering">The pictures drawn in the headless browser (2026-11-16, plan sharded-hugging-puppy #9): <c>render_picture</c>,
     /// <c>render_chart</c> and <c>render_collage</c> after <c>image_edit</c>, offered on a turn while a browser is found; null leaves them out.</param>
+    /// <param name="downloads">The profile's downloads folder (2026-12-31), read-only: the reading tools and <c>copy</c> reach a full path there; null = without it.</param>
     /// <param name="time">The clock the render tools stamp a saved picture's name from (2026-11-28, #13); null is the system's.</param>
     /// <param name="favorites">The loaded profile's picture favorites (2026-11-29): <c>image_edit</c>'s replacing conversion moves a mark, and the
     /// favorites tools join last; null leaves both out.</param>
     /// <param name="favoriteHooks">The favorites tools' hooks (2026-11-29, G25): <c>favorite_copy</c>'s ask and private check, <c>favorite_edit</c>'s notice.</param>
     public static IReadOnlyList<AIFunction> ImageTools(WorkingDirectory files, Func<AppSettingsData> effective, WorkingDirectory? images = null, Func<string>? splashDirectory = null, Render.PictureRendering? rendering = null,
-        TimeProvider? time = null, Func<PictureFavorites>? favorites = null, FavoriteToolHooks? favoriteHooks = null)
+        TimeProvider? time = null, Func<PictureFavorites>? favorites = null, FavoriteToolHooks? favoriteHooks = null, WorkingDirectory? downloads = null)
     {
         if (!ImageCodecs.Available)
         {
             return [];
         }
 
-        var tools = new List<AIFunction> { new ViewImageTool(files, effective, images), new ImageInfoTool(files, effective, images), new ImageEditTool(files, effective, images, favorites) };
+        var tools = new List<AIFunction> { new ViewImageTool(files, effective, images) { Downloads = downloads }, new ImageInfoTool(files, effective, images) { Downloads = downloads }, new ImageEditTool(files, effective, images, favorites) };
         if (rendering is not null)
         {
             tools.AddRange([new RenderPictureTool(files, rendering, images, effective, time), new RenderChartTool(files, rendering, images, effective, time), new RenderCollageTool(files, rendering, images, effective, time)]);
@@ -8852,9 +8902,9 @@ internal sealed partial class ChatScreen
         if (favorites is not null)
         {
             var hooks = favoriteHooks ?? new FavoriteToolHooks(null);
-            tools.Add(new FavoritePicturesTool(files, favorites, effective, images));
-            tools.Add(new FavoriteEditTool(files, favorites, images) { Marked = hooks.Marked });
-            tools.Add(new FavoriteCopyTool(files, favorites, hooks.Confirm, images, hooks.IsPrivate) { NotAskedTail = hooks.NotAskedTail });
+            tools.Add(new FavoritePicturesTool(files, favorites, effective, images) { Downloads = downloads });
+            tools.Add(new FavoriteEditTool(files, favorites, images) { Marked = hooks.Marked, Downloads = downloads });
+            tools.Add(new FavoriteCopyTool(files, favorites, hooks.Confirm, images, hooks.IsPrivate) { NotAskedTail = hooks.NotAskedTail, Downloads = downloads });
         }
 
         return tools;
@@ -8872,12 +8922,12 @@ internal sealed partial class ChatScreen
     /// <c>browser-window</c> (the screen on Windows; null keeps the default browser).
     /// </summary>
     public static IReadOnlyList<AIFunction> WebTools(WebAccess web, WorkingDirectory files, Func<AppSettingsData> effective, BotCheckSolver? botCheck = null, WebLinkHooks? links = null, Func<Uri, string?>? openInWindow = null, Func<Uri, CancellationToken, Task<YouTubeLinkOutcome>>? openYouTube = null, BrowserControl? browserControl = null,
-        Func<bool>? browserControlOffered = null)
+        Func<bool>? browserControlOffered = null, Func<PageSaves?>? pageSaves = null)
     {
         var tools = new List<AIFunction>
         {
             new WebSearchTool(web, effective),
-            new WebFetchTool(web, effective, botCheck),
+            new WebFetchTool(web, effective, botCheck, pageSaves),
             new OpenUrlTool(web, effective, openInWindow, openYouTube, browserControl, browserControlOffered),   // YouTube's links first where YouTube › Open links in says (2026-10-16)
         };
         if (links is not null)
@@ -13380,7 +13430,7 @@ internal sealed partial class ChatScreen
     /// picture tools and a double-click do (<see cref="ResolvePicture"/>), anything else in the working directory. Until then the user's own
     /// saved picture was refused with the model's sentence (<see cref="FileText.InImagesFolder"/>, "this tool cannot reach it").
     /// </summary>
-    private WorkingDirectory ViewFiles(string path) => FileTool.For(_files, _images, path);
+    private WorkingDirectory ViewFiles(string path) => FileTool.For(_files, _images, path, _downloads);
 
     /// <summary>Whether <paramref name="path"/> is a folder <c>/view</c> reaches, for <see cref="HandleViewAsync"/>'s no-viewer fallback.</summary>
     private bool IsSandboxFolder(string path) => ViewFiles(path).Resolve(path, forWrite: false, out string full) == FileOutcome.Ok && Directory.Exists(full);
@@ -13821,8 +13871,7 @@ internal sealed partial class ChatScreen
     /// </summary>
     private async Task PurgePictureFolderAsync(string? folderSetting, string folderLabel, CancellationToken cancellationToken)
     {
-        string folder = ComfyStudio.OutputFolder(folderSetting);
-        var outcome = _images.Resolve(folder, forWrite: true, out string full);
+        var outcome = ResolvePictureFolder(_images, folderSetting, out string folder, out string full);
         if (outcome == FileOutcome.Ok && string.Equals(full, _images.Root, StringComparison.OrdinalIgnoreCase))
         {
             _flow.Error(PurgeHereError(folderLabel));
@@ -13835,16 +13884,8 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        // Listed on a pool thread under the spinner, Esc watched (later on 2026-10-20, the code review: on the screen's thread, a huge folder froze it).
-        PurgeListing? listed = null;
-        bool stopped = await WaitUnderWatchAsync(token => _transcript.WithSpinnerAsync(PurgeListingLabel, async () =>
+        if (await ListPurgeAsync(_images, folder, cancellationToken).ConfigureAwait(false) is not { } listing)
         {
-            listed = await Task.Run(() => _images.ListPurge(folder, token), token).ConfigureAwait(false);
-            return true;
-        }), KeySource.IsTurnCancel, cancellationToken).ConfigureAwait(false);
-        if (stopped || listed is not { } listing)
-        {
-            _flow.Notice(PurgeListingStoppedNotice);
             return;
         }
 
@@ -13854,106 +13895,176 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        if (listing.Outcome == FileOutcome.IsAFile)
-        {
-            _flow.Error(PurgeFailedError(full, "it is a file, not a folder"));
-            return;
-        }
-
-        if (listing.Outcome != FileOutcome.Ok)
-        {
-            _flow.Error(PurgeFailedError(full, listing.Detail.Length > 0 ? listing.Detail : listing.Outcome.ToString()));
-            return;
-        }
-
-        // A favorite, and a folder holding one, are never purged (2026-11-29, the picture favorites): left out of the listing and the counts.
-        int spared = 0;
-        if (!SpareFavorites(ref listing, ref spared, full))
+        if (SaidUnlisted(listing, full))
         {
             return;
         }
 
-        // The way, decided once: the yes below is to this question, so the purge is handed this bin (or none), never the setting again.
-        IRecycleBin? bin = null;
-        string? noBinWhy = null;
-        if (_effective().FileDeletesToRecycleBin && _recycleBin is { } recycle)
+        await PurgeListedAsync(new PurgeWork(_images, full, listing), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// One purge from its listing to its report (2026-12-31, out of <see cref="PurgePictureFolderAsync"/> with the downloads folder's purges):
+    /// what is left to go, how many favorites stay, and what else narrows it. <see cref="Narrow"/> runs again after each yes, with the favorites:
+    /// a download can start on a file while the question waits.
+    /// </summary>
+    private sealed class PurgeWork(WorkingDirectory files, string full, PurgeListing listing)
+    {
+        public WorkingDirectory Files { get; } = files;
+
+        public string Full { get; } = full;
+
+        public PurgeListing Listing { get; set; } = listing;
+
+        public int Spared { get; set; }
+
+        public Func<PurgeListing, PurgeListing>? Narrow { get; init; }
+
+        /// <summary>The question, from the way decided; null is <see cref="PurgePrompt"/>.</summary>
+        public Func<PurgeWork, bool, string?, string>? Prompt { get; init; }
+
+        /// <summary>The line once all of it went to the bin; null is <see cref="PurgedToBinNotice"/>.</summary>
+        public Func<PurgeResult, string>? SentToBin { get; init; }
+    }
+
+    // The folder listed on a pool thread under the spinner, Esc watched (later on 2026-10-20, the code review: on the screen's thread, a huge
+    // folder froze it); null (said) when Esc stopped it. As the app's: the write guard refuses the model alone.
+    private async Task<PurgeListing?> ListPurgeAsync(WorkingDirectory files, string folder, CancellationToken cancellationToken)
+    {
+        PurgeListing? listed = null;
+        bool stopped = await WaitUnderWatchAsync(token => _transcript.WithSpinnerAsync(PurgeListingLabel, async () =>
         {
-            if (recycle.Probe(full) is { } refused)
-            {
-                noBinWhy = refused.Outcome == RecycleOutcome.NoBin || refused.Message.Length == 0 ? FileText.RecycleNoBinHere : refused.Message;
-            }
-            else
-            {
-                bin = recycle;
-            }
+            listed = await Task.Run(() => files.Options.PurgesRoot ? WriteGuard.AsApp(() => files.ListPurge(folder, token)) : files.ListPurge(folder, token), token).ConfigureAwait(false);
+            return true;
+        }), KeySource.IsTurnCancel, cancellationToken).ConfigureAwait(false);
+        if (stopped || listed is null)
+        {
+            _flow.Notice(PurgeListingStoppedNotice);
+            return null;
         }
 
-        if (!await ConfirmAsync(PurgePrompt(full, listing.Files, listing.Folders, listing.Bytes, bin is not null, noBinWhy, listing.Links, spared), cancellationToken).ConfigureAwait(false))
+        return listed;
+    }
+
+    // A listing that failed, said; false for one that can go on.
+    private bool SaidUnlisted(PurgeListing listing, string full)
+    {
+        if (listing.Outcome == FileOutcome.Ok)
+        {
+            return false;
+        }
+
+        _flow.Error(PurgeFailedError(full, listing.Outcome == FileOutcome.IsAFile ? "it is a file, not a folder"
+            : listing.Detail.Length > 0 ? listing.Detail : listing.Outcome.ToString()));
+        return true;
+    }
+
+    // The way a purge goes, decided once before its question, never read again: the bin, or none with why the drive has none.
+    private (IRecycleBin? Bin, string? NoBinWhy) PurgeWay(string full)
+    {
+        if (!_effective().FileDeletesToRecycleBin || _recycleBin is not { } recycle)
+        {
+            return (null, null);
+        }
+
+        return recycle.Probe(full) is { } refused
+            ? (null, refused.Outcome == RecycleOutcome.NoBin || refused.Message.Length == 0 ? FileText.RecycleNoBinHere : refused.Message)
+            : (recycle, null);
+    }
+
+    // The question, then the purge, then its line. A favorite, and a folder holding one, are never purged (2026-11-29, the picture favorites).
+    private async Task PurgeListedAsync(PurgeWork work, CancellationToken cancellationToken)
+    {
+        if (!SpareFavorites(work))
+        {
+            return;
+        }
+
+        var (bin, noBinWhy) = PurgeWay(work.Full);
+        if (!await ConfirmAsync(PromptOf(work, bin is not null, noBinWhy), cancellationToken).ConfigureAwait(false))
         {
             _flow.Notice(KeptNotice);
             return;
         }
 
-        // Marked while the question waited (review #87): spared again from a fresh read.
-        if (!SpareFavorites(ref listing, ref spared, full))
+        if (await PurgeAgreedAsync(work, bin, cancellationToken).ConfigureAwait(false) is { } result)
         {
-            return;
+            ReportPurge(work.Full, result, work.SentToBin);
         }
 
-        var result = await RunPurgeAsync(listing, bin, cancellationToken).ConfigureAwait(false);
-        if (result.Stop == PurgeStop.NoBin && result.Recycled == 0)
-        {
-            // Nothing went to a bin that isn't there, and nothing was deleted for good: the rest asked again, for good.
-            var rest = listing.Rest(result.Done);
-            if (!await ConfirmAsync(PurgePrompt(full, rest.Files, rest.Folders, rest.Bytes, toBin: false, FileText.RecycleNoBinHere, rest.Links, spared), cancellationToken).ConfigureAwait(false))
-            {
-                if (result.Removed == 0)
-                {
-                    _flow.Notice(KeptNotice);
-                }
-                else
-                {
-                    ReportPurge(full, result);
-                }
-
-                return;
-            }
-
-            if (!SpareFavorites(ref rest, ref spared, full))
-            {
-                ReportPurge(full, result);
-                return;
-            }
-
-            result = result.Then(await RunPurgeAsync(rest, null, cancellationToken).ConfigureAwait(false));
-        }
-
-        ReportPurge(full, result);
         DrainDiagnostics();
     }
 
-    /// <summary>
-    /// The purge's favorites taken out of <paramref name="listing"/> from a fresh read, <paramref name="spared"/> counting up. False (said) when
-    /// nothing is left to purge, or when the favorites can't be read for certain (2026-11-29, review #32: it can't tell what to spare). Run at
-    /// the listing and again after each yes (review #87: a picture marked while the question waited).
-    /// </summary>
-    private bool SpareFavorites(ref PurgeListing listing, ref int spared, string full)
+    private static string PromptOf(PurgeWork work, bool toBin, string? noBinWhy) =>
+        work.Prompt?.Invoke(work, toBin, noBinWhy)
+        ?? PurgePrompt(work.Full, work.Listing.Files, work.Listing.Folders, work.Listing.Bytes, toBin, noBinWhy, work.Listing.Links, work.Spared);
+
+    /// <summary>What was agreed to, purged: null (said) when nothing was left to go or the user kept the rest.</summary>
+    private async Task<PurgeResult?> PurgeAgreedAsync(PurgeWork work, IRecycleBin? bin, CancellationToken cancellationToken)
     {
-        var snapshot = FavoritesSnapshotNow();
-        if (!snapshot.Sure)
+        // Marked while the question waited (review #87): spared again from a fresh read.
+        if (!SpareFavorites(work))
+        {
+            return null;
+        }
+
+        var result = await RunPurgeAsync(work.Files, work.Listing, bin, cancellationToken).ConfigureAwait(false);
+        if (result.Stop != PurgeStop.NoBin || result.Recycled != 0)
+        {
+            return result;
+        }
+
+        // Nothing went to a bin that isn't there, and nothing was deleted for good: the rest asked again, for good.
+        work.Listing = work.Listing.Rest(result.Done);
+        if (!await ConfirmAsync(PromptOf(work, false, FileText.RecycleNoBinHere), cancellationToken).ConfigureAwait(false))
+        {
+            if (result.Removed == 0)
+            {
+                _flow.Notice(KeptNotice);
+                return null;
+            }
+
+            return result;
+        }
+
+        return SpareFavorites(work)
+            ? result.Then(await RunPurgeAsync(work.Files, work.Listing, null, cancellationToken).ConfigureAwait(false))
+            : result;
+    }
+
+    /// <summary>
+    /// The purge's favorites, and what its own rule leaves (<see cref="PurgeWork.Narrow"/>), taken out of its listing from a fresh read. False
+    /// (said) when nothing is left to purge, or when the favorites can't be read for certain (2026-11-29, review #32: it can't tell what to spare).
+    /// Run at the listing and again after each yes (review #87: a picture marked while the question waited).
+    /// </summary>
+    private bool SpareFavorites(PurgeWork work)
+    {
+        if (!TrySpareFavorites(work))
         {
             _flow.Error(FavoritesText.FavoritesUnreadable);
             return false;
         }
 
-        listing = listing.Sparing(snapshot.Items.Select(i => i.FullPath).ToList(), out int more);
-        spared += more;
-        if (listing.Entries.Count == 0)
+        if (work.Listing.Entries.Count == 0)
         {
-            _flow.Notice(FavoritesText.PurgeAllFavoritesNotice(full, spared));
+            _flow.Notice(work.Spared > 0 ? FavoritesText.PurgeAllFavoritesNotice(work.Full, work.Spared) : PurgeEmptyNotice(work.Full));
             return false;
         }
 
+        return true;
+    }
+
+    // SpareFavorites with nothing said; false for favorites that can't be read for certain.
+    private bool TrySpareFavorites(PurgeWork work)
+    {
+        var snapshot = FavoritesSnapshotNow();
+        if (!snapshot.Sure)
+        {
+            return false;
+        }
+
+        work.Listing = (work.Narrow?.Invoke(work.Listing) ?? work.Listing).Sparing(snapshot.Items.Select(i => i.FullPath).ToList(), out int more);
+        work.Spared += more;
         return true;
     }
 
@@ -13961,19 +14072,19 @@ internal sealed partial class ChatScreen
     /// One run of a purge on a pool thread under the spinner, Esc (and Ctrl+C, the Web UI's Stop) watched: the purge reads the token between
     /// items and says where it stopped (2026-10-20, the code review: one shell call per item under a spinner Esc couldn't stop).
     /// </summary>
-    private async Task<PurgeResult> RunPurgeAsync(PurgeListing listing, IRecycleBin? bin, CancellationToken cancellationToken)
+    private async Task<PurgeResult> RunPurgeAsync(WorkingDirectory files, PurgeListing listing, IRecycleBin? bin, CancellationToken cancellationToken)
     {
         PurgeResult? result = null;
         string label = bin is null ? PurgeDeletingLabel(listing.Entries.Count) : PurgeMovingLabel(listing.Entries.Count);
         await WaitUnderWatchAsync(token => _transcript.WithSpinnerAsync(label, async () =>
         {
-            result = await Task.Run(() => _images.PurgeFolder(listing, bin, token), CancellationToken.None).ConfigureAwait(false);
+            result = await Task.Run(() => files.PurgeFolder(listing, bin, token), CancellationToken.None).ConfigureAwait(false);
             return true;
         }), KeySource.IsTurnCancel, cancellationToken).ConfigureAwait(false);
         return result ?? new PurgeResult(FileOutcome.Failed, 0, 0, 0) { ToBin = bin is not null, Entries = listing.Entries.Count, Stop = PurgeStop.Cancelled };
     }
 
-    private void ReportPurge(string full, PurgeResult result)
+    private void ReportPurge(string full, PurgeResult result, Func<PurgeResult, string>? sentToBin = null)
     {
         if (result.Stop != PurgeStop.None)
         {
@@ -13992,7 +14103,7 @@ internal sealed partial class ChatScreen
         else if (result.Outcome == FileOutcome.Ok)
         {
             _transcript.Notice(result.ToBin
-                ? PurgedToBinNotice(full, result.Files, result.Folders, result.Bytes, result.Links, result.Vanished)
+                ? sentToBin?.Invoke(result) ?? PurgedToBinNotice(full, result.Files, result.Folders, result.Bytes, result.Links, result.Vanished)
                 : PurgedNotice(full, result.Files, result.Folders, result.Bytes, result.Links, result.Vanished));
         }
         else
@@ -14452,8 +14563,9 @@ internal sealed partial class ChatScreen
     public static string ProfileDeleteFailedError(string detail) => $"Could not delete the profile: {detail}";
 
     /// <summary>The confirmation line before a <c>/profile delete</c>; <c>y</c> or <c>yes</c> deletes, anything else keeps.</summary>
-    public static string DeleteProfilePrompt(string name) =>
-        $"{NoticeGlyphs.Profile}Delete profile \"{name}\" and everything in it (settings, memories, persona, operating rules, voice directive, MCP servers, sessions)?";
+    public static string DeleteProfilePrompt(string name, int downloads = 0, long downloadBytes = 0) =>
+        $"{NoticeGlyphs.Profile}Delete profile \"{name}\" and everything in it (settings, memories, persona, operating rules, voice directive, MCP servers, sessions)?"
+        + (downloads == 0 ? "" : $"\nIts downloads folder goes too, for good: {FileText.Count(downloads, "file", "files")}, {FileText.Size(downloadBytes)}.");   // 2026-12-31
 
     /// <summary>
     /// The confirmation line before a <c>/profile reset</c> — the user's wording (2026-09-20, later
@@ -15065,6 +15177,7 @@ internal sealed partial class ChatScreen
                                 ScreenPane.HintZone.Trailer => SlashCommands.ServerWord,
                                 ScreenPane.HintZone.Mark => SlashCommands.ReasoningWord,
                                 ScreenPane.HintZone.Kv => ServerKvLine,   // the KV cache's precision after it (2026-12-04)
+                                ScreenPane.HintZone.Unloaded => IdleUnloadRowLine,   // 💤 (2026-12-31)
                                 ScreenPane.HintZone.Path => CwdBrowseLine,   // the working directory (later on 2026-10-12), as the tool bar's path
                                 ScreenPane.HintZone.Usage => SlashCommands.UsageWord,
                                 _ => BarSettingsLine(hint.Hit.Zone) ?? SlashCommands.SettingsWord,
@@ -15091,6 +15204,7 @@ internal sealed partial class ChatScreen
                             ScreenPane.ToolbarZone.Model => SlashCommands.ServerWord,   // the model's name (2026-10-12), as the hint row's
                             ScreenPane.ToolbarZone.Mark => SlashCommands.ReasoningWord,   // its reasoning glyph (later on 2026-10-12)
                             ScreenPane.ToolbarZone.Kv => ServerKvLine,   // the KV cache's precision after it (2026-12-04)
+                            ScreenPane.ToolbarZone.Unloaded => IdleUnloadRowLine,   // 💤 (2026-12-31)
                             _ => BarSettingsLine(tool.Hit.Zone) ?? ToolbarWord(tool.Hit.Glyph),
                         };
                         if (TogglesWindow(toolbarLine) && CloseByChord(toolbarLine!))
@@ -17778,9 +17892,10 @@ internal sealed partial class ChatScreen
     /// <param name="open">A row whose edit runs as the pane opens (2026-09-30: the app's start opens the embedded catalog with it).</param>
     /// <param name="words">What followed <c>/settings</c> (2026-10-04): the settings search's words, or <c>changed</c>.</param>
     /// <param name="only"><paramref name="open"/>'s row alone (2026-11-23, <c>/advisor list</c>; <c>/catalog</c> since 2026-12-23): the menu closes when its edit ends.</param>
-    private async Task OpenSettingsAsync(CancellationToken cancellationToken, SettingsField? open = null, string? words = null, bool only = false)
+    /// <param name="at">A row to land on with no edit run (2026-12-31, 💤's double-click).</param>
+    private async Task OpenSettingsAsync(CancellationToken cancellationToken, SettingsField? open = null, string? words = null, bool only = false, SettingsField? at = null)
     {
-        var changes = await _menu.ShowAsync(cancellationToken, midTurn: false, open, words, only).ConfigureAwait(false);
+        var changes = await _menu.ShowAsync(cancellationToken, ReplyRun.Idle, open, words, only, at).ConfigureAwait(false);
         await ApplyMenuChangesAsync(changes, _menu.TakePendingEmbeddedModel(), cancellationToken).ConfigureAwait(false);
         await FollowModelJumpAsync(_transcript, cancellationToken).ConfigureAwait(false);
     }
@@ -18209,7 +18324,8 @@ internal sealed partial class ChatScreen
                 {
                     // A bar's open space (2026-12-18): that bar's page, Esc leaving the Layout tab on its row.
                     var bar = SettingsBarOf(args);
-                    await OpenSettingsAsync(cancellationToken, open: bar, words: bar is null ? args : null).ConfigureAwait(false);
+                    var row = SettingsRowOf(args);   // 💤's double-click (2026-12-31)
+                    await OpenSettingsAsync(cancellationToken, open: bar, words: bar is null && row is null ? args : null, at: row).ConfigureAwait(false);
                 }
 
                 return false;
@@ -19117,7 +19233,16 @@ internal sealed partial class ChatScreen
             return;
         }
 
-        if (!await ConfirmAsync(DeleteProfilePrompt(target), cancellationToken).ConfigureAwait(false))
+        // What browser sessions saved goes with it, for good (2026-12-31): named with its count, favorites in it too.
+        var saved = await ListPurgeAsync(
+            new WorkingDirectory(() => Path.Combine(Profiles.Directory(home, target), AppSettings.DownloadsFolderName), _time, WorkingDirectoryOptions.DownloadsOfTheUser with { CreateRoot = false }),
+            DownloadsRootFolder, cancellationToken).ConfigureAwait(false);
+        if (saved is null)
+        {
+            return;
+        }
+
+        if (!await ConfirmAsync(DeleteProfilePrompt(target, saved.Files, saved.Bytes), cancellationToken).ConfigureAwait(false))
         {
             _transcript.Notice(KeptNotice);
             return;
@@ -20097,15 +20222,36 @@ internal sealed partial class ChatScreen
         // Resolved once (2026-12-05): a switch, else the resumed chat's own, else the setting (turns) or none; a change mid-chat waits for the next.
         int turnLimit = Math.Clamp(limits.Turns ?? saved?.Turns ?? effective.BotChatMaxTurns, 0, BotChat.MaxTurns);
         int minuteLimit = Math.Clamp(limits.Minutes ?? saved?.Minutes ?? 0, 0, BotChat.MaxMinutes);
-        var cast = BuildBotCast(names, starter, effective);
+        // Said under the heading (2026-12-31), which names only the bots that will talk; a chat that never starts says them alone.
+        var asides = new List<(bool Warning, string Text)>();
+        void SayAsides()
+        {
+            foreach (var (warning, text) in asides)
+            {
+                if (warning)
+                {
+                    _transcript.Warning(text);
+                }
+                else
+                {
+                    _transcript.Notice(text);
+                }
+            }
+
+            asides.Clear();
+        }
+
+        var cast = BuildBotCast(names, starter, effective, skipped => asides.Add((false, skipped)));
         if (cast.Count < 2)
         {
+            SayAsides();
             _transcript.Error(BotChat.TooFewError);
             return false;
         }
 
         if (!await ModelOrSayAsync(cancellationToken).ConfigureAwait(false))
         {
+            SayAsides();
             return false;
         }
 
@@ -20122,6 +20268,7 @@ internal sealed partial class ChatScreen
             if (linkCancelled || linked is null)
             {
                 EndBotExtras();
+                SayAsides();
                 _transcript.Notice(CancelledNotice);
                 return false;
             }
@@ -20132,17 +20279,13 @@ internal sealed partial class ChatScreen
                 var (link, problem) = linked[i];
                 if (cast[i].Profile is not null && link is null)
                 {
-                    _transcript.Notice(BotChat.SkippedNotice(cast[i].Name, problem ?? ""));
+                    asides.Add((false, BotChat.SkippedNotice(cast[i].Name, problem ?? "")));
                     continue;
                 }
 
-                if (link is not null)
+                if (link?.SharedEmbedded is { } shared)
                 {
-                    _transcript.Notice(BotChat.LinkNotice(cast[i].Name, link.Endpoint.BaseUrl, link.Endpoint.ModelId, link.ReasoningInForce));
-                    if (link.SharedEmbedded is { } shared)
-                    {
-                        _transcript.Warning(BotChat.SharedEmbeddedWarning(cast[i].Name, shared.Wanted, shared.Running));
-                    }
+                    asides.Add((true, BotChat.SharedEmbeddedWarning(cast[i].Name, shared.Wanted, shared.Running)));
                 }
 
                 kept.Add(cast[i]);
@@ -20154,15 +20297,15 @@ internal sealed partial class ChatScreen
             {
                 links.ForEach(link => link?.Dispose());
                 EndBotExtras();
+                SayAsides();
                 _transcript.Error(BotChat.TooFewError);
                 return false;
             }
         }
 
         var castNames = cast.Select(bot => bot.Name).ToList();
-        string opening = saved is not null ? BotChat.ResumeNotice(castNames, topic, saved.Replies) : BotChat.StartNotice(castNames, topic);
-        _transcript.Notice(opening);
-        DiagnosticLog.Info(AppCategory, opening);
+        WriteBotHeading(cast, links, topic, BotChat.HeadingRight(turnLimit, minuteLimit, saved?.Replies), effective);
+        SayAsides();
         // The bots on the chat's own Claude Code server (2026-10-10, the advisors' lesson: a text-only advisor there says why): every such bot's
         // request is a claude -p of its own, with no tools, so the Botchat tab's tools and memory reach none of them. Said once, before the first
         // reply. Since 2026-12-11 (the user's ask) a Claude Code bot with a link of its own (multi) has a process and the tools, so isn't named.
@@ -20681,11 +20824,53 @@ internal sealed partial class ChatScreen
     }
 
     /// <summary>
+    /// The block a chat opens with (2026-12-31, the user's ask), in one write as <see cref="WriteBenchHeading"/>'s: the heading, the topic, a line
+    /// per bot, how to join in and stop. A bot's line names what it really talks through, its own link or the chat's connection, never what its
+    /// profile asks for; an embedded model is named as the status bar names it. The log gets it too, with each bot's server.
+    /// </summary>
+    private void WriteBotHeading(List<BotParticipant> cast, List<BotLink?> links, string topic, string right, AppSettingsData effective)
+    {
+        var names = cast.Select(bot => bot.Name).ToList();
+        string other = AnyAvatar(effective);
+        var bots = cast.Select((bot, i) =>
+        {
+            var link = links.Count > 0 ? links[i] : null;
+            var endpoint = link?.Endpoint ?? _session.Endpoint;
+            return new BotChat.BotLine(bot.Name, SpeakerColor(bot.ColorIndex), bot.Avatar, ModelNames.Shown(endpoint?.ModelId, EmbeddedAlias(endpoint?.BaseUrl, endpoint?.ModelId)),
+                link?.ReasoningInForce ?? _session.ReasoningInForce(effective.LlmReasoning), endpoint?.BaseUrl, other);
+        }).ToList();
+        string heading = BotChat.HeadingPlain(names, right);
+        string about = BotChat.TopicPlain(topic);
+        using (_pane.Batch())
+        {
+            _transcript.Heading(BotChat.HeadingAt(names, right), heading);
+            if (about.Length > 0)
+            {
+                _transcript.MarkupLine(BotChat.TopicAt(topic), WebUi.FeedKind.Notice, about);
+                _transcript.Blank();
+            }
+
+            for (int i = 0; i < bots.Count; i++)
+            {
+                _transcript.MarkupLine(BotChat.BotLineAt(bots, i), WebUi.FeedKind.Notice, BotChat.BotLinePlain(bots[i]));
+            }
+
+            _transcript.MarkupLine(BotChat.HowToAt(), WebUi.FeedKind.Notice, BotChat.HowToLine);
+        }
+
+        DiagnosticLog.Info(AppCategory, about.Length > 0 ? heading + BotChat.HeadingSeparator + about : heading);
+        foreach (var bot in bots)
+        {
+            DiagnosticLog.Info(AppCategory, BotChat.BotLogLine(bot));
+        }
+    }
+
+    /// <summary>
     /// The bots for <paramref name="names"/>, in order (pulled out of <see cref="HandleBotChatAsync"/> on 2026-09-25 for
     /// <see cref="BotChat.ResumeSwitch"/>, which rebuilds a stopped chat's cast): each read afresh, so an edit since shows. A profile
-    /// that cannot be read sits the chat out with <see cref="BotChat.SkippedNotice"/>.
+    /// that cannot be read sits the chat out with <see cref="BotChat.SkippedNotice"/>, handed to <paramref name="skip"/> (2026-12-31: said under the heading).
     /// </summary>
-    private List<BotParticipant> BuildBotCast(IReadOnlyList<string> names, string starter, AppSettingsData effective)
+    private List<BotParticipant> BuildBotCast(IReadOnlyList<string> names, string starter, AppSettingsData effective, Action<string> skip)
     {
         string home = _settings.StorageDirectory;
         var cast = new List<BotParticipant>();
@@ -20706,7 +20891,7 @@ internal sealed partial class ChatScreen
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
             {
-                _transcript.Notice(BotChat.SkippedNotice(name, ex.Message));
+                skip(BotChat.SkippedNotice(name, ex.Message));
                 continue;
             }
 
@@ -23177,7 +23362,7 @@ internal sealed partial class ChatScreen
     /// A picture's path resolved where it lives (2026-10-09): a full path in the profile's images folder there, anything else in the
     /// working directory (<see cref="FileTool.For"/>), each with its own checks. As written: the path is the one the app recorded (2026-12-30, the review's #2).
     /// </summary>
-    private FileOutcome ResolvePicture(string path, out string full) => FileTool.For(_files, _images, path).ResolveAsWritten(path, out full);
+    private FileOutcome ResolvePicture(string path, out string full) => FileTool.For(_files, _images, path, _downloads).ResolveAsWritten(path, out full);
 
     /// <summary>
     /// The picture viewer on the <c>comfy</c> folder (2026-09-27, the user's ask): <c>/comfy view</c> and the chord (the toolbar's 🎞️ too until 2026-12-29).
@@ -23192,7 +23377,7 @@ internal sealed partial class ChatScreen
     /// <c>/camera view</c> and <c>/screen view</c> since 2026-10-09, the user's ask), made when it is not there yet. Any thread. True when the
     /// viewer opened (2026-10-20, the code review: <c>/splash view</c>'s note on the built-in pictures followed a refusal too).
     /// </summary>
-    private bool OpenViewerOn(string? folderSetting)
+    private bool OpenViewerOn(string? folderSetting, WorkingDirectory? owner = null)
     {
         if (_openViewer is null)
         {
@@ -23200,8 +23385,7 @@ internal sealed partial class ChatScreen
             return false;
         }
 
-        string folder = ComfyStudio.OutputFolder(folderSetting);
-        var outcome = _images.Resolve(folder, forWrite: true, out string full);
+        var outcome = ResolvePictureFolder(owner ?? _images, folderSetting, out string folder, out string full);
         if (outcome != FileOutcome.Ok)
         {
             _flow.Error(FileText.Error(outcome, folder, "watch"));

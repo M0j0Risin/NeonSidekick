@@ -223,7 +223,11 @@ public sealed class TranscriptRenderer : INoticeSink
     /// it keeps <see cref="AssistantGlyph"/>). Without one, <paramref name="other"/>'s being set moves the glyph a cell right (<see cref="Marked"/>). Escaped.
     /// </summary>
     public static string SpeakerMarkup(string name, Color color, string? avatar = null, string? other = null) =>
-        string.Concat("[", Theme.ToHex(color), " bold]", Markup.Escape((Emojis.AvatarRules.Normalize(avatar) is { Length: > 0 } face ? face + " " : Marked(SpeakerGlyph, other)) + name), "[/]");
+        string.Concat("[", Theme.ToHex(color), " bold]", Markup.Escape(SpeakerText(name, avatar, other)), "[/]");
+
+    /// <summary><see cref="SpeakerMarkup"/>'s words, plain (2026-12-31): the botchat heading measures its columns by them.</summary>
+    public static string SpeakerText(string name, string? avatar = null, string? other = null) =>
+        (Emojis.AvatarRules.Normalize(avatar) is { Length: > 0 } face ? face + " " : Marked(SpeakerGlyph, other)) + name;
 
     /// <summary>
     /// A notice line: its glyph and text in the system style. Plain text: the blank a Mac's terminal needs after a glyph it draws one cell wide is

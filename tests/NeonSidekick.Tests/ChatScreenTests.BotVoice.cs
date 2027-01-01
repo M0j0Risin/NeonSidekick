@@ -105,7 +105,7 @@ public partial class ChatScreenTests
         Assert.Contains("› hello", output);
         Assert.Equal(2, _chat.Requests.Count);
         Assert.Contains(BotChat.UserName + ": hello", _chat.Requests[1][^1].Text);
-        Assert.True(output.IndexOf("› hello", StringComparison.Ordinal) < output.IndexOf(TranscriptRenderer.SpeakerGlyph + "ada", StringComparison.Ordinal));
+        Assert.True(output.IndexOf("› hello", StringComparison.Ordinal) < output.IndexOf(TranscriptRenderer.SpeakerGlyph + "ada\n", StringComparison.Ordinal));
     }
 
     [Fact]

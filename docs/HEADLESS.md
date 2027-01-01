@@ -50,6 +50,7 @@ Get-Content error.log | NeonSidekick.exe --prompt "Why did this fail?"   # the l
   - `favorite_copy`, which asks every call;
   - `shopping_clear` with `all`, which `--allow` doesn't cover.
 - **No Browser window:** a web tool that meets a bot check reports it.
+- **No browser downloads:** a file a page starts to download is refused, and `web_fetch` says so; `download_file` works. The file tools still read what the interactive app saved in the profile's `downloads`.
 - **The project file** (`NEON.md`, `AGENTS.md`, `CLAUDE.md`) is never changed; the model is told you can make the change.
 - **`open` starts only safe types** (documents, pictures, PDFs, audio, video, text, folders), as in the TUI; a program a shell command opened closes when the run exits.
 - **On a Mac** the executable is `NeonSidekick` and `run_command`'s shell is [zsh](MAC.md#setup). The examples here are PowerShell; the flags are the same in zsh (a pipe, a job file, the exit-code check, a multi-line job):
@@ -134,7 +135,7 @@ They need no server unless the row says so.
 | `/services …`, `/tasks …` | Print an offered computer's [services](TOOLS.md#services) or [scheduled tasks](TOOLS.md#scheduled-tasks); no changes (they need an on-screen yes). Windows only. |
 | `/monitors list`, `/monitors <monitor> input\|pc\|only\|primary …`, `/monitors extend\|duplicate`, `/monitors use\|back\|save\|rename\|delete\|undo\|profile …` | Prints the [monitors](TOOLS.md#monitors) and their saved setups, sets this PC's input, or changes an input, the layout or a setup without asking. Bare `/monitors` needs the screen. Windows only. |
 | `/ad …` | Prints a card, an OU, a find, an account's groups or the domain from [Active Directory](TOOLS.md#active-directory), in columns; offered domains only. `to:<file.csv or folder>` saves a list as a CSV in the working directory. |
-| `/downloads [clear]` | Prints this run's downloads, or takes the finished ones off. |
+| `/downloads [clear]` | Prints this run's downloads, or takes the finished ones off. Its picture words need the screen. |
 | `/shopping …` | The [shopping list](TOOLS.md#shopping-list); bare, it prints it. `clear all` and `store remove` act without asking. |
 | `/print …`, `/pdf …` | [Print](TOOLS.md#printing) or [make a PDF](TOOLS.md#making-pdfs) of a file, a web page (`/pdf`) or the last reply; `/pdf merge\|extract\|delete\|rotate` [edit PDFs](TOOLS.md#editing-pdfs). *Print › Policy* doesn't apply. On a Mac, `/pdf` has only the `browser` engine. |
 | `/settings export [<path>]`, `/settings import [<zip>]` | [Moves settings](COMMANDS.md#moving-settings-to-another-computer) through a zip in Downloads; bare `import` lists the zips there. |

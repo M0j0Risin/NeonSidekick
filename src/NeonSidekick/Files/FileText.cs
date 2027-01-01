@@ -212,6 +212,13 @@ public static class FileText
     public static string InImagesFolder(string path) => $"Error: '{path}' is in the user's images folder, outside the working directory, and this tool cannot reach it; the tools that can say so in their descriptions (a full path in the user's images folder, or a saved picture's full path)";
 
     /// <summary>
+    /// A path in the profile's downloads folder given to a tool that doesn't read it, or to a write (<see cref="FileOutcome.InDownloadsFolder"/>, 2026-12-31):
+    /// <c>copy</c> is the way in for everything else. Pinned.
+    /// </summary>
+    public static string InDownloadsFolder(string path) =>
+        $"Error: '{path}' is in the user's downloads folder, outside the working directory and read-only; copy (from: its full path) brings a file into the working directory";
+
+    /// <summary>
     /// A path refused as outside that lies in a skill folder (<see cref="FileOutcome.InSkillFolder"/>, 2026-10-17, the toki-pona session: the
     /// model found <c>load_skill</c> on its third try). It names no parts: the path itself shows the skill. Pinned.
     /// </summary>
@@ -256,6 +263,16 @@ public static class FileText
 
     /// <summary><c>file_info</c>'s description's addition while the images folder is offered (2026-10-09). Pinned.</summary>
     public static string ImagesFolderInfoSentence(string root) => $"A full path in the user's images folder ({root}) works too.";
+
+    /// <summary>What <c>read_file</c>'s, <c>search_files</c>' and <c>file_info</c>'s descriptions add while the downloads folder is offered (2026-12-31). Pinned.</summary>
+    public static string DownloadsFolderSentence(string root) =>
+        $"A full path in the user's downloads folder ({root}), where the browser saves files, works too; it is read-only.";
+
+    /// <summary>The other reading tools' shorter one: the folder is named by the tools above, and by the answer that saved the file. Pinned.</summary>
+    public const string DownloadedFileSentence = "The full path of a file in the user's downloads folder works too.";
+
+    /// <summary><c>copy</c>'s (2026-12-31). Pinned.</summary>
+    public const string DownloadsCopySentence = "A file in the user's downloads folder is copied into the working directory by its full path too.";
 
     /// <summary>
     /// A write to a name passed with its mention's sign or quotes still on, when the file without them is there (2026-12-30, the review's #15): it made a
@@ -622,6 +639,7 @@ public static class FileText
             FileOutcome.GitProtected => GitProtected(path),
             FileOutcome.DatabaseProtected => DatabaseProtected(path),
             FileOutcome.InImagesFolder => InImagesFolder(path),
+            FileOutcome.InDownloadsFolder => InDownloadsFolder(path),
             FileOutcome.InSkillFolder => InSkillFolder(path),
             FileOutcome.InProjectSkillFolder => InProjectSkillFolder(path),
             FileOutcome.NeonFilesProtected => NeonFilesProtected(path),

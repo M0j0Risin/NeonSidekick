@@ -91,11 +91,23 @@ Under *Web tools*.
 * **A page that refuses a plain fetch**, or needs scripts, is tried again in a headless Edge, Chrome or Brave (Chromium on a Mac), per *Web › Browser mode*. Its cookies stay in `%TEMP%\NeonSidekick\browser` (`$TMPDIR/NeonSidekick/browser` on a Mac).
 * **Bot checks:** one that clears by itself is waited on briefly; one that wants a click goes to the Browser window, or is reported blocked.
 * **Pacing:** a short rate limit is waited out, and one site gets at most a request a second.
+* **A page that downloads a file** while it's read: see [Files a page downloads](#files-a-page-downloads).
 * **Recent results:** `web_search`'s `since` (`day`, `week`, `month`, `year`) asks only the engines with a date filter: Brave, Startpage, and the Brave API with a key. On a SearXNG instance, engines without one sit it out.
 * **Checked downloads:** `download_file` with a `sha256` or `sha512` keeps the file only when it matches, and says so; a mismatch saves nothing.
 * **Long pages:** `web_fetch`'s `outline` lists a page's headings and `find` the passages holding every word given, each with the offset to read from. With `offset`, either list goes on from there.
 * **Sources:** each page `web_fetch` reads and file `download_file` saves is listed under the reply ([INTERFACE.md](INTERFACE.md#the-screen)) and kept with the session.
 * **Page text is untrusted:** what a page, a search result or a saved link's title says reaches the model fenced as quoted data (`⟪ ⟫`); your screen shows it without the marks. Shell output (a `curl`) isn't fenced.
+
+#### Files a page downloads
+
+A page `web_fetch` reads in the headless browser, or one the model drives in the Browser window, can start a download. The file goes to the profile's `downloads` folder ([Browser downloads](INTERFACE.md#browser-downloads)).
+
+* **What the model gets:** the file's name, size and full path in the answer. A slow one is waited for while bytes arrive, up to *Web › Download max*; an address that is itself a file answers with the saved file.
+* **Its address is judged first**, as a page's is: by *Web › Network mode*, or *Web › Browser network mode* for a driven page.
+* **Reading them:** `read_file`, `search_files`, `file_info`, `read_pdf`, `read_office`, `compare_documents`, `view_image` and `image_info` take a full path there. Text from it is fenced as untrusted (`⟪ ⟫`).
+* **`copy`** brings a file into the working directory, its internet mark kept. No tool changes, opens or deletes anything there, and the shell can't reach it.
+* **Nothing is saved** in plan mode, a gap review or a code audit, with *File tools* off, or headless; the answer says why.
+* **Advisors** don't read this folder, and their `web_fetch` saves nothing.
 
 #### The Browser window
 
@@ -131,7 +143,7 @@ Under *Web › Browser open* `browser-control`, the model reads and uses the pag
 * **Forms:** one the model submits is judged before it goes and keeps its fields. One a page submits by script to a site not looked up yet loads without them.
 * **Never the app's own pages:** the Web UI (by any name for this machine), its sign-in links and staged PDFs are refused.
 * **Bot checks:** a short page that names itself a check (*Just a moment…*) waits for you to finish it. A page that only has a captcha in its form is driven as any other.
-* **While it drives:** the title starts *model*, the page's edge glows, the window doesn't take the keyboard, and downloads are canceled (`download_file` fetches files). **Take over** on the bar, or closing the window, stops the model there until its reply ends.
+* **While it drives:** the title starts *model*, the page's edge glows, and the window doesn't take the keyboard. A click can [download a file](#files-a-page-downloads); the click asks, the download doesn't. **Take over** on the bar, or closing the window, stops the model there until its reply ends.
 * **The page's log** is recorded only while the model drives, and what the page sent, its headers and its cookies are never shown. Errors a page never caught show only for sites on this machine or your LAN.
 * **Answers to the page's requests** can be read only in the reply that loaded them. Passwords, keys, tokens, session ids and one-time codes in them are hidden, best effort.
 * **An answer from another site** is judged by its address: a public site's is readable, one from this machine or your LAN follows *Web › Browser network mode* and can ask first, and the app's own pages' never is.
@@ -223,7 +235,7 @@ Under *Timer tools* (off by default); not offered headless. A timer going off ri
 
 ### File
 
-Under *File tools*. Paths are relative to the working directory; nothing outside it can be reached except, where noted, the profile's `images` folder.
+Under *File tools*. Paths are relative to the working directory; nothing outside it can be reached except, where noted, the profile's `images` folder, and for reading its [`downloads`](#files-a-page-downloads).
 
 | Tool | Arguments | What it does |
 |---|---|---|
@@ -330,7 +342,7 @@ With *File › Checkpoints* on, each turn keeps what the file tools changed, so 
 
 ### Image
 
-Under *Image tools* (`/tools image`, or the toolbar's 🖼️), apart from *File tools*; off in a new profile. They reach the working directory and, by full path, the profile's `images` folder. A picture sent to a model, by any tool or a paste, goes without its EXIF, GPS and XMP (the file keeps them).
+Under *Image tools* (`/tools image`, or the toolbar's 🖼️), apart from *File tools*; off in a new profile. They reach the working directory and, by full path, the profile's `images` folder; `view_image`, `image_info` and the favorites tools its `downloads` too. A picture sent to a model, by any tool or a paste, goes without its EXIF, GPS and XMP (the file keeps them).
 
 | Tool | Arguments | What it does |
 |---|---|---|

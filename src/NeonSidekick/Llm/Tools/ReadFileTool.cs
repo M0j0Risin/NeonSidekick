@@ -44,7 +44,10 @@ public sealed class ReadFileTool : FileTool
 
     public override string Name => ToolName;
 
-    public override string Description =>
+    public override string Description => WithDownloads(DescriptionText, named: true);
+
+    /// <summary>The description over the working directory alone.</summary>
+    public static readonly string DescriptionText =
         "Reads a text file under the working directory (the user's cwd / current directory), or part of it: start_line 1 is the top, " +
         "a negative start_line counts from the end (-20 = the last 20 lines), max_lines limits how much comes back; " +
         "a partial read's header ends with the start_line that continues it (next: start_line 201) — call again with that to read on, never from the top again. " +
@@ -53,7 +56,12 @@ public sealed class ReadFileTool : FileTool
 
     public override JsonElement JsonSchema => Schema;
 
-    public string Describe(string path, int? startLine, int? maxLines) => FileText.Read(ReadOne(path, startLine, maxLines, WorkingDirectory.MaxReadChars));
+    public string Describe(string path, int? startLine, int? maxLines) =>
+        UntrustedText.WithNote(FileText.Read(Fenced(path, ReadOne(path, startLine, maxLines, WorkingDirectory.MaxReadChars))));
+
+    /// <summary>A read of the downloads folder with its text fenced (2026-12-31): a stranger's file, whatever its mark says. Any other as it is.</summary>
+    private ReadResult Fenced(string path, ReadResult read) =>
+        read.Text.Length > 0 && FilesFor(path).Options.Untrusted ? read with { Text = UntrustedText.Fenced(read.Text) } : read;
 
     /// <summary>What a file in a batch leaves marked, applied once the batch is answered (2026-11-15, the tool-arguments review's #51).</summary>
     internal sealed record BatchMark(string Path, SeenStamp? Seen, bool Whole);
@@ -100,7 +108,7 @@ public sealed class ReadFileTool : FileTool
             }
 
             cut |= !fits;
-            var read = Files.ReadText(path, null, null, Math.Max(budget, 1));
+            var read = Fenced(path, FilesFor(path).ReadText(path, null, null, Math.Max(budget, 1)));
             if (read.Outcome == FileOutcome.Ok)
             {
                 names.Add(read.Relative);
@@ -120,7 +128,7 @@ public sealed class ReadFileTool : FileTool
         bool left = pastLimit.Count + pastCap.Count > 0;
         string first = names.Count == 0 && !left ? FileText.NoneRead(paths.Count) : FileText.ReadMany(names.Count, paths.Count, refused, names);
         string tail = left ? "\n\n" + FileText.NotRead(pastLimit, pastCap, WorkingDirectory.MaxReadChars, MaxPaths) : "";
-        return new BatchRead(first + "\n" + string.Join("\n\n", blocks) + tail, marks);
+        return new BatchRead(UntrustedText.WithNote(first + "\n" + string.Join("\n\n", blocks) + tail), marks);
     }
 
     /// <summary>A file's size on disk before it is read (#14), or null for anything the read itself will refuse without decoding.</summary>
@@ -128,7 +136,7 @@ public sealed class ReadFileTool : FileTool
     {
         try
         {
-            return Files.Resolve(path, forWrite: false, out string full) == FileOutcome.Ok && File.Exists(full) ? new FileInfo(full).Length : null;
+            return FilesFor(path).Resolve(path, forWrite: false, out string full) == FileOutcome.Ok && File.Exists(full) ? new FileInfo(full).Length : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -141,10 +149,10 @@ public sealed class ReadFileTool : FileTool
     {
         foreach (var mark in marks)
         {
-            Files.MarkViewed(mark.Path, mark.Seen);
+            FilesFor(mark.Path).MarkViewed(mark.Path, mark.Seen);
             if (mark.Whole)
             {
-                Files.MarkSeen(mark.Path, mark.Seen);
+                FilesFor(mark.Path).MarkSeen(mark.Path, mark.Seen);
             }
         }
     }
@@ -152,18 +160,19 @@ public sealed class ReadFileTool : FileTool
     /// <summary>One file read with <paramref name="maxChars"/> as its cap, marked viewed when text came back and seen only when whole.</summary>
     private ReadResult ReadOne(string path, int? startLine, int? maxLines, int maxChars)
     {
-        var read = Files.ReadText(path, startLine, maxLines, maxChars);
+        var files = FilesFor(path);
+        var read = files.ReadText(path, startLine, maxLines, maxChars);
         if (read.Outcome == FileOutcome.Ok)
         {
             // Any read that returned text, a window too (2026-10-18): what present_audit's read check asks of a finding's file.
-            Files.MarkViewed(path, read.Seen);
+            files.MarkViewed(path, read.Seen);
         }
 
         if (read.Whole)
         {
             // write_file may replace it without a mode while it stays as read (2026-10-10); a window or a cut read never (2026-10-11). The
             // stamp is the one the read took before its bytes (2026-10-22, review J12).
-            Files.MarkSeen(path, read.Seen);
+            files.MarkSeen(path, read.Seen);
         }
 
         return read;

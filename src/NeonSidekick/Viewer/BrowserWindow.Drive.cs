@@ -66,8 +66,6 @@ internal sealed unsafe partial class BrowserWindowThread
 
         public List<string> Refused { get; } = [];
 
-        public int Downloads { get; set; }
-
         public int? Context { get; set; }
 
         public string? LoaderId { get; set; }
@@ -128,6 +126,7 @@ internal sealed unsafe partial class BrowserWindowThread
         }
 
         _stoppedAt = _barState.Source;
+        _downloads.Release(_drive);
         _drive = null;
         StopRecord();
         ShowTitle();
@@ -217,7 +216,7 @@ internal sealed unsafe partial class BrowserWindowThread
         }
     });
 
-    /// <summary>The refused loads and cancelled downloads, taken (<see cref="IBrowserDriver.TakeEventsAsync"/>).</summary>
+    /// <summary>The refused loads and the downloads, taken (<see cref="IBrowserDriver.TakeEventsAsync"/>).</summary>
     public Task<BrowserDriveEvents> DriveTakeEventsAsync()
     {
         var done = new TaskCompletionSource<BrowserDriveEvents>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -229,9 +228,8 @@ internal sealed unsafe partial class BrowserWindowThread
                 return;
             }
 
-            var taken = new BrowserDriveEvents(run.Refused.ToArray(), run.Downloads);
+            var taken = new BrowserDriveEvents(run.Refused.ToArray(), _downloads.Take(run));
             run.Refused.Clear();
-            run.Downloads = 0;
             done.TrySetResult(taken);
         }))
         {
@@ -256,7 +254,7 @@ internal sealed unsafe partial class BrowserWindowThread
             }
 
             done.TrySetResult(new BrowserDriveState(_barState.Source ?? "", _pageTitle ?? "", _barState.Loading, _host is { IsCreated: true } host && host.CanGoBack,
-                run.Navigations, _modelDepth > 0, run.Pending > 0, Closed: false));
+                run.Navigations, _modelDepth > 0, run.Pending > 0, Closed: false, Downloading: _downloads.Under(run)));
         }))
         {
             done.TrySetResult(BrowserDriveState.Gone);
@@ -658,15 +656,16 @@ internal sealed unsafe partial class BrowserWindowThread
         }
     }
 
-    /// <summary>A download while driven: cancelled and counted (the model fetches files with download_file).</summary>
-    private bool DriveDownload()
+    /// <summary>A download while driven (2026-12-31, the user's ask; canceled until then): held, judged and followed by <see cref="WindowDownloads"/>.</summary>
+    private bool DriveDownload(WebViewDownload download)
     {
         if (_drive is not { } run)
         {
             return false;
         }
 
-        run.Downloads++;
+        download.Hold();
+        download.Follow(_downloads.Drive(download, run.Gate, run, download.Total));
         return true;
     }
 

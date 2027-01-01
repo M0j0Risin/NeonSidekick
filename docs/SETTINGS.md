@@ -201,8 +201,8 @@ A model the app downloads and runs itself on llama.cpp's `llama-server`, on Wind
 * **Loading:** the status bar shows `🦙 loading <model>`; Esc, Ctrl+C or a double-click on the spinner cancels.
 * **Each row:** the name, quantization, size and state (`installed`, `download`, `partial · 42%`, `update` when the catalog has replaced the file), the context it got at its last load with these settings, else an estimate (`~`) (installed models), a fit mark for this GPU alone (`✅` fits, `⚠️` small context only, `🚫` won't fit, `🐢` partly on the CPU), then ⚡ a drafter, 👁️ images, 🛠️ tool calls, ⛓️‍💥 uncensored, 🤗 installed from `/hf`.
 * **Layout** (here, on `/server` and on `/hf`'s Files tab): one control row above the rows, *Embedded KV cache* and *Embedded VRAM budget* (not on `/server`) then the filter buttons (two rows in a narrow window). Below the rows, a legend of the marks shown and the GPU's size. `/server` has the size on the Embedded heading and says the highlighted model's marks in the details box.
-* **Buttons** filter by size (any, `fits` when the GPU is read, up to 8 GB, up to 16 GB) and installed or not, sort by name or size, and filter by drafter; uncensored builds show only under **uncensored**. Typing filters the rows; the model in use is marked. Keys: [Pane keys](INTERFACE.md#pane-keys).
-* **The catalog opens on `fits`** when the GPU is read, or on `any` when the model in use isn't marked ✅ or ⚠️, so its row shows. The marks follow *Embedded KV cache*.
+* **Buttons** filter by size (any, `fits` when the GPU is read, up to 8 GB, up to 16 GB) and installed or not, sort by name or size, and filter by drafter. While the catalog holds an uncensored build, one more steps through 🌗 all, ⛓️‍💥 uncensored and ⛓️ aligned. Typing filters the rows; the model in use is marked. Keys: [Pane keys](INTERFACE.md#pane-keys).
+* **The catalog opens on `fits`** when the GPU is read, or on `any` when the model in use isn't marked ✅ or ⚠️, so its row shows. It opens on aligned, or on uncensored when that is the model in use. The marks follow *Embedded KV cache*.
 
 The catalog, one row per model; the pane lists each build with its size.
 
@@ -671,7 +671,7 @@ The tools most profiles use.
 | Browser path | The Chromium-based browser for headless fetches and for making, reading and editing PDFs. Empty finds Edge, Chrome or Brave (on a Mac, Chromium too, in `/Applications`). | empty (found) |
 | Browser bot check window | A bot check the web tools can't pass: `ask` asks (at the PC and on a connected Web UI page), then opens it in the Browser window for you to solve; `automatic` opens it unasked; `off` never. Windows and macOS 14+. | `ask` |
 | Browser home page | Where the Browser window's home button and a bare `/browser` go: an address (`example.com`, `localhost:3000`), or empty for a blank page. | empty |
-| Browser privacy | `keep-history` keeps the Browser window's visited pages for its history menu; `clear-history` clears them on close. Cookies and sign-ins stay (`/browser clear all` removes them). | `clear-history` |
+| Browser privacy | `keep-history` keeps the Browser window's visited pages for its history menu; `clear-history` clears them on close. Cookies, sign-ins and downloads stay (`/browser clear all` removes them). | `clear-history` |
 | Browser open | Where `open_url` links go: `default-browser`, `browser-window` (the app's Browser window, one page at a time; else the default browser), or `browser-control` (the window, and the model drives it: [TOOLS.md](TOOLS.md#driving-the-browser-window)). A YouTube link follows *YouTube › Open links in*. | `browser-window` |
 | Browser network mode | Where a fetch may reach: `internet` (public addresses), `lan` (the app's computer and the LAN, its adapters' prefixes included) or `both`. Under `browser-control`, a local page asks instead ([TOOLS.md](TOOLS.md#driving-the-browser-window)). | `internet` |
 | Search method | `metasearch` (built in: asks the engines in *Metasearch engines*, never opens a bot check, skips an engine that refuses) or `searxng`. A profile keeps its saved method; the old `duckduckgo` reads as `metasearch`. | `metasearch` |
@@ -680,7 +680,7 @@ The tools most profiles use.
 | Metasearch safe search | The filter `metasearch` asks for: `off`, `moderate` or `strict`. It reaches Bing, Brave and Startpage, and can't change DuckDuckGo's own default. | `off` |
 | Metasearch Brave API key | A [Brave Search API](https://brave.com/search/api/) key. While set, Brave is asked through its API instead of its results page; searches count against your Brave plan. Saved encrypted. | empty |
 | SearXNG URL | The SearXNG instance, for `searxng`. With no usable address, `searxng` uses the metasearch. | empty |
-| Download max | The largest file `download_file` saves (1–102,400). | 50 MB |
+| Download max | The largest file `download_file`, a page read or a page the model drives saves (1–102,400). Your own downloads in the Browser window have no limit. | 50 MB |
 
 #### Skills
 
@@ -738,7 +738,7 @@ The file tools and the places beyond the working directory they reach.
 | Setting | What it does | Default |
 |---|---|---|
 | File tools | Offers the sandboxed file tools (read, write, patch, search, move, copy, zip, read_pdf, read_office, convert_to_docx, convert_to_xlsx, convert_to_pdf, pdf_edit…), which reach only the working directory. A query's `to` needs it, with `convert_to_xlsx` on. | off |
-| Delete to Recycle bin | Sends deletes to the Recycle bin (*Delete to Trash* on a Mac): `delete` (in a private conversation, *Private deletes*), `/undo`, `/rewind … files`, the picture windows and pane, *ComfyUI › Workflows*, the Web UI and the purges (`/comfy`, `/camera`, `/screen`, `/splash`, `/pasted`, `/render`, `/ha stills purge`). | on |
+| Delete to Recycle bin | Sends deletes to the Recycle bin (*Delete to Trash* on a Mac): `delete` (in a private conversation, *Private deletes*), `/undo`, `/rewind … files`, the picture windows and pane, *ComfyUI › Workflows*, the Web UI and the purges (`/comfy`, `/camera`, `/screen`, `/splash`, `/pasted`, `/downloads`, `/render`, `/ha stills purge`, `/browser clear downloads` and `all`). | on |
 | Checkpoints | Keeps what the file tools change each turn, so `/undo` and `/rewind … files` can put it back ([what's covered](TOOLS.md#undoing-file-changes)). Turned off, kept ones can still be undone. | on |
 | Checkpoints keep | Checkpoints older than this are cleared when the profile loads (startup or a switch; 0–3650; 0 clears none by age). A gone working folder's are kept as long. | 90 days |
 | Checkpoints max | The most one working folder's checkpoints may hold (100–102400); the oldest go first, the newest always stays. | 2,048 MB |
@@ -757,7 +757,7 @@ What *Delete to Recycle bin* can't send to the bin is gone for good: a file on a
 
 | Setting | What it does | Default |
 |---|---|---|
-| Image tools | Offers `view_image`, `image_info`, `image_edit` and `set_splash_image` (with or without *File tools*), over pictures in the working directory and the profile's `images` folder; with a browser found, `render_picture`, `render_chart` and `render_collage` too. | off |
+| Image tools | Offers `view_image`, `image_info`, `image_edit` and `set_splash_image` (with or without *File tools*), over pictures in the working directory and the profile's `images` and (to look at) `downloads` folders; with a browser found, `render_picture`, `render_chart` and `render_collage` too. | off |
 | Edit quality | The JPEG (or JPEG XL, HEIF) quality `image_edit` uses when the model gives none (1–100). A Mac writes no JPEG XL. | 90 |
 | Keep metadata | Metadata `image_edit` keeps: `none`, `basic` (author, date taken, camera…) or `all` (basic plus GPS position). | `none` |
 | Edit mode | `beside-original` writes an edit to a new file beside the source; `overwrite-original` replaces the source without asking. For `image_edit` and the picture windows' right-click menu. | `beside-original` |
@@ -845,7 +845,7 @@ The apps and services the tools reach. `/claude`'s settings are on `/settings` �
 | Setting | What it does | Default |
 |---|---|---|
 | Hugging Face tools | Offers the [Hugging Face tools](TOOLS.md#hugging-face): search models, list a repo's quants with what fits this PC, read a model card. Read-only; `/hf` works either way. | off |
-| Access token | A read-only access token (huggingface.co › Settings › Access Tokens): raises the rate limit and opens gated repos to `/hf` and the tools. Sent only to huggingface.co; saved encrypted. | empty |
+| Access token | A read-only access token (huggingface.co › Settings › Access Tokens): raises the rate limit, opens gated repos to `/hf` and the tools, and installs gated models once you accept their terms. Sent only to huggingface.co; saved encrypted. | empty |
 
 ### Admin
 

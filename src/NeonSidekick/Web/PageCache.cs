@@ -51,12 +51,15 @@ public sealed class PageCache
         }
     }
 
-    /// <summary>Keeps a successful fetch; anything else is ignored.</summary>
+    /// <summary>
+    /// Keeps a successful fetch; anything else is ignored. A page that started a download isn't kept (2026-12-31): served again it would name a file
+    /// since deleted, or never fetch one refused while planning.
+    /// </summary>
     public void Put(string url, FetchResult page)
     {
         ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(page);
-        if (!page.Ok)
+        if (!page.Ok || page.Downloads.Count > 0)
         {
             return;
         }

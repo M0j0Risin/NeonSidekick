@@ -76,6 +76,7 @@ public sealed class ComfyStudio : IDisposable
     private readonly ComfyWorkflowCatalog _catalog;
     private readonly WorkingDirectory _files;
     private readonly WorkingDirectory? _images;
+    private readonly WorkingDirectory? _downloads;
     private readonly Func<AppSettingsData> _effective;
     private readonly Func<Uri, ComfyClient> _clientFactory;
     private readonly Random _random;
@@ -102,13 +103,15 @@ public sealed class ComfyStudio : IDisposable
     /// A paste's source by number without saving it (2026-11-24, review #5: <c>UI.PasteBlocks.Original</c>): what a label's file is compared with.
     /// Null = <paramref name="pasted"/> answers, as before.
     /// </param>
+    /// <param name="downloads">The profile's downloads folder (2026-12-31): an input picture named by its full path there is read from it.</param>
     public ComfyStudio(ComfyWorkflowCatalog catalog, WorkingDirectory files, Func<AppSettingsData> effective, Func<Uri, ComfyClient>? clientFactory = null, Random? random = null, Func<int, PastedPicture?>? pasted = null, TimeProvider? time = null, WorkingDirectory? images = null,
-        Func<int, PastedPicture?>? pastedSource = null)
+        Func<int, PastedPicture?>? pastedSource = null, WorkingDirectory? downloads = null)
     {
         _time = time ?? TimeProvider.System;
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _files = files ?? throw new ArgumentNullException(nameof(files));
         _images = images;
+        _downloads = downloads;
         _effective = effective ?? throw new ArgumentNullException(nameof(effective));
         _clientFactory = clientFactory ?? (url => new ComfyClient(url));
         _random = random ?? Random.Shared;
@@ -510,7 +513,7 @@ public sealed class ComfyStudio : IDisposable
             path = labelPath;
         }
 
-        var outcome = Llm.Tools.FileTool.For(_files, _images, path).Resolve(path, forWrite: false, out string full);
+        var outcome = Llm.Tools.FileTool.For(_files, _images, path, _downloads).Resolve(path, forWrite: false, out string full);
         if (outcome != FileOutcome.Ok && userInput && FavoriteOutside(path) is { } favorite)
         {
             full = favorite;   // the user's own /comfy imagine naming a favorite by its full path: read with the same checks below

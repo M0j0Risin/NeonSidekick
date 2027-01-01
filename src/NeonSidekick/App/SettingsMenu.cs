@@ -2476,6 +2476,9 @@ internal sealed partial class SettingsMenu
 
     /// <summary>The catalog picker's keys (2026-09-29).</summary>
     public const string EmbeddedModelsKeys = NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.CatalogKeys + " · Esc = back";   // no Enter = choose since 2026-12-09 (Item #15: 119 cells)
+
+    /// <summary><see cref="EmbeddedModelsKeys"/> while the catalog holds no uncensored build (2026-12-31): its button is hidden.</summary>
+    public const string EmbeddedModelsKeysNoUncensored = NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.CatalogKeysNoUncensored + " · Esc = back";
     public const string UseNowRow = "Use now";
     public const string BackRow = "Back";
 
@@ -6453,14 +6456,16 @@ internal sealed partial class SettingsMenu
         bool catalogRow = servers.Any(s => ReferenceEquals(s, ManageCatalogRow));
         // Docker's way to its checklist (2026-12-10): its row, added by PickServerAsync while Docker servers are on.
         bool containersRow = servers.Any(s => ReferenceEquals(s, ManageContainersRow));
-        // Uncensored lit when the row the pane opens on is an uncensored build (later on 2026-09-30, the user's pick), so it shows. Its button
-        // only while an uncensored build is listed (2026-12-06, the user's ask: lit with none installed, it emptied the section).
-        var filter = NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.For(
-            cursor >= 0 && cursor < servers.Count && NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(servers[cursor].BaseUrl) ? EmbeddedRowModel(servers[cursor]) : null);
         // The embedded filter buttons only while an embedded model is listed; the typed filter always (2026-10-07, the user's ask).
         bool embedded = servers.Any(s => NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(s.BaseUrl));
-        bool uncensoredListed = servers.Any(s => NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(s.BaseUrl) && EmbeddedRowModel(s) is { Uncensored: true });
+        bool Listed(bool uncensored) => servers.Any(s => NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(s.BaseUrl) && EmbeddedRowModel(s) is { } m && m.Uncensored == uncensored);
+        bool uncensoredListed = Listed(uncensored: true);
         var inUseServer = inUse >= 0 && inUse < servers.Count ? servers[inUse] : null;
+        // On uncensored when the model in use is an uncensored build (later on 2026-09-30, the user's pick), so its row shows; the row in use since
+        // 2026-12-31, not the one under the cursor, which with nothing in use can sit on any embedded model. The button only while an uncensored
+        // build is listed (2026-12-06, the user's ask: lit with none installed, it emptied the section).
+        var filter = NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.For(
+            inUseServer is not null && NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(inUseServer.BaseUrl) ? EmbeddedRowModel(inUseServer) : null, uncensoredListed, Listed(uncensored: false));
         // The fit marks (2026-11-16, #43), read at the open and again after a setting's save (2026-12-09, Item #2).
         var marks = embedded ? FitMarks() : default;
         NeonSidekick.EmbeddedLlm.FitMark? MarkOf(LlmServer server) =>
@@ -6701,7 +6706,8 @@ internal sealed partial class SettingsMenu
             var others = servers.Where(s => !NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(s.BaseUrl)).ToList();
             servers = [.. others.Where(s => !IsPlaceholderRow(s) || ReferenceEquals(s, LeadServerRow)), .. fresh, .. others.Where(s => IsPlaceholderRow(s) && !ReferenceEquals(s, LeadServerRow))];
             embedded = servers.Any(s => NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(s.BaseUrl));
-            uncensoredListed = servers.Any(s => NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(s.BaseUrl) && EmbeddedRowModel(s) is { Uncensored: true });
+            uncensoredListed = Listed(uncensored: true);
+            filter = filter.Judged(uncensoredListed, Listed(uncensored: false));   // 2026-12-31: the last uncensored one removed left an empty list with no button
             inUse = inUseServer is null ? -1 : FindRow(servers, inUseServer);
             marks = embedded ? FitMarks() : default;
             stale = true;
@@ -10808,25 +10814,29 @@ internal sealed partial class SettingsMenu
 
         var effective = EffectiveNow();
         // The saved embedded model, when there is one (later on 2026-09-30, the user's pick): the cursor starts on it, and an
-        // uncensored build lights uncensored, so its row shows.
+        // uncensored build starts on uncensored, so its row shows. The button (2026-12-31) only while the catalog holds an uncensored build, installed
+        // or not: one removed but not forgotten is still a row.
+        bool Holds(bool uncensored) => embedded.Catalog.Any(m => m.Uncensored == uncensored);
         var inUse = NeonSidekick.EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(effective.LlmUrl) ? NeonSidekick.EmbeddedLlm.EmbeddedModelCatalog.Find(effective.LlmModel, embedded.Catalog) : null;
         var marks = FitMarks();   // read once at the open (2026-11-16, #43); first, since the filter starts from them (2026-12-02)
-        var filter = NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.ForCatalog(inUse, marks.CanFit ? marks.Fit : null);
+        var filter = NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.ForCatalog(inUse, marks.CanFit ? marks.Fit : null, Holds(uncensored: true), Holds(uncensored: false));
         int cursor = inUse is null ? 0 : Math.Max(0, embedded.Catalog.ToList().IndexOf(inUse));   // the catalog index under the cursor
         if (_catalogOpensOn is { } jumped)
         {
             // The jump from /hf's model page (2026-12-09, Item #19): the cursor on that model, shown whatever the filter buttons say.
             _catalogOpensOn = null;
             cursor = Math.Max(0, embedded.Catalog.ToList().FindIndex(m => string.Equals(m.Id, jumped.Id, StringComparison.OrdinalIgnoreCase)));
-            filter = NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.ForCatalog(embedded.Catalog[cursor], marks.CanFit ? marks.Fit : null);
+            filter = NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.ForCatalog(embedded.Catalog[cursor], marks.CanFit ? marks.Fit : null, Holds(uncensored: true), Holds(uncensored: false));
         }
 
         // The row marked in use (2026-12-09, Item #5, the user's pick): the running model, else the saved one.
         var marked = RunningContext?.Invoke() is { } runningNow ? NeonSidekick.EmbeddedLlm.EmbeddedModelCatalog.Find(runningNow.ModelId, embedded.Catalog) ?? inUse : inUse;
         string text = "";   // the typed filter (2026-12-09, Item #4), kept across a model's page and a button press
-        string keys = _openOnly ? MenuFilter.Closing(EmbeddedModelsKeys) : EmbeddedModelsKeys;
         while (true)
         {
+            bool uncensored = Holds(uncensored: true);
+            string plainKeys = uncensored ? EmbeddedModelsKeys : EmbeddedModelsKeysNoUncensored;
+            string keys = _openOnly ? MenuFilter.Closing(plainKeys) : plainKeys;
             // Every row laid out over the whole catalog, so a filter does not move the columns.
             var labels = EmbeddedModelLabels(embedded.Catalog, embedded.State, m => embedded.BytesToDownload(m, EffectiveNow().EmbeddedDrafter), marks.Fit,
                 marks.Context is { } cell ? m => cell(EmbeddedCatalogRow(m)) : null, marked, m => DownloadWordsOf(embedded.ModelsDirectory, m));
@@ -10835,7 +10845,7 @@ internal sealed partial class SettingsMenu
             bool paned = _pane.Enabled;
             // The block over the rows (2026-12-10, Item #10): the control row (one row or two), a blank; the legend under the rows after a blank,
             // only while rows show and the pane is up (the prompt path has no notes: legend lines would be rows to pick). Notes, never stops.
-            bool joined = ControlRowJoins(NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.WidestButtons(withInstalled: true), _pane.ListWidth(false));
+            bool joined = ControlRowJoins(NeonSidekick.EmbeddedLlm.EmbeddedModelFilter.WidestButtons(withInstalled: true, uncensored), _pane.ListWidth(false));
             List<string> block = paned ? [.. Enumerable.Repeat("", joined ? 1 : 2), ""] : [];
             var legendRows = paned && shown.Count > 0
                 ? FitLegendRows(marks, [.. shown.Select(i => embedded.Catalog[i])], shown.Select(i => marks.Fit?.Invoke(embedded.Catalog[i])))
@@ -10857,7 +10867,7 @@ internal sealed partial class SettingsMenu
             };
             // The settings buttons │ the filter buttons on one row (2026-12-10, Item #10, as /server's), or the filters on a row of their own.
             IReadOnlyList<MenuButton> buttons = [.. NeonSidekick.EmbeddedLlm.EmbeddedLlmText.SettingsButtons(EffectiveNow()),
-                .. filter.Buttons(withInstalled: true).Select((b, k) => k > 0 ? b : joined ? b with { GroupStart = true } : b with { RowStart = true })];
+                .. filter.Buttons(withInstalled: true, uncensored).Select((b, k) => k > 0 ? b : joined ? b with { GroupStart = true } : b with { RowStart = true })];
             MenuPick? pick;
             if (paned)
             {
@@ -10927,6 +10937,7 @@ internal sealed partial class SettingsMenu
                 marked = marked is null ? null : IndexOf(marked.Id) is >= 0 and var m1 ? embedded.Catalog[m1] : null;
                 inUse = inUse is null ? null : IndexOf(inUse.Id) is >= 0 and var m2 ? embedded.Catalog[m2] : null;
                 marks = FitMarks();
+                filter = filter.Judged(Holds(uncensored: true), Holds(uncensored: false));   // a Forget can empty a half (2026-12-31)
             }
 
             // A Forget (Item #18) shrinks the catalog: the cursor stays in it.

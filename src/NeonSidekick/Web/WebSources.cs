@@ -17,7 +17,25 @@ public enum WebSourceKind
 /// One thing a turn took from the web (2026-11-15, the web-tools plan's §2, feature idea #27): the address read or saved and the page's
 /// title (a download's file name), for the 📚 line under the reply, the Web UI and the session's export.
 /// </summary>
-public sealed record WebSource(WebSourceKind Kind, string Url, string Title);
+public sealed record WebSource(WebSourceKind Kind, string Url, string Title)
+{
+    /// <summary>The files a page's visit saved beside it (2026-12-31, the browser downloads): <see cref="Llm.TurnTrace"/> lists each as a source of its own, so this never reaches a session.</summary>
+    public IReadOnlyList<WebSource>? Also { get; init; }
+
+    /// <summary>The files <paramref name="downloads"/> saved from the page at <paramref name="url"/>: the page's address, since a file's own may carry a signed key.</summary>
+    public static IReadOnlyList<WebSource> Saved(IReadOnlyList<PageDownload> downloads, string url)
+    {
+        ArgumentNullException.ThrowIfNull(downloads);
+        return [.. downloads.Where(d => d.State == PageDownloadState.Saved).Select(d => new WebSource(WebSourceKind.Download, url, d.Name))];
+    }
+
+    /// <summary><paramref name="page"/> with the files its visit saved; with no page, the first file with the rest; null for neither.</summary>
+    public static WebSource? With(WebSource? page, IReadOnlyList<WebSource> files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        return files.Count == 0 ? page : page is not null ? page with { Also = files } : files.Count == 1 ? files[0] : files[0] with { Also = [.. files.Skip(1)] };
+    }
+}
 
 /// <summary>
 /// The sources under a reply, in one home (2026-11-16, the web-tools review's #27, #80, #94, #121): the label every view names a source by,

@@ -48,8 +48,11 @@ internal interface IBrowserViewSink
     /// <summary>A navigation became a download: the window keeps it (and sets itself as its delegate through the kit).</summary>
     void DownloadBegan(nint download);
 
-    /// <summary>Where a download goes, a full path; null cancels it.</summary>
-    string? DownloadDestination(nint download, string? suggested);
+    /// <summary>
+    /// Where a download from <paramref name="url"/> goes: <paramref name="done"/> answered with a file's URL, now or later (2026-12-31, a driven page's is
+    /// judged first), or with nothing, which cancels it. <paramref name="size"/> is what the server gave, 0 or less when nothing.
+    /// </summary>
+    void DownloadDestination(nint download, string? suggested, string? url, long size, HeldHandler done);
 
     /// <summary>A download ended: finished, or failed with WebKit's words.</summary>
     void DownloadEnded(nint download, bool ok, string? error);
@@ -532,6 +535,14 @@ internal static unsafe partial class MacBrowserKit
         return progress == 0 ? 0 : Math.Clamp(SendDouble(progress, Sel("fractionCompleted")), 0, 1);
     }
 
+    /// <summary>A download's bytes so far, and the whole's when it is known.</summary>
+    public static (long Received, long? Total) DownloadBytes(nint download)
+    {
+        nint progress = Send(download, Sel("progress"));
+        long total = progress == 0 ? 0 : SendLong(progress, Sel("totalUnitCount"));
+        return (progress == 0 ? 0 : SendLong(progress, Sel("completedUnitCount")), total > 0 ? total : null);
+    }
+
     /// <summary>An address opened in the user's default browser, a file in its own program (NSWorkspace: no process of the app's own).</summary>
     public static bool OpenFile(string path)
     {
@@ -764,23 +775,31 @@ internal static unsafe partial class MacBrowserKit
     [UnmanagedCallersOnly]
     private static void DownloadDestination(nint self, nint selector, nint download, nint response, nint suggested, nint completionHandler)
     {
-        nint url = 0;
+        var done = new HeldHandler(completionHandler, static b => MacBlocks.Call(b, 0));   // nil cancels it
         try
         {
-            if (SinkOf(self)?.DownloadDestination(download, FromNSString(suggested)) is { } path)
+            if (SinkOf(self) is { } sink)
             {
-                url = Send(Class("NSURL"), Sel("fileURLWithPath:"), NSString(path));
+                nint url = response == 0 ? 0 : Send(response, Sel("URL"));
+                sink.DownloadDestination(download, FromNSString(suggested), url == 0 ? null : FromNSString(Send(url, Sel("absoluteString"))),
+                    response == 0 ? 0 : SendLong(response, Sel("expectedContentLength")), done);
+                return;
             }
         }
         catch (Exception ex)
         {
             DiagnosticLog.Error("Browser", "A download's destination failed.", ex);
-            url = 0;
         }
-        finally
-        {
-            MacBlocks.Call(completionHandler, url);   // nil cancels it
-        }
+
+        done.Fallback();
+    }
+
+    /// <summary>A held download sent to <paramref name="path"/>.</summary>
+    public static void AnswerDestination(HeldHandler done, string path)
+    {
+        ArgumentNullException.ThrowIfNull(done);
+        nint url = Send(Class("NSURL"), Sel("fileURLWithPath:"), NSString(path));
+        done.Answer(b => MacBlocks.Call(b, url));
     }
 
     [UnmanagedCallersOnly]

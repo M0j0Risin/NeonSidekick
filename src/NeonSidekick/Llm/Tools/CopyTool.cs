@@ -41,7 +41,7 @@ public sealed class CopyTool : FileTool
 
     public override string Name => ToolName;
 
-    public override string Description => DescriptionBase + FileText.GuardedPathsNow;   // the clause follows the Project file row (2026-12-05)
+    public override string Description => DescriptionBase + (Downloads is null ? "" : " " + FileText.DownloadsCopySentence) + FileText.GuardedPathsNow;   // the clause follows the Project file row (2026-12-05)
 
     /// <summary>The description; what a <c>.trash</c> kept went with File safe edits (2026-10-01, the user's call). Pinned.</summary>
     public const string DescriptionBase =
@@ -54,18 +54,18 @@ public sealed class CopyTool : FileTool
 
     public string Describe(string from, string to, bool overwrite) => FileText.Copied(Files.Copy(from, to, overwrite));
 
-    protected override ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
+    protected override async ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(arguments);
         bool? overwrite = ReadOverwrite(arguments, out var raw);
         if (overwrite is null)
         {
-            return new ValueTask<object?>(FileText.BadBoolean(OverwriteArgument, raw));
+            return FileText.BadBoolean(OverwriteArgument, raw);
         }
 
         if (!RequirePath(arguments, FromArgument, out string from, out string error) || !RequirePath(arguments, ToArgument, out string to, out error))
         {
-            return new ValueTask<object?>(error);
+            return error;
         }
 
         // The user's mention of the source is the file it means (2026-12-31, the user's ask), settled before anything judges the name: a copy only reads it.
@@ -73,20 +73,36 @@ public sealed class CopyTool : FileTool
         from = FilesFor(from).Unmentioned(from);
         if (ShoppingListRefusal(from, to) is { } refused)
         {
-            return new ValueTask<object?>(refused);
+            return refused;
         }
 
         if (Files.MentionRefusal(to, ToArgument, source: named ? from : null) is { } mentioned)
         {
-            return new ValueTask<object?>(mentioned);
+            return mentioned;
         }
 
-        if (!ReferenceEquals(FilesFor(from), Files))
+        var source = FilesFor(from);
+        if (Downloads is { } downloads && ReferenceEquals(source, downloads))
         {
-            return new ValueTask<object?>(CopyOutOfImages(from, to, overwrite.Value));
+            // Streamed on the disk with its internet mark, off the turn's thread as it may be large (2026-12-31); allowed in a private
+            // conversation, whose end deletes no downloads.
+            return await Task.Run(() => FileText.Copied(OutOfDownloads(downloads, from, to, overwrite.Value, cancellationToken)), cancellationToken).ConfigureAwait(false);
         }
 
-        return new ValueTask<object?>(Describe(from, to, overwrite.Value));
+        return !ReferenceEquals(source, Files) ? CopyOutOfImages(from, to, overwrite.Value) : Describe(from, to, overwrite.Value);
+    }
+
+    /// <summary>A file or folder of the downloads folder copied to <paramref name="to"/>, a file with the mark it has, or one put on it when its volume kept none.</summary>
+    private MoveResult OutOfDownloads(WorkingDirectory downloads, string from, string to, bool overwrite, CancellationToken cancellationToken)
+    {
+        var copied = WorkingDirectory.CopyBetween(downloads, from, Files, to, overwrite, cancellationToken, capped: false);
+        if (copied.Outcome == FileOutcome.Ok && !copied.IsDirectory && downloads.Resolve(from, forWrite: false, out string source) == FileOutcome.Ok
+            && Files.ResolveAsWritten(to, out string made) == FileOutcome.Ok && File.Exists(made) && !MarkOfTheWeb.IsFromInternet(made))
+        {
+            MarkOfTheWeb.Carry(MarkOfTheWeb.Read(source) ?? MarkOfTheWeb.ForDownload("", DateTimeOffset.UtcNow), [made]);
+        }
+
+        return copied;
     }
 
     /// <summary>

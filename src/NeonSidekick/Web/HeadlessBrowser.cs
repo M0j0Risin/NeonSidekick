@@ -15,6 +15,9 @@ namespace NeonSidekick.Web;
 /// </summary>
 public sealed record BrowserDump(string? Html, string Detail, string FinalUrl = "", IReadOnlyList<BrowserCookie>? Cookies = null)
 {
+    /// <summary>The downloads the page started, saved or not (2026-12-31); with <see cref="Html"/> null the address was a file and showed no page.</summary>
+    public IReadOnlyList<PageDownload> Downloads { get; init; } = [];
+
     /// <summary>Whether the run's browser began in the app's kill-on-close job, so all it started was born there too (2026-10-11, <see cref="EmbeddedLlm.ChildJob.Start"/>); false for a run that never started, and off Windows.</summary>
     public bool InJob { get; init; }
 }
@@ -39,7 +42,10 @@ public interface IHeadlessBrowser
     BrowserIdentity Identify(string configuredPath);
 
     /// <summary>The DOM of <paramref name="url"/> after the page ran its scripts, through <paramref name="executable"/>.</summary>
-    Task<BrowserDump> DumpDomAsync(string executable, Uri url, CancellationToken cancellationToken);
+    Task<BrowserDump> DumpDomAsync(string executable, Uri url, CancellationToken cancellationToken) => DumpDomAsync(executable, url, null, cancellationToken);
+
+    /// <summary>The same, saving what the page downloads as <paramref name="save"/> says (2026-12-31); null saves nothing.</summary>
+    Task<BrowserDump> DumpDomAsync(string executable, Uri url, PageSave? save, CancellationToken cancellationToken);
 
     /// <summary>
     /// <paramref name="page"/> printed to a PDF at <paramref name="outputPath"/> through <paramref name="executable"/> (2026-10-03), reaching
@@ -88,7 +94,7 @@ public interface IHeadlessBrowser
 /// there, whole and starting <c>%PDF</c>.
 /// </para>
 /// </summary>
-public sealed class HeadlessBrowser : IHeadlessBrowser
+public sealed partial class HeadlessBrowser : IHeadlessBrowser
 {
     /// <summary>How long one page may take, scripts included, before the process is killed.</summary>
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
@@ -335,6 +341,12 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
     private readonly string _userData;
     private readonly string _pdfUserData;
 
+    /// <summary><see cref="PdfTimeout"/> for a print; a test shortens it, since Edge never ends one of a page that starts a download (measured 2026-12-31).</summary>
+    internal TimeSpan PrintTimeout { get; init; } = PdfTimeout;
+
+    /// <summary><see cref="Timeout"/> for a page read; a test shortens it to outlast it with a download.</summary>
+    internal TimeSpan PageTimeout { get; init; } = Timeout;
+
     /// <summary>
     /// The profile folder of the PDF reads (2026-10-14, the PDF plan's gap 58): a folder of their own beside <see cref="UserDataDirectory"/>,
     /// so a PDF from the web, read by pdf.js in the page, never runs in the profile that holds the headless fetches' clearance cookies.
@@ -463,10 +475,15 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
         "--disable-features=msImplicitSignin",
     ];
 
-    /// <summary>The command line after the executable for a page read over DevTools as <paramref name="identity"/>. Pinned.</summary>
-    public static IReadOnlyList<string> Arguments(Uri url, string userDataDirectory, BrowserIdentity identity)
+    /// <summary>The page a read's browser starts on; the read's own opens beside it once downloads are settled (<see cref="WatchPageAsync"/>).</summary>
+    private const string BlankPage = "about:blank";
+
+    /// <summary>
+    /// The command line after the executable for a page read over DevTools as <paramref name="identity"/>. Pinned. It starts on a blank page since
+    /// 2026-12-31 (the browser downloads): the address on the command line loaded before the read could say where a download goes.
+    /// </summary>
+    public static IReadOnlyList<string> Arguments(string userDataDirectory, BrowserIdentity identity)
     {
-        ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(userDataDirectory);
         ArgumentNullException.ThrowIfNull(identity);
         return
@@ -480,7 +497,7 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
             "--screen-info={" + WindowSize.Replace(',', 'x') + "}",
             "--user-agent=" + identity.UserAgent,
             "--user-data-dir=" + userDataDirectory,
-            url.AbsoluteUri,
+            BlankPage,
         ];
     }
 
@@ -516,7 +533,9 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
         return list;
     }
 
-    public async Task<BrowserDump> DumpDomAsync(string executable, Uri url, CancellationToken cancellationToken)
+    public Task<BrowserDump> DumpDomAsync(string executable, Uri url, CancellationToken cancellationToken) => DumpDomAsync(executable, url, null, cancellationToken);
+
+    public async Task<BrowserDump> DumpDomAsync(string executable, Uri url, PageSave? save, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(executable);
         ArgumentNullException.ThrowIfNull(url);
@@ -524,8 +543,20 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
         try
         {
             var identity = BrowserIdentity.For(executable);
-            var read = new PageRead();
-            var run = await RunProcessAsync(executable, url, _userData, userData => Arguments(url, userData, identity), Timeout, (process, userData, token) => WatchPageAsync(process, userData, url, read, token), cancellationToken).ConfigureAwait(false);
+            using var downloads = new DownloadWatch(save);   // disposed once the browser is gone: its half-made files go with the staging folder
+            var read = new PageRead(downloads);
+            var run = await RunBudgetedAsync(executable, url, _userData, userData => Arguments(userData, identity), PageTimeout, (process, userData, budget) => WatchPageAsync(process, userData, url, read, PageTimeout, budget), cancellationToken).ConfigureAwait(false);
+            downloads.Finish(canceled: false);
+            var dump = await DumpOfAsync(run, read, cancellationToken).ConfigureAwait(false);
+            return dump with { Downloads = downloads.Results() };
+        }
+        finally
+        {
+            _oneAtATime.Release();
+        }
+
+        static async Task<BrowserDump> DumpOfAsync(BrowserRun run, PageRead read, CancellationToken cancellationToken)
+        {
             if (run.StartError is not null)
             {
                 return new BrowserDump(null, run.StartError);
@@ -546,10 +577,6 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
 
             return new BrowserDump(null, await run.FailureAsync(read.Failure ?? "it showed no page", cancellationToken).ConfigureAwait(false)) { InJob = run.InJob };
         }
-        finally
-        {
-            _oneAtATime.Release();
-        }
     }
 
     public async Task<BrowserPdf> PrintToPdfAsync(string executable, Uri page, string outputPath, PrintReach? reach, CancellationToken cancellationToken)
@@ -562,7 +589,7 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
         {
             bool isWeb = page.Scheme is "http" or "https";
             var identity = BrowserIdentity.For(executable);
-            var run = await RunProcessAsync(executable, page, _userData, userData => PdfArguments(page, outputPath, userData, isWeb, identity, reach), PdfTimeout, (process, _, token) => WaitForExitOrWholeAsync(process, () => WholePdf(outputPath), token), cancellationToken).ConfigureAwait(false);
+            var run = await RunProcessAsync(executable, page, _userData, userData => PdfArguments(page, outputPath, userData, isWeb, identity, reach), PrintTimeout, (process, _, token) => WaitForExitOrWholeAsync(process, () => WholePdf(outputPath), token), cancellationToken).ConfigureAwait(false);
             if (run.StartError is not null)
             {
                 return new BrowserPdf(false, run.StartError);
@@ -571,7 +598,7 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
             DiagnosticLog.Debug(Category, $"{run.Summary}, PDF to {outputPath}" + run.StderrTail);
             if (run.TimedOut)
             {
-                return new BrowserPdf(false, $"no PDF within {Llm.LlmTimeouts.Format(PdfTimeout)}") { InJob = run.InJob };
+                return new BrowserPdf(false, $"no PDF within {Llm.LlmTimeouts.Format(PrintTimeout)}") { InJob = run.InJob };
             }
 
             if (!File.Exists(outputPath))
@@ -1316,8 +1343,9 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
     }
 
     /// <summary>What <see cref="WatchPageAsync"/> saw, kept as it goes so a run that times out still has its last look.</summary>
-    private sealed class PageRead
+    private sealed class PageRead(DownloadWatch downloads)
     {
+        public DownloadWatch Downloads { get; } = downloads;
         public string? Html;
         public bool Settled;
         public bool Gated;
@@ -1335,17 +1363,29 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
     /// when it differs from the one last read and that read is <see cref="DomSettle.Quiet"/> old — so a page changing at every look
     /// moves its DOM once a quiet window, not twice a second (2026-10-11, the review) — and once more when the page is ready and
     /// changed since. A DevTools failure is noted in <paramref name="read"/> and ends the watch (the caller kills the browser).
+    ///
+    /// <para>Since 2026-12-31 the page is opened only once the browser knows what to do with a download (<see cref="DownloadWatch"/>), as a page of
+    /// its own (<c>Target.createTarget</c>: measured, a site sees what it saw of one named on the command line). A read with a download under way
+    /// goes on until it ends, past <paramref name="limit"/>, <paramref name="budget"/> renewed at each look; an address that is itself a file shows
+    /// no page, and its download is the read.</para>
     /// </summary>
-    private static async Task<bool> WatchPageAsync(Process process, string userData, Uri url, PageRead read, CancellationToken cancellationToken)
+    private static async Task<bool> WatchPageAsync(Process process, string userData, Uri url, PageRead read, TimeSpan limit, CancellationTokenSource budget)
     {
+        var cancellationToken = budget.Token;
+        var began = Stopwatch.StartNew();
+        var downloads = read.Downloads;
         await using var client = new DevToolsClient();
         try
         {
             var endpoint = await DevToolsClient.WaitForEndpointAsync(userData, () => process.HasExited, cancellationToken).ConfigureAwait(false);
             await client.ConnectAsync(endpoint, cancellationToken).ConfigureAwait(false);
+            await downloads.StartAsync(client, cancellationToken).ConfigureAwait(false);
+            string target = await OpenPageAsync(client, url, cancellationToken).ConfigureAwait(false);
             var settle = new DomSettle();
             var watch = Stopwatch.StartNew();
             string? session = null;
+            bool renewed = false;
+            int unanswered = 0;
             bool thin = false;
             (int, uint)? last = null;        // the last look's fingerprint
             (int, uint)? readPrint = null;   // the fingerprint of read.Html
@@ -1370,8 +1410,20 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
 
             while (true)
             {
-                session ??= await AttachAsync(client, cancellationToken).ConfigureAwait(false);
-                if (session is not null && await PrintAsync(client, session, cancellationToken).ConfigureAwait(false) is { } look)
+                try
+                {
+                    session ??= await AttachToAsync(client, target, cancellationToken).ConfigureAwait(false);
+                }
+                catch (DevToolsException) when (downloads.Any)
+                {
+                    // Edge closes the tab of an address that is a file, now and then before it is attached to.
+                }
+
+                var seen = session is null || read.Settled ? null : await PrintAsync(client, session, cancellationToken).ConfigureAwait(false);
+                // Nothing loaded: not yet, or a file, whose tab stays blank or is closed (measured on Edge 159: it answers nothing from then on).
+                unanswered = seen is null && read.Looks == 0 ? unanswered + 1 : 0;
+                bool blank = (seen is { Url: BlankPage } && url.OriginalString != BlankPage) || unanswered >= 2;
+                if (seen is { } look && !blank)
                 {
                     read.Looks++;
                     bool changed = look.Print != last;
@@ -1391,16 +1443,35 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
                     if (ready && read.Html is not null)
                     {
                         read.Settled = true;
-                        break;
+                        if (!read.Gated)
+                        {
+                            await HarvestAsync(client, session!, url, read, cancellationToken).ConfigureAwait(false);
+                        }
                     }
+                }
+                else if (read.Settled)
+                {
+                    await client.SendAsync("Browser.getVersion", null, null, cancellationToken).ConfigureAwait(false);   // the events come with an answer
+                }
+
+                await downloads.TendAsync(client, cancellationToken).ConfigureAwait(false);
+                if (downloads.Active)
+                {
+                    budget.CancelAfter(downloads.Renewal);
+                    renewed = true;
+                }
+                else if (read.Settled || (blank && downloads.Any))
+                {
+                    break;
+                }
+                else if (renewed)
+                {
+                    renewed = false;
+                    var left = limit - began.Elapsed;
+                    budget.CancelAfter(left > AfterDownloads ? left : AfterDownloads);
                 }
 
                 await Task.Delay(DomSettle.PollInterval, cancellationToken).ConfigureAwait(false);
-            }
-
-            if (!read.Gated)
-            {
-                await HarvestAsync(client, session!, url, read, cancellationToken).ConfigureAwait(false);
             }
 
             await client.NotifyAsync("Browser.close", cancellationToken).ConfigureAwait(false);
@@ -1480,11 +1551,21 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
             }
         }
 
-        if (targetId is null)
-        {
-            return null;
-        }
+        return targetId is null ? null : await AttachToAsync(client, targetId, cancellationToken).ConfigureAwait(false);
+    }
 
+    /// <summary>The read's page opened beside the blank one the browser started on; its target.</summary>
+    private static async Task<string> OpenPageAsync(DevToolsClient client, Uri url, CancellationToken cancellationToken)
+    {
+        var opened = await client.SendAsync("Target.createTarget", w => w.WriteString("url", url.AbsoluteUri), null, cancellationToken).ConfigureAwait(false);
+        return opened.ValueKind == JsonValueKind.Object && opened.TryGetProperty("targetId", out var id) && id.GetString() is { Length: > 0 } target
+            ? target
+            : throw new DevToolsException("Target.createTarget: no page");
+    }
+
+    /// <summary>A session on <paramref name="targetId"/>, attached flat; null when the browser gave none.</summary>
+    private static async Task<string?> AttachToAsync(DevToolsClient client, string targetId, CancellationToken cancellationToken)
+    {
         var attached = await client.SendAsync("Target.attachToTarget", w =>
         {
             w.WriteString("targetId", targetId);
@@ -1506,18 +1587,19 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
         return html.Length == 0 ? null : (state, html);
     }
 
-    /// <summary>One look at the page (<see cref="PrintExpression"/>): its ready state and its DOM's fingerprint; null while it has no document to ask.</summary>
-    private static async Task<(string State, (int, uint) Print)?> PrintAsync(DevToolsClient client, string session, CancellationToken cancellationToken)
+    /// <summary>One look at the page (<see cref="PrintExpression"/>): its ready state, its DOM's fingerprint and its address; null while it has no document to ask.</summary>
+    private static async Task<(string State, (int, uint) Print, string Url)?> PrintAsync(DevToolsClient client, string session, CancellationToken cancellationToken)
     {
         if (await EvaluateAsync(client, session, PrintExpression, cancellationToken).ConfigureAwait(false) is not { } value
-            || !value.TryGetProperty("n", out var n) || !n.TryGetInt32(out int length) || length == 0
+            || !value.TryGetProperty("n", out var n) || !n.TryGetInt32(out int length)
             || !value.TryGetProperty("x", out var x) || !TryReadHash(x, out uint hash))
         {
             return null;
         }
 
         string state = value.TryGetProperty("s", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() ?? "" : "";
-        return (state, (length, hash));
+        string at = value.TryGetProperty("u", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() ?? "" : "";
+        return length == 0 && at != BlankPage ? null : (state, (length, hash), at);   // the blank page is empty, and what an address that is a file leaves
     }
 
     /// <summary><paramref name="expression"/> run in the page, its value returned as an object; null when it threw, returned no object, or the page is navigating.</summary>
@@ -1584,7 +1666,11 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
     /// children of its own could still slip; its stdout goes to <c>NUL</c> (nothing read it since the DevTools reading) and its
     /// stderr to a file in the profile folder, read and deleted after. Elsewhere <c>Process.Start</c> as before, the output piped.</para>
     /// </summary>
-    private static async Task<BrowserRun> RunProcessAsync(string executable, Uri page, string userData, Func<string, IReadOnlyList<string>> arguments, TimeSpan timeout, Func<Process, string, CancellationToken, Task<bool>> watch, CancellationToken cancellationToken)
+    private static Task<BrowserRun> RunProcessAsync(string executable, Uri page, string userData, Func<string, IReadOnlyList<string>> arguments, TimeSpan timeout, Func<Process, string, CancellationToken, Task<bool>> watch, CancellationToken cancellationToken) =>
+        RunBudgetedAsync(executable, page, userData, arguments, timeout, (process, folder, budget) => watch(process, folder, budget.Token), cancellationToken);
+
+    /// <summary><see cref="RunProcessAsync"/> with the run's budget itself, which a page read renews while a download runs (2026-12-31).</summary>
+    private static async Task<BrowserRun> RunBudgetedAsync(string executable, Uri page, string userData, Func<string, IReadOnlyList<string>> arguments, TimeSpan timeout, Func<Process, string, CancellationTokenSource, Task<bool>> watch, CancellationToken cancellationToken)
     {
         if (await ProfileInUseAsync(userData, executable, cancellationToken).ConfigureAwait(false))
         {
@@ -1595,6 +1681,7 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
         {
             Directory.CreateDirectory(userData);
             File.Delete(Path.Combine(userData, DevToolsClient.ActivePortFile));
+            RefuseDownloads(userData);   // every run, from its first moment: a page read lifts it over DevTools
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -1616,7 +1703,7 @@ public sealed class HeadlessBrowser : IHeadlessBrowser
             bool stopped = false;
             try
             {
-                stopped = await watch(process, userData, budget.Token).ConfigureAwait(false);
+                stopped = await watch(process, userData, budget).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {

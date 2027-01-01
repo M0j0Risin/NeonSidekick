@@ -1,5 +1,7 @@
 using System.Globalization;
+using NeonSidekick.Files;
 using NeonSidekick.Speech;
+using NeonSidekick.UI;
 
 namespace NeonSidekick.Downloads;
 
@@ -23,16 +25,68 @@ public static class DownloadText
     /// <summary>The hint row's move keys. Pinned.</summary>
     public const string MoveWord = "Shift+↑/↓ = move";
 
-    /// <summary><c>/downloads</c>' one argument and its completion note. Pinned.</summary>
+    /// <summary><c>/downloads</c>' own argument and its completion note; the other four are the downloaded pictures' (<see cref="Words"/>). Pinned.</summary>
     public const string ClearWord = "clear";
 
-    public const string ClearNote = "take the finished downloads off the list";
+    public const string ClearNote = "take the finished downloads off the list; no file is deleted";
+
+    /// <summary>
+    /// The argument list's words and notes (2026-12-31, the user's ask: the pictures browser sessions saved, as every other picture folder has). Pinned.
+    /// </summary>
+    public static readonly IReadOnlyList<CompletionItem> Words =
+    [
+        new(ClearWord, ClearNote),
+        new(PictureFolderCommand.BrowseWord, "the pictures browser sessions saved, in a pane: a list with a preview"),
+        new(PictureFolderCommand.ViewWord, "open the picture viewer on the browser downloads folder"),
+        new(PictureFolderCommand.ThumbsWord, "open the browser downloads folder as thumbnails"),
+        new(PictureFolderCommand.PurgeWord, "delete the pictures there; /browser clear downloads deletes every file"),
+    ];
+
+    /// <summary>The folder's words headless. Pinned.</summary>
+    public const string NeedsScreen = "/downloads browse, view, thumbs and purge need the screen: their windows and the purge's question are the interactive app's.";
 
     /// <summary>The help line's summary.</summary>
     public const string HelpSummary = "see, pause, resume and cancel downloads";
 
     /// <summary>The usage of a word <c>/downloads</c> doesn't take. Pinned.</summary>
-    public const string Usage = "/downloads [clear]";
+    public const string Usage = "Usage: /downloads [clear|browse|view|thumbs|purge]";
+
+    // ── The downloads folder's purges (2026-12-31) ──
+
+    /// <summary><c>/downloads purge</c>'s question: the pictures alone, with how many other items stay. Pinned.</summary>
+    public static string PicturesPrompt(string path, int pictures, long bytes, bool toBin, string? noBinWhy, int spared, int others) =>
+        (toBin ? $"🗑️ Send the pictures in {path} to the {FileText.RecycleBinName} — " : $"🗑️ Delete the pictures in {path} for good" + Why(noBinWhy) + " — ")
+        + $"{FileText.Count(pictures, "picture", "pictures")}, {FileText.Size(bytes)}"
+        + Kept(spared, others == 0 ? "" : $"{FileText.Count(others, "other item", "other items")} kept") + "?";
+
+    /// <summary><c>/downloads purge</c> with no picture there, or none but favorites. Pinned.</summary>
+    public static string NoPictures(string path, int others) =>
+        $"(🗑️ no pictures in {path}" + (others == 0 ? ")" : $"; {FileText.Count(others, "other item", "other items")} kept, /browser clear downloads takes them)");
+
+    /// <summary>The pictures went to the bin. Pinned.</summary>
+    public static string PicturesSent(string path, int pictures, long bytes) =>
+        $"(🗑️ sent the pictures in {path} to the {FileText.RecycleBinName}: {FileText.Count(pictures, "picture", "pictures")}, {FileText.Size(bytes)})";
+
+    /// <summary><c>/browser clear downloads</c>' question. Pinned.</summary>
+    public static string FolderPrompt(string path, string contents, bool toBin, string? noBinWhy, int spared, int running) =>
+        (toBin ? $"🗑️ Send everything in {path} to the {FileText.RecycleBinName} — " : $"🗑️ Delete everything in {path} for good" + Why(noBinWhy) + " — ")
+        + contents + Kept(spared, Running(running)) + "?";
+
+    /// <summary>Nothing there but what is still coming. Pinned.</summary>
+    public static string OnlyRunning(string path, int running) => $"(🗑️ nothing to delete in {path}: {Running(running)})";
+
+    /// <summary>The downloads a purge leaves, as they aren't done; blank for none. Pinned.</summary>
+    public static string Running(int running) => running == 0 ? "" : $"{FileText.Count(running, "download", "downloads")} still running {(running == 1 ? "is" : "are")} left alone";
+
+    /// <summary>What stays, in the question's own parentheses; blank for nothing. Pinned.</summary>
+    public static string Kept(int spared, string others)
+    {
+        string favorites = spared > 0 ? Favorites.FavoritesText.PurgeSpared(spared) : "";
+        string both = favorites.Length > 0 && others.Length > 0 ? favorites + "; " + others : favorites + others;
+        return both.Length == 0 ? "" : " (" + both + ")";
+    }
+
+    private static string Why(string? noBinWhy) => string.IsNullOrEmpty(noBinWhy) ? "" : $" ({noBinWhy})";
 
     /// <summary>The section headings. Pinned.</summary>
     public const string RunningHeading = "Running";
@@ -389,7 +443,7 @@ public static class DownloadText
             : string.Create(CultureInfo.InvariantCulture, $"{seconds / 60}:{seconds % 60:00}");
     }
 
-    /// <summary>Headless <c>/downloads</c> (2026-12-07): the list's lines, <c>clear</c>'s answer, or the usage as an error line.</summary>
+    /// <summary>Headless <c>/downloads</c> (2026-12-07): the list's lines, <c>clear</c>'s answer, or the usage, or that the folder's words need the screen, as an error line.</summary>
     public static IReadOnlyList<string> Headless(string args, DownloadRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -398,6 +452,11 @@ public static class DownloadText
         if (string.Equals(word, ClearWord, StringComparison.OrdinalIgnoreCase))
         {
             return [Cleared(registry.ClearFinished())];
+        }
+
+        if (PictureFolderCommand.Parse(word) is not (PictureFolderVerb.Bare or PictureFolderVerb.Unknown))
+        {
+            return ["[error] " + NeedsScreen];   // 2026-12-31, as /pasted's
         }
 
         return word.Length > 0 ? ["[error] " + Usage] : Lines(registry.Snapshot());

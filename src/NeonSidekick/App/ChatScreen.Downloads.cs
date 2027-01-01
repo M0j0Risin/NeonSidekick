@@ -793,7 +793,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// <c>/downloads</c> (2026-12-07, the user's ask): <see cref="DownloadsMenu"/>'s live pane, under a reply too; <c>clear</c> takes the finished
-    /// rows off. Without the pane (or from the Web UI, which never sends it) the lines through <paramref name="sink"/>.
+    /// rows off. The downloaded pictures' <c>view</c>, <c>thumbs</c> and <c>purge</c> (2026-12-31) are <c>ChatScreen.BrowserFolder.cs</c>'s. Without the pane (or from the Web UI, which never sends it) the lines through <paramref name="sink"/>.
     /// </summary>
     private async Task ShowDownloadsAsync(string args, INoticeSink sink, CancellationToken cancellationToken)
     {
@@ -801,6 +801,19 @@ internal sealed partial class ChatScreen
         {
             sink.Notice(DownloadText.Cleared(ClearDownloads(ScanPartials())));
             return;
+        }
+
+        switch (PictureFolderCommand.Parse(args))
+        {
+            case PictureFolderVerb.View:
+                OpenViewerOn(DownloadsRootFolder, _downloadsOfUser);
+                return;
+            case PictureFolderVerb.Thumbs:
+                OpenThumbsOn(DownloadsRootFolder, _downloadsOfUser);
+                return;
+            case PictureFolderVerb.Purge:
+                await PurgeDownloadedPicturesAsync(cancellationToken).ConfigureAwait(false);
+                return;
         }
 
         if (args.Trim().Length > 0)

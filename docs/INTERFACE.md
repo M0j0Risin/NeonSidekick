@@ -171,6 +171,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | Info panes (`/help`, `/usage`, `/about`…) | ↑/↓, PgUp/PgDn scroll · ←/→ or Tab switch tabs · type to find (Sessions filters) · Esc closes |
 | `/usage` › Context | ↑/↓ rows, then scroll · Space switches a group, a tool, an MCP server, a skill or *Model › Preserve thinking*; under Off, a group and its tools, again off · Enter opens or closes a group, the prompt, Skills, a loaded skill (what the history holds of it), History, Tool calls, Tool results, load_skill (by skill), Pictures or Off (on a row under one, that one) · Enter on a skill, another section, Tools or Thinking: its tab, the Tools tab, its page · Space on History compacts; on the 📌 pinned row, unpins · Space on Tool calls, Tool results, Pictures, a tool under them or a skill under load_skill prunes what the row counts in the older turns; on one picture, takes it out · Enter on a turn rewinds · Alt+- collapses all |
 | `/usage` › Sessions | ↑/↓ the sessions · Enter opens a session's page (restore, rename, export, purge) · Del, or Backspace with no filter typed, purges it, asking · type to filter, Esc clears it · Alt+H or 📁 here this folder's sessions alone |
+| `/usage` › Database | Alt+E or 📗 export saves every session's figures and title as a spreadsheet, asking · Alt+R or 🧹 reclaim gives the file's free space back, after the reply; shown while there is 1 MB or more |
 | `/usage` › System › Prompt, Project | Rendered as Markdown · Alt+P (Prompt) opens `persona.md` in your editor, asking first when the profile has none · Alt+R (Prompt) resets it to the default, asking first; shown while the profile has one |
 | `/usage` › Bench | ↑/↓ the grid's rows and the recent runs · Alt+R or ▷ run picks what `/bench` runs (every test, a group, one test, or what is missing on all local models) and runs it · Alt+E or 📗 export saves every run as a spreadsheet, asking · Enter or Space on a test under About the tests opens or closes what it checks · Del or Backspace deletes the row's runs or the run, asking · Shift+Del, Shift+Backspace or 🗑️ delete all deletes every saved run, asking |
 | *Shell › Isolation hosts* | Enter add or edit, or switch *Beyond this list* · Del remove (asks) · s **🛡️ set firewall rules** (while the rules don't match) · r **🛡️ remove firewall rules** (while there are any) · c **⧉ copy command** (the one that sets them, or removes them when that is all there is to do) · Esc back; while it waits for the administrator prompt, Esc stops waiting |
@@ -192,7 +193,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | `/youtube playlist` | Enter plays from that entry · `s` saves the video · `l` saves the playlist |
 | `/hf` | type to search, ←/→ move in it · Alt+O sort (or click `sorted by …`), written as `sort:repo` · Tab completes while a word is offered · Alt+R refresh · Esc or the search row's ✕ clears the search, Esc then closes · Enter opens the repo's page: ↑/↓ a quant, Enter opens its model page · Alt+I install · Alt+A ask · Alt+O open on huggingface.co · Alt+K KV cache, Alt+B VRAM budget to compare (never saved) · type to find |
 | `/favorites` | Enter: the picture's actions (open, show in Explorer or Finder, categories, note, attach, copy, ComfyUI input, remove); on Duplicates it keeps that one and unmarks its twins; on More it opens the category · opening a picture or a set leaves the pane open, with the keyboard in it · Del unmarks (asks) · on a category's tab Shift+↑/↓, Shift+Home/End order it · Alt+M **⋯ more**: the rest of the set's actions, each with its own Alt+letter · Shift+Del clears the set (asks) · type to filter. The sets are All's and the categories'. Alt+E shows the highlighted picture in Explorer (Finder on a Mac). Beside the list, that picture, as large as the pane allows, in a window about 80 columns wide or more: a double-click opens it in the viewer |
-| `/view`, `browse` after `/comfy`, `/render`, `/screen`, `/camera`, `/pasted`, `/splash` or `/ha stills` (the picture pane) | Enter: the picture's actions (open, show in Explorer or Finder, attach, copy, ComfyUI input, favorite, delete) · Alt+A, Alt+V, Alt+T: attach, view, thumbs · Alt+M **⋯ more**: slide show, copy, pin, collage, album · Alt+E shows the picture in Explorer (Finder on a Mac) · the picture beside the list, as large as the pane allows: a double-click opens it in the viewer · Del deletes (asks; never a favorite) · type to filter. Attach, copy, pin, collage and album take the rows listed; the windows open the whole folder over the pane. No copy for the working directory's own pictures |
+| `/view`, `browse` after `/comfy`, `/render`, `/screen`, `/camera`, `/pasted`, `/downloads`, `/splash` or `/ha stills` (the picture pane) | Enter: the picture's actions (open, show in Explorer or Finder, attach, copy, ComfyUI input, favorite, delete) · Alt+A, Alt+V, Alt+T: attach, view, thumbs · Alt+M **⋯ more**: slide show, copy, pin, collage, album · Alt+E shows the picture in Explorer (Finder on a Mac) · the picture beside the list, as large as the pane allows: a double-click opens it in the viewer · Del deletes (asks; never a favorite) · type to filter. Attach, copy, pin, collage and album take the rows listed; the windows open the whole folder over the pane. No copy for the working directory's own pictures |
 | `/favorites categories` | Enter: rename, note, show its pictures, merge, clear its pictures (asks), delete · Shift+↑/↓ order the categories · Del deletes (asks; its pictures stay favorites) |
 | `/prompts` | Enter sends (queued during a reply) · Alt+A add · Alt+E edit (a long one in the draft editor) · Alt+D or Del removes, Alt+C or Shift+Del clears all (both ask) · Alt+F adds the draft · Alt+T to the draft line · Alt+M save as a [custom command](COMMANDS.md#custom-commands) · Shift+↑/↓, Shift+Home/End move · type to filter |
 | `/browser links` | Enter opens in the [Browser window](#the-browser-window) · Alt+A add · Alt+N name · Alt+E address |
@@ -222,9 +223,9 @@ A list opens over the input line as you type `/` at the start, a command's argum
 | An MCP call's approval | `d` deny · `o` once · `s` session · `v` the arguments · Esc denies |
 | The project file's approval | `d` deny · `o` once · `s` session · Esc denies: the model's change to `NEON.md`, `AGENTS.md` or `CLAUDE.md` |
 | **Servers and processes** | |
-| `/server`, `/model` | Enter chooses · type to filter · on `/server`'s Embedded section Alt+K KV cache · Alt+S size · Alt+O sort · Alt+X uncensored (when one is installed) · *📦 Manage catalog…* ends the section and opens the catalog (Alt+C too; Esc back) · *🐳 Manage LLM containers…* ends the Docker section and opens *Docker server containers* (Esc back to the list) |
+| `/server`, `/model` | Enter chooses · type to filter · on `/server`'s Embedded section Alt+K KV cache · Alt+S size · Alt+O sort · Alt+X 🌗 all, ⛓️‍💥 uncensored or ⛓️ aligned (when an uncensored one is installed) · *📦 Manage catalog…* ends the section and opens the catalog (Alt+C too; Esc back) · *🐳 Manage LLM containers…* ends the Docker section and opens *Docker server containers* (Esc back to the list) |
 | `/model` on OpenRouter | Alt+M maker · Alt+P price · Alt+C context · Alt+R reasoning · Alt+I pictures · Alt+O sort · the maker list's Esc goes back; the buttons stay set until the app closes |
-| `/catalog` (*Embedded catalog*) | type to filter (name or alias, quantization or `installed`) · Enter opens the model's page · Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+I installed or not · Alt+O sort · Alt+D drafter · Alt+X uncensored |
+| `/catalog` (*Embedded catalog*) | type to filter (name or alias, quantization or `installed`) · Enter opens the model's page · Alt+K KV cache · Alt+B VRAM budget · Alt+S size · Alt+I installed or not · Alt+O sort · Alt+D drafter · Alt+X 🌗 all, ⛓️‍💥 uncensored or ⛓️ aligned (when it holds an uncensored one) |
 | Model page (`/catalog`, `/hf`) | Enter on a row: *Use now*, *Remove*, *Install and use*, *Install only*, *Stop the download*, *Alias* (shown in the lists as typed, and as an id such as `qwen3.8-27b-turbo-fable` on the bars, `/usage` and the Web UI; not on /hf), *Vision*, *Drafter* (this build only), *Forget* (🤗 hf), the other view's link, *Copy file name* |
 | `/hf` install page | Enter changes a row (name, weights, vision, drafter, sampling) · I installs · Esc cancels, nothing written |
 | `/downloads` | `p` pause (the queue waits) or resume · `x` cancel (a resumable download asks; a queued one leaves the queue) · `s` start a queued one now · Shift+↑/↓ move a queued one · `d` delete a partial (asks) · `c` clear finished · `o` purge orphans (asks) |
@@ -276,7 +277,7 @@ A list opens over the input line as you type `/` at the start, a command's argum
 
 ### The Hugging Face pane
 
-`/hf` lists Hugging Face repos: GGUF chat models only. Nothing is downloaded.
+`/hf` lists Hugging Face repos: GGUF chat models only. Nothing is downloaded until you install a quant.
 
 * **A row:** the id, parameters (the file's count; the details line names the name's size when it differs; `A3B` for a mixture of experts' active ones) and context, 📦 in the embedded catalog, ✓ installed, the capability columns (⚡ drafter, 👁️ vision, 🛠️ tools, `?` unknown, ⛓️‍💥 uncensored), then 🔒 gated.
 * **Hidden:** speech, image, video and embedding models are left out.
@@ -415,9 +416,9 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 * **Run at once:**
   * Display: `/mark`, `/header`, `/toolbar`, `/perfbar`, `/homebar` (and `on`, `off`), `/expand`, `/collapse`, `/window` (and `size`; `reset` waits), `/log`, `/terminal`, `/code`, `/shortcut`, `/explore`, `/open`, `/cwd`
   * Voice and camera: `/tts`, `/stt` (and `wake`, `interrupt`, `destination <value>`, `pttkey <key>`), `/camera live`, `watch`, `off`, `use`, `view` and `thumbs`, `/screen view` and `thumbs`
-  * Pictures: `/view <path> --window` or `--thumbs`, `/view <file.pdf>`, and `view` or `thumbs` after `/comfy`, `/splash`, `/pasted`, `/render` or `/ha stills`
+  * Pictures: `/view <path> --window` or `--thumbs`, `/view <file.pdf>`, and `view` or `thumbs` after `/comfy`, `/splash`, `/pasted`, `/downloads`, `/render` or `/ha stills`
   * The reply's settings: `/reasoning <level>`, `/sampling <field>`, `/sampling <field> <value>`, `/sampling off|on`, `/queue clear`, `/queue send`, `/queue mode <word>`, `/queue cancel <word>`
-  * Others: `/update notes` and `cancel`, `/downloads clear`, `/copy`, `/memory remember`, `/timer`, `/ha`, `/webui copy`, `/webui browser`, `/browser <url>`, `/prompts <n>`, `/process <id>`, `/docker logs <container>`, `/monitors list`, `/midi list`, `on`, `off` and `forget`, `/commands save <name>` (saves the message the reply answers)
+  * Others: `/update notes` and `cancel`, `/downloads clear`, `/browser downloads`, `/copy`, `/memory remember`, `/timer`, `/ha`, `/webui copy`, `/webui browser`, `/browser <url>`, `/prompts <n>`, `/process <id>`, `/docker logs <container>`, `/monitors list`, `/midi list`, `on`, `off` and `forget`, `/commands save <name>` (saves the message the reply answers)
 * **Stop the reply first:** `/clear`, `/new`, `/splash`, `/rewind`, `/undo` (`/undo purge` waits instead), `/exit`
 * **Everything else** waits for the reply, queued behind earlier messages (*Queue cancel mode* applies).
 
@@ -457,6 +458,7 @@ The row under the hints bar (*Status bar*); [Bar checklists](#bar-checklists) mo
 |---|---|
 | the model name (an embedded model's alias, as an id) | `/server` |
 | the reasoning icon (the level the model gets) | `/reasoning` |
+| 💤 after it (the embedded model is unloaded) | *Embedded idle unload* in `/settings` |
 | the KV cache's precision, like `8-bit` | `/server kv` |
 | the working directory | `/cwd browse` |
 | the tokens or spinner | `/usage` |
@@ -492,7 +494,7 @@ Icons under the status bar (*Tool bar*), each shown while checked there. A click
 | 💖 | always | `/favorites` ([picture favorites](COMMANDS.md#picture-favorites)) |
 | 📺 🤗 📥 ⭐ 🛒 | always | `/youtube list`, `/hf`, `/downloads`, `/browser links`, `/shopping` |
 | the working directory (`~` for your user folder) | pinned right | `/cwd browse` |
-| **Model name** (an embedded model's alias, as an id) and its icon | pinned right, with a server connected | `/server`; the icon `/reasoning` |
+| **Model name** (an embedded model's alias, as an id) and its icon | pinned right, with a server connected | `/server`; the icon `/reasoning`; 💤 *Embedded idle unload* |
 | **KV cache** | off by default, pinned right before the model; an embedded model's KV precision, like `8-bit`, nothing on other servers | `/server kv` |
 | blank space | — | *Layout › Tool bar*, its checklist |
 
@@ -585,7 +587,7 @@ What every window shares:
 
 ### The picture viewer
 
-* **Opened by** a double-click on a picture in the transcript (*Image viewer* can name another program), `/view <image or folder> --window` (following new pictures), the picture pane and `/favorites` (a double-click on the picture beside the list too), and `/comfy view`, `/camera view`, `/screen view`, `/splash view`, `/pasted view`, `/render view`, `/ha stills view` or [`/ha camera`](COMMANDS.md#integrations).
+* **Opened by** a double-click on a picture in the transcript (*Image viewer* can name another program), `/view <image or folder> --window` (following new pictures), the picture pane and `/favorites` (a double-click on the picture beside the list too), and `/comfy view`, `/camera view`, `/screen view`, `/splash view`, `/pasted view`, `/downloads view`, `/render view`, `/ha stills view` or [`/ha camera`](COMMANDS.md#integrations).
 * With no window, `/view --window` draws in the transcript; a PDF goes to [the Browser window](#the-browser-window).
 
 | Key | Action |
@@ -614,7 +616,7 @@ A right-click in the viewer or the thumbnail browser.
 
 ### The thumbnail browser
 
-`/view <folder> --thumbs`, `/comfy thumbs`, `/camera thumbs`, `/screen thumbs`, `/splash thumbs`, `/pasted thumbs`, `/render thumbs`, `/ha stills thumbs` and the picture pane show a folder's pictures, oldest first, new ones at the end.
+`/view <folder> --thumbs`, `/comfy thumbs`, `/camera thumbs`, `/screen thumbs`, `/splash thumbs`, `/pasted thumbs`, `/downloads thumbs`, `/render thumbs`, `/ha stills thumbs` and the picture pane show a folder's pictures, oldest first, new ones at the end.
 
 | Key | Action |
 |---|---|
@@ -700,10 +702,21 @@ A browser window of the app's own (Windows; macOS 14+ on a Mac, where it is WebK
 * **Links** (☆, ★ on a saved page): up to 190, the first 15 on the menu, the rest in submenus, all on `/browser links` (⭐). Kept in `<profile>\configs\browser-links.json`.
 * An address holding a user name or password is never saved. The model reaches the links with `web_links` and `web_save_link` ([TOOLS.md](TOOLS.md#web)).
 * **Per profile:** sign-ins and solved checks are kept per profile (a Mac's: [MAC.md](MAC.md#the-browser-window-on-a-mac)); switching profiles closes the window. Two copies of the app can each open it on different profiles; a second copy on the same profile can't open it.
-* **Clearing:** `/browser clear history` clears the pages it visited. `/browser clear all` asks, then clears the history, all cookies and all site data; your links stay.
+* **Clearing:** `/browser clear history` clears the pages it visited. `/browser clear all` asks, then clears the history, all cookies, all site data and the [downloads](#browser-downloads); your links stay.
 * **A PDF:** `/view report.pdf` shows a PDF (in the working directory, or by its full path in the profile's images folder) in the window's viewer, from a copy deleted when the window closes; the open button opens the file in its own program.
   * Not kept in the history, can't be saved as a link, hands no cookies over. A policy that makes Edge download PDFs makes the window download it.
   * Where the window can't take it (a bot check waiting, no WebView2 runtime, a Mac before macOS 14 or over SSH), it opens in its own program (Preview on a Mac).
+
+### Browser downloads
+
+What a browser session of the app downloads is saved in `<profile>\downloads`, never in your own Downloads folder.
+
+* **Which sessions:** the Browser window, for you or driven by the model, and the page reads of `web_fetch` ([TOOLS.md](TOOLS.md#files-a-page-downloads)). `download_file` still saves into the working directory.
+* **Names:** a taken name gets a number, never an overwrite. The file is marked as from the internet, so Windows or macOS checks it as any download.
+* **Finding them:** `/browser downloads` opens the folder; `/downloads browse`, `view` and `thumbs` show its pictures, which can be favorites.
+* **The model** reads the files there and can copy one into the working directory, but changes none.
+* **Deleting:** `/downloads purge` takes the pictures, `/browser clear downloads` every file. Both ask, follow *File › Delete to Recycle bin*, and keep favorites and downloads still running.
+* `/profile delete` deletes them for good with the profile; its question says how many there are.
 
 ## Private conversations
 
@@ -716,6 +729,7 @@ A private conversation leaves nothing in the session history. `/private on` make
 * `/new`, `/clear`, `/splash` and `/bench` clean up this conversation as an end does, then start a fresh private one. Timed prompts (`/timer … -- <prompt>`) and `/botchat --resume` carry over.
 * **Clearing:** `/clear`'s pictures question has Cancel, which keeps the conversation. A reply it stopped stays stopped.
 * **What goes at the end:** its screen, ↑ lines, pastes, `/log` lines, timed prompts (the timers still ring), the shell's cut-output logs in `.neon/shell`, the Browser window's screenshots, and its file checkpoints (`/undo` of a private turn works only until then).
+* **What stays:** files the model saved, [browser downloads](#browser-downloads) among them; `/browser clear downloads` deletes those.
 * **Pictures:** under *Private pictures* `ask` (the default), the end asks whether to keep or delete this conversation's pictures and phone PDFs, from before the switch too. A delete is permanent. Favorites are always kept, and counted.
 * **After a crash:** the next start cleans up what a private conversation left, as *Private pictures* says (`ask` asks then).
 * **Deletes:** under *Private deletes* `ask` (the default), the model's `delete` and `vault_delete` ask first: Delete for good, the Recycle bin (or the vault's `.trash`), or Don't delete. `delete` deletes for good; `bin` as usual.

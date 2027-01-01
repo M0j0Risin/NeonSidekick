@@ -190,7 +190,8 @@ public sealed partial class SessionStore
             if (changed)
             {
                 _tidyOwed = true;
-                Tidy(connection);
+                _tidyWarning = null;
+                _ = Tidy(connection);
             }
         }
 
@@ -210,7 +211,7 @@ public sealed partial class SessionStore
         {
             if (_tidyOwed && Open() is { } connection)
             {
-                Tidy(connection);
+                _ = Tidy(connection);
             }
         }
     }
@@ -219,9 +220,11 @@ public sealed partial class SessionStore
     /// The owed <c>VACUUM</c> then <c>wal_checkpoint(TRUNCATE)</c>, each bounded by its own command timeout of <see cref="TidyBusyMs"/> (2026-11-26, the
     /// review's #22: the driver retries a busy statement until the command's timeout, so nothing on the shared connection changes). Caller holds the lock.
     /// </summary>
-    private void Tidy(SqliteConnection connection)
+    /// <remarks>Since 2026-12-31 it says how it ended, and <paramref name="warning"/> is the log line's wording: a private delete's when null, or a reclaim's.</remarks>
+    private (TidyOutcome Outcome, string? Error) Tidy(SqliteConnection connection, Func<string, string>? warning = null)
     {
-        int seconds = Math.Max(1, TidyBusyMs / 1000);
+        warning ??= _tidyWarning ?? TidyFailedWarning;
+        int seconds = TidySeconds;
         try
         {
             using (var vacuum = connection.CreateCommand())
@@ -238,16 +241,26 @@ public sealed partial class SessionStore
             // The first column is 1 when the checkpoint couldn't finish (another reader or writer held it).
             bool busy = reader.Read() && reader.GetInt64(0) != 0;
             _tidyOwed = busy;
+            _tidyWarning = busy ? warning : null;
             if (busy)
             {
-                DiagnosticLog.Warn(Category, TidyFailedWarning("another window holds the file"));
+                DiagnosticLog.Warn(Category, warning("another window holds the file"));
             }
+
+            return (busy ? TidyOutcome.Held : TidyOutcome.Done, null);
         }
         catch (SqliteException ex)
         {
-            DiagnosticLog.Warn(Category, TidyFailedWarning(ex.Message));
+            DiagnosticLog.Warn(Category, warning(ex.Message));
+            return (OutcomeOf(ex), ex.Message);
         }
     }
+
+    /// <summary>The busy wait of each tidy statement, as a command timeout.</summary>
+    private static int TidySeconds => Math.Max(1, TidyBusyMs / 1000);
+
+    /// <summary>The wording of an owed tidy's next warning (2026-12-31): a reclaim's when that left it, null for a private delete's.</summary>
+    private Func<string, string>? _tidyWarning;
 
     /// <summary>The warning when the tidy after a private delete couldn't finish; the row is gone all the same. Pinned.</summary>
     public static string TidyFailedWarning(string reason) =>

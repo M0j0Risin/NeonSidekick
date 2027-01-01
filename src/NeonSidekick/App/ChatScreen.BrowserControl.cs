@@ -219,7 +219,8 @@ internal sealed partial class ChatScreen
             return verdict == NavigationVerdict.AskLocal && Held(_browserLocalSites, url) ? NavigationVerdict.Go : verdict;
         },
         async (url, verdict, _) => await AdmitBrowserPageAsync(url, _browserAskToken).ConfigureAwait(false) is null,
-        async (url, token) => await _browserNavigation!.AdmitAsync(url, token).ConfigureAwait(false));   // a frame's host looked up, nobody asked (review #5)
+        async (url, token) => await _browserNavigation!.AdmitAsync(url, token).ConfigureAwait(false),   // a frame's host looked up, nobody asked (review #5)
+        PageSavesNow);   // what the page downloads goes to the profile's folder, or is refused with why (2026-12-31)
 
     /// <summary>A page the model loads: refused by the network mode, asked for when local under <c>internet</c> (Item #2); null to go.</summary>
     private async Task<string?> AdmitBrowserPageAsync(Uri url, CancellationToken cancellationToken)

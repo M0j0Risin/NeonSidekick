@@ -60,18 +60,22 @@ internal static class LiveBrowserWindow
     [SupportedOSPlatform("windows")]
     private static Restore UseWindowsProfile(string folder)
     {
-        var old = BrowserWindow.ProfileDirectory;
-        BrowserWindow.ProfileDirectory = () => folder;
-        return new Restore(() => BrowserWindow.ProfileDirectory = old);
+        var old = (BrowserWindow.ProfileDirectory, BrowserWindow.Downloads);
+        (BrowserWindow.ProfileDirectory, BrowserWindow.Downloads) = (() => folder, DownloadsOf(folder));
+        return new Restore(() => (BrowserWindow.ProfileDirectory, BrowserWindow.Downloads) = old);
     }
 
     [SupportedOSPlatform("macos")]
     private static Restore UseMacProfile(string folder)
     {
-        var old = MacBrowserWindows.ProfileDirectory;
-        MacBrowserWindows.ProfileDirectory = () => folder;
-        return new Restore(() => MacBrowserWindows.ProfileDirectory = old);
+        var old = (MacBrowserWindows.ProfileDirectory, MacBrowserWindows.Downloads);
+        (MacBrowserWindows.ProfileDirectory, MacBrowserWindows.Downloads) = (() => folder, DownloadsOf(folder));
+        return new Restore(() => (MacBrowserWindows.ProfileDirectory, MacBrowserWindows.Downloads) = old);
     }
+
+    /// <summary>The profile's downloads folder, as the app gives the window (2026-12-31).</summary>
+    public static NeonSidekick.Web.BrowserDownloads DownloadsOf(string folder) =>
+        new(() => Path.Combine(folder, NeonSidekick.Settings.AppSettings.DownloadsFolderName), TimeProvider.System);
 
     private sealed class Restore(Action undo) : IDisposable
     {

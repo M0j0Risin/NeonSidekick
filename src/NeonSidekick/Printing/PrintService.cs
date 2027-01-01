@@ -47,15 +47,18 @@ public sealed class PrintService
     private readonly IMarkdownParser _parser;
 
     private readonly WorkingDirectory? _images;
+    private readonly WorkingDirectory? _downloads;
 
     /// <param name="images">The profile's images folder (2026-11-28, the a9235f1e review's #29/#74): a full path there prints, as the picture
     /// tools read it; null = the working directory alone.</param>
+    /// <param name="downloads">The profile's downloads folder the same way (2026-12-31).</param>
     public PrintService(IPrintSpooler spooler, WorkingDirectory files, Func<AppSettingsData> effective, TimeProvider? time = null, IMarkdownParser? parser = null,
-        WorkingDirectory? images = null)
+        WorkingDirectory? images = null, WorkingDirectory? downloads = null)
     {
         _spooler = spooler ?? throw new ArgumentNullException(nameof(spooler));
         _files = files ?? throw new ArgumentNullException(nameof(files));
         _images = images;
+        _downloads = downloads;
         _effective = effective ?? throw new ArgumentNullException(nameof(effective));
         _time = time ?? TimeProvider.System;
         _parser = parser ?? new MarkdigParser();
@@ -141,7 +144,7 @@ public sealed class PrintService
                 return (null, FileText.PathRequired(Llm.Tools.FileTool.PathArgument));
             }
 
-            var root = WorkingDirectory.For(_files, _images, path);
+            var root = WorkingDirectory.For(_files, _images, path, _downloads);
             var outcome = root.Resolve(path, forWrite: false, out string resolved);
             if (outcome != FileOutcome.Ok)
             {

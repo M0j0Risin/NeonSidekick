@@ -112,6 +112,7 @@ internal sealed unsafe partial class WebViewHost
                 HistoryChanged = run.OnHistoryChanged,
                 Refused = run.OnRefused,
                 DownloadStarting = run.OnDownloadStarting,
+                DownloadFolder = set => run.DownloadsSet = set(Path.Combine(root, NeonSidekick.Settings.AppSettings.DownloadsFolderName)),
                 Failed = (step, hr) => run.Finish(false, $"failed at {step} (0x{hr.ToString("X8", CultureInfo.InvariantCulture)})"),
             };
             SetTimer(hwnd, 1, 100, IntPtr.Zero);
@@ -485,19 +486,32 @@ internal sealed unsafe partial class WebViewHost
             Host!.RunScript(ProbeDownloadScript, (_, _) => { });
         }
 
-        public bool OnDownloadStarting(string? source)
+        /// <summary>Whether the browser took the folder downloads go to (2026-12-31).</summary>
+        public bool DownloadsSet { get; set; }
+
+        public void OnDownloadStarting(WebViewDownload download)
         {
+            // Its address, its place under the profile's folder and its size read, then refused: the slots the real window's downloads stand on.
+            string folder = Path.GetFileName(Path.GetDirectoryName(download.Path)) ?? "";
+            string found = $"to {download.Path}, from {download.Url}";
+            download.Hold();
+            download.Refuse();
             if (_viewing)
             {
                 // A policy that downloads PDFs (AlwaysOpenPdfExternally) rather than show them: /view a.pdf would download too.
                 Finish(false, "the staged PDF was downloaded, not shown (a policy that downloads PDFs?)");
-                return true;
+                return;
+            }
+
+            if (!DownloadsSet || folder != NeonSidekick.Settings.AppSettings.DownloadsFolderName || download.Url.Length == 0)
+            {
+                Finish(false, (DownloadsSet ? "a download did not go to the folder given: " : "the downloads folder could not be set: ") + found);
+                return;
             }
 
             // The PDF's view is started from the next tick, out of this handler.
             _step = "the staged PDF's view";
             _viewPending = true;
-            return true;
         }
 
         private void ViewPdf()

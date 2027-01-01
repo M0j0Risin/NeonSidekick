@@ -1015,17 +1015,21 @@ public sealed class BrowserControlTests
         Assert.Equal(2, driver.ActsEnded);   // the refused input's, then the partial run's
     }
 
-    /// <summary>A refused load and a cancelled download reach the next answer once (2026-12-10, review #40), not emptied by the settle's looks.</summary>
+    /// <summary>A refused load and a download reach the next answer once (2026-12-10, review #40), not emptied by the settle's looks.</summary>
     [Fact]
     public async Task RefusedLoads_ReachTheNextAnswer_Once()
     {
         var (control, driver, _) = Control();
         await Call(new BrowserReadTool(control));
         driver.Refused.Add("http://192.168.1.1/admin");
-        driver.DownloadsCancelled = 1;
-        string first = (string)(await Call(new BrowserClickTool(control), ("element", 1)))!;
+        var saved = new PageDownload("a.zip", "https://cdn.example.com/a?key=s3cret", PageDownloadState.Saved, 1_500_000, @"C:\p\downloads\a.zip");
+        driver.Downloads.Add(saved);
+        var answer = Assert.IsType<ToolSourcedResult>(await Call(new BrowserClickTool(control), ("element", 1)));
+        string first = answer.Text;
         Assert.Contains("192.168.1.1/admin", first, StringComparison.Ordinal);
-        Assert.Contains(BrowserControlText.DownloadsCancelled(1), first, StringComparison.Ordinal);
+        Assert.Contains(WebText.PageDownloadLine(saved), first, StringComparison.Ordinal);
+        Assert.DoesNotContain("s3cret", first, StringComparison.Ordinal);
+        Assert.Equal(new WebSource(WebSourceKind.Download, "https://example.com/", "a.zip"), answer.Source);   // the page's address, the file's name
         Assert.DoesNotContain("192.168.1.1", (string)(await Call(new BrowserReadTool(control)))!, StringComparison.Ordinal);
     }
 

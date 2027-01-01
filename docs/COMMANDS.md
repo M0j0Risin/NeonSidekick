@@ -89,7 +89,7 @@ Elsewhere:
 | `/usage` | Opens on Context: the model, server and KV precision, what fills the window (the prompt, tool groups, history, pictures, thinking), the token table and, on Claude Code, the plan's limits. `~` marks an estimate; before a first reply, llama.cpp, vLLM and SGLang count the prompt. Keys in [Pane keys](INTERFACE.md#pane-keys). |
 | `/usage context` | Opens the same tab as `/usage`. |
 | `/usage sessions [here]` | The Sessions tab: the stored conversations, newest first (type to filter), the cursor's session in full under them. Enter opens a session's page (restore, rename, export, purge); Del purges it, asking. |
-| `/usage database` | The Database tab: the session database's size, coverage, retention and turns a week, then each model across saved sessions. |
+| `/usage database` | The Database tab: the session database's size, coverage, retention and turns a week, then each model across saved sessions. 📗 export saves the figures and titles as a spreadsheet, never the messages; 🧹 reclaim shrinks the file by the space deleted sessions and rewritten history left (*reclaimable*). |
 | `/usage bench` | The Bench tab: models A to Z, least reasoning first, with each test's latest `/bench` verdict and their speeds, then the recent runs and what each test checks. 📗 export saves the runs as a spreadsheet. |
 | `/usage system\|prompt\|tools\|skills\|memory\|project` | The System tab, on that sub-tab: the system message's persona and rules, each tool offered, the skills block, the memory, the project notes. Memory and Project are read-only; Prompt and Project are rendered as Markdown. |
 | `/usage sysprompt [to=<path>]` | Writes the system message and every tool offered to a Markdown file here, or at `to=` (a file or a folder), never over a file. |
@@ -102,7 +102,7 @@ Elsewhere:
 | `/server kv` | Opens `/settings` › Local › Embedded on the *Embedded KV cache* row. |
 | `/model [<id>]` | Picks a model from the server's list, or sets one by id; on the embedded model, the installed ones. On Gemini and OpenRouter, the highlighted model's price and context window show under the list; on OpenRouter, buttons narrow it by maker, price, context, reasoning and pictures. |
 | `/catalog` | Opens the embedded models: install, use or remove one. |
-| `/hf` | Opens the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this PC. Browse and search only. |
+| `/hf` | Opens the Hugging Face pane on the most downloaded GGUF chat repos; a repo's Files tab shows which quants fit this PC, and installs one. |
 | `/hf <search>` | Opens it searched; see [Hugging Face search](#hugging-face-search). |
 | `/reasoning [none\|low\|medium\|high\|xhigh]` | Picks or sets the reasoning effort (*Model › Reasoning*), from the levels the model has; `/reasoning on` where thinking is only on or off. A model loaded for the first time asks after its load. |
 | `/sampling` | Edits the per-model sampling in a pane; see [Sampling per model](SETTINGS.md#sampling-per-model). |
@@ -187,7 +187,9 @@ The push and pull forms copy to (`push`) or from (`pull`) another profile, after
 | `/cmd <command>` | Runs a shell line yourself, in the *Shell › Default shell*, under the model's checks; the model sees it. See [Your own shell line](#your-own-shell-line). |
 | `/cmd --shell <shell> <command>` | The same in another shell: `powershell`, `cmd` or `bash` (on a Mac `zsh`, `bash` or `powershell`). |
 | `/cmd --bg <command>` | The same in the background; its output is shown when it ends. |
-| `/downloads [clear]` | Lists this run's downloads and the partials on disk, to pause, resume, cancel, reorder or delete; a second embedded model queues, and pausing holds the queue. `clear` takes the finished ones off; keys in [Pane keys](INTERFACE.md#pane-keys). |
+| `/downloads [clear]` | Lists this run's downloads and the partials on disk, to pause, resume, cancel, reorder or delete; a second embedded model queues, and pausing holds the queue. `clear` takes the finished ones off the list, deleting no file; keys in [Pane keys](INTERFACE.md#pane-keys). |
+| `/downloads browse`, `/downloads view`, `/downloads thumbs` | The pictures [browser sessions saved](INTERFACE.md#browser-downloads): in the picture pane, the viewer or as thumbnails. |
+| `/downloads purge` | Deletes those pictures after a yes; favorites and other files stay (`/browser clear downloads` takes every file). |
 | `/process`, `/process <id>` | Lists the running and kept processes, foreground and background, with live times; the band shows a running one's newest output. `<id>` opens one in the [process window](INTERFACE.md#the-process-window). |
 
 ### Pictures, camera and screen
@@ -258,7 +260,8 @@ Each purge asks first, saying where things go: to the Recycle bin (the Trash on 
 | Command | What it does |
 |---|---|
 | `/browser [<url>]` | Opens a page (or *Web › Browser home page*) in the Browser window, to sign in or pass a bot check; on close its cookies go to the web tools. |
-| `/browser clear history\|all` | Clears the pages it visited (history), or after a yes the history, all cookies and all site data (all); your links stay. |
+| `/browser downloads` | Opens the folder [browser downloads](INTERFACE.md#browser-downloads) are saved in. |
+| `/browser clear history\|downloads\|all` | `history` clears the pages it visited. After a yes, `downloads` deletes the saved files, and `all` clears the history, all cookies, all site data and the downloads. Your links and favorites stay. |
 | `/browser <n>` | Opens link *n* in the Browser window; with no window (headless, or a Mac with no Browser window: [MAC.md](MAC.md#what-works)), in your default browser. |
 | `/browser save [<url> [<name>]]` | Saves a link (words after the address name it), or with no address the window's page. |
 | `/browser links`, `/browser links --clear` | Your links in a pane (with no window, they open in your default browser); `--clear` removes them all after a yes. |
@@ -317,7 +320,7 @@ Which commands the Web UI's page may send, and how each shows there: [Commands f
 | `/pdf merge <file> <file>… [to=<path>] [overwrite]`, `/pdf extract\|delete <file> pages=<pages> [to=<path>] [overwrite]`, `/pdf rotate <file> angle=90\|180\|270 [pages=<pages>] [to=<path>] [overwrite]` | Joins PDFs, copies pages out, writes a copy without them, or rotates pages, into a new PDF beside the first. Always needs a browser, even when *PDF engine* is `printer`. See [Editing PDFs](TOOLS.md#editing-pdfs). |
 | `/docx <file> [to=<path>] [paper=letter\|a4\|legal] [landscape] [overwrite]`, `/docx reply [<options>]` | Makes a Word document of a Markdown or `.txt` file (a `.neon/` plan or audit too) or the last reply, in plan mode and with *File tools* off too. See [Writing Office files](TOOLS.md#writing-office-files). |
 | `/claude <message>`, `/claude new` | Asks Claude Code and streams its reply, or starts a new Claude Code conversation. See [Claude Code from the chat](#claude-code-from-the-chat). |
-| `/gituser [force]` | Writes *Git › User email* and *Git › User name* into the repository's config; `force` replaces a `[user]` there. Needs *GitLib tools*. |
+| `/gituser [force]` | Writes *Git › User email* and *Git › User name* into the repository's config; `force` replaces a `[user]` there. Needs *GitLib tools*; autocomplete offers it only while they are on. |
 | `/shopping` | The shopping list in a pane, in the active store's aisle order. See [Shopping list](TOOLS.md#shopping-list). |
 | `/shopping add [<items>]` | Adds comma-separated items (`milk, 2 eggs, bread x2`); alone, the add page with past purchases. |
 | `/shopping check\|uncheck\|remove <item>`, `/shopping rename <item> to <new-name>` | Ticks, unticks, removes or renames an item, by name or number. |
@@ -548,6 +551,7 @@ Settings: `/settings` › [Plans](SETTINGS.md#plans).
 `/botchat` lets profiles talk to each other until you stop them. Settings: `/settings` › Agents › [Botchat](SETTINGS.md#botchat).
 
 * **Cast and topic:** the profiles named, or all; the loaded one speaks first. The first word that isn't a profile starts the topic (`/botchat ada max the best pizza`), or the rest after `--`; without one, the bots pick.
+* **Heading:** the chat opens with its cast, limits and topic, and the model and reasoning level each bot really talks through.
 * **Turns:** each bot speaks in its persona and, with speech on, its own voice; its pronouns follow its first TTS voice (`am_`, `bm_`… male, else female). A bot named in the last line speaks next, else a random one.
 * **Servers:** this profile's, or each bot's own under *Botchat servers* `multi`. `/botchat --kill` stops the extra embedded servers (*Botchat embedded mode*).
 * **Tools:** pictures ([Botchat pictures](SETTINGS.md#botchat-pictures)), tools, skills and memory, per the Botchat settings. Never advisors. A Claude Code bot gets them under *Botchat servers* `multi`; on the chat's own Claude Code (`single`) it's text only.
@@ -601,7 +605,7 @@ Type in `/hf`'s box to search, or click a legend item: the loaded rows filter at
 | `mtp`, `dflash`, `eagle3`, `dspark` | with a drafter of that kind (a file or the name); `-dflash` leaves them out |
 | `128k+`, `32k+`, `1m+` | with at least that context |
 | `open` | under an open license (Apache-2.0, MIT, BSD…) |
-| `gated` | gated: accept the terms on huggingface.co first (🔒) |
+| `gated` | gated: accept the terms on huggingface.co first (🔒); its button shows only with an *Access token* set |
 
 * **The order:** `sort:downloads` (the default), `sort:trending`, `sort:likes`, `sort:new`, `sort:updated`, `sort:repo` or `sort:model` (both A→Z). Alt+O or a click on `sorted by …` writes the next one.
 * **On a repo's page,** Enter on a quant copies `owner/repo:QUANT`, the name llama.cpp's `-hf` takes (a longer tag when quants share a label); when no tag picks that file alone, it says so and copies nothing. Ollama wants `hf.co/` before the short form.

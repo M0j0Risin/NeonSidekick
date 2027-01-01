@@ -45,6 +45,28 @@ public partial class SettingsMenuTests
         pane.Dispose();
     }
 
+    /// <summary>The last uncensored model removed in the catalog with the filter on uncensored (2026-12-31): back, the filter is judged again, so the list isn't empty and the button goes.</summary>
+    [Fact]
+    public async Task Server_TheLastUncensoredModelRemovedInTheCatalog_ClearsTheFilter()
+    {
+        using var yours = FixtureCatalog.AsYours();
+        _console.Profile.Width = 240;
+        _console.Profile.Height = 50;
+        var (menu, pane) = PaneMenu();
+        menu.EmbeddedLlm = new FakeEmbeddedLlm();
+        var servers = new[] { Server(1234, "LM Studio", "lm"), EmbeddedRow("gemma-4-e2b"), EmbeddedRow("gemma-4-12b-qat-uncensored") };
+
+        Push(Keys.Alt('x'), Keys.Alt('x'), Keys.Alt('c'), Keys.Escape);   // aligned, all, uncensored; the catalog, then back
+        Push(Keys.Escape);
+        Assert.Null(await menu.PickServerAsync(servers, null, SettingsMenu.ServerTitle, CancellationToken.None, embeddedRows: () => [EmbeddedRow("gemma-4-e2b")]));
+
+        string last = Output[Output.LastIndexOf("── Embedded", StringComparison.Ordinal)..];
+        Assert.Contains("Gemma 4 E2B", last);
+        Assert.DoesNotContain(EmbeddedLlmText.NoFilterMatch, last);
+        Assert.DoesNotContain("uncensored", last);
+        pane.Dispose();
+    }
+
     [Fact]
     public async Task Server_EnterOnManageCatalog_OpensTheCatalog_TheRowLastInEmbedded()
     {

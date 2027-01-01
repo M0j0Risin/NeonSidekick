@@ -58,6 +58,71 @@ public partial class ChatScreenTests
         Assert.Equal("embedded", _settings.Current.LlmUrl);
     }
 
+    /// <summary>💤's double-click (2026-12-31): settings on Idle unload with nothing loaded; the icon beside it still opens the reasoning picker.</summary>
+    [Theory]
+    [InlineData(102, true)]   // the status bar
+    [InlineData(103, true)]   // the toolbar
+    [InlineData(102, false)]
+    [InlineData(103, false)]
+    public async Task ADoubleClickOnTheSleepMark_OpensIdleUnload_AndOneOnTheIcon_Reasoning(int row, bool sleep)
+    {
+        var embedded = OnTheEmbeddedE2bUnloadingAt20();
+        if (row == 103)
+        {
+            _settings.Update(d => { d.StatusBarItems = StatusBarWithoutTheModel; d.ToolbarItems = [ToolbarItems.Settings, ToolbarItems.Model]; });
+        }
+
+        LoadOnThePane();
+        int x = sleep ? 238 : 235;   // "gemma-4-e2b ◕ 💤": the icon on 235, 💤 on 237–238
+        StepsWhenIdle(
+            _ => _time.Advance(IdleTwenty),
+            input =>
+            {
+                _time.Advance(ScreenPane.Tick);
+                input.PushClick(x, row);
+                input.PushClick(x, row);
+            },
+            input => input.Push(Keys.Escape),
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        string cursor = "▸ " + SettingsMenu.RowName(SettingsField.EmbeddedIdleUnloadMinutes, "Embedded");
+        if (sleep)
+        {
+            Assert.Contains(cursor, output);
+        }
+        else
+        {
+            Assert.DoesNotContain(cursor, output);
+            Assert.Contains("low", output);   // the picker's levels
+        }
+
+        Assert.DoesNotContain("› " + ChatScreen.IdleUnloadRowLine, output);
+        Assert.Single(embedded.Starts);
+    }
+
+    [Fact]
+    public async Task OneClickOnTheToolbarsSleepMark_FlashesItsNote()
+    {
+        OnTheEmbeddedE2bUnloadingAt20();
+        _settings.Update(d => { d.StatusBarItems = StatusBarWithoutTheModel; d.ToolbarItems = [ToolbarItems.Settings, ToolbarItems.Model]; });
+        LoadOnThePane();
+        StepsWhenIdle(
+            _ => _time.Advance(IdleTwenty),
+            input =>
+            {
+                _time.Advance(ScreenPane.Tick);
+                input.PushClick(238, 103);
+            },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Equal("Embedded idle unload: 20 minutes · " + ToolbarItems.DoubleClickNote, ToolbarItems.IdleUnloadNote(20));
+        Assert.Contains(ToolbarItems.IdleUnloadNote(20), output);
+    }
+
     /// <summary>
     /// A redraw while the model is only unloaded prints no "no server set" (2026-12-30, the user's find), and loads nothing; the next message does.
     /// </summary>

@@ -161,7 +161,7 @@ internal sealed partial class ChatScreen
                     return;
                 }
 
-                var menu = new MidiMenu(board, _menuPane, _input, _settings, _effective, CommandChoices, IsBindableCommand, ConfirmAsync);
+                var menu = new MidiMenu(board, _menuPane, _input, _settings, _effective, () => CommandChoices(), IsBindableCommand, ConfirmAsync);
                 try
                 {
                     await menu.ShowAsync(parsed.Verb == MidiVerb.Learn, parsed.Command, parsed.Action, cancellationToken).ConfigureAwait(false);

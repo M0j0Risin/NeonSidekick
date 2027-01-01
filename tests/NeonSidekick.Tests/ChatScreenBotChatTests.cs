@@ -17,6 +17,18 @@ namespace NeonSidekick.Tests;
 /// </summary>
 public partial class ChatScreenTests
 {
+    /// <summary>Each of <paramref name="parts"/> in <paramref name="text"/>, each after the one before (2026-12-31).</summary>
+    private static void AssertInOrder(string text, params string[] parts)
+    {
+        int at = 0;
+        foreach (string part in parts)
+        {
+            int found = text.IndexOf(part, at, StringComparison.Ordinal);
+            Assert.True(found >= 0, $"'{part}' not found after {at} in:\n{text}");
+            at = found + part.Length;
+        }
+    }
+
     private const string NeonMarker = "PERSONA-NEON-7Q";
     private const string AdaMarker = "PERSONA-ADA-3K";
 
@@ -90,7 +102,10 @@ public partial class ChatScreenTests
         Assert.Equal("Hello from Neon.", _chat.Requests[2][^2].Text);
         Assert.Equal("ada: Hello from Ada.", _chat.Requests[2][^1].Text);
 
-        Assert.Contains("  · " + BotChat.StartNotice(["neon", "ada"], "the best pizza") + "\n", output);
+        // The heading (2026-12-31): the cast, the topic under it, each bot on this chat's own model whatever its profile names, then how to join in.
+        string shown = ModelNames.Shown(_endpoints[0].ModelId, null);
+        AssertInOrder(output, BotChat.HeadingTitle + "   neon and ada", "  \"the best pizza\"\n\n", "  ◆ neon   " + shown, "  ◆ ada    " + shown, "  " + BotChat.HowToLine + "\n", "Hello from Neon.");
+        Assert.DoesNotContain("ada-only-model", output);
         // Each reply under its speaker's name (the spinner's frames may sit between the two in the raw output).
         int neon = output.IndexOf(TranscriptRenderer.SpeakerGlyph + "neon\n", StringComparison.Ordinal);
         int ada = output.IndexOf(TranscriptRenderer.SpeakerGlyph + "ada\n", StringComparison.Ordinal);
@@ -211,7 +226,9 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains("  · (botchat: zed sits this one out: ", output);
-        Assert.Contains(BotChat.StartNotice(["neon", "ada"], "hello there"), output);
+        // Said under the heading, which names only those who talk (2026-12-31).
+        AssertInOrder(output, BotChat.HeadingTitle + "   neon and ada", "\"hello there\"", BotChat.HowToLine, "(botchat: zed sits this one out: ");
+        Assert.DoesNotContain("◆ zed", output);
         Assert.DoesNotContain("max", SystemText(_chat.Requests[0]));
     }
 
@@ -257,7 +274,7 @@ public partial class ChatScreenTests
         Assert.Equal(4, _chat.Requests.Count);
         Assert.Equal(BotChat.OpeningText(["ada"], "the best pizza"), _chat.Requests[1][^1].Text);
         Assert.DoesNotContain(_chat.Requests.Skip(1), request => request.Any(m => m.Text.Contains("/profile", StringComparison.Ordinal)));
-        Assert.True(output.IndexOf(BotChat.StartNotice(["neon", "ada"], "the best pizza"), StringComparison.Ordinal)
+        Assert.True(output.IndexOf(BotChat.HeadingTitle, StringComparison.Ordinal)
             < output.IndexOf(SettingsMenu.SwitchedNotice("work"), StringComparison.Ordinal));
         Assert.Equal("work", _settings.ProfileName);
     }
@@ -308,7 +325,7 @@ public partial class ChatScreenTests
         Assert.True(_chat.Requests.Count >= 2);
         Assert.Equal("User: hi bots", _chat.Requests[1][^1].Text.Split("\n\n")[^1]);
         Assert.Contains("neon: Hello from Neon.", _chat.Requests[1][^1].Text);
-        Assert.True(output.IndexOf("› hi bots", StringComparison.Ordinal) < output.IndexOf(TranscriptRenderer.SpeakerGlyph + "ada", StringComparison.Ordinal));
+        Assert.True(output.IndexOf("› hi bots", StringComparison.Ordinal) < output.IndexOf(TranscriptRenderer.SpeakerGlyph + "ada\n", StringComparison.Ordinal));
         Assert.Empty(_session.History.Messages);   // never the main chat's
     }
 
@@ -353,7 +370,7 @@ public partial class ChatScreenTests
         Assert.Equal(2, _chat.Requests.Count);
         Assert.Contains(AdaMarker, SystemText(_chat.Requests[1]));
         Assert.Contains("  · " + ChatScreen.SpeechStoppedNotice + "\n", output);
-        Assert.True(output.IndexOf(ChatScreen.SpeechStoppedNotice, StringComparison.Ordinal) < output.IndexOf(TranscriptRenderer.SpeakerGlyph + "ada", StringComparison.Ordinal));
+        Assert.True(output.IndexOf(ChatScreen.SpeechStoppedNotice, StringComparison.Ordinal) < output.IndexOf(TranscriptRenderer.SpeakerGlyph + "ada\n", StringComparison.Ordinal));
         Assert.DoesNotContain(BotChat.StoppedNotice(1), output);
         Assert.True(_playback.Stopped >= 1);
     }
@@ -633,7 +650,7 @@ public partial class ChatScreenTests
         Assert.Equal(2, output.Split("  · " + BotChat.LimitNotice(2, null, lineWaiting: false) + "\n").Length - 1);
         Assert.Contains("  · " + BotChat.LimitNotice(2, null, false) + "\n  · " + BotChat.StoppedNotice(2) + "\n", output);
         Assert.Contains("  · " + BotChat.StoppedNotice(4) + "\n", output);
-        Assert.Contains(BotChat.StartNotice(["neon", "ada"], "pizza"), output);
+        Assert.Contains(BotChat.HeadingRight(2, 0) + "\n", output);   // the limit at the heading's edge (2026-12-31)
     }
 
     [Fact]
@@ -746,7 +763,7 @@ public partial class ChatScreenTests
 
         // Stopped, resumed with the replies so far, and the stop counts them all.
         int stopped = output.IndexOf(BotChat.StoppedNotice(3), StringComparison.Ordinal);
-        int resumed = output.IndexOf(BotChat.ResumeNotice(["neon", "ada"], "pizza", 3), StringComparison.Ordinal);
+        int resumed = output.IndexOf(BotChat.HeadingRight(0, 0, 3), StringComparison.Ordinal);
         Assert.True(stopped >= 0 && resumed > stopped, $"stopped {stopped}, resumed {resumed}");
         Assert.True(output.IndexOf(BotChat.StoppedNotice(5), resumed, StringComparison.Ordinal) > resumed);
     }
@@ -877,7 +894,7 @@ public partial class ChatScreenTests
             await WaitForOutputAsync("One.");
             await Task.Delay(300);
             input.Push(Keys.CtrlAlt(ConsoleKey.B));
-            int resumed = await WaitForOutputAsync(BotChat.ResumeNotice(["neon", "ada"], "pizza", 1));
+            int resumed = await WaitForOutputAsync(BotChat.HeadingRight(0, 0, 1));
             await WaitForOutputAsync("Two.", Math.Max(resumed, 0));
             await Task.Delay(300);
             input.Push(Keys.CtrlAlt(ConsoleKey.B));
@@ -889,7 +906,7 @@ public partial class ChatScreenTests
         Assert.Equal(2, _chat.Requests.Count);
         Assert.Contains(AdaMarker, SystemText(_chat.Requests[1]));   // the resumed chat goes on with ada
         int stopped = output.IndexOf(BotChat.StoppedNotice(1), StringComparison.Ordinal);
-        int resumed = output.IndexOf(BotChat.ResumeNotice(["neon", "ada"], "pizza", 1), StringComparison.Ordinal);
+        int resumed = output.IndexOf(BotChat.HeadingRight(0, 0, 1), StringComparison.Ordinal);
         Assert.True(stopped >= 0 && resumed > stopped, $"stopped {stopped}, resumed {resumed}");
         Assert.InRange(output.IndexOf(BotChat.ResumeGlyph, stopped, StringComparison.Ordinal), stopped, resumed);
         Assert.True(output.IndexOf(BotChat.StoppedNotice(2), resumed, StringComparison.Ordinal) > resumed);
@@ -911,6 +928,53 @@ public partial class ChatScreenTests
 
         Assert.Contains(BotChat.NothingToResumeError, output);
         Assert.Empty(_chat.Requests);
+    }
+
+    /// <summary>A resumed chat's heading leads with what it had, then its own limits (2026-12-31).</summary>
+    [Fact]
+    public async Task BotChat_Resume_WithALimit_ShowsBothOnTheHeading()
+    {
+        BotChatFixture();
+        _chat.EnqueueText("One.");
+        _chat.EnqueueText("Two.");
+        _chat.EnqueueText("Three.");
+        PushLine("/botchat --turns 2 pizza");
+        PushLine("/botchat --resume --turns 1");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Equal("resumed · 2 replies so far · 1 reply", BotChat.HeadingRight(1, 0, 2));
+        AssertInOrder(output, BotChat.HeadingRight(2, 0) + "\n", "Two.", BotChat.HeadingRight(1, 0, 2) + "\n", "\"pizza\"", BotChat.HowToLine, "Three.");
+    }
+
+    /// <summary>The log opens with the whole topic and a line per bot, each with its server, which the screen leaves out (2026-12-31).</summary>
+    [Fact]
+    public async Task BotChat_Multi_TheLogNamesEachBotsServer()
+    {
+        BotChatFixture();
+        _settings.Update(d => d.BotChatLlmMode = "multi");
+        _http.Map("http://ada-only-server:9999/v1/models", HttpStatusCode.OK, StubHttpMessageHandler.ModelsJson("ada-only-model"));
+        _chat.EnqueueText("Hello from Neon.");
+        string topic = string.Join(' ', Enumerable.Range(1, 80).Select(i => "word" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        PushLine("/botchat --turns 1 " + topic);
+        PushLine("/exit");
+        var said = new List<string>();
+        Action<NeonSidekick.Diagnostics.DiagnosticEvent> capture = e => { lock (said) { said.Add(e.Message); } };
+        NeonSidekick.Diagnostics.DiagnosticLog.Emitted += capture;
+        try
+        {
+            string output = await RunAsync();
+            Assert.DoesNotContain("ada-only-server", output);
+        }
+        finally
+        {
+            NeonSidekick.Diagnostics.DiagnosticLog.Emitted -= capture;
+        }
+
+        Assert.Contains(said, m => m.StartsWith(BotChat.HeadingPlain(["neon", "ada"], BotChat.HeadingRight(1, 0)), StringComparison.Ordinal) && m.EndsWith(topic + "\"", StringComparison.Ordinal));
+        Assert.Contains(said, m => m.StartsWith("Botchat: ada on http://ada-only-server:9999/", StringComparison.Ordinal) && m.Contains("model=ada-only-model", StringComparison.Ordinal));
+        Assert.Contains(said, m => m.StartsWith("Botchat: neon on http", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -949,7 +1013,8 @@ public partial class ChatScreenTests
         var ada = Assert.Single(_endpoints, e => e.BaseUrl.Host == "ada-only-server");
         Assert.Equal("ada-only-model", ada.ModelId);
         Assert.Contains(_http.Requests, r => r.Uri.AbsoluteUri == "http://ada-only-server:9999/v1/models");
-        Assert.Contains("  · " + BotChat.LinkNotice("ada", ada.BaseUrl, "ada-only-model", "high") + "\n", output);
+        Assert.Contains("ada   ada-only-model · high", output);
+        Assert.DoesNotContain("ada-only-server", output);   // the address goes to the log alone (2026-12-31)
         // Ada's request asks for her reasoning effort; the starter's for its own (none).
         Assert.Contains(AdaMarker, SystemText(_chat.Requests[1]));
         Assert.Equal(ReasoningEffort.High, _chat.Options[1]?.Reasoning?.Effort);
@@ -1022,7 +1087,7 @@ public partial class ChatScreenTests
         var borrowed = _endpoints[^1];
         Assert.Equal(_endpoints[0].BaseUrl, borrowed.BaseUrl);
         Assert.Equal("ada-model", borrowed.ModelId);
-        Assert.Contains(BotChat.LinkNotice("ada", borrowed.BaseUrl, "ada-model", "none"), output);
+        Assert.Contains("ada   ada-model · none", output);
         // Ada spoke through it.
         Assert.Contains(_chat.Requests, r => SystemText(r).Contains(AdaMarker, StringComparison.Ordinal));
     }
@@ -1039,6 +1104,7 @@ public partial class ChatScreenTests
         string output = await RunAsync();
 
         Assert.Contains("(botchat: ada sits this one out: ", output);
+        Assert.DoesNotContain(BotChat.HeadingTitle, output);   // a chat that never starts has no heading (2026-12-31)
         Assert.Contains(BotChat.TooFewError, output);
         Assert.Empty(_chat.Requests);
     }

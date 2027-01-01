@@ -102,7 +102,7 @@ public sealed class SearchFilesTool : FileTool
 
     public override string Name => ToolName;
 
-    public override string Description => DescriptionFor(Images?.Root);
+    public override string Description => WithDownloads(DescriptionFor(Images?.Root), named: true);
 
     /// <summary>The description, with <see cref="FileText.ImagesFolderSearchSentence"/> after it while <paramref name="imagesRoot"/> is given. Pinned.</summary>
     public static string DescriptionFor(string? imagesRoot) => imagesRoot is null ? DescriptionText : DescriptionText + " " + FileText.ImagesFolderSearchSentence(imagesRoot);
@@ -157,8 +157,8 @@ public sealed class SearchFilesTool : FileTool
         if (needle.Trim().Length > 0)
         {
             bool countFiles = string.Equals((request.Output ?? "").Trim(), FilesOutput, StringComparison.OrdinalIgnoreCase);
-            var result = sandbox.Search(needle, path, files, request.Regex, cancellationToken, request.Context, limit ?? Math.Min(WorkingDirectory.DefaultSearchLimit, maxLimit), walkDepth, countFiles ? SearchOutput.Files : SearchOutput.Content);
-            return (countFiles ? FileText.SearchFiles(result, needle) : FileText.SearchHits(result, needle), result.Budgeted);
+            var result = Fenced(sandbox, sandbox.Search(needle, path, files, request.Regex, cancellationToken, request.Context, limit ?? Math.Min(WorkingDirectory.DefaultSearchLimit, maxLimit), walkDepth, countFiles ? SearchOutput.Files : SearchOutput.Content));
+            return (countFiles ? FileText.SearchFiles(result, needle) : UntrustedText.WithNote(FileText.SearchHits(result, needle)), result.Budgeted);
         }
 
         if (string.Equals((request.Order ?? "").Trim(), ModifiedOrder, StringComparison.OrdinalIgnoreCase))
@@ -177,6 +177,17 @@ public sealed class SearchFilesTool : FileTool
             ? (FileText.Listing(sandbox.List(path, cancellationToken, limit ?? Math.Min(WorkingDirectory.MaxEntries, maxLimit))), false)
             : (FileText.Listing(sandbox.FileTree(path, limit ?? Math.Min(WorkingDirectory.MaxEntries, maxLimit), levels), levels), false);
     }
+
+    /// <summary>The lines a search of the downloads folder found, each fenced (2026-12-31): strangers' files, whatever their marks say. Any other folder's as they are.</summary>
+    private static SearchResult Fenced(WorkingDirectory sandbox, SearchResult result) => !sandbox.Options.Untrusted ? result : result with
+    {
+        Hits = result.Hits.Select(h => h with
+        {
+            Text = UntrustedText.Fenced(h.Text),
+            Before = h.Before.Select(UntrustedText.Fenced).ToList(),
+            After = h.After.Select(UntrustedText.Fenced).ToList(),
+        }).ToList(),
+    };
 
     /// <summary>
     /// Reads and checks a <c>search_files</c>-shaped call (shared with <c>unc_search</c>, 2026-09-30): null with the request, else

@@ -464,6 +464,7 @@ public partial class ScreenPaneTests : IDisposable
             ("performance bar", InputLine.ToolbarPairKey(ScreenPane.PerfBarHit)),   // 2026-12-18, each bar its own
             ("home bar", InputLine.ToolbarPairKey(ScreenPane.HomeBarHit)),
             ("toolbar kv", InputLine.ToolbarPairKey(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Kv, "", 0))),   // 2026-12-05, review #25
+            ("toolbar unloaded", InputLine.ToolbarPairKey(new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Unloaded, "", 0))),   // 2026-12-31
         };
         for (int column = 0; column <= 500; column++)
         {
@@ -7280,6 +7281,42 @@ public partial class ScreenPaneTests : IDisposable
         pane.ShowOverlay(new Markup("a\nb"), "keys", close: true);
         Assert.Equal(new ScreenPane.OffPaneHit(new ScreenPane.HintHit(ScreenPane.HintZone.Kv, "", 24), null), pane.OffPaneHitAt(26, 103));
         Assert.Equal(new ScreenPane.OffPaneHit(null, new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Kv, "", 24)), pane.OffPaneHitAt(26, 104));
+    }
+
+    /// <summary>💤 at the mark's end is a zone of its own on both bars (2026-12-31), under an open pane too; the icon and the blank after it stay the icon's.</summary>
+    [Fact]
+    public void TheUnloadedMark_IsAZoneOfItsOwn_OnBothBars()
+    {
+        _cursorTop = 100;
+        using var pane = Pane();
+        pane.Hint = () => "idle";
+        pane.Trailer = () => "llama";
+        pane.TrailerMark = () => "◕ 💤";
+        IReadOnlyList<ScreenPane.HintSlot> layout = [ScreenPane.HintSlot.Of("1k"), ScreenPane.HintSlot.Model.AtRight()];
+        pane.HintLayout = () => layout;
+        pane.Toolbar = () => new ScreenPane.ToolbarParts([ScreenPane.ToolbarItem.GlyphOf("🔧")], [ScreenPane.ToolbarItem.ModelOf("llama", "◕ 💤")]);
+        pane.Show();
+        pane.ShowInput("abc", 3);
+
+        // "llama" 29–33, "◕" 35, 💤 37–38, on both rows.
+        (int X, ScreenPane.HintZone Hint, ScreenPane.ToolbarZone Tool, int Column)[] cells =
+        [
+            (30, ScreenPane.HintZone.Trailer, ScreenPane.ToolbarZone.Model, 29), (35, ScreenPane.HintZone.Mark, ScreenPane.ToolbarZone.Mark, 35),
+            (36, ScreenPane.HintZone.Mark, ScreenPane.ToolbarZone.Mark, 35), (37, ScreenPane.HintZone.Unloaded, ScreenPane.ToolbarZone.Unloaded, 37),
+            (38, ScreenPane.HintZone.Unloaded, ScreenPane.ToolbarZone.Unloaded, 37),
+        ];
+        foreach (var (x, zone, toolZone, column) in cells)
+        {
+            Assert.True(pane.TryHitHint(x, 102, out var hit));
+            Assert.Equal(new ScreenPane.HintHit(zone, "", column), hit);
+            Assert.True(pane.TryHitToolbar(x, 103, out var tool));
+            Assert.Equal(new ScreenPane.ToolbarHit(toolZone, "", column), tool);
+        }
+
+        pane.ShowOverlay(new Markup("a\nb"), "keys", close: true);
+        Assert.Equal(new ScreenPane.OffPaneHit(new ScreenPane.HintHit(ScreenPane.HintZone.Unloaded, "", 37), null), pane.OffPaneHitAt(38, 103));
+        Assert.Equal(new ScreenPane.OffPaneHit(null, new ScreenPane.ToolbarHit(ScreenPane.ToolbarZone.Unloaded, "", 37)), pane.OffPaneHitAt(38, 104));
+        Assert.Equal(new ScreenPane.OffPaneHit(new ScreenPane.HintHit(ScreenPane.HintZone.Mark, "", 35), null), pane.OffPaneHitAt(35, 103));
     }
 
     /// <summary>

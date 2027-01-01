@@ -52,7 +52,10 @@ public sealed class FakeBrowserDriver : IBrowserDriver
     /// <summary>The page loads refused and downloads cancelled the next take reports (2026-12-10, review #40), emptied by it.</summary>
     public List<string> Refused { get; } = new();
 
-    public int DownloadsCancelled { get; set; }
+    /// <summary>The page's downloads the next take reports (2026-12-31), and whether one still comes.</summary>
+    public List<PageDownload> Downloads { get; } = new();
+
+    public bool Downloading { get; set; }
 
     /// <summary>A held load waits (the settle's <see cref="BrowserDriveState.Pending"/>).</summary>
     public bool Pending { get; set; }
@@ -120,13 +123,13 @@ public sealed class FakeBrowserDriver : IBrowserDriver
     }
 
     public Task<BrowserDriveState?> StateAsync(CancellationToken cancellationToken) =>
-        Task.FromResult<BrowserDriveState?>(Closed ? BrowserDriveState.Gone : Driving ? new BrowserDriveState(Url, Title, false, true, Navigations, OpenedByModel, Pending, false) : null);
+        Task.FromResult<BrowserDriveState?>(Closed ? BrowserDriveState.Gone : Driving ? new BrowserDriveState(Url, Title, false, true, Navigations, OpenedByModel, Pending, false, Downloading) : null);
 
     public Task<BrowserDriveEvents> TakeEventsAsync(CancellationToken cancellationToken)
     {
-        var taken = new BrowserDriveEvents([.. Refused], DownloadsCancelled);
+        var taken = new BrowserDriveEvents([.. Refused], [.. Downloads]);
         Refused.Clear();
-        DownloadsCancelled = 0;
+        Downloads.Clear();
         return Task.FromResult(taken);
     }
 

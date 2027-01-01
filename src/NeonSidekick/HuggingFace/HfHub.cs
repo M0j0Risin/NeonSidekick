@@ -65,6 +65,42 @@ public sealed class HfHub : IDisposable
     /// </summary>
     public const string InvalidCredentials = "Invalid credentials in Authorization header";
 
+    /// <summary>
+    /// What the Hub's <c>X-Error-Message</c> for a gated file says to a request it doesn't take for signed in (2026-12-31, checked live: a made-up
+    /// token gets the anonymous answer, 401 with <c>GatedRepo</c> and these words, never <see cref="InvalidCredentials"/>; a good token without
+    /// access gets a 403). So a keyed request answered with it carried a key the Hub doesn't know.
+    /// </summary>
+    public const string NotSignedIn = "be authenticated to access it";
+
+    /// <summary>
+    /// Why a 401 or 403 was given, or null for any other status (2026-12-31, shared with the embedded models' downloads, <see cref="HfTokenHandler"/>).
+    /// A 401 to a request that carried the key, with the Hub's invalid-credentials message, or with a gated file's <see cref="NotSignedIn"/>, is the
+    /// key refused (review #17). The Hub answers 401 for private, gated and missing repos alike, keyed or not (2026-12-07, review #8:
+    /// huggingface_hub's own <c>hf_raise_for_status</c> reads it so), so else its error code names the case.
+    /// </summary>
+    internal static HfFailure? RefusalOf(HttpResponseMessage response, bool keyed, bool api)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+        if (response.StatusCode is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden))
+        {
+            return null;
+        }
+
+        string? message = HeaderOf(response, "X-Error-Message");
+        if (keyed && response.StatusCode == HttpStatusCode.Unauthorized
+            && (message == InvalidCredentials || message?.Contains(NotSignedIn, StringComparison.OrdinalIgnoreCase) == true))
+        {
+            return HfFailure.KeyRefused;
+        }
+
+        return HeaderOf(response, "X-Error-Code") switch
+        {
+            "GatedRepo" => HfFailure.Gated,
+            "RepoNotFound" => HfFailure.NotFound,
+            _ => api ? HfFailure.NotFound : HfFailure.Gated,
+        };
+    }
+
     /// <summary>A response header's first value, or null.</summary>
     internal static string? HeaderOf(HttpResponseMessage response, string name) =>
         response.Headers.TryGetValues(name, out var values) ? values.FirstOrDefault() : null;
@@ -411,6 +447,22 @@ public sealed class HfHub : IDisposable
         }, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Whether a file can be downloaded now (2026-12-31, the gated install): its first byte asked for with the key in force, at
+    /// <paramref name="revision"/>, as the download asks for it. Asked each time, since the terms may have just been accepted in the browser.
+    /// </summary>
+    public async Task<HfOutcome<bool>> CanReadAsync(string id, string revision, string path, CancellationToken cancellationToken)
+    {
+        if (!IsRepoId(id) || !IsRepoPath(path))
+        {
+            return HfOutcome<bool>.Fail(HfFailure.BadId, IsRepoId(id) ? HfText.BadPath : "");
+        }
+
+        string escaped = string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
+        var got = await GetBytesAsync(new Uri(Root + id + "/resolve/" + Uri.EscapeDataString(revision) + "/" + escaped), range: 1, cap: 1, cancellationToken).ConfigureAwait(false);
+        return got.Ok ? new HfOutcome<bool>(true) : got.As<bool>();
+    }
+
     /// <summary>A file's path in a repo: not blank, and no segment is <c>.</c> or <c>..</c> (review fix #106).</summary>
     public static bool IsRepoPath(string? path) =>
         !string.IsNullOrWhiteSpace(path) && path.Split('/').All(segment => segment is not ("." or ".."));
@@ -425,7 +477,7 @@ public sealed class HfHub : IDisposable
             HfFailure.Refused => outcome.Detail,
             HfFailure.NotFound => id is { Length: > 0 } ? HfText.RepoNotFound(id, KeySet) : HfText.SearchNotFound,
             HfFailure.KeyRefused => HfText.KeyRefused,
-            HfFailure.Gated => HfText.GatedCard,
+            HfFailure.Gated => HfText.GatedCard(KeySet),
             HfFailure.RateLimited => HfText.RateLimited(outcome.RetrySeconds, KeySet),
             HfFailure.BadId => outcome.Detail is { Length: > 0 } detail ? detail : HfText.BadId,   // a path's own sentence (review fix #106)
             _ => HfText.Failed(outcome.Detail),
@@ -560,23 +612,14 @@ public sealed class HfHub : IDisposable
                 return HfOutcome<T>.Fail(HfFailure.RateLimited, retry: RetrySeconds(response));
             }
 
-            // A 401 to a request that carried the key, with the Hub's invalid-credentials message: the key itself was refused (review #17).
-            // The Hub answers 401 for private, gated and missing repos alike, keyed or not (2026-12-07, review #8: huggingface_hub's own
-            // hf_raise_for_status reads it so), so only that message means a refused key; else its error code names the case.
-            if (response.StatusCode == HttpStatusCode.Unauthorized && keyed && HeaderOf(response, "X-Error-Message") == InvalidCredentials)
+            if (RefusalOf(response, keyed, api) is { } refusal)
             {
-                DiagnosticLog.Info(Category, $"{url.AbsolutePath}: the API key was refused (401)");
-                return HfOutcome<T>.Fail(HfFailure.KeyRefused);
-            }
-
-            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            {
-                return HfOutcome<T>.Fail(HeaderOf(response, "X-Error-Code") switch
+                if (refusal == HfFailure.KeyRefused)
                 {
-                    "GatedRepo" => HfFailure.Gated,
-                    "RepoNotFound" => HfFailure.NotFound,
-                    _ => api ? HfFailure.NotFound : HfFailure.Gated,
-                });
+                    DiagnosticLog.Info(Category, $"{url.AbsolutePath}: the API key was refused (401)");
+                }
+
+                return HfOutcome<T>.Fail(refusal);
             }
 
             if (response.StatusCode == HttpStatusCode.NotFound)

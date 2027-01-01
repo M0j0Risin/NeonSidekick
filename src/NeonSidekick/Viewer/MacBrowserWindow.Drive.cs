@@ -49,8 +49,6 @@ internal sealed partial class MacBrowserWindow
         public int Pending { get; set; }
 
         public List<string> Refused { get; } = [];
-
-        public int Downloads { get; set; }
     }
 
     public Task<bool> BeginDriveAsync(BrowserDriveGate gate, Uri? opening)
@@ -95,6 +93,7 @@ internal sealed partial class MacBrowserWindow
     {
         _spans.Stop(NowMilliseconds);
         _stoppedAt = Source;
+        ReleaseDownloads();
         _drive = null;
         _jobs.Driven = false;
         ShowTitle();
@@ -127,6 +126,7 @@ internal sealed partial class MacBrowserWindow
         DriveStopped?.Invoke(BrowserDriveStop.TakenOver);   // before the drive goes, as on Windows (2026-12-25, the review's #17)
         _stoppedAt = Source;
         _spans.Clear();   // the page is the user's: what it did while the model had it goes too, as on Windows
+        ReleaseDownloads();
         _drive = null;
         _jobs.Driven = false;
         ShowTitle();
@@ -195,9 +195,8 @@ internal sealed partial class MacBrowserWindow
                 return;
             }
 
-            var taken = new BrowserDriveEvents(run.Refused.ToArray(), run.Downloads);
+            var taken = new BrowserDriveEvents(run.Refused.ToArray(), _tracked.Take(run));
             run.Refused.Clear();
-            run.Downloads = 0;
             done.TrySetResult(taken);
         }))
         {
@@ -284,7 +283,7 @@ internal sealed partial class MacBrowserWindow
             }
 
             done.TrySetResult(new BrowserDriveState(Source ?? "", _pageTitle ?? "", MacBrowserKit.Loading(_web), MacBrowserKit.CanGoBack(_web),
-                run.Navigations, _modelDepth > 0, run.Pending > 0, Closed: false));
+                run.Navigations, _modelDepth > 0, run.Pending > 0, Closed: false, Downloading: _tracked.Under(run)));
         }))
         {
             done.TrySetResult(BrowserDriveState.Gone);
@@ -485,16 +484,13 @@ internal sealed partial class MacBrowserWindow
         }
     }
 
-    /// <summary>A download while driven: cancelled and counted.</summary>
-    private bool DriveDownload()
+    // The drive over: what the page still downloads goes on, the user's now.
+    private void ReleaseDownloads()
     {
-        if (_drive is not { } run)
+        if (_drive is { } run)
         {
-            return false;
+            _tracked.Release(run);
         }
-
-        run.Downloads++;
-        return true;
     }
 }
 

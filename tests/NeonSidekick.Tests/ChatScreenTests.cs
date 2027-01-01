@@ -68,6 +68,7 @@ public partial class ChatScreenTests : IDisposable
     private readonly SpeechSession _speech;
     private readonly VoiceSession _voice;
     private readonly List<string> _openedFiles = new();
+    private NeonSidekick.Web.BrowserDownloads? _browserDownloads;   // 2026-12-31: null, the screen makes its own over the profile's folder
     private Action<string>? _openFile;
     private readonly List<string> _openedTerminals = new();   // /terminal's folders (2026-10-03)
     private readonly List<(string Path, string Command)> _openedCode = new();   // /code's paths and commands (2026-12-13)
@@ -356,7 +357,7 @@ public partial class ChatScreenTests : IDisposable
     private async Task<string> RunAsync(IAnsiConsoleInput input, CancellationToken cancellationToken = default)
     {
         _keys = new KeySource(input, TimeSpan.FromMilliseconds(1), _time);
-        var screen = new ChatScreen(_console, _settings, _effectiveSettings ?? (() => _settings.Current), _overriddenBy, _session, _speech, _keys, _voice, _openFile ?? _openedFiles.Add, RenderScreen, _time, _geometry, environment: TestPath.Read, mouse: _mouse, copyToClipboard: CopyToClipboard, random: _random, clipboardImage: _clipboardImage, web: _web, setTitle: _titles.Add, externalSkills: Path.Combine(_dir, "agents-skills"), holdWheel: _holdWheel, splash: _splash, editDraft: _editDraft, mcp: _mcp, logFile: _logFile, comfyClient: _comfyClient, openImage: _openImage, claude: _claudeCli, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, printSpooler: _printSpooler, perfSource: () => _perfSource, haClient: _haClient, haWire: _haWire, dockerClient: _dockerClient, camera: _cameraSystem, showShot: _shotsShown.Add, liveView: _liveView, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: _openTerminal ?? _openedTerminals.Add, openCode: _openCode ?? ((path, command) => _openedCode.Add((path, command))), screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, moveViewer: _moveViewer, closeThumbs: _closeThumbs, closeWindows: _closeWindows, waitLiveClosed: _waitLiveClosed, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, macLogPlaces: _macLogPlaces, recycleBin: _recycleBin, checkpoints: _checkpoints, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: () => null, tonePlayback: _ => _tonePlayback, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, monitorsQuick: true, shellContainer: _shellContainer, tailscaleServe: _tailscaleServe, tailscaleSetup: _tailscaleSetup, updater: _updater, midiSystem: _midiSystem, ghostStart: _ => 0);
+        var screen = new ChatScreen(_console, _settings, _effectiveSettings ?? (() => _settings.Current), _overriddenBy, _session, _speech, _keys, _voice, _openFile ?? _openedFiles.Add, RenderScreen, _time, _geometry, environment: TestPath.Read, mouse: _mouse, copyToClipboard: CopyToClipboard, random: _random, clipboardImage: _clipboardImage, web: _web, setTitle: _titles.Add, externalSkills: Path.Combine(_dir, "agents-skills"), holdWheel: _holdWheel, splash: _splash, editDraft: _editDraft, mcp: _mcp, logFile: _logFile, comfyClient: _comfyClient, openImage: _openImage, claude: _claudeCli, openViewer: _openViewer, viewPicture: _viewPicture, followViewer: _followViewer, printSpooler: _printSpooler, perfSource: () => _perfSource, haClient: _haClient, haWire: _haWire, dockerClient: _dockerClient, camera: _cameraSystem, showShot: _shotsShown.Add, liveView: _liveView, openLogWindow: _openLogWindow, openLogWindowBehind: _openLogWindowBehind, openViewerBehind: _openViewerBehind, closeLogWindow: _closeLogWindow, closeViewer: _closeViewer, openTerminal: _openTerminal ?? _openedTerminals.Add, openCode: _openCode ?? ((path, command) => _openedCode.Add((path, command))), screenSystem: _screenSystem, hotkeyProbe: _hotkeyProbe, shortcutWriter: _shortcutWriter, openThumbs: _openThumbs, followThumbs: _followThumbs, showInViewer: _showInViewer, moveViewer: _moveViewer, closeThumbs: _closeThumbs, closeWindows: _closeWindows, waitLiveClosed: _waitLiveClosed, openProcessWindow: _openProcessWindow, openDockerLogWindow: _openDockerLogWindow, closeDockerLogWindow: _closeDockerLogWindow, videoPlayer: _videoPlayer, browserWindow: _browserWindow, webUiHost: _webUiHost, eventLogSystem: _eventLogSystem, unifiedLog: _unifiedLog, macLogPlaces: _macLogPlaces, recycleBin: _recycleBin, checkpoints: _checkpoints, pinger: _pinger, serviceSystem: _serviceSystem, taskSystem: _taskSystem, directorySystem: _directorySystem, joinedDomain: () => null, tonePlayback: _ => _tonePlayback, ralphVerifier: _ralphVerifier, monitorSystem: _monitorSystem, monitorsQuick: true, shellContainer: _shellContainer, tailscaleServe: _tailscaleServe, tailscaleSetup: _tailscaleSetup, updater: _updater, midiSystem: _midiSystem, ghostStart: _ => 0, browserDownloads: _browserDownloads);
         screen.UserProfileFolder = _userProfile;
         screen.WebUiAnswers = _webUiAnswers;
         screen.ToolbarItemHere = _toolbarHere;
@@ -12382,7 +12383,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task WithGeometry_UsagePromptOpensTheInfoPane_PromptToolsSkills_AndEscClosesIt()
     {
         _settings.Update(d => { d.TtsOutput = false; d.MenuMaxHeight = "full"; });   // the whole tab (2026-10-01)
-        _console.Profile.Height = 150;   // ask_user's text questions, option objects and skips (2026-11-24) more; the Office converters (2026-10-29) two rows more; the Git group (2026-09-20) makes the Tools tab eleven rows taller; skill_editor's file-actions sentence (2026-09-27) a row more; convert_to_pdf (2026-10-03) more again; date_difference's years-and-months sentence (2026-10-05) a row more; the picture tools' saved-picture paths (2026-10-09) more; the images folder's path in search_files, file_info and view_image (later on 2026-10-09) more again
+        _console.Profile.Height = 160;   // the downloads folder in the reading tools' descriptions (2026-12-31) more; ask_user's text questions, option objects and skips (2026-11-24) more; the Office converters (2026-10-29) two rows more; the Git group (2026-09-20) makes the Tools tab eleven rows taller; skill_editor's file-actions sentence (2026-09-27) a row more; convert_to_pdf (2026-10-03) more again; date_difference's years-and-months sentence (2026-10-05) a row more; the picture tools' saved-picture paths (2026-10-09) more; the images folder's path in search_files, file_info and view_image (later on 2026-10-09) more again
         _geometry = new ScreenGeometry(() => null);
         PushLine("/usage prompt");   // /sys' Prompt tab until 2026-11-07
         _console.Input.PushKey(Keys.Right);
@@ -12429,7 +12430,7 @@ public partial class ChatScreenTests : IDisposable
     public async Task WithGeometry_UsagePromptOpensTheInfoPane_PromptToolsSkills_AndEscClosesIt_Unix()
     {
         _settings.Update(d => { d.TtsOutput = false; d.MenuMaxHeight = "full"; });   // the whole tab (2026-10-01)
-        _console.Profile.Height = 150;   // as on Windows (2026-12-01, the Mac CI leg: ask_user's text questions, 2026-11-24); the Office converters (2026-10-29) two rows more; the Git group (2026-09-20) makes the Tools tab eleven rows taller; skill_editor's file-actions sentence (2026-09-27) a row more; convert_to_pdf (2026-10-03) more again; date_difference's years-and-months sentence (2026-10-05) a row more; the picture tools' saved-picture paths (2026-10-09) more; the images folder's path in search_files, file_info and view_image (later on 2026-10-09) more again
+        _console.Profile.Height = 160;   // the downloads folder in the reading tools' descriptions (2026-12-31) more; as on Windows (2026-12-01, the Mac CI leg: ask_user's text questions, 2026-11-24); the Office converters (2026-10-29) two rows more; the Git group (2026-09-20) makes the Tools tab eleven rows taller; skill_editor's file-actions sentence (2026-09-27) a row more; convert_to_pdf (2026-10-03) more again; date_difference's years-and-months sentence (2026-10-05) a row more; the picture tools' saved-picture paths (2026-10-09) more; the images folder's path in search_files, file_info and view_image (later on 2026-10-09) more again
         _geometry = new ScreenGeometry(() => null);
         PushLine("/usage prompt");   // /sys' Prompt tab until 2026-11-07
         _console.Input.PushKey(Keys.Right);
@@ -12977,6 +12978,11 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal("/settings bar:hints", ChatScreen.OffPaneLine(Hint(ScreenPane.HintZone.HintsBar, "", -1)));
         Assert.Equal("/server", ChatScreen.OffPaneLine(Hint(ScreenPane.HintZone.Trailer, "", 232)));
         Assert.Equal("/reasoning", ChatScreen.OffPaneLine(Hint(ScreenPane.HintZone.Mark, "", 238)));
+        Assert.Equal("/settings row:idle-unload", ChatScreen.OffPaneLine(Hint(ScreenPane.HintZone.Unloaded, "", 237)));   // 2026-12-31
+        Assert.Equal("/settings row:idle-unload", ChatScreen.OffPaneLine(Tool(ScreenPane.ToolbarZone.Unloaded, "", 237)));
+        Assert.Equal(SettingsField.EmbeddedIdleUnloadMinutes, ChatScreen.SettingsRowOf("row:idle-unload"));
+        Assert.Null(ChatScreen.SettingsRowOf("row:nothing"));
+        Assert.Null(ChatScreen.SettingsRowOf(""));
         Assert.Equal("/settings bar:status", ChatScreen.OffPaneLine(Hint(ScreenPane.HintZone.Row, "", -1)));
         Assert.Equal("/settings", ChatScreen.OffPaneLine(Hint(ScreenPane.HintZone.Scrolled, "", -1)));
         Assert.Null(ChatScreen.OffPaneLine(Hint(ScreenPane.HintZone.Strip, "🔊", 0)));
@@ -20145,8 +20151,8 @@ public partial class ChatScreenTests : IDisposable
     public void CameraAndScreen_ViewAndThumbs_RunAtOnceUnderAReply_AndAreOffered()
     {
         Assert.Equal(MidTurnClass.Quick, ChatScreen.MidTurnPolicy(SlashCommand.Camera, "view"));
-        // /browser (later on 2026-10-13): the saved links' pane, the questions and a bare save on the watcher; an open, a save of an address, an unsave at once.
-        Assert.Equal([MidTurnClass.Pane, MidTurnClass.Pane, MidTurnClass.Pane, MidTurnClass.Pane, MidTurnClass.Quick, MidTurnClass.Quick, MidTurnClass.Quick, MidTurnClass.Quick, MidTurnClass.Quick],
+        // /browser (later on 2026-10-13): the saved links' pane, the questions and a bare save on the watcher; an open, a save of an address, an unsave at once. clear all waits since 2026-12-31: it deletes the downloads too.
+        Assert.Equal([MidTurnClass.Pane, MidTurnClass.Pane, MidTurnClass.Deferred, MidTurnClass.Pane, MidTurnClass.Quick, MidTurnClass.Quick, MidTurnClass.Quick, MidTurnClass.Quick, MidTurnClass.Quick],
             new[] { "links", "links --clear", "clear all", "save", "save a.example", "unsave 1", "1", "clear history", "" }.Select(a => ChatScreen.MidTurnPolicy(SlashCommand.Browser, a)));   // links: list until 2026-12-05
         Assert.Equal(MidTurnClass.Quick, ChatScreen.MidTurnPolicy(SlashCommand.Camera, "thumbs"));
         Assert.Equal(MidTurnClass.Quick, ChatScreen.MidTurnPolicy(SlashCommand.Screen, " VIEW "));
@@ -26711,6 +26717,38 @@ public partial class ChatScreenTests : IDisposable
         Assert.Equal(0, before);
         Assert.True(saved > 0);
         Assert.Equal(saved, CountOf(output, row));
+    }
+
+    /// <summary>
+    /// <c>/gituser</c> is offered only while <c>GitLib tools</c> is on (2026-12-31, the user's ask), a change showing at the next letter; the help
+    /// keeps it, its word list and its tab, and typed in full it says where to turn them on.
+    /// </summary>
+    [Fact]
+    public async Task Line_ASlashWord_ListsGitUser_OnlyWithGitLibToolsOn_TheHelpAlways()
+    {
+        Assert.Equal(SlashCommands.Completions.Where(i => i.Text != "/gituser"), ChatScreen.CommandItems(hideGitUser: true));
+        Assert.Equal(["gituser"], ChatScreen.ArgumentItems("/help", "gitu", Sources() with
+        {
+            Commands = () => ChatScreen.CommandItems(hideGitUser: true),
+            HelpCommands = () => ChatScreen.CommandItems(),
+        }).Select(i => i.Text));
+        _settings.Update(d => { d.TtsOutput = false; d.GitLibTools = false; });
+        _geometry = new ScreenGeometry(() => null);
+        string row = "/gituser" + new string(' ', MentionCompleter.NoteGap) + Entry("/gituser").Summary;
+        string helpRow = "gituser" + new string(' ', MentionCompleter.NoteGap) + Entry("/gituser").Summary;
+        int off = -1, help = 0;
+        StepsWhenIdle([.. Typed("/gitu"), Key(Keys.Escape), Key(Keys.Escape),
+            input => { off = CountOf(_console.Output, row); input.Push(Keys.Char('/')); },
+            .. Typed("help gitu"), Key(Keys.Escape), Key(Keys.Escape),
+            input => { help = CountOf(_console.Output, helpRow); PushLine(input, "/gituser"); },
+            input => { _settings.Update(d => d.GitLibTools = true); input.Push(Keys.Char('/')); },
+            .. Typed("gitu"), Key(Keys.Escape), Key(Keys.Escape), Line("/exit")]);
+        string output = await RunAsync();
+        Assert.Equal(0, off);
+        Assert.True(help > 0);
+        Assert.Contains(ChatScreen.GitLibToolsOffError, output);
+        Assert.True(CountOf(output, row) > 0);
+        Assert.Contains("/gituser [force]", SlashCommands.HelpText);
     }
 
     [Fact]

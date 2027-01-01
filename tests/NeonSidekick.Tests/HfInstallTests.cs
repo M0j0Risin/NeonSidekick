@@ -44,13 +44,41 @@ public sealed class HfInstallTests
         Assert.Null(HfParse.Repo("{\"id\":\"a/b\",\"sha\":\"main\"}")!.Revision);   // 40 hex only
     }
 
+    /// <summary>A gated repository's file is asked for afresh at its commit (2026-12-31): each refusal's sentence, null once it is given; one that isn't gated asks nothing.</summary>
     [Fact]
-    public void AQuant_IsInstallableOnlyWithAHashAndACommit_AndNotGatedOrCatalogued()
+    public async Task AGatedRepository_AsksHuggingFace_EachRefusalItsSentence()
+    {
+        var gated = Acme(gated: true);
+        var quant = Quant(gated, "Q4_K_M");
+        HttpResponseMessage answer = new(HttpStatusCode.Forbidden);
+        var stub = new StubHttpMessageHandler().Map("https://huggingface.co/" + gated.Id + "/resolve/" + Commit + "/", (_, _) => Task.FromResult(answer));
+        string? key = null;
+        using var hub = new HfHub(new HttpClient(stub), () => key);
+        Task<string?> Ask(HfRepo repo) => HfInstall.AccessProblemAsync(hub, repo, quant, CancellationToken.None);
+
+        Assert.Null(await Ask(Acme()));
+        Assert.Empty(stub.Requests);
+        Assert.Equal(HfText.GatedNoToken, await Ask(gated));
+        key = "hf_x";
+        answer = new(HttpStatusCode.Forbidden);
+        Assert.Equal(HfText.GatedNoAccess, await Ask(gated));
+        answer = new(HttpStatusCode.Unauthorized);
+        answer.Headers.TryAddWithoutValidation("X-Error-Message", HfHub.InvalidCredentials);
+        Assert.Equal(HfText.GatedTokenRefused, await Ask(gated));
+        answer = StubHttpMessageHandler.Bytes(HttpStatusCode.PartialContent, [1]);
+        Assert.Null(await Ask(gated));
+        Assert.Equal("Bearer hf_x", stub.Requests[^1].Authorization);
+        answer = new(HttpStatusCode.InternalServerError);
+        Assert.Equal(HfText.Failed(HfText.HttpStatus(500)), await Ask(gated));
+    }
+
+    [Fact]
+    public void AQuant_IsInstallableOnlyWithAHashAndACommit_AndNotCatalogued()
     {
         var repo = Acme();
         Assert.Null(HfInstall.Problem(repo, Quant(repo, "Q4_K_M"), HfLocal.None));
         Assert.Null(HfInstall.Problem(repo, Quant(repo, "Q8_0"), HfLocal.None));   // a split, both parts hashed
-        Assert.Equal(HfText.InstallGated, HfInstall.Problem(Acme(gated: true), Quant(repo, "Q4_K_M"), HfLocal.None));
+        Assert.Null(HfInstall.Problem(Acme(gated: true), Quant(repo, "Q4_K_M"), HfLocal.None));   // Hugging Face is asked instead (2026-12-31)
         Assert.Equal(HfText.InstallNoRevision, HfInstall.Problem(Acme(revision: null), Quant(repo, "Q4_K_M"), HfLocal.None));
         var bare = Acme(hashed: false);
         Assert.Equal(HfText.InstallNoHash, HfInstall.Problem(bare, Quant(bare, "Q4_K_M"), HfLocal.None));

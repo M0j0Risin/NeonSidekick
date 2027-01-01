@@ -213,7 +213,10 @@ public sealed class HfHubTests
         Assert.Equal(HfText.RepoNotFound("a/missing", keySet: false), hub.Sentence(repo, "a/missing"));
         var card = await hub.CardAsync("meta-llama/Llama", CancellationToken.None);
         Assert.Equal(HfFailure.Gated, card.Failure);
-        Assert.Equal(HfText.GatedCard, hub.Sentence(card));
+        Assert.Equal(HfText.GatedCard(keySet: false), hub.Sentence(card));
+        using var keyed = Hub(stub, key: "hf_good");   // a token is set: only the terms are missing (2026-12-31)
+        Assert.Equal(HfText.GatedCard(keySet: true), keyed.Sentence(await keyed.CardAsync("meta-llama/Llama", CancellationToken.None)));
+        Assert.DoesNotContain("token", HfText.GatedCard(keySet: true));
     }
 
     [Fact]
@@ -325,6 +328,8 @@ public sealed class HfHubTests
             .Map(Api + "/a/stale", (_, _) => Unauthorized(message: HfHub.InvalidCredentials))
             .Map(Api + "/a/bare", (_, _) => Unauthorized())
             .Map("https://huggingface.co/g/gated/raw/main/README.md", (_, _) => Unauthorized(code: "GatedRepo"))
+            .Map("https://huggingface.co/g/unknown/raw/main/README.md", (_, _) => Unauthorized(code: "GatedRepo",
+                message: "Access to model g/unknown is restricted. You must have access to it and be authenticated to access it. Please log in."))
             .Map("https://huggingface.co/g/missing/raw/main/README.md", (_, _) => Unauthorized(code: "RepoNotFound"))
             .Map("https://huggingface.co/g/bare/raw/main/README.md", (_, _) => Unauthorized());
         using var hub = Hub(stub, key: "hf_good");
@@ -332,7 +337,10 @@ public sealed class HfHubTests
         Assert.Equal(HfFailure.KeyRefused, (await hub.RepoAsync("a/stale", CancellationToken.None)).Failure);
         Assert.Equal(HfFailure.NotFound, (await hub.RepoAsync("a/bare", CancellationToken.None)).Failure);
         Assert.Equal(HfFailure.Gated, (await hub.CardAsync("g/gated", CancellationToken.None)).Failure);
+        Assert.Equal(HfFailure.KeyRefused, (await hub.CardAsync("g/unknown", CancellationToken.None)).Failure);   // told to log in, with the key sent (2026-12-31)
         Assert.Equal(HfFailure.NotFound, (await hub.CardAsync("g/missing", CancellationToken.None)).Failure);
+        using var anonymous = Hub(stub);
+        Assert.Equal(HfFailure.Gated, (await anonymous.CardAsync("g/unknown", CancellationToken.None)).Failure);
         Assert.Equal(HfFailure.Gated, (await hub.CardAsync("g/bare", CancellationToken.None)).Failure);
     }
 

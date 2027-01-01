@@ -290,7 +290,7 @@ public partial class SettingsMenuTests
         var (menu, pane, _) = EmbeddedPane();
         GoTo(SettingsTab.Embedded);
         Push(Keys.Down, Keys.Enter);            // the catalog
-        Push(Keys.Alt('s'), Keys.Alt('x'));
+        Push(Keys.Alt('s'), Keys.Alt('x'), Keys.Alt('x'));   // 8GB; all, then uncensored (2026-12-31)
         Push(Keys.Enter);                       // the first row left: its page
         Push(Keys.Enter);                       // Install
 
@@ -300,8 +300,8 @@ public partial class SettingsMenuTests
         var first = FixtureCatalog.WithBuiltIns.First(m => filter.Matches(m));   // the fake's catalog: the uncensored builds are fixtures since 2026-12-12
         Assert.True(first.Uncensored);
         Assert.Equal(first.Id, menu.TakePendingEmbeddedModel()!.Id);
-        Assert.Contains(" 📏 size: any · ✓ show: all · ⇅ sort (name) · ⇉ drafter · ◌ uncensored ", Output);   // the catalog's show button after the size (one button each since later on 2026-10-13), uncensored last (later on 2026-09-30)
-        Assert.Contains(" 📏 size: 8GB · ✓ show: all · ", Output);
+        Assert.Contains(" 📏 size: any · 📦 show: all · ⇅ sort (name) · ⚡ drafter · ⛓️ aligned ", Output);   // the catalog's show button after the size (one button each since later on 2026-10-13), uncensored last (later on 2026-09-30)
+        Assert.Contains(" 📏 size: 8GB · 📦 show: all · ", Output);
         Assert.Contains(EmbeddedModelFilter.CatalogKeys, Output);
         pane.Dispose();
     }
@@ -326,8 +326,8 @@ public partial class SettingsMenuTests
 
         Assert.Equal(big.Id, menu.TakePendingEmbeddedModel()!.Id);
         Assert.Contains(" › " + small.Display, Output);   // the sorted top row's page came first
-        Assert.Contains(" ⇅ sort (name) · ⇉ drafter · ◌ uncensored ", Output);   // uncensored last (later on 2026-09-30)
-        Assert.Contains(" ⇅ sort (size) · ⇉ drafter · ◌ uncensored ", Output);   // while sorted by size
+        Assert.Contains(" ⇅ sort (name) · ⚡ drafter ", Output);   // no uncensored build in this catalog, so no button (2026-12-31)
+        Assert.Contains(" ⇅ sort (size) · ⚡ drafter ", Output);   // while sorted by size
         pane.Dispose();
     }
 
@@ -392,14 +392,14 @@ public partial class SettingsMenuTests
     [Fact]
     public async Task OnThePane_TheUncensoredBuilds_AreLeftOutByDefault_AndXShowsThemAlone()
     {
-        // Later on 2026-09-30 (the user's ask): the normal E2B alone at first; X, the uncensored one alone; X again, the normal one.
+        // Later on 2026-09-30 (the user's ask): the normal E2B alone at first; X, both (2026-12-31); X again, the uncensored one alone.
         var normal = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
         var uncensored = FixtureCatalog.Model("gemma-4-e2b-uncensored");
         var (menu, pane, _) = EmbeddedPane(new FakeEmbeddedLlm { Catalog = [uncensored, normal] });
         GoTo(SettingsTab.Embedded);
         Push(Keys.Down, Keys.Enter);            // the catalog: the normal E2B alone
         Push(Keys.Enter, Keys.Escape);          // its page, closed
-        Push(Keys.Alt('x'), Keys.Home);        // uncensored: HauhauCS's E2B alone
+        Push(Keys.Alt('x'), Keys.Alt('x'), Keys.Home);        // all, uncensored: HauhauCS's E2B alone
         Push(Keys.Enter);                       // its page
         Push(Keys.Enter);                       // Install
 
@@ -407,6 +407,21 @@ public partial class SettingsMenuTests
 
         Assert.Equal(uncensored.Id, menu.TakePendingEmbeddedModel()!.Id);
         Assert.Contains(" › " + normal.Display + " ", Output);   // the normal one's page came first
+        pane.Dispose();
+    }
+
+    /// <summary>A catalog of uncensored builds alone opens on all (2026-12-31), its rows shown.</summary>
+    [Fact]
+    public async Task OnThePane_ACatalogOfUncensoredBuildsAlone_OpensOnAll()
+    {
+        var (menu, pane, _) = EmbeddedPane(new FakeEmbeddedLlm { Catalog = [FixtureCatalog.Model("gemma-4-e2b-uncensored")] });
+        GoTo(SettingsTab.Embedded);
+        Push(Keys.Down, Keys.Enter, Keys.Escape, Keys.Escape);
+
+        await menu.ShowAsync(CancellationToken.None);
+
+        Assert.Contains(" ⚡ drafter · 🌗 all ", Output);
+        Assert.DoesNotContain(EmbeddedLlmText.NoFilterMatch, Output);
         pane.Dispose();
     }
 
@@ -443,9 +458,9 @@ public partial class SettingsMenuTests
         Push(Keys.Down, Keys.Enter);            // the catalog: 31B, then E2B
         Push(Keys.Alt('s'));                   // 8GB: E2B alone, the cursor on it
         Push(Keys.Alt('s'), Keys.Alt('s'));   // 16GB, then any: every model, the cursor kept on E2B
-        Push(Keys.Alt('x'));                   // uncensored: neither is
+        Push(Keys.Alt('i'));                   // installed: neither is (X until 2026-12-31: no uncensored build here, so no button)
         Push(Keys.Enter);                       // the no-match row: nothing opens
-        Push(Keys.Alt('x'));                   // dark again: both, the cursor still on E2B
+        Push(Keys.Alt('i'), Keys.Alt('i'));   // uninstalled, all: both, the cursor still on E2B
         Push(Keys.Enter);                       // E2B's page
         Push(Keys.Enter);                       // Install
 

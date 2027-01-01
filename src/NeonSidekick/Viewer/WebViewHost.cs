@@ -133,8 +133,11 @@ internal sealed unsafe partial class WebViewHost
     /// <summary>A browsing profile's address changed (a navigation, a redirect, a history move).</summary>
     public Action<string>? SourceChanged { get; set; }
 
-    /// <summary>A browsing profile's page would download a file, its address: true cancels it (the download UI kept away too).</summary>
-    public Func<string?, bool>? DownloadStarting { get; set; }
+    /// <summary>A browsing profile's page would download a file: go ahead (nothing done), held, or refused (<see cref="WebViewDownload"/>, 2026-12-31).</summary>
+    public Action<WebViewDownload>? DownloadStarting { get; set; }
+
+    /// <summary>Asked once, before the first page: given a way to say where downloads go, which answers whether the browser took it (2026-12-31).</summary>
+    public Action<Func<string, bool>>? DownloadFolder { get; set; }
 
     /// <summary>A browsing profile's back and forward list changed (<see cref="CanGoBack"/>, <see cref="CanGoForward"/>).</summary>
     public Action? HistoryChanged { get; set; }
@@ -514,6 +517,11 @@ internal sealed unsafe partial class WebViewHost
             }
         }
 
+        foreach (var download in _downloads.ToList())
+        {
+            download.Drop();
+        }
+
         if (_controller != 0)
         {
             ControllerClose(_controller);
@@ -639,6 +647,7 @@ internal sealed unsafe partial class WebViewHost
             return;
         }
 
+        DownloadFolder?.Invoke(PutDownloadFolder);
         step = WebViewNative.Navigate(_webView, _url);
         if (step < 0)
         {
@@ -782,10 +791,40 @@ internal sealed unsafe partial class WebViewHost
 
     private void OnDownloadStarting(nint sender, nint args)
     {
-        if (!_closed && DownloadStarting?.Invoke(WebViewNative.Source(_webView)) == true)
+        if (_closed || DownloadStarting is not { } starting)
         {
-            CancelDownload(args);
+            return;
         }
+
+        if (WebViewDownload.Of(args, d => _downloads.Remove(d)) is not { } download)
+        {
+            CancelDownload(args);   // one that can't be looked at goes nowhere
+            DiagnosticLog.Warn(_profile.Category, "A download was canceled: the runtime gave no operation for it.");
+            return;
+        }
+
+        _downloads.Add(download);
+        starting(download);
+    }
+
+    private readonly List<WebViewDownload> _downloads = [];
+
+    // The folder downloads go to, on the profile (2026-12-31): asked before the first page, so no download can start without it.
+    private bool PutDownloadFolder(string folder)
+    {
+        if ((_webView13 == 0 && QueryInterface(_webView, IidWebView2_13, out _webView13) < 0) || GetProfile(_webView13, out nint profile) < 0 || profile == 0)
+        {
+            return false;
+        }
+
+        int hr = PutDefaultDownloadFolder(profile, folder);
+        WebViewNative.Release(profile);
+        if (hr < 0)
+        {
+            DiagnosticLog.Warn(_profile.Category, $"The downloads folder could not be set (0x{hr.ToString("X8", CultureInfo.InvariantCulture)}): {folder}");
+        }
+
+        return hr >= 0;
     }
 
     private bool Fail(WebViewStep step, int hr)

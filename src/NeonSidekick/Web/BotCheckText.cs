@@ -85,7 +85,7 @@ public static class BotCheckText
     // ---- /browser ----
 
     /// <summary><c>/browser</c>'s usage line. Pinned.</summary>
-    public const string BrowserUsage = "Usage: /browser [url] — opens the page (or Web › Browser home page) in the Browser window; its cookies go to the web tools when you close it. /browser save [url [name]], links [--clear], unsave <n|url> and /browser <n> keep its links; /browser clear history|all clears what it keeps";
+    public const string BrowserUsage = "Usage: /browser [url] — opens the page (or Web › Browser home page) in the Browser window; its cookies go to the web tools when you close it. /browser save [url [name]], links [--clear], unsave <n|url> and /browser <n> keep its links; /browser downloads opens what it saved; /browser clear history|downloads|all clears what it keeps";
 
     /// <summary>A <c>/browser</c> argument that is no web address. Pinned.</summary>
     public static string NotAUrl(string text) => $"'{text}' is not an http or https address. " + BrowserUsage;
@@ -95,15 +95,50 @@ public static class BotCheckText
     public const string ClearHistoryWord = "history";
     public const string ClearAllWord = "all";
 
-    /// <summary>A <c>/browser clear</c> without <c>history</c> or <c>all</c>. Pinned.</summary>
-    public const string ClearUsage = "Usage: /browser clear history|all — history clears the pages the Browser window visited; all clears the history, all cookies and all site data";
+    /// <summary><c>/browser downloads</c> and <c>/browser clear downloads</c> (2026-12-31). Pinned.</summary>
+    public const string DownloadsWord = "downloads";
+
+    /// <summary><c>/browser downloads</c> with words after it. Pinned.</summary>
+    public const string DownloadsUsage = "Usage: /browser downloads — opens the folder browser downloads are saved in. /browser clear downloads empties it";
+
+    /// <summary>The folder opened. Pinned.</summary>
+    public static string DownloadsOpened(string folder) => "Opened " + folder + " in your file browser.";
+
+    /// <summary>The folder could not be made or opened. Pinned.</summary>
+    public static string DownloadsFailed(string folder, string why) => $"The downloads folder {folder} could not be opened: {why}";
+
+    /// <summary>A <c>/browser clear</c> without <c>history</c>, <c>downloads</c> or <c>all</c>. Pinned.</summary>
+    public const string ClearUsage = "Usage: /browser clear history|downloads|all — history clears the pages the Browser window visited; downloads deletes the files browser sessions saved; all clears the history, all cookies, all site data and the downloads";
 
     /// <summary>The question before <c>/browser clear all</c>: sign-ins go. Pinned.</summary>
     public const string ClearAllQuestion = "Clear the Browser window's history, all cookies and all site data?\nIt signs you out of every site there. Your links stay.";
 
+    /// <summary>
+    /// <see cref="ClearAllQuestion"/> with files in the downloads folder (2026-12-31, the user's ask: all takes them too): one question for both.
+    /// <paramref name="contents"/> is their count and size, <paramref name="way"/> where they go, <paramref name="kept"/> what stays. Pinned.
+    /// </summary>
+    public static string ClearAllWithDownloads(string contents, string way, string kept) =>
+        $"Clear the Browser window's history, all cookies, all site data and the downloads?\nIt signs you out of every site there. The downloads ({contents}) {way}{kept}. Your links stay.";
+
+    /// <summary>The spinner while the window clears its data ahead of the downloads. Pinned.</summary>
+    public const string ClearingLabel = "Clearing the Browser window's data";
+
+    /// <summary>Esc while the window clears: that part can't be called back, and the files are left. Pinned.</summary>
+    public const string ClearStopped = "Stopped: the Browser window's data may still clear, and the downloads were kept.";
+
+    /// <summary>The window's data couldn't be cleared, so the downloads stayed. Pinned.</summary>
+    public const string DownloadsKept = " The downloads were kept.";
+
+    /// <summary>The favorites couldn't be read, so <c>clear all</c> leaves the downloads. Pinned.</summary>
+    public const string DownloadsLeftOut = "The downloads folder is left out of this clear.";
+
     /// <summary>The notices after a clear. Pinned.</summary>
     public const string ClearedHistory = "Cleared the pages the Browser window visited.";
     public const string ClearedAll = "Cleared the Browser window's history, all cookies and all site data. Your links stay.";
+
+    /// <summary>All cleared, the downloads too: <paramref name="contents"/> of them, <paramref name="gone"/> how they went. Pinned.</summary>
+    public static string ClearedAllWithDownloads(string contents, string gone) =>
+        $"Cleared the Browser window's history, all cookies and all site data, and {gone} ({contents}). Your links stay.";
 
     /// <summary>A clear that could not be done, with why. Pinned.</summary>
     public static string ClearFailed(string why) => "The Browser window was not cleared: " + why + ".";

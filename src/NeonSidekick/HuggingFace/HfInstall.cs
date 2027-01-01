@@ -74,20 +74,16 @@ public static class HfInstall
     ];
 
     /// <summary>
-    /// Why <paramref name="quant"/> can't be installed, or null: a gated repository, no commit to pin, a file the answer gave no size or SHA-256 for
+    /// Why <paramref name="quant"/> can't be installed, or null: no commit to pin, a file the answer gave no size or SHA-256 for
     /// (not LFS), or a quant a catalog already holds (Item #19's Install only serves that one). Since 2026-12-10 also a quant only a llama.cpp fork
-    /// runs (review #52) and an NVFP4 build on a Mac (review #64).
+    /// runs (review #52) and an NVFP4 build on a Mac (review #64). A gated repository is no refusal here since 2026-12-31 (the user's pick):
+    /// <see cref="AccessProblemAsync"/> asks Hugging Face.
     /// </summary>
     public static string? Problem(HfRepo repo, HfQuant quant, HfLocal local)
     {
         ArgumentNullException.ThrowIfNull(repo);
         ArgumentNullException.ThrowIfNull(quant);
         ArgumentNullException.ThrowIfNull(local);
-        if (repo.Gated)
-        {
-            return HfText.InstallGated;
-        }
-
         if (repo.Revision is null)
         {
             return HfText.InstallNoRevision;
@@ -109,6 +105,24 @@ public static class HfInstall
         }
 
         return PartsOf(repo, quant).Any(f => !Checkable(f)) ? HfText.InstallNoHash : null;
+    }
+
+    /// <summary>
+    /// Why a gated repository's files can't be downloaded now, or null (2026-12-31, the user's pick: installable with the saved token once its terms
+    /// are accepted): the weights' first byte asked for afresh, each refusal its own sentence. A repository that isn't gated asks nothing.
+    /// </summary>
+    public static async Task<string?> AccessProblemAsync(HfHub hub, HfRepo repo, HfQuant quant, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(hub);
+        ArgumentNullException.ThrowIfNull(repo);
+        ArgumentNullException.ThrowIfNull(quant);
+        if (!repo.Gated || repo.Revision is not { } revision)
+        {
+            return null;
+        }
+
+        var read = await hub.CanReadAsync(repo.Id, revision, quant.Paths[0], cancellationToken).ConfigureAwait(false);
+        return read.Ok ? null : HfText.GatedRefusal(read.Failure, hub.KeySet) ?? hub.Sentence(read, repo.Id);
     }
 
     /// <summary>Whether a file has the size and SHA-256 a download is checked against (2026-12-10, review #10: side files too).</summary>

@@ -10,7 +10,7 @@ namespace NeonSidekick.Viewer;
 /// What WebView2 gives the Windows window for free and WebKit leaves to the app: a page's <c>alert</c>, <c>confirm</c> and <c>prompt</c>, an
 /// HTTP sign-in and an upload's file picker, each a sheet on the window (never <c>runModal</c>: the main thread the app's other windows share
 /// never stops, pass 2), one at a time, a closing window answering whatever is still open with its default; downloads during <c>/browser</c>
-/// to <c>~/Downloads</c> under a free name, with the bar's button and its menu (WebKit marks each with <c>com.apple.quarantine</c> itself,
+/// to the profile's downloads folder (2026-12-31; <c>~/Downloads</c> before) under a free name, with the bar's button and its menu (WebKit marks each with <c>com.apple.quarantine</c> itself,
 /// Phase 0); find (⌘F, ⌘G, ⌘⇧G), zoom (⌘+, ⌘-, ⌘0, Safari's steps) and print (⌘P and a page's own button) through the print panel as a sheet.
 /// The password a sign-in sheet takes is never logged.
 /// </summary>
@@ -30,6 +30,42 @@ internal sealed partial class MacBrowserWindow
         public string Path { get; set; } = "";
         public double Fraction { get; set; }
         public MacDownloadState State { get; set; } = MacDownloadState.Running;
+
+        /// <summary>What a purge and a driven page's limits know it by, once it has a place.</summary>
+        public WindowDownloads.Entry? Tracked { get; set; }
+    }
+
+    private readonly WindowDownloads _tracked;
+
+    /// <summary>A driven page's download, held at WebKit's destination question until it is judged (2026-12-31).</summary>
+    private sealed class HeldDownload(MacBrowserWindow window, DownloadEntry entry, string? suggested, string? url, HeldHandler done) : IWindowDownload
+    {
+        public string Url { get; } = url ?? "";
+
+        public string Suggested { get; } = suggested ?? "";
+
+        public void SaveTo(string path)
+        {
+            window._held.Remove(done);
+            entry.Path = path;
+            MacBrowserKit.AnswerDestination(done, path);
+        }
+
+        public void Refuse()
+        {
+            window._held.Remove(done);
+            entry.State = MacDownloadState.Cancelled;
+            done.Fallback();
+        }
+
+        public void Cancel()
+        {
+            entry.State = MacDownloadState.Cancelled;
+            if (entry.Download != 0)
+            {
+                MacBrowserKit.CancelDownload(entry.Download);
+            }
+        }
     }
 
     private readonly List<DownloadEntry> _downloads = [];
@@ -334,18 +370,33 @@ internal sealed partial class MacBrowserWindow
         _downloadTimer.Start(DownloadTickEvery);
     }
 
-    public string? DownloadDestination(nint download, string? suggested)
+    public void DownloadDestination(nint download, string? suggested, string? url, long size, HeldHandler done)
     {
         if (_downloads.FirstOrDefault(d => d.Download == download) is not { } entry)
         {
-            return null;
+            done.Fallback();
+            return;
         }
 
-        string folder = DownloadsFolder;
-        Directory.CreateDirectory(folder);
-        entry.Path = MacBrowserRules.DownloadPath(folder, suggested, path => File.Exists(path) || _downloads.Any(d => d != entry && d.Path == path));
-        DiagnosticLog.Info("Browser", $"A download to {entry.Path}.");
-        return entry.Path;
+        var held = new HeldDownload(this, entry, suggested, url, done);
+        _held.Add(done);
+        if (_drive is { } run)
+        {
+            entry.Tracked = _tracked.Drive(held, run.Gate, run, size > 0 ? size : null);
+            return;
+        }
+
+        if (Downloads is not { } folder || folder.TryMakeFolder(out _) is null)
+        {
+            DiagnosticLog.Warn("Browser", BrowserText.DownloadNoFolder);
+            held.Refuse();
+            return;
+        }
+
+        string path = folder.FreePath(Web.BrowserDownloads.NameFor(suggested, url ?? ""));
+        entry.Tracked = _tracked.Own(held, folder, path);
+        DiagnosticLog.Info("Browser", $"A download to {path}.");
+        held.SaveTo(path);
     }
 
     public void DownloadEnded(nint download, bool ok, string? error)
@@ -355,10 +406,13 @@ internal sealed partial class MacBrowserWindow
             return;
         }
 
+        bool canceled = entry.State == MacDownloadState.Cancelled;
         if (entry.State == MacDownloadState.Running)
         {
             entry.State = ok ? MacDownloadState.Finished : MacDownloadState.Failed;
         }
+
+        entry.Tracked?.Ended(ok, canceled, error);
 
         entry.Fraction = ok ? 1 : entry.Fraction;
         SendVoid(entry.Download, Sel("release"));
@@ -378,6 +432,11 @@ internal sealed partial class MacBrowserWindow
         foreach (var entry in _downloads.Where(d => d.State == MacDownloadState.Running && d.Download != 0))
         {
             entry.Fraction = MacBrowserKit.DownloadFraction(entry.Download);
+            if (entry.Path.Length > 0)
+            {
+                var (received, total) = MacBrowserKit.DownloadBytes(entry.Download);
+                entry.Tracked?.Progressed(received, total);
+            }
         }
 
         if (AnyDownloadRunning)

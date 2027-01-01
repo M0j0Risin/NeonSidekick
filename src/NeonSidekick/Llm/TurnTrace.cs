@@ -170,8 +170,17 @@ public sealed class TurnTrace
 
     private void NoteSource(TurnEvent.ToolResult result)
     {
+        NoteSource(result.Source);
+        foreach (var also in result.Source?.Also ?? [])
+        {
+            NoteSource(also);   // the files a page's visit saved (2026-12-31)
+        }
+    }
+
+    private void NoteSource(WebSource? found)
+    {
         // A search counts by its own source (2026-11-16, the web-tools review's #35): web_search hands one only when it listed results.
-        if (result.Source is { Kind: WebSourceKind.Search })
+        if (found is { Kind: WebSourceKind.Search })
         {
             _sources.Add(new WebSource(WebSourceKind.Search, "", ""));
             return;
@@ -179,7 +188,7 @@ public sealed class TurnTrace
 
         // A page once per address; a download once per address and name (2026-11-16, the web-tools review's #44): one URL saved to two
         // paths is two files.
-        if (Kept(result.Source) is { } source
+        if (Kept(found) is { } source
             && _sourceKeys.Add((source.Kind, Web.WebFetcher.PageKey(source.Url), source.Kind == WebSourceKind.Download ? source.Title : "")))
         {
             _sources.Add(source);

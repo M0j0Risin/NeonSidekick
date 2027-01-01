@@ -56,7 +56,7 @@ public sealed class ViewImageTool : FileTool
         return Math.Clamp(effective.FileViewImageMaxPerCall, AppSettingsData.MinViewImageMaxPerCall, AppSettingsData.MaxViewImageMaxPerCall);
     }
 
-    public override string Description => Describe(Limit, Images?.Root);
+    public override string Description => WithDownloads(Describe(Limit, Images?.Root));
 
     /// <summary>
     /// The description under the given cap; <paramref name="imagesRoot"/> (2026-10-09, the user's call) names the profile's images

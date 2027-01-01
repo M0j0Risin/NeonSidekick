@@ -20,7 +20,12 @@ namespace NeonSidekick.Llm.Tools;
 /// answer, its engine <see cref="WebText.WindowEngine"/>.
 /// </para>
 /// </summary>
-public sealed class WebFetchTool : AIFunction
+/// <remarks>
+/// Since 2026-12-31 (the browser downloads) a file the page downloads in the headless browser is saved to the profile's downloads folder, or the
+/// answer says why it wasn't (<see cref="PageSaves"/>, judged at each call). An advisor's twin (<see cref="IRedactedTwin"/>) saves nothing, as what it
+/// reads goes to its own provider.
+/// </remarks>
+public sealed class WebFetchTool : AIFunction, IRedactedTwin
 {
     public const string ToolName = "web_fetch";
     public const string UrlArgument = "url";
@@ -51,6 +56,7 @@ public sealed class WebFetchTool : AIFunction
     private readonly WebAccess _web;
     private readonly Func<AppSettingsData> _effective;
     private readonly BotCheckSolver? _botCheck;
+    private readonly Func<PageSaves?>? _saves;
 
     // The page find folded last (2026-11-16, the web-tools review's #8): paging find over one page folds it once. Keyed by the cached fetch
     // itself, so a re-fetch misses; one slot, swapped whole, safe if two calls race; never kept per cached page (20 pages at 5 MB each).
@@ -59,12 +65,16 @@ public sealed class WebFetchTool : AIFunction
     private volatile FoldSlot? _fold;
 
     /// <param name="botCheck">Who shows a bot check to the user (2026-10-13); null where nobody can be asked (headless).</param>
-    public WebFetchTool(WebAccess web, Func<AppSettingsData> effective, BotCheckSolver? botCheck = null)
+    /// <param name="saves">What a page's download may do, asked at each call; null saves nothing (<c>--headless</c>, an advisor's twin).</param>
+    public WebFetchTool(WebAccess web, Func<AppSettingsData> effective, BotCheckSolver? botCheck = null, Func<PageSaves?>? saves = null)
     {
         _web = web ?? throw new ArgumentNullException(nameof(web));
         _effective = effective ?? throw new ArgumentNullException(nameof(effective));
         _botCheck = botCheck;
+        _saves = saves;
     }
+
+    public AIFunction AsRedacted() => _saves is null ? this : new WebFetchTool(_web, _effective, _botCheck);
 
     public override string Name => ToolName;
 
@@ -95,6 +105,11 @@ public sealed class WebFetchTool : AIFunction
         if (page.Truncated)
         {
             notes.Append('\n').Append(WebText.PageCutAtCap(WebFetcher.MaxDownloadBytes));
+        }
+
+        if (page.Downloads.Count > 0)
+        {
+            notes.Append('\n').Append(WebText.PageDownloads(page.Downloads));
         }
 
         return new Parts(page.Page?.Title ?? "", WebFetcher.PageKey(page.FinalUrl), page.Page?.Markdown ?? page.Text, notes.ToString());
@@ -177,18 +192,26 @@ public sealed class WebFetchTool : AIFunction
 
     /// <summary>
     /// A failed fetch's error or an empty page's header (2026-11-15, lifted out of <see cref="Format(FetchResult, int, string?)"/> so
-    /// <c>find</c> and <c>outline</c> on a 404 answer with the error, not "no headings"); null for a page with text to read.
+    /// <c>find</c> and <c>outline</c> on a 404 answer with the error, not "no headings"); null for a page with text to read. Since 2026-12-31 the
+    /// downloads the page started follow either, and an address that was a file is those lines alone.
     /// </summary>
     public static string? Unreadable(FetchResult page)
     {
         ArgumentNullException.ThrowIfNull(page);
+        string saved = page.Downloads.Count > 0 ? WebText.PageDownloads(page.Downloads) : "";
+        if (page.WasFile)
+        {
+            return saved;
+        }
+
+        string after = saved.Length > 0 ? "\n" + saved : "";
         if (!page.Ok)
         {
-            return page.Error;
+            return page.Error + after;
         }
 
         string text = page.Page?.Markdown ?? page.Text;
-        return text.Length == 0 ? WebText.EmptyPage(page.Page?.Title ?? "", WebFetcher.PageKey(page.FinalUrl), page.Engine) : null;
+        return text.Length == 0 ? WebText.EmptyPage(page.Page?.Title ?? "", WebFetcher.PageKey(page.FinalUrl), page.Engine) + after : null;
     }
 
     /// <summary>
@@ -353,7 +376,7 @@ public sealed class WebFetchTool : AIFunction
         {
             // No Referer since the DuckDuckGo scrape went (2026-11-07): it was the one engine whose hits went as a click from its results page
             // would (2026-10-11), and neither SearXNG's pages nor the metasearch send one.
-            var options = WebAccess.Options(_effective());
+            var options = WebAccess.Options(_effective()) with { Saves = _saves?.Invoke() };
             page = await _web.Fetcher.FetchAsync(parsed, options, cancellationToken).ConfigureAwait(false);
             if (_botCheck is not null && BotCheck.Offers(page))
             {
@@ -422,6 +445,7 @@ public sealed class WebFetchTool : AIFunction
     {
         ArgumentNullException.ThrowIfNull(text);
         bool read = page is { Ok: true } && !Assistant.IsToolError(text) && (page.Page?.Markdown ?? page.Text).Length > 0;
-        return ToolSourcedResult.Of(text, read ? new WebSource(WebSourceKind.Page, WebFetcher.PageKey(page!.FinalUrl), page.Page?.Title ?? "") : null);
+        var source = read ? new WebSource(WebSourceKind.Page, WebFetcher.PageKey(page!.FinalUrl), page.Page?.Title ?? "") : null;
+        return ToolSourcedResult.Of(text, page is null ? source : WebSource.With(source, WebSource.Saved(page.Downloads, WebFetcher.PageKey(page.FinalUrl))));   // each file saved, the 📥 beside it (2026-12-31)
     }
 }

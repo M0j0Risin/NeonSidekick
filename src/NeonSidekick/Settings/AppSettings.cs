@@ -186,6 +186,16 @@ public sealed class AppSettings : IDisposable
     /// </summary>
     public string ProfileImagesDirectory => Path.Combine(ProfileDirectory, ImagesFolderName);
 
+    /// <summary>The name of the profile's downloads folder (<see cref="ProfileDownloadsDirectory"/>). Pinned.</summary>
+    public const string DownloadsFolderName = "downloads";
+
+    /// <summary>
+    /// The loaded profile's downloads folder: <c>downloads</c> under <see cref="ProfileDirectory"/> (2026-12-31, the user's ask: every browser session
+    /// in the app keeps its files in the profile, with no setting), made on first use (<see cref="Web.BrowserDownloads"/>). The model reads it, never
+    /// writes it.
+    /// </summary>
+    public string ProfileDownloadsDirectory => Path.Combine(ProfileDirectory, DownloadsFolderName);
+
     /// <summary>
     /// The loaded profile's ComfyUI workflows folder: <c>configs\comfy</c> under <see cref="ProfileDirectory"/> (2026-11-23, the user's call, no migration:
     /// <c>comfy</c> at the profile's top from 2026-09-24, no longer read), read ahead of <see cref="GlobalComfyDirectory"/> (<see cref="Comfy.ComfyWorkflowCatalog"/>).

@@ -125,7 +125,7 @@ public partial class SidekickAppTests : IDisposable
             // The Ralph loop's checks (2026-10-18): a script, never a real shell.
             ralphVerifier: _ralphVerifier,
             // The embedded model (2026-10-21, the --url embedded test): none unless a test hands in the fake.
-            embeddedLlm: embeddedLlm,
+            embeddedLlm: embeddedLlm is null ? null : _ => embeddedLlm(),
             // The file checkpoints (2026-10-28): none unless a test sets the fake, so no other test journals.
             checkpoints: _checkpoints,
             // Home Assistant (2026-11-13, headless /ha camera): the real client unless a test hands in one over a stub.

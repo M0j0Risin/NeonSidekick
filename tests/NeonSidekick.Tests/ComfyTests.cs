@@ -429,6 +429,26 @@ public sealed class ComfyTests : IDisposable
         Assert.Empty(Directory.EnumerateFileSystemEntries(_root));   // the working directory untouched
     }
 
+    /// <summary>A picture a browser session saved is an input by its full path (2026-12-31): read there, nothing written there.</summary>
+    [Fact]
+    public async Task GenerateImage_TakesADownloadedPicture_ByItsFullPath()
+    {
+        string root = Path.Combine(_dir, "downloads");
+        Directory.CreateDirectory(root);
+        string saved = Path.Combine(root, "cat.bmp");
+        File.WriteAllBytes(saved, Picture());
+        var downloads = new WorkingDirectory(() => root, new ManualTimeProvider(), WorkingDirectoryOptions.Downloads);
+        using var studio = new ComfyStudio(new ComfyWorkflowCatalog(() => [_profileComfy, _globalComfy]), _files, () => _settings,
+            url => new ComfyClient(url, new HttpClient(_stub), TimeSpan.FromMilliseconds(1)), new Random(7), downloads: downloads);
+        Workflow("restyle", Img2Img);
+        ServeOnePicture();
+
+        Assert.IsType<ToolImageResult>(await new GenerateImageTool(studio).InvokeAsync(Args(("prompt", "ink"), ("image", saved), ("seed", 3))));
+
+        Assert.Contains("cat.bmp", _stub.Requests.Last(r => r.Uri.AbsolutePath == "/upload/image").Body, StringComparison.Ordinal);
+        Assert.Equal([saved], Directory.GetFileSystemEntries(root));
+    }
+
     /// <summary>A narrowed tool (2026-09-27, <c>/botchat</c>'s bots): only its workflows are described, and another is unknown, never sent.</summary>
     [Fact]
     public async Task GenerateImage_Narrowed_DescribesItsWorkflowsAlone_AndRefusesAnother()

@@ -206,6 +206,16 @@ public sealed class HfMenuTests
         var noMarks = new HfFit(HfTestData.Effective(), null, LlamaBackend.Cuda, service: true);
         Assert.Equal(["catalog", "installed", "drafter", "vision", "tools", "uncensored", "gated"], HfMenu.LegendWords(noMarks));
         Assert.Equal(["drafter", "vision", "tools", "uncensored", "gated"], HfMenu.LegendWords(HfTestData.NoService()));
+        // 🔒 gated leaves with no access token, and its word with it, so no click lands on another button (2026-12-31, the user's pick).
+        Assert.Equal(["catalog", "installed", "drafter", "vision", "tools", "uncensored"], HfMenu.LegendWords(HfTestData.Fit(), keySet: false));
+        foreach (int width in new[] { 160, 80 })
+        {
+            var (bare, _) = HfMenu.ListPage(View(text: "gated", loaded: Loaded, width: width) with { KeySet = false });
+            Assert.DoesNotContain(bare.CaptionButtons!.SelectMany(r => r!), b => b.Title.Contains(HfText.GatedGlyph, StringComparison.Ordinal));
+            Assert.DoesNotContain(HfText.GatedGlyph, bare.CaptionNote);
+            Assert.Contains("🔒 gated", bare.Caption);   // typed, it still filters and is read back
+        }
+
         var (why, _) = HfMenu.ListPage(View(loaded: Loaded, fit: noMarks));
         Assert.Equal(["📦 catalog", "✓ installed", .. HfText.CapabilityLegendItems(NoneLit).Select(i => i.Title)], Assert.Single(why.CaptionButtons!)!.Select(b => b.Title));
         Assert.Equal("The search is at its 120 characters: take a word out first.", HfText.SearchFull(120));

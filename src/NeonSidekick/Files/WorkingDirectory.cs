@@ -85,6 +85,12 @@ public enum FileOutcome
     InImagesFolder,
 
     /// <summary>
+    /// A path in the profile's downloads folder (2026-12-31, the browser downloads; <see cref="WorkingDirectory.DownloadsFolder"/>): refused by every tool that
+    /// doesn't read it, and by its own read-only directory (<see cref="WorkingDirectoryOptions.Downloads"/>) for any change.
+    /// </summary>
+    InDownloadsFolder,
+
+    /// <summary>
     /// A path outside the working directory but inside a skill folder (2026-10-17, the toki-pona session: a model read a skill's own file by
     /// its full path, was told only "outside the working directory", and found <c>load_skill</c> on its third try;
     /// <see cref="WorkingDirectory.SkillFolders"/>): refused as <see cref="OutsideRoot"/> is, with a sentence naming <c>load_skill</c> and
@@ -750,6 +756,18 @@ public sealed class PurgeListing
     public PurgeListing Rest(int skip) => skip <= 0 ? this : new(Outcome, FullPath, Entries.Skip(skip).ToList(), Detail);
 
     /// <summary>
+    /// The entries <paramref name="take"/> says a purge may have (2026-12-31, the downloads folder's two purges: the pictures alone, or all but
+    /// what a download still writes); the counts follow, and <paramref name="kept"/> is how many entries stay. Pure for a pure test.
+    /// </summary>
+    public PurgeListing Only(Func<PurgeEntry, bool> take, out int kept)
+    {
+        ArgumentNullException.ThrowIfNull(take);
+        var taken = Entries.Where(take).ToList();
+        kept = Entries.Count - taken.Count;
+        return kept == 0 ? this : new(Outcome, FullPath, taken, Detail);
+    }
+
+    /// <summary>
     /// The listing without what holds a favorite (2026-11-29, the picture favorites): a favorite file, and a folder with one anywhere under
     /// it, are left out, so a purge never takes one; the counts follow. <paramref name="spared"/> is how many favorites that keeps. Pure.
     /// </summary>
@@ -819,6 +837,24 @@ public sealed record WorkingDirectoryOptions(
     bool PreserveOnReplace = false,
     bool FullPaths = false)
 {
+    /// <summary>Whether every change is refused (2026-12-31): a <see cref="WorkingDirectory.Resolve(string, bool, out string)"/> for a write is <see cref="FileOutcome.InDownloadsFolder"/>.</summary>
+    public bool ReadOnly { get; init; }
+
+    /// <summary>Whether what is in it is a stranger's whatever its own mark says (2026-12-31): the reading tools fence its text (<see cref="MarkOfTheWeb.IsFromInternet(WorkingDirectory, string)"/>).</summary>
+    public bool Untrusted { get; init; }
+
+    /// <summary>Whether a purge may empty the root itself, which stays (2026-12-31): the downloads folder is one whole folder of its own; never the working directory's or the images folder's.</summary>
+    public bool PurgesRoot { get; init; }
+
+    /// <summary>
+    /// The profile's downloads folder as the user's own commands reach it (2026-12-31): their windows open on it and their purges empty it, under
+    /// <see cref="WriteGuard.AsApp"/>. Never handed to a tool: the model's is <see cref="Downloads"/>.
+    /// </summary>
+    public static readonly WorkingDirectoryOptions DownloadsOfTheUser = new(FullPaths: true) { Untrusted = true, PurgesRoot = true };
+
+    /// <summary>The profile's downloads folder as the model reaches it (2026-12-31, the user's call: it reads what a browser session saved, and changes none of it).</summary>
+    public static readonly WorkingDirectoryOptions Downloads = new(FullPaths: true) { ReadOnly = true, Untrusted = true };
+
     /// <summary>
     /// The profile's images folder (2026-10-09, the user's ask: the camera's, the screen's, ComfyUI's and the pasted pictures kept out of
     /// the working directory, under <c>&lt;profile&gt;/images</c>): created on first use as the working directory is, its paths named in full.
@@ -1022,6 +1058,7 @@ public sealed class WorkingDirectory
             AdminFamilies = AdminFamilies,
             ProfileDirectory = ProfileDirectory,
             ImagesFolder = ImagesFolder,
+            DownloadsFolder = DownloadsFolder,
             SkillFolders = SkillFolders,
             ProjectSkillFolders = ProjectSkillFolders,
         };
@@ -1103,6 +1140,9 @@ public sealed class WorkingDirectory
     /// <see cref="FileOutcome.OutsideRoot"/>. It reaches nothing itself: those tools route a full path there (<see cref="Llm.Tools.FileTool.For"/>).
     /// </summary>
     public Func<string?>? ImagesFolder { get; set; }
+
+    /// <summary>The profile's downloads folder the same way (2026-12-31): a refused path inside it is <see cref="FileOutcome.InDownloadsFolder"/>, whose sentence names <c>copy</c>.</summary>
+    public Func<string?>? DownloadsFolder { get; set; }
 
     /// <summary>
     /// The skill roots whose skills the model reads with <c>load_skill</c> (2026-10-17, the toki-pona session: <c>read_file</c> and
@@ -1191,12 +1231,12 @@ public sealed class WorkingDirectory
     /// <summary>Whether the root exists, without creating it.</summary>
     public bool Exists => Directory.Exists(Root);
 
-    // Whether a refused candidate lies in the profile's images folder (ImagesFolder); a bad hook answer is no folder.
-    private bool InImagesFolderOf(string candidate)
+    // Whether a refused candidate lies in the profile's images or downloads folder (ImagesFolder, DownloadsFolder); a bad hook answer is no folder.
+    private static bool InOneOf(Func<string?>? folder, string candidate)
     {
         try
         {
-            return ImagesFolder?.Invoke() is { Length: > 0 } images && IsInside(Path.TrimEndingDirectorySeparator(Path.GetFullPath(images)), candidate);
+            return folder?.Invoke() is { Length: > 0 } root && IsInside(Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)), candidate);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -1224,12 +1264,16 @@ public sealed class WorkingDirectory
     /// <summary>
     /// Where a full path lives (2026-10-09, the user's call, as <c>FileTool.FilesFor</c>; moved here 2026-11-17, the admin-themes-render
     /// review's #42, so <see cref="SandboxPictures"/> reads the same way without reaching up into the tools): <paramref name="images"/> for a
-    /// full path inside it and not inside <paramref name="files"/>, else <paramref name="files"/>. Pure over the two roots.
+    /// full path inside it and not inside <paramref name="files"/>, the same for <paramref name="downloads"/> (2026-12-31, the browser downloads: the
+    /// tools that read), else <paramref name="files"/>. Pure over the roots.
     /// </summary>
-    public static WorkingDirectory For(WorkingDirectory files, WorkingDirectory? images, string path)
+    public static WorkingDirectory For(WorkingDirectory files, WorkingDirectory? images, string path, WorkingDirectory? downloads = null)
     {
         ArgumentNullException.ThrowIfNull(files);
-        return images is not null && !files.Contains(path) && images.Contains(path) ? images : files;
+        return files.Contains(path) ? files
+            : images is not null && images.Contains(path) ? images
+            : downloads is not null && downloads.Contains(path) ? downloads
+            : files;
     }
 
     /// <summary>
@@ -1360,6 +1404,11 @@ public sealed class WorkingDirectory
             return FileOutcome.RootGone;
         }
 
+        if (forWrite && _options.ReadOnly)
+        {
+            return FileOutcome.InDownloadsFolder;
+        }
+
         if (text.Length == 0 || text == ".")
         {
             full = root;
@@ -1406,7 +1455,8 @@ public sealed class WorkingDirectory
         string walked = linkItself ? Path.GetDirectoryName(candidate) ?? candidate : candidate;
         if (!IsInside(root, candidate))
         {
-            return InImagesFolderOf(candidate) ? FileOutcome.InImagesFolder
+            return InOneOf(ImagesFolder, candidate) ? FileOutcome.InImagesFolder
+                : InOneOf(DownloadsFolder, candidate) ? FileOutcome.InDownloadsFolder
                 : InSkillFolderOf(candidate) ? FileOutcome.InSkillFolder
                 : InFolderOf(ProjectSkillFolders, candidate) ? FileOutcome.InProjectSkillFolder
                 : FileOutcome.OutsideRoot;
@@ -4243,7 +4293,8 @@ public sealed class WorkingDirectory
     /// unc_fetch was abandoned on Esc while its copy ran on, unseen): read between files, and a folder's copy stopped there is taken back
     /// as a failed one is; the cancellation is thrown.
     /// </summary>
-    public static MoveResult CopyBetween(WorkingDirectory from, string fromRelative, WorkingDirectory to, string? toRelative, bool overwrite, CancellationToken cancellationToken)
+    /// <param name="capped">False for a copy within this computer (2026-12-31, <c>copy</c> out of the downloads folder): a transfer's caps are a share's.</param>
+    public static MoveResult CopyBetween(WorkingDirectory from, string fromRelative, WorkingDirectory to, string? toRelative, bool overwrite, CancellationToken cancellationToken, bool capped = true)
     {
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
@@ -4293,7 +4344,7 @@ public sealed class WorkingDirectory
 
             int files = plan is null ? 1 : plan.Files.Count + plan.Folders.Count;
             long bytes = plan?.Bytes ?? new FileInfo(source).Length;
-            if (files > MaxTransferFiles || bytes > MaxTransferBytes)
+            if (capped && (files > MaxTransferFiles || bytes > MaxTransferBytes))
             {
                 return new MoveResult(FileOutcome.Failed, fromDisplay, toDisplay, isDirectory, false, TransferCapDetail(files, bytes));
             }
@@ -4515,7 +4566,7 @@ public sealed class WorkingDirectory
             return PurgeListing.Refused(outcome, full);
         }
 
-        if (string.Equals(full, Root, StringComparison.OrdinalIgnoreCase))
+        if (!Options.PurgesRoot && string.Equals(full, Root, StringComparison.OrdinalIgnoreCase))
         {
             return PurgeListing.Refused(FileOutcome.OutsideRoot, full, PurgeRootRefusal);
         }
@@ -4630,7 +4681,8 @@ public sealed class WorkingDirectory
             return new PurgeResult(listing.Outcome, 0, 0, 0, listing.Detail);
         }
 
-        if (!IsInside(Root, listing.FullPath) || string.Equals(listing.FullPath, Root, StringComparison.OrdinalIgnoreCase))
+        bool isRoot = string.Equals(listing.FullPath, Root, StringComparison.OrdinalIgnoreCase);
+        if (Options.ReadOnly || (isRoot ? !Options.PurgesRoot : !IsInside(Root, listing.FullPath)))
         {
             return new PurgeResult(FileOutcome.OutsideRoot, 0, 0, 0);
         }

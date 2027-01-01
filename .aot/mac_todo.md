@@ -278,6 +278,15 @@ when asked: `MacPictureWindows.Open`'s `slides`, `MacPictureWindow.StartSlides`)
 - [ ] Ctrl+Alt+Z under `/claude` with the embedded model loaded: once says it sleeps between two of the reply's words, twice unloads it, and the reply goes on.
 - [ ] `/webui`'s HTTPS tab, its link double-clicked while another copy of the app holds the address: nothing opens, one line says so.
 
+## Browser downloads in the profile (2026-12-31)
+
+- [ ] `pwsh ./build.ps1 -TestOnly`, and `NEONSIDEKICK_TEST_BROWSER_WINDOW=1` with `LiveBrowserDownloadTests` from a desktop session.
+- [ ] A file downloaded in `/browser` lands in the profile's `downloads`, quarantined, and nothing in ~/Downloads; a second of the same name gets a number. macOS asks nothing about Downloads.
+- [ ] A driven page (`browser-control`): a click that downloads names the file in the answer; one over *Web › Download max* is refused; Take over in the middle lets it finish.
+- [ ] A page read in the headless browser that downloads: saved, and named in `web_fetch`'s answer.
+- [ ] `/downloads purge`, `/browser clear downloads` and `/browser clear all` with *Delete to Trash* on: the files are in the Trash, a favorite and one still coming stay.
+- [ ] `/browser downloads` opens the folder in Finder.
+
 ## Later, out of this pass (2026-12-18, the user's call)
 
 Design work, not checks: plain bullets, counted by no tally.

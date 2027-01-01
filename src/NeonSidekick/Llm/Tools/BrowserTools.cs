@@ -18,6 +18,9 @@ public abstract class BrowserTool(BrowserControl control) : AIFunction
 
     protected BrowserControl Control { get; } = control ?? throw new ArgumentNullException(nameof(control));
 
+    /// <summary>An answer that lists the page, with the files the page saved meanwhile as its sources (2026-12-31).</summary>
+    protected object Answered(string text) => ToolSourcedResult.Of(text, Control.TakeSaved());
+
     /// <summary>A whole number in <paramref name="min"/>..<paramref name="max"/>; <paramref name="fallback"/> when missing; the refusal otherwise.</summary>
     protected static (int? Value, string? Error) Number(AIFunctionArguments arguments, string name, int min, int max, int? fallback)
     {
@@ -80,7 +83,7 @@ public sealed class BrowserReadTool(BrowserControl control) : BrowserTool(contro
             return error;
         }
 
-        return await Control.ReadAsync(what == "text", all, offset ?? 0, cancellationToken).ConfigureAwait(false);
+        return Answered(await Control.ReadAsync(what == "text", all, offset ?? 0, cancellationToken).ConfigureAwait(false));
     }
 }
 
@@ -120,7 +123,7 @@ public sealed class BrowserClickTool(BrowserControl control) : BrowserTool(contr
     public override string Name => ToolName;
 
     public override string Description =>
-        "Clicks an element (its number from browser_read) or a point of the last screenshot in the app's Browser window, then lists the page as it is." + Care;
+        "Clicks an element (its number from browser_read) or a point of the last screenshot in the app's Browser window, then lists the page as it is; a file it downloads is saved, and named." + Care;
 
     public override JsonElement JsonSchema => Schema;
 
@@ -138,7 +141,7 @@ public sealed class BrowserClickTool(BrowserControl control) : BrowserTool(contr
             return BrowserControlText.ElementOrPoint;
         }
 
-        return await Control.ClickAsync(element, x, y, cancellationToken).ConfigureAwait(false);
+        return Answered(await Control.ClickAsync(element, x, y, cancellationToken).ConfigureAwait(false));
     }
 }
 
@@ -184,7 +187,7 @@ public sealed class BrowserTypeTool(BrowserControl control) : BrowserTool(contro
             return error;
         }
 
-        return await Control.TypeAsync(text, element, clear, submit, cancellationToken).ConfigureAwait(false);
+        return Answered(await Control.TypeAsync(text, element, clear, submit, cancellationToken).ConfigureAwait(false));
     }
 }
 
@@ -220,7 +223,7 @@ public sealed class BrowserKeyTool(BrowserControl control) : BrowserTool(control
             return error;
         }
 
-        return await Control.KeyAsync(ToolArguments.ReadString(arguments, "key"), times ?? 1, cancellationToken).ConfigureAwait(false);
+        return Answered(await Control.KeyAsync(ToolArguments.ReadString(arguments, "key"), times ?? 1, cancellationToken).ConfigureAwait(false));
     }
 }
 
@@ -262,7 +265,7 @@ public sealed class BrowserScrollTool(BrowserControl control) : BrowserTool(cont
             return error;
         }
 
-        return await Control.ScrollAsync(direction == "up", pages ?? 1, element, cancellationToken).ConfigureAwait(false);
+        return Answered(await Control.ScrollAsync(direction == "up", pages ?? 1, element, cancellationToken).ConfigureAwait(false));
     }
 }
 
@@ -279,7 +282,7 @@ public sealed class BrowserBackTool(BrowserControl control) : BrowserTool(contro
     public override JsonElement JsonSchema => Schema;
 
     protected override async ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken) =>
-        await Control.BackAsync(cancellationToken).ConfigureAwait(false);
+        Answered(await Control.BackAsync(cancellationToken).ConfigureAwait(false));
 }
 
 public sealed class BrowserLogTool(BrowserControl control) : BrowserTool(control)

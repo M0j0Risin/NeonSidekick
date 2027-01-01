@@ -31,6 +31,9 @@ internal static class MacBrowserWindows
     /// <summary>The loaded app profile's folder (<c>Program</c>), read at each open: the store id and the lock live there; null is a temp folder.</summary>
     public static Func<string>? ProfileDirectory { get; set; }
 
+    /// <summary>Where the window's downloads go (2026-12-31): the profile's downloads folder, as on Windows. Null cancels them.</summary>
+    public static Web.BrowserDownloads? Downloads { get; set; }
+
     /// <summary>The setting <c>Web › Browser privacy</c> as it is now (<c>Program</c>), read when it acts.</summary>
     public static Func<BrowserPrivacyKind>? Privacy { get; set; }
 
@@ -521,6 +524,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
         _historySave = new MainTimer(SaveHistory);
         _release = new MainTimer(() => ReleaseHeld(_jobs.Check));
         _downloadTimer = new MainTimer(DownloadTick);
+        _tracked = new WindowDownloads(Post);
         _links = new BrowserLinks(profile);
         _privacy = MacBrowserWindows.PrivacyNow();
         _historyFile = BrowserHistory.PathFor(profile);
@@ -916,12 +920,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
             return MacNavigationPolicy.Cancel;
         }
 
-        if (DriveDownload())
-        {
-            return MacNavigationPolicy.Cancel;   // a driven page's (2026-12-09): download_file fetches files
-        }
-
-        return MacNavigationPolicy.Download;
+        return MacNavigationPolicy.Download;   // a driven page's too since 2026-12-31, judged when it asks where to go
     }
 
     public void Started()
@@ -1261,6 +1260,7 @@ internal sealed partial class MacBrowserWindow : AppKitWindow, IBrowserViewSink
         var step = _jobs.Closing(_handOver, viewAlive: _web != 0);
         KeepHistoryAtClose();
         CancelDownloads();
+        _tracked.Dispose();   // after: what ran is let go of already
         EndRemote();
         DriveClosed();
         EndPages();

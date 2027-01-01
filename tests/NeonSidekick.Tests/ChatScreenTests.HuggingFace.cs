@@ -58,6 +58,83 @@ public partial class ChatScreenTests
 
     private int HfSearches => _http.Requests.Count(r => r.Uri.AbsoluteUri.StartsWith(HfApi + "?", StringComparison.Ordinal));
 
+    private const string HfCommit = "fc034cfff751157913579611efad8462ac1be606";
+
+    // The fixture's repo with a commit and hashes, gated when asked.
+    private static string HfInstallableJson(bool gated = false, string? sha = null) =>
+        "{\"id\":\"" + HfRepoId + "\",\"sha\":\"" + HfCommit + "\",\"downloads\":1200,\"likes\":30," + (gated ? "\"gated\":\"auto\"," : "") + "\"siblings\":["
+        + "{\"rfilename\":\"Qwen3-8B-Q4_K_M.gguf\",\"size\":5000000000" + (sha is null ? "" : ",\"lfs\":{\"sha256\":\"" + sha + "\",\"size\":5000000000}") + "}]}";
+
+    /// <summary>
+    /// A refused install says why, and stays (2026-12-31, the user's report: <i>Install…</i> on a gated model did nothing, its reason written on a
+    /// pane that closed at once): on the quant's own page, and by Alt+I on the Files tab.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task HuggingFace_ARefusedInstall_SaysWhy_AndStays(bool fromThePage)
+    {
+        HfFixture(repoJson: HfInstallableJson());   // no SHA-256
+        UseEmbedded(new FakeEmbeddedLlm());
+        bool Shown(string text) => _console.Output.Contains(text, StringComparison.Ordinal);
+        (Func<bool>, Action<ScriptedInput>)[] install = fromThePage
+            ? [(() => Shown("Qwen3-8B-Q4_K_M.gguf"), Key(Keys.Enter)), (() => Shown(HfText.InstallReviewRow), Key(Keys.Enter)), (() => Shown(HfText.InstallNoHash), Key(Keys.Escape))]
+            : [(() => Shown("Qwen3-8B-Q4_K_M.gguf"), Key(Keys.Alt(HfText.InstallKey)))];
+        HfStepsWhen(
+        [
+            (() => true, Line("/hf qwen")),
+            (() => Shown(HfRepoId + " "), Key(Keys.Enter)),
+            .. install,
+            (() => Shown(HfText.InstallNoHash), Key(Keys.Escape)),   // the page
+            (() => true, Key(Keys.Escape)),   // the search
+            (() => true, Key(Keys.Escape)),   // the list
+            (() => true, Line("/exit")),
+        ]);
+
+        string output = await RunAsync();
+
+        Assert.Contains(HfText.InstallNoHash, output);
+        Assert.DoesNotContain(HfText.OpenTermsRow, output);   // the terms have nothing to do with it
+    }
+
+    /// <summary>
+    /// A gated model (2026-12-31, the user's pick): refused, the page says what is missing and offers the repository's page; the terms accepted
+    /// meanwhile, <i>Install…</i> asks again and the review page opens.
+    /// </summary>
+    [Fact]
+    public async Task HuggingFace_AGatedInstall_NamesWhatIsMissing_ThenOpensOnceAccessIsGiven()
+    {
+        _settings.Update(d => d.HuggingFaceApiKey = "hf_test");
+        bool open = false;
+        _http.Map("https://huggingface.co/" + HfRepoId + "/resolve/" + HfCommit + "/", (_, _) => Task.FromResult(
+            open ? StubHttpMessageHandler.Bytes(HttpStatusCode.PartialContent, [1]) : new HttpResponseMessage(HttpStatusCode.Forbidden)));
+        HfFixture(repoJson: HfInstallableJson(gated: true, sha: new string('a', 64)));
+        UseEmbedded(new FakeEmbeddedLlm());
+        bool Shown(string text) => _console.Output.Contains(text, StringComparison.Ordinal);
+        HfStepsWhen(
+            (() => true, Line("/hf qwen")),
+            (() => Shown(HfRepoId + " "), Key(Keys.Enter)),
+            (() => Shown("Qwen3-8B-Q4_K_M.gguf"), Key(Keys.Enter)),
+            (() => Shown(HfText.InstallReviewRow), Key(Keys.Enter)),
+            (() => Shown(HfText.OpenTermsRow), input => input.Push(Keys.Down, Keys.Enter)),   // its page in the browser
+            (() => _openedUrls.Count > 0, input =>
+            {
+                open = true;   // the terms accepted there
+                input.Push(Keys.Enter);
+            }),
+            (() => Shown(HfText.NameRow.PadRight(HfText.InstallLabelWidth)), Key(Keys.Escape)),
+            (() => true, Key(Keys.Escape)),   // the page
+            (() => true, Key(Keys.Escape)),   // the search
+            (() => true, Key(Keys.Escape)),   // the list
+            (() => true, Line("/exit")));
+
+        string output = await RunAsync();
+
+        Assert.Contains(HfText.GatedNoAccess, output);
+        Assert.Equal([HfHub.PageUrl(HfRepoId).AbsoluteUri], _openedUrls);
+        Assert.Contains(HfText.NameRow.PadRight(HfText.InstallLabelWidth), output);
+    }
+
     /// <summary>
     /// ⬇ install on a second quant of a repository your catalog holds (2026-12-11, review #5): the page starts from its name and shows Vision, Drafter
     /// and Sampling as the repository's, locked; the download line counts the runtime too (review #35). Esc writes nothing.
@@ -859,6 +936,7 @@ public partial class ChatScreenTests
     public async Task HuggingFace_AClickOnGated_AsksForThem_AndListsOneThatWasntLoaded()
     {
         Task? past = null;
+        _settings.Update(d => d.HuggingFaceApiKey = "hf_test");   // the button shows only with a token (2026-12-31)
         // Ahead of the fixture's list, which answers for every other search.
         _http.Map(HfApi + "?filter=gguf&gated=true", HttpStatusCode.OK, "[" + HfTestData.RepoJson("google/gemma-gated-GGUF", ["gemma-Q4_K_M.gguf"], gated: "\"manual\"") + "]");
         HfFixture();

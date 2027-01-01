@@ -278,7 +278,8 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
 
     /// <summary>The app's service: the real catalog and runtimes under the two folders, a download client with no timeout (gigabytes), the real host.</summary>
     /// <remarks>On a Mac (2026-10-07) it also sweeps, off the start's path, the servers an app that is gone left running (<see cref="LlamaRecords.Sweep"/>).</remarks>
-    public static EmbeddedLlmService Create(string embeddedModelsDirectory, string llamaDirectory)
+    /// <param name="hfToken">The Hugging Face access token in force, asked at each request that needs it (2026-12-31, gated models: <see cref="HuggingFace.HfTokenHandler"/>); null for none.</param>
+    public static EmbeddedLlmService Create(string embeddedModelsDirectory, string llamaDirectory, Func<string?>? hfToken = null)
     {
         if (OperatingSystem.IsMacOS())
         {
@@ -288,7 +289,7 @@ public sealed class EmbeddedLlmService : IEmbeddedLlm
         // The started server's own context (2026-12-11, Item #7): one loopback GET of /props, a short ceiling.
         var probe = new Llm.ContextLengthProbe(new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, TimeSpan.FromSeconds(5));
         return new(
-            new EmbeddedModels(embeddedModelsDirectory, llamaDirectory, new HttpClient { Timeout = Timeout.InfiniteTimeSpan }),
+            new EmbeddedModels(embeddedModelsDirectory, llamaDirectory, HuggingFace.HfTokenHandler.Client(new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, hfToken ?? (() => null))),
             new LlamaServerHost(),
             readProps: async (info, cancellationToken) => await probe.LlamaPropsAsync(info.BaseUrl, info.ApiKey, cancellationToken).ConfigureAwait(false) is { } props
                 ? new EmbeddedPropsFacts(props.Window?.Tokens, props.Template)

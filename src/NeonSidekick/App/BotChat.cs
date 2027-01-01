@@ -1141,12 +1141,6 @@ public static partial class BotChat
     /// <summary>The argument list's note beside a profile name.</summary>
     public const string ProfileNote = "add this profile to the chat";
 
-    /// <summary>The line above the chat: the cast and how to stop it.</summary>
-    public static string StartNotice(IReadOnlyList<string> names, string topic) =>
-        topic.Length > 0
-            ? $"(botchat: {JoinNames(names)} on \"{topic}\"; type to join in; Esc stops the voice, then the reply, then the chat; Ctrl+Alt+B ends it at once)"
-            : $"(botchat: {JoinNames(names)}; type to join in; Esc stops the voice, then the reply, then the chat; Ctrl+Alt+B ends it at once)";
-
     /// <summary>The notice under a bot's reply the ESC ladder cut short (2026-09-25): the chat goes on with the next bot. Pinned.</summary>
     public static string CutShortNotice(string name) => $"(botchat: {name} cut short)";
 
@@ -1172,10 +1166,6 @@ public static partial class BotChat
 
     /// <summary>The spinner while the bots' own LLMs are reached (<c>Botchat servers</c> <c>multi</c>, 2026-09-25). Pinned.</summary>
     public const string LinkingSpinner = "Reaching the bots' LLMs…";
-
-    /// <summary>A bot on its own LLM (<c>Botchat servers</c> <c>multi</c>, 2026-09-25): where it talks, once per chat. Pinned.</summary>
-    public static string LinkNotice(string name, Uri server, string model, string reasoning) =>
-        $"(botchat: {name} on {server} model={model} reasoning={reasoning})";
 
     // ── Embedded bots (later on 2026-09-29) ────────────────────────────────
 
@@ -1375,13 +1365,6 @@ public static partial class BotChat
     /// <summary>When the chat to resume was started from another profile than the one loaded now.</summary>
     public static string ResumeOtherProfileError(string starter) =>
         $"The last /botchat was started from the profile '{starter}': load it again with /profile to resume it.";
-
-    /// <summary>The line above a resumed chat: the cast, the replies so far, and how to stop it.</summary>
-    public static string ResumeNotice(IReadOnlyList<string> names, string topic, int replies)
-    {
-        string about = topic.Length > 0 ? $" on \"{topic}\"" : "";
-        return $"(botchat resumed: {JoinNames(names)}{about}, {UsageText.Plural(replies, "reply", "replies")} so far; type to join in; Esc stops the voice, then the reply, then the chat; Ctrl+Alt+B ends it at once)";
-    }
 
     /// <summary>The session's title (2026-09-24): <c>Botchat: neon, ada and max</c>.</summary>
     public static string SessionTitle(IReadOnlyList<string> names) => "Botchat: " + JoinNames(names);

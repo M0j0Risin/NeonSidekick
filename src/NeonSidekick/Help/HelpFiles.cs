@@ -168,6 +168,8 @@ internal static class HelpFiles
             new(HelpFileScope.Profile, AppSettings.ImagesFolderName + "/" + AppSettingsData.PastedFolderName + "/", "the pictures pasted from the clipboard, and the Web UI's pictures and PDFs", "`/pasted`"),
             new(HelpFileScope.Profile, AppSettings.ImagesFolderName + "/" + AppSettingsData.RenderFolderName + "/", "the pictures the render tools drew", "`/render`"),
             new(HelpFileScope.Profile, AppSettings.ImagesFolderName + "/" + UI.SplashImages.ProfileFolderName + "/", "the splash pictures, in place of the built-in ones", "`/splash`"),
+            new(HelpFileScope.Profile, AppSettings.DownloadsFolderName + "/", "what browser sessions downloaded: the Browser window's files and those of pages the model read", "`/browser downloads`"),   // 2026-12-31
+            new(HelpFileScope.Profile, Web.BrowserDownloads.StagingFolderName + "/", "a page read's download while it is still coming; empty or gone between reads"),
             new(HelpFileScope.Profile, Skills.SkillRoots.DirectoryName + "/", "this profile's skills", "`/skills`"),
             new(HelpFileScope.Profile, configs + Comfy.ComfyWorkflowCatalog.DirectoryName + "/", "this profile's ComfyUI workflows", "*ComfyUI › Workflows* (`/tools comfy`)"),
             new(HelpFileScope.Profile, CustomCommands.CustomCommandRoots.DirectoryName + "/", "this profile's custom commands, run in place of a global one of the same name", "`/commands`"),

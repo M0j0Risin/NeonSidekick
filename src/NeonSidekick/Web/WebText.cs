@@ -317,6 +317,67 @@ public static class WebText
                 : Files.OfficeFile.IsOfficePath(result.Relative) ? ReadOfficeNote : "");
     }
 
+    // ---- a page's downloads (2026-12-31, the browser downloads) ----
+
+    /// <summary>Why nothing is saved with <c>File tools</c> off, as <c>download_file</c> isn't offered then. Pinned.</summary>
+    public const string SavesNeedFileTools = "saving a file needs File tools, which are off";
+
+    /// <summary>Why nothing is saved in plan mode, <c>/plan gaps</c> and <c>/code audit</c>. Pinned.</summary>
+    public const string SavesNotWhilePlanning = "planning and audits save no files";
+
+    /// <summary>Why nothing is saved where no one may save: <c>--headless</c>, an advisor, a tool that only looks. Pinned.</summary>
+    public const string SavesNever = "nothing a page downloads is saved here";
+
+    public const string SaveNotHttp = "its address is not http or https";
+    public const string SaveCanceled = "the user canceled it";
+    public const string SaveCutOff = "it was cut off before it was whole";
+
+    public static string SavesNoFolder(string error) => "the downloads folder could not be used (" + error + ")";
+
+    public static string SaveTooMany(int most) => $"a page saves at most {most.ToString(CultureInfo.InvariantCulture)} files at a time";
+
+    public static string SaveTooBig(long bytes, long cap) => $"it is over the {Size(cap)} download limit ({Size(bytes)})";
+
+    public static string SaveStalled(TimeSpan after) => $"it sent nothing for {Llm.LlmTimeouts.Format(after)}";
+
+    public static string SaveFailed(string detail) => "it could not be saved (" + detail + ")";
+
+    /// <summary>A driven page's download from a host its gate refuses: the network mode, or the user's no to a local address.</summary>
+    public static string SaveHostRefused(string host) => $"{host} may not be reached (Web › Browser network mode, or the user said no)";
+
+    /// <summary>A download from a host the network mode refuses.</summary>
+    public static string SaveOffReach(string host, FetchOutcome refused) => refused == FetchOutcome.InternetRefused
+        ? $"{host} is on the internet and Web › Browser network mode is lan"
+        : $"{host} is on the private network and Web › Browser network mode is internet";
+
+    /// <summary>
+    /// The lines an answer names a page's downloads with, one each: a saved one's full path, which the reading tools take; a running one; why another
+    /// wasn't kept. The names are the site's, so one line each. Pinned.
+    /// </summary>
+    public static string PageDownloads(IReadOnlyList<PageDownload> downloads)
+    {
+        ArgumentNullException.ThrowIfNull(downloads);
+        return string.Join('\n', downloads.Select(PageDownloadLine));
+    }
+
+    public static string PageDownloadLine(PageDownload download)
+    {
+        ArgumentNullException.ThrowIfNull(download);
+        string name = Llm.Tools.UntrustedText.OneLine(download.Name);
+        return download.State switch
+        {
+            PageDownloadState.Saved => $"The page downloaded '{name}' ({Size(download.Bytes)}), saved to {download.Path}" + ReadNote(download.Path),
+            PageDownloadState.Running => $"The page is downloading '{name}' ({Size(download.Bytes)} so far); a later answer says when it is saved",
+            _ => $"The page started a download, '{name}', which was not saved: {download.Why}",
+        };
+    }
+
+    private static string ReadNote(string path) => Files.ImageFile.IsImagePath(path) ? ViewImageNote : Files.PdfFile.IsPdfPath(path) ? ReadPdfNote
+        : Files.OfficeFile.IsOfficePath(path) ? ReadOfficeNote : ReadFileNote;
+
+    /// <summary>What any other saved file's line ends with: copy brings it into the working directory. Pinned.</summary>
+    public const string ReadFileNote = "; read_file reads a text file there, and copy brings any file into the working directory";
+
     /// <summary>What a downloaded picture's sentence ends with. Pinned.</summary>
     public const string ViewImageNote = "; view_image shows it";
 

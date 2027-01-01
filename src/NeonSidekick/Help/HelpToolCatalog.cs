@@ -83,7 +83,7 @@ internal static class HelpToolCatalog
         T(PatchFileTool.ToolName, FilesGroup, SettingsField.FileTools, "Changes part of a text file under the working directory by replacing exact pieces of its text, one or several in a call.", setup: FileSetup),
         T(CreateDirectoryTool.ToolName, FilesGroup, SettingsField.FileTools, "Makes a folder, and any missing parents, under the working directory.", setup: FileSetup),
         T(MoveTool.ToolName, FilesGroup, SettingsField.FileTools, "Renames or moves a file or folder under the working directory.", setup: FileSetup),
-        T(CopyTool.ToolName, FilesGroup, SettingsField.FileTools, "Copies a file or folder, with everything in it, to a new path under the working directory; a saved picture by its full path (not in a private conversation).", setup: FileSetup),
+        T(CopyTool.ToolName, FilesGroup, SettingsField.FileTools, "Copies a file or folder, with everything in it, to a new path under the working directory; a saved picture (not in a private conversation) or a browser download by its full path.", setup: FileSetup),
         T(DeleteTool.ToolName, FilesGroup, SettingsField.FileTools, "Deletes a file or folder under the working directory, to the bin or for good, as the user's delete setting says; in a private conversation, as *Private deletes* says.", setup: FileSetup),
         T(ZipTool.ToolName, FilesGroup, SettingsField.FileTools, "Packs a file or folder under the working directory into a .zip archive.", setup: FileSetup),
         T(UnzipTool.ToolName, FilesGroup, SettingsField.FileTools, "Extracts a .zip archive under the working directory into a folder.", setup: FileSetup),
@@ -107,7 +107,7 @@ internal static class HelpToolCatalog
         T(GitDiscardTool.ToolName, ToolsText.GitTabTitle, SettingsField.GitLibTools, "Throws uncommitted changes away for good, for the paths named or the whole tree."),
         T(GitDeleteTool.ToolName, ToolsText.GitTabTitle, SettingsField.GitLibTools, "Removes a local branch, a tag or a stash."),
         // Image
-        T(ViewImageTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Shows the model picture files under the working directory or in the user's images folder."),
+        T(ViewImageTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Shows the model picture files under the working directory or in the user's images or downloads folder."),
         T(ImageInfoTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Reads facts about pictures without loading them: format, size, frames, orientation and the metadata they carry."),
         T(ImageEditTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Edits a picture and writes a new file: resize, crop, rotate, flip, color, blur, sharpen, a border, another format."),
         T(SetSplashImageTool.ToolName, ToolsText.ImageMenuTitle, SettingsField.ImageTools, "Adds a picture to the profile's splash pictures, shown at start and by `/splash`."),
@@ -306,12 +306,12 @@ internal static class HelpToolCatalog
         T(NeonAdvisorTool.ToolName, ToolsText.AdvisorsGroupTitle, SettingsField.Advisors, "Asks one of the user's advisors, another profile with its own model, for its view.", setup: AdvisorSetup),
         // Web
         T(WebSearchTool.ToolName, WebGroup, SettingsField.WebTools, "Searches the web and gives back the top results, from the past day, week, month or year if asked."),
-        T(WebFetchTool.ToolName, WebGroup, SettingsField.WebTools, "Fetches a web page and gives back its readable text as Markdown, a part at a time, or its headings, or the passages holding given words."),
+        T(WebFetchTool.ToolName, WebGroup, SettingsField.WebTools, "Fetches a web page and gives back its readable text as Markdown, a part at a time, or its headings, or the passages holding given words. A file it downloads goes to `downloads`."),
         T(OpenUrlTool.ToolName, WebGroup, SettingsField.WebTools, "Opens a web page in the user's browser on their screen; under *Web › Browser open* `browser-control`, in the Browser window for the browser_ tools."),
         // The driven Browser window (2026-12-09, the twinkling-stream plan's Item #1)
         T(BrowserReadTool.ToolName, WebGroup, SettingsField.WebTools, "Reads the page in the Browser window: its numbered elements in view, or its text.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
         T(BrowserScreenshotTool.ToolName, WebGroup, SettingsField.WebTools, "Takes a picture of the page in the Browser window.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
-        T(BrowserClickTool.ToolName, WebGroup, SettingsField.WebTools, "Clicks an element or a point of the page in the Browser window; the first act on a site asks.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
+        T(BrowserClickTool.ToolName, WebGroup, SettingsField.WebTools, "Clicks an element or a point of the page in the Browser window; the first act on a site asks. A file it downloads is saved in the profile's `downloads` folder.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
         T(BrowserTypeTool.ToolName, WebGroup, SettingsField.WebTools, "Types into a field of the page in the Browser window; a password or card field asks every time.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
         T(BrowserKeyTool.ToolName, WebGroup, SettingsField.WebTools, "Presses a key (Enter, Escape, Tab, the arrows…) in the page in the Browser window.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),
         T(BrowserScrollTool.ToolName, WebGroup, SettingsField.WebTools, "Scrolls the page in the Browser window, or brings an element into view.", headless: false, pane: true, needs: [SettingsField.WebOpenLinksIn], setup: BrowserControlSetup),

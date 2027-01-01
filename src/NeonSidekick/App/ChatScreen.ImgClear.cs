@@ -121,7 +121,7 @@ internal sealed partial class ChatScreen
         {
             var folder = pending[0];
             pending.RemoveAt(0);
-            var result = await RunPurgeAsync(folder.Listing, bin, cancellationToken).ConfigureAwait(false);
+            var result = await RunPurgeAsync(_images, folder.Listing, bin, cancellationToken).ConfigureAwait(false);
             Add(result);
             if (result.Stop == PurgeStop.NoBin && result.Recycled == 0 && bin is not null)
             {

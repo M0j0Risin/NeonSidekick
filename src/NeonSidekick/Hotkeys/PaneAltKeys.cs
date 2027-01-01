@@ -58,7 +58,7 @@ public static class PaneAltKeys
         ('e', "show the file", Pictures),
         (WebUiText.EnabledKey, "on/off", "/webui"),
         (TasksMenu.EndAction.Key, "end", "/tasks"),
-        (UsageText.BenchExportKey, "export", "/usage Bench"),
+        (UsageText.BenchExportKey, "export", "/usage Bench, Database"),
 
         (DockerMenu.RunningKey, "running only", "/docker"),
         ('f', "folder", "/tasks"),
@@ -110,6 +110,7 @@ public static class PaneAltKeys
         (MemoryMenu.RememberKey, "remember", "/memory"),
         (UsageText.BenchRunKey, "run", "/usage Bench, /tasks"),
         (UsageText.PromptResetKey, "reset persona", "/usage Prompt"),
+        (UsageText.DatabaseReclaimKey, "reclaim", "/usage Database"),
         (ServicesMenu.RestartAction.Key, "restart", "/services"),
         (WebUiText.ResetKey, WebUiText.ResetWord, "/webui"),
         (OpenRouterModelFilter.ReasonsKey, "reasoning", OpenRouter),

@@ -56,7 +56,7 @@ public partial class SettingsMenuTests
         Assert.DoesNotContain("An estimate for this GPU", Output);
         Assert.True(Output.IndexOf(legend, StringComparison.Ordinal) > Output.IndexOf(small.Display + " ", StringComparison.Ordinal));
         Assert.Contains(EmbeddedLlmText.KvButtonGlyph + " KV: ", Output);   // the settings buttons with the filters (Item #15)
-        Assert.Contains(" 📏 size: fits · ✓ show: all · ", Output);   // 📏 and ✓ since 2026-12-10 (Items #12, #13)
+        Assert.Contains(" 📏 size: fits · 📦 show: all · ", Output);   // 📏 and ✓ since 2026-12-10 (Items #12, #13)
         Assert.DoesNotContain(" size: any · ", Output);   // the first draw is fits
         Assert.DoesNotContain("  🚫  ⚡", Output);         // the 31B never shown
         pane.Dispose();
@@ -74,7 +74,7 @@ public partial class SettingsMenuTests
     {
         var big = EmbeddedModelCatalog.Find("gemma-4-31b")!;
         var small = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
-        var (menu, pane, _) = EmbeddedPane(new FakeEmbeddedLlm { Catalog = [small, big], Gpu = TwelveGiB });
+        var (menu, pane, _) = EmbeddedPane(new FakeEmbeddedLlm { Catalog = [small, big, FixtureCatalog.Model("gemma-4-e2b-uncensored")], Gpu = TwelveGiB });
         _console.Profile.Width = width;
         GoTo(SettingsTab.Embedded);
         Push(Keys.Down, Keys.Enter);                                       // the catalog, on fits
@@ -88,7 +88,7 @@ public partial class SettingsMenuTests
         var kvLines = Output.Split('\n').Where(l => l.Contains(EmbeddedLlmText.KvButtonGlyph + " KV: ", StringComparison.Ordinal)).ToList();
         Assert.NotEmpty(kvLines);
         Assert.All(kvLines, l => Assert.Equal(joined, l.Contains(" │ 📏 size: ", StringComparison.Ordinal)));
-        Assert.Contains("📏 size: 16GB · ✓ show: all", Output);
+        Assert.Contains("📏 size: 16GB · 📦 show: all", Output);
         string last = Output[Output.LastIndexOf(EmbeddedLlmText.KvButtonGlyph + " KV: ", StringComparison.Ordinal)..];
         int row = last.LastIndexOf(big.Display, StringComparison.Ordinal);
         int legend = last.IndexOf(HuggingFace.HfText.GpuPart(TwelveGiB), StringComparison.Ordinal);
@@ -141,7 +141,7 @@ public partial class SettingsMenuTests
 
         await menu.ShowAsync(CancellationToken.None);
 
-        Assert.Contains(" 📏 size: any · ✓ show: all · ", Output);
+        Assert.Contains(" 📏 size: any · 📦 show: all · ", Output);
         Assert.DoesNotContain(" size: fits · ", Output);
         Assert.Contains("  🚫  ⚡", Output);
         pane.Dispose();
@@ -164,7 +164,7 @@ public partial class SettingsMenuTests
         Assert.Contains(capabilities, Output);
         Assert.True(Output.IndexOf(EmbeddedLlmText.FitNoneCaption(FitNone.NoRead), StringComparison.Ordinal) < Output.IndexOf(capabilities, StringComparison.Ordinal));   // the reason over it
         Assert.DoesNotContain(EmbeddedLlmText.FitMarksLegendFor(partlyCpu: false), Output);
-        Assert.Contains(" 📏 size: 8GB · ✓ show: all · ", Output);
+        Assert.Contains(" 📏 size: 8GB · 📦 show: all · ", Output);
         Assert.DoesNotContain("size: fits", Output);
         Assert.DoesNotContain("✅", Output);
         pane.Dispose();
