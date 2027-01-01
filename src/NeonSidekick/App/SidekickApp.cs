@@ -3783,7 +3783,7 @@ public sealed partial class SidekickApp
         if (args.Length == 0)
         {
             string? model = session.Endpoint?.ModelId;
-            string? level = session.Assistant is { } shown ? Bench.BenchText.ReasoningWord(shown.Reasoning) : null;   // the next run's level (2026-11-27)
+            string? level = session.Assistant is { } shown ? Bench.BenchText.NextLevel(shown) : null;   // the next run's level (2026-11-27)
             var latest = model is null ? new Dictionary<string, (Bench.BenchResult, DateTimeOffset)>()
                 : level is null ? history.Latest(model) : history.Latest(model, level);
             await HeadlessLineAsync(Bench.BenchText.Listing(latest, model, level)).ConfigureAwait(false);

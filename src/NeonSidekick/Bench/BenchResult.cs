@@ -82,6 +82,13 @@ public sealed class BenchRun
 
     public List<BenchResult> Results { get; set; } = new();
 
+    /// <summary>
+    /// The run's level as the model has it (2027-01-01, the user's ask: <c>/bench missing</c> saved Gemma's thinking as <c>medium</c> and a plain <c>/bench</c> as
+    /// <c>xhigh</c>, one setting in two rows): <see cref="Reasoning"/> through <see cref="Levels"/>, so both are <c>on</c>. What is shown, grouped and
+    /// compared; never saved, as <see cref="Passed"/>. A run with no levels known keeps its own word.
+    /// </summary>
+    public string? Level => BenchText.LevelWord(Reasoning, Llm.ReasoningChoices.FromByLevel(Levels));
+
     /// <summary>How many results passed.</summary>
     public int Passed => Results.Count(r => r.Verdict == BenchVerdict.Pass);
 

@@ -334,7 +334,7 @@ public static partial class BenchText
     {
         ArgumentNullException.ThrowIfNull(run);
         var lines = new List<(string Label, string Value)> { (ModelLabel, run.Model) };
-        if (run.Reasoning is { } reasoning)
+        if (run.Level is { } reasoning)
         {
             lines.Add((ReasoningLabel, reasoning));
         }
@@ -433,6 +433,20 @@ public static partial class BenchText
         effort is { } level ? Llm.ReasoningLevel.Name(level) : ReasoningDefault;
 
     /// <summary>
+    /// A saved level as the model has it (2027-01-01): the word <paramref name="levels"/> gives it (<c>on</c> for every thinking level of Gemma 4), else the
+    /// saved word; <see cref="ReasoningDefault"/>, null and a word that is no level stay as they are, since the choices would read them as a level.
+    /// </summary>
+    public static string? LevelWord(string? saved, Llm.ReasoningChoices? levels) =>
+        levels is not null && Llm.ReasoningLevel.TryParse(saved, out _) ? levels.InForce(saved).Word : saved;
+
+    /// <summary>The level a run against <paramref name="assistant"/> would be at, as <see cref="BenchRun.Level"/> will have it (2027-01-01).</summary>
+    public static string NextLevel(Llm.Assistant assistant)
+    {
+        ArgumentNullException.ThrowIfNull(assistant);
+        return LevelWord(ReasoningWord(assistant.Reasoning), assistant.ReasoningChoices)!;
+    }
+
+    /// <summary>
     /// The saved words for the requests' sampling: each set field in its wire name (<see cref="Llm.LlmSampling.Describe"/>'s
     /// form), then each extra-body field with its JSON — <c>temperature 0.6 · top_k 20 · seed=7</c> — so the run says what
     /// was sent, not only which keys; empty for none.
@@ -519,11 +533,16 @@ public static partial class BenchText
     }
 
     /// <summary>The forms, for a bare <c>/bench forget</c>. Pinned.</summary>
-    public const string ForgetHelp = "Usage: /bench forget all | last | <model> [<level>] — a level is none, low, medium, high, xhigh, default, or - for runs saved without one; a model named all or last needs its level";
+    public const string ForgetHelp = "Usage: /bench forget all | last | <model> [<level>] — a level is none, minimal, low, medium, high, xhigh, on, default, or - for runs saved without one; a model named all or last needs its level";
 
-    /// <summary>Whether <paramref name="word"/> is a level a run is saved with: a reasoning level, <see cref="ReasoningDefault"/>, or the no-level word (<c>-</c> or <c>—</c>).</summary>
+    /// <summary>
+    /// Whether <paramref name="word"/> is a level a run shows: a reasoning level, <c>on</c> or <c>minimal</c> (2027-01-01, <see cref="BenchRun.Level"/>),
+    /// <see cref="ReasoningDefault"/>, or the no-level word (<c>-</c> or <c>—</c>).
+    /// </summary>
     public static bool IsLevelWord(string word) =>
         Llm.ReasoningLevel.Levels.Contains(word, StringComparer.OrdinalIgnoreCase)
+        || string.Equals(word, Llm.ReasoningChoices.On, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(word, Llm.ReasoningChoices.Minimal, StringComparison.OrdinalIgnoreCase)
         || string.Equals(word, ReasoningDefault, StringComparison.OrdinalIgnoreCase)
         || word is NoLevelWord or "—";
 
@@ -625,7 +644,7 @@ public static partial class BenchText
     {
         ArgumentNullException.ThrowIfNull(run);
         string when = run.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-        string level = run.Reasoning is { Length: > 0 } r ? ", " + r : "";
+        string level = run.Level is { Length: > 0 } r ? ", " + r : "";
         return "Delete the run of " + when + " (" + run.Model + level + ", " + BenchGrid.WhatRan(run) + ")?";
     }
 

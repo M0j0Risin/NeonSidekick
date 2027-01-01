@@ -1035,4 +1035,19 @@ public sealed class BenchMissingTests : IDisposable
             }
         }
     }
+
+    /// <summary>The batch's table has the run's level (2027-01-01): Gemma's medium is on, and a run at the server's default says so, not none.</summary>
+    [Fact]
+    public void MissingSummary_HasTheLevelAsTheModelHasIt()
+    {
+        var on = Full("gemma", "medium");
+        var byDefault = Full("gemma", BenchText.ReasoningDefault);
+        (on.Levels, byDefault.Levels) = ([.. ReasoningChoices.OnOff.ByLevel], [.. ReasoningChoices.OnOff.ByLevel]);
+
+        string table = BenchText.MissingSummary([on, byDefault, Full("old", null)], []);
+
+        Assert.Contains("| gemma | on |", table, StringComparison.Ordinal);
+        Assert.Contains("| gemma | default |", table, StringComparison.Ordinal);
+        Assert.Contains("| old | " + BenchText.NoFigure + " |", table, StringComparison.Ordinal);
+    }
 }

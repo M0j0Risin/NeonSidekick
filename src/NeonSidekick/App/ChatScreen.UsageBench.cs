@@ -51,11 +51,16 @@ internal sealed partial class ChatScreen
     private string? UsageBenchTest(int stop) =>
         _benchLayout?.Targets is { } targets && stop >= 0 && stop < targets.Count ? targets[stop].TestId : null;
 
+    /// <summary>The Tests row a stop stands for (2027-01-01), whose runs Enter lists; null for a recent run or a test's explanation.</summary>
+    private UsageText.BenchStop? UsageBenchRow(int stop) =>
+        _benchLayout?.Targets is { } targets && stop >= 0 && stop < targets.Count && targets[stop] is { IsRuns: true, At: null } row ? row : null;
+
     /// <summary>
     /// The Bench stop's hint: a test's row opens or closes (2026-12-02), the rest delete. A biggest session's restore (2026-11-29) went with the
     /// Session database to the Sessions tab on 2026-12-04.
     /// </summary>
-    private string UsageBenchStopKeys(int stop) => UsageBenchTest(stop) is null ? UsageText.BenchStopKeys
+    private string UsageBenchStopKeys(int stop) => UsageBenchRow(stop) is not null ? UsageText.BenchGridStopKeys   // 2027-01-01
+        : UsageBenchTest(stop) is null ? UsageText.BenchStopKeys
         : UsageBenchHasRuns() ? UsageText.BenchAboutExportStopKeys : UsageText.BenchAboutStopKeys;
 
     /// <summary>Whether runs are saved, as the tab was last built: what draws 📗 export and 🗑️ delete all, and names the export in the hints.</summary>
@@ -104,7 +109,10 @@ internal sealed partial class ChatScreen
         return returnIndex >= 0 ? Math.Clamp(returnIndex, 0, targets.Count - 1) : 0;
     }
 
-    /// <summary>A Bench stop's key: Del (or Backspace with no find typed) closes the pane for the delete's question, refused while a run goes.</summary>
+    /// <summary>
+    /// A Bench stop's key: Del (or Backspace with no find typed) closes the pane for the delete's question, refused while a run goes. Enter on a Tests row
+    /// (2027-01-01, the user's ask; the pane sends a double-click as Enter) closes it for the row's runs, a run going or not: that only reads.
+    /// </summary>
     private Task<InfoStopResult> UsageBenchStopKeyAsync(int stop, InfoStopKey key, ReplyRun reply)
     {
         // A test in About the tests (2026-12-02): Enter or Space opens or closes its explanation, in place; Del does nothing there.
@@ -123,7 +131,12 @@ internal sealed partial class ChatScreen
             return Task.FromResult(InfoStopResult.Stay);
         }
 
-        // Space and Enter do nothing on a Bench row, so nothing is rebuilt (2026-11-29, the review of 48472034's #45).
+        if (key == InfoStopKey.Enter && UsageBenchRow(stop) is not null)
+        {
+            return Task.FromResult(InfoStopResult.Close);
+        }
+
+        // Space, and Enter on a recent run, do nothing, so nothing is rebuilt (2026-11-29, the review of 48472034's #45).
         if (key != InfoStopKey.Delete)
         {
             return Task.FromResult(InfoStopResult.Ignored);
@@ -358,11 +371,21 @@ internal sealed partial class ChatScreen
             return;
         }
 
+        _ = await BenchDeleteAskedAsync(target, question => ConfirmAsync(question, cancellationToken), lines, status).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The delete itself, the tab's and the runs page's (2027-01-01): <paramref name="target"/>'s runs (null for all) read again, asked through
+    /// <paramref name="confirm"/> and deleted. What was done goes to <paramref name="lines"/>, what stopped it to <paramref name="status"/>.
+    /// How many were deleted.
+    /// </summary>
+    private async Task<int> BenchDeleteAskedAsync(UsageText.BenchStop? target, Func<string, Task<bool>> confirm, INoticeSink lines, INoticeSink status)
+    {
         var history = new BenchHistory(_settings.ProfileDirectory);
         if (!history.TryRuns(out var runs, out string? unread))
         {
             status.Error(BenchText.RunsUnread(unread));
-            return;
+            return 0;
         }
 
         string question;
@@ -372,7 +395,7 @@ internal sealed partial class ChatScreen
             if (runs.Count == 0)
             {
                 status.Notice(BenchText.NoneSaved);
-                return;
+                return 0;
             }
 
             question = BenchText.DeleteAllQuestion(runs.Count);
@@ -383,7 +406,7 @@ internal sealed partial class ChatScreen
             if (runs.FirstOrDefault(target.Matches) is not { } run)
             {
                 status.Notice(runs.Count == 0 ? BenchText.NoneSaved : BenchText.AlreadyGone);
-                return;
+                return 0;
             }
 
             question = BenchText.DeleteRunQuestion(run);
@@ -395,31 +418,31 @@ internal sealed partial class ChatScreen
             if (count == 0)
             {
                 status.Notice(runs.Count == 0 ? BenchText.NoneSaved : BenchText.AlreadyGone);
-                return;
+                return 0;
             }
 
             question = BenchText.DeleteRowQuestion(count, target.Model, target.Level);
             match = target.Matches;
         }
 
-        if (!await ConfirmAsync(question, cancellationToken).ConfigureAwait(false))
+        if (!await confirm(question).ConfigureAwait(false))
         {
             lines.Notice(KeptNotice);
-            return;
+            return 0;
         }
 
         if (_benchRunning)
         {
             // A run began while the question was up.
-            new UsageStatusSink(lines, _info).Notice(BenchText.NotWhileRunning);
-            return;
+            status.Notice(BenchText.NotWhileRunning);
+            return 0;
         }
 
         int? removed = history.Remove(match, out string? error);
         if (removed is not { } n)
         {
-            new UsageStatusSink(lines, _info).Error(BenchText.DeleteFailed(error));
-            return;
+            status.Error(BenchText.DeleteFailed(error));
+            return 0;
         }
 
         if (n > 0)
@@ -429,6 +452,115 @@ internal sealed partial class ChatScreen
         else
         {
             status.Notice(BenchText.AlreadyGone);   // the file changed during the question: the typed form's NoneMatch
+        }
+
+        return n;
+    }
+
+    /// <summary>A notice to the screen's lines and the menu pane's status line (2027-01-01), as <see cref="UsageStatusSink"/> has it for the Usage pane.</summary>
+    private sealed class UsagePageSink(INoticeSink lines, MenuPane pane) : INoticeSink
+    {
+        public void Notice(string text)
+        {
+            lines.Notice(text);
+            pane.Notice(text);
+        }
+
+        public void Warning(string text)
+        {
+            lines.Warning(text);
+            pane.Warning(text);
+        }
+
+        public void Error(string text)
+        {
+            lines.Error(text);
+            pane.Error(text);
+        }
+    }
+
+    /// <summary>
+    /// The runs behind a Tests row (2027-01-01, the user's ask): <see cref="UsageText.BenchRunsPage"/> in the menu pane, the cursor on the newest. Esc is back
+    /// on Bench at the row; Enter does nothing; Del deletes the run under the cursor, asking, and stays, the last one gone going back. On the menu
+    /// pane, not a second visit of the Usage pane, which would forget its sub-tabs and its row. The file is read on opening and after a delete, never on a
+    /// resize: a held one is waited for.
+    /// </summary>
+    private async Task UsageBenchRowRunsAsync(int stop, ReplyRun reply, CancellationToken cancellationToken)
+    {
+        UsageBenchKeepStop(stop);
+        var lines = UsageSink(reply);
+        var history = new BenchHistory(_settings.ProfileDirectory);
+        if (UsageBenchRow(stop) is not { } row)
+        {
+            return;
+        }
+
+        var page = new UsagePageSink(lines, _menuPane);
+        int cursor = 1;   // under the heading row
+        int deleted = 0;
+        try
+        {
+            while (true)
+            {
+                if (!history.TryRuns(out var runs, out string? unread))
+                {
+                    new UsageStatusSink(lines, _info).Error(BenchText.RunsUnread(unread));
+                    return;
+                }
+
+                bool read = false;
+                while (!read)
+                {
+                    var built = UsageText.BenchRunsPage(runs, row, UsageBodyWidth());
+                    if (built.Rows.Count == 0)
+                    {
+                        // The last one just deleted is in the lines already; the tab's status line says it too, since this page's closes with it.
+                        if (deleted > 0)
+                        {
+                            _info.Status(MenuPane.NoticeKind.Notice, BenchText.Deleted(deleted));
+                        }
+                        else
+                        {
+                            new UsageStatusSink(lines, _info).Notice(BenchText.AlreadyGone);
+                        }
+
+                        return;
+                    }
+
+                    cursor = Math.Clamp(cursor, 1, built.Runs.Count(r => r is not null));
+                    var shown = new MenuPage(UsageText.BenchRunsTitle(row.Model, row.Level), built.Rows, UsageText.BenchRowRunsKeys)
+                    {
+                        Notes = built.Notes,
+                        PinnedRows = 1,
+                        Removes = true,
+                        SizedRows = true,
+                    };
+                    if (await _menuPane.PickAsync(shown, cursor, cancellationToken).ConfigureAwait(false) is not { } pick)
+                    {
+                        return;
+                    }
+
+                    cursor = pick.Row;
+                    if (pick.Refresh || !pick.Remove || pick.Row < 0 || pick.Row >= built.Runs.Count || built.Runs[pick.Row] is not { } run)
+                    {
+                        continue;   // a resize, or Enter
+                    }
+
+                    if (_benchRunning)
+                    {
+                        page.Notice(BenchText.NotWhileRunning);
+                        continue;
+                    }
+
+                    deleted = await BenchDeleteAskedAsync(new UsageText.BenchStop(run.Model, run.Level, run.At),
+                        question => _menu.ConfirmAsync(question, cancellationToken, close: false), page, page).ConfigureAwait(false);
+                    read = true;
+                }
+            }
+        }
+        finally
+        {
+            _menuPane.Close();
         }
     }
 
@@ -489,7 +621,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>
     /// <c>/bench</c>'s argument list after <c>forget </c> (2026-11-28, Item #8): <c>all</c>, <c>last</c> and the saved runs' models (distinct,
-    /// ignoring case); after a model, the levels its runs were saved at (<c>-</c> for none, an empty level too). Nothing past that. Since
+    /// ignoring case); after a model, its runs' levels (<see cref="BenchRun.Level"/>, <c>-</c> for none, an empty level too). Nothing past that. Since
     /// 2026-11-29 (the review of 48472034's #9 and #67) a model's name may hold spaces: the model is the longest saved one the text starts
     /// with, followed by a space; with none, the models are offered again over the whole text, so <c>forget my mo</c> completes <c>my model</c>.
     /// </summary>
@@ -526,7 +658,7 @@ internal sealed partial class ChatScreen
 
         string head = prefix + rest[..(model.Length + 1)];
         var levels = runs.Where(r => r.Model.Equals(model, StringComparison.OrdinalIgnoreCase))
-            .GroupBy(r => string.IsNullOrEmpty(r.Reasoning) ? BenchText.NoLevelWord : r.Reasoning, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(r => string.IsNullOrEmpty(r.Level) ? BenchText.NoLevelWord : r.Level, StringComparer.OrdinalIgnoreCase)
             .Select(g => new CompletionItem(head + g.Key, g.Key == BenchText.NoLevelWord ? BenchText.NoLevelNote : BenchText.SavedRunsNote(g.Count())))
             .ToList();
         return MentionCompleter.Matches(levels, argText);

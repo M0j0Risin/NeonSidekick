@@ -33,7 +33,7 @@ internal sealed partial class ChatScreen
         {
             // At the level the next run would use (2026-11-27); with no assistant (an idle-unloaded model still shown) every level, as before.
             string? model = _session.ShownModelId;
-            string? level = _session.Assistant is { } shown ? BenchText.ReasoningWord(shown.Reasoning) : null;
+            string? level = _session.Assistant is { } shown ? BenchText.NextLevel(shown) : null;
             var latest = model is null ? new Dictionary<string, (BenchResult, DateTimeOffset)>()
                 : level is null ? history.Latest(model) : history.Latest(model, level);
             WriteMarkdownReply(BenchText.Listing(latest, model, level));
@@ -212,7 +212,7 @@ internal sealed partial class ChatScreen
 
     /// <summary>Your setup for the Bench grid's mark: the connected model at the assistant's level; null with no assistant, so no row is guessed.</summary>
     private (string? Model, string Reasoning)? BenchCurrent() =>
-        _session.Assistant is { } assistant ? (_session.ShownModelId, BenchText.ReasoningWord(assistant.Reasoning)) : null;
+        _session.Assistant is { } assistant ? (_session.ShownModelId, BenchText.NextLevel(assistant)) : null;
 
     /// <summary><c>/bench</c>'s argument list: each test by id (its name the note), the three group words, <c>all</c>, <c>missing</c>, <c>export</c> and <c>forget</c>.</summary>
     internal static IReadOnlyList<UI.CompletionItem> BenchChoices() =>
@@ -253,8 +253,8 @@ internal sealed partial class ChatScreen
         using (_pane.Batch())
         {
             string? kv = EmbeddedKvWord();   // the embedded server's cache precision before the window (2026-12-04, the user's ask)
-            _transcript.Heading(BenchText.HeadingAt(run.Model, run.Reasoning, tests.Count, run.ContextWindow, kv),
-                BenchText.HeadingPlain(run.Model, run.Reasoning, tests.Count, run.ContextWindow, kv));
+            _transcript.Heading(BenchText.HeadingAt(run.Model, run.Level, tests.Count, run.ContextWindow, kv),
+                BenchText.HeadingPlain(run.Model, run.Level, tests.Count, run.ContextWindow, kv));
             var groups = BenchText.GroupLines(context, tests);
             for (int i = 0; i < groups.Count; i++)
             {

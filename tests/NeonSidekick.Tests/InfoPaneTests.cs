@@ -2005,4 +2005,33 @@ public class InfoPaneTests : IDisposable
         Assert.Contains("after", Output);
         Assert.Contains("(the reply ended)", Output);
     }
+
+    /// <summary>
+    /// A reopen scrolled as it was (2027-01-01, a /usage Bench row's runs and back): the view's first line kept at the close and given back, so the cursor's row
+    /// stands where it stood, not at the bottom of a view scrolled from the top; past the end it is clamped, and a stop off the view still brings it along.
+    /// </summary>
+    [Fact]
+    public async Task TheViewsFirstLine_IsKept_AndGivenBack()
+    {
+        var (pane, input, keys) = ClickablePane(cursorTop: 100);
+        using var _ = pane;
+        pane.Show();
+        string content = string.Join("\n", Enumerable.Range(0, 200).Select(i => "  line" + i));
+        var tab = StopsTab([], content, [100, 103, 150]);
+        var info = new InfoPane(pane, keys);
+        async Task<int> Show(InfoTab shown, int stop, int first, params ConsoleKeyInfo[] pressed)
+        {
+            input.Push([.. pressed, Keys.Escape]);
+            await info.ShowAsync("/usage", [shown], 0, CancellationToken.None, initialStop: stop, initialFirst: first);
+            return info.LastFirst;
+        }
+
+        int scrolled = await Show(tab, 2, 0, Keys.Up);   // the view on 150, then up to 103: its row at the view's top
+        Assert.Equal((103, 1), (scrolled, info.LastStop));
+        Assert.Equal(103, await Show(tab, 1, scrolled));
+        Assert.True(await Show(tab, 1, 0) < 103);   // from the top the row comes in at the bottom
+        Assert.InRange(await Show(tab, 0, 9999), 90, 100);   // clamped, then to the stop
+        Assert.Equal(0, await Show(new InfoTab("Short", () => new Text("  one\n  two")), -1, 50));
+        Assert.Equal(0, await Show(new InfoTab("Short", () => new Text("  one")), -1, -5));
+    }
 }

@@ -962,6 +962,12 @@ public sealed class InfoPane
     /// <summary>The cursor's stop when the pane closed (-1 for none), for a host that reopens it on the same row.</summary>
     public int LastStop { get; private set; } = -1;
 
+    /// <summary>
+    /// The view's first line when the pane closed (2027-01-01), for a host that reopens it scrolled as it was (<c>initialFirst</c>): from the top, a seeded stop
+    /// far down only comes in at the view's bottom.
+    /// </summary>
+    public int LastFirst { get; private set; }
+
     // The row cursor (2026-11-27): the shown tab's stop lines, and the stop it is on (-1: the tab's own start).
     private List<int> _stopLines = [];
     private int _stop = -1;
@@ -993,6 +999,7 @@ public sealed class InfoPane
     /// closes it too, named by <see cref="Pressed"/>.
     /// </summary>
     /// <param name="initialStop">The initial tab's cursor stop (2026-11-27, a host reopening on the row it left); -1 for the tab's own start.</param>
+    /// <param name="initialFirst">The line the view starts on (2027-01-01, <see cref="LastFirst"/>), clamped to the content; a cursor stop off it still brings the view along.</param>
     /// <param name="keepSubTabs">
     /// A host's reopen of the same pane (2026-11-29, the review of 48472034's #57: /usage after a jump): each group keeps the sub-tab it
     /// last showed, when the groups' sub-tab counts are the last show's; else, and on every fresh show, each starts on its first.
@@ -1005,7 +1012,7 @@ public sealed class InfoPane
     /// <paramref name="staleNotice"/>; the pane goes on reading. Default for none.
     /// </param>
     public async Task ShowAsync(string label, IReadOnlyList<InfoTab> tabs, int initial, CancellationToken cancellationToken, IReadOnlyList<InfoAction>? actions = null, bool noFind = false, int initialStop = -1, bool keepSubTabs = false,
-        CancellationToken stale = default, string? staleNotice = null)
+        CancellationToken stale = default, string? staleNotice = null, int initialFirst = 0)
     {
         Opening?.Invoke(label);
         ArgumentNullException.ThrowIfNull(label);
@@ -1042,7 +1049,7 @@ public sealed class InfoPane
         _visitLabel = label;
         _visitTabs = tabs;
         _visitActive = active;
-        _first = 0;
+        _first = Math.Max(0, initialFirst);
         _tallestWidth = -1;
         _content = null;
         _contentTab = -1;
@@ -1533,6 +1540,7 @@ public sealed class InfoPane
         {
             live?.Dispose();
             LastStop = _stopLines.Count > 0 ? _stop : -1;
+            LastFirst = _first;
             _visitTabs = null;
             _visitLabel = null;
             _status = null;

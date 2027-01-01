@@ -94,7 +94,7 @@ public static class BenchExport
             {
                 _ = sheet.Add(
                 [
-                    Local(run.At), XlsxValue.OfText(run.Model), XlsxValue.OfText(run.Reasoning), XlsxValue.OfText(run.Server), XlsxValue.From(run.ContextWindow),
+                    Local(run.At), XlsxValue.OfText(run.Model), XlsxValue.OfText(run.Level), XlsxValue.OfText(run.Server), XlsxValue.From(run.ContextWindow),
                     XlsxValue.OfText(run.Sampling is { Length: 0 } ? BenchText.SamplingServerDefaults : run.Sampling), XlsxValue.OfText(BenchGrid.WhatRan(run)),
                     XlsxValue.From(run.Passed), XlsxValue.From(run.Counted), XlsxValue.OfBool(run.Cancelled), Tenths(run.Results.Sum(r => r.Seconds)),
                     Tenths(BenchText.PromptSpeed(run)), Total(run, r => r.PromptTokens), Tenths(BenchText.OutputSpeed(run.Results)),
@@ -111,7 +111,7 @@ public static class BenchExport
                 {
                     _ = sheet.Add(
                     [
-                        Local(run.At), XlsxValue.OfText(run.Model), XlsxValue.OfText(run.Reasoning), XlsxValue.OfText(result.Test),
+                        Local(run.At), XlsxValue.OfText(run.Model), XlsxValue.OfText(run.Level), XlsxValue.OfText(result.Test),
                         XlsxValue.OfText(BenchCatalog.Find(result.Test) is { } test ? BenchText.GroupName(test.Category) : null),   // a test since gone has none
                         XlsxValue.OfText(BenchText.Word(result.Verdict)), XlsxValue.OfText(Lines(result.Reason)), XlsxValue.OfText(Lines(result.Answer)),
                         result.Verdict == BenchVerdict.Skipped ? XlsxValue.Blank : Tenths(result.Seconds),   // never sent; saved as 0

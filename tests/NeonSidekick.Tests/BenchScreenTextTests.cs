@@ -310,7 +310,7 @@ public class BenchScreenTextTests
     }
 
     /// <summary>
-    /// Recent runs' four figures (2026-12-06, the user's ask and pick): the run's input speed, input tokens, output speed and output tokens,
+    /// Recent runs' four figures (2026-12-06, the user's ask and pick): the run's input tokens and speed, then its output's (the tokens first since 2027-01-01),
     /// each right-aligned under the heading row's word; no heading with no runs; narrow (the model under its floor) the four and the heading go.
     /// </summary>
     [Fact]
@@ -334,12 +334,12 @@ public class BenchScreenTextTests
         var lines = UsageText.RecentLines(runs, 160);
         string heading = UsageText.RecentHeading(runs, 160)!;
         string mine = lines[1].Plain;
-        Assert.EndsWith("  " + figures.OutTokens, mine);
+        Assert.EndsWith("  " + figures.Out!.PadLeft(UsageText.BenchOutHeading.Length), mine);
         int RightEdge(string line, string word, int from = 0) => line.IndexOf(word, from, StringComparison.Ordinal) + word.Length;
-        Assert.Equal(heading.Length, mine.Length);   // out tok's right edge
+        Assert.Equal(heading.Length, mine.Length);   // out t/s's right edge
         Assert.Equal(RightEdge(heading, "in tok"), RightEdge(mine, figures.InTokens));
-        Assert.EndsWith(figures.Out + "  " + figures.OutTokens.PadLeft(UsageText.BenchOutTokensHeading.Length), mine);   // out right-aligned under its word
-        Assert.Matches(@"^\s{20,}in t/s  in tok  out t/s  out tok$", heading);
+        Assert.Equal(RightEdge(heading, "out tok"), RightEdge(mine, figures.OutTokens));
+        Assert.Matches(@"^\s{20,}in tok  in t/s  out tok  out t/s$", heading);
         Assert.Null(UsageText.RecentHeading([], 160));
 
         var narrow = UsageText.RecentLines(runs, 70);

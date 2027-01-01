@@ -184,4 +184,14 @@ public class BenchExportTests
             Directory.Delete(dir, recursive: true);
         }
     }
+
+    /// <summary>All three sheets have the level as the model has it (2027-01-01), so the workbook reads as the tab does.</summary>
+    [Fact]
+    public void Workbook_HasTheLevelAsTheModelHasIt()
+    {
+        var run = Run(0, "gemma", "xhigh", Result("grid", BenchVerdict.Pass));
+        run.Levels = [.. NeonSidekick.Llm.ReasoningChoices.OnOff.ByLevel];
+        byte[] book = BenchExport.Workbook([run], Clock);
+        Assert.All(new[] { BenchText.SummarySheet, BenchText.RunsSheet, BenchText.ResultsSheet }, s => Assert.Equal("on", Cell(Rows(book, s), 1, BenchText.ReasoningColumn)));
+    }
 }

@@ -692,6 +692,7 @@ A run ends with a table by group, the time it took, the run's tokens and speed, 
 | `saturation` | Context Saturation (Window Capacity) | the server accepts a prompt that fills the whole context window; skipped when the context window is unknown; run alone on a server with no tokenizer to ask, a short request measures first |
 
 * `/bench reasoning`, `structured` and `long` run a group (saturation is in none); `/bench all` runs everything, saturation last. Alone, `/bench` lists the tests and their last verdicts at the current reasoning level.
+* A level reads as the model has it: `on` where thinking is only on or off.
 * A test sends only its own messages (no system prompt, history or tools); the structured tests are skipped over the Anthropic API, and on OpenRouter for a model that takes no JSON schema. Nothing enters the conversation.
 * `/bench missing` covers the installed embedded models, the chosen Docker containers and the saved servers' models, never Claude Code or a hosted API. A server off your local network starts unticked: it may be a paid service.
 * It loads one model at a time and can take hours. Esc stops it and keeps the runs that finished; `/bench missing` again goes on from there.

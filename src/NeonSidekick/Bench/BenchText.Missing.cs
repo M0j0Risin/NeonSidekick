@@ -164,7 +164,7 @@ public static partial class BenchText
             foreach (var run in runs)
             {
                 var (input, output) = GridSpeeds(run.Results);
-                string level = Llm.ReasoningChoices.FromByLevel(run.Levels)?.InForce(run.Reasoning).Word ?? run.Reasoning ?? NoFigure;
+                string level = run.Level ?? NoFigure;
                 md.Append("| ").Append(run.Model).Append(" | ").Append(level)
                     .Append(" | ").Append(string.Create(CultureInfo.InvariantCulture, $"{run.Passed}/{run.Counted}")).Append(run.Cancelled ? " " + CanceledMark : "")
                     .Append(" | ").Append(input ?? NoFigure).Append(" | ").Append(output ?? NoFigure)

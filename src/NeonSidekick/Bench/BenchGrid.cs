@@ -4,8 +4,8 @@ namespace NeonSidekick.Bench;
 
 /// <summary>
 /// One row of the Bench tab's grid (2026-11-27, the user's call): a model at one reasoning level, each test's latest verdict among that
-/// model's runs at that level (a skip never replacing one), and that level's newest run's time. <see cref="Reasoning"/> null is the runs
-/// saved before the level was.
+/// model's runs at that level (a skip never replacing one), and that level's newest run's time. <see cref="Reasoning"/> is <see cref="BenchRun.Level"/>
+/// (2027-01-01; the saved word until then); null is the runs saved before the level was.
 /// </summary>
 public sealed record BenchGridRow(string Model, string? Reasoning, IReadOnlyDictionary<string, (BenchResult Result, DateTimeOffset At)> Latest, DateTimeOffset LastRun)
 {
@@ -18,34 +18,37 @@ public sealed record BenchGridRow(string Model, string? Reasoning, IReadOnlyDict
 
 /// <summary>
 /// The grid's rows from one read of the saved runs (2026-11-27), so the tab doesn't read the file a row at a time: one row per model and
-/// level, a model's rows together. Models match ignoring case, as the server reported them; levels as saved, ignoring case. Since 2026-12-29
+/// level, a model's rows together. Models match ignoring case, as the server reported them; levels as the model has them (<see cref="BenchRun.Level"/>), ignoring case. Since 2026-12-29
 /// (the user's ask: by the newest run, the order until then, looked random) the models go A to Z and a model's levels from least thinking to most.
 /// </summary>
 public static class BenchGrid
 {
     /// <summary>
     /// Whether <paramref name="run"/> is one of the grid row of <paramref name="model"/> at <paramref name="level"/> (2026-11-28, Item #8 of
-    /// the /usage cleanup, review 2, pass 3): the model and <c>Reasoning ?? ""</c>, both ignoring case, the keys <see cref="Rows"/> groups by
+    /// the /usage cleanup, review 2, pass 3): the model and <c>Level ?? ""</c>, both ignoring case, the keys <see cref="Rows"/> groups by
     /// (<see cref="LevelKey"/>), so a row's delete removes exactly the runs that make it up.
     /// </summary>
     public static bool SameRow(BenchRun run, string model, string? level)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(model);
-        return run.Model.Equals(model, StringComparison.OrdinalIgnoreCase) && LevelKey(run.Reasoning).Equals(LevelKey(level), StringComparison.OrdinalIgnoreCase);
+        return run.Model.Equals(model, StringComparison.OrdinalIgnoreCase) && LevelKey(run.Level).Equals(LevelKey(level), StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>A row's level key: the saved word, or empty for a run saved before the level was (shown <c>—</c>).</summary>
+    /// <summary>A row's level key: the level's word, or empty for a run saved before the level was (shown <c>—</c>).</summary>
     private static string LevelKey(string? level) => level ?? "";
 
     /// <summary>
-    /// Where a level key goes among its model's rows (2026-12-29): the five levels as <see cref="ReasoningLevel.Levels"/> has them, then
+    /// Where a level key goes among its model's rows (2026-12-29): from least thinking to most, <c>minimal</c> after none and <c>on</c> beside medium, the
+    /// level it saves (2027-01-01), then
     /// <see cref="BenchText.ReasoningDefault"/> (the server chose), a word that is neither (a file edited by hand), and last a run saved without one.
     /// </summary>
     private static int LevelRank(string level)
     {
-        int known = ReasoningLevel.Levels.Length;
-        return ReasoningLevel.TryParse(level, out var effort) ? Array.IndexOf(ReasoningLevel.Levels, ReasoningLevel.Name(effort))
+        string[] order = ["none", ReasoningChoices.Minimal, "low", "medium", "high", "xhigh"];
+        int known = order.Length;
+        string word = level.Equals(ReasoningChoices.On, StringComparison.OrdinalIgnoreCase) ? "medium" : level;
+        return Array.FindIndex(order, o => o.Equals(word, StringComparison.OrdinalIgnoreCase)) is var at and >= 0 ? at
             : level.Equals(BenchText.ReasoningDefault, StringComparison.OrdinalIgnoreCase) ? known
             : level.Length > 0 ? known + 1
             : known + 2;
@@ -57,11 +60,11 @@ public static class BenchGrid
         var rows = new List<BenchGridRow>();
         foreach (var model in runs.GroupBy(r => r.Model, StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
         {
-            foreach (var level in model.GroupBy(r => LevelKey(r.Reasoning), StringComparer.OrdinalIgnoreCase)
+            foreach (var level in model.GroupBy(r => LevelKey(r.Level), StringComparer.OrdinalIgnoreCase)
                 .OrderBy(g => LevelRank(g.Key)).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
             {
                 var newest = level.MaxBy(r => r.At)!;
-                rows.Add(new BenchGridRow(newest.Model, newest.Reasoning, BenchHistory.LatestOf(level.OrderBy(r => r.At)), newest.At));
+                rows.Add(new BenchGridRow(newest.Model, newest.Level, BenchHistory.LatestOf(level.OrderBy(r => r.At)), newest.At));
             }
         }
 

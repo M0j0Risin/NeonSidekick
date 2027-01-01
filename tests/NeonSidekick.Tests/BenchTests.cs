@@ -1051,4 +1051,64 @@ public sealed class BenchTests : IDisposable
         Assert.Equal(BenchText.DeleteRunQuestion(run), BenchText.ForgetQuestion("last", [run]));
         Assert.Equal(BenchText.DeleteRowQuestion(1, "qwen", "medium"), BenchText.ForgetQuestion("QWEN medium", [run]));
     }
+
+    /// <summary>
+    /// A run's level is the word its model gets (2027-01-01): through the run's own levels, the saved word where there are none or it is no level; read from
+    /// the file's fields and never written to it.
+    /// </summary>
+    [Fact]
+    public void Level_IsTheModelsWord_NeverSaved()
+    {
+        BenchRun With(string? saved, IReadOnlyList<string>? levels)
+        {
+            var run = At("gemma", saved, DateTimeOffset.UnixEpoch);
+            run.Levels = levels?.ToList();
+            return run;
+        }
+
+        var onOff = Llm.ReasoningChoices.OnOff.ByLevel;
+        Assert.Equal(["none", "on", "on", "on"], new[] { "none", "low", "medium", "xhigh" }.Select(l => With(l, onOff).Level));
+        Assert.Equal("xhigh", With("high", ["none", "low", "medium", "xhigh", "xhigh"]).Level);
+        Assert.Equal("minimal", With("none", ["minimal", "low", "medium", "high", "high"]).Level);
+        Assert.Equal(BenchText.ReasoningDefault, With(BenchText.ReasoningDefault, onOff).Level);
+        Assert.Null(With(null, onOff).Level);
+        Assert.Equal("odd", With("odd", onOff).Level);
+        Assert.Equal("medium", With("medium", null).Level);
+        Assert.Equal("medium", With("medium", ["none"]).Level);   // edited by hand
+
+        var history = new BenchHistory(_dir);
+        Assert.True(history.Append(With("medium", onOff)));
+        Assert.DoesNotContain("\"level\"", File.ReadAllText(history.FilePath), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(("medium", "on"), (history.Runs()[0].Reasoning, history.Runs()[0].Level));
+    }
+
+    /// <summary>Levels the model can't tell apart compare, list and go as one (2027-01-01), by the word shown.</summary>
+    [Fact]
+    public void Level_IsWhatComparesListsAndForgets()
+    {
+        var t0 = new DateTimeOffset(2027, 1, 1, 10, 0, 0, TimeSpan.Zero);
+        BenchRun Gemma(string level, int hours)
+        {
+            var run = At("gemma", level, t0.AddHours(hours));
+            run.Levels = [.. Llm.ReasoningChoices.OnOff.ByLevel];
+            return run;
+        }
+
+        BenchRun medium = Gemma("medium", 0), none = Gemma("none", 1), xhigh = Gemma("xhigh", 2);
+        var history = new BenchHistory(_dir);
+        Assert.All(new[] { medium, none }, r => Assert.True(history.Append(r)));
+        Assert.Equal(medium.At, history.Previous(xhigh)!.At);
+        Assert.True(history.Append(xhigh));
+        Assert.Equal(xhigh.At, history.Latest("gemma", "on")["mind"].At);
+        Assert.Empty(history.Latest("gemma", "medium"));
+
+        List<BenchRun> runs = [medium, none, xhigh];
+        Assert.Equal([medium, xhigh], BenchText.ForgetMatches("gemma ON", runs));
+        Assert.Empty(BenchText.ForgetMatches("gemma medium", runs));   // not a word shown: nothing, never half the row
+        Assert.Equal(["forget gemma on", "forget gemma none"], App.ChatScreen.BenchForgetChoices("forget gemma ", runs).Select(c => c.Text));
+        Assert.True(BenchText.IsLevelWord("minimal"));
+        Assert.Contains(", on, ", BenchText.DeleteRunQuestion(xhigh), StringComparison.Ordinal);
+        Assert.Contains("on", BenchText.RunFacts(xhigh, null).Split('\n').Single(l => l.Contains(BenchText.ReasoningLabel, StringComparison.Ordinal)), StringComparison.Ordinal);
+        Assert.DoesNotContain("xhigh", BenchText.RunFacts(xhigh, null), StringComparison.Ordinal);
+    }
 }

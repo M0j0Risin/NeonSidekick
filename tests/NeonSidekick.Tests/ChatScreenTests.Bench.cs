@@ -351,6 +351,206 @@ public partial class ChatScreenTests
         _geometry = new ScreenGeometry(() => null);
     }
 
+    // ── A Tests row's runs (2027-01-01, the user's ask) ──────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Enter on a Tests row lists its runs alone, newest first; Enter there does nothing; Esc is back on Bench on the same row, and a second Esc closes.
+    /// The grid: gemma, then qwen low.
+    /// </summary>
+    [Fact]
+    public async Task BenchTab_EnterOnAGridRow_ListsItsRuns_EscIsBackOnTheRow()
+    {
+        BenchPane();
+        _console.Profile.Width = 140;
+        var history = SaveBenchRuns(("qwen", "low", 0), ("qwen", "low", 30), ("gemma", "high", 2));
+        string page = "", back = "", idle = "";
+        string bench = "";
+        StepsWhenIdle(
+            Line("/usage bench"),
+            Key(Keys.Down),
+            i => { bench = _console.Output; i.Push(Keys.Enter); },
+            i => { page = _console.Output[bench.Length..]; i.Push(Keys.Enter); },   // nothing to open
+            i => { back = _console.Output; i.Push(Keys.Escape); },
+            i => { back = _console.Output[back.Length..]; i.Push(Keys.Escape); },
+            i => { idle = "closed"; PushLine(i, "/exit"); });
+
+        await RunAsync();
+
+        Assert.Equal("closed", idle);
+        Assert.Contains("Enter = runs", bench, StringComparison.Ordinal);
+        Assert.Contains(UsageText.BenchRunsTitle("qwen", "low"), page, StringComparison.Ordinal);
+        Assert.Contains(UsageText.BenchRowRunsKeys, page, StringComparison.Ordinal);
+        string When(int hours) => BenchT0.AddHours(hours).ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Contains(MenuPane.Pointer + When(30), page, StringComparison.Ordinal);
+        Assert.True(page.IndexOf(When(30), StringComparison.Ordinal) < page.IndexOf(When(0), StringComparison.Ordinal));
+        Assert.DoesNotContain(When(2), page, StringComparison.Ordinal);   // gemma's
+        Assert.Contains(UsageText.BenchRunsSaved(2), page, StringComparison.Ordinal);
+        Assert.Contains(InfoPane.StopPointer + "qwen", back, StringComparison.Ordinal);
+        Assert.DoesNotContain(InfoPane.StopPointer + "gemma", back, StringComparison.Ordinal);
+        Assert.Equal(3, history.Runs().Count);
+    }
+
+    /// <summary>A double-click on a Tests row is Enter (the user's ask); one click only moves the cursor there.</summary>
+    [Fact]
+    public async Task BenchTab_ADoubleClickOnAGridRow_ListsItsRuns()
+    {
+        BenchPane();
+        _geometry = new ScreenGeometry(() => null, () => 100);
+        SaveBenchRuns(("qwen", "low", 0), ("gemma", "high", 2));
+        string once = "";
+        StepsWhenIdle(
+            Line("/usage bench"),
+            i => { _time.Advance(TimeSpan.FromSeconds(5)); i.PushClick(4, 105); },   // the strip, the blank, the heading, the columns, gemma, then qwen
+            i => { once = _console.Output; i.PushClick(4, 105); },
+            Key(Keys.Escape), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.DoesNotContain(UsageText.BenchRunsTitle("qwen", "low"), once, StringComparison.Ordinal);
+        Assert.Contains(InfoPane.StopPointer + "qwen", once, StringComparison.Ordinal);
+        Assert.Contains(UsageText.BenchRunsTitle("qwen", "low"), output, StringComparison.Ordinal);
+    }
+
+    /// <summary>Del there asks, and a yes deletes that run alone and stays on the page; a No keeps it; the last one gone is back on Bench.</summary>
+    [Fact]
+    public async Task BenchRowRuns_Del_DeletesTheOneRun_AndStays_TheLastGoesBack()
+    {
+        BenchPane();
+        var history = SaveBenchRuns(("qwen", "low", 0), ("qwen", "low", 1), ("qwen", "low", 3), ("zeta", "high", 2));
+        var kept = new List<int>();
+        string last = "";
+        StepsWhenIdle(
+            Line("/usage bench"), Key(Keys.Enter),
+            Key(Keys.Down),   // +1h
+            Key(Keys.Delete), Key(Keys.Enter),   // No
+            i => { kept.Add(history.Runs().Count); i.Push(Keys.Delete); }, Key(Keys.Char('y')), Key(Keys.Enter),
+            i => { kept.Add(history.Runs().Count); i.Push(Keys.Delete); }, Key(Keys.Char('y')), Key(Keys.Enter),   // the one that took its place: +0h
+            i => { kept.Add(history.Runs().Count); last = _console.Output; i.Push(Keys.Delete); }, Key(Keys.Char('y')), Key(Keys.Enter),
+            Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Equal([4, 3, 2], kept);
+        Assert.Equal("zeta", Assert.Single(history.Runs()).Model);
+        Assert.Contains(ChatScreen.KeptNotice, output, StringComparison.Ordinal);
+        Assert.Contains(BenchText.DeleteRunQuestion(new BenchRun { At = BenchT0.AddHours(1), Model = "qwen", Reasoning = "low", Results = [new BenchResult { Test = "grid" }] }), output, StringComparison.Ordinal);
+        Assert.Contains(UsageText.BenchRunsSaved(2), output, StringComparison.Ordinal);
+        string after = _console.Output[last.Length..];
+        Assert.Contains(BenchText.Deleted(1), after, StringComparison.Ordinal);
+        Assert.Contains(InfoPane.StopPointer + "zeta", after, StringComparison.Ordinal);   // Bench, on the row that took its place
+    }
+
+    /// <summary>Under a <c>/bench</c> run the page opens, since it only reads, and its Del is refused.</summary>
+    [Fact]
+    public async Task BenchRowRuns_DuringABenchRun_Opens_AndRefusesADelete()
+    {
+        BenchPane();
+        var history = SaveBenchRuns(("qwen", "low", 0));
+        _chat.EnqueueText("German");
+        _chat.BeforeUpdate = async (i, ct) =>
+        {
+            if (_chat.Requests.Count == 1 && i == 0)
+            {
+                PushLine("/usage bench");
+                _console.Input.PushKey(Keys.Enter);
+                _console.Input.PushKey(Keys.Delete);
+                var until = DateTime.UtcNow.AddSeconds(20);
+                while (!_console.Output.Contains(BenchText.NotWhileRunning, StringComparison.Ordinal) && DateTime.UtcNow < until)
+                {
+                    await Task.Delay(20, CancellationToken.None);
+                }
+
+                _console.Input.PushKey(Keys.Escape);
+                _console.Input.PushKey(Keys.Escape);
+            }
+        };
+        PushLine("/bench grid");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains(UsageText.BenchRunsTitle("qwen", "low"), output, StringComparison.Ordinal);
+        Assert.Contains(BenchText.NotWhileRunning, output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Delete the run of", output, StringComparison.Ordinal);
+        Assert.Equal(2, history.Runs().Count);
+    }
+
+    /// <summary>Enter on a recent run does nothing, Space on a Tests row neither.</summary>
+    [Fact]
+    public async Task BenchTab_EnterOnARecentRun_AndSpaceOnAGridRow_DoNothing()
+    {
+        BenchPane();
+        SaveBenchRuns(("qwen", "low", 0));
+        StepsWhenIdle(Line("/usage bench"), Key(Keys.Char(' ')), Key(Keys.Down), Key(Keys.Enter), Key(Keys.Escape), Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.DoesNotContain(UsageText.BenchRunsTitle("qwen", "low"), output, StringComparison.Ordinal);
+    }
+
+    /// <summary>Back from a row far down the tab's view is as it was, the row where it stood (2027-01-01), and System's sub-tab is still the one left.</summary>
+    [Fact]
+    public async Task BenchRowRuns_Back_TheViewAndTheSubTabsAreAsTheyWere()
+    {
+        BenchPane();
+        _console.Profile.Height = 30;
+        SaveBenchRuns([.. Enumerable.Range(0, 40).Select(i => ("model" + i.ToString("00", System.Globalization.CultureInfo.InvariantCulture), (string?)"low", i))]);
+        string before = "", after = "", skills = "", again = "";
+        int at = 0;
+        string Frame() => _console.Output[_console.Output.LastIndexOf(UsageText.Label, StringComparison.Ordinal)..];
+        string View(string drawn) => string.Join("\n", drawn.Replace("\r", "", StringComparison.Ordinal).Split('\n').Where(l => l.Contains("model", StringComparison.Ordinal)).Select(l => l.TrimEnd()));
+        var steps = new List<Action<ScriptedInput>>
+        {
+            Line("/usage skills"),
+            i => { skills = Frame(); i.Push(Keys.ShiftTab); },   // Bench, System left on Skills
+            i => i.Push([.. Enumerable.Repeat(Keys.Down, 30)]),
+            i => { at = _console.Output.Length; i.Push(Keys.Up); },
+            i => { before = View(_console.Output[at..]); i.Push(Keys.Enter); },
+            i => { at = _console.Output.Length; i.Push(Keys.Escape); },
+            i => { after = View(_console.Output[at..]); i.Push(Keys.Tab); },
+            i => { again = Frame(); i.Push(Keys.Escape); },
+            Line("/exit"),
+        };
+        StepsWhenIdle([.. steps]);
+
+        await RunAsync();
+
+        Assert.Contains(InfoPane.StopPointer + "model29", before, StringComparison.Ordinal);
+        Assert.Contains("model30", before, StringComparison.Ordinal);   // under the cursor: it isn't the view's last
+        Assert.Equal(before, after);
+        Assert.NotEmpty(skills);
+        Assert.Equal(skills, again);
+    }
+
+    /// <summary>With Gemma's on/off the next run's level is on (2027-01-01) whatever level the profile saves: the listing, the heading, the facts and the grid's row.</summary>
+    [Fact]
+    public async Task Bench_OnAModelWithThinkingOnlyOnOrOff_SaysOn()
+    {
+        _settings.Update(d => { d.TtsOutput = false; d.LlmReasoning = "xhigh"; });
+        _chat.ReasoningChoices = NeonSidekick.Llm.ReasoningChoices.OnOff;
+        var earlier = new BenchRun
+        {
+            At = BenchT0, Model = "llama", Reasoning = "medium", Levels = [.. NeonSidekick.Llm.ReasoningChoices.OnOff.ByLevel],
+            Results = [new BenchResult { Test = "mind", Verdict = BenchVerdict.Fail, Reason = "no" }],
+        };
+        var history = new BenchHistory(_settings.ProfileDirectory);
+        history.Append(earlier);
+        _chat.Enqueue(FakeChatClient.Text("Drawer."), FakeChatClient.Usage(90, 2));
+        PushLine("/bench");
+        PushLine("/bench mind");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains("Last (llama" + BenchText.LevelSeparator + "on)", output, StringComparison.Ordinal);
+        Assert.Contains("✗ fail", output, StringComparison.Ordinal);   // medium's verdict, the same setting
+        string heading = OutputLines(output).First(l => l.StartsWith(BenchText.HeadingTitle, StringComparison.Ordinal));
+        Assert.Contains("llama" + BenchText.LevelSeparator + "on", heading, StringComparison.Ordinal);
+        Assert.Contains(BenchText.LastRunLabel, output, StringComparison.Ordinal);   // what changed, against the medium run
+        Assert.DoesNotContain("xhigh", output, StringComparison.Ordinal);
+        Assert.Equal(("xhigh", "on"), (history.Runs()[^1].Reasoning, history.Runs()[^1].Level));
+    }
+
     // ── Running from the tab (2026-12-02, the user's ask) ─────────────────────────────────────────────────────────────────────────────
 
     /// <summary>The run picker's choices: every test, then each group, then each test, then <c>missing</c> (last since 2026-12-29), each a word <c>/bench</c> runs.</summary>

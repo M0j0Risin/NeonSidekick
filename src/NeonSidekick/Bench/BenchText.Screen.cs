@@ -330,8 +330,9 @@ public static partial class BenchText
     }
 
     /// <summary>
-    /// A Recent runs line's last four cells (2026-12-06, the user's ask and pick): the run's prompt speed compact, its prompt tokens compact, its
+    /// A Recent runs line's last four cells' figures (2026-12-06, the user's ask and pick): the run's prompt speed compact, its prompt tokens compact, its
     /// decode speed compact (2026-12-11) and its completion tokens compact, as the Input and Output rows count them; <see cref="NoFigure"/> for each missing.
+    /// The line draws each side's tokens first (2027-01-01).
     /// </summary>
     public static (string In, string InTokens, string Out, string OutTokens) RunFigures(BenchRun run)
     {

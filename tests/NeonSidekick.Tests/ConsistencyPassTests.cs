@@ -178,6 +178,7 @@ public class ConsistencyPassTests
         InfoPane.PlainHint(true, UsageText.DatabaseHint(true, true)),   // /usage › Database with both buttons (2026-12-31)
         InfoPane.StopsHint(UsageText.BenchStopKeys, cells: 119),   // /usage › Bench's row cursor, Del and Shift+Del (2026-11-28, Item #8 of the /usage cleanup); no scroll keys since the export's (2026-12-29)
         InfoPane.StopsHint(UsageText.BenchAboutStopKeys, cells: 119), InfoPane.StopsHint(UsageText.BenchAboutExportStopKeys, cells: 119),   // a test's row, and with runs saved
+        InfoPane.StopsHint(UsageText.BenchGridStopKeys, cells: 119), UsageText.BenchRowRunsKeys,   // a Tests row, and its runs (2027-01-01)
         InfoPane.PlainHint(tabs: true, UsageText.BenchRunExportKeys),   // no row in view
         InfoPane.FilterHint(UsageText.SessionsStopKeys, "", cursor: true),   // /usage › Sessions (2026-12-04), no filter typed
         InfoPane.FilterHint(UsageText.SessionsStopKeys, "some words", cursor: true),   // and while filtering

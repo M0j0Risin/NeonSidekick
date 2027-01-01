@@ -251,8 +251,10 @@ internal sealed partial class ChatScreen
                 _benchLayout = null;
                 // A reopen keeps each group's sub-tab (2026-11-29, the review's #57); a fresh visit starts on each group's first. Under a reply the
                 // pane is built again when it ends (2026-12-04, the picker's way): the Sessions tab's picks open, the turn's row shows.
+                // Bench again after closing there comes back scrolled as it was (2027-01-01): its row's runs, the pickers and the questions alike.
+                int first = reopened && tab == UsageText.BenchTabIndex && _info.LastTab == tab ? _info.LastFirst : 0;
                 await _info.ShowAsync(UsageText.Label, UsageTabs(reply, cancellationToken), tab, cancellationToken, keepSubTabs: reopened,
-                    stale: reply.Stale, staleNotice: SettingsMenu.ReplyEndedNotice).ConfigureAwait(false);
+                    stale: reply.Stale, staleNotice: SettingsMenu.ReplyEndedNotice, initialFirst: first).ConfigureAwait(false);
                 reopened = true;
                 // The Bench tab's run button (2026-12-02, the user's ask): its picker; a pick ends the visit and runs /bench <word> as typed, Esc is
                 // back on Bench.
@@ -320,9 +322,12 @@ internal sealed partial class ChatScreen
                 }
 
                 // The Bench tab's delete (2026-11-28, Item #8): a stop's Del or the delete-all button closed it; asked, done, and back on Bench.
+                // Enter on a Tests row (2027-01-01): its runs, and back on Bench at that row.
                 if (_info.ChosenStop is { Tab: UsageText.BenchTabIndex } bench)
                 {
-                    await UsageBenchDeleteAsync(bench.Stop, bench.Key, reply, cancellationToken).ConfigureAwait(false);
+                    await (bench.Key == InfoStopKey.Enter
+                        ? UsageBenchRowRunsAsync(bench.Stop, reply, cancellationToken)
+                        : UsageBenchDeleteAsync(bench.Stop, bench.Key, reply, cancellationToken)).ConfigureAwait(false);
                     tab = UsageText.BenchTabIndex;
                     continue;
                 }

@@ -122,12 +122,12 @@ public sealed class BenchHistory
         LatestOf(Runs().Where(r => r.Model.Equals(model, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>
-    /// Each test's latest result against <paramref name="model"/> at <paramref name="reasoning"/> (both ignoring case; null matches
+    /// Each test's latest result against <paramref name="model"/> at <paramref name="reasoning"/>, a <see cref="BenchRun.Level"/> (both ignoring case; null matches
     /// the runs saved before the level was), 2026-11-27: the Bench tab's grid row and a bare <c>/bench</c> at the current level, so
     /// a row never mixes two levels' verdicts. A skip does not replace an earlier verdict.
     /// </summary>
     public IReadOnlyDictionary<string, (BenchResult Result, DateTimeOffset At)> Latest(string model, string? reasoning) =>
-        LatestOf(Runs().Where(r => r.Model.Equals(model, StringComparison.OrdinalIgnoreCase) && SameLevel(r.Reasoning, reasoning)));
+        LatestOf(Runs().Where(r => r.Model.Equals(model, StringComparison.OrdinalIgnoreCase) && SameLevel(r.Level, reasoning)));
 
     /// <summary>Each test's latest non-skip result over <paramref name="runs"/> (oldest first), with its run's time.</summary>
     internal static IReadOnlyDictionary<string, (BenchResult Result, DateTimeOffset At)> LatestOf(IEnumerable<BenchRun> runs)
@@ -144,7 +144,7 @@ public sealed class BenchHistory
         return latest;
     }
 
-    /// <summary>Whether two saved levels are the same: null only with null, a word with the same word ignoring case.</summary>
+    /// <summary>Whether two levels are the same: null only with null, a word with the same word ignoring case.</summary>
     internal static bool SameLevel(string? a, string? b) =>
         a is null ? b is null : b is not null && a.Equals(b, StringComparison.OrdinalIgnoreCase);
 
@@ -162,7 +162,7 @@ public sealed class BenchHistory
     /// <summary><see cref="Previous(BenchRun)"/> over <paramref name="runs"/>, oldest first.</summary>
     internal static BenchRun? Previous(IReadOnlyList<BenchRun> runs, BenchRun run)
     {
-        if (run.Reasoning is null)
+        if (run.Level is null)
         {
             return null;
         }
@@ -173,7 +173,7 @@ public sealed class BenchHistory
             var earlier = runs[i];
             if (!ReferenceEquals(earlier, run)
                 && earlier.Model.Equals(run.Model, StringComparison.OrdinalIgnoreCase)
-                && earlier.Reasoning is not null && SameLevel(earlier.Reasoning, run.Reasoning)
+                && earlier.Level is not null && SameLevel(earlier.Level, run.Level)
                 && earlier.Results.Any(r => r.Verdict != BenchVerdict.Skipped && graded.Contains(r.Test)))
             {
                 return earlier;

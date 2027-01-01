@@ -170,7 +170,7 @@ public sealed class UsageBenchTests
         Assert.False(char.IsWhiteSpace(shortRow[0]));
         Assert.DoesNotContain(SectionRule.Lead + " " + UsageText.ModelsHeading, lines);   // no Models without its facts (2026-11-30)
         int rule = lines.IndexOf(SectionRule.Lead + " " + UsageText.BenchRecentHeading);
-        Assert.Matches(@"^\s+in t/s\s+in tok\s+out t/s\s+out tok$", lines[rule + 1]);   // the heading row (2026-12-06; t/s 2026-12-11)
+        Assert.Matches(@"^\s+in tok\s+in t/s\s+out tok\s+out t/s$", lines[rule + 1]);   // the heading row (2026-12-06; the tokens first 2027-01-01)
         Assert.Matches(@"^\d{4}-\d{2}-\d{2} ", lines[rule + 2]);
     }
 
@@ -291,8 +291,9 @@ public sealed class UsageBenchTests
         var runs = Enumerable.Range(0, 12).Select(i => Run("qwen", "xhigh", T0.AddHours(i), ("grid", BenchVerdict.Pass))).ToList();
         var lines = Lines(runs);
         int rule = lines.IndexOf(SectionRule.Lead + " " + UsageText.BenchRecentHeading);
-        var recent = lines.Skip(rule + 2).TakeWhile(l => l != UsageText.BenchRunsSaved(12)).ToList();   // past the heading row (2026-12-06)
+        var recent = lines.Skip(rule + 2).TakeWhile(l => l.Length > 0).ToList();   // past the heading row (2026-12-06), up to the blank over the count (2027-01-01)
         Assert.Equal(10, recent.Count);
+        Assert.Equal("", lines[^2]);
         Assert.StartsWith(T0.AddHours(11).ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), recent[0]);
         Assert.Equal(UsageText.BenchRunsSaved(12), lines[^1]);
     }
@@ -434,5 +435,113 @@ public sealed class UsageBenchTests
         Assert.Equal(2 + " delete all".Length, TextCells.Width(UsageText.BenchDeleteAllButton));
         Assert.Equal("📗 export", UsageText.BenchExportButton);   // the user's pick (2026-12-29)
         Assert.Equal(2 + " export".Length, TextCells.Width(UsageText.BenchExportButton));
+    }
+
+    // ── A Tests row's runs (2027-01-01, the user's ask) ──────────────────────────────────────────────────────────────────────────────
+
+    private static string When(BenchRun run) => run.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Every run of the row and no other, newest first, more than Recent runs' ten; the heading, the blank, the legend and the count are notes.</summary>
+    [Fact]
+    public void TheRunsPage_ListsEveryRunOfTheRow_NewestFirst()
+    {
+        var mine = Enumerable.Range(0, 14).Select(i => Run(i % 2 == 0 ? "qwen" : "QWEN", "low", T0.AddHours(i), ("grid", BenchVerdict.Pass))).ToList();
+        List<BenchRun> runs = [.. mine, Run("qwen", "high", T0.AddHours(20), ("grid", BenchVerdict.Pass)), Run("gemma", "low", T0.AddHours(21), ("grid", BenchVerdict.Pass)), Run("qwen", null, T0.AddHours(22), ("json", BenchVerdict.Fail))];
+
+        var page = UsageText.BenchRunsPage(runs, new UsageText.BenchStop("Qwen", "LOW"), 116);
+
+        Assert.Equal(mine.AsEnumerable().Reverse(), page.Runs.OfType<BenchRun>());
+        Assert.Equal(14 + 4, page.Rows.Count);
+        Assert.Equal([0, 15, 16, 17], page.Notes.Order());
+        Assert.All(page.Notes, n => Assert.Null(page.Runs[n]));
+        Assert.Equal(["", UsageText.BenchLegend, UsageText.BenchRunsSaved(14)], page.Plain.Skip(15));
+        Assert.Equal(page.Plain, page.Rows.Select(Markup.Remove));
+        Assert.All(Enumerable.Range(1, 14), i => Assert.StartsWith(When(page.Runs[i]!), page.Plain[i], StringComparison.Ordinal));
+
+        var unnamed = UsageText.BenchRunsPage(runs, new UsageText.BenchStop("qwen", null), 116);   // saved without a level
+        Assert.Equal(T0.AddHours(22), Assert.Single(unnamed.Runs.OfType<BenchRun>()).At);
+        Assert.Empty(UsageText.BenchRunsPage(runs, new UsageText.BenchStop("nobody", "low"), 116).Rows);
+        Assert.Equal(UsageText.Label + " › Bench › qwen · on", UsageText.BenchRunsTitle("qwen", "on"));
+        Assert.Equal(UsageText.Label + " › Bench › qwen · —", UsageText.BenchRunsTitle("qwen", null));
+    }
+
+    /// <summary>A mark stands under its test, a test not run is blank, a skip is a dash, a canceled run's score ends in a star; the legend names the last two only when a run has one.</summary>
+    [Fact]
+    public void TheRunsPage_MarksEachRunsTests_AndNamesOnlyTheMarksItHas()
+    {
+        var full = Run("qwen", "low", T0.AddHours(2), BenchCatalog.All.Select(t => (t.Id, t.Id == "saturation" ? BenchVerdict.Skipped : t.Id == "mind" ? BenchVerdict.Fail : BenchVerdict.Pass)).ToArray());
+        var canceled = Run("qwen", "low", T0.AddHours(1), ("grid", BenchVerdict.Pass), ("rule", BenchVerdict.Pass));
+        canceled.Cancelled = true;
+        var one = Run("qwen", "low", T0, ("needle", BenchVerdict.Error));
+        var stop = new UsageText.BenchStop("qwen", "low");
+
+        var plain = UsageText.BenchRunsPage([one, canceled, full], stop, 116).Plain;
+        char Under(string row, string id) => row[plain[0].IndexOf("  " + UsageText.BenchGridHeading(id), StringComparison.Ordinal) + 2 + (UsageText.BenchGridHeading(id).Length - 1) / 2];
+        Assert.Equal(('✓', '✗', '–'), (Under(plain[1], "grid"), Under(plain[1], "mind"), Under(plain[1], "saturation")));
+        Assert.Equal(('✓', ' ', ' '), (Under(plain[2], "rule"), Under(plain[2], "mind"), Under(plain[2], "saturation")));
+        Assert.Equal(('!', ' '), (Under(plain[3], "needle"), Under(plain[3], "grid")));
+        Assert.Matches(@"\s7/8\s\s", plain[1]);
+        Assert.Matches(@"\s2/2\*\s\s", plain[2]);
+        Assert.Matches(@"\s0/1\s\s", plain[3]);
+        Assert.Equal("✓ pass · ✗ fail · ! error · – skipped · * canceled", plain[^2]);
+        Assert.Matches(@"score\s+time\s+in t/s\s+out t/s$", plain[0]);
+        Assert.DoesNotContain("qwen", string.Join("\n", plain), StringComparison.Ordinal);   // the title's
+
+        Assert.Equal(UsageText.BenchLegend, UsageText.BenchRunsPage([one], stop, 116).Plain[^2]);
+        Assert.Equal(UsageText.BenchLegend + UsageText.BenchLegendSkipped, UsageText.BenchRunsPage([one, full], stop, 116).Plain[^2]);
+        Assert.Equal(UsageText.BenchLegend + UsageText.BenchLegendCanceled, UsageText.BenchRunsPage([one, canceled], stop, 116).Plain[^2]);
+    }
+
+    /// <summary>No row passes the width, from 40 to 160: narrow, what ran stands in for the marks, then the speeds go, then it is cut.</summary>
+    [Fact]
+    public void TheRunsPage_FitsAnyWidth()
+    {
+        var full = Run("qwen", "low", T0.AddHours(2), BenchCatalog.All.Select(t => (t.Id, BenchVerdict.Pass)).ToArray());
+        var canceled = Run("qwen", "low", T0.AddHours(1), BenchCatalog.All.Take(8).Select(t => (t.Id, BenchVerdict.Pass)).ToArray());
+        canceled.Cancelled = true;
+        var stop = new UsageText.BenchStop("qwen", "low");
+        for (int width = 40; width <= 160; width++)
+        {
+            var plain = UsageText.BenchRunsPage([canceled, full], stop, width).Plain;
+            Assert.All(plain.Take(3), l => Assert.True(TextCells.Width(l) <= width, width + ": " + l));
+        }
+
+        Assert.Contains('✓', UsageText.BenchRunsPage([canceled, full], stop, 116).Plain[1]);   // a 120-column window has the marks
+        var narrow = UsageText.BenchRunsPage([canceled, full], stop, 90).Plain;
+        Assert.DoesNotContain('✓', narrow[1]);
+        Assert.Contains("  " + BenchCatalog.AllWord + " ", narrow[1], StringComparison.Ordinal);
+        Assert.DoesNotContain('*', narrow[2]);
+        Assert.Contains(UsageText.BenchOutHeading, narrow[0], StringComparison.Ordinal);
+        Assert.DoesNotContain(UsageText.BenchLegend, string.Join("\n", narrow), StringComparison.Ordinal);
+        Assert.Equal(UsageText.BenchRunsSaved(2), narrow[^1]);
+        Assert.DoesNotContain(UsageText.BenchOutHeading, UsageText.BenchRunsPage([canceled, full], stop, 46).Plain[0], StringComparison.Ordinal);
+    }
+
+    // ── A level as the model has it (2027-01-01, the user's ask) ─────────────────────────────────────────────────────────────────────
+
+    private static BenchRun OnOff(string? reasoning, int hours, params (string Test, BenchVerdict Verdict)[] results)
+    {
+        var run = Run("gemma", reasoning, T0.AddHours(hours), results);
+        run.Levels = [.. NeonSidekick.Llm.ReasoningChoices.OnOff.ByLevel];
+        return run;
+    }
+
+    /// <summary>Gemma's medium and xhigh are one setting: one <c>on</c> row, marked as yours at on, its stop both runs; the levels go from least thinking to most.</summary>
+    [Fact]
+    public void TheGrid_HasOneRowForLevelsTheModelCantTellApart()
+    {
+        List<BenchRun> runs = [OnOff("medium", 0, ("grid", BenchVerdict.Pass)), OnOff("xhigh", 1, ("rule", BenchVerdict.Fail)), OnOff("none", 2, ("grid", BenchVerdict.Pass))];
+
+        var rows = BenchGrid.Rows(runs);
+
+        Assert.Equal(["none", "on"], rows.Select(r => r.Reasoning));
+        Assert.Equal(["grid", "rule"], rows[1].Latest.Keys.Order());
+        Assert.Contains(DrawnRow(UsageText.BenchTab(runs, ("gemma", "on"), 120), "gemma", "on"), s => s.Text.Trim() == "on" && s.Style.Decoration.HasFlag(Decoration.Bold));
+        var recent = UsageText.RecentLines(runs, 120);
+        Assert.Matches(@"gemma\s+on\s", recent[1].Plain);
+        Assert.Equal(2, UsageText.BenchRunsPage(runs, new UsageText.BenchStop("gemma", "on"), 116).Runs.OfType<BenchRun>().Count());
+
+        var order = new[] { "xhigh", "on", "high", "minimal", "low", "none" }.Select((l, i) => Run("m", l, T0.AddHours(i), ("grid", BenchVerdict.Pass))).ToList();
+        Assert.Equal(["none", "minimal", "low", "on", "high", "xhigh"], BenchGrid.Rows(order).Select(r => r.Reasoning));
     }
 }
