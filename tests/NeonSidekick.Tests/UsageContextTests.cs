@@ -496,7 +496,7 @@ public class UsageContextTests
         Assert.Equal(without.Stops.Select(s => s + 2), with.Stops);
         Assert.Equal(without.InitialStop, with.InitialStop);
 
-        // An idle-unloaded embedded model: no KV (nothing runs); a scan's no server word; no model, no line.
+        // No KV known; a scan's no server word; no model, no line.
         Assert.Equal("qwen3 · embedded", UsageText.ModelLine(facts with { ModelId = "qwen3", KvCache = null }));
         Assert.Equal("qwen3", UsageText.ModelLine(facts with { ModelId = "qwen3", Server = null, KvCache = null }));
         Assert.Null(UsageText.ModelLine(plain));
@@ -512,6 +512,23 @@ public class UsageContextTests
         Assert.Equal("(" + UsageText.ClaudeCodeContext + ")", UsageText.ContextLines(claude)[^1]);
         Assert.Equal(["", indent + "sonnet · Claude Code"], TabLines(claude).Take(2));
         Assert.Contains(indent + UsageText.ClaudeCodeContext, TabLines(claude));
+    }
+
+    /// <summary>A sleeping embedded model (2027-01-01, the user's ask): the model line says so last, with and without a KV precision or a window.</summary>
+    [Fact]
+    public void TheModelLine_Asleep_SaysSoLast()
+    {
+        Assert.Equal("💤 asleep until your next message", UsageText.AsleepNote);
+        string indent = new(' ', SystemPromptSummary.BodyIndent);
+        var facts = Facts(Window) with { ModelId = "qwen3", Server = UsageText.ServerEmbedded, KvCache = "8-bit", Asleep = true };
+        Assert.Equal("qwen3 · embedded · 8-bit · 💤 asleep until your next message", UsageText.ModelLine(facts));
+        Assert.Equal(indent + UsageText.ModelLine(facts), TabLines(facts)[1]);
+        Assert.Equal(TabLines(facts with { Asleep = false }).Skip(2), TabLines(facts).Skip(2));   // the meter and the rows as awake
+
+        var bare = Facts(null) with { ModelId = "qwen3", Server = UsageText.ServerEmbedded, Asleep = true };
+        Assert.Equal("qwen3 · embedded · 💤 asleep until your next message", UsageText.ModelLine(bare));
+        Assert.Equal(indent + UsageText.ModelLine(bare), TabLines(bare)[1]);
+        Assert.Equal(UsageText.ModelLine(bare), UsageText.ContextLines(bare)[0]);
     }
 
     /// <summary>A long id is cut in the middle so its size and quant suffix stay, and the whole dim tail with it (review #7, pass 17).</summary>

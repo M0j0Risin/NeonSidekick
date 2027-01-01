@@ -20,10 +20,10 @@ internal sealed partial class ChatScreen
     /// <summary>
     /// The running embedded server's KV cache precision, <c>16-bit</c>, <c>8-bit</c> or <c>4-bit</c>, set or picked by <c>fit</c> (2026-12-04, the
     /// user's asks: before the count on <c>/usage › Context</c> and before the window in <c>/bench</c>'s heading); null while this conversation
-    /// isn't on the embedded server.
+    /// isn't on the embedded server. The last load's while the model sleeps (2027-01-01, <see cref="LlmSession.ShownKv"/>).
     /// </summary>
     private string? EmbeddedKvWord() =>
-        _session.Embedded is { Running.Kv: { } kv } && EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(_session.ShownBaseUrl) ? EmbeddedLlm.EmbeddedKvCache.Word(kv.Precision) : null;
+        _session.ShownKv is { } kv && EmbeddedLlm.EmbeddedEndpoint.IsEmbedded(_session.ShownBaseUrl) ? EmbeddedLlm.EmbeddedKvCache.Word(kv.Precision) : null;
 
     /// <summary>
     /// What the <c>/usage</c> Context tab shows (2026-11-01), read as the next turn would build it and with none of a turn's side effects:
@@ -87,7 +87,9 @@ internal sealed partial class ChatScreen
 
         var usage = _session.Usage;
         long counted = usage.LastRequest.Total;
-        var facts = new ContextFacts(_session.ContextLength, counted, prompt, groups, noTools, history, _session.History.TurnCount, preserve,
+        var lastCounted = _session.ShownCounted;   // kept while the model sleeps (2027-01-01), as the window and the KV cache are
+        bool ownCount = lastCounted?.Usage == usage.LastRequest;
+        var facts = new ContextFacts(_session.ShownContextLength, counted, prompt, groups, noTools, history, _session.History.TurnCount, preserve,
             ClaudeCode: claudeCode, ModelId: EmbeddedAlias(_session.ShownBaseUrl, _session.ShownModelId) is { } alias ? ModelNames.AliasId(alias) : _session.ShownModelId,
             Server: UsageServerWord())
         {
@@ -109,7 +111,8 @@ internal sealed partial class ChatScreen
             AsLastSent = asSent,
             ReplyRunning = _replyRunning,
             Sent = !usage.Conversation.IsEmpty,
-            PreviousModel = counted > 0 && usage.HintHidden,
+            PreviousModel = counted > 0 && usage.HintHidden && !ownCount,   // a failed reload hides the tally too, the count still this model's (2027-01-01)
+            Asleep = _session.ShownUnloaded,
             // The embedded server's cache precision before the count (2026-12-04, the user's ask), only while this conversation runs on it.
             KvCache = EmbeddedKvWord(),
             CountMatches = claudeCode && counted > 0,   // the count is the figure: nothing estimated to hold against it
@@ -124,7 +127,7 @@ internal sealed partial class ChatScreen
         // at, its frame and its history, as the main assistant published them with its count (2026-11-29, the review's #1: the counted
         // request's own pair, and only while its count is still the tally's last; a compact, rewind, new conversation or other request
         // since drops the scale).
-        if (counted <= 0 || _session.Assistant?.LastCounted is not { } last || last.Usage != usage.LastRequest)
+        if (counted <= 0 || lastCounted is not { } last || !ownCount)
         {
             // No count to scale by: the server's count of the next request, asked as /usage opened (2026-12-25), else the estimate.
             return _usageAhead is { } ahead ? UsageText.CountedAhead(facts, ahead.Count, ahead.Basis, ahead.Exact) : facts;

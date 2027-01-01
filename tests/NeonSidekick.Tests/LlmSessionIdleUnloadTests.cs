@@ -430,6 +430,213 @@ public class LlmSessionIdleUnloadTests
         Assert.Equal("gemma-4-12b", _embedded.Running!.ModelId);
     }
 
+    // ── What /usage and the bars show while the model sleeps (2027-01-01): the last load's facts ──
+
+    private static readonly KvChoice EightBit = new(KvPrecision.Eight, null);
+
+    /// <summary>The kept facts as the screen reads them: the window's tokens and where it came from, and the KV precision.</summary>
+    private static (int? Tokens, string? Source, KvPrecision? Kv) Shown(LlmSession session) =>
+        (session.ShownContextLength?.Tokens, session.ShownContextLength?.Source, session.ShownKv?.Precision);
+
+    private async Task<LlmSession> LoadedAsync(AppSettingsData? settings = null)
+    {
+        _embedded.Kv = EightBit;
+        var session = Session();
+        Assert.True(await session.ConnectAsync(settings ?? Embedded(), CancellationToken.None));
+        return session;
+    }
+
+    private void SleepByIdle(LlmSession session)
+    {
+        _time.Advance(Twenty);
+        session.TakeUnloadDue();
+        Assert.NotNull(session.UnloadIfIdle());
+    }
+
+    private static void SleepByKey(LlmSession session, AppSettingsData settings)
+    {
+        session.KillEmbedded();
+        Assert.NotNull(session.EmbeddedAsleep(settings));
+    }
+
+    [Theory]
+    [InlineData("idle")]
+    [InlineData("crash")]
+    [InlineData("key")]
+    public async Task Asleep_TheLastLoadsFactsAreShown_UntilAConnect(string how)
+    {
+        using var session = await LoadedAsync();
+        var awake = Shown(session);
+        Assert.Equal((32768, ContextLengthProbe.LlamaPropsSource, KvPrecision.Eight), awake);
+
+        switch (how)
+        {
+            case "idle":
+                SleepByIdle(session);
+                break;
+            case "crash":
+                _embedded.Crash();
+                session.TakeUnloadDue();
+                Assert.True(session.MarkCrashed());
+                break;
+            default:
+                SleepByKey(session, Embedded());
+                break;
+        }
+
+        Assert.True(session.ShownUnloaded);
+        Assert.Null(session.ContextLength);   // what decides still knows no window
+        Assert.Equal(awake, Shown(session));
+        if (how == "key")
+        {
+            Assert.NotNull(session.EmbeddedAsleep(Embedded()));   // let go twice: the first sleep's facts stay
+            Assert.Equal(awake, Shown(session));
+        }
+
+        await session.IdleStopping;
+        _embedded.Kv = null;
+        Assert.True(await session.ConnectAsync(new AppSettingsData { LlmUrl = "http://127.0.0.1:1234/v1" }, CancellationToken.None));
+        Assert.Null(session.IdleUnloaded);
+        Assert.NotEqual(32768, session.ShownContextLength?.Tokens);
+        Assert.Null(session.ShownKv);
+    }
+
+    /// <summary>A typed Model › Context length is the window; changed or cleared since the load, the old one is never shown.</summary>
+    [Theory]
+    [InlineData(16384, 16384, 16384, true)]
+    [InlineData(16384, 8192, 8192, false)]
+    [InlineData(16384, 0, null, false)]
+    [InlineData(0, 8192, 8192, false)]
+    public async Task Asleep_TheTypedLength_IsTheSettingsNow(int loaded, int now, int? shown, bool kv)
+    {
+        var settings = Embedded();
+        settings.LlmContextLength = loaded;
+        using var session = await LoadedAsync(settings);
+        var later = Embedded();
+        later.LlmContextLength = now;
+        SleepByKey(session, later);
+
+        Assert.Equal(shown, session.ShownContextLength?.Tokens);
+        Assert.Equal(kv, session.ShownKv is not null);
+    }
+
+    /// <summary>A setting that shapes the next load drops the window and the KV cache; one that doesn't (the reasoning) keeps them.</summary>
+    [Fact]
+    public async Task Asleep_ASettingThatShapesTheLoad_DropsItsFacts_AndReasoningDoesNot()
+    {
+        var model = EmbeddedModelCatalog.Find("gemma-4-e2b")!;
+        var same = LlmSession.LoadShape.Of(model, Embedded());
+        Assert.Equal(same, LlmSession.LoadShape.Of(model, With(d => d.LlmReasoning = "high")));
+        Assert.Equal(same, LlmSession.LoadShape.Of(model, With(d => d.LlmUrl = "http://embedded.localhost/v1")));
+        Action<AppSettingsData>[] shaping =
+        [
+            d => d.EmbeddedKvCache = "4-bit",
+            d => d.EmbeddedContextSize = 65536,
+            d => d.EmbeddedVision = !d.EmbeddedVision,
+            d => d.EmbeddedDrafter = !d.EmbeddedDrafter,
+            d => d.EmbeddedBackend = "cpu",
+            d => d.EmbeddedGpuLayers = "12",
+            d => d.EmbeddedVramBudget = 50,
+            d => d.EmbeddedVramOnly = !d.EmbeddedVramOnly,
+            d => d.LlmContextLength = 8192,
+        ];
+        foreach (var change in shaping)
+        {
+            Assert.NotEqual(same, LlmSession.LoadShape.Of(model, With(change)));
+        }
+
+        using var session = await LoadedAsync();
+        SleepByKey(session, With(d => d.LlmReasoning = "high"));
+        Assert.Equal((32768, KvPrecision.Eight), (session.ShownContextLength?.Tokens, session.ShownKv?.Precision));
+        Assert.NotNull(session.EmbeddedAsleep(With(d => d.EmbeddedContextSize = 65536)));
+        Assert.Equal((null, null, null), Shown(session));
+
+        // The count is the conversation's: kept whatever the load's settings are.
+        var counted = new Assistant.CountedRequest(default!, 10, new TokenUsage(100, 5, 105, 1, TimeSpan.Zero, TimeSpan.Zero));
+        var facts = new LlmSession.SleepFacts(new ContextLength(32768, "x"), EightBit, counted, same);
+        Assert.Same(facts, facts.Under(LlmSession.LoadShape.Of(model, Embedded())));
+        var other = LlmSession.LoadShape.Of(model, With(d => d.LlmContextLength = 8192));
+        Assert.Equal(new LlmSession.SleepFacts(ContextLength.Configured(8192), null, counted, other), facts.Under(other));
+
+        static AppSettingsData With(Action<AppSettingsData> change)
+        {
+            var settings = Embedded();
+            change(settings);
+            return settings;
+        }
+    }
+
+    /// <summary>A failed reload keeps the facts under the settings it tried: the same record with none changed, no stale window with one.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFailedReload_KeepsTheFacts_UnlessItsSettingsShapeAnotherLoad(bool changed)
+    {
+        using var session = await LoadedAsync();
+        SleepByIdle(session);
+        var kept = session.IdleUnloaded!;
+        long epoch = session.IdleEpoch;
+        _embedded.StartFailure = "out of memory";
+        var settings = Embedded();
+        settings.EmbeddedContextSize = changed ? 65536 : settings.EmbeddedContextSize;
+
+        Assert.False(await session.ConnectAsync(settings, CancellationToken.None));
+        session.RestoreIdleUnload(kept, epoch);
+
+        Assert.True(session.ShownUnloaded);
+        if (changed)
+        {
+            Assert.Equal(kept.Model, session.IdleUnloaded!.Model);
+            Assert.Equal((null, null, null), Shown(session));
+        }
+        else
+        {
+            Assert.Same(kept, session.IdleUnloaded);
+            Assert.Equal((32768, KvPrecision.Eight), (session.ShownContextLength?.Tokens, session.ShownKv?.Precision));
+        }
+    }
+
+    /// <summary>The key during a reload: the cut-off load has nothing to keep, so the sleep before it fills in, for the same model alone.</summary>
+    [Theory]
+    [InlineData("gemma-4-e2b", true)]
+    [InlineData("gemma-4-12b", false)]
+    public async Task TheKeyDuringAReload_TakesTheEarlierSleepsFacts(string now, bool filled)
+    {
+        using var session = await LoadedAsync();
+        SleepByIdle(session);
+        var kept = session.IdleUnloaded!;
+        long epoch = session.IdleEpoch;
+        _embedded.StartFailure = "killed";
+        Assert.False(await session.ConnectAsync(Embedded(), CancellationToken.None));
+        Assert.Null(session.IdleUnloaded);
+
+        Assert.NotNull(session.EmbeddedAsleep(Embedded(now)));
+        Assert.Equal((null, null, null), Shown(session));
+        session.RestoreIdleUnload(kept, epoch);
+
+        Assert.True(session.IdleUnloaded!.ByKey);
+        Assert.Equal(now, session.IdleUnloaded.Model.Id);
+        Assert.Equal(filled ? 32768 : null, session.ShownContextLength?.Tokens);
+        Assert.Equal(filled, session.ShownKv is not null);
+    }
+
+    /// <summary>The settings name another model than the one loaded (a pick saved before its load): the typed length alone, or nothing.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(8192)]
+    public async Task Asleep_AnotherModelInTheSettings_TakesNothingOfTheLoadedOnes(int typed)
+    {
+        using var session = await LoadedAsync();
+        var settings = Embedded("gemma-4-12b");
+        settings.LlmContextLength = typed;
+        SleepByKey(session, settings);
+
+        Assert.Equal("gemma-4-12b", session.ShownModelId);
+        Assert.Equal(typed > 0 ? typed : null, session.ShownContextLength?.Tokens);
+        Assert.Null(session.ShownKv);
+        Assert.Null(session.ShownCounted);
+    }
+
     // ── The extras' idle unload (2026-12-05, feature idea #27): each extra on a clock of its own, by the same setting ──
 
     /// <summary>An advisor's link on an extra server for gemma-4-12b beside the main gemma-4-e2b.</summary>

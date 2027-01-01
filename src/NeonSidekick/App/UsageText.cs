@@ -686,11 +686,17 @@ public static partial class UsageText
     private static bool IsLocalHost(string host) =>
         Web.LanPolicy.SpelledLan(host) || host.TrimEnd('.').EndsWith(".ts.net", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The model line's dim tail (2026-12-05): <c> · embedded · 8-bit</c>, each part only when known; empty with neither.</summary>
+    /// <summary>The model line's last part while the embedded model sleeps (2027-01-01, the user's ask), whether its window is known or not. Pinned.</summary>
+    public const string AsleepNote = UI.ScreenPane.UnloadedGlyph + " asleep until your next message";
+
+    /// <summary>
+    /// The model line's dim tail (2026-12-05): <c> · embedded · 8-bit</c>, each part only when known; empty with neither. <see cref="AsleepNote"/> last
+    /// while the model sleeps (2027-01-01).
+    /// </summary>
     public static string ModelLineTail(ContextFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
-        return (facts.Server is { Length: > 0 } server ? Sep + server : "") + (facts.KvCache is { Length: > 0 } kv ? Sep + kv : "");
+        return (facts.Server is { Length: > 0 } server ? Sep + server : "") + (facts.KvCache is { Length: > 0 } kv ? Sep + kv : "") + (facts.Asleep ? Sep + AsleepNote : "");
     }
 
     /// <summary>
@@ -2317,6 +2323,9 @@ public sealed record ContextFacts(
     /// null when the conversation isn't on the embedded server.
     /// </summary>
     public string? KvCache { get; init; }
+
+    /// <summary>Whether the embedded model sleeps (2027-01-01): the window, the KV cache and the count are its last load's, and the model line says so.</summary>
+    public bool Asleep { get; init; }
 
     /// <summary>
     /// The Claude Code plan's limits as rows (2026-12-11, the user's ask, <see cref="Claude.ClaudeCliText.PlanRows"/>): a section after Tokens once

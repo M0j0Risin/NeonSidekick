@@ -202,6 +202,27 @@ public partial class ChatScreenTests
         Assert.Null(_session.Assistant);
     }
 
+    /// <summary>Put to sleep before it ever finished loading (2027-01-01): no window to show, and <c>/usage</c> still says why.</summary>
+    [WindowsFact]
+    public async Task KillSwitch_UnderALoad_UsageContext_SaysItSleeps_WithNoWindow()
+    {
+        var embedded = OnTheEmbeddedE2b();
+        embedded.StartGate = async ct =>
+        {
+            _console.Input.PushKey(Keys.CtrlAlt(ConsoleKey.Z));
+            _console.Input.PushKey(Keys.CtrlAlt(ConsoleKey.Z));
+            await Task.Delay(Timeout.Infinite, ct);
+        };
+        PushLine("/usage context");
+        PushLine("/exit");
+
+        string output = await RunAsync();
+
+        Assert.Contains("  · gemma-4-e2b · embedded · " + UsageText.AsleepNote, output);
+        Assert.Contains("window " + UsageText.WindowUnknown, output);
+        Assert.Null(_session.ShownContextLength);
+    }
+
     /// <summary>
     /// Twice at the idle line (2027-01-01, the user's call), with the idle setting off and on: 💤, and the next message loads the same model again.
     /// </summary>
@@ -266,7 +287,13 @@ public partial class ChatScreenTests
         int before = 0;
         StepsWhenIdle(
             input => { if (byKey) { input.Push(TwicePressed); } else { _time.Advance(IdleTwenty); } },
-            input => { Assert.True(_session.ShownUnloaded); before = Output.Length; input.Push(TwicePressed); },
+            input =>
+            {
+                Assert.True(_session.ShownUnloaded);
+                Assert.True(SpinWait.SpinUntil(() => embedded.Running is null, TimeSpan.FromSeconds(10)));   // the idle sleep's stop runs on the pool: a press before it finds a server still up
+                before = Output.Length;
+                input.Push(TwicePressed);
+            },
             Line("/exit"));
 
         string output = await RunAsync();

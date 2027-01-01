@@ -311,6 +311,111 @@ public partial class ChatScreenTests
         Assert.Null(_session.IdleUnloaded);
     }
 
+    /// <summary>The lines one <c>/usage context</c> printed from <paramref name="from"/> on, up to the next typed line.</summary>
+    private static string[] UsageLines(string output, int from)
+    {
+        int start = output.IndexOf("  · gemma-4-e2b · embedded", from, StringComparison.Ordinal);
+        Assert.True(start >= 0, output[from..]);
+        int end = output.IndexOf("\n› ", start, StringComparison.Ordinal);
+        return [.. (end < 0 ? output[start..] : output[start..end]).Split('\n').Select(l => l.TrimEnd()).Where(l => l.Length > 0)];
+    }
+
+    /// <summary>
+    /// <c>/usage</c> › Context while the model sleeps (2027-01-01, the user's ask): the last load's window, KV cache and count, as before the sleep, with 💤
+    /// on the model line; the reload takes the 💤 away.
+    /// </summary>
+    [WindowsTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Asleep_UsageContext_ShowsWhatItShowedAwake_AndSaysItSleeps(bool byKey)
+    {
+        var embedded = OnTheEmbeddedE2bUnloadingAt20();
+        embedded.Kv = new KvChoice(KvPrecision.Eight, null);
+        ReplyWithUsage(input: 9000, output: 15);
+        _chat.EnqueueText("Back.");
+        int awake = 0, asleep = 0, back = 0;
+        StepsWhenIdle(
+            Line("hi"),
+            input => { awake = Output.Length; PushLine(input, "/usage context"); },
+            input => { if (byKey) { input.Push(TwicePressed); } else { _time.Advance(IdleTwenty); } },
+            input => { Assert.True(_session.ShownUnloaded); asleep = Output.Length; PushLine(input, "/usage context"); },
+            Line("hello"),
+            input => { back = Output.Length; PushLine(input, "/usage context"); },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        var before = UsageLines(output, awake);
+        var during = UsageLines(output, asleep);
+        Assert.Equal("  · gemma-4-e2b · embedded · 8-bit", before[0]);
+        Assert.Equal("  · gemma-4-e2b · embedded · 8-bit · " + UsageText.AsleepNote, during[0]);
+        Assert.StartsWith("  · Context: 9,015 of 32,768 ", before[1], StringComparison.Ordinal);   // the exact count, no ~
+        Assert.Equal(before.Skip(1), during.Skip(1));
+        Assert.DoesNotContain(UsageText.AsleepNote, output[back..]);
+        Assert.Equal(2, embedded.Starts.Count);
+    }
+
+    /// <summary>After a failed reload the count is still this model's, never "previous model's" (2027-01-01).</summary>
+    [Fact]
+    public async Task Asleep_AfterAFailedReload_TheCountIsStillThisModels()
+    {
+        var embedded = OnTheEmbeddedE2bUnloadingAt20();
+        ReplyWithUsage(input: 9000, output: 15);
+        int failed = 0;
+        StepsWhenIdle(
+            Line("hi"),
+            _ => _time.Advance(IdleTwenty),
+            input => { embedded.StartFailure = "out of memory"; PushLine(input, "hello"); },
+            input =>
+            {
+                Assert.True(_session.ShownUnloaded);
+                failed = Output.Length;
+                input.Push(Keys.Ctrl(ConsoleKey.A), Keys.Backspace);   // the message back on the line
+                PushLine(input, "/usage context");
+            },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        var lines = UsageLines(output, failed);
+        Assert.EndsWith(UsageText.AsleepNote, lines[0], StringComparison.Ordinal);
+        Assert.StartsWith("  · Context: 9,015 of 32,768 ", lines[1], StringComparison.Ordinal);
+        Assert.DoesNotContain("previous model", output[failed..], StringComparison.Ordinal);
+    }
+
+    /// <summary>The Status bar's usage and the perf bar's CTX keep their share while the model sleeps (2027-01-01).</summary>
+    [Fact]
+    public async Task Asleep_TheBarsKeepTheirShare()
+    {
+        OnTheEmbeddedE2bUnloadingAt20();
+        _settings.Update(d => { d.PerformanceBarItems = ["cpu", "ctx"]; d.PerformanceBarLook = "text"; d.StatusBarItems = [StatusBarItems.Usage, StatusBarItems.Model]; });
+        _perfSource.Next = new Perf.PerfSnapshot(34, 62, null, null);
+        LoadOnThePane();
+        ReplyWithUsage(input: 16384, output: 0);
+        int asleep = 0, alone = 0;
+        StepsWhenIdle(
+            Line("hi"),
+            _ => _time.Advance(IdleTwenty),
+            input =>
+            {
+                Assert.True(_session.ShownUnloaded);
+                asleep = Output.Length;
+                PushLine(input, "/echo one");
+            },
+            input =>
+            {
+                _settings.Update(d => d.PerformanceBarItems = ["cpu"]);   // the share back on the Status bar
+                alone = Output.Length;
+                PushLine(input, "/echo two");
+            },
+            Line("/exit"));
+
+        string output = await RunAsync();
+
+        Assert.Contains("CPU  34% · " + Perf.PerfText.CtxLabel + "  50%", output[asleep..alone]);
+        Assert.Contains(" · 50% · gemma-4-e2b", output[alone..]);
+    }
+
     [Fact]
     public async Task IdleUnload_EscDuringTheReload_PutsTheMessageBack()
     {

@@ -401,6 +401,7 @@ Each runs its command as if typed and keeps your draft. The last column says wha
 * **Ctrl+Alt+Z** twice within two seconds puts the embedded model to sleep: its memory is freed and your next message loads it again.
   * It stops any reply, load, botchat or loop on the model first, and queued messages wait. An open `/draft` or `/prompts` editor stays open.
   * One press alone only shows the offer, and it works with *Embedded idle sleep* off too.
+  * While it sleeps, `/usage` and the bars keep its last figures, marked 💤.
   * A model kept loaded behind another server ([One local model](SETTINGS.md#model)) sleeps the same way: that server's reply goes on, and `/server` loads it again.
 * **F9 and F10** need no modifier; the picture viewer and thumbnail browser use them for their own keys.
 * **On a Mac**, Ctrl+] stands in for Ctrl+Alt+. (`/terminal`), Ctrl+D for Ctrl+M and Ctrl+Option+A for Ctrl+Alt+M (the originals work in the app's windows). Ctrl+Option chords need Option as Meta ([What differs](MAC.md#what-differs)).

@@ -22,9 +22,45 @@ internal sealed partial class LlmSession
     /// <summary>
     /// The model a main embedded connection had when it was unloaded or crashed, and the URL it connected to, for the reload (2026-11-16, #44;
     /// the URL alone since the review's #83, not a whole settings copy). <paramref name="ByKey"/>: put to sleep by Ctrl+Alt+Z (2026-12-30), so
-    /// nothing but the user's next message wakes it.
+    /// nothing but the user's next message wakes it. <paramref name="Facts"/> (2027-01-01): what <c>/usage</c> and the bars show meanwhile.
     /// </summary>
-    public sealed record IdleUnload(string LlmUrl, EmbeddedModel Model, bool ByKey = false);
+    public sealed record IdleUnload(string LlmUrl, EmbeddedModel Model, bool ByKey = false, SleepFacts? Facts = null);
+
+    /// <summary>
+    /// The last load's figures, kept while the model sleeps (2027-01-01, the user's ask: <c>/usage</c> › Context lost its whole meter): the window, the
+    /// KV cache it ran with, the last counted request, and the settings they belong to. For display only: a wake may get another window under
+    /// <c>fit</c>, so whatever decides (compaction, the turn guard) still reads <see cref="ContextLength"/>.
+    /// </summary>
+    public sealed record SleepFacts(ContextLength? Window, KvChoice? Kv, Assistant.CountedRequest? Counted, LoadShape Shape)
+    {
+        /// <summary>
+        /// These facts under the settings the next load would use: as they are while nothing that shapes a load changed; else the KV cache dropped and
+        /// the window only what <c>Model › Context length</c> types. The count stays: it is the conversation's, not the load's. Pure.
+        /// </summary>
+        public SleepFacts Under(LoadShape now)
+        {
+            ArgumentNullException.ThrowIfNull(now);
+            return Shape == now ? this : new SleepFacts(now.TypedWindow, null, Counted, now);
+        }
+    }
+
+    /// <summary>
+    /// The settings that shape a load's window and KV cache, compared by value (2027-01-01): the fit measure's own
+    /// (<see cref="EmbeddedFitSetup.Of"/>, its backend and GPU fixed here, so only settings count) and those it leaves out. Kept with the facts, never
+    /// read from the session later: a failed reload has overwritten its settings by then.
+    /// </summary>
+    public sealed record LoadShape(EmbeddedFitSetup Setup, string Backend, string GpuLayers, int VramBudget, bool VramOnly, int ContextLength)
+    {
+        /// <summary>The window <c>Model › Context length</c> types; null when it types none.</summary>
+        public ContextLength? TypedWindow => ContextLength > 0 ? Llm.ContextLength.Configured(ContextLength) : null;
+
+        public static LoadShape Of(EmbeddedModel model, AppSettingsData settings)
+        {
+            ArgumentNullException.ThrowIfNull(settings);
+            return new LoadShape(EmbeddedFitSetup.Of(model, settings, LlamaBackend.Cuda, null), settings.EmbeddedBackend, settings.EmbeddedGpuLayers,
+                settings.EmbeddedVramBudget, settings.EmbeddedVramOnly, settings.LlmContextLength);
+        }
+    }
 
     /// <summary>
     /// What an idle unload stopped, for the screen's line: the model, the minutes, the server it was parked behind (null for the main one, or a
@@ -73,6 +109,18 @@ internal sealed partial class LlmSession
     /// leaves <see cref="Endpoint"/> on the embedded sentinel, as any connect that didn't answer.
     /// </summary>
     public bool ShownUnloaded => Assistant is null && IdleUnloaded is not null;
+
+    /// <summary>
+    /// The window <c>/usage</c> and the bars show (2027-01-01): <see cref="ContextLength"/>, or the last load's while the model sleeps. Never
+    /// <see cref="ContextLength"/> then: it can hold a length typed before a change.
+    /// </summary>
+    public ContextLength? ShownContextLength => Assistant is null && IdleUnloaded is { } kept ? kept.Facts?.Window : ContextLength;
+
+    /// <summary>The KV cache shown beside <see cref="ShownModelId"/> (2027-01-01): the running server's, or the last load's while the model sleeps.</summary>
+    public KvChoice? ShownKv => Assistant is null && IdleUnloaded is { } kept ? kept.Facts?.Kv : _embedded?.Running?.Kv;
+
+    /// <summary>The last counted request the Context tab scales by (2027-01-01): the assistant's, or the one it had when the model went to sleep.</summary>
+    public Assistant.CountedRequest? ShownCounted => Assistant is { } assistant ? assistant.LastCounted : IdleUnloaded?.Facts?.Counted;
 
     /// <summary>
     /// How long until the main embedded model unloads (2026-12-30, the user's ask: the lower rule counts the last minute down), parked behind another
@@ -255,7 +303,7 @@ internal sealed partial class LlmSession
             return null;
         }
 
-        LetGoMain(new IdleUnload(_configuredUrl, model));
+        LetGoMain(new IdleUnload(_configuredUrl, model), _effective);
         StopBehind(embedded);
         DiagnosticLog.Info(Category, EmbeddedLlmText.IdleUnloadedLogLine(model.Id, span));
         return new IdleUnloadDone(model, span, null, Reloads: true);
@@ -297,22 +345,38 @@ internal sealed partial class LlmSession
             return false;
         }
 
-        LetGoMain(new IdleUnload(_configuredUrl, model));
+        LetGoMain(new IdleUnload(_configuredUrl, model), _effective);
         return true;
     }
 
     /// <summary>
     /// A reload that was cancelled or failed puts back what it held, so the next message tries again (<c>EnsureLlmAsync</c>); not when a
     /// forget came since <paramref name="epoch"/> was read (<see cref="IdleEpoch"/>) or a model is connected, nor over one put to sleep during the
-    /// reload (2026-12-30, <see cref="EmbeddedAsleep"/>).
+    /// reload (2026-12-30, <see cref="EmbeddedAsleep"/>). Its facts go by the settings the reload tried (2027-01-01); the one put to sleep during
+    /// it lacks what the cut-off load never got to, so those come from <paramref name="kept"/>.
     /// </summary>
     public void RestoreIdleUnload(IdleUnload? kept, long epoch)
     {
-        if (kept is not null && Assistant is null && IdleEpoch == epoch && IdleUnloaded is null)
+        if (kept is null || Assistant is not null || IdleEpoch != epoch)
         {
-            Volatile.Write(ref _idleUnloaded, kept);
+            return;
+        }
+
+        if (IdleUnloaded is not { } current)
+        {
+            var facts = kept.Facts?.Under(LoadShape.Of(kept.Model, _effective));
+            Volatile.Write(ref _idleUnloaded, ReferenceEquals(facts, kept.Facts) ? kept : kept with { Facts = facts });
+            return;
+        }
+
+        if (current.Facts is { } some && kept.Facts is { } before && SameModel(current.Model.Id, kept.Model.Id))
+        {
+            var rest = before.Under(some.Shape);
+            Volatile.Write(ref _idleUnloaded, current with { Facts = some with { Window = some.Window ?? rest.Window, Kv = some.Kv ?? rest.Kv, Counted = some.Counted ?? rest.Counted } });
         }
     }
+
+    private static bool SameModel(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The unloaded model forgotten (the kill switch over a parked model, the model removed, embedded servers turned off): the next message asks for a server; a
@@ -353,7 +417,7 @@ internal sealed partial class LlmSession
             return null;
         }
 
-        LetGoMain(new IdleUnload(effective.LlmUrl, model, ByKey: true));
+        LetGoMain(new IdleUnload(effective.LlmUrl, model, ByKey: true), effective);
         return model;
     }
 
@@ -446,14 +510,34 @@ internal sealed partial class LlmSession
 
     /// <summary>
     /// The main embedded model let go and kept for the reload (an idle unload after its stop, a crash, the key since 2026-12-30): the client
-    /// dropped, the endpoint cleared, the configured URL and the model remembered (2026-11-16, the review's #30: one block for all).
+    /// dropped, the endpoint cleared, the configured URL and the model remembered (2026-11-16, the review's #30: one block for all), with the facts
+    /// of its load under <paramref name="settings"/> (2027-01-01), read before the disconnect drops them.
     /// </summary>
-    private void LetGoMain(IdleUnload kept)
+    private void LetGoMain(IdleUnload kept, AppSettingsData settings)
     {
+        var facts = FactsOf(kept.Model, settings);
         Disconnect();
         EmbeddedServer = null;
         Endpoint = null;
-        Volatile.Write(ref _idleUnloaded, kept);
+        Volatile.Write(ref _idleUnloaded, kept with { Facts = facts });
+    }
+
+    /// <summary>
+    /// What is known of <paramref name="model"/>'s last load (2027-01-01): the connection's while it is on it, else what an earlier sleep of it kept (the key
+    /// can let it go twice), else the typed window alone (put to sleep while loading, or the settings name another model).
+    /// <see cref="EmbeddedServer"/>, not the service's <c>Running</c>: a kill and a crash have cleared that already.
+    /// </summary>
+    private SleepFacts FactsOf(EmbeddedModel model, AppSettingsData settings)
+    {
+        var now = LoadShape.Of(model, settings);
+        if (Assistant is { } assistant && Endpoint is { } endpoint && EmbeddedEndpoint.IsEmbedded(endpoint.BaseUrl) && SameModel(endpoint.ModelId, model.Id))
+        {
+            return new SleepFacts(ContextLength, EmbeddedServer?.Kv, assistant.LastCounted, LoadShape.Of(model, _effective)).Under(now);
+        }
+
+        return IdleUnloaded is { Facts: { } before } kept && SameModel(kept.Model.Id, model.Id)
+            ? before.Under(now)
+            : new SleepFacts(now.TypedWindow, null, null, now);
     }
 
     private string ServerNameOf(LlmEndpoint endpoint) => LlmServer.NameFor(endpoint.BaseUrl, ownedBy: null, SelfHostedServers.Find(_effective.LlmServers, endpoint.BaseUrl)?.Name);

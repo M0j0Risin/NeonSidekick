@@ -162,7 +162,7 @@ internal sealed partial class ChatScreen
             FlashOnPc = text => _pane.Flash(text),
             // The page's status row (2026-10-15): the PC's spinner and usage, read without waiting on the pane's lock.
             StatusNow = WebStatusNow,
-            UsageNow = () => WebUsageView.Of(_session.Usage, _session.ContextLength, PlanLimitRows()),
+            UsageNow = () => WebUsageView.Of(_session.Usage, _session.ShownContextLength, PlanLimitRows()),
             // The Home tab (2026-10-15): its side, and its lease's end checked on the session's 1-second tick.
             Home = new HomeSide(this),
             // The Video tab's player (2026-10-16), and its chores on the same tick: a hold's expiry, a video stopped once the tab is off.
@@ -993,9 +993,9 @@ internal sealed partial class ChatScreen
         var busy = _pane.BusyNow();
         bool step = busy is not null && _turnRunning && _toolStage;
         var parts = busy is null
-            ? UsageText.HintParts(_session.Usage, _session.ContextLength)
+            ? UsageText.HintParts(_session.Usage, _session.ShownContextLength)
             : _botTurnRunning ? null
-            : UsageText.BusyHintParts(_session.Usage, _session.ContextLength, MidTurnUsageMode.TryParse(_effective().LlmMidTurnUsage, out var mode) ? mode : MidTurnUsageMode.DefaultMode, _session.Meter.Read());
+            : UsageText.BusyHintParts(_session.Usage, _session.ShownContextLength, MidTurnUsageMode.TryParse(_effective().LlmMidTurnUsage, out var mode) ? mode : MidTurnUsageMode.DefaultMode, _session.Meter.Read());
         // The reflection's 🧠 (2026-10-17, the user's ask): the PC's strip shows it while one runs, so the page does too.
         bool learning = _session.IsLearning;
         // A Ralph loop's place (2026-10-18): one volatile string the screen's task publishes, read here off a request's thread.

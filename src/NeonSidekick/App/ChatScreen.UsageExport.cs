@@ -58,7 +58,7 @@ internal sealed partial class ChatScreen
             now,
             _session.ShownModelId,
             _settings.ProfileName,
-            _session.ContextLength?.Tokens,
+            _session.ShownContextLength?.Tokens,
             prompt,
             prompt.Length / ConversationCompactor.CharsPerToken,
             tools,

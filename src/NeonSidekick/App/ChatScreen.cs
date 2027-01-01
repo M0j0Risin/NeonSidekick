@@ -1909,11 +1909,11 @@ internal sealed partial class ChatScreen
             StatusKv = () => HintOn(StatusBarItems.Kv) ? EmbeddedKvWord() ?? "" : "",
             // The tally as HintText carries it (2026-09-21): the pane finds it in the drawn row and
             // records where, so a double-click on it (or on the spinner under a turn) opens /usage.
-            Usage = () => HintOn(StatusBarItems.Usage) ? StatusUsage(UsageText.HintParts(_session.Usage, _session.ContextLength)) : "",   // less what the perf bar shows (2026-12-05)
+            Usage = () => HintOn(StatusBarItems.Usage) ? StatusUsage(UsageText.HintParts(_session.Usage, _session.ShownContextLength)) : "",   // less what the perf bar shows (2026-12-05)
             // The tally on the busy row too (2026-09-25, the user's ask), as Model › Mid-turn usage says: re-read on every
             // tick, so the estimate moves with the stream and a flipped setting shows at once. TryParse, not Resolve: the
             // draw must not warn on a hand-edited word, the turn's start does. None under a /botchat turn — not tallied.
-            BusyUsage = () => _botTurnRunning || !HintOn(StatusBarItems.Usage) ? "" : StatusUsage(UsageText.BusyHintParts(_session.Usage, _session.ContextLength, MidTurnUsageMode.TryParse(EffectiveView().LlmMidTurnUsage, out var mode) ? mode : MidTurnUsageMode.DefaultMode, _session.Meter.Read())),
+            BusyUsage = () => _botTurnRunning || !HintOn(StatusBarItems.Usage) ? "" : StatusUsage(UsageText.BusyHintParts(_session.Usage, _session.ShownContextLength, MidTurnUsageMode.TryParse(EffectiveView().LlmMidTurnUsage, out var mode) ? mode : MidTurnUsageMode.DefaultMode, _session.Meter.Read())),
             // A ComfyUI generation's label leaves the busy row (2026-11-27, the user's call): its time is on the lower rule's left
             // (PendingPictures.RuleText); after the tally from 2026-09-25 until then.
             HideLabel = ComfyText.IsGeneratingLabel,
@@ -2851,7 +2851,7 @@ internal sealed partial class ChatScreen
         // stays through a connect and a /botchat turn (the main chat's figure; a bot's assistant has no meter).
         var mode = MidTurnUsageMode.TryParse(shown.LlmMidTurnUsage, out var parsed) ? parsed : MidTurnUsageMode.DefaultMode;
         var live = _session.Meter.Read();
-        int? context = items.Contains(PerfBarItems.Ctx) ? UsageText.ContextPercent(_session.Usage, _session.ContextLength, mode, live) : null;
+        int? context = items.Contains(PerfBarItems.Ctx) ? UsageText.ContextPercent(_session.Usage, _session.ShownContextLength, mode, live) : null;
         double? speed = items.Contains(PerfBarItems.Toks) ? UsageText.TokensPerSecond(_session.Usage, mode, live) : null;   // 2026-12-05, the user's ask
         TimeSpan? wait = items.Contains(PerfBarItems.Ttft) ? UsageText.FirstTokenWait(_session.Usage) : null;   // 2026-12-06, the user's ask
         var sides = PerfBarItems.Sides(shown.PerformanceBarOrder, shown.PerformanceBarLeft, shown.PerformanceBarRight);   // the groups, later on 2026-10-13
@@ -3642,7 +3642,7 @@ internal sealed partial class ChatScreen
                 StatusBarItems.WorkingDirectory when armed is null || right => ScreenPane.HintSlot.Path(WorkingDirectoryLabel(_effective())),   // --cwd may override it; its shell mark (2026-12-03; three glyphs 2026-12-04)
                 StatusBarItems.Reading when !string.IsNullOrEmpty(reading) => ScreenPane.HintSlot.Of(reading),
                 // The tally stands beside the timers and the reading since 2026-10-13 (the user's ask); only an armed hint takes its place.
-                StatusBarItems.Usage => ScreenPane.HintSlot.UsageOf(armed is null ? StatusUsage(UsageText.HintParts(_session.Usage, _session.ContextLength)) : ""),
+                StatusBarItems.Usage => ScreenPane.HintSlot.UsageOf(armed is null ? StatusUsage(UsageText.HintParts(_session.Usage, _session.ShownContextLength)) : ""),
                 _ => null,
             };
             if (slot is { } placed)
