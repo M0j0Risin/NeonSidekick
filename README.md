@@ -9,7 +9,7 @@ Neon Sidekick is an AI agent with a feature-rich terminal user interface, built 
 
 Native tools help models work efficiently (see [Tools](docs/TOOLS.md)). Search the web, download files, create documents, write code, design databases, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images and many more. 
 
-Tools are provided to edit skills and commands with and without the model's help. Automatic reflection learns and improves skills as you work. Share skills and commands between profiles or keep them separate. Convert skills into commands and vice-versa. Quickly reference commands, tools, skills and files in chat with intelligent auto-complete and direct mentions.
+Tools are provided to edit skills and commands with and without the model's help. Automatic reflection learns and improves skills as you work. Share skills and commands between profiles or keep them separate. Convert skills into commands and vice-versa. Quickly reference commands, tools, skills, files and folders in chat with intelligent auto-complete and direct mentions.
 
 For developers, there are tools for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans with or without a `Ralph loop`. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (ranges or branches) and feeds its findings back into `Plan mode` for continuous integration.
 
