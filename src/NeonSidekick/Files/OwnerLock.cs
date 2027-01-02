@@ -63,6 +63,9 @@ public static partial class OwnerLock
     /// <summary>The home's machine id file (2026-10-30, review F41).</summary>
     public const string MachineIdFileName = "machine-id";
 
+    /// <summary>What the "can't be read or written" warning says when a refused publish gave no error (off Windows it is an answer, not an exception).</summary>
+    internal const string MachineIdNotMade = "the file could not be made";
+
     /// <summary>
     /// This machine's id set once, at the composition root before anything reads <see cref="Me"/>: a later set would leave <see cref="Me"/> without
     /// it, and this process's own lock would then no longer equal <see cref="Me"/> (it would lock itself out), so that throws.
@@ -98,19 +101,26 @@ public static partial class OwnerLock
     /// their own, and a lock the first wrote read as another machine's for good); where the volume takes neither link nor exclusive rename, the
     /// move, then whatever stands there read back.
     /// </summary>
+    /// <remarks>
+    /// Read as a file another launch may be publishing (<see cref="ContendedFile.ReadText"/>, 2027-01-01): a plain read was refused on Windows while
+    /// the winner's move still had the file open (1 or 2 rounds in 100 of eight racing launches), and that launch ran without an id. A publish lost
+    /// with access denied reads the winner's too, and an id that couldn't be made is said however it failed.
+    /// </remarks>
     public static string? ReadOrCreateMachineId(string home)
     {
         ArgumentNullException.ThrowIfNull(home);
         string path = Path.Combine(home, MachineIdFileName);
         try
         {
-            if (ReadId(path) is { } kept)
+            // Looked for first, so a first launch doesn't wait for a file that isn't there (ReadText looks twice).
+            if (File.Exists(path) && IdOf(ContendedFile.ReadText(path, s_machineFile)) is { } kept)
             {
                 return kept;
             }
 
             Directory.CreateDirectory(home);
             string temp = path + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
+            string failed = MachineIdNotMade;
             try
             {
                 File.WriteAllText(temp, Guid.NewGuid().ToString("D") + "\n");
@@ -119,25 +129,37 @@ public static partial class OwnerLock
                     File.Move(temp, path, overwrite: false);
                 }
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // Another launch made it first (or a damaged one stands there): read below.
+                failed = ex.Message;
             }
             finally
             {
                 DeleteQuietly(temp);
             }
 
-            return ReadId(path);
+            string? text = ContendedFile.ReadText(path, s_machineFile);
+            if (text is null)
+            {
+                WarnNoId(failed);
+            }
+
+            return IdOf(text);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            DiagnosticLog.Warn("Files", "machine id: " + path + " can't be read or written (" + ex.Message + "); locks name the host alone");
+            WarnNoId(ex.Message);
             return null;
         }
 
-        static string? ReadId(string path) => File.Exists(path) && File.ReadAllText(path).Trim() is { Length: > 0 } text && IsName(text) ? text : null;
+        static string? IdOf(string? text) => text?.Trim() is { } id && IsName(id) ? id : null;
+
+        void WarnNoId(string why) => DiagnosticLog.Warn("Files", "machine id: " + path + " can't be read or written (" + why + "); locks name the host alone");
     }
+
+    /// <summary>This process's reads of the machine id file, one at a time (<see cref="ContendedFile.ReadText"/>'s gate).</summary>
+    private static readonly Lock s_machineFile = new();
 
     /// <summary>
     /// Whether a lock's owner still runs: a process of its id started within 2 s of the time it wrote (an id reused later is another process). A

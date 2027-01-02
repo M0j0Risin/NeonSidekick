@@ -1,3 +1,4 @@
+using NeonSidekick.Diagnostics;
 using NeonSidekick.Files;
 using NeonSidekick.Tests.Fakes;
 
@@ -470,6 +471,114 @@ public sealed class OwnerLockTests : IDisposable
             Assert.NotNull(ids[0]);
             Assert.All(ids, id => Assert.Equal(ids[0], id));
             Assert.Equal([OwnerLock.MachineIdFileName], Directory.EnumerateFiles(home).Select(Path.GetFileName));
+        }
+    }
+
+    /// <summary>
+    /// A publish lost to another launch and answered with access denied, as Windows may (2027-01-01: that answer skipped the read, and the launch ran
+    /// without an id): the winner's id is read all the same.
+    /// </summary>
+    [Fact]
+    public void APublishRefusedWithAccessDenied_ReadsTheWinnersId()
+    {
+        string home = Path.Combine(_dir, "home");
+        var (id, warnings) = MachineIdWith(home, (_, full) =>
+        {
+            File.WriteAllText(full, WinnersId + "\n");
+            throw new UnauthorizedAccessException("denied");
+        });
+
+        Assert.Equal(WinnersId, id);
+        Assert.Empty(warnings);
+        Assert.Equal([OwnerLock.MachineIdFileName], Directory.EnumerateFiles(home).Select(Path.GetFileName));
+    }
+
+    /// <summary>The winner's file still open for writing as this launch reads it (2027-01-01: a plain read was refused on Windows): its id is read.</summary>
+    [Fact]
+    public void TheWinnersFileStillOpen_IsRead()
+    {
+        string home = Path.Combine(_dir, "home");
+        FileStream? held = null;
+        try
+        {
+            var (id, warnings) = MachineIdWith(home, (_, full) =>
+            {
+                File.WriteAllText(full, WinnersId + "\n");
+                held = new FileStream(full, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+                return OwnerLock.PublishOutcome.Exists;
+            });
+
+            Assert.Equal(WinnersId, id);
+            Assert.Empty(warnings);
+        }
+        finally
+        {
+            held?.Dispose();
+        }
+    }
+
+    /// <summary>An id that can't be made, by an exception or by the answer a refused publish gives off Windows: none, said once, no temp file left.</summary>
+    [Theory]
+    [InlineData("denied")]
+    [InlineData("full")]
+    [InlineData("answer")]
+    public void AnIdThatCantBeMade_IsNone_AndSaidOnce(string how)
+    {
+        string home = Path.Combine(_dir, "home");
+        var (id, warnings) = MachineIdWith(home, (_, _) => how switch
+        {
+            "denied" => throw new UnauthorizedAccessException("denied"),
+            "full" => throw new IOException("full"),
+            _ => OwnerLock.PublishOutcome.NotTaken,
+        });
+
+        Assert.Null(id);
+        Assert.Contains("(" + (how == "answer" ? OwnerLock.MachineIdNotMade : how) + ")", Assert.Single(warnings), StringComparison.Ordinal);
+        Assert.Empty(Directory.EnumerateFiles(home));
+    }
+
+    /// <summary>A damaged id file: none, not said, and left as it is.</summary>
+    [Fact]
+    public void ADamagedMachineId_IsNone_AndLeftAsItIs()
+    {
+        string home = Path.Combine(_dir, "home");
+        Directory.CreateDirectory(home);
+        string path = Path.Combine(home, OwnerLock.MachineIdFileName);
+        File.WriteAllText(path, "not a name!");
+
+        var (id, warnings) = MachineIdWith(home, publish: null);
+
+        Assert.Null(id);
+        Assert.Empty(warnings);
+        Assert.Equal("not a name!", File.ReadAllText(path));
+        Assert.Single(Directory.EnumerateFiles(home));
+    }
+
+    private const string WinnersId = "11111111-2222-3333-4444-555555555555";
+
+    /// <summary>The id <paramref name="home"/> gives with <paramref name="publish"/> in the publishing call's place (null: the real one), and the warnings said.</summary>
+    private static (string? Id, List<string> Warnings) MachineIdWith(string home, Func<string, string, OwnerLock.PublishOutcome>? publish)
+    {
+        var real = OwnerLock.PublishCall;
+        var warnings = new List<string>();
+        void Listen(DiagnosticEvent e)
+        {
+            if (e.Level == DiagnosticLevel.Warning && e.Message.StartsWith("machine id: ", StringComparison.Ordinal))
+            {
+                warnings.Add(e.Message);
+            }
+        }
+
+        DiagnosticLog.Emitted += Listen;
+        try
+        {
+            OwnerLock.PublishCall = publish ?? real;
+            return (OwnerLock.ReadOrCreateMachineId(home), warnings);
+        }
+        finally
+        {
+            OwnerLock.PublishCall = real;
+            DiagnosticLog.Emitted -= Listen;
         }
     }
 
