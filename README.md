@@ -5,15 +5,15 @@
 ![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat&logo=windows&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?logo=apple&logoColor=white)
 
-Neon Sidekick is an AI agent with a feature-rich terminal user interface (TUI), built primarily for local inference with frontier capabilities. It's one app for research, IT and admin work, software development, smart home and creative projects.
+Neon Sidekick is an AI agent with a feature-rich terminal user interface, built primarily for local inference with frontier capabilities. It's one app for research, IT and admin work, software development, smart home and creative projects.
 
 Native tools help models work efficiently (see [Tools](docs/TOOLS.md)). Search the web, download files, create documents, write code, design databases, take notes in Obsidian, examine your computer's event logs, control smart home devices, generate images and many more. 
 
 Tools are provided to edit skills and commands with and without the model's help. Automatic reflection learns and improves skills as you work. Share skills and commands between profiles or keep them separate. Convert skills into commands and vice-versa. Quickly reference commands, tools, skills and files in chat with intelligent auto-complete and direct mentions.
 
-For developers, there are tools for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans with or without a `Ralph loop`. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (ranges or branches) and can feed its findings back into `Plan mode` for continuous integration.
+For developers, there are tools for planning, building and auditing code projects. `Plan mode` builds Ralph-loop-friendly plans. `Gap review` finds and closes gaps in plans. Then, execute plans with or without a `Ralph loop`. Frontier models can stay out of the way entirely, run the whole plan, simply advise during planning or confirm at key points. `Code audit` finds issues in commits (ranges or branches) and feeds its findings back into `Plan mode` for continuous integration.
 
-There are 68 terminal themes to choose from. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add unique options for accessibility.
+Full keyboard and mouse support with on-screen menus for easy edits. There are 68 terminal themes to choose from and customizable toolbars. Beyond the terminal, windows open for a web browser, pictures, videos and logs. A built-in Web UI lets you use it on the go. Voice and MIDI-device support add unique options for accessibility.
 
 Just for fun, `botchat` lets your profiles (and you) chat with eachother in a continuous, topic-driven group conversation with limited tools; optionally with spoken character voices and image output.
 
